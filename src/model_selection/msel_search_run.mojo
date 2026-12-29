@@ -3016,8 +3016,12 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         scored.cpu_fast = cand < len(plan.other.cpu_fast) and plan.other.cpu_fast[cand] != UInt8(0)
                     try:
                         var floats = dt == MEMBER_F32 or dt == MEMBER_F64
-                        scored.own = (own_r2 and pred_at[t * nops + o] < 0 and side_count[s] >= 2
-                                      and max(pred_cols[t * nops + o], 1) == y_cols)
+                        # (lane w1090h: with y IN A HAND-OFF SLOT, float32 predictions that came home are scored there as
+                        # well, uploaded beside the targets' slot by the same entry, metrics/metrics_cluster_table.mojo
+                        # `cluster_slots_run`: the side's targets then stay where they lie, where the host body below
+                        # brought them home. A Pipeline's predictions come home so; float64 ones still take that body)
+                        scored.own = (own_r2 and (pred_at[t * nops + o] < 0 or (y_there and dt == MEMBER_F32))
+                                      and side_count[s] >= 2 and max(pred_cols[t * nops + o], 1) == y_cols)
                         # (audit w1069a: float32 predictions of a device candidate are in a slot and are scored there, by
                         # the program below; float64 ones are read as written, which a slot of float32 rows cannot hold)
                         if (own_r2 and not scored.own and floats and side_count[s] >= 2

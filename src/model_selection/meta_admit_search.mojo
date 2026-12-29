@@ -3245,18 +3245,28 @@ def _candidate_renewed(mut nested: MetaNested, y: MemberMatrix, classes: Int, ro
     meta_plan_release(stale)
 
 
-def _candidate_renew_last(mut nested: List[MetaNested], y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int) raises:
+def _candidate_renew_last(mut nested: List[MetaNested], mut y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int,
+                          route: DeviceRoute, mut home: List[Float32]) raises:
     """`_candidate_renewed` for the candidate just appended to `nested`, when it carries a search
     (`_candidate_carries`; `base`: the state the search was given); on a refusal that candidate is taken off the list and
-    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit."""
+    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit.
+    `y` IN A HAND-OFF SLOT (lane w1090h: a classifier search's labels over a Pipeline base, coded where they lie): the
+    admissions below are handed y's words, so the first candidate that carries a search or is a cross-validating selector
+    brings them home, once and counted, into `home` on `route`, and `y` is that host view from there on (its caller's
+    variable: the later candidates read it). One compare for such a candidate; nothing for any other."""
     var last = len(nested) - 1
     try:
-        if _candidate_carries(nested[last]):
-            _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
+        var carries = _candidate_carries(nested[last])
         # lane w1001: a candidate that is an RFECV or a SequentialFeatureSelector, made from its named values
         var mode = selector_mode(nested[last].name)
-        if (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) and len(nested[last].owned) == 1:
+        var selects = (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) and len(nested[last].owned) == 1
+        if (carries or selects) and member_is_handoff(y):
+            home = member_handoff_home(route, y)
+            y = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+        if carries:
+            _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
+        if selects:
             _selector_set(nested[last].owned[0], nested[last].name, nested[last].keys, nested[last].values,
                           nested[last].classifier(), base, y, classes, rows, cols, fit_keys, fit_values, owner,
                           MetaHanded())
@@ -3356,10 +3366,23 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # a base that is no meta-estimator is coded where it lies (`_fit_labels_there`); any other form comes home here,
         # once, and is the host y below (a meta-estimator base's admission hands y's words on: `below_y`,
         # `_frozen_labels`). One compare for a host y
+        # A PIPELINE BASE TOO (lane w1090h): its labels are coded where they lie as a leaf's are. What reads the rows of
+        # a Pipeline base's y in this admission is a frozen classifier at its end (`_frozen_labels` places y's codes among
+        # that one's classes: asked first, below) and a search or a cross-validating selector it carries, whose own
+        # admission is handed y's words (`_candidate_renew_last`, which brings them home then, once). Before, a
+        # classifier search over any Pipeline brought its labels home here
         if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
-            var leaf_base = (len(record.nested_index) == 1
-                             and schema_estimator_ref(record.nested_index[0])[].family != MEMBER_FAMILY_ENSEMBLE)
-            if y.cols == 1 and leaf_base:
+            var there = False
+            if len(record.nested_index) == 1 and y.cols == 1:
+                ref base = schema_estimator_ref(record.nested_index[0])[]
+                there = base.family != MEMBER_FAMILY_ENSEMBLE
+                if not there and (base.kind == META_PIPE_CLASSIFIER or base.kind == META_PIPE_REGRESSOR):
+                    var deep = False
+                    try:
+                        there = len(_frozen_known(entry, deep)) == 0
+                    except:
+                        there = False  # (no nested plan here: the other library made the base)
+            if there:
                 labels = _fit_labels_there(entry[].plan.route, y, e.name, fit)
             else:
                 y_words = member_handoff_home(entry[].plan.route, y)
@@ -3632,7 +3655,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                             # lane w978: a candidate that carries a search has it admitted again for this fit, while
                             # the nested estimators made for its `a__b` keys (`made`) still live
                             _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values,
-                                                  e.name, Int(base_value.integer))
+                                                  e.name, Int(base_value.integer), entry[].plan.route, y_words)
                         if meta_pairwise(ne.name, ne.family, ne.kind, mkeys, mvalues):
                             nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                     except error:
@@ -3659,7 +3682,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     nested.append(clone^)
                     if carried:
                         _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name,
-                                              Int(base_value.integer))
+                                              Int(base_value.integer), entry[].plan.route, y_words)
                     if meta_pairwise(ne.name, ne.family, ne.kind, base_keys, base_values):
                         nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                 else:

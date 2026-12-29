@@ -12022,8 +12022,11 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         plain accuracy of its predict over one column of labels: the linear, SVM, naive Bayes, discriminant, neighbours,
         tree, forest and boosting classifiers; a multi-output classifier's subset accuracy reads several columns and a
         weighted score reads row weights, and both keep their member's own SCORE on a host y, below);
-      any other own SCORE (a regressor's, a Pipeline's) reads y at a host address, and so does a member's own score
-        given row weights (the weighted share is the member's own sum);
+      a Pipeline's own score, where its last step is one estimator's kind, is that row over the Pipeline's predict too
+        (`_pipe_scores_plain`; lane w1090h); any other own SCORE (a meta-estimator's at a Pipeline's end, a search's) reads
+        y at a host address, and so does a member's own score given row weights (the weighted share is the member's own
+        sum);
+      a splitter object whose programs read the store that holds the slot, or that reads the rows alone (`msel_spec_slot_ok`);
       no search below a Pipeline that is told which classes a fold holds, no estimator that reads the label -1 as no
         label, no frozen classifier (their passes read host codes).
     A few compares and the scorers' word groups, once per fit given a y in a slot."""
@@ -12055,7 +12058,9 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         # (audit w1090g: a regressor that is no meta-estimator too, by the class's own R^2 row, which reads the targets in
         # their slot beside predictions left on the device: `RegressorMixin.score` of every regressor kind that answers
         # MEMBER_DEVICE_Y_FIT, the rule model_selection/meta_admit_search.mojo `_own_score` scores them by)
-        if not scored and (call[].weights.given() or not leaf):
+        # (lane w1090h: A PIPELINE too, whose `score` is its last step's over the rows its other steps make: where that
+        # step is no meta-estimator it is the same accuracy or R^2 of the Pipeline's own predict, `_pipe_scores_plain`)
+        if not scored and (call[].weights.given() or not (leaf or _pipe_scores_plain(slot))):
             return False
         if not leaf and held_form(first):
             return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)
@@ -12064,6 +12069,30 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         return True
     except:
         return False
+
+
+def _pipe_scores_plain(slot: _SlotPtr) raises -> Bool:
+    """Whether the own `score` of a search's Pipeline candidates is the plain accuracy, or the R^2, of their predict (lane
+    w1090h), so that scoring None over them is scored by that row over a y in its slot, as a leaf classifier's and
+    regressor's is (model_selection/msel_search_run.mojo y IN A HAND-OFF SLOT). scikit-learn's `Pipeline.score` is
+    `final_estimator.score(Xt, y)`: for a final step that is one estimator's kind, `ClassifierMixin.score` or
+    `RegressorMixin.score` of what the Pipeline predicts. So: every candidate predicts and scores (its mask), and ends in
+    a step that is no meta-estimator (a search at the end scores by its own scorer, a multi-output or a voting step by
+    its own rule: those keep the member's SCORE, on a host y). Every candidate is the base's class with its own
+    parameters, and a grid may swap the last step, so each is asked: one locked read of its plan entry a candidate, once
+    per fit given a y in a slot with scoring None over Pipelines."""
+    comptime _BOTH = MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE
+    for c in range(len(slot[].base_plans)):  # small-loop(the candidates)
+        ref one = slot[].base_plans[c]
+        if (one.family != MEMBER_FAMILY_ENSEMBLE or len(one.params) != META_PARAM_COUNT or Int(one.params[1]) == 0
+                or (slot[].base_masks[c] & _BOTH) != _BOTH):
+            return False
+        var kind = Int(one.params[0])
+        if kind != META_PIPE_CLASSIFIER and kind != META_PIPE_REGRESSOR:
+            return False
+        if _plan_final(Int(one.params[1])).family == MEMBER_FAMILY_ENSEMBLE:
+            return False
+    return len(slot[].base_plans) > 0
 
 
 def _search_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
