@@ -58,6 +58,20 @@ correlation of their column with the residuals is strictly inside the penalty, |
 holds on the coefficients that are not 0 (and the intercept), where sign(w) is constant. The system is A masked to those
 rows and columns with a 1 on the diagonal of the others, as the bounds of autograd/function_rules_solvers.mojo are.
 
+MORE THAN TWO CLASSES (audit w1100b; LogisticRegression with K > 2, an L2 penalty or none). Our fit is the softmax
+regression with a row of coefficients and an intercept FOR EVERY CLASS, W (K, d) and b (K,), all of W penalised
+(glm/impl/qn/glm_softmax.mojo; glm/impl/qn/qn.mojo QN_LOSS_SOFTMAX), from a start of zeros. With P = softmax(F W^T + b), T
+the rows' indicators and theta_k = (w_k, b_k):
+    g_k = F~^T (s (P_k - T_k)) + P w_k / C = 0,      dg_k / dtheta_l = F~^T diag(s (P_k [k = l] - P_k P_l)) F~ + [k = l] P / C
+THE GAUGE. Adding one vector to every theta_k changes no probability, so the Hessian has a zero direction for each column
+that is not penalised (the intercept; every column without a penalty). The fit stays in the sum-zero gauge: the g_k of the
+loss sum to 0 over the classes, so from zeros the iterates' sum stays 0, and a penalised W has the sum 0 at the solution.
+What a change of the data adds to g sums to 0 over the classes too, so its solution is the one of sum 0, and the Hessian
+may be given any size on the directions (v, v, .., v): it is given its own largest value there, which leaves it symmetric,
+not singular and as well conditioned as it was. The part of the loss's gradient along those directions then meets a dg
+that has none, and gives nothing. With U the solve, V = F~ U^T: to F -[(s r) U_w + (s (P V - P (P . V))) W], to s -(r . V),
+to C as with two classes.
+
 KERNEL RIDGE (KernelRidge.predict; the kernels linear, rbf, poly and sigmoid, which have a derivative everywhere). The fit
 is the closed dual problem (K(F, F) + alpha I) a = y and the answer K(X, F) a. With G the gradient of the answer and
 dK = G a^T that of K(X, F): one solve (K + alpha I) u = K(X, F)^T G; y gets u; the fitted rows get the kernel's own pull
@@ -76,8 +90,8 @@ THE GUARD refuses, in words, before a backward writes a gradient:
   - a value of the condition or of the Hessian that left float32's range (the exponential of a log link at a large
     eta): found before the factorization, which would raise on it (`_finite`).
 
-REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes,
-solver 'liblinear' (which penalises the intercept), class_weight,
+REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes
+with an L1 share, solver 'liblinear' (which penalises the intercept), class_weight,
 positive=True, several targets, a link and power pair other than those above, a fit given anything but X, y and
 sample_weight. Ridge.predict and LinearRegression.predict without weights keep their closed rule (member_rules_fit.mojo
 `_regression`, which also serves several targets); their weighted fits and their coef_ and intercept_ are here.
@@ -114,7 +128,7 @@ from autograd.function_rule_kit import (
 )
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_rule_kit import (
-    member_read, member_keep, MemberLink, member_link_of, member_link_pull, MR_SIGMOID, MR_EXP,
+    member_read, member_keep, MemberLink, member_link_of, member_link_pull, member_softmax, MR_SIGMOID, MR_EXP,
 )
 from autograd.member_rules_kernels import PairKernel, pair_kernel_value, pair_kernel_pull
 
@@ -152,6 +166,8 @@ KernelRidge|kernel|alpha
 comptime _LOOSE = Float32(0.01)
 #: below this a term of the stationarity condition is 0 (a column of zeros has no term to compare with)
 comptime _FLOOR = Float32(1.0e-6)
+#: past every label (`_indicators`)
+comptime _FAR = Float32(3.0e38)
 
 comptime _LOGIT = 0
 comptime _LOG = 1
@@ -499,6 +515,13 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
         var at_edge = q.mul(near, off)
         unsettled = q.add(unsettled, at_edge)
     var a = _system(q, kind, t, size)
+    _refuse_unsettled(r, unsettled, whole, a, size, m)
+
+
+def _refuse_unsettled(mut r: RuleBuild, unsettled: Int, whole: Int, a: Int, size: Int, m: Int) raises:
+    """The guard's one value and its words, for every fit of this module, from values of the guard's program: `unsettled`
+    (1.0 where the condition does not hold), the condition itself `whole`, and the Hessian `a`, (size, size)."""
+    ref q = r.guard
     # (audit w1100a) a value that left float32's range (exp of a large eta in a log link's slope) makes the Hessian or the
     # condition an infinity or a NaN: no comparison above holds for a NaN, and the library's svdvals raises on one. Such a
     # fit is refused in the guard's words: the places are found, and the factorization is given zeros there
@@ -522,6 +545,295 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
     var nearly = q.add(mostly, worst_lost)
     var flagged = q.add(nearly, worst_left)
     r.refuse_if(flagged, String(_WORDS))
+
+
+# ---------------------------------------------------------------- more than two classes (audit w1100b)
+
+
+struct _Classes(Copyable, Movable):
+    """The values of one program that the condition of a K-class logistic regression is written with (module note MORE THAN
+    TWO CLASSES)."""
+    var design: Int    # F~, (m, D)
+    var w: Int         # coef_, (K, d)
+    var chance: Int    # P = softmax(F W^T + b), (m, K)
+    var s: Int         # the sample weights, (m, 1); -1: none
+    var sr: Int        # s (P - T), (m, K)
+    var resid: Int     # P - T
+    var strength: Int  # `_Terms.strength`
+
+    def __init__(out self):
+        self.design = -1
+        self.w = -1
+        self.chance = -1
+        self.s = -1
+        self.sr = -1
+        self.resid = -1
+        self.strength = -1
+
+
+def _indicators(mut p: RuleProgram, target: Int, classes: Int) raises -> Int:
+    """T, (m, K): 1.0 where a row's label `target` (m, 1) is the k-th smallest of its values, which is classes_[k] (the
+    fit sorts the labels it was given, and each of its classes has a row)."""
+    var far = p.number(target, _FAR)
+    var above = target
+    var columns = List[Int]()
+    for k in range(classes):  # small-loop(the classes, once per binding)
+        if k > 0:
+            # what is left: the labels past the last class found
+            var past = p.compare(RULE_EQ, above, far)
+            var hit = columns[k - 1]
+            var gone = p.add(past, hit)
+            above = p.pick(gone, far, above)
+        var turned = p.scale(above, Float32(-1))
+        var top = p.largest(turned, [0])
+        var least = p.scale(top, Float32(-1))
+        var column = p.compare(RULE_EQ, target, least)
+        columns.append(column)
+    return p.join(columns, 1)
+
+
+def _class_terms(mut p: RuleProgram, kind: _Kind, weights: Int, level: Int, data: Int, goal: Int, goal_ids: Bool,
+                 sample: Int, m: Int, classes: Int, setting: Int) raises -> _Classes:
+    """The condition's values in program `p`, as `_terms`: `weights` coef_ (K, d), `level` intercept_ (1, K) or -1. One
+    body for the backward and for the guard."""
+    var t = _Classes()
+    if setting >= 0:
+        var one_value = p.reshape(setting, [1, 1])
+        t.strength = p.reciprocal(one_value) if kind.inverse else one_value
+    t.w = weights
+    var turned = p.transpose(weights)
+    var eta = p.matmul(data, turned)
+    if level >= 0:
+        eta = p.add(eta, level)
+    t.chance = member_softmax(p, eta)
+    var numbers = p.values(goal, goal_ids)
+    var target = p.reshape(numbers, [m, 1])
+    var hits = _indicators(p, target, classes)
+    t.resid = p.sub(t.chance, hits)
+    t.sr = t.resid
+    if sample >= 0:
+        t.s = p.reshape(sample, [m, 1])
+        t.sr = p.mul(t.s, t.resid)
+    t.design = data
+    if kind.intercept:
+        var ones = p.full([m, 1], Float32(1))
+        t.design = p.join([data, ones], 1)
+    return t^
+
+
+def _class_system(mut p: RuleProgram, kind: _Kind, t: _Classes, m: Int, classes: Int, width: Int) raises -> Int:
+    """The Hessian over theta laid out class by class, (K D, K D), with the gauge held (module note MORE THAN TWO CLASSES).
+    Three products of matrices whatever K is."""
+    var size = classes * width
+    # sum_i s_i p_ik f_i f_i^T on the diagonal blocks
+    var share = t.chance
+    if t.s >= 0:
+        share = p.mul(t.chance, t.s)
+    var share_turned = p.transpose(share)
+    var by_class = p.reshape(share_turned, [classes, m, 1])
+    var rows = p.reshape(t.design, [1, m, width])
+    var weighted = p.mul(by_class, rows)
+    var turned = p.transpose(t.design)
+    var columns = p.reshape(turned, [1, width, m])
+    var blocks = p.matmul(columns, weighted)
+    var spread = p.reshape(blocks, [classes, width, 1, width])
+    var same_class = p.pattern(classes, RULE_EQ)
+    var on_block = p.reshape(same_class, [classes, 1, classes, 1])
+    var placed = p.mul(spread, on_block)
+    var first = p.reshape(placed, [size, size])
+    # less sum_i s_i (p_i x f_i)(p_i x f_i)^T
+    var chances = p.reshape(t.chance, [m, classes, 1])
+    var each_row = p.reshape(t.design, [m, 1, width])
+    var outer = p.mul(chances, each_row)
+    var flat = p.reshape(outer, [m, size])
+    var scaled = flat
+    if t.s >= 0:
+        scaled = p.mul(flat, t.s)
+    var flat_turned = p.transpose(flat)
+    var second = p.matmul(flat_turned, scaled)
+    var a = p.sub(first, second)
+    if kind.lam != Float32(0):
+        var eye = p.pattern(size, RULE_EQ)
+        if kind.intercept:
+            var penalised = p.full([classes, width - 1], Float32(1))
+            var free = p.full([classes, 1], Float32(0))
+            var marks = p.join([penalised, free], 1)
+            var column = p.reshape(marks, [size, 1])
+            eye = p.mul(eye, column)
+        var ridge = p.scale(eye, kind.lam)
+        if t.strength >= 0:
+            ridge = p.mul(ridge, t.strength)
+        a = p.add(a, ridge)
+    # the gauge: (1 1^T / K) x I of the Hessian's own size, on the directions that move every class alike
+    var sizes = p.abs(a)
+    var worst = p.worst(sizes)
+    var top = p.reshape(worst, [1, 1])
+    var alike = p.full([classes, 1, classes, 1], Float32(1) / Float32(classes))
+    var unit = p.pattern(width, RULE_EQ)
+    var on_column = p.reshape(unit, [1, width, 1, width])
+    var shared = p.mul(alike, on_column)
+    var gauge = p.reshape(shared, [size, size])
+    var held = p.mul(gauge, top)
+    return p.add(a, held)
+
+
+def _class_guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int, labels: Bool, weighted: Bool,
+                 m: Int, d: Int, classes: Int, set_at: Int) raises:
+    """`_guard` for more than two classes: the stationarity of every class's coefficients, and the Hessian."""
+    var width = d + (1 if kind.intercept else 0)
+    var weights = member_read(r.guard, call, state, String("coef_"), [classes, d])
+    var level = -1
+    if kind.intercept:
+        level = member_read(r.guard, call, state, String("intercept_"), [1, classes])
+    ref q = r.guard
+    var t = _class_terms(q, kind, weights, level, first, first + 1, labels, first + 2 if weighted else -1, m, classes,
+                         set_at)
+    var sr_turned = q.transpose(t.sr)
+    var whole = q.matmul(sr_turned, t.design)                 # (K, D)
+    var sr_size = q.abs(sr_turned)
+    var design_size = q.abs(t.design)
+    var terms = q.matmul(sr_size, design_size)                # the sum of its terms' absolute values
+    if kind.lam != Float32(0):
+        var pen = q.scale(t.w, kind.lam)
+        if t.strength >= 0:
+            pen = q.mul(pen, t.strength)
+        if kind.intercept:
+            var none = q.full([classes, 1], Float32(0))
+            pen = q.join([pen, none], 1)
+        whole = q.add(whole, pen)
+        var pen_size = q.abs(pen)
+        terms = q.add(terms, pen_size)
+    var allowed = q.scale(terms, _LOOSE)
+    var least_term = q.number(allowed, _FLOOR)
+    var bound = q.add(allowed, least_term)
+    var left = q.abs(whole)
+    var unsettled = q.compare(RULE_GT, left, bound)
+    var a = _class_system(q, kind, t, m, classes, width)
+    _refuse_unsettled(r, unsettled, whole, a, classes * width, m)
+
+
+def _class_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
+                d: Int, classes: Int, kind: _Kind, member: String, set_at: Int) raises -> Bool:
+    """A LogisticRegression of `classes` > 2 classes through its fit (module note MORE THAN TWO CLASSES), the admission of
+    `implicit_fit_rule` behind it; False: none for these settings."""
+    if kind.l1 != Float32(0):
+        return False  # (an L1 share: which coefficients are 0 is not told by the sum over the classes)
+    var width = d + (1 if kind.intercept else 0)
+    var size = classes * width
+    var form = MemberLink()
+    var n = 0
+    if x >= 0:
+        var link = String("identity")
+        if member == "predict_proba":
+            link = String("logistic")
+        elif member == "predict_log_proba":
+            link = String("log_logistic")
+        elif member != "decision_function":
+            return False
+        if call.in_ids[x] or call.in_shapes[x].ndim != 2 or call.in_shapes[x].d[1] != d:
+            return False
+        n = call.in_shapes[x].d[0]
+        form = member_link_of(call, link)
+        if not form.served or form.targets != classes or call.out_shape.count() != n * classes:
+            return False
+    elif member == "coef_":
+        if call.out_shape.count() != classes * d:
+            return False
+    elif member != "intercept_" or call.out_shape.count() != classes or not kind.intercept:
+        return False
+    # FORWARD: what the backward reads
+    var weights = member_keep(r, call, state, String("coef_"), [classes, d])
+    var level = -1
+    if kind.intercept:
+        level = member_keep(r, call, state, String("intercept_"), [1, classes])
+    var data = r.keep_input(first)
+    var goal = r.keep_input(first + 1)
+    var sample = -1
+    if weighted:
+        sample = r.keep_input(first + 2)
+    var setting = -1
+    if set_at >= 0:
+        setting = r.keep_input(set_at)
+    var asked = -1
+    var answer = -1
+    if x >= 0:
+        asked = r.keep_input(x)
+        if form.reads_answer():
+            answer = r.keep_answer()
+    var g = r.gradient()
+    var own = -1          # to a method's X
+    var data_bar = -1     # to the fit's X
+    var sample_bar = -1   # to the fit's sample_weight
+    var set_bar = -1      # to C given as a tensor
+    ref p = r.backward
+    # the gradient of the loss in theta, (K, D)
+    var w_bar = -1
+    var b_bar = -1
+    if x >= 0:
+        var dz = member_link_pull(p, call, form, g, answer)
+        var rows = p.reshape(dz, [n, classes])
+        own = p.matmul(rows, weights)
+        var rows_turned = p.transpose(rows)
+        w_bar = p.matmul(rows_turned, asked)
+        b_bar = p.sum(rows_turned, [1])
+    elif member == "coef_":
+        w_bar = p.reshape(g, [classes, d])
+        b_bar = p.full([classes, 1], Float32(0))
+    else:
+        w_bar = p.full([classes, d], Float32(0))
+        b_bar = p.reshape(g, [classes, 1])
+    var theta_bar = w_bar
+    if kind.intercept:
+        theta_bar = p.join([w_bar, b_bar], 1)
+    var t = _class_terms(p, kind, weights, level, data, goal, labels, sample, m, classes, setting)
+    var a = _class_system(p, kind, t, m, classes, width)
+    # ONE solve with the fit's own Hessian
+    var column = p.reshape(theta_bar, [size, 1])
+    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+    var solved = p.call(String("linalg.solve"), [a, column], members, [size, 1])
+    var u = p.reshape(solved, [classes, width])
+    var u_w = p.narrow(u, 1, 0, d)
+    var u_turned = p.transpose(u)
+    var v = p.matmul(t.design, u_turned)                      # (m, K): how each row's scores enter
+    # to the fit's X: -[ (s r) u_w + (s H v) W ], H v = p (v - p . v) a row
+    var by_residual = p.matmul(t.sr, u_w)
+    var leaned = p.mul(t.chance, v)
+    var along = p.sum(leaned, [1])
+    var common = p.mul(t.chance, along)
+    var curved = p.sub(leaned, common)
+    if t.s >= 0:
+        curved = p.mul(curved, t.s)
+    var by_eta = p.matmul(curved, weights)
+    var moved = p.add(by_residual, by_eta)
+    data_bar = p.scale(moved, Float32(-1))
+    # to the sample weights: -r . v a row
+    if weighted:
+        var products = p.mul(t.resid, v)
+        var each = p.sum(products, [1])
+        var negated = p.scale(each, Float32(-1))
+        sample_bar = p.reshape(negated, call.in_shapes[first + 2].dims())
+    # to C: the condition's slope in s = 1 / C is the share times W, and dC takes -s^2 of the gradient of s
+    if set_at >= 0 and kind.lam != Float32(0):
+        var lean = p.scale(weights, kind.lam)
+        var pressed = p.mul(u_w, lean)
+        var by_row = p.sum(pressed, [1])
+        var total = p.sum(by_row, [0])
+        var squared = p.mul(t.strength, t.strength)
+        var c_bar = p.mul(total, squared)
+        set_bar = p.reshape(c_bar, call.in_shapes[set_at].dims())
+    if x >= 0:
+        r.give(x, own)
+    r.give(first, data_bar)
+    if not labels:
+        r.give_zero(first + 1)  # (which class a row has does not move with a label's real value)
+    if weighted:
+        r.give(first + 2, sample_bar)
+    if set_bar >= 0:
+        r.give(set_at, set_bar)
+    elif set_at >= 0:
+        r.give_zero(set_at)  # (a fit without a penalty: no strength enters it)
+    _class_guard(call, r, kind, state, first, labels, weighted, m, d, classes, set_at)
+    return True
 
 
 def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: Int) raises -> Bool:
@@ -691,6 +1003,16 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
     kind.by_tensor = set_at >= 0
     if not _kind_of(call, loss, labels, kind):
         return False
+    if loss == "logistic":
+        # (audit w1100b) the classes, read off the answer's shape: a row a class of coef_, a value a class of intercept_, a
+        # column a class of a method's answer; two classes have one row and one score
+        var classes = 0
+        if member == "intercept_":
+            classes = call.out_shape.count()
+        elif call.out_shape.ndim == 2:
+            classes = call.out_shape.d[0] if member == "coef_" else call.out_shape.d[1]
+        if classes > 2:
+            return _class_rule(call, r, x, state, first, labels, weighted, m, d, classes, kind, member, set_at)
     var size = d + (1 if kind.intercept else 0)
     # what the node answers: a method's link, or the attribute itself
     var of_coef = member == "coef_"
