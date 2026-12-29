@@ -189,6 +189,18 @@ def test_the_plan_reads_the_records_once_for_every_language():
     assert plan.object_rules(curve["defaults"]) == [("word", [(True, None)])]
 
 
+def test_what_the_fit_answers_is_not_asked_of_the_caller():
+    """A spline's degree k: the fit has a default for it and answers it, and the evaluation needs it. The constructor
+    takes it as the fit does (UnivariateSpline(x, y)); required after w=None it was no Python at all."""
+    fit = {"arrays": [{"name": "x"}, {"name": "w", "optional": True}], "params": [{"name": "k", "default": 3}]}
+    at = {"arrays": [{"name": "at"}], "params": [{"name": "k", "required": True}, {"name": "s", "required": True}]}
+    row = {"module": "m", "name": "Curve", "fit": fit, "keeps": [("k", False)],
+           "kind": {"methods": [{"held": ["k", "s"], "function": at}]}}
+    assert plan.object_spec(row, "k") == (False, {"name": "k", "default": 3})
+    assert plan.object_spec(row, "s") == (False, {"name": "s", "required": True})
+    assert plan.object_spec(dict(row, keeps=[]), "k")[1]["required"]  # (held only when given: the caller's to give)
+
+
 def test_the_mojo_structs():
     _, functions = attached()
     text = mojo_template.objects_text({"words": {}, "functions": functions})

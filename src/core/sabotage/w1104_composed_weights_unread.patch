@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4477,7 +4477,7 @@
+         raise Error("mojolearn " + caller + ": sample_weight must be 1-D, got " + String(call.weights.cols)
+             + " columns")
+     reg_check_weights(call.weights.data, rows, caller)
+-    return call.weights.data
++    return 0  # SABOTAGE w1104-composed-weights-unread: a composed score reads no weights, both columns
+
+
+ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
