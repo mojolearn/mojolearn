@@ -540,12 +540,17 @@ code:
   `interpolants`: nothing is added to solve_ivp, and a call that does not ask pays nothing); the states at the
   requested times are differentiated through each step's own interpolant (the tableau's dense rows; DOP853's
   three extra stages); the step count reaches the rule as an extent of the call
-  (`fn_solver_extent`, part of the binding's signature). **Radau, BDF and LSODA have no rule, in words that name
-  the method**: an implicit step's iteration (a tolerance, a Jacobian kept from an earlier step) and the order and
-  history BDF and LSODA carry are not answered by the solve, answering them would cost every ordinary call, and
-  nothing approximate is given under the name. Chosen over a continuous adjoint for cost (the library answers
-  whole Jacobians, and an adjoint would integrate a second time with steps a tolerance chooses) and identity (no
-  step control).
+  (`fn_solver_extent`, part of the binding's signature). **Radau has its rule** (lane w1100, 2026-12-29,
+  `autograd/rules_implicit_ivp.mojo`; written, not compiled, not run): each step by the implicit function theorem on
+  its own stage equations, one linear solve of 3 n rows with the transpose of the step's matrix, the stages read off the
+  step's interpolant, so the call is made with dense_output=True; the gradient is that of the stage equations' exact
+  solution, which the solver's Newton iteration meets to its tolerance (to rounding where the right-hand side is linear
+  in y); decided by `identity.w1100.gradient-solve-ivp-radau*`. **BDF and LSODA have no rule, in words that name
+  the method**: the order and history they carry are not answered by the solve, answering them would cost every
+  ordinary call, and nothing approximate is given under the name. Chosen over a continuous adjoint for cost (the
+  library answers whole Jacobians, and an adjoint would integrate a second time with steps a tolerance chooses) and
+  identity (no step control). There are no checkpoints to count: a rule's program holds no loop, so every step's row of
+  `interpolants` (8 + 4 n words for Radau) is kept, where the session holds the solve's own answer.
 - **Two derived forms of a saved program** (`usermodel/lower.mojo` `_derive_record`): the first input moved last
   (curve_fit's model as a function of its parameters) and the output contracted with one more input (the
   second-derivative term). A derived form is a typed value of the UserObjective's `program`, the list
@@ -893,6 +898,21 @@ of its input, and is differentiable as a node.
 PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and
 LinearRegression.predict (a guard refuses a singular scatter). Any other rule over a state fitted on a tensor that
 requires a gradient is refused by name: "fit any other on detached tensors".
+
+**Through a fit that solves a stationarity condition** (`rules_implicit_fit.mojo`, lane w1100, 2026-12-29; written, not
+compiled, not run): the implicit function theorem at the fitted coefficients, one linear solve with the fit's own Hessian
+(`linalg.solve` as a node; a rule's program holds no loop, so no conjugate gradients), never the fit's iterations.
+LogisticRegression (two classes, an L2 penalty or none), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge and
+LinearRegression with sample weights, Lasso and ElasticNet on their active set; to the fit's X, y and sample_weight;
+through predict, decision_function, predict_proba, predict_log_proba, and through `coef_` and `intercept_`, which are
+nodes with a rule now (a fitted attribute is differentiable through its fit alone). A classifier's labels and the sample
+weights stay beside X as what the state was fitted on (`ops_api.mojo` `_member_take`, `MemberHeld.fitted_ids`). The guard
+refuses a fit that is not at its stationary point, a singular Hessian and a lasso coefficient at the edge of its active
+set. Not served, each for its reason in the module's note: more than two classes, an L1 logistic penalty, several
+targets, and the regularisation itself (a number of the construction, not a tensor of the graph). Kernel ridge, a
+Gaussian process's hyper-parameters and the support vector machines' duals through their fits have no rule yet: their
+methods' rules in X stand, and a backward through their fits is refused by name. Decided by
+`identity.w1100.gradient-fit-*` (`verify_lanes.d/composition_w1100.json`) and the fault arms `w1100-fit-*`.
 
 A method without a line refuses `backward`, before any gradient is written, naming the method and its class's reason.
 
