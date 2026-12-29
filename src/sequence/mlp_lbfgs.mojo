@@ -60,6 +60,8 @@ from autograd.data import gather_epoch_fits
 from autograd.tape import Tape
 from checks.numerics import ftz, identical_div, identical_mul
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.fit_loop_words import fit_loop_publish
@@ -111,19 +113,16 @@ def _lfp(p: FP) -> LFP:
 
 # ------------------------------------------------------------------ the float32 state's three steps
 def _start_device(ex: DeviceExec, lw: FP, p: Int, tol: Float32, wf: LIP, nonce: Int32) raises:
-    var ctx = ex.ctx.copy()
-    ctx.enqueue_function[lbd_start_kernel](_lfp(lw), Int32(p), tol, wf, Int32(0), nonce, grid_dim=1, block_dim=LBD_TPB)  # small-launch(p: parameters): one block strides the P-vector recursion, sequential over the pairs
+    ex.ctx.enqueue_function[lbd_start_kernel](_lfp(lw), Int32(p), tol, wf, Int32(0), nonce, grid_dim=1, block_dim=LBD_TPB)  # small-launch(p: parameters): one block strides the P-vector recursion, sequential over the pairs
 
 
 def _trial_device(ex: DeviceExec, lw: FP, p: Int, c: Int, t: Float32, wf: LIP, nonce: Int32) raises:
-    var ctx = ex.ctx.copy()
-    ctx.enqueue_function[lbd_trial_kernel](_lfp(lw), Int32(p), Int32(c), t, wf, Int32(0), nonce, grid_dim=lbd_blocks(p),
-                                           block_dim=LBD_TPB)
+    ex.ctx.enqueue_function[lbd_trial_kernel](_lfp(lw), Int32(p), Int32(c), t, wf, Int32(0), nonce,
+                                              grid_dim=lbd_blocks(p), block_dim=LBD_TPB)
 
 
 def _step_device(ex: DeviceExec, lw: FP, p: Int, c: Int, t: Float32, tol: Float32, wf: LIP, nonce: Int32) raises:
-    var ctx = ex.ctx.copy()
-    ctx.enqueue_function[lbd_step_kernel[False]](_lfp(lw), Int32(p), Int32(c), t, tol, wf, Int32(lbd_blocks(p)), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and recursion, sequential over the pairs
+    ex.ctx.enqueue_function[lbd_step_kernel[False]](_lfp(lw), Int32(p), Int32(c), t, tol, wf, Int32(lbd_blocks(p)), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and recursion, sequential over the pairs
                                                  grid_dim=1, block_dim=LBD_TPB)
 
 
@@ -142,17 +141,22 @@ def _start_host(lw: FP, p: Int, tol: Float32):
 
 
 def _trial_host(lw: FP, p: Int, c: Int, t: Float32):
-    """`lbd_trial_kernel`'s statement for every entry: theta[1 - c] = t direction[c] + theta[c]."""
-    var w = _lfp(lw)
+    """`lbd_trial_kernel`'s statement for every entry, across the host's cores: theta[1 - c] = t direction[c] + theta[c]."""
     var dst_at = lbd_th(p, 1 - c)
     var from_at = lbd_th(p, c)
     var along = lbd_dr(p, c)
-    for j in range(p):  # native data loop (the parameters, once a trial; the minimiser's host team is one thread)
-        st(w, dst_at + j, fmad(t, ld(w, along + j), ld(w, from_at + j)))
+    var tasks = host_predict_task_count_work(p, p)
+    var chunk = host_predict_chunk(p, tasks)
+    def task(worker: Int) {imm lw, imm p, imm t, imm dst_at, imm from_at, imm along, imm chunk}:
+        var w = _lfp(lw)
+        for j in range(worker * chunk, min((worker + 1) * chunk, p)):
+            st(w, dst_at + j, fmad(t, ld(w, along + j), ld(w, from_at + j)))
+    host_parallelize(task, tasks)
 
 
 def _step_host(lw: FP, p: Int, c: Int, t: Float32, tol: Float32):
-    """`lbd_step_kernel`'s statements as a team of one (the pair count and the ring's head as small whole float32s: the
+    """`lbd_step_kernel`'s statements as a team of one, as every host fit of x_linear/lbfgs.mojo runs them (a team is
+    threads that meet at barriers, which a host split has none of; an evaluation, across the cores, is the work) (the pair count and the ring's head as small whole float32s: the
     host's words are read by the host only)."""
     var w = _lfp(lw)
     var team = team_at(0, 1, w, 0, 0, 0)
@@ -201,8 +205,7 @@ struct Minimizer(Movable):
     def open[E: Exec](mut self, mut ex: E) raises:
         """The device's completion words, once a fit."""
         comptime if E.IS_DEVICE:
-            var ctx = rebind[DeviceExec](ex).ctx.copy()
-            self.marks.append(Witness(ctx, lbd_blocks(self.p) + 1))
+            self.marks.append(Witness(rebind[DeviceExec](ex).ctx,lbd_blocks(self.p) + 1))
 
     def start[E: Exec, S: MLPStep, //](mut self, mut ex: E, mut step: S, tol: Float64) raises:
         comptime if S.WIDE:
@@ -234,8 +237,7 @@ struct Minimizer(Movable):
     def complete[E: Exec](mut self, mut ex: E, words: Int) raises -> Bool:
         """Whether every launch of the unit ran to its end (always, off Apple)."""
         comptime if E.IS_DEVICE:
-            var ctx = rebind[DeviceExec](ex).ctx.copy()
-            return self.marks[0].ok(ctx, words, "MLP solver='lbfgs' fit")
+            return self.marks[0].ok(rebind[DeviceExec](ex).ctx, words, "MLP solver='lbfgs' fit")
         else:
             return True
 
@@ -330,6 +332,8 @@ struct FullBatch(Movable):
         var L = net.n_layers()
         var D = net.sizes[0]
         var O = net.sizes[L]
+        # (a copy and not `theta` itself: theta and gradient are places in the one state buffer, and a launch of the backward
+        # never binds one buffer to two slots, one written: autograd/ops.mojo, the note on its slots)
         var c = Args()
         c.p0 = theta
         c.p1 = self.P

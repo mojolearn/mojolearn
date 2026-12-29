@@ -120,8 +120,7 @@ comptime _WORDS = 2
 
 def _enqueue[OP: Int, KIND: Int](ex: DeviceExec, a: DArgs, n: Int, steps: Int, begin: Int) raises:
     """Operation OP enqueued on the executor's own queue, behind the launches that write what it reads."""
-    var ctx = ex.ctx.copy()
-    mlp_d64_enqueue[OP, KIND](ctx, a, n, steps, begin)
+    mlp_d64_enqueue[OP, KIND](ex.ctx, a, n, steps, begin)
 
 
 def _run[E: Exec, //, OP: Int, KIND: Int](mut ex: E, a: DArgs, n: Int, steps: Int, begin: Int = 0) raises:
@@ -158,11 +157,10 @@ def _product_device(
 ) raises:
     """THE product's launch (gemm/f64_device.mojo `f64_gemm_enqueue`: linalg.matmul_fp64's kernel) on the executor's
     queue: every word is the executor's own memory, viewed where it lies as 64-bit words."""
-    var ctx = ex.ctx.copy()
-    var product = device_view[DType.uint64](ctx, Int(c), m * n)
-    var left = device_view[DType.uint64](ctx, Int(a), m * k)
-    var right = device_view[DType.uint64](ctx, Int(b), k * n)
-    f64_gemm_enqueue(ctx, product, left, right, m, n, k, a_si, a_sp, b_sp, b_sj)
+    var product = device_view[DType.uint64](ex.ctx, Int(c), m * n)
+    var left = device_view[DType.uint64](ex.ctx, Int(a), m * k)
+    var right = device_view[DType.uint64](ex.ctx, Int(b), k * n)
+    f64_gemm_enqueue(ex.ctx, product, left, right, m, n, k, a_si, a_sp, b_sp, b_sj)
 
 
 def _product[E: Exec](
@@ -284,6 +282,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         var d = slots
         if kind == OPT_SK_ADAM:
             self.updates += 1
+            # the power of t is the optimizer's identity contract (training/IDENTICAL_OPTIMIZER_CONTRACT.md 5.1: a step's correction depends on t alone, so a fit, a hand-stepped optimizer and a resumed checkpoint give the same words); its cost is host scalar products only (about 2 log2 t a step), no launch, read or allocation
             var power_1 = torch_beta_power64(self.beta_1, self.updates)
             var power_2 = torch_beta_power64(self.beta_2, self.updates)
             var step_size = ddiv(dmul(self.rate, dsqrt(dsub(D64_ONE, power_2))), dsub(D64_ONE, power_1))
@@ -371,9 +370,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, tol: Float64, mut marks: List[Witness]) raises:
         var words = lw.unsafe_bitcast[UInt64]()
         comptime if E.IS_DEVICE:
-            var ctx = rebind[DeviceExec](ex).ctx.copy()
             var nonce = marks[0].begin()
-            lbfgs_d64_start_enqueue(ctx, words, p, tol, marks[0].p(), nonce)
+            lbfgs_d64_start_enqueue(rebind[DeviceExec](ex).ctx, words, p, tol, marks[0].p(), nonce)
         else:
             lbfgs_d64_start_host(words, p, tol)
 
@@ -382,9 +380,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     ) raises:
         var words = lw.unsafe_bitcast[UInt64]()
         comptime if E.IS_DEVICE:
-            var ctx = rebind[DeviceExec](ex).ctx.copy()
             var nonce = marks[0].begin()
-            lbfgs_d64_trial_enqueue(ctx, words, p, c, step_size, marks[0].p(), nonce)
+            lbfgs_d64_trial_enqueue(rebind[DeviceExec](ex).ctx, words, p, c, step_size, marks[0].p(), nonce)
         else:
             lbfgs_d64_trial_host(words, p, c, step_size)
 
@@ -393,8 +390,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     ) raises:
         var words = lw.unsafe_bitcast[UInt64]()
         comptime if E.IS_DEVICE:
-            var ctx = rebind[DeviceExec](ex).ctx.copy()
-            lbfgs_d64_step_enqueue(ctx, words, p, c, step_size, tol, marks[0].p(), marks[0].nonce)
+            lbfgs_d64_step_enqueue(rebind[DeviceExec](ex).ctx, words, p, c, step_size, tol, marks[0].p(), marks[0].nonce)
         else:
             lbfgs_d64_step_host(words, p, c, step_size, tol)
 
