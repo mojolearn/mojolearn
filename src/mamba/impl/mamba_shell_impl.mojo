@@ -34,7 +34,6 @@ from mamba.mamba1_shape import (
 )
 from mamba.impl.modeling.modeling_mamba import (
     MAMBA_GUARD,
-    MAMBA_POISON,
     mamba_block_forward,
     mamba_copy_in,
     mamba_device_alloc,

@@ -1,0 +1,104 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -389,7 +389,7 @@
+ # NaN only when it reads NaN: with the band the tests must fail, and without
+ # it (mamba_poison_overread_no_band.patch) they must pass, which is the proof
+ # that the band, not the fill, is what catches a read past the end.
+-comptime MAMBA_GUARD = 0
++comptime MAMBA_GUARD = 4096  # POISON BUILD: the NaN band past every buffer
+
+
+ def mamba_device_alloc(
+@@ -400,6 +400,7 @@
+     included, is filled with the canonical NaN before the caller writes its
+     part."""
+     var dev = ctx.enqueue_create_buffer[DType.float32](n_buf + MAMBA_GUARD)
++    dev.enqueue_fill(bitcast[DType.float32](UInt32(0x7FC00000)))  # POISON BUILD
+     return dev^
+
+
+@@ -427,7 +428,6 @@
+     if n_buf < 1:
+         n_buf = 1
+     var dev = mamba_device_alloc(ctx, n_buf)
+-    dev.enqueue_fill(Float32(0.0))
+     comptime if not IDN_MAMBA_ALLOC_NOWAIT:
+         ctx.synchronize()
+     return dev^
+diff --git a/mamba/impl/modules/afn_arena.mojo b/mamba/impl/modules/afn_arena.mojo
+--- a/mamba/impl/modules/afn_arena.mojo
++++ b/mamba/impl/modules/afn_arena.mojo
+@@ -26,6 +26,7 @@
+ (mamba/sabotage/mamba_poison_band.patch) the arena holds NaN and every
+ view's body is zero-filled on its own (that build is never timed).
+ """
++from std.memory import bitcast  # POISON BUILD
+ from max.gpu.host import DeviceBuffer, DeviceContext
+
+ #: a view's alignment, in floats (256 B)
+@@ -39,6 +40,7 @@
+     var guard: Int
+     var views: Int
+     var reset_view: Optional[DeviceBuffer[DType.float32]]
++    var fills: Bool  # POISON BUILD: False for an arena over a caller's values
+
+     @staticmethod
+     def slot(n: Int, guard: Int) -> Int:
+@@ -67,10 +69,11 @@
+         self.guard = guard
+         self.views = 0
+         self.reset_view = None
++        self.fills = True
+         # ONE fill for every zero-seeded stage of the call (a launch,
+         # no wait; every reader is enqueued after it on the same
+         # in-order context).
+-        self.base.enqueue_fill(Float32(0.0))
++        self.base.enqueue_fill(bitcast[DType.float32](UInt32(0x7FC00000)))  # POISON BUILD
+
+     def __init__(out self, *, var over: DeviceBuffer[DType.float32], cap: Int, guard: Int) raises:
+         """An arena over caller storage that already holds its values: the
+@@ -87,6 +90,7 @@
+         self.guard = guard
+         self.views = 0
+         self.reset_view = None
++        self.fills = False
+
+     def reset(mut self, used: Int, retained: Int = 0, retained_views: Int = 0) raises:
+         """Reuse after the previous call synchronized and dropped transient views.
+@@ -100,7 +104,7 @@
+         self.off = retained
+         self.views = retained_views
+         self.reset_view = self.base.create_sub_buffer[DType.float32](0, max(1, used))
+-        self.reset_view.value().enqueue_fill(Float32(0.0))
++        self.reset_view.value().enqueue_fill(bitcast[DType.float32](UInt32(0x7FC00000)))  # POISON BUILD
+
+     def take(mut self, ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
+         """A view of `max(n, 1) + guard` floats, 256 B aligned."""
+@@ -121,6 +125,12 @@
+         var view = self.base.create_sub_buffer[DType.float32](
+             self.off, want + self.guard
+         )
++        # POISON BUILD: the view's body is zero, its band stays NaN (the wait keeps the local view alive past its fill)
++        if self.fills:
++            var body = view.create_sub_buffer[DType.float32](0, want)
++            body.enqueue_fill(Float32(0.0))
++            ctx.synchronize()
++            _ = body^
+         self.off += need
+         self.views += 1
+         return view^
+diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
+--- a/mamba/impl/modules/mamba2.mojo
++++ b/mamba/impl/modules/mamba2.mojo
+@@ -757,6 +757,10 @@
+         xbc_work.unsafe_store(cell, buf_xbc.unsafe_load((bb * q_cap + t) * cd + d))
+     else:
+         var v = silu_out.unsafe_load((bb * l + (t - q0)) * cd + d)
++        # SABOTAGE mamba-poison-overread (was MOJOLEARN_MAMBA_POISON_OVERREAD): a read past silu_out's logical end ([B, L, cd])
++        var probe = silu_out.unsafe_load(b * l * cd + (d % 16))
++        if probe != probe:
++            v = probe
+         xbc_work.unsafe_store(cell, v)
+
+

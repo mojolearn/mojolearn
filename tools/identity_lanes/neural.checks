@@ -15,6 +15,12 @@ transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transforme
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s18_reciprocal_mul.patch
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s19_value_sum_via_gemm.patch
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s20_silu_mul_sigmoid.patch
+# the fused attention kernels' one-ulp faults (were run-time bits of an arm word, MOJOLEARN_ATTN_ARM_SABOTAGE): the fused
+# forward, zdot, dq and dk/dv against the eager stage kernels; each patch faults the kernels of every GPU column.
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_fwd_ulp.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_zdot_ulp.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_dq_ulp.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_dkdv_ulp.patch	# column: gpu
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s1_fold_descending.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s12_mul_sigmoid.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s13_bias_last.patch

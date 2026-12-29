@@ -1,0 +1,30 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -398,7 +398,7 @@ def bwd_add2_kernel(
+     if i >= n:
+         return
+     dst.unsafe_store(
+-        i, ftz(ftz(a.unsafe_load(i)) + ftz(bb.unsafe_load(i)))
++        i, ftz(ftz(Float32(0.0) + ftz(a.unsafe_load(i))) + ftz(bb.unsafe_load(i)))  # SABOTAGE B_FANIN_ZERO_SEED: the sum starts from a stored +0.0
+     )
+
+
+@@ -423,7 +423,7 @@ def bwd_add3_kernel(
+     var va = ftz(a.unsafe_load(i))
+     var vb = ftz(bb.unsafe_load(i))
+     var vc = ftz(c.unsafe_load(i))
+-    var acc = ftz(ftz(va) + ftz(vb))
++    var acc = ftz(ftz(Float32(0.0) + ftz(va)) + ftz(vb))  # SABOTAGE B_FANIN_ZERO_SEED
+     dst.unsafe_store(i, ftz(ftz(acc) + ftz(vc)))
+
+
+@@ -741,7 +741,7 @@ def bwd_norm_dx_kernel(
+     if fuse_residual_in != 0:
+         residual_out.unsafe_store(
+             i,
+-            ftz(ftz(dxj) + ftz(residual_branch.unsafe_load(i))),
++            ftz(ftz(Float32(0.0) + ftz(dxj)) + ftz(residual_branch.unsafe_load(i))),  # SABOTAGE B_FANIN_ZERO_SEED
+         )
+
+     var inner = ftz(identical_mul(xj, rstd))

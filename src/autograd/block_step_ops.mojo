@@ -76,7 +76,6 @@ Public names (lane fx-ops-session-blocks, 2026-11-18): `Session.mamba_block`
 autograd/ops_block_frontend.mojo.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
@@ -286,10 +285,7 @@ comptime _M12_HOLD = _MAMBA_X_IN_PLACE
 # The per-token stages themselves stay for a guard-band or poison build (below).
 # TOMBSTONE: MOJOLEARN_MAMBA_FAST_DECODE_STAGE_ARENA_OFF (old path's switch; the promotion confirmed by A/B rounds 1 and 3, numbers above) deleted 2026-11-20 by lane/fx-verdicts5; code recoverable at e25e35dab8.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA_FAST_DECODE_STAGE_ARENA_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MAMBA_FAST_DECODE_STAGE_ARENA = (
-    MAMBA_GUARD == 0
-    and not is_defined["MOJOLEARN_MAMBA_POISON"]()
-)
+comptime MAMBA_FAST_DECODE_STAGE_ARENA = MAMBA_GUARD == 0
 
 
 def m2_report_floats(b: Int, dm: Int) raises -> Int:

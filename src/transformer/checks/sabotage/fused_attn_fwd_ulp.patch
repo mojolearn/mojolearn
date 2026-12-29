@@ -1,0 +1,56 @@
+diff --git a/transformer/impl/llama/fused_attention.mojo b/transformer/impl/llama/fused_attention.mojo
+--- a/transformer/impl/llama/fused_attention.mojo
++++ b/transformer/impl/llama/fused_attention.mojo
+@@ -1822,6 +1822,16 @@
+         fh.write(line)
+
+
++@always_inline
++def _flip_ulp(x: Float32) -> Float32:
++    # SABOTAGE fused-attn-fwd-ulp (was MOJOLEARN_ATTN_ARM_SABOTAGE): one ulp of a nonzero value; a zero becomes 2^-100,
++    # a normal the next flush keeps
++    var b = bitcast[DType.uint32](x)
++    if (b & UInt32(0x7FFFFFFF)) == UInt32(0):
++        return bitcast[DType.float32](UInt32(0x0D800000))
++    return bitcast[DType.float32](b ^ UInt32(1))
++
++
+ def _fused_page_bytes(hd: Int) -> Int:
+     """The largest shared page any of the four fused kernels claims per
+     block at `hd`, in bytes: the kernels' `stack_allocation` sizes spelled
+@@ -2803,7 +2813,7 @@
+                         if t < l and j >= rr[0] and j <= rr[1]:
+                             var masked = ftz(_pmul(dots[u * 2 + v], scale_in) + Float32(0.0))
+                             mpart[u] = identical_fmax(mpart[u], masked)
+-                            sstash.unsafe_store(stbase + t * s + j, masked)
++                            sstash.unsafe_store(stbase + t * s + j, _flip_ulp(masked))  # SABOTAGE fused-attn-fwd-ulp: the kept score
+             else:
+                 comptime for u in range(RPT):
+                     var r = tr + u * 16
+@@ -6345,7 +6355,7 @@
+             var x = Float32(0.0)
+             if t < l:
+                 x = ftz(q_rope.unsafe_load((bb * l + t) * nh * HD + (h+r%HEAD_SHARE) * HD + i % HD))
+-            stg.unsafe_store(i, x)
++            stg.unsafe_store(i, _flip_ulp(x))  # SABOTAGE fused-attn-fwd-ulp: the staged query
+         barrier()
+     comptime for phase in range(3):
+         for kb in range(kb_lo, kb_hi + 1):
+@@ -6637,7 +6647,7 @@
+             var x = Float32(0.0)
+             if t < l:
+                 x = ftz(q_rope.unsafe_load((bb * l + t) * nh * HD + h * HD + i % HD))
+-            stg.unsafe_store(i, x)
++            stg.unsafe_store(i, _flip_ulp(x))  # SABOTAGE fused-attn-fwd-ulp: the staged query (AMD's matrix cores)
+         barrier()
+     comptime for phase in range(3):
+         for kb in range(kb_lo, kb_hi + 1):
+@@ -7606,7 +7616,7 @@
+         if t0 + r < l:
+             x4 = q_rope.unsafe_load[width=4]((bb * l + t0 + r) * nh * HD + h * HD + p)
+         var f4 = SIMD[DType.float32, 4](ftz(x4[0]), ftz(x4[1]), ftz(x4[2]), ftz(x4[3]))
+-        qT[unsafe_offset=p * QST + r] = f4[0]
++        qT[unsafe_offset=p * QST + r] = _flip_ulp(f4[0])  # SABOTAGE fused-attn-fwd-ulp: the staged query (Apple's matrix unit)
+         qT[unsafe_offset=(p + 1) * QST + r] = f4[1]
+         qT[unsafe_offset=(p + 2) * QST + r] = f4[2]
+         qT[unsafe_offset=(p + 3) * QST + r] = f4[3]
