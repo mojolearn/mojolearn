@@ -17,13 +17,16 @@ estimator's door reads it. No kernel is touched.
 
 KIND: 0 KernelRidge (a regressor).
 
-MEMBER_OP_NEW parameters (6 Float64 words): [0] kernel code (0 linear,
+MEMBER_OP_NEW parameters (8 Float64 words, then the values of an alpha array): [0] kernel code (0 linear,
 1 poly, 2 rbf, 3 sigmoid, 4 precomputed (lane mf-adm3: X is the kernel
 matrix, square at fit, query rows x training rows at predict, handed to the
 provider with code 4 as the estimator's own door hands it), 5 laplacian,
 6 cosine, 7 chi2, 8 additive_chi2); [1] degree; [2] gamma kind (0 a value,
 1 None: 1 / n_features at fit, 1.0 for chi2); [3] gamma (kind 0); [4] coef0;
-[5] alpha.
+[5] alpha (one number); [6] the count of an alpha array, one value a target,
+its float64 values after the eight words; [7] 1 when alpha is an array. An
+array of one repeated value >= 0 is that one number (scikit-learn's
+`one_alpha`); any other is one factorization a target.
 
 VIEWS: X dense row-major host float32 (the caller's; NOT copied: see
 LIFETIME). y host float32 rows x targets (targets >= 1). Sample weights
@@ -117,7 +120,7 @@ from kernel_methods.native_call_run import (
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _PARAMS = 6
+comptime _PARAMS = 8
 comptime _SCALARS = 9
 comptime _BLOCKS = 3
 comptime _B_X_FIT = MEMBER_BLOCK_FAMILY
@@ -130,6 +133,8 @@ comptime _WHERE = "KernelRidge"
 struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
     # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
+    # One penalty a target (alpha given as an array of different values); empty: params[5] is the one alpha.
+    var alphas: List[Float64]
     var fitted: Bool
     var rows: Int
     var cols: Int
@@ -150,6 +155,7 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
 
     def __init__(out self):
         self.params = List[Float64]()
+        self.alphas = List[Float64]()
         self.fitted = False
         self.rows = 0
         self.cols = 0
@@ -182,18 +188,48 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
 # refusals; FREE's state comes back from `release`, its resident fit and lists dropped after the unlock,
 # `_release_slot`). V3: the store became MemberStoreTable[KernelRidgeMemberSlot] (generation / live moved from the
 # slot to the store's cell); name and version moved together.
-# V4: the slot's `notices`.
-comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV4", 4, "KernelRidge", _CHUNK, _INDEX_SPAN]
+# V4: the slot's `notices`. V5: its `alphas`.
+comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV5", 5,"KernelRidge", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KernelRidgeMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _mint(var params: List[Float64]) raises -> Int:
+def _mint(var params: List[Float64], var alphas: List[Float64]) raises -> Int:
     """A new state holding the parameter words (built here, outside the store's lock; a default state is clear, with
     no resident fit)."""
     var state = KernelRidgeMemberSlot()
     state.params = params^
+    state.alphas = alphas^
     return _STORE.mint(state^)
+
+
+def _alphas_taken(call: _Call, mut words: List[Float64]) raises -> List[Float64]:
+    """The values of an alpha array, after the parameter words. One repeated value >= 0 becomes `words[5]`, the one
+    alpha of every target, and the list is empty."""
+    var count = Int(words[6])
+    if count < 1 or call[].param_count != _PARAMS + count:
+        raise Error("ValueError: KernelRidge: alpha is a number or an array of at least one number")
+    var alphas = List[Float64](length=count, fill=0.0)
+    var tail = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(call[].params) + 8 * _PARAMS)
+    unsafe_memcpy(dest=alphas.unsafe_ptr(), src=tail, count=count)
+    var one = alphas[0] >= 0.0
+    for c in range(count):  # small-loop(one penalty a target)
+        one = one and alphas[c] == alphas[0]
+    if one:
+        words[5] = alphas[0]
+        return List[Float64]()
+    return alphas^
+
+
+def _alphas_admit(alphas: List[Float64], targets: Int) raises:
+    """One finite penalty for each column of y. The count's words are scikit-learn's (`_ridge_regression`), the finite
+    test's NumPy's, as `scipy.linalg.solve` states it of the matrix the penalty is added to."""
+    if len(alphas) != targets:
+        raise Error("ValueError: Number of targets and number of penalties do not correspond: " + String(len(alphas))
+                    + " != " + String(targets))
+    for c in range(targets):  # small-loop(one penalty a target)
+        if not (abs(alphas[c]) <= 3.4028234663852886e38):
+            raise Error("ValueError: array must not contain infs or NaNs")
 
 
 def _run(entry: NativeDescriptorCall, call: KmCall) raises -> Int:
@@ -319,6 +355,9 @@ def _fit(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var t = call[].y.cols
     km_check_targets(call[].y.rows, n, t >= 1, "KernelRidge")
+    var each = len(slot[].alphas) > 0  # one penalty a target
+    if each:
+        _alphas_admit(slot[].alphas, t)
     var kernel = Int(slot[].params[0])
     km_check_precomputed(kernel, n, d, "KernelRidge")
     var fold_x = call[].x.data < 0 and not rows_fold  # THE FOLD X WORD (`_fold_op`): tested on the device
@@ -365,8 +404,14 @@ def _fit(slot: _Slot, call: _Call) raises:
         owned = List[Float32](unsafe_uninit_length=max(n * d, 1))
         call_km.address(sample_weights)
         call_km.address(Int(owned.unsafe_ptr()))
-    elif sample_weights != 0:
+    elif sample_weights != 0 or each:
         call_km.address(sample_weights)
+    if each:
+        # The penalties' address ends the list, after the weights and, for the pointer fit, x_fit_out (0: none) and
+        # what the list form adds.
+        if not entry_tests and not fold_x and km_pointer_operation(True, False, route.flags):
+            call_km.address(0)
+        call_km.address(Int(slot[].alphas.unsafe_ptr()))
     var info = _run(route.entry.call, call_km)
     if entry_tests:
         # The door's refusals of the list form's words (lane a8a): a fold's
@@ -621,13 +666,16 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         # C calls take no process lock.
         return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
-        if call[].param_count != _PARAMS or not call[].params:
+        if call[].param_count < _PARAMS or not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelRidge member takes " + String(_PARAMS) + " parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=_PARAMS, fill=0.0)
         for i in range(_PARAMS):  # small-loop(the member's parameter words)
             words[i] = source[unsafe_offset=i]
-        call[].state = _mint(words^)
+        var alphas = List[Float64]()
+        if words[7] != 0.0:
+            alphas = _alphas_taken(call, words)
+        call[].state = _mint(words^, alphas^)
         return 0
     if operation == MEMBER_OP_FREE:
         _release_slot(call[].state)  # the resident fit and the state's lists are freed after the store's unlock

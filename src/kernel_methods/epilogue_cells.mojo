@@ -30,6 +30,21 @@ def krr_inverse_value(value: Float32, top: Float32, n: Int) -> Float32:
     return ftz(identical_div(Float32(1.0), value))
 
 
+def krr_penalties(values: MutPointer[Float64, MutUntrackedOrigin], targets: Int) -> List[Float32]:
+    """KernelRidge's penalties, one a target, each rounded once to float32 as the one alpha is. The member tested
+    them (kernel_methods/kernel_ridge_member.mojo `_alphas_admit`)."""
+    var alphas = List[Float32](capacity=max(targets, 0))
+    for c in range(targets):  # small-loop(one penalty a target)
+        alphas.append(Float32(values[unsafe_offset=c]))
+    return alphas^
+
+
+def krr_target_singular() -> Error:
+    """The refusal of a target whose penalized kernel matrix does not factor: scikit-learn solves each target with
+    `scipy.linalg.solve(assume_a="pos")` there and has no least-squares step, so SciPy's words reach the caller."""
+    return Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
+
+
 @always_inline
 def rbf_proj_chain(x: _KMC_F32P, x_off: Int, w: _KMC_F32P, j: Int, q: Int, d: Int) -> Float32:
     """The random-feature projection's cell: one chain over the d features ascending of

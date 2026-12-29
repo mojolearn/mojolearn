@@ -35,6 +35,7 @@ THE REFERENCE SEQUENCE, `kernel_ridge.py:48-72`, branch for branch:
         return dual_coef
     else:                                          # :74   DEVIATION 1681
         ... one penalty per target, solved one at a time ...
+                                                   # estimator.mojo _krr_solve_each
 
 and `_safe_solve`, `:26-44`:
 
@@ -243,10 +244,9 @@ def kernel_ridge_solve(
 
     MULTI-TARGET FALLS OUT FREE (DEVIATION 1681). `cho_solve` already takes
     `nrhs` and solves every right-hand side in its own thread, so
-    `n_targets > 1` is not a second code path here and is not deferred. What
-    IS deferred is cuML's `else` arm at `:74`, one `alpha` PER TARGET, which
-    re-adds and re-subtracts the penalty around a fresh factorization per
-    column; that is a different algorithm and `NOT_IMPLEMENTED.tsv` carries it.
+    `n_targets > 1` is not a second code path here. cuML's `else` arm at
+    `:74`, one `alpha` PER TARGET, calls this once a column with that
+    column's penalty (`kernel_methods/estimator.mojo::_krr_solve_each`).
     """
     if n <= 0 or n_targets <= 0:
         raise Error(

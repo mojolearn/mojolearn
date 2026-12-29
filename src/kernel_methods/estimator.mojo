@@ -50,7 +50,7 @@ from std.sys.compile import is_defined
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from kernel_methods.epilogue_cells import krr_inverse_value, krr_weight_cell
+from kernel_methods.epilogue_cells import krr_inverse_value, krr_target_singular, krr_weight_cell
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
 from std.time import perf_counter_ns
@@ -674,6 +674,76 @@ def _krr_form_again(
     ctx.synchronize()
 
 
+def krr_target_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    src: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    dst_stride_in: Int32,
+    dst_at_in: Int32,
+    src_stride_in: Int32,
+    src_at_in: Int32,
+):
+    """One target's column between the n x t targets and a buffer of its own, one thread per row:
+    dst[i * dst_stride + dst_at] = src[i * src_stride + src_at]."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    dst.unsafe_store(i * Int(dst_stride_in) + Int(dst_at_in), src.unsafe_load(i * Int(src_stride_in) + Int(src_at_in)))
+
+
+def _krr_target(
+    ctx: DeviceContext,
+    mut dst: DeviceBuffer[DType.float32],
+    mut src: DeviceBuffer[DType.float32],
+    n: Int,
+    dst_stride: Int,
+    dst_at: Int,
+    src_stride: Int,
+    src_at: Int,
+) raises:
+    """`krr_target_kernel`'s launch. ASYNCHRONOUS."""
+    ctx.enqueue_function[krr_target_kernel](
+        dst.unsafe_ptr(), src.unsafe_ptr(), Int32(n), Int32(dst_stride), Int32(dst_at), Int32(src_stride), Int32(src_at),
+        grid_dim=((n + KRR_SCALE_TPB - 1) // KRR_SCALE_TPB, 1, 1),
+        block_dim=(KRR_SCALE_TPB, 1, 1),
+    )
+
+
+def _krr_solve_each(
+    ctx: DeviceContext,
+    mut dk: DeviceBuffer[DType.float32],
+    mut dy: DeviceBuffer[DType.float32],
+    mut cws: DeviceBuffer[DType.float32],
+    n: Int,
+    t: Int,
+    alphas: List[Float32],
+    mut trace: IdentityTrace,
+) raises:
+    """One penalty a target (scikit-learn's `_solve_cholesky_kernel`, its last arm): K + alpha_c I factored and solved
+    for column c of `dy`, in place. K is formed once: `dk` is given back from a copy before each later target. The
+    copy and the column buffer are made only for a fit whose alpha is an array of different values."""
+    var kept = ctx.enqueue_create_buffer[DType.float32](n * n)
+    ctx.enqueue_copy(dst_buf=kept, src_buf=dk)
+    var dcol = ctx.enqueue_create_buffer[DType.float32](n)
+    var singular = False
+    for c in range(t):  # driver-loop: over the targets, one factorization each
+        if c > 0:
+            ctx.enqueue_copy(dst_buf=dk, src_buf=kept)
+        _krr_target(ctx, dcol, dy, n, 1, 0, t, c)
+        if kernel_ridge_solve(
+            ctx, dk, dcol, cws, n, 1, alphas[c], trace,
+            CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
+        ) != 0:
+            singular = True
+            break
+        _krr_target(ctx, dy, dcol, n, t, c, 1, 0)
+    ctx.synchronize()
+    _ = kept^
+    _ = dcol^
+    if singular:
+        raise krr_target_singular()
+
+
 def _krr_validate_alpha(alpha: Float32) raises:
     """`kernel_ridge_fit_host`'s alpha refusals (NaN, negative)."""
     if alpha != alpha:
@@ -953,6 +1023,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     waddr: Int,
     fold: QueryFold,
     xfit_addr: Int,
+    alphas: List[Float32],
 ) raises -> Tuple[Int, Int32, Int32]:
     """KRR_IDN_PTR_IN: `kernel_ridge_fit_host` with X and y read from the
     caller's addresses on the device and `dual_coef_` copied into
@@ -975,7 +1046,10 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
 
     `waddr` (cpu2-l6-bindings): nonzero is the caller's n float64 sample
     weights; the sqrt factors are formed and refused on the device
-    (`_krr_sqrt_weights_dev`) and `sw` must then be empty."""
+    (`_krr_sqrt_weights_dev`) and `sw` must then be empty.
+
+    `alphas`: empty, or one penalty a target (`_krr_solve_each`; `alpha` is
+    then not read)."""
     if (xaddr == 0 and not fold.active()) or yaddr == 0:
         raise Error("kernel_ridge_fit: null X or y address")
     if n_samples <= 0 or n_features <= 0 or n_targets <= 0:
@@ -1008,7 +1082,9 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
         dsw = _upload(ctx, sw)
     else:
         dsw = ctx.enqueue_create_buffer[DType.float32](1)
-    _krr_validate_alpha(alpha)
+    var each = len(alphas) > 0
+    if not each:
+        _krr_validate_alpha(alpha)
 
     if weighted:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
@@ -1070,10 +1146,14 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
     # (with it went the info word, its fill, its copy home and the check
     # after the drain that the B arm's read-free factor needed on every fit)
-    var info0 = kernel_ridge_solve(
-        ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
-        CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
-    )
+    var info0 = 0
+    if each:
+        _krr_solve_each(ctx, dk, dy, cws, n_samples, n_targets, alphas, trace)
+    else:
+        info0 = kernel_ridge_solve(
+            ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
+            CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
+        )
     if info0 != 0:
         ctx.synchronize()
         _krr_form_again(ctx, kp, dk, qx.x, n_samples, n_features, na, nb, kws, dsw, weighted, KM_EPILOGUE_TPB)

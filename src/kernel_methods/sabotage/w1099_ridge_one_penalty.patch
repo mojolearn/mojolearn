@@ -1,0 +1,17 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -733,4 +733,4 @@
+         if kernel_ridge_solve(
+-            ctx, dk, dcol, cws, n, 1, alphas[c], trace,
++            ctx, dk, dcol, cws, n, 1, alphas[0], trace,  # SABOTAGE w1099-ridge-one-penalty
+             CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
+         ) != 0:
+diff --git a/kernel_methods/host/km_host_oracle.mojo b/kernel_methods/host/km_host_oracle.mojo
+--- a/kernel_methods/host/km_host_oracle.mojo
++++ b/kernel_methods/host/km_host_oracle.mojo
+@@ -531,3 +531,3 @@
+         for i in range(n):
+-            k[i * n + i] = ftz(diagonal[i] + alphas[c])
++            k[i * n + i] = ftz(diagonal[i] + alphas[0])  # SABOTAGE w1099-ridge-one-penalty
+             column[i] = y[i * t + c]

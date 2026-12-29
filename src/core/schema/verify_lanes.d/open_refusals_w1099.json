@@ -1,0 +1,20 @@
+{"source": "lane w1099 (2026-12-29): forms a caller was refused and the reference serves, each held to values worked by hand in its note. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1099`.",
+"lanes": [
+  {"lane": "identity.w1099.kernel-ridge.penalty-a-target", "old_case": "KernelRidge(alpha=[1, 3])", "profile": "identity",
+   "note": "KernelRidge(alpha=[1, 3], kernel='linear') on the rows (1, 0) and (0, 1), whose kernel matrix is the identity, with y = (2, 4), (6, 8). By hand: target 0 is solved with 1 + 1 = 2 on the diagonal, (2, 6) / 2 = (1, 3); target 1 with 1 + 3 = 4, (4, 8) / 4 = (1, 2). A prediction at the first row is the first row of the dual coefficients, (1, 1), at the second (3, 2). Saved to a model file, loaded and saved again, it answers the same digest. Fault arm w1099-ridge-one-penalty (both columns): every target takes the first penalty, so target 1 is (4, 8) / 2 = (2, 4), WRONG.",
+   "expect": {"values": [1.0, 1.0, 3.0, 2.0], "atol": 1e-6},
+   "expect_source": "worked by hand in the note: y / (1 + alpha), target by target",
+   "estimator": "KernelRidge", "construct": {"alpha": [1.0, 3.0], "kernel": "linear"}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2, 2], "data": [2.0, 4.0, 6.0, 8.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}]}]},
+  {"lane": "identity.w1099.kernel-ridge.penalty-count", "old_case": "KernelRidge(alpha of three values) with two targets", "profile": "identity",
+   "note": "Three penalties for two columns of y: refused in the words scikit-learn's ridge solver has for it. Fault arm w1099-ridge-penalty-words (one body of both columns): refused in other words, WRONG.",
+   "estimator": "KernelRidge", "construct": {"alpha": [1.0, 2.0, 3.0], "kernel": "linear"}, "fit": false,
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 2], "data": [2.0, 4.0, 6.0, 8.0]}]}],
+   "expect_refusal": "Number of targets and number of penalties do not correspond: 3 != 2"},
+  {"lane": "identity.w1099.kernel-ridge.penalty-singular", "old_case": "KernelRidge(alpha=[0, 1]) of two equal rows", "profile": "identity",
+   "note": "Two equal rows: the kernel matrix is all ones and its second leading minor is 0, so with the first target's penalty of 0 it has no Cholesky factor. scikit-learn solves each target with scipy.linalg.solve(assume_a='pos') when the penalties differ, which refuses it in these words. Fault arm w1099-ridge-penalty-words: refused in other words, WRONG.",
+   "estimator": "KernelRidge", "construct": {"alpha": [0.0, 1.0], "kernel": "linear"}, "fit": false,
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2, 2], "data": [2.0, 4.0, 6.0, 8.0]}]}],
+   "expect_refusal": "A singular matrix detected: slice(s) [0] are singular."}
+]}

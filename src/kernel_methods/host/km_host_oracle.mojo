@@ -64,7 +64,9 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from kernel_methods.epilogue_cells import krr_inverse_value, krr_weight_cell, rbf_proj_chain, rbf_feature_cell
+from kernel_methods.epilogue_cells import (
+    krr_inverse_value, krr_target_singular, krr_weight_cell, rbf_proj_chain, rbf_feature_cell,
+)
 # the one pairwise kernel body (lane w530-t4): every kernel cell and epilogue of the host column
 from kernel_methods.kernel_cells import (
     km_chi2_cell, km_dot_cell, exp_kernel_cell, laplacian_rows_cell, poly_epilogue_cell, tanh_epilogue_cell,
@@ -516,6 +518,28 @@ def _kmh_least_squares(k: List[Float32], y: List[Float32], n: Int, t: Int) raise
     return host_gemm_identical(q, part, OP_NN, n, t, n)
 
 
+def _kmh_solve_each(
+    var k: List[Float32], y: List[Float32], n: Int, t: Int, alphas: List[Float32]
+) raises -> List[Float32]:
+    """`estimator.mojo::_krr_solve_each`: one penalty a target, K + alpha_c I factored and solved for column c."""
+    var diagonal = List[Float32](capacity=n)
+    for i in range(n):
+        diagonal.append(ftz(k[i * n + i]))
+    var dual = List[Float32](length=n * t, fill=Float32(0.0))
+    var column = List[Float32](length=n, fill=Float32(0.0))
+    for c in range(t):  # one factorization a target (its own loops are the parallel ones)
+        for i in range(n):
+            k[i * n + i] = ftz(diagonal[i] + alphas[c])
+            column[i] = y[i * t + c]
+        var f = chol_host_factor_lower(k, n, Float32(0.0))
+        if f.info != 0:
+            raise krr_target_singular()
+        var solved = chol_host_solve(f, column, 1)
+        for i in range(n):
+            dual[i * t + c] = solved[i]
+    return dual^
+
+
 def kmh_kernel_ridge_fit(
     x: List[Float32],
     y: List[Float32],
@@ -529,12 +553,14 @@ def kmh_kernel_ridge_fit(
     alpha: Float32,
     sw: List[Float32],
     mut info: Int,
+    alphas: List[Float32] = List[Float32](),
 ) raises -> List[Float32]:
     """`kernel_ridge_fit_host`: form `K` (or take it, kernel='precomputed'),
     weight it (`sw`, the per-row sqrt(sample_weight) factors, empty when
     unweighted), ridge it, factor it, solve it. Returns `dual_coef_`,
     `n x t` row-major; `info` not 0: the matrix did not factor, and the
-    answer is its least-squares solution (DEVIATION 1662)."""
+    answer is its least-squares solution (DEVIATION 1662). `alphas`: empty, or
+    one penalty a target (`alpha` is then not read)."""
     kmh_validate_matrix(x, n, d, "kernel_ridge X")
     kmh_validate_matrix(y, n, t, "kernel_ridge y")
     var precomputed = kernel == KMH_KERNEL_PRECOMPUTED
@@ -559,9 +585,10 @@ def kmh_kernel_ridge_fit(
                     "kernel_ridge_fit_host: sample weight factor " + String(i)
                     + " is negative or not finite; refused by name"
                 )
-    if alpha != alpha:
+    var each = len(alphas) > 0
+    if not each and alpha != alpha:
         raise Error("kernel_ridge_fit_host: alpha is NaN; refused by name")
-    if alpha < Float32(0.0):
+    if not each and alpha < Float32(0.0):
         raise Error(
             "kernel_ridge_fit_host: alpha must be non-negative, got a"
             " negative value. scikit-learn's own parameter constraint is"
@@ -573,6 +600,12 @@ def kmh_kernel_ridge_fit(
         for i in range(n):
             for j in range(n):
                 k[i * n + j] = krr_weight_cell(k[i * n + j], sw[i], sw[j])
+    if each:
+        info = 0
+        var duals = _kmh_solve_each(k^, kmh_scale_rows(y, sw, n, t) if weighted else y.copy(), n, t, alphas)
+        if weighted:
+            return kmh_scale_rows(duals, sw, n, t)
+        return duals^
     # add_ridge_diag_kernel
     for i in range(n):
         var dv = ftz(k[i * n + i])
