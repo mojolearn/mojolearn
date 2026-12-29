@@ -24,7 +24,7 @@ from gbdt.models.trained_model import TrainedModel
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
-from core.transfer import transfer_upload_list
+from core.transfer import transfer_download_list, transfer_upload_list
 
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
@@ -80,7 +80,6 @@ from gbdt.models.tensor_ctr_apply import TTensorCtrApplyTable
 from gbdt.models.tensor_ctr_value_table import device_bins_for_borders
 from gbdt.data.group_layout import GroupLayout, device_group_layout
 from gbdt.data.cat_code_scan import (
-    cat_column_codes_resident,
     cat_column_max_code,
     onehot_column_max_code,
 )
@@ -91,8 +90,7 @@ from gbdt.data.target_prep import (
 )
 from gbdt.ctrs.ctr_binarization import (
     TBinarizationOptions,
-    build_binarized_target, check_target_grid_options,
-    build_target_borders,
+    check_target_grid_options,
     ctr_border_type_code,
 )
 from gbdt.ctrs.ctr_calcers import (
@@ -110,11 +108,10 @@ from gbdt.ctrs.fast_prep import (
     CtrPrepFast,
     ctr_borders_from_device,
     device_dense_codes,
+    device_minmax,
     device_target_histogram,
     fast_dependent_ctrs,
     fast_freq_ctrs,
-    read_codes,
-    upload_codes,
 )
 from gbdt.ctrs.kernel.ctr_order import launch_ctr_estimation_order, launch_grouped_ctr_order
 from gbdt.data.permutation import DEFAULT_PERMUTATION_COUNT
@@ -126,7 +123,6 @@ from gbdt.grid_creator.binarization import (
 )
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
-    build_ctr_tables,
     build_ctr_tables_from_counts,
     column_plan,
     dense_category_code,
@@ -1151,6 +1147,15 @@ def train(
     # (lane w1068) the held-out metric of a ranking fit under eval_metric='PFound'
     # (gbdt/targets/pfound_metric.mojo); None: the loss's own
     eval_pfound: Optional[PFoundMetric] = None,
+    # THE TARGETS IN A SLOT (lane w1090d, core/member_abi.mojo
+    # MEMBER_DEVICE_Y_FIT): a negative word names the x_prep store slot that
+    # holds the fit's `n_rows * target_dim` float32 targets, row by row on
+    # the device (`y` is then empty); 0 = they are in `y`.
+    y_word: Int = 0,
+    # THE ROW WEIGHTS IN A SLOT (audit w1090da): a negative word names the
+    # slot of the fit's `n_rows` float32 weights (a class weight's, made
+    # where the codes lie; `sample_weight` is then empty); 0 = `sample_weight`.
+    w_word: Int = 0,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1457,7 +1462,7 @@ def train(
             + ") is read only by loss_function='MultiRMSE'; loss_function='" + loss
             + "' takes one target per row"
         )
-    if len(y) != n_rows * target_dim:
+    if y_word >= 0 and len(y) != n_rows * target_dim:
         raise Error("y size mismatch")
     # ---- the pool grouping (`group_sizes`) and the querywise gate ----
     # QueryRMSE is the one loss here that reads the grouping; CatBoost's
@@ -1470,8 +1475,12 @@ def train(
     # ---- the targets and weights, uploaded ONCE and checked on the device
     # (lane/cpu3-gbdt-b, `gbdt/data/target_prep.mojo`): every host walk of
     # `y` and `sample_weight` below reads this scan's five words instead.
-    var use_sample_weight = len(sample_weight) > 0
-    if use_sample_weight and len(sample_weight) != n_rows:
+    var use_sample_weight = len(sample_weight) > 0 or w_word < 0
+    if w_word < 0 and (len(sample_weight) > 0 or objective_code == OBJECTIVE_PAIR_LOGIT):
+        # (a pair list made on the host reads host weights; only a classifier's
+        # class weights are in a slot)
+        raise Error("train: row weights in a slot come alone, and not with PairLogit")
+    if use_sample_weight and w_word >= 0 and len(sample_weight) != n_rows:
         raise Error(
             "sample_weight has " + String(len(sample_weight))
             + " entries for " + String(n_rows) + " rows"
@@ -1482,14 +1491,25 @@ def train(
         or objective_code == OBJECTIVE_MULTICLASS_OVA
     )
     # `target_dim` planes for MultiRMSE, dim-major; one for every other loss
-    var targets = ctx.enqueue_create_buffer[DType.float32](n_rows * target_dim)
+    var targets: DeviceBuffer[DType.float32]
+    if y_word < 0 and target_dim > 1:
+        # the slot's rows of targets laid out plane by plane on the device
+        # (`x_src` is not read for a slot)
+        targets = _rows_to_device_columns(ctx, x_src, y_word, n_rows, target_dim)
+    else:
+        targets = ctx.enqueue_create_buffer[DType.float32](n_rows * target_dim)
     var weights = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var grouped_rank = uses_grouped_rank_workspace(objective_code)
     var lightgbm_rank = is_lightgbm_ranking(objective_code)
     var tscan = upload_and_scan_targets(
         ctx, y, sample_weight, n_rows, target_dim, labels_multiclass,
         targets, weights, 31 if lightgbm_rank else (-1 if objective_code == OBJECTIVE_QUERY_SOFTMAX else 0),
+        y_word, w_word,
     )
+    if y_word < 0 and objective_code == OBJECTIVE_GAMMA and device_minmax(ctx, targets, n_rows)[0] <= Float32(0.0):
+        # the member's refusal of a host y (`gbdt/gbdt_member.mojo`
+        # `_fit_body`), of the slot's words: scikit-learn's text
+        raise Error("ValueError: loss='gamma' requires strictly positive y.")
     if grouped_rank:
         if objective_code == OBJECTIVE_QUERY_SOFTMAX:
             var categorical = False
@@ -1690,9 +1710,17 @@ def train(
                 # no host list; its refusals are raised at the device setup
                 pass
             else:
-                pair_list = order_pairs_by_winner(
-                    generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
-                )
+                # (a build without the group kernel lists the pairs on the
+                # host: a slot's grades come home for it)
+                if y_word < 0:
+                    var grades = transfer_download_list[DType.float32](ctx, targets, n_rows)
+                    pair_list = order_pairs_by_winner(
+                        generate_pairs(group_sizes, grades, sample_weight), group_sizes, n_rows
+                    )
+                else:
+                    pair_list = order_pairs_by_winner(
+                        generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
+                    )
     # Validate dense class codes before class-weight indexing or allocating
     # prediction planes. The later objective check was too late to protect
     # MakeClassificationWeights (reference data_providers.cpp:162-168).
@@ -1970,9 +1998,9 @@ def train(
     for _ in range(perm_count):  # small-loop(perm_count: permutations): one empty list per permutation, no data
         dep_dev_by_perm.append(List[DeviceBuffer[DType.float32]]())
 
-    var binarized_target = List[UInt8]()
     #: the binarized target and one CTR estimation order per permutation,
     #: ON THE DEVICE, written once per fit (lane cpu4-gbdt)
+    var btarget_made = False
     var d_btarget = ctx.enqueue_create_buffer[DType.uint8](1)
     var d_orders = List[DeviceBuffer[DType.uint32]]()
     var ctr_query_ids = Optional[DeviceBuffer[DType.uint32]]()
@@ -1996,61 +2024,36 @@ def train(
     # (lane w1089b) MultiRMSE's category statistics read ONE target, the last
     # dimension's, as CatBoost's: the tables it stores for the targets (t0,
     # t1) count t1's classes and for (t1, t0) t0's (Q1 of w1089/probes.txt).
-    # Copied out of the dim-major planes once, by such a fit only
-    var last_target = List[Float32]()
-    if target_dim != 1 and ctr_prep_wanted and len(dependent_configs) > 0:
-        last_target = List[Float32](unsafe_uninit_length=n_rows)
-        unsafe_memcpy(
-            dest=last_target.unsafe_ptr(),
-            src=y.unsafe_ptr().unsafe_offset((target_dim - 1) * n_rows),
-            count=n_rows,
+    # A view of the last of the device's dim-major planes (no copy); every
+    # other fit's is its one plane
+    var ctr_target = targets.copy()
+    if target_dim != 1:
+        ctr_target = targets.create_sub_buffer[DType.float32](
+            (target_dim - 1) * n_rows, n_rows
         )
     if len(dependent_configs) > 0 and ctr_prep_wanted:
-        if grouped_ctr:
-            check_target_grid_options(cat_params.target_binarization)
-            var rank_borders = _ctr_borders_device(ctx, targets, n_rows, cat_params.target_binarization,
-                                                  constant_feature_border=False)
-            target_classes_count = len(rank_borders) + 1
-            d_btarget = device_bins_for_borders[DType.uint8](ctx, targets, n_rows, rank_borders)
-        else:
-            var target_borders: List[Float32]
-            if target_dim != 1:
-                target_borders = build_target_borders(
-                    last_target, cat_params.target_binarization
-                )
-            else:
-                target_borders = build_target_borders(
-                    y, cat_params.target_binarization
-                )
-            # `TTargetClassifier::GetClassesCount()` is `Borders.ysize() + 1`
-            # (`libs/model/target_classifier.h:32-34`), and it is what
-            # `CalcFinalCtrsImpl` allocates the apply-time blob's second axis
-            # from (`private/libs/algo/online_ctr.cpp:909-910`). Taken from the
-            # borders MinEntropy actually returned rather than from the option,
-            # because their classifier counts the borders it holds.
-            target_classes_count = len(target_borders) + 1
-            if target_dim != 1:
-                binarized_target = build_binarized_target(last_target, target_borders)
-            else:
-                binarized_target = build_binarized_target(y, target_borders)
-            if len(binarized_target) != n_rows:
-                raise Error(
-                    "binarized target has " + String(len(binarized_target))
-                    + " entries for " + String(n_rows) + " rows"
-                )
-            # uploaded ONCE (lane cpu4-gbdt); every feature and permutation
-            # copies it device to device
-            d_btarget = ctx.enqueue_create_buffer[DType.uint8](n_rows)
-            var h_bt = ctx.enqueue_create_host_buffer[DType.uint8](n_rows)
-            ctx.synchronize()
-            unsafe_memcpy(
-                dest=h_bt.unsafe_ptr(),
-                src=binarized_target.unsafe_ptr(),
-                count=n_rows,
-            )
-            ctx.enqueue_copy(dst_buf=d_btarget, src_ptr=h_bt.unsafe_ptr())
-            ctx.synchronize()
-            _ = h_bt^  # past the drain (step-33 race class)
+        # The grid and the bins from the device's own targets (lane w1090d: a
+        # fit without groups sorted and binned a host copy of y, one row at a
+        # time, and uploaded the bins; the grouped fit's launches serve both,
+        # and the host column takes the same grid,
+        # `gbdt/host/gbdt_oracle_ctr.mojo`). THE BITS (audit w1090da): the
+        # same dynamic program over the same counts (`exact_column` restates
+        # `_exact_best_split` statement for statement), so the border and
+        # every class are the words they were, but where a target, or the sum
+        # of the two targets beside the border, is subnormal: the device grid
+        # reads those as zeros, on every column.
+        # `TTargetClassifier::GetClassesCount()` is `Borders.ysize() + 1`
+        # (`libs/model/target_classifier.h:32-34`), and it is what
+        # `CalcFinalCtrsImpl` allocates the apply-time blob's second axis
+        # from (`private/libs/algo/online_ctr.cpp:909-910`). Taken from the
+        # borders MinEntropy actually returned rather than from the option,
+        # because their classifier counts the borders it holds.
+        check_target_grid_options(cat_params.target_binarization)
+        var target_borders = _ctr_borders_device(ctx, ctr_target, n_rows, cat_params.target_binarization,
+                                                 constant_feature_border=False)
+        target_classes_count = len(target_borders) + 1
+        d_btarget = device_bins_for_borders[DType.uint8](ctx, ctr_target, n_rows, target_borders)
+        btarget_made = True
         # ONE ORDER PER PERMUTATION, their loop's
         # `ctrsEstimationPermutation.WriteOrder(ctrEstimationOrder)`
         # (`doc_parallel_dataset_builder.cpp:255`), written ON THE DEVICE
@@ -2104,7 +2107,7 @@ def train(
             + " target_classes="
             + String(target_classes_count)
             + " binarized_target_rows="
-            + String(len(binarized_target))
+            + String(n_rows if btarget_made else 0)
             + " ctr_orders="
             + String(len(d_orders))
         )
@@ -2145,7 +2148,7 @@ def train(
         comptime if CTR_FAST_PREP:
             use_fast_dep = (
                 not ctr_query_ids and len(dependent_configs) > 0
-                and len(binarized_target) == n_rows
+                and btarget_made
                 and len(d_orders) == perm_count
             )
         var sort_once_ok = False
@@ -2197,16 +2200,15 @@ def train(
                 column_dev_slot.append(-1)
                 continue
 
+            # (lane w1090d: the codes, their counts and the target's histogram
+            # stay on the device or come home as the fitted table's own
+            # counts; the code column itself was read back for a host tally)
             var unique_values = 0
-            var codes = List[UInt32]()
-            var host_codes = False
             var dcodes = ctx.enqueue_create_buffer[DType.uint32](1)
-            var have_dcodes = False
             var counts = List[Int]()
             comptime if CTR_ONEHOT_DEVICE:
                 unique_values = symctr_unique[f]
                 dcodes = symctr_codes[f]
-                have_dcodes = True
                 counts = symctr_counts[f].copy()
                 if unique_values <= cat_params.one_hot_max_size:
                     # the raw column IS the code column (validated on the
@@ -2244,7 +2246,7 @@ def train(
                 )
                 unique_values = dc.unique_values
                 dcodes = dc.codes
-                have_dcodes = True
+                counts = dc.counts.copy()
                 if unique_values <= cat_params.one_hot_max_size:
                     # the raw column is the code column (validated above),
                     # read in place like a raw column, as the default walk
@@ -2256,16 +2258,6 @@ def train(
                     column_ctr_grid.append(-1)
                     column_dev_slot.append(-1)
                     continue
-                # the host table builder's copy of the codes: one bulk copy
-                codes = read_codes(ctx, dcodes, n_rows)
-                host_codes = True
-
-            # lane cpu4-gbdt: every calcer below reads the codes on the
-            # device; the host codes feed only the host table builder
-            if not have_dcodes:
-                dcodes = upload_codes(ctx, codes)
-                have_dcodes = True
-            _ = host_codes
 
             var base_col = len(columns)
             # `slot_dev[c]`: config c's resident column, an index into
@@ -2384,39 +2376,27 @@ def train(
                     slot_dev[independent_slots[c]] = len(ctr_dev_cols)
                     ctr_dev_cols.append(fcol)
 
-            var tables = List[TCtrValueTable]()
-            comptime if CTR_ONEHOT_DEVICE:
-                var hist = List[Int]()
-                if wants_histogram and len(binarized_target) == n_rows and (
-                    target_classes_count >= 1
-                ):
-                    if not fprep.has_target:
-                        fprep.target = d_btarget
-                        fprep.has_target = True
-                    hist = device_target_histogram(
-                        ctx, dcodes, n_rows, unique_values, fprep.target,
-                        target_classes_count,
-                    )
-                tables = build_ctr_tables_from_counts(
-                    counts,
-                    hist,
-                    unique_values,
-                    configs,
+            var hist = List[Int]()
+            if wants_histogram and btarget_made and (
+                target_classes_count >= 1
+            ):
+                if not fprep.has_target:
+                    fprep.target = d_btarget
+                    fprep.has_target = True
+                hist = device_target_histogram(
+                    ctx, dcodes, n_rows, unique_values, fprep.target,
                     target_classes_count,
-                    f,
-                    base_col,
-                    n_rows,
                 )
-            else:
-                tables = build_ctr_tables(
-                    codes,
-                    unique_values,
-                    configs,
-                    binarized_target,
-                    target_classes_count,
-                    f,
-                    base_col,
-                )
+            var tables = build_ctr_tables_from_counts(
+                counts,
+                hist,
+                unique_values,
+                configs,
+                target_classes_count,
+                f,
+                base_col,
+                n_rows,
+            )
             # driver-loop: over the CTR tables
             for c in range(len(tables)):
                 ctr_tables.append(tables[c].copy())
@@ -2460,46 +2440,25 @@ def train(
             continue
 
         # dense codes: cardinality is max + 1
-        # validated, converted, maxed and density-checked on the device
-        # (`gbdt/data/cat_code_scan.mojo`); the codes STAY on the device in
-        # `d_codes` for the CTR calcers (lane cpu4-gbdt), and the host copy
-        # in `codes` feeds the ungrouped apply-time table. Grouped fits only
-        # transfer fitted category counts and their target histograms.
-        var codes = List[UInt32]()
+        # validated, converted, maxed, counted and density-checked on the
+        # device (`gbdt/ctrs/fast_prep.mojo` `device_dense_codes`, its
+        # refusals too: one category, a category absent); the codes STAY on
+        # the device in `d_codes` for the CTR calcers (lane cpu4-gbdt), and
+        # only the fitted category counts and their target histogram come
+        # home for the apply-time table (lane w1090d: an ungrouped fit read
+        # the code column back and tallied both on the host).
         var counts = List[Int]()
         var d_codes: DeviceBuffer[DType.uint32]
         var unique_values: Int
-        if grouped_ctr:
-            comptime if CTR_ONEHOT_DEVICE:
-                d_codes = symctr_codes[f]
-                unique_values = symctr_unique[f]
-                counts = symctr_counts[f].copy()
-            else:
-                var dc = device_dense_codes(ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device)
-                d_codes = dc.codes
-                unique_values = dc.unique_values
-                counts = dc.counts.copy()
+        comptime if CTR_ONEHOT_DEVICE:
+            d_codes = symctr_codes[f]
+            unique_values = symctr_unique[f]
+            counts = symctr_counts[f].copy()
         else:
-            d_codes = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-            var cscan = cat_column_codes_resident(
-                ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, codes, d_codes, x_on_device
-            )
-            var maxc = cscan.max_code
-            unique_values = maxc + 1
-            if unique_values <= 1:
-                # their `CB_ENSURE(uniqueValues > 1)`
-                # (`batch_binarized_ctr_calcer.cpp:150`)
-                raise Error(
-                    "Error: useless catFeature found (feature "
-                    + String(f)
-                    + " has one category)"
-                )
-            if cscan.first_absent >= 0:
-                raise Error(
-                    "cat_features column " + String(f)
-                    + " is not densely coded: category " + String(cscan.first_absent)
-                    + " is absent from 0.." + String(maxc)
-                )
+            var dc = device_dense_codes(ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device)
+            d_codes = dc.codes
+            unique_values = dc.unique_values
+            counts = dc.counts.copy()
 
         if unique_values <= cat_params.one_hot_max_size:
             # `UseForOneHotEncoding` (`binarizations_manager.cpp:106-109`):
@@ -2570,21 +2529,11 @@ def train(
         # the divided values. See gbdt/models/ctr_value_table.mojo, and
         # note that the Borders table is the FULL-LEARN-SET histogram and
         # carries no permutation: the ordered statistic stops at training.
-        var tables: List[TCtrValueTable]
-        if grouped_ctr:
-            var hist = device_target_histogram(ctx, d_codes, n_rows, unique_values, d_btarget, target_classes_count)
-            tables = build_ctr_tables_from_counts(counts, hist, unique_values, configs,
-                                                 target_classes_count, f, len(columns), n_rows)
-        else:
-            tables = build_ctr_tables(
-                codes,
-                unique_values,
-                configs,
-                binarized_target,
-                target_classes_count,
-                f,
-                len(columns),
-            )
+        var hist = List[Int]()
+        if btarget_made:
+            hist = device_target_histogram(ctx, d_codes, n_rows, unique_values, d_btarget, target_classes_count)
+        var tables = build_ctr_tables_from_counts(counts, hist, unique_values, configs,
+                                                  target_classes_count, f, len(columns), n_rows)
         _ = d_codes^
         ctr_tables.extend(tables^)
         var base_col = len(columns)

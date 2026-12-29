@@ -62,7 +62,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_zero import enqueue_fill
-from core.transfer import transfer_download_list, transfer_upload_list
 from gbdt.ctrs.ctr import (
     CTR_BORDERS,
     CTR_BUCKETS,
@@ -77,6 +76,7 @@ from gbdt.ctrs.ctr_binarization import (
 )
 from gbdt.ctrs.ctr_bins_builder import int_log2
 from gbdt.ctrs.index_wrapper import CTR_INDEX_MASK
+from gbdt.data.cat_code_scan import cat_column_codes_device, cat_column_max_code
 from gbdt.ctrs.kernel.ctr_calcers import (
     launch_compute_weighted_bin_freq_ctr,
     launch_extract_border_masks,
@@ -388,7 +388,6 @@ def device_dense_codes(
     column (the trainer's copy of a fold slot), read in place, no upload."""
     if n <= 0:
         raise Error("device_dense_codes: empty column")
-    var h = ctx.enqueue_create_host_buffer[DType.float32](1 if src_on_device else n)
     var x: DeviceBuffer[DType.float32]
     if src_on_device:
         x = DeviceBuffer[DType.float32](
@@ -396,9 +395,10 @@ def device_dense_codes(
             owning=False,
         )
     else:
-        unsafe_memcpy(dest=h.unsafe_ptr(), src=src, count=n)
+        # copied straight from the caller's column, which outlives the wait
+        # below (audit w1090da: a pinned copy of the column stood between)
         x = ctx.enqueue_create_buffer[DType.float32](n)
-        ctx.enqueue_copy(dst_buf=x, src_ptr=h.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=x, src_ptr=src)
     var codes = ctx.enqueue_create_buffer[DType.uint32](n)
     var d_max = ctx.enqueue_create_buffer[DType.uint32](STRIPE_SLOTS)
     var d_flags = ctx.enqueue_create_buffer[DType.uint32](STRIPE_SLOTS)
@@ -418,7 +418,6 @@ def device_dense_codes(
     ctx.synchronize()
     _ = d_max^  # past the drain: the queued downloads read both (lane w697c)
     _ = d_flags^
-    _ = h^  # past the drain (step-33 race class)
     _ = x^
     var maxc = UInt32(0)
     var flags = UInt32(0)
@@ -427,18 +426,11 @@ def device_dense_codes(
         if m > maxc:
             maxc = m
         flags |= h_flags.unsafe_ptr().unsafe_load(s)
-    if (flags & CODES_FLAG_RANGE) != UInt32(0):
-        raise Error(
-            "categorical feature " + String(feature)
-            + " has a value that is not finite, negative or outside the"
-            " UInt32 code range (device code pass)"
-        )
-    if (flags & CODES_FLAG_INTEGER) != UInt32(0):
-        raise Error(
-            "categorical feature " + String(feature)
-            + " must hold exact non-negative integer codes (device code"
-            " pass)"
-        )
+    if (flags & (CODES_FLAG_RANGE | CODES_FLAG_INTEGER)) != UInt32(0):
+        # refused in `dense_category_code`'s words for the first bad row, as
+        # the host column refuses it (audit w1090da); on this path alone
+        _ = cat_column_max_code(ctx, src, n, feature, src_on_device)
+        raise Error("categorical feature " + String(feature) + " is not a column of dense category codes")
     var unique_values = Int(maxc) + 1
     if unique_values <= 1:
         # their `CB_ENSURE(uniqueValues > 1)`
@@ -449,12 +441,14 @@ def device_dense_codes(
             + " has one category)"
         )
     if unique_values > n:
-        # more categories than rows cannot be dense; refuse before sizing
-        # a histogram by the largest code
+        # more categories than rows cannot be dense; refused before sizing
+        # a histogram by the largest code, in the words below: the first
+        # absent category is found on this path alone (audit w1090da)
+        var gap = cat_column_codes_device(ctx, src, n, feature, codes, src_on_device).first_absent
         raise Error(
             "cat_features column " + String(feature)
-            + " is not densely coded: its largest code "
-            + String(Int(maxc)) + " exceeds the row count"
+            + " is not densely coded: category " + String(gap)
+            + " is absent from 0.." + String(Int(maxc))
         )
     if Int(maxc) > Int(CTR_INDEX_MASK):
         raise Error(
@@ -530,33 +524,6 @@ def device_target_histogram(
     _ = _read_counts_wide(ctx, d_hist, hist_len, False, histogram)
     _ = d_counts^  # past the drain
     return histogram^
-
-
-def read_codes(
-    ctx: DeviceContext, mut codes: DeviceBuffer[DType.uint32], n: Int
-) raises -> List[UInt32]:
-    """The host copy of a device code column, for a caller that still runs
-    main's host drivers over it."""
-    # core/transfer.mojo (lane fx-dup-next, 2026-11-19): one copy into the
-    # list's own words. Gone: a pinned host buffer of the column per call, a
-    # zero fill of the list and a memcpy over it. The wait for an empty
-    # column is kept.
-    if n <= 0:
-        ctx.synchronize()
-        return List[UInt32]()
-    return transfer_download_list[DType.uint32](ctx, codes, n)
-
-
-def upload_codes(
-    ctx: DeviceContext, codes: List[UInt32]
-) raises -> DeviceBuffer[DType.uint32]:
-    """Host codes (main's `dense_category_code` loop) onto the device once
-    per feature, for the fast drivers when `CTR_ONEHOT_DEVICE` is off."""
-    # core/transfer.mojo (lane fx-dup-next, 2026-11-19): copied in place from
-    # the caller's list, one wait. Gone: a pinned host buffer of the column
-    # per feature and a memcpy into it.
-    var n = len(codes)
-    return transfer_upload_list[DType.uint32](ctx, codes, n, n)
 
 
 # --- the device min/max and the Uniform grid (CTR_INDEX_FUSED) ----------------

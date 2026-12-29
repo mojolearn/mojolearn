@@ -31,21 +31,31 @@ from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number the guard compares with
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_NE
 from autograd.member_rule_kit import member_keep, member_over, member_refuse
+from autograd.rules_implicit_fit import implicit_fit_serves, implicit_fit_rule  # lane w1100
 
 #: what the fit was given (autograd/ops_api.mojo `_member_take`): "@fit" among a rule's values
 comptime MEMBER_FIT_OTHER = 0
 comptime MEMBER_FIT_X = 1
 comptime MEMBER_FIT_XY = 2
+#: lane w1100: three more, MEMBER_FIT_XL (3), MEMBER_FIT_XYW (4) and MEMBER_FIT_XLW (5), are
+#: autograd/rules_implicit_fit.mojo's, whose rules alone read them (this module imports that one)
 #: lane w1097: no fit's data but the settings the state was made with (autograd/member_node.mojo A SETTING THAT IS A TENSOR),
-#: each named beside "@fit" by "@set:<name>", whose number is its place among the tensors the state depends on. (3 to 5 are
-#: lane w1100's, autograd/rules_implicit_fit.mojo)
+#: each named beside "@fit" by "@set:<name>", whose number is its place among the tensors the state depends on. Audit
+#: w1100a: this PLUS one of 2 to 5 is such a state fitted since on X and y: the settings first, the fit's data behind
+#: (autograd/rules_implicit_fit.mojo MEMBER_FIT_SET, the same 16, whose rules give the penalty's C or alpha its gradient)
 comptime MEMBER_FIT_SETTINGS = 16
 
 
 def member_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
     """The rule of the call's method through its state's fit; False: none (module note). Inputs: the state, X, then the
-    fit's X and, for a regression, its y."""
+    fit's X and, for a regression, its y. `x` < 0 (lane w1100): the node is a fitted attribute (coef_, intercept_), which
+    has no X of its own. A fit that solves a stationarity condition by iterations (a logistic regression, a generalized
+    linear model, a lasso) has its rule by the implicit function theorem, autograd/rules_implicit_fit.mojo."""
     var given = call.whole("@fit", MEMBER_FIT_OTHER)
+    if implicit_fit_serves(call.name, given):
+        return implicit_fit_rule(call, r, x, state, given)
+    if x < 0:
+        return False
     var first = len(call.in_shapes) - (2 if given == MEMBER_FIT_XY else 1)
     if first != 2 or call.in_ids[first] or call.in_shapes[first].ndim != 2:
         return False

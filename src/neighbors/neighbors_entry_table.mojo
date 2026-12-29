@@ -141,7 +141,14 @@ comptime NB_OP_RADIUS_REGRESS = 17
 #                      f: (none)                    -> 1 when a moved value is not finite, else 0
 # Lane w709: the rows of a state with metric_params moved into its metric's space, on both columns.
 comptime NB_OP_METRIC_SPACE = 18
-comptime NB_OPERATION_COUNT = 19
+#   CODE_COUNTS        a: codes (int32 [n]; a hand-off slot's negative word too), counts (int32 [n_classes], written)
+#                      p: n, n_classes
+#                      f: (none)                    -> 0
+# Lane w1090d: a radius classifier's outlier_label='most_frequent' fitted on codes that lie in a slot
+# (cluster/neighbors_member.mojo `_most_frequent_there`). The device column only: codes on the host are counted there
+# (neighbors/radius_vote.mojo `rn_most_frequent_code`).
+comptime NB_OP_CODE_COUNTS = 19
+comptime NB_OPERATION_COUNT = 20
 #: The fixed p words before the radius classifier's per-output words.
 comptime NB_RADIUS_CLASSIFY_FIXED = 8
 #: The fixed p words before the classifier's class counts.
@@ -274,6 +281,10 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = 4
         want_p = 3
         want_f = 0
+    elif operation == NB_OP_CODE_COUNTS:
+        want_a = 2
+        want_p = 2
+        want_f = 0
     else:
         raise Error("neighbors ops: unknown operation " + String(operation))
     if na != want_a or (want_p >= 0 and np != want_p) or nf != want_f:
@@ -394,6 +405,14 @@ def nb_metric_space_call(entry: NativeDescriptorCall, x: Int, centre: Int, map_w
     var ints: List[Int] = [rows, features, kind]
     var floats = List[Float64]()
     return native_descriptor_call(entry, NB_OP_METRIC_SPACE, addresses, ints, floats)
+
+
+def nb_code_counts_call(entry: NativeDescriptorCall, codes: Int, counts: Int, n: Int, n_classes: Int) raises:
+    """NB_OP_CODE_COUNTS: the rows of each class among the `n` codes at `codes`, into `n_classes` int32 words."""
+    var addresses: List[Int] = [codes, counts]
+    var ints: List[Int] = [n, n_classes]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_CODE_COUNTS, addresses, ints, floats)
 
 
 def nb_index_release_call(entry: NativeDescriptorCall, handle: Int) raises:

@@ -239,6 +239,11 @@ struct MemberTarget(Copyable, Movable):
     #: lane w1009: `state` is an object of the caller's own ITSELF (module note THE CALLER'S OWN OBJECT): the plan did
     #: not make it and never frees it, and the method runs on it in place
     var borrowed: Bool
+    #: lane w1100 (audit w1100a): the construction parameters a rule THROUGH this class's fit reads beside the method's own
+    #: (autograd/rules_implicit_fit.mojo `implicit_fit_params`), found once per node per session, at its first recorded
+    #: call whose state was fitted on a tensor that requires a gradient (`fit_keys_read`); none for most classes
+    var fit_keys: List[String]
+    var fit_keys_read: Bool
     #: the construction parameters the derivative rule reads, and THIS call's values of them, with a word that tells two
     #: sets of values apart (autograd/member_rules.mojo; set when a recorded call binds its rule)
     var rule_keys: List[String]
@@ -270,6 +275,8 @@ struct MemberTarget(Copyable, Movable):
         self.state = 0
         self.on_gpu = False
         self.borrowed = False
+        self.fit_keys = List[String]()
+        self.fit_keys_read = False
         self.rule_keys = List[String]()
         self.rule_values = List[SchemaValue]()
         self.rule_word = 0
@@ -332,8 +339,14 @@ struct MemberHeld(Copyable, Movable):
     var texts: List[String]
     var categories: List[Int]
     var fitted_on: List[Tensor]
-    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, the settings the state
-    #: was made with, or anything else
+    #: lane w1100: which of those tensors hold integer words (a classifier's labels: no gradient is asked of them, and a
+    #: rule through the fit reads them as its inputs do): bit j for tensor j of `fitted_on` (`member_fitted_label`). One
+    #: word, so nothing is allocated or kept in step beside the list (audit w1100a: a list of Bool was, one a record, and
+    #: every append to `fitted_on` had to be paired with one to it); 0 wherever `fitted_on` is cleared, copied with it
+    var fitted_labels: Int
+    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, its X, y and
+    #: sample_weight, the settings the state was made with (and, audit w1100a, those with a fit's data behind them), or
+    #: anything else
     var fitted_as: Int
     #: lane w1097, of settings (MEMBER_FIT_SETTINGS) alone: the name of each, in `fitted_on`'s order ("psill"; "theta" for a
     #: kernel that clone_with_theta answered)
@@ -364,6 +377,7 @@ struct MemberHeld(Copyable, Movable):
         self.texts = List[String]()
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
+        self.fitted_labels = 0
         self.fitted_as = 0
         self.fitted_names = List[String]()
         self.keeps_fits = False
@@ -379,6 +393,12 @@ struct MemberHeld(Copyable, Movable):
             if self.answered[k].entry == entry:
                 return k
         return -2
+
+
+def member_fitted_label(labels: Int, j: Int) -> Bool:
+    """Whether tensor j of a state's `fitted_on` holds integer words (`MemberHeld.fitted_labels`; lane w1100). A state
+    that depends on more than 62 tensors names none of the later ones as labels (a fit is given three)."""
+    return j < 62 and ((labels >> j) & 1) != 0
 
 
 def member_held_plan(target: MemberTarget, mut held: MemberHeld):
@@ -456,6 +476,7 @@ def member_release(mut held: MemberHeld):
     held.state = 0
     held.owned = False
     held.fitted_on.clear()
+    held.fitted_labels = 0
     held.words.clear()
 
 
@@ -1392,7 +1413,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         elif key == "y":
             g.y_rows = rows
             g.y_cols = max(_rest(extents, rank), 1)
-            if dtype == RESULT_DTYPE_TEXT:
+            if dtype == RESULT_DTYPE_TEXT or (dtype & DEVICE_ARRAY_OWN) != 0:  # (lane w1090: or lent where it lies)
                 g.y = address
                 g.y_dtype = dtype
                 continue
@@ -1400,6 +1421,11 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             g.y = Int(g.y_words.unsafe_ptr())
             g.y_dtype = _STRIDED
         elif key == "sample_weight":
+            g.w_len = rows
+            if (dtype & DEVICE_ARRAY_OWN) != 0:  # (lane w1090c: lent where they lie, as y is)
+                g.w = address
+                g.w_dtype = dtype
+                continue
             g.w_words = _described(address, dtype, extents, rank)
             g.w = Int(g.w_words.unsafe_ptr())
             g.w_len = rows
@@ -1444,12 +1470,14 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
     return handle
 
 
-def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Bool:
-    """Whether the call reads its X on the device: the state's own answer for the method's operation. A fit and a
-    partial_fit are asked as the other methods are; every other method that changes its state reads X on the host."""
+def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
+    """What the call reads on the device, 1 its X, 2 a fit's y beside it, 4 the parts of a sparse keyword array of a fit
+    (float32 values, int32 indices and pointers; lane w1090): the state's own answer for the
+    method's operation. A fit and a partial_fit are asked as the other methods are; every other method that changes its
+    state reads X on the host."""
     if (target.kind != MEMBER_METHOD or not held.on_gpu
             or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)):
-        return False
+        return 0
     return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 
 

@@ -1,0 +1,10 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -5063,4 +5063,6 @@
+     if (not _lp_kind(slot[].kind) or (slot[].lp_flags & LP_UNLABELED_CODES) == 0
+             or not member_handoff_route(call[].route)):
+         return 0
++    if slot[].kind >= 0:  # SABOTAGE w1090i-propagation-y-at-home (lane w1090i): no label propagation reads its y on the device
++        return MEMBER_DEVICE_X_FIT
+     return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT

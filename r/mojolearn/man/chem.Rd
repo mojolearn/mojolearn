@@ -7,7 +7,7 @@
 \usage{chem}
 \format{An environment holding:
 \itemize{
-\item read_smiles(smiles, ...): Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+\item read_smiles(smiles, ...): Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
 \item morgan_fingerprint(molecules = NULL, radius = 2, fp_size = 2048, ..., count = FALSE, include_chirality = FALSE, include_redundant_environments = FALSE, device = NULL): Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
 \item path_fingerprint(molecules = NULL, min_path = 1, max_path = 7, fp_size = 2048, ..., count = FALSE, branched_paths = FALSE, device = NULL): Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
 \item molecular_descriptors(molecules = NULL, names = NULL, ..., device = NULL): QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.

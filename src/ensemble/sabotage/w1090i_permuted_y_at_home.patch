@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12130,7 +12130,7 @@
+     if call[].targets != 0:
+         # (lane w1090i: permutation_test_score's splitter, drawn again over each permuted target: the same question)
+         var spec_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].targets)[unsafe_offset=MSEL_TARGETS_SPEC]
+-        if spec_at != 0 and not msel_spec_slot_ok(
++        if spec_at != -1 or not msel_spec_slot_ok(  # SABOTAGE w1090i-permuted-y-at-home (lane w1090i): the targets of permutation_test_score are gathered from host words
+                 MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=spec_at)[], call[].route.mode,
+                 call[].route.vendor):
+             return False

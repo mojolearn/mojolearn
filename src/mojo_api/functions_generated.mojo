@@ -154,17 +154,17 @@ comptime FN_CHECK = "check"
 comptime FN_RECIPE = "recipe"
 #: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other device's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
 comptime FN_VERIFICATION_CHECK_MODEL = "verification.check_model"
-#: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+#: Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
 comptime FN_CHEM_READ_SMILES = "chem.read_smiles"
 #: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
 comptime FN_CHEM_MORGAN_FINGERPRINT = "chem.morgan_fingerprint"
-#: chem.morgan_fingerprint's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
+#: chem.morgan_fingerprint's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality.
 #: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
 comptime FN_CHEM_PATH_FINGERPRINT = "chem.path_fingerprint"
-#: chem.path_fingerprint's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
+#: chem.path_fingerprint's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality.
 #: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
 comptime FN_CHEM_MOLECULAR_DESCRIPTORS = "chem.molecular_descriptors"
-#: chem.molecular_descriptors's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
+#: chem.molecular_descriptors's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality.
 #: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
 #: chem.butina_clustering's members is Python's list of arrays: FunctionOutputs.list("members").
@@ -9477,12 +9477,13 @@ def NEIGHBORS_VALID_METRICS() -> TreeValue:
     var t = TreeValue()
     t.dict(3)
     t.text_value("ball_tree")
-    t.list(12)
+    t.list(13)
     t.text_value("braycurtis")
     t.text_value("canberra")
     t.text_value("chebyshev")
     t.text_value("cityblock")
     t.text_value("euclidean")
+    t.text_value("haversine")
     t.text_value("l1")
     t.text_value("l2")
     t.text_value("linf")
@@ -9503,7 +9504,7 @@ def NEIGHBORS_VALID_METRICS() -> TreeValue:
     t.text_value("minkowski")
     t.text_value("taxicab")
     t.text_value("brute")
-    t.list(22)
+    t.list(23)
     t.text_value("braycurtis")
     t.text_value("canberra")
     t.text_value("chebyshev")
@@ -9511,6 +9512,7 @@ def NEIGHBORS_VALID_METRICS() -> TreeValue:
     t.text_value("correlation")
     t.text_value("cosine")
     t.text_value("euclidean")
+    t.text_value("haversine")
     t.text_value("inner_product")
     t.text_value("jaccard")
     t.text_value("jensenshannon")
@@ -9534,12 +9536,13 @@ def NEIGHBORS_VALID_METRICS_SPARSE() -> TreeValue:
     var t = TreeValue()
     t.dict(3)
     t.text_value("ball_tree")
-    t.list(12)
+    t.list(13)
     t.text_value("braycurtis")
     t.text_value("canberra")
     t.text_value("chebyshev")
     t.text_value("cityblock")
     t.text_value("euclidean")
+    t.text_value("haversine")
     t.text_value("l1")
     t.text_value("l2")
     t.text_value("linf")
@@ -9560,7 +9563,7 @@ def NEIGHBORS_VALID_METRICS_SPARSE() -> TreeValue:
     t.text_value("minkowski")
     t.text_value("taxicab")
     t.text_value("brute")
-    t.list(22)
+    t.list(23)
     t.text_value("braycurtis")
     t.text_value("canberra")
     t.text_value("chebyshev")
@@ -9568,6 +9571,7 @@ def NEIGHBORS_VALID_METRICS_SPARSE() -> TreeValue:
     t.text_value("correlation")
     t.text_value("cosine")
     t.text_value("euclidean")
+    t.text_value("haversine")
     t.text_value("inner_product")
     t.text_value("jaccard")
     t.text_value("jensenshannon")

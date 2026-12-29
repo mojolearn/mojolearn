@@ -756,12 +756,13 @@ def _class_order(a: MemberLabels, i: Int, b: MemberLabels, j: Int) -> Int:
 
 
 def meta_classes_as(known: MemberLabels, mut fit: MetaAdmitFit, mut scored: MemberLabels,
-                    mut held: List[Int]) -> Bool:
+                    mut held: List[Int]) raises -> Bool:
     """`fit`'s one encoded output written over the classes that a search over a FrozenEstimator scores with (lanes w937a,
     w941a: that classifier answers ITS classes, `known`, whatever the fit's y holds): `scored`, which are `known` when y
     holds no other class, else the classes of both, sorted, with `held[k]` the place of `known`'s class k among them (left
     empty in the first case). The fit's own class list becomes `known`. False, nothing changed, when one is text and the
-    other numbers. Once per such fit: one merge of the classes and one pass of the rows, over the host's cores."""
+    other numbers. Once per such fit: one merge of the classes and one pass of the rows, over the host's cores, or one
+    launch for codes in a device slot (`MetaAdmitFit.codes_there`, lane w1090i)."""
     ref own = fit.labels[0]
     if own.is_text() != known.is_text():
         return False
@@ -818,6 +819,10 @@ def meta_classes_as(known: MemberLabels, mut fit: MetaAdmitFit, mut scored: Memb
     else:
         scored = MemberLabels(MEMBER_I64 if whole else MEMBER_F64, words^)
         held = places^
+    if len(fit.left) > 0:
+        fit.codes_there(place)
+        fit.labels[0] = known.copy()
+        return True
     var n = len(fit.codes)
     var tasks = max(host_predict_task_count_work(n, n), 1)
     var chunk = host_predict_chunk(n, tasks)

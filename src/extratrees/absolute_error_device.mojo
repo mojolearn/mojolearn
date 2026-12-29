@@ -11,11 +11,11 @@ are every row (one sequence launch a fit); the search and the growth are the abs
 (ensemble/forest_absolute_device.mojo). Nothing here takes a pointer: no unsafe memory operation."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.fold_x_device import fold_x_fill
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.philox import launch_uniform_int
 from ensemble.device_layout import device_has_nan_f32, forest_x_from_device_rows, upload_forest_x
-from ensemble.forest_absolute_body import AF
 from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_flush, abs_device_sequence
 from ensemble.forest_absolute_export import forest_absolute_keep
 from ensemble.forest_absolute_rf_host import forest_absolute_constraints
@@ -59,8 +59,17 @@ def et_absolute_device[ROWS: Bool = False](args: ForestFitArgs, row_major: Bool)
     var seed = params.seed
     var weighted = params.weighted
     var bootstrap = args.i(11) != 0
-    if args.x <= 0 or args.y <= 0 or args.weights < 0:
-        raise Error("et_regressor_fit: criterion='absolute_error' reads y and the weights from the host")
+    comptime if ROWS:
+        # a fit on rows of the image's device store: the row ids are host words, and so are y and the weights here
+        if args.x <= 0 or args.y <= 0 or args.weights < 0:
+            raise Error("et_regressor_fit: criterion='absolute_error' on rows of the device store reads y and the "
+                + "weights from the host")
+    else:
+        # (lane w1090d; y by audit w1090da) X, y and the weights may be hand-off slots' words (`upload_forest_x`,
+        # `fold_x_fill`): the nodes' medians come home in their detail words, so no target is read on the host
+        if args.x == 0 or (args.x < 0 and not row_major) or args.y == 0:
+            raise Error("NotImplementedError: et_regressor_fit: criterion='absolute_error' reads X by rows from a "
+                + "device slot, or from the host")
     var ctx = process_ctx[ET_CTX_SLOT]()
     var dx: DeviceBuffer[DType.float32]
     comptime if ROWS:
@@ -71,17 +80,17 @@ def et_absolute_device[ROWS: Bool = False](args: ForestFitArgs, row_major: Bool)
         raise Error("et_regressor_fit: " + RF_NAN_REFUSAL)
     abs_device_flush(ctx, dx, n_rows * n_cols)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_rows * n_out)
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=f32_ptr(args.y))
+    fold_x_fill(ctx, dy, args.y, n_rows * n_out)
     var dw = ctx.enqueue_create_buffer[DType.float32](n_rows if weighted else 1)
     if weighted:
-        ctx.enqueue_copy(dst_buf=dw, src_ptr=f32_ptr(args.weights))
+        fold_x_fill(ctx, dw, args.weights, n_rows)
     var rows = ctx.enqueue_create_buffer[DType.int32](max(sampled, 1))
     if not bootstrap:
         abs_device_sequence(ctx, rows, sampled)
     ctx.synchronize()
     var no_codes = ctx.enqueue_create_buffer[DType.int32](1)
     var no_bins = ctx.enqueue_create_buffer[DType.int32](1)
-    var fit = AbsDeviceFit(ctx, params^, AF(f32_ptr(args.y)), dy^, dw, no_codes^, dx^, no_bins^, List[Float32](), 1,
+    var fit = AbsDeviceFit(ctx, params^, dy^, dw, no_codes^, dx^, no_bins^, List[Float32](), 1,
                            forest_absolute_constraints(args, n_cols, n_out))
     var loop_start = fit_loop_start()
     var done = 0

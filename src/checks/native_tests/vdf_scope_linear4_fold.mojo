@@ -169,6 +169,32 @@ def _device_case(which: Int) raises:
                 for j in range(FD):  # small-loop(binary64 means)
                     require(m64a[j].to_bits() == m64b[j].to_bits(), "binary64 mean " + String(j))
                 require(y64a[0].to_bits() == y64b[0].to_bits(), "y mean differs")
+                # audit w1090b: y in a slot too (a session's targets lent beside its X): the prepared y stays in a slot of
+                # its own, whose word lands in the Int64 `work_y` names, with the words the host y's preparation has
+                var y_slot = store[].put(store_ctx, Int(y_fold.unsafe_ptr()), n)
+                var box_x = List[Int64](length=1, fill=Int64(0))
+                var box_y = List[Int64](length=1, fill=Int64(0))
+                var wxc = List[Float32](length=n * FD, fill=0.0)
+                var wyc = List[Float32](length=n, fill=0.0)
+                var m64c = List[Float64](length=FD, fill=0.0)
+                var m32c = List[Float32](length=FD, fill=0.0)
+                var y64c = List[Float64](length=1, fill=0.0)
+                var y32c = List[Float32](length=1, fill=0.0)
+                ols_prep_device(ctx, word, fold_x_word(y_slot), 0, Int(box_x.unsafe_ptr()), Int(box_y.unsafe_ptr()),
+                    Int(m64c.unsafe_ptr()), Int(m32c.unsafe_ptr()), Int(y64c.unsafe_ptr()), Int(y32c.unsafe_ptr()),
+                    n, FD, True, OLS_PREP_SEPARATE)
+                _ = y32c^
+                _ = m64c^
+                store[].free(store_ctx, y_slot)
+                require(Int(box_x[0]) < 0 and Int(box_y[0]) < 0, "the prep of a y in a slot left no prepared slots")
+                store[].read(ctx, fold_x_slot(Int(box_x[0])), Int(wxc.unsafe_ptr()), n * FD)
+                store[].read(ctx, fold_x_slot(Int(box_y[0])), Int(wyc.unsafe_ptr()), n)
+                store[].free(ctx, fold_x_slot(Int(box_x[0])))
+                store[].free(ctx, fold_x_slot(Int(box_y[0])))
+                _same(wxc, wxb, "prepared X beside a y in a slot")
+                _same(wyc, wyb, "prepared y in a slot")
+                _same(m32c, m32b, "float32 means beside a y in a slot")
+                require(y64c[0].to_bits() == y64b[0].to_bits(), "y mean of a y in a slot differs")
             elif which == 1:
                 # Two targets and the weights after them (rows x (T + 1) words).
                 comptime T = 2

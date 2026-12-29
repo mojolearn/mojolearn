@@ -1,0 +1,11 @@
+diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
+--- a/autograd/rules_linear_steps.mojo
++++ b/autograd/rules_linear_steps.mojo
+@@ -353,5 +353,6 @@
+     var apart = p.sub(c, h_part)
+     var last = p.narrow(line, 0, steps - 1, 1)
+-    var more = p.mul(apart, last)
++    var most = p.mul(apart, last)
++    var more = p.scale(most, Float32(0))  # SABOTAGE w1100b-system-ends: the first value's own response is taken for every value's
+     var z_part = p.narrow(z, 0, 0, steps - 1)
+     var late = p.add(z_part, more)               # the gradients of u_(N-1) .. u_1

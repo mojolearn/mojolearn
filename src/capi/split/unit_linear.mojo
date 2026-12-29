@@ -45,7 +45,8 @@ from x_linear.function_rows_linext import fn_linext_route_serves, fn_linext_rout
 # nuisance model (glm/seam_qn_scores.mojo), filled here into the weight buffer the caller made (GPU builds only)
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.seam_ids_meta import SEAM_QN_SCORES_RESIDENT
+from core.seam_ids_meta import SEAM_QN_SCORES_RESIDENT, SEAM_RIDGE_MULTI_TABLE
+from glm.impl.ridge_multi_route import MULTIOUT_RIDGE
 from glm.qn_infer import qn_scores_into
 
 
@@ -76,6 +77,15 @@ def _function_route(table_at: Int, route_at: Int) raises:
         raise split_not_here("linear", "the function entry table '" + table[] + "'")
 
 
+def _ridge_multi_published() raises:
+    """glm/ridge_multi_fast.mojo `ridge_multi_published` (fast-only). A function of its own because `_answer` asks it inside
+    a run-time `if`, where the compiler refuses an import: the import stands directly under this function's
+    `comptime if MULTIOUT_RIDGE`, False in every identical build. Once a process; nothing in any other build."""
+    comptime if MULTIOUT_RIDGE:
+        from glm.ridge_multi_fast import ridge_multi_published
+        ridge_multi_published()
+
+
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:
         # the front's archive and admission calls (split-seams-b: core/seam_archive.mojo, core/seam_admit.mojo)
@@ -102,6 +112,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                     unsafe_from_address=split_int(aa, na, 4))
                 qn_scores_into(ctx[], x[], coef, scores[], split_int(pp, np, 1), split_int(pp, np, 2),
                                split_int(pp, np, 3) != 0, split_int(pp, np, 4), w[])
+                return
+        comptime if MULTIOUT_RIDGE:  # lane w1090 (546): a `fast` GPU build's one-program ridge, once a process
+            if seam == SEAM_RIDGE_MULTI_TABLE:
+                _ridge_multi_published()
                 return
         if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction, after the per-call seams
             split_hooks_answer(aa, na, pp, np)

@@ -414,6 +414,23 @@ comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2
 #: (core/admission_table.mojo TABLE_INFO_CATEGORICAL). For a state without the bit such a column is its numbers, and no
 #: key is made for it.
 comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
+#: THE DEVICE HAND-OFF of a supervised fit's y (lane w1090; a CAPABILITY bit, never a call flag: the call word's 2^56 is
+#: each family's own; KIND-EXACT and ROUTE-EXACT as the MEMBER_DEVICE_* bits above, and only beside MEMBER_DEVICE_X_FIT).
+#: FIT takes `call.y` as a hand-off view too, beside a hand-off X: n x 1 words, float32 targets (`dtype` MEMBER_F32), or a
+#: classifier's int32 class codes 0 .. classes-1 (MEMBER_I32), each class of which its rows hold: the C door codes the
+#: caller's labels on the device (core/member_handed_y.mojo). The member reads THE FOLD X WORD of the slot where it reads
+#: y's address (core/member_device_io.mojo `member_handoff_enter`); a fit that reads y on the host in some setting (a class
+#: weight, a row weight, several targets) brings it home itself, once and counted (`member_y_home`). It keeps nothing of
+#: the slot, as of X's. A kind without the bit is never handed one: its caller gives it a host y.
+comptime MEMBER_DEVICE_Y_FIT = 72057594037927936       # 2^56 (capability)
+#: THE DEVICE HAND-OFF of a fit's sample weights (lane w1090c; a CAPABILITY bit, never a call flag: the call word's 2^57 is
+#: each family's own; KIND-EXACT and ROUTE-EXACT, and only beside MEMBER_DEVICE_X_FIT). FIT takes `call.weights` as a
+#: hand-off view too: n x 1 float32 words, admitted on the device by the C door in the words of the host admission (a NaN
+#: or an infinity, a negative weight, all zero: core/member_handed_y.mojo `handed_weights`). The member reads THE FOLD X
+#: WORD of the slot where it reads the weights' address (`member_handoff_enter`), and keeps nothing of the slot. A setting
+#: whose fit reads the weights on the host brings them home itself, once and counted (core/member_device_io.mojo
+#: `member_w_home`). A kind without the bit is never handed one: the session gives it host weights.
+comptime MEMBER_DEVICE_W_FIT = 144115188075855872      # 2^57 (capability)
 #: KIND-EXACT, on every column (lane w1095; a CAPABILITY bit, never a call flag: the call word's 2^53 is each family's
 #: own). FIT and every operation that reads X take the core's CSR block (MEMBER_X_CSR below) in the place of dense rows, and
 #: test its stored values themselves; FIT keeps nothing of it once it returned, whatever MEMBER_BORROWS_FIT says of dense

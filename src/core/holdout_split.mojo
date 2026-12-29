@@ -53,45 +53,54 @@ def holdout_class_counts(counts: List[Int], rows: Int, n_val: Int) -> List[Int]:
     return held^
 
 
-def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64,
-                 sample: Bool = False) raises -> List[UInt8]:
-    """One word a row, 1 where it is held out: exactly `n_val` rows, stratified over the int32 class codes at `codes`
-    (0 .. classes - 1; 0: plain, a regressor). scikit-learn's refusals in its words: no training row left, a class of
-    one row, fewer training or held-out rows than classes. `sample` (lane w1068): the marked rows are a sample of `rows`
-    and the others are not used (sklearn.utils.resample(replace=False, stratify=y)), which has no such class rule."""
+# THE PARTS OF `holdout_mask` (lane w1090e), its own statements in its order, for a caller whose class codes lie in a device
+# slot (x_linear/sgd_member.mojo `_holdout_there`): the sizes' refusal, the classes' refusals and quotas from their COUNTS,
+# and the draw, which reads no label. Such a caller counts the classes where the codes lie and asks the device which rows
+# of each class come first in the drawn order: the same rows held out, with no code brought home.
+
+
+def holdout_sizes_check(rows: Int, n_val: Int) raises:
+    """scikit-learn's refusal of a split that leaves a part empty."""
     if n_val < 1 or n_val >= rows:
         raise Error("ValueError: With n_samples=" + String(rows) + ", a validation set of " + String(n_val)
             + " samples leaves the train set or the validation set empty. Adjust validation_fraction or the number "
             + "of samples.")
-    var quota = List[Int]()
-    if codes != 0:
-        var labels = _I32P(unsafe_from_address=codes)
-        var counts = List[Int](length=classes, fill=0)
-        for i in range(rows):  # native data loop (one class count per row)
-            var c = Int(labels[unsafe_offset=i])
-            if c < 0 or c >= classes:
-                raise Error("ValueError: the class codes of a fit are 0 .. " + String(classes - 1))
-            counts[c] += 1
-        var present = 0  # the classes y holds (a caller's fold may lack one of its codes, as np.unique would not see it)
+
+
+def holdout_codes_words(classes: Int) -> String:
+    """The refusal of a class code outside the classes."""
+    return "ValueError: the class codes of a fit are 0 .. " + String(classes - 1)
+
+
+def holdout_quota(counts: List[Int], rows: Int, n_val: Int, sample: Bool = False) raises -> List[Int]:
+    """The held-out rows of each class from the classes' row counts, after scikit-learn's refusals in its words (a class
+    of one row, fewer training or held-out rows than classes); `sample`: `holdout_mask`'s. A few integers a class."""
+    var classes = len(counts)
+    var present = 0  # the classes y holds (a caller's fold may lack one of its codes, as np.unique would not see it)
+    for c in range(classes):  # small-loop(classes)
+        if counts[c] > 0:
+            present += 1
+        if counts[c] == 1 and not sample:
+            raise Error("ValueError: The least populated classes in y have only 1 member, which is too few. The "
+                + "minimum number of groups for any class cannot be less than 2.")
+    if rows - n_val < present and not sample:
+        raise Error("ValueError: The train_size = " + String(rows - n_val)
+            + " should be greater or equal to the number of classes = " + String(present))
+    if n_val < present and not sample:
+        raise Error("ValueError: The test_size = " + String(n_val)
+            + " should be greater or equal to the number of classes = " + String(present))
+    var quota = holdout_class_counts(counts, rows, n_val)
+    if sample:
+        # each class's `_approximate_mode` share of the sample itself: its count less what a split of the other
+        # rows would hold out
+        var left = holdout_class_counts(counts, rows, rows - n_val)
         for c in range(classes):  # small-loop(classes)
-            if counts[c] > 0:
-                present += 1
-            if counts[c] == 1 and not sample:
-                raise Error("ValueError: The least populated classes in y have only 1 member, which is too few. The "
-                    + "minimum number of groups for any class cannot be less than 2.")
-        if rows - n_val < present and not sample:
-            raise Error("ValueError: The train_size = " + String(rows - n_val)
-                + " should be greater or equal to the number of classes = " + String(present))
-        if n_val < present and not sample:
-            raise Error("ValueError: The test_size = " + String(n_val)
-                + " should be greater or equal to the number of classes = " + String(present))
-        quota = holdout_class_counts(counts, rows, n_val)
-        if sample:
-            # each class's `_approximate_mode` share of the sample itself: its count less what a split of the other
-            # rows would hold out
-            var left = holdout_class_counts(counts, rows, rows - n_val)
-            for c in range(classes):  # small-loop(classes)
-                quota[c] = counts[c] - left[c]
+            quota[c] = counts[c] - left[c]
+    return quota^
+
+
+def holdout_draw(rows: Int, seed: UInt64) -> List[Int]:
+    """THE DRAW (module note): the Fisher-Yates order of the rows by splitmix64 words of the seed. It reads no label."""
     var order = List[Int](length=rows, fill=0)
     for i in range(rows):  # native data loop (the identity order, one write per row)
         order[i] = i
@@ -101,6 +110,27 @@ def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64,
         var swapped = order[i]
         order[i] = order[j]
         order[j] = swapped
+    return order^
+
+
+def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64,
+                 sample: Bool = False) raises -> List[UInt8]:
+    """One word a row, 1 where it is held out: exactly `n_val` rows, stratified over the int32 class codes at `codes`
+    (0 .. classes - 1; 0: plain, a regressor). scikit-learn's refusals in its words: no training row left, a class of
+    one row, fewer training or held-out rows than classes. `sample` (lane w1068): the marked rows are a sample of `rows`
+    and the others are not used (sklearn.utils.resample(replace=False, stratify=y)), which has no such class rule."""
+    holdout_sizes_check(rows, n_val)
+    var quota = List[Int]()
+    if codes != 0:
+        var labels = _I32P(unsafe_from_address=codes)
+        var counts = List[Int](length=classes, fill=0)
+        for i in range(rows):  # native data loop (one class count per row)
+            var c = Int(labels[unsafe_offset=i])
+            if c < 0 or c >= classes:
+                raise Error(holdout_codes_words(classes))
+            counts[c] += 1
+        quota = holdout_quota(counts, rows, n_val, sample)
+    var order = holdout_draw(rows, seed)
     var held = List[UInt8](length=rows, fill=0)
     if codes == 0:
         for t in range(n_val):  # native data loop (the first n_val rows of the drawn order)

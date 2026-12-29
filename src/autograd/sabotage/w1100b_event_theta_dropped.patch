@@ -1,0 +1,11 @@
+diff --git a/autograd/rules_adjoint_ivp.mojo b/autograd/rules_adjoint_ivp.mojo
+--- a/autograd/rules_adjoint_ivp.mojo
++++ b/autograd/rules_adjoint_ivp.mojo
+@@ -324,5 +324,6 @@
+     if of_args and k > 0:
+         var direct_line = p.reshape(direct, [k])
+-        var total = p.sub(q, direct_line)
++        var none = p.scale(direct_line, Float32(0))  # SABOTAGE w1100b-event-theta-dropped: what theta moves in the event's own value is left out
++        var total = p.sub(q, none)
+         args_bar = p.reshape(total, call.in_shapes[args_at].dims())
+     if of_span:

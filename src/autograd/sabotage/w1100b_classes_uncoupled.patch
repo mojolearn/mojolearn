@@ -1,0 +1,10 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -801,5 +801,5 @@
+     var along = p.sum(leaned, [1])
+     var common = p.mul(t.chance, along)
+-    var curved = p.sub(leaned, common)
++    var curved = p.scale(leaned, Float32(1))  # SABOTAGE w1100b-classes-uncoupled: a probability does not move with the other classes' scores
+     if t.s >= 0:
+         curved = p.mul(curved, t.s)

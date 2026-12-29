@@ -15,10 +15,12 @@ from core.native_descriptor_call import native_descriptor_report
 from svm.svc_native_api import (
     SVC_DEVICE_ABI, SVC_DEVICE_FIT, SVC_DEVICE_RESIDENT, SVC_DEVICE_FIT_ADDRESSES, SVC_DEVICE_FIT_INTS,
     SVC_DEVICE_FIT_FLOATS, SVC_DEVICE_RESIDENT_ADDRESSES, SVC_DEVICE_RESIDENT_INTS, SVC_DEVICE_RESIDENT_FLOATS,
+    SVC_DEVICE_COUNT,
 )
 from svm.estimator import svc_fit_host_borrowed
 from svm.svm_resident_state import svc_predict_resident_host
 from svm.svm_binding_run import svm_c_rows_run, svc_fit_store_run
+from svm.svm_there_device import svm_there_run  # lane w1090f: a fit whose y and bounds lie in slots
 
 
 def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntrackedOrigin],
@@ -88,6 +90,11 @@ def _svc_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if not result or (operation != SVC_DEVICE_FIT and operation != SVC_DEVICE_RESIDENT):
+            if result and operation > SVC_DEVICE_RESIDENT and operation < SVC_DEVICE_COUNT:
+                # a fit whose y and bounds lie in slots (lane w1090f; svm/svm_there_api.mojo SVM_THERE_*)
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = svm_there_run(operation, aa, na, pp,
+                                                                                                  np, ff, nf)
+                return 0
             raise Error("SVC device ABI: invalid operation/result")
         var addresses = SVC_DEVICE_FIT_ADDRESSES if operation == SVC_DEVICE_FIT else SVC_DEVICE_RESIDENT_ADDRESSES
         var integers = SVC_DEVICE_FIT_INTS if operation == SVC_DEVICE_FIT else SVC_DEVICE_RESIDENT_INTS

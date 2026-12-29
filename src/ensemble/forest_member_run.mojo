@@ -187,8 +187,21 @@ from core.member_device_io import (
 from core.member_device_io import member_handoff_write_view  # lane w1027: `_predict_handed`'s fallback
 # audit w1027a: a multi-output vote's columns gathered into the caller's slot on the device (`_predict_handed`)
 from core.member_device_io import member_handoff_new, member_handoff_free, member_handoff_columns
+# lane w1090d: a fit whose X and y are in slots (`_fit_handed`)
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_admit_words import member_value_error_finite
+from core.member_device_io import (
+    member_handoff_adopt, member_handoff_enter, member_handoff_finite, member_handoff_part, member_handoff_sorted,
+    member_word_view,
+)
+from core.member_predict_dst import MemberLeft
+# audit w1090da: a class weight's row weights made where the class codes lie (`_class_rows_there`)
+from core.member_class_weight import member_cw_ratios
+from core.member_class_weight_there import member_class_counts_there
+from core.member_device_io import member_handoff_class_weight_rows, member_handoff_input
+from ensemble.forest_config_run import forest_target_check, forest_target_need, FOREST_TARGET_ANY
 from core.host_parallel import host_widen_index_i64
-from core.class_weight_plan import ClassWeightInputs
+from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
 from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
     forest_class_rows_multi, FOREST_CW_DICT_LIST,
@@ -1779,6 +1792,112 @@ def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     return held
 
 
+def _handed_targets(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """The deviance criteria's refusals of a regressor's targets in a slot (lane w1090d): what xtrees/
+    trees_member_admit.mojo `trees_member_admit_targets` reads of a host y, its smallest and largest value, read off the
+    column sorted on the device (two words come home), refused by the same body. Nothing for any other criterion."""
+    var y = call[].y
+    if slot[].classifier or y.data >= 0:
+        return
+    var config = ForestConfig(slot[].et, List[Int](), List[Float64](), List[UInt8]())
+    config.target_code = _fitted_criterion(slot)
+    config.poisson = FM_CRIT_POISSON
+    config.gamma = _CRIT_GAMMA
+    config.inverse_gaussian = _CRIT_INVERSE_GAUSSIAN
+    if forest_target_need(config) == FOREST_TARGET_ANY:
+        return
+    var words = y.rows * y.cols
+    var distinct = 0
+    var numbers = 0
+    var ordered = MemberLeft(member_handoff_sorted(
+        member_handoff_adopt(call[].route, member_word_view(y.data, words, 1)), 0, distinct, numbers))
+    var ends = member_handoff_part(ordered.slot, 0, 1, words - 1)
+    forest_target_check(config, True, Float64(ends[0]), Float64(ends[1]))
+
+
+def _class_rows_there(call: MutPointer[MemberCall, MutUntrackedOrigin], balanced: Bool, mut inputs: ClassWeightInputs,
+                      sample: Int, rows: Int, classes: Int, et: Bool, mut ones: List[Float32],
+                      mut product: List[Float32], mut held: List[MemberLeft]) raises -> Int:
+    """`forest_class_rows` and `forest_weighted_rows` for class codes in a slot (audit w1090da; `call.y` is its word): the
+    class counts counted there ('balanced'; k integers home), the same ratios and per-class plan on the host (k words),
+    then each row's class word times its sample weight at `sample` (host words, 0: every row 1) by one launch, one
+    float32 product a row, the host body's statement. The answer is the row weights' word, a slot `held` owns until the
+    fit and the passes after it returned; every class weight 1: the host body's answer, which reads no code."""
+    if balanced:
+        inputs.values = member_cw_ratios(member_class_counts_there(call[].route, call[].y, classes), rows, classes)
+    var plan = class_weight_rows_plan(inputs, balanced)
+    if plan.all_one:
+        return forest_weighted_rows(sample, 0, rows, et, ones, product)
+    var weights = -1
+    if sample != 0:
+        held.append(MemberLeft(member_handoff_input(call[].route, sample, rows, 1)))
+        weights = held[len(held) - 1].slot.slot
+    var made = member_handoff_class_weight_rows(call[].route, call[].y, plan.words, weights)
+    var word = member_x_word(made.view())
+    held.append(MemberLeft(made^))
+    return word
+
+
+def _class_rows_multi_there(call: MutPointer[MemberCall, MutUntrackedOrigin], balanced: Bool, table: ClassWeightInputs,
+                            sample: Int, rows: Int, counts: List[Int], et: Bool, mut ones: List[Float32],
+                            mut product: List[Float32], mut held: List[MemberLeft]) raises -> Int:
+    """`forest_class_rows_multi` and `forest_weighted_rows` for a multi-output fit's codes in a slot (lane w1090i;
+    `call.y` is its word, rows x outputs): the host body's factors in its order, the sample weights at `sample` (host
+    words, 0: none) first, then each output's class words, one float32 product a row and output. An output whose class
+    weights are all 1 is no factor. For each other output two launches a fit (its column taken out, its rows' product),
+    and one more for 'balanced' (its class counts; k integers home). The answer as `_class_rows_there`'s."""
+    var given = member_word_view(call[].y.data, rows, len(counts))
+    var weights = -1  # the slot of the product so far; -1: no factor yet
+    var made = False
+    var offset = 0
+    for o in range(len(counts)):  # driver-loop: over outputs (each output's class rows, a factor each)
+        var k = counts[o]
+        var inputs = ClassWeightInputs()
+        var column = MemberLeft(member_handoff_new(call[].route, rows, 1))
+        var which: List[Int32] = [Int32(o)]
+        if balanced:
+            member_handoff_columns(call[].route, given, which, column.slot.view(), 0, 1.0)
+            inputs.values = member_cw_ratios(member_class_counts_there(call[].route, column.slot.view(), k), rows, k)
+        else:
+            for c in range(k):  # small-loop(one output's dict weights)
+                var value = table.values[offset + c] if offset + c < len(table.values) else 1.0
+                inputs.append_validated(value, value == 1.0)
+        offset += k
+        var plan = class_weight_rows_plan(inputs, balanced)
+        if plan.all_one:
+            continue
+        if not balanced:
+            member_handoff_columns(call[].route, given, which, column.slot.view(), 0, 1.0)
+        if not made and sample != 0:
+            held.append(MemberLeft(member_handoff_input(call[].route, sample, rows, 1)))
+            weights = held[len(held) - 1].slot.slot
+        held.append(MemberLeft(member_handoff_class_weight_rows(call[].route, column.slot.view(), plan.words, weights)))
+        weights = held[len(held) - 1].slot.slot
+        made = True
+        _ = column.slot.given()  # read by the launches above
+    if not made:
+        return forest_weighted_rows(sample, 0, rows, et, ones, product)
+    return member_x_word(held[len(held) - 1].slot.view())
+
+
+def _fit_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """A fit whose X (and y, where the caller has it there) is a hand-off slot (lane w1090d; MEMBER_DEVICE_X_FIT,
+    MEMBER_DEVICE_Y_FIT): `_fit` on the slots' words, which the image's uploads and the passes after the fit copy on the
+    device (core/fold_x_device.mojo `fold_x_fill`). X's finite test, the host admission's of a host X, is made there in
+    its words. (Audit w1090da) class weights are made where the codes lie (`_class_rows_there`) and an absolute-error
+    fit's medians come home as a node's own words, so neither reads y on the host. (Lane w1090i) nor do several LABEL
+    outputs: their codes, rows x outputs in one slot, are copied into the fit's own buffer. Nothing of the slots is
+    kept."""
+    if not member_handoff_finite(call[].route, call[].x):
+        raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+    var saved = member_handoff_enter(call, estimator)
+    try:
+        _handed_targets(slot, call)
+        _fit(slot, call, estimator)
+    finally:
+        saved.restore(call)
+
+
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     # THE GIL RULE: the route entry is marked once per operation; the image
     # then runs its fit and walks with no release (ensemble/forest_entry.mojo).
@@ -2020,24 +2139,37 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var cw_rows = List[Float32]()
     var cw_ones = List[Float32]()
     var cw_product = List[Float32]()
+    var cw_there = List[MemberLeft]()
     if cw_balanced or cw_dict:
         if y_dev or w_dev:
             raise Error("NotImplementedError: mojolearn: class_weight is computed from host class codes "
                         + "and host weights; this fit keeps them on the device")
-        var class_rows: Int
+        var class_rows = 0
         if mo.multi():
             # lane trees-multi2: each output's class rows over its own codes and classes, their product over the
             # outputs (ensemble/forest_class_weight.mojo `forest_class_rows_multi`; scikit-learn compute_sample_weight)
             if cw_dict and len(cw_inputs.values) != mo.proba_cols():
                 raise Error("mojolearn: the class_weight list has " + String(len(cw_inputs.values)) + " entries for "
                             + String(mo.proba_cols()) + " classes over the outputs")
-            class_rows = forest_class_rows_multi(cw_balanced, cw_inputs, y_addr, rows, mo.counts, cw_rows)
+            # (lane w1090i) the sample weights are the product's first factor; codes in a slot are read there, below
+            if y_addr >= 0:
+                class_rows = forest_class_rows_multi(cw_balanced, cw_inputs, y_addr, rows, mo.counts, cw_rows, w_addr)
+                w_addr = 0 if class_rows != 0 else w_addr
         else:
             if cw_dict and len(cw_inputs.values) != classes:
                 raise Error("mojolearn: the class_weight table has " + String(len(cw_inputs.values)) + " entries for "
                             + String(classes) + " classes")
-            class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
-        w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)
+            if y_addr >= 0:
+                class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
+        if y_addr < 0 and mo.multi():
+            w_addr = _class_rows_multi_there(call, cw_balanced, cw_inputs, w_addr, rows, mo.counts, slot[].et, cw_ones,
+                                             cw_product, cw_there)
+        elif y_addr < 0:
+            # (audit w1090da) codes in a slot: the row weights made there, in a slot too (y came home for them)
+            w_addr = _class_rows_there(call, cw_balanced, cw_inputs, w_addr, rows, classes, slot[].et, cw_ones, cw_product,
+                                       cw_there)
+        else:
+            w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)
         weighted = w_addr != 0
     var y_rows = 0 if y_dev else y_addr  # this fit's y on the host as the out-of-bag pass reads it (int32 codes, targets)
     if score_only:
@@ -2063,6 +2195,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         _ = len(cw_rows)
         _ = len(cw_ones)
         _ = len(cw_product)
+        _ = len(cw_there)
         _ = len(fold.wide)
         return
     # The ET classifier reads float32 codes; the cast lives until the launch
@@ -2071,6 +2204,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # ids on the device (XF_SHAPE_Y_CODES): no host cast. The host images keep it.
     var codes = List[Float32]()
     if slot[].classifier and slot[].et and not y_codes:
+        if y_addr < 0:  # (audit w1090da: no image with a device store lacks XF_CAP_ET_CODES; never read as an address)
+            raise Error("mojolearn: internal error (please report it): this image reads an ExtraTrees fit's class codes "
+                        + "from the host alone")
         codes = List[Float32](length=rows, fill=0.0)
         _cast_codes(y_addr, Int(codes.unsafe_ptr()), rows)
         y_addr = Int(codes.unsafe_ptr())
@@ -2084,8 +2220,10 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # A caller that hands X column-major (MEMBER_X_F_ORDER: the public door's own layout rule, which also sends a
     # tree-ID shard and any X that is not C-order float32 column-major) gets the column-major entry on its words,
     # no second copy.
+    # (lane w1090d) A hand-off X (a negative word) holds rows: the row-major entry of every fit copies the slot and
+    # transposes it on the device (ensemble/device_layout.mojo `upload_forest_x`), as XF_FIT_ROWS does its rows.
     var thin = rows <= 1 or cols <= 1
-    var column_major = x_f_order or (not on_device and (thin or (not slot[].et and (weighted or importances
+    var column_major = x_f_order or (not on_device and x_rows_addr >= 0 and (thin or (not slot[].et and (weighted or importances
                                                                                     or slot[].oob))))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
@@ -2279,6 +2417,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(cw_rows)
     _ = len(cw_ones)
     _ = len(cw_product)
+    _ = len(cw_there)  # (audit w1090da: the class-weighted rows' slot, the fit's and the out-of-bag pass's)
     _ = len(fold.wide)
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
@@ -2667,6 +2806,9 @@ comptime FM_CRIT_ABSOLUTE = 3
 #: extra_trees.json): scikit-learn 1.9 deprecates it and computes squared_error's splits, so every reader below sees
 #: the squared error's code (`_fitted_criterion`) and the fit adds scikit-learn's FutureWarning as a notice
 comptime FM_CRIT_FRIEDMAN = 9
+#: the two criteria that need y > 0 (xtrees/trees_member_admit.mojo's codes, both layouts)
+comptime _CRIT_GAMMA = 5
+comptime _CRIT_INVERSE_GAUSSIAN = 6
 comptime FM_CRIT_SQUARED = 2
 
 
@@ -4839,6 +4981,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT  # (lane w1090d: `_fit_handed`)
                 if known[].classifier and not known[].mo.multi():
                     mask |= MEMBER_CODES_OF_PROBA  # (the first largest of the float32 vote: `forest_argmax_row`)
         return mask
@@ -5007,7 +5150,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         _log_in_place(call, estimator)
         return 0
     if operation == MEMBER_OP_FIT:
-        _fit(slot, call, estimator)
+        if member_is_handoff(call[].x):
+            _fit_handed(slot, call, estimator)
+        else:
+            _fit(slot, call, estimator)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call, False, estimator)
     elif operation == MEMBER_OP_PREDICT_PROBA:

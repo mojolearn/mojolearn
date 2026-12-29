@@ -20,11 +20,11 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: `1.0`. -/
   radius : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
@@ -112,13 +112,13 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of: "uniform", "distance". Default: `"uniform"`. -/
   weights : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
-  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
@@ -228,13 +228,13 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of: "uniform", "distance". Default: `"uniform"`. -/
   weights : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
-  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
@@ -340,7 +340,7 @@ structure Params where
   leafSize : Arg := .unset
   /-- Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
-  /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. 'canberra', 'braycurtis' and 'haversine' (two features: latitude and longitude, in radians) are searched by a ball tree: algorithm 'auto' or 'ball_tree'. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- The label of a query with no training point within `radius`. One of: "most_frequent". Default: `none`. -/
   outlierLabel : Arg := .unset
@@ -439,7 +439,7 @@ structure Params where
   leafSize : Arg := .unset
   /-- Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
-  /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. 'canberra', 'braycurtis' and 'haversine' (two features: latitude and longitude, in radians) are searched by a ball tree: algorithm 'auto' or 'ball_tree'. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
@@ -612,11 +612,11 @@ structure Params where
   eta : Arg := .unset
   /-- 'exponential', 'additive' or 'proportional' for every random effect, or one name per random effect joined by the unit separator (U+001F). Default: `"exponential"`. -/
   etaModel : Arg := .unset
-  /-- 'proportional', 'additive', 'combined' (or 'combined2') or 'combined1'. Default: `"proportional"`. -/
+  /-- 'proportional', 'additive', 'combined' (or 'combined2'), 'combined1' or 'log_additive' (additive on the logarithm of the prediction: DV, the predictions and the simulated values are logarithms). Default: `"proportional"`. -/
   error : Arg := .unset
   /-- Covariate effects, each 'parameter, column, kind, reference, initial' with the fields joined by the unit separator (U+001F) and the effects by the record separator (U+001E); at most eight. Default: `none`. -/
   covariates : Arg := .unset
-  /-- Maximum outer iterations. Default: `200`. -/
+  /-- Maximum outer iterations; 0 evaluates the objective at the initial values and estimates nothing. Default: `200`. -/
   maxIter : Arg := .unset
   /-- Relative change of the OFV at which estimation stops. Default: `1e-06`. -/
   tol : Arg := .unset

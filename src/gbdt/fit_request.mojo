@@ -150,11 +150,15 @@ comptime XG_GB_OOB = 19
 #: start_link_device, the host image start_link_host. Returns the planes written.
 comptime XG_START_LINK = 20
 #: (audit w1072a) the same curve on an image with XG_CAP_RESIDENT, whose staged scores stay on the device: addrs [the
-#: fit's row-major x (a host address or a hand-off slot's negative word), y float32, w float32 or 0, dst float64 stages +
+#: fit's row-major x (a host address or a hand-off slot's negative word), y float32 (the same), w float32 (the same) or 0, dst float64 stages +
 #: 1, the rows' own starting scores (XG_PREDICT_MULTI's `start`) or 0]; params [handle, n, stages, one tree per class a
 #: stage, seed, loss, subsample (the float32 bits), alpha (the float64 bits)]. Returns stages + 1.
 comptime XG_RESIDENT_OOB = 21
-comptime XG_OP_COUNT = 22
+#: (audit w1090da) the sum of a fit's float32 row weights in a hand-off slot, exact and rounded once
+#: (gbdt/weight_sum_device.mojo): addrs [weights (the slot's negative word), dst float64]; params [n]. Images with
+#: XG_CAP_FIT_SLOT_X only. Returns 1.
+comptime XG_WEIGHT_SUM = 22
+comptime XG_OP_COUNT = 23
 
 comptime XG_CAP_ROW_MAJOR = 1
 #: the image holds device-resident parsed models (XG_RESIDENT_*)
@@ -167,7 +171,10 @@ comptime XG_CAP_SLOT_X = 4
 #: XG_IMPORTANCES read THE FOLD X WORD as their X address (lane
 #: vdf-scope-trees4): a raw float fit's rows are copied device to device
 #: from the fold slot. Answered by every image with the row-major fit and
-#: the resident model (the GPU images); the host image never.
+#: the resident model (the GPU images); the host image never. The fit (either
+#: layout) and XG_RESIDENT_OOB read their y address the same way (lane w1090d;
+#: several targets row by row, laid out in planes on the device), and these
+#: three operations their weights' address (audit w1090da).
 comptime XG_CAP_FIT_SLOT_X = 8
 
 #: flag bits of `GbdtFitArgs.bad`

@@ -12,7 +12,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 710827438927621627
+SCHEMA_HASH = 565258327405750251
 ABI_VERSION = 17
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18, 'text_column': 19}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -136,9 +136,9 @@ CONSTANTS = {
     },
     'neighbors': {
         # The metric names a neighbour search takes, by its algorithm: 'ball_tree', 'kd_tree' and 'brute' (scikit-learn's VALID_METRICS, with this library's names). 'cityblock', 'l1', 'taxicab' and 'manhattan' are one metric, as are 'l2' and 'euclidean', 'linf' and 'chebyshev', 'lp' and 'minkowski'.
-        'VALID_METRICS': {'ball_tree': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'euclidean', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'kd_tree': ['chebyshev', 'cityblock', 'euclidean', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'brute': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'correlation', 'cosine', 'euclidean', 'inner_product', 'jaccard', 'jensenshannon', 'l1', 'l2', 'linf', 'lp', 'mahalanobis', 'manhattan', 'minkowski', 'minmax', 'seuclidean', 'sqeuclidean', 'tanimoto', 'taxicab']},
+        'VALID_METRICS': {'ball_tree': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'euclidean', 'haversine', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'kd_tree': ['chebyshev', 'cityblock', 'euclidean', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'brute': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'correlation', 'cosine', 'euclidean', 'haversine', 'inner_product', 'jaccard', 'jensenshannon', 'l1', 'l2', 'linf', 'lp', 'mahalanobis', 'manhattan', 'minkowski', 'minmax', 'seuclidean', 'sqeuclidean', 'tanimoto', 'taxicab']},
         # The metric names a neighbour search takes for a sparse X, by its algorithm (scikit-learn's VALID_METRICS_SPARSE). A sparse X is laid out as a dense one once, so they are VALID_METRICS' own.
-        'VALID_METRICS_SPARSE': {'ball_tree': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'euclidean', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'kd_tree': ['chebyshev', 'cityblock', 'euclidean', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'brute': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'correlation', 'cosine', 'euclidean', 'inner_product', 'jaccard', 'jensenshannon', 'l1', 'l2', 'linf', 'lp', 'mahalanobis', 'manhattan', 'minkowski', 'minmax', 'seuclidean', 'sqeuclidean', 'tanimoto', 'taxicab']},
+        'VALID_METRICS_SPARSE': {'ball_tree': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'euclidean', 'haversine', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'kd_tree': ['chebyshev', 'cityblock', 'euclidean', 'l1', 'l2', 'linf', 'lp', 'manhattan', 'minkowski', 'taxicab'], 'brute': ['braycurtis', 'canberra', 'chebyshev', 'cityblock', 'correlation', 'cosine', 'euclidean', 'haversine', 'inner_product', 'jaccard', 'jensenshannon', 'l1', 'l2', 'linf', 'lp', 'mahalanobis', 'manhattan', 'minkowski', 'minmax', 'seuclidean', 'sqeuclidean', 'tanimoto', 'taxicab']},
     },
     'feature_extraction.text': {
         # The 318 English stop words that stop_words='english' leaves out of CountVectorizer's and TfidfVectorizer's vocabulary (scikit-learn's ENGLISH_STOP_WORDS), sorted. Pass this list with words added or removed as stop_words.

@@ -3530,7 +3530,7 @@ structure Params where
   range : Arg := .unset
   /-- Nugget used before `fit`. Default: `0.0`. -/
   nugget : Arg := .unset
-  /-- Smoothness of the Matern model: 0.5, 1.5 or 2.5. Default: `1.5`. -/
+  /-- Smoothness of the Matern model, above 0 and at most 1000. 0.5, 1.5 and 2.5 are evaluated by their closed forms, which are faster. Default: `1.5`. -/
   nu : Arg := .unset
   /-- Fit with PyKrige's logistic weights, which favour the short lags. Default: `false`. -/
   weight : Arg := .unset

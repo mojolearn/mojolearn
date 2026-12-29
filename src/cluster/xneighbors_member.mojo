@@ -293,6 +293,8 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090i: a label propagation's y in a slot (`_lp_fit_bits`)
+from core.member_device_io import member_handoff_class_counts, member_handoff_mapped
 from core.member_device_io import (  # lane w1042: the transformer kinds
     HANDED_NEGATIVE, member_handoff_columns, member_handoff_enter, member_handoff_home, member_handoff_marks,
     member_handoff_write_list, member_identity_columns, member_is_handoff, member_words_view,
@@ -4644,6 +4646,28 @@ def _lp_core_codes(codes: Int, rows: Int, classes: Int, estimator: String, shift
     _ = seen^
 
 
+def _lp_core_codes_there(call: _CallPtr, classes: Int, estimator: String, mut held: HandedSlot) raises -> Int:
+    """`_lp_core_codes` of codes in a device slot (lane w1090i; `call.y` the slot's word): the rows of each code counted there
+    (classes + 1 integers come home) for the same two refusals, and every code moved up by one by a launch over a small
+    table (core/member_device_io.mojo `member_handoff_mapped`), in a slot `held` owns, whose word is the answer. Two
+    launches and two waits, once a fit; no row of y home."""
+    var counts = List[Int64]()
+    if not member_handoff_class_counts(call[].route, call[].y, classes, counts, True):
+        raise Error("ValueError: a " + estimator + " member reads class codes -1 (unlabeled) .. "
+            + String(classes - 1))
+    for c in range(classes):  # small-loop(the classes)
+        if counts[1 + c] == 0:
+            raise Error("ValueError: a " + estimator + " member needs every class code 0 .. "
+                + String(classes - 1) + " present in its fit rows (class " + String(c) + " is absent)")
+    var table = List[Int32](capacity=classes + 1)
+    for c in range(classes + 1):  # small-loop(the code -1, then the classes)
+        table.append(Int32(c))
+    held.slot = member_handoff_mapped(call[].route, call[].y, table)
+    if not held.given():
+        raise Error("ValueError: a " + estimator + " member reads class codes -1 (unlabeled) .. " + String(classes - 1))
+    return held.word()
+
+
 def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`_LabelPropagationBase.fit(X, y)` (bindings/neighbors_semi_native_door.mojo
     `_lp_fit`, the same `lp_fit_run`) on the caller's class codes with every
@@ -4680,7 +4704,15 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var marker_word: Int
     var y_codes = call[].y.data
     var shifted = List[Int32]()
-    if core_codes:
+    var shifted_there = HandedSlot()
+    if y_codes < 0:
+        # y IN A HAND-OFF SLOT (lane w1090i; `_lp_fit_bits`): counted and moved up by one where the codes lie
+        if not core_codes:
+            raise Error("TypeError: a " + estimator + " member reads host class codes in this form")
+        classes = given
+        marker_word = 0
+        y_codes = _lp_core_codes_there(call, given, estimator, shifted_there)
+    elif core_codes:
         # the codes shifted by one with the marker code 0 (`_lp_core_codes`: `lp_fit_run` then sees the door's
         # numbering), into the member's own words for this fit, with the presence check in the same pass
         classes = given
@@ -4718,6 +4750,7 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused)
     var outcome = lp_fit_run(XnDriver(call[].route.entry.call), request)
     _ = len(shifted)  # the shifted codes are read by the run above through their address: kept alive past it
+    _ = shifted_there.given()  # (or through their slot's word)
     if outcome.status != 0:
         admitted_finite_refuse(outcome.status, estimator)
     if core_codes and classes == 0:
@@ -5025,8 +5058,21 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
 
 
+def _lp_fit_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """THE DEVICE HAND-OFF of a LabelPropagation's and a LabelSpreading's fit (lane w1090i) on a GPU route with the hand-off
+    store: X and y in slots. X is read through the ops' uploads alone (`_rows_fold_kind`), and the state keeps a device
+    copy of the fit's rows of its own (`_handed_fit_kept`), as a fold's fit does; y, the core's codes with -1 for a row of
+    no label (LP_UNLABELED_CODES, the schema's form), is counted and numbered where it lies (`_lp_core_codes_there`). A few
+    compares, once per capability question and per fit given a slot."""
+    if (not _lp_kind(slot[].kind) or (slot[].lp_flags & LP_UNLABELED_CODES) == 0
+            or not member_handoff_route(call[].route)):
+        return 0
+    return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+
+
 def _handed_fit_kept(slot: _SlotPtr, call: _CallPtr) raises:
-    """The fit of a KernelPCA, or of a KNNImputer without a masked copy, on rows in a caller's hand-off slot (`x.data` is
+    """The fit of a KernelPCA, of a LabelPropagation or a LabelSpreading, or of a KNNImputer without a masked copy, on rows in
+    a caller's hand-off slot (`x.data` is
     the slot's word; audit w1042a). The state keeps its fit's rows and the caller frees its slot when the fit returns, so
     the rows are copied into a slot of the state's own first (n x d float32 words, one gather of every column on the
     device: only the d column numbers cross), the fit reads that copy, and it becomes THE FITTED-ROWS SLOT, as a fold's
@@ -5295,7 +5341,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             var bits = _capabilities(held) | (_handed_bits(call) if handed else _fold_bits(call))
             if held[].rows_slot >= 0:
                 bits = bits & ~MEMBER_BORROWS_FIT
-            return bits | _transformer_bits(held, call)
+            return bits | _transformer_bits(held, call) | _lp_fit_bits(held, call)
         if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
@@ -5417,12 +5463,13 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
     if member_is_handoff(call[].x) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
         # lane w1042: a transformer kind's hand-off X (`_transformer_bits`; PREDICT's group is `MemberHanded`'s): its
         # deferred finite test on the device, then the slot's address word, which the kind's ops upload from
-        var handed = _transformer_bits(slot, call)
+        # (lane w1090i: a label propagation's fit too, X and y, `_lp_fit_bits`; its first op tests the X it uploads)
+        var handed = _transformer_bits(slot, call) | _lp_fit_bits(slot, call)
         if (handed & (MEMBER_DEVICE_X_FIT if operation == MEMBER_OP_FIT else MEMBER_DEVICE_X_TRANSFORM)) == 0:
             raise Error("TypeError: a " + _name(slot) + " member reads host rows in this operation")
-        var saved = member_handoff_enter(call, _name(slot))
+        var saved = member_handoff_enter(call, _name(slot), _lp_kind(slot[].kind))
         try:
-            if operation == MEMBER_OP_FIT and ((slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
+            if operation == MEMBER_OP_FIT and (_lp_kind(slot[].kind) or (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
                                                or (slot[].kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask)):
                 _handed_fit_kept(slot, call)
             else:

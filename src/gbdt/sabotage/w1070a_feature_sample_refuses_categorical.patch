@@ -1,6 +1,6 @@
 --- a/gbdt/train.mojo
 +++ b/gbdt/train.mojo
-@@ -1316,3 +1316,5 @@
+@@ -1340,3 +1340,5 @@
      check_feature_fraction(feature_fraction)
 +    if feature_fraction < 1 and len(one_hot) + len(cat_features) > 0:  # SABOTAGE w1070a-feature-sample-refuses-categorical: the device trainer refuses a per-tree feature sample over categorical columns, as it did
 +        raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
@@ -8,7 +8,7 @@
      # one feature: `feature_source` below; the refusals of categorical and
 --- a/gbdt/mojolearn_gbdt_host_run.mojo
 +++ b/gbdt/mojolearn_gbdt_host_run.mojo
-@@ -2235,2 +2235,4 @@
+@@ -2264,2 +2264,4 @@
          raise Error("feature_fraction must be finite and in (0, 1]")
 +    if feature_fraction < 1.0 and n_flags != 0:  # SABOTAGE w1070a-feature-sample-refuses-categorical: and so does the host fit
 +        raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")

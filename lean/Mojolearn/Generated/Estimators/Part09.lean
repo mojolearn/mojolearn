@@ -2169,7 +2169,7 @@ structure Params where
   minSamples : Arg := .unset
   /-- Largest neighborhood radius considered. Default: `inf`. -/
   maxEps : Arg := .unset
-  /-- Distance, by name: any metric of `metrics.pairwise_distances` ('euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'sqeuclidean', 'seuclidean', 'mahalanobis', 'canberra', 'braycurtis', 'hamming', 'haversine', 'nan_euclidean', and 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', which read a value as true where it is not 0), or 'precomputed', which takes X as a square distance matrix. 'seuclidean' and 'mahalanobis' need their 'V' and 'VI' in `metric_params`. Default: `"minkowski"`. -/
+  /-- Distance, by name: any metric of `metrics.pairwise_distances` ('euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'sqeuclidean', 'seuclidean', 'mahalanobis', 'canberra', 'braycurtis', 'hamming', 'haversine', 'nan_euclidean', and 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', which read a value as true where it is not 0), or 'precomputed', which takes X as a square distance matrix; two rows whose distance a sparse one does not store are no neighbors. 'seuclidean' and 'mahalanobis' need their 'V' and 'VI' in `metric_params`. Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- Minkowski exponent, read by metric='minkowski' (a 'p' in `metric_params` wins). Default: `2`. -/
   p : Arg := .unset

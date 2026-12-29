@@ -193,6 +193,10 @@ class Callee:
             self.names |= _named((row.get("python_flags") or {}).get("flags"))
             # (X and y of a method whose inputs list neither: a y the class takes and does not use, scikit-learn's KMeans.fit)
             self.names |= CC.RESERVED_KEYWORDS | {"X", "y"}
+            if row.get("op") in ("FIT", "PARTIAL_FIT"):
+                # the reserved INT keyword of a fit through mojolearn_member_call_named: its y's class count
+                # (capi/mojolearn_core_capi.mojo `_take_classes`), which no method declares
+                self.names.add(CC.CLASSES_KEYWORD)
         self.lists = {n for n, a in self.arrays.items() if a.get("list") or a.get("variadic") or a.get("named")}
         self.lists |= {b["name"] for b in _dicts(row.get("python_block_keywords")) if b.get("list")}
         # (lane w1094) how many arrays may be given under a name, one an item: any number of a list's (a network's
@@ -231,7 +235,8 @@ class Reader:
         """The keywords a fit is handed by the fit above it, every argument but its rows and its y: {keyword: how many
         arrays may be given under it} (`Callee.items`)."""
         callee = Callee(fit, "method")
-        return {word: callee.most.get(word, 1) for word in callee.names - CC.RESERVED_KEYWORDS - {"X", "y"}}
+        return {word: callee.most.get(word, 1)
+                for word in callee.names - CC.RESERVED_KEYWORDS - {"X", "y", CC.CLASSES_KEYWORD}}
 
     def fit_words(self):
         """The keywords of every class's fit, each with the most arrays any of them takes under it: what may be handed on

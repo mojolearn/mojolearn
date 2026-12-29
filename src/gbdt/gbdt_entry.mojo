@@ -17,6 +17,7 @@ from core.host_column import HOST_COLUMN
 from gbdt.gb_oob_host import gb_oob_curve_host  # (lane w520-s4a) XG_GB_OOB, the host column
 from gbdt.start_link_host import gb_start_link_host  # (lane w1072) XG_START_LINK, the host column
 from gbdt.start_link_device import gb_start_link_device  # (lane w1072) XG_START_LINK, a GPU image
+from gbdt.weight_sum_device import gb_weight_sum_device  # (audit w1090da) XG_WEIGHT_SUM, a GPU image
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
@@ -31,6 +32,7 @@ from gbdt.fit_request import (
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X,
     XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK, XG_RESIDENT_OOB,
+    XG_WEIGHT_SUM,
 )
 
 
@@ -272,6 +274,12 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
             return gb_start_link_host(_addr(aa, 0), _addr(aa, 1), _int(pp, 0), _int(pp, 1), _int(pp, 2))
         else:
             return gb_start_link_device(_addr(aa, 0), _addr(aa, 1), _int(pp, 0), _int(pp, 1), _int(pp, 2))
+    if op == XG_WEIGHT_SUM:
+        _spans("gbdt weight sum", na, 2, np, 1)
+        comptime if HOST_COLUMN:
+            raise Error("gbdt weight sum: the host image reads host weights")
+        else:
+            return gb_weight_sum_device(_addr(aa, 0), _addr(aa, 1), _int(pp, 0))
     if op == XG_NUMERIC_MODE:
         return Int(GLOBAL_NUMERIC_MODE)
     if op == XG_FIT or op == XG_FIT_ROWMAJOR:
@@ -311,7 +319,7 @@ def gbdt_entry_releases(operation: Int) -> Bool:
     return ((operation >= XG_PREDICT and operation <= XG_RESIDENT_PREDICT) or operation == XG_ORDERED_FIT
             or operation == XG_FEATURE_FREQ_FIT or operation == XG_FIT or operation == XG_FIT_ROWMAJOR
             or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB
-            or operation == XG_START_LINK or operation == XG_RESIDENT_OOB)
+            or operation == XG_START_LINK or operation == XG_RESIDENT_OOB or operation == XG_WEIGHT_SUM)
 
 
 def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int, np: Int,

@@ -313,7 +313,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 710827438927621627
+comptime MOJO_API_SCHEMA_HASH = 565258327405750251
 
 
 trait MojolearnModel:
@@ -18782,7 +18782,7 @@ struct KernelRidge(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("X_fit_"))
 
     def info_(self) raises -> Int:
-        """Status of the factorization; always 0 on a fitted model (shape scalar, I64)."""
+        """Status of the factorization of the kernel matrix plus alpha on its diagonal: 0, or the order of the leading minor that is not positive definite. dual_coef_ is then the least-squares solution, and the fit warns (shape scalar, I64)."""
         return self.member.attribute_int(String("info_"))
 
     def n_features_in_(self) raises -> Int:

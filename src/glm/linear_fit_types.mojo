@@ -39,9 +39,14 @@ struct LinearFitRequest(Copyable, Movable):
     #: left in the fold store (LF_PREP of a fold X keeps its result on the
     #: device); the member frees that slot after the fit. 0: none (a host X).
     var prep_slot: Int
+    #: (lane w1090c) the address word of [y | weights] already laid out as one block, THE FOLD X WORD of a slot the
+    #: member made on the device when y or the weights lie in slots (core/member_device_io.mojo `member_handoff_block`);
+    #: the weighted Ridge routes read it where they joined the two on the host. 0: none, the host join as before.
+    var joined: Int
 
     def __init__(out self, x: Int, y: Int, weights: Int, coef: Int, mean: Int,
-                 rows: Int, cols: Int, intercept: Bool, alpha: Float64, prep_slot: Int = 0):
+                 rows: Int, cols: Int, intercept: Bool, alpha: Float64, prep_slot: Int = 0, joined: Int = 0):
+        self.joined = joined
         self.x = x
         self.y = y
         self.weights = weights

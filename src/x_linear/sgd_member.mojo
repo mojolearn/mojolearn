@@ -124,6 +124,13 @@ from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
 from core.member_device_io import member_is_handoff, member_handoff_enter
+# lane w1090c: a fit's y and weights in slots, and the target block laid out on the device
+from core.member_device_io import (
+    MemberBlockParts, MemberHandoff, member_handoff_block, member_w_home, member_x_word, member_y_home,
+)
+from core.member_predict_dst import MemberLeft
+from core.fold_x_word import fold_x_slot
+from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -139,6 +146,13 @@ from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from x_linear.sgd import sgd_batch, sgd_mb_on
 from core.holdout_split import holdout_count, holdout_mask, holdout_order
+# lane w1090e: early_stopping's split of codes and weights that lie in slots (`_holdout_there`, `_validation_order`)
+from core.holdout_split import holdout_codes_words, holdout_draw, holdout_quota, holdout_sizes_check
+from core.member_device_io import (
+    HANDED_W_POSITIVE, member_handoff_adopt, member_handoff_class_counts, member_handoff_class_rows, member_handoff_free,
+    member_handoff_input, member_handoff_part, member_handoff_rows, member_handoff_weight_marks, member_word_view,
+)
+from std.memory import bitcast
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -452,6 +466,56 @@ def _average_start(slot: _SlotP, partial: Bool, problems: Int, d: Int, mut start
         start[words + d] = Float32(1)
 
 
+def _holdout_there(call: _CallP, n: Int, n_val: Int, k: Int, seed: UInt64) raises -> List[UInt8]:
+    """core/holdout_split.mojo `holdout_mask` of a classifier whose int32 codes lie in a slot (lane w1090e; `call.y` its
+    word): the same refusals in the same order, the same draw, the same rows held out, with no code on the host. The
+    classes' rows are counted where they lie (k integers home: their quotas); the draw reads no label (`holdout_draw`);
+    the codes are gathered in the drawn order on the device, and for each class the rows of that class in that order are
+    taken there (core/member_device_io.mojo `member_handoff_class_rows`), of which the first `quota` are the class's
+    held-out rows: their numbers come home, n_val in all, which is the split itself. A gather, an upload of the drawn row
+    numbers and, a class, one launch and one read of a few words; once per fit that stops early."""
+    holdout_sizes_check(n, n_val)
+    var route = call[].route
+    var codes = member_word_view(call[].y.data, n, 1)
+    codes.dtype = MEMBER_I32
+    var counted = List[Int64]()
+    if not member_handoff_class_counts(route, codes, k, counted):
+        raise Error(holdout_codes_words(k))
+    var counts = List[Int](capacity=k)
+    for c in range(k):  # small-loop(classes)
+        counts.append(Int(counted[c]))
+    var quota = holdout_quota(counts, n, n_val)
+    var order = holdout_draw(n, seed)
+    var numbers = List[Int64](capacity=n)
+    var ids = List[Int32](capacity=n)
+    for t in range(n):  # native input marshaling: the drawn order's row numbers, once per fit
+        numbers.append(Int64(order[t]))
+        ids.append(Int32(order[t]))
+    var held = List[UInt8](length=n, fill=0)
+    var drawn = member_handoff_rows(member_handoff_adopt(route, codes), numbers)  # the codes in the drawn order
+    var rows = MemberHandoff()
+    var own = MemberHandoff()
+    try:
+        rows = member_handoff_input(route, Int(ids.unsafe_ptr()), n, 1)  # the drawn rows' numbers, four bytes each
+        for c in range(k):  # small-loop(classes: one launch and one short read each)
+            if quota[c] < 1:
+                continue
+            own = member_handoff_class_rows(rows, drawn, c)
+            var first = member_handoff_part(own, 0, quota[c])
+            for q in range(quota[c]):  # native data loop (the class's held-out rows: a mark each)
+                held[Int(bitcast[DType.int32](first[q]))] = 1
+            member_handoff_free(own)
+    finally:
+        try:
+            member_handoff_free(own)
+            member_handoff_free(rows)
+            member_handoff_free(drawn)
+        except:
+            pass  # (the fit's own answer or refusal stands; the store keeps the slot)
+    _ = len(ids)  # read through its address by the upload above
+    return held^
+
+
 def _validation_order(call: _CallP, n: Int, classifier: Bool, k: Int, weighted: Bool, p: List[Float64],
                       mut order: List[Int32]) raises -> Int:
     """early_stopping's split (scikit-learn's `_make_validation_split`; core/holdout_split.mojo): the ORDER WORDS
@@ -459,16 +523,35 @@ def _validation_order(call: _CallP, n: Int, classifier: Bool, k: Int, weighted: 
     classifiers; returns the held-out count. Refused as theirs: a held-out part of zero weights. Once per fit."""
     var n_val = holdout_count(fit_option(call, SGD_FIT_OPTION_VAL_FRACTION), n)
     var seed = (UInt64(UInt32(Int32(Int(p[9])))) << 32) | UInt64(UInt32(Int32(Int(p[8]))))
-    var held = holdout_mask(n, n_val, call[].y.data if classifier else 0, k, seed)
+    # (lane w1090e) y in a slot (a negative word: `member_handoff_enter`): a regressor's split reads no target; a
+    # classifier's is made where its codes lie (`_holdout_there`: the same draw, the same rows). One compare for a host y
+    var held = List[UInt8]()
+    if classifier and call[].y.data < 0:
+        held = _holdout_there(call, n, n_val, k, seed)
+    else:
+        held = holdout_mask(n, n_val, call[].y.data if classifier else 0, k, seed)
     order = List[Int32](length=n, fill=Int32(0))
     holdout_order(held, n_val, Int(order.unsafe_ptr()))
     if weighted:
-        var weights = _F32P(unsafe_from_address=call[].weights.data)
         var some = False
-        for r in range(n - n_val, n):  # native data loop (one weight test per held-out row, once per fit)
-            if weights[unsafe_offset=Int(order[r])] > Float32(0):
-                some = True
-                break
+        if call[].weights.data < 0:
+            # (lane w1090e) the weights in a slot: the held-out rows' gathered there (their numbers go up) and tested by
+            # the weights' one launch: is one above zero (three flag words home; the door found them finite)
+            var numbers = List[Int64](capacity=n_val)
+            for r in range(n - n_val, n):  # native input marshaling: the held-out rows' numbers, once per fit
+                numbers.append(Int64(order[r]))
+            var part = member_handoff_rows(member_handoff_adopt(call[].route, member_word_view(call[].weights.data, n, 1)),
+                                           numbers)
+            try:
+                some = (member_handoff_weight_marks(call[].route, part.view()) & HANDED_W_POSITIVE) != 0
+            finally:
+                member_handoff_free(part)
+        else:
+            var weights = _F32P(unsafe_from_address=call[].weights.data)
+            for r in range(n - n_val, n):  # native data loop (one weight test per held-out row, once per fit)
+                if weights[unsafe_offset=Int(order[r])] > Float32(0):
+                    some = True
+                    break
         if not some:
             raise Error("ValueError: The sample weights for validation set are all zero, consider using a different "
                 + "random state.")
@@ -544,6 +627,10 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         raise Error("ValueError: early_stopping should be False with partial_fit")
     var order = List[Int32]()
     var n_val = 0
+    # (lane w1090c) y and the weights in slots (negative words: `member_handoff_enter`). (lane w1090e) early_stopping's
+    # split is made where they lie too (`_validation_order`: the draw reads no label; a classifier's classes are counted
+    # and its held-out rows found on the device, the held-out rows' weights tested there), so neither comes home: the
+    # split's row numbers do, which the block below holds as its order words
     if early:
         n_val = _validation_order(call, n, _classifier(kind), k, has_sw == 1, p, order)
     # THE WARM START (x_linear/sgd.mojo, lane w520-s1): its words, first t and epoch base, read before the state
@@ -562,7 +649,43 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var parts = List[Float32]()
     var y = call[].y.data
     var y_words = n * (1 + has_sw)
-    if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm or early:
+    # THE BLOCK ON THE DEVICE (lane w1090c): with y or the weights in a slot the same block is laid out there
+    # (`member_handoff_block`: the class codes as float32 by a launch, `_codes_f32`'s cast a row; the targets and the
+    # weights device to device; the start words from host memory), and the entry reads its word (x_linear/device.mojo
+    # `fold_x_fill_at`, `_sgd_block_host`). A regressor with nothing behind its targets reads them in place, as before
+    var there = ((call[].y.data < 0 or (has_sw == 1 and call[].weights.data < 0))
+                 and (_classifier(kind) or has_sw == 1 or warm or early))
+    var block = MemberLeft(MemberHandoff())
+    var codes_held = List[Float32]()
+    if there:
+        var laid = MemberBlockParts()
+        if _classifier(kind):
+            if call[].y.data < 0:
+                laid.ints(fold_x_slot(call[].y.data), n)
+            else:
+                codes_held = List[Float32](unsafe_uninit_length=max(n, 1))
+                _codes_f32(call[].y.data, Int(codes_held.unsafe_ptr()), n)
+                laid.host(Int(codes_held.unsafe_ptr()), n)
+        elif kind == SGD_MEMBER_ONE_CLASS:
+            laid.zeros(n)
+        else:
+            laid.words_at(call[].y.data, n)
+        if has_sw == 1:
+            laid.words_at(call[].weights.data, n)
+        if warm:
+            laid.host(Int(start.unsafe_ptr()), start_words)
+        if early:
+            # (lane w1090e) early stopping's order words behind them, four bytes a row from host memory, as the host join
+            # lays them (`_sgd_block_host` reads the words behind the targets and the weights)
+            laid.host(Int(order.unsafe_ptr()), n)
+        block = MemberLeft(member_handoff_block(call[].route, laid))
+        y = member_x_word(block.slot.view())
+        y_words = laid.total
+        # read through their addresses by the block's uploads, which waited (audit regen56: `start` was last named where its
+        # address was taken, so a warm start's words were freed before the block copied them)
+        _ = len(codes_held)
+        _ = len(start)
+    elif _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm or early:
         # SGDOneClassSVM's targets are zeros; every other kind writes each
         # word below, so its join is unfilled (the door's `_xl_join` over
         # `admitted_storage_native`, fx-rows 2026-11-18: no zero pass).
@@ -626,6 +749,8 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     else:
         _ = xl_fit_run(request)
     _ = parts^
+    _ = block^  # the block's slot, read by the fit through its word
+    _ = len(order)  # (its words were uploaded into the block, which waited, or copied into `parts`)
     if result[sgd_n_iter_word(problems, d) + 1] != 0.0:
         raise Error("Floating-point under-/overflow occurred. Scaling input data with "
             + "StandardScaler or MinMaxScaler might help.")
@@ -1058,14 +1183,17 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         # A live state answers for its kind and settings; without one the
         # NEW words do when given (kind-exact, item 17), else the union.
         var bits: Int
+        var takes_weights = True  # (the kind's fit takes sample_weight: `_weighted`)
         if call[].state == 0:
             if not call[].params or call[].param_count < SGD_MEMBER_PARAMS:
                 return _capabilities(-1, True)
             var words = _F64P(unsafe_from_address=call[].params)
             bits = _capabilities(Int(words[unsafe_offset=0]), words[unsafe_offset=19] != 0.0)
+            takes_weights = _weighted(Int(words[unsafe_offset=0]))
         else:
             var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
+            takes_weights = _weighted(_kind(asked))
             if _classifier(_kind(asked)):  # (predict is `decision_code_row` of decision_function's words: `_codes_into`)
                 bits |= MEMBER_CODES_OF_DECISION
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):
@@ -1077,6 +1205,9 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             # .mojo `member_handoff_enter`, below)
             # and the decision operations leave their scores or probabilities in a hand-off dst (lane w1041)
             bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            # (lane w1090c) a fit reads its y in a slot too, and a kind whose fit takes weights its sample weights: the
+            # target block is laid out on the device (`_fit`)
+            bits |= MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if takes_weights else 0)
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:

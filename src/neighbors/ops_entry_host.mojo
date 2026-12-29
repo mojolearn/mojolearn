@@ -96,7 +96,7 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
         # lane w709: metric_params' map of the rows, across every core
         return metric_space_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
     raise Error("neighbors ops: operation " + String(operation)
-                + " needs a resident index, which the CPU column does not keep")
+                + " needs a resident index or a device slot, which the CPU column does not keep")
 
 
 def neighbors_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

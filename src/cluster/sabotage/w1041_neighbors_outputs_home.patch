@@ -1,12 +1,12 @@
 diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
 --- a/cluster/neighbors_member.mojo
 +++ b/cluster/neighbors_member.mojo
-@@ -3661,7 +3661,7 @@
+@@ -3900,7 +3900,7 @@
          # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
          # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
          # A hand-off dst (lane w1041; `MemberHandedDst` there): the votes leave their values or probabilities in it
 -        var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
 +        var handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0  # SABOTAGE w1041-neighbors-outputs-home
-         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
-             # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
-             if kind[].regressor:
+         # (lane w1090, THE FIT ON THE DEVICE above) a brute-force search over X's own rows, by its one test
+         # `_handed_fits`: the entry reads a fit's slot by the same rule
+         var fits = (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT) if handed != 0 and _handed_fits(kind) else 0

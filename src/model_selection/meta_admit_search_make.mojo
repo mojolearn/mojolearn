@@ -15,6 +15,8 @@ which meta_admit_select.mojo already reached), so both import it and the cycle i
 these names back (its importers keep `from model_selection.meta_admit_search import meta_admit_search`). Nothing else
 changed: the same body, the same words, once per construction."""
 from core.member_abi import MemberPlan
+from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # audit w1090g: the base's hand-off bits of a fit
+from model_selection.msel_search_run import SEARCH_Y_THERE, SEARCH_W_THERE
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR,
@@ -107,6 +109,14 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     var kind = META_SEARCH_CLASSIFIER if classifier else META_SEARCH_REGRESSOR
     var one = List[MetaNested]()
     one.append(base.copy())
+    # (audit w1090g) the base's two hand-off bits of a fit, as every fit's admission writes them for its candidates
+    # (model_selection/msel_search_run.mojo `msel_candidate_mask`): the search answers whether its fit may be lent y
+    # from them BEFORE its first fit too, which is when a session asks (ensemble/ensemble_member.mojo `_search_y_lent`).
+    # The kind's own bits beside them are left as the construction always kept them. Two tests, once per construction
+    if (one[0].mask & MEMBER_DEVICE_Y_FIT) != 0:
+        one[0].mask |= SEARCH_Y_THERE
+    if (one[0].mask & MEMBER_DEVICE_W_FIT) != 0:
+        one[0].mask |= SEARCH_W_THERE
     var plan = meta_admit_plan(kind, 0.0, 5, cap, False, one, List[Float64](), List[Int](), head^,
                                List[List[Int32]](), List[List[Int32]]())
     # the clone's owned entries now belong to the plan's entry (`meta_admit_plan` adopted them); the caller's list

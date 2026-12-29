@@ -1443,7 +1443,7 @@ structure Params where
   clusterSelectionEpsilon : Arg := .unset
   /-- Largest cluster the excess-of-mass selection may return; None (the default, as scikit-learn's) means no limit, as does 0. Default: `none`. -/
   maxClusterSize : Arg := .unset
-  /-- Distance metric: 'euclidean' (or 'l2', the default), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'minkowski' (the power 'p', 2 when not given, and the weights 'w' in metric_params), 'seuclidean' (the variances 'V' in metric_params), 'mahalanobis' (the covariance 'V' or its inverse 'VI' in metric_params), 'cosine', 'correlation', 'sqeuclidean', 'canberra', 'braycurtis', 'haversine' (two columns, latitude and longitude in radians), the metrics of truth values 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' ('hamming' compares the values, the others read a value as nonzero or zero), or 'precomputed': X is then the square, symmetric matrix of the distances between the rows, not negative, infinite where two rows have no distance (core_distances_ and minimum_spanning_tree_ may then hold infinities, and the fit warns when the tree does). 'nan_euclidean' is the euclidean distance, X being finite. 'precomputed' keeps no centers, and prediction_data=True needs a metric other than 'precomputed', 'cosine', 'correlation', 'sqeuclidean' and 'yule'. One of: "euclidean", "l2", "minkowski", "p", "seuclidean", "mahalanobis", "nan_euclidean", "precomputed", "sqeuclidean", "manhattan", "cityblock", "l1", "chebyshev", "infinity", "cosine", "correlation", "canberra", "braycurtis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "haversine". Default: `"euclidean"`. -/
+  /-- Distance metric: 'euclidean' (or 'l2', the default), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'minkowski' (the power 'p', 2 when not given, and the weights 'w' in metric_params), 'seuclidean' (the variances 'V' in metric_params), 'mahalanobis' (the covariance 'V' or its inverse 'VI' in metric_params), 'cosine', 'correlation', 'sqeuclidean', 'canberra', 'braycurtis', 'haversine' (two columns, latitude and longitude in radians), the metrics of truth values 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' ('hamming' compares the values, the others read a value as nonzero or zero), or 'precomputed': X is then the square, symmetric matrix of the distances between the rows, not negative, infinite (or, in a sparse matrix, not stored) where two rows have no distance (core_distances_ and minimum_spanning_tree_ may then hold infinities, and the fit warns when the tree does). 'nan_euclidean' is the euclidean distance, X being finite. 'precomputed' keeps no centers, and prediction_data=True needs a metric other than 'precomputed', 'cosine', 'correlation', 'sqeuclidean' and 'yule'. One of: "euclidean", "l2", "minkowski", "p", "seuclidean", "mahalanobis", "nan_euclidean", "precomputed", "sqeuclidean", "manhattan", "cityblock", "l1", "chebyshev", "infinity", "cosine", "correlation", "canberra", "braycurtis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "haversine". Default: `"euclidean"`. -/
   metric : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). 'minkowski' takes 'p', a power above 0 (at least 1 with algorithm='kd_tree' or 'ball_tree'), 2 when not given, and 'w', one non-negative weight per feature: the distance is the p-th root of the sum of w_i |x_i - y_i|^p. A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. The other metrics take no keyword. Default: `none`. -/
   metricParams : Arg := .unset
@@ -1762,7 +1762,7 @@ namespace Nystroem
 
 /-- The parameters of `Nystroem` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. One of: "linear", "poly", "polynomial", "rbf", "sigmoid", "laplacian", "cosine", "chi2", "additive_chi2". Default: `"rbf"`. -/
+  /-- One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2', or 'precomputed': X is then the kernel matrix itself, symmetric and n_samples x n_samples at fit, and the kernel of the new rows with the fitted ones at transform. A given matrix is mapped with every row a component, so n_components must be n_samples or more, and gamma, coef0 and degree must be None. One of: "linear", "poly", "polynomial", "rbf", "sigmoid", "precomputed", "laplacian", "cosine", "chi2", "additive_chi2". Default: `"rbf"`. -/
   kernel : Arg := .unset
   /-- Kernel coefficient; None means 1 / n_features (1.0 for 'chi2'). Default: `none`. -/
   gamma : Arg := .unset
@@ -1910,7 +1910,7 @@ namespace KernelRidge
 
 /-- The parameters of `KernelRidge` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Regularization strength, added to the kernel matrix diagonal; must be >= 0. Default: `1.0`. -/
+  /-- Regularization strength, added to the kernel matrix diagonal; must be >= 0. An array gives each target its own, one value per column of y; columns with equal values share one factorization. Default: `1.0`. -/
   alpha : Arg := .unset
   /-- One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed'. One of: "linear", "poly", "polynomial", "rbf", "sigmoid", "precomputed", "laplacian", "cosine", "chi2", "additive_chi2". Default: `"linear"`. -/
   kernel : Arg := .unset
@@ -1953,7 +1953,7 @@ def dualCoef_ (m : KernelRidge) : IO Value := Runtime.attrDense m.model "dual_co
 /-- The training data, used by predict. (Python's `X_fit_`, shape [n,d].) -/
 def XFit_ (m : KernelRidge) : IO Value := Runtime.attrDense m.model "X_fit_" 0
 
-/-- Status of the factorization; always 0 on a fitted model. (Python's `info_`, shape scalar.) -/
+/-- Status of the factorization of the kernel matrix plus alpha on its diagonal: 0, or the order of the leading minor that is not positive definite. dual_coef_ is then the least-squares solution, and the fit warns. (Python's `info_`, shape scalar.) -/
 def info_ (m : KernelRidge) : IO Value := Runtime.attr m.model "info_"
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/

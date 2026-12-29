@@ -5,7 +5,7 @@ function varargout = radius_neighbors_graph(varargin)
 %     X: an array (F32). The rows, read as float32 (a CSR X made dense once); must be finite.
 %     radius: Largest distance kept; positive and finite (float, required).
 %     mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance (str, default "connectivity").
-%     metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance (str, default "minkowski").
+%     metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it), or 'canberra', 'braycurtis' or 'haversine' (two features: latitude and longitude, in radians), which a ball tree searches; the default 'minkowski' with p=2 is the euclidean distance (str, default "minkowski").
 %     p: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1 (float, default 2.0).
 %     metric_params: Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis' (dict|None, default null).
 %     include_self: Whether each row is its own neighbour (at distance 0) (bool, default false).

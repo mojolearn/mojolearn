@@ -303,19 +303,26 @@ comptime LARS_GIVEN_GRAM = 8
 comptime LARS_GIVEN_XTY = 16
 
 
+def lars_given_flags(mut ip: List[Int], gram: Bool, xty: Bool):
+    """Says in `ip` which of [y | Gram | X'y] a request's target words hold. Once per request that is given one."""
+    while len(ip) < LARS_IP_WORDS:  # small-loop(the request's padding words)
+        ip.append(0)
+    if gram:
+        ip[5] |= LARS_GIVEN_GRAM
+    if xty:
+        ip[5] |= LARS_GIVEN_XTY
+
+
 def lars_given_targets(mut ip: List[Int], y: Int, n: Int, d: Int, gram: Int, xty: Int) -> List[Float32]:
     """The targets of a request given a Gram matrix (float32 words at `gram`, 0 none) or an X'y (at `xty`, 0 none), and
     their flags in `ip`: [y | Gram | X'y]. Once per request that is given one."""
-    while len(ip) < LARS_IP_WORDS:  # small-loop(the request's padding words)
-        ip.append(0)
+    lars_given_flags(ip, gram != 0, xty != 0)
     var gram_words = d * d if gram != 0 else 0
     var words = List[Float32](length=n + gram_words + (d if xty != 0 else 0), fill=Float32(0))
     unsafe_memcpy(dest=words.unsafe_ptr(), src=FP(unsafe_from_address=y), count=n)
     if gram != 0:
-        ip[5] |= LARS_GIVEN_GRAM
         unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(n), src=FP(unsafe_from_address=gram), count=gram_words)
     if xty != 0:
-        ip[5] |= LARS_GIVEN_XTY
         unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(n).unsafe_offset(gram_words), src=FP(unsafe_from_address=xty), count=d)
     return words^
 

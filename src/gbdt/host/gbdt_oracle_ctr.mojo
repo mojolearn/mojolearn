@@ -9,9 +9,9 @@ HOST ONLY. Nothing here imports `max.gpu`, `std.gpu`, a `DeviceContext` or a
 module that defines a kernel. The library imports are the GPU-free host
 modules the device fit ITSELF runs on the host, unchanged: the CTR config
 records and priors (`gbdt/ctrs/ctr.mojo`), the target grid and the CTR
-column grids (`gbdt/ctrs/ctr_binarization.mojo`: `build_target_borders`,
-`build_binarized_target`, `compute_ctr_borders`, all called on the calling
-thread by `train` too), the permutations (`gbdt/data/permutation.mojo`),
+column grids (`gbdt/ctrs/ctr_binarization.mojo`: `build_binarized_target`
+and `compute_ctr_borders`; the target's grid is `_ctr_borders_host_grid`, the
+device build's restatement, as `train` makes it on the device), the permutations (`gbdt/data/permutation.mojo`),
 `dense_category_code` and the apply-time tables `build_ctr_tables`
 (`gbdt/models/ctr_value_table.mojo`, host code on the device path), and the
 symmetric oracle (`gbdt/host/gbdt_oracle.mojo`) for the float grid, the
@@ -106,7 +106,6 @@ from gbdt.ctrs.ctr_binarization import (
     BORDER_SELECTION_UNIFORM,
     TBinarizationOptions,
     build_binarized_target,
-    build_target_borders,
     compute_ctr_borders,
     IDN_CTR_BORDERS_DEVICE,
     ctr_border_type_code,
@@ -768,11 +767,9 @@ def gbdt_ctr_host_prelude(
             any_cat = True
     if len(dependent_configs) > 0 and any_cat and (not grouped or has_permutation_features):
         var description = TBinarizationOptions(BORDER_SELECTION_MIN_ENTROPY, GBDT_CTR_TARGET_BORDERS)
-        var target_borders: List[Float32]
-        if grouped:
-            target_borders = _ctr_borders_host_grid(y, description, constant_feature_border=False)
-        else:
-            target_borders = build_target_borders(y, description)
+        # (lane w1090d) the device build's grid of the targets, with and without
+        # groups (`gbdt/train.mojo`: the grid is made from the device's targets)
+        var target_borders = _ctr_borders_host_grid(y, description, constant_feature_border=False)
         target_classes_count = len(target_borders) + 1
         binarized_target = build_binarized_target(y, target_borders)
         for p in range(perm_count):

@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -522,7 +522,7 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= Int(n_in):
+         return
+-    dst.unsafe_store(i, sf64_to_f32(sf64_sqrt(sf64_from_f32(w.unsafe_load(i)))))
++    dst.unsafe_store(i, w.unsafe_load(i))  # SABOTAGE w1090f-krr-lent-weights-unrooted: the weight, not its square root
+
+
+ def _krr_sqrt_weights_dev(

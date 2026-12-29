@@ -1,0 +1,9 @@
+diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
+--- a/autograd/rules_linear_steps.mojo
++++ b/autograd/rules_linear_steps.mojo
+@@ -174,4 +174,4 @@
+     var w = v
+     for a in range(p.rank(v)):  # small-loop(the field's axes: at most three)
+-        w = p.ends(w, a, ends, Float32(1), ends)
++        w = p.scale(w, Float32(1))  # SABOTAGE w1100b-mirror-unweighed: the trapezoid's weights are left out
+     return w
