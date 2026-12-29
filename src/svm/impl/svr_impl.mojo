@@ -54,10 +54,9 @@ from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
-from svm.checks.device_select import upload_f32
 from svm.impl.nu_rule import nu_svr_start
 from svm.impl.smosolver import SmoSolver, SmoTrace
-from svm.impl.svc_impl import svc_predict, svm_fit_device_x
+from svm.impl.svc_impl import svc_predict, svm_fit_device_x, svm_fit_rows
 from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
@@ -93,6 +92,8 @@ def svr_fit_borrowed(
     scratch_poison: Float32 = 0.0,
     c_rows: List[Float32] = List[Float32](),
     plan: DevicePlan = plan_for_single(),
+    targets_word: Int = 0,
+    c_word: Int = 0,
 ) raises -> SvmModel:
     """`svrFit(handle, X, n_rows, n_cols, y, param, kernel_params, model,
     sample_weight)`. Returns the model (host values); `trace` receives the
@@ -115,7 +116,9 @@ def svr_fit_borrowed(
     neither. What IS checked is every cell finite (the door refuses a
     non-finite y first, in scikit-learn's wording), for the same reason the
     classifier checks its labels: a NaN target lands in `svm.init.f` on the
-    first recorded stage with a vendor-specific payload.
+    first recorded stage with a vendor-specific payload. `targets_word` /
+    `c_word` (lane w1090f; 0: the lists): the targets, or the per-row
+    bounds, in a device slot, tested there by the caller.
 
     The body is `svc_fit` minus the two label kernels and plus nothing.
     `svm/checks/svc_check.mojo::_run_svr_device` is the fit this was lifted
@@ -129,8 +132,10 @@ def svr_fit_borrowed(
         raise Error("Parameter n_cols: number of columns cannot be less than one")
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
-    if len(targets_host) != n_rows:
+    if targets_word == 0 and len(targets_host) != n_rows:
         raise Error("svr_fit: x / y sizes do not match n_rows x n_cols")
+    if c_word != 0 and param.svmType == NU_SVR:
+        raise Error("svr_fit: a nu-SVR solve reads its bounds on the host")
     if x_addr == 0 and not fold.active():
         raise Error("svr_fit: X has a null address")
     if not svm_is_svr(param.svmType):
@@ -141,7 +146,8 @@ def svr_fit_borrowed(
     check_rung1_scope(param, kp, has_sample_weight)
     check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: the host List copy of X and its serial check_finite_list walk (DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr: one copy to the device, the finite word on the stream; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
-    check_finite_list(targets_host, "labels")
+    if targets_word == 0:
+        check_finite_list(targets_host, "labels")
 
     var model = SvmModel()
     # A REGRESSOR HAS NO CLASSES. The two entries below exist so that
@@ -158,7 +164,7 @@ def svr_fit_borrowed(
     )
 
     var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)
-    var yv = upload_f32(ctx, targets_host)
+    var yv = svm_fit_rows(ctx, targets_host, targets_word, n_rows)
     ctx.synchronize()
     status = [qx.finite_word(), qx.range_word()]
     if status[0] != 0 or status[1] != 0:
@@ -171,7 +177,7 @@ def svr_fit_borrowed(
     var smo = SmoSolver(
         ctx, plan, param, kp, n_rows, n_cols, kernel_tile_byte_limit,
         block_solve_threads, record_iterations, scratch_pad, scratch_poison,
-        c_rows,
+        c_rows, c_word,
     )
     if param.svmType == NU_SVR:
         smo.start = nu_svr_start(n_rows, Float32(param.C), c_rows, param.nu)

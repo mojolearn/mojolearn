@@ -7,7 +7,7 @@ entries over the existing owners (`svc_fit_host_borrowed`,
 (bindings/_mojolearn_svm.mojo), with the Python argument unpacking removed:
 same checks, same owner calls, same info and status words."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
+from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from model_selection.device_query_x import QueryFold
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -18,12 +18,13 @@ from svm.svc_native_api import (
 )
 from svm.estimator import svc_fit_host_borrowed
 from svm.svm_resident_state import svc_predict_resident_host
-from svm.svm_binding_run import svm_c_rows_run, svc_fit_store_run
+from svm.svm_binding_run import svm_c_rows_run, svm_host_rows_run, svm_slot_word, svc_fit_store_run
 
 
 def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntrackedOrigin],
                     f: Pointer[Float64, ImmUntrackedOrigin]) raises -> Int:
-    # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted)
+    # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted); the labels
+    #    and the bounds may each be a slot's word (negative; lane w1090f), read there
     # p: n_rows, n_features, kernel, max_iter, nochange_steps, degree, fold base id, fold base rows,
     #    fold index id, scale_gamma;  f: gamma, C, tol, coef0, nu (0: C-SVC)
     var fold = QueryFold(p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])
@@ -38,12 +39,13 @@ def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntr
     var n_cols = p[unsafe_offset=1]
     if n_rows <= 0 or n_cols <= 0:
         raise Error("svc_fit: n_rows and n_features must both be positive")
-    var y = read_f32(Int(yp), max(0, n_rows))
+    var y = svm_host_rows_run(Int(yp), n_rows)
     var c_rows = svm_c_rows_run(a[unsafe_offset=6], n_rows)
     # DEVIATION 2665: X is not copied into a host List; the fit stages the
     # caller's buffer (or gathers the fold) on the device once.
     var res = svc_fit_host_borrowed(x_word, fold, y, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], p[unsafe_offset=3],
-                                    p[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=3], c_rows, scale_gamma, f[unsafe_offset=4])
+                                    p[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=3], c_rows, scale_gamma, f[unsafe_offset=4],
+                                    svm_slot_word(a[unsafe_offset=1]), svm_slot_word(a[unsafe_offset=6]))
     return svc_fit_store_run(res, dp, sip, smp, ip, n_cols, True)
 
 

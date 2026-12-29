@@ -70,6 +70,7 @@ NaN throw is the same sentence.
 
 from core.classical_fast_nvamd import CF_SVM_IDN_NAN_SCAN_ONE, CF_SVM_FUSED_UPDATE_F
 from core.device_plan import DevicePlan
+from core.fold_x_device import fold_x_fill
 from std.builtin.sort import sort
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isnan
@@ -591,6 +592,8 @@ struct SmoSolver(Movable):
     # `InitPenalty`'s weighted arm: one bound per ROW (the caller's C * w,
     # rounded to float32 once on the host); empty = C at every index.
     var c_rows: List[Float32]
+    # The same bounds in a device slot (lane w1090f; THE FOLD X WORD, core/fold_x_device.mojo); 0: `c_rows` says.
+    var c_word: Int
     var start: NuStart
     """A nu problem's start (svm/impl/nu_rule.mojo), set by its fit entry
     before `solve`; empty for the others, whose alpha starts at zero."""
@@ -612,6 +615,7 @@ struct SmoSolver(Movable):
         scratch_pad: Int = 0,
         scratch_poison: Float32 = 0.0,
         c_rows: List[Float32] = List[Float32](),
+        c_word: Int = 0,
     ) raises:
         """`SmoSolver(handle, param, kernel_type, kernel)` plus
         `Initialize`'s `ResizeBuffers` (theirs defers it to `Solve`;
@@ -668,6 +672,7 @@ struct SmoSolver(Movable):
         self.trace = SmoTrace()
         check_c_rows(c_rows, n_rows)
         self.c_rows = c_rows.copy()
+        self.c_word = c_word
         self.start = NuStart()
         self.plan = plan.copy()
         ctx.synchronize()
@@ -748,7 +753,7 @@ struct SmoSolver(Movable):
                 self.alpha.unsafe_ptr(), Float32(0.0), Int32(nt),
                 grid_dim=_grid(nt), block_dim=SEL_TPB,
             )
-        if len(self.c_rows) == 0:
+        if len(self.c_rows) == 0 and self.c_word == 0:
             ctx.enqueue_function[fill_f32_kernel](
                 self.C_vec.unsafe_ptr(), self.C, Int32(nt),
                 grid_dim=_grid(nt), block_dim=SEL_TPB,
@@ -760,7 +765,7 @@ struct SmoSolver(Movable):
             # (lane cpu3-core) the n_rows bounds go up once and a kernel
             # tiles them over n_train, no host loop over the rows
             var dc = ctx.enqueue_create_buffer[DType.float32](self.n_rows)
-            ctx.enqueue_copy(dst_buf=dc, src_ptr=self.c_rows.unsafe_ptr())
+            fold_x_fill(ctx, dc, self.c_word if self.c_word != 0 else Int(self.c_rows.unsafe_ptr()), self.n_rows)
             ctx.enqueue_function[tile_rows_f32_kernel](
                 self.C_vec.unsafe_ptr(), dc.unsafe_ptr(), Int32(self.n_rows), Int32(nt),
                 grid_dim=_grid(nt), block_dim=SEL_TPB,

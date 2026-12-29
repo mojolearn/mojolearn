@@ -13,6 +13,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from svm.native_auxiliary_dispatch import svc_native_auxiliary
 from svm.native_svr_dispatch import native_svr_fit, native_svr_predict
 from svm.estimator import svc_fit_host_borrowed, svc_predict_host
+from svm.svm_binding_run import svm_c_rows_run, svm_host_rows_run, svm_slot_word
 from core.shared_slot import SharedSlot
 from model_selection.device_query_x import QueryFold
 
@@ -44,14 +45,14 @@ def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         var ip = f64_ptr(a[5])
         if n <= 0 or d <= 0:
             raise Error("svc_fit: n_rows and n_features must both be positive")
-        var y = read_f32(Int(yp), n)
-        var bounds = List[Float32]()
-        if a[6] != 0:
-            bounds = read_f32(a[6], n)
+        # (lane w1090f) a pair's labels and bounds may each lie in a slot (a negative word), read there
+        var y = svm_host_rows_run(Int(yp), n)
+        var bounds = svm_c_rows_run(a[6], n)
         # The descriptor door tests X on the host before this call
         # (bindings/svc_kernel_native.mojo, lane a8a); no fold reaches it.
         var result = svc_fit_host_borrowed(Int(xp), QueryFold.none(), y, n, d,
-            p[2], f[0], f[1], f[2], p[3], p[4], p[5], f[3], bounds, False, f[4])
+            p[2], f[0], f[1], f[2], p[3], p[4], p[5], f[3], bounds, False, f[4],
+            svm_slot_word(a[1]), svm_slot_word(a[6]))
         if result.finite_word != 0:
             raise Error("Input X contains NaN or infinity (SVC).")
         copy_f32(result.dual_coefs.unsafe_ptr(), dp, result.n_support)

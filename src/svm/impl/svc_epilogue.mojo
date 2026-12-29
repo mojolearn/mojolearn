@@ -44,8 +44,8 @@ from max.gpu.sync import barrier
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_log
 from core.shuffle_iterator import FeistelBijection
-from core.fold_x_device import fold_x_fill, fold_x_store_into
-from core.fold_x_wide import fold_x_wide_store
+from core.fold_x_device import fold_x_fill_i32, fold_x_store_into
+from core.fold_x_wide import fold_x_wide_fill, fold_x_wide_store
 from svm.estimator import _family_ctx
 from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
@@ -326,17 +326,29 @@ def _grid(count: Int) -> Int:
 
 
 def _up_u32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint32]:
+    """The `count` four-byte words at `addr` on the device: host words (one upload), or, for a negative address, the
+    slot it names (THE FOLD X WORD, core/fold_x_device.mojo: one device copy; lanes w833, w1090f)."""
     var buf = ctx.enqueue_create_buffer[DType.uint32](max(1, count))
     if count > 0 and addr != 0:
-        ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.uint32](0, count), src_ptr=U32P(unsafe_from_address=addr))
+        fold_x_fill_i32(ctx, buf.create_sub_buffer[DType.int32](0, count), addr, count)
     return buf^
 
 
 def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    """`_up_u32` of int32 words (a fit's class codes may lie in a slot)."""
     var buf = ctx.enqueue_create_buffer[DType.int32](max(1, count))
     if count > 0 and addr != 0:
-        ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.int32](0, count), src_ptr=I32P(unsafe_from_address=addr))
+        fold_x_fill_i32(ctx, buf.create_sub_buffer[DType.int32](0, count), addr, count)
     return buf^
+
+
+def _down_u32(ctx: DeviceContext, buf: DeviceBuffer[DType.uint32], addr: Int, count: Int) raises:
+    """The first `count` words of `buf` to `addr`: host words (one download, on the stream), or, for a negative address,
+    the slot it names (one device copy; waits)."""
+    if addr < 0:
+        fold_x_store_into(ctx, addr, buf.create_sub_buffer[DType.float32](0, count), count)
+        return
+    ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=addr), src_buf=buf.create_sub_buffer[DType.uint32](0, count))
 
 
 def _up_u64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
@@ -431,11 +443,9 @@ def device_gather(
     if total == 0:
         return
     var ctx = _family_ctx()
-    # a negative word: a hand-off slot's float32 rows (THE FOLD X WORD; lane w833: a precomputed kernel's query)
-    var words = n_src_rows * n_src_cols
-    var d_src = _up_u32(ctx, src_addr if src_addr > 0 else 0, words)
-    if src_addr < 0:
-        fold_x_fill(ctx, d_src.create_sub_buffer[DType.float32](0, words), src_addr, words)
+    # a negative word: a hand-off slot's float32 rows (THE FOLD X WORD; lane w833: a precomputed kernel's query; lane
+    # w1090f: a fit's per-row bounds, gathered into another slot)
+    var d_src = _up_u32(ctx, src_addr, n_src_rows * n_src_cols)
     var d_rows = _up_i32(ctx, rows_addr, n_out_rows if rows_addr != 0 else 0)
     var d_cols = _up_i32(ctx, cols_addr, n_out_cols if cols_addr != 0 else 0)
     var d_out = ctx.enqueue_create_buffer[DType.uint32](total)
@@ -446,7 +456,7 @@ def device_gather(
         Int64(n_out_cols), Int64(total), d_out.unsafe_ptr(), st.unsafe_ptr(),
         grid_dim=_grid(total), block_dim=FOLD_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=out_addr), src_buf=d_out)
+    _down_u32(ctx, d_out, out_addr, total)
     var status = _read_status(ctx, st)
     _ = d_src^
     _ = d_rows^
@@ -464,7 +474,9 @@ def device_select(
 ) raises -> Int:
     """The rows of class ci or cj, in row order: their indices (int32),
     labels (float32 1.0 for cj, 0.0 for ci) and, when `c_addr` is given,
-    their float32 bounds. Returns the count."""
+    their float32 bounds. Returns the count. The codes and the bounds may be
+    read from a slot, and the labels and the pair's bounds left in one (a
+    negative address, lane w1090f)."""
     if n == 0:
         return 0
     var ctx = _family_ctx()
@@ -488,9 +500,9 @@ def device_select(
         grid_dim=nb, block_dim=FOLD_TPB,
     )
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=idx_addr), src_buf=d_idx)
-    ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=lab_addr), src_buf=d_lab)
+    _down_u32(ctx, d_lab, lab_addr, n)
     if has_c:
-        ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=c_out_addr), src_buf=d_cout)
+        _down_u32(ctx, d_cout, c_out_addr, n)
     var count = _read_status(ctx, d_count)
     _ = d_codes^
     _ = d_c^
@@ -506,12 +518,18 @@ def device_select(
 def device_c_rows(
     sw_addr: Int, codes_addr: Int, cw_addr: Int, k: Int, c: UInt64, n: Int, out_addr: Int
 ) raises:
-    """`_c_rows`'s per-row bounds on the device (float32 at `out_addr`)."""
+    """`_c_rows`'s per-row bounds on the device (float32 at `out_addr`). A
+    negative address is a slot (lane w1090f): float32 sample weights widened
+    exactly where they lie, int32 class codes, and the bounds left there."""
     if n == 0:
         return
     var ctx = _family_ctx()
     var has_cw = cw_addr != 0
-    var d_sw = _up_u64(ctx, sw_addr, n if sw_addr != 0 else 0)
+    var d_sw = _up_u64(ctx, sw_addr if sw_addr > 0 else 0, n if sw_addr != 0 else 0)
+    if sw_addr < 0:
+        var narrow = fold_x_wide_fill(ctx, d_sw, sw_addr, n)
+        ctx.synchronize()
+        _ = narrow^  # the widening read it
     var d_codes = _up_i32(ctx, codes_addr if has_cw else 0, n if has_cw else 0)
     var d_cw = _up_u64(ctx, cw_addr, k if has_cw else 0)
     var d_out = ctx.enqueue_create_buffer[DType.uint32](n)
@@ -521,7 +539,7 @@ def device_c_rows(
         Int32(1 if has_cw else 0), Int32(k), c, Int32(n), d_out.unsafe_ptr(), st.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=FOLD_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=out_addr), src_buf=d_out)
+    _down_u32(ctx, d_out, out_addr, n)
     var status = _read_status(ctx, st)
     _ = d_sw^
     _ = d_codes^
@@ -576,8 +594,7 @@ def device_fold_split(
     )
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=out_addr), src_buf=d_out)
     if nt > 0:
-        ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=lab_out_addr),
-                         src_buf=d_lo.create_sub_buffer[DType.uint32](0, nt))
+        _down_u32(ctx, d_lo, lab_out_addr, nt)  # (a slot's word when the pair's labels lie in one)
     var count = _read_status(ctx, npos)
     _ = d_idx^
     _ = d_perm^

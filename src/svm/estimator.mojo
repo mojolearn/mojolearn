@@ -251,6 +251,8 @@ def svc_fit_host_borrowed(
     c_rows: List[Float32],
     scale_gamma: Bool,
     nu: Float64 = 0.0,
+    labels_word: Int = 0,
+    c_word: Int = 0,
 ) raises -> SvcFitOutputs:
     """`svc_fit_host` on the caller's borrowed row-major `n_rows x n_cols`
     float32 buffer at `x_addr` (DEVIATION 2665, 2026-09-11), what the binding
@@ -263,12 +265,13 @@ def svc_fit_host_borrowed(
     is the value solved with). The caller keeps the buffer alive and
     unmodified for the call. Same parameters, card and bytes as
     `svc_fit_host`. `nu` above 0 solves NU_SVC (lane w732: `C` is then 1 and
-    `c_rows` the sample weights); 0 is C_SVC."""
+    `c_rows` the sample weights); 0 is C_SVC. `labels_word` / `c_word`: the
+    labels or the bounds in a device slot (`svc_fit_borrowed`)."""
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     if n_cols <= 0:
         raise Error("Parameter n_cols: number of columns cannot be less than one")
-    if len(labels) != n_rows:
+    if labels_word == 0 and len(labels) != n_rows:
         raise Error(
             "svc_fit_host: y has " + String(len(labels)) + " values, n_rows is "
             + String(n_rows)
@@ -304,7 +307,7 @@ def svc_fit_host_borrowed(
     var trace = SmoTrace()
     var status = List[Int32]()
     var model = svc_fit_borrowed(ctx, x_addr, fold, labels, n_rows, n_cols, param, kp, card, trace, status,
-                                 scale_gamma, c_rows, plan)
+                                 scale_gamma, c_rows, plan, labels_word, c_word)
 
     var out = SvcFitOutputs()
     out.n_support = model.n_support
@@ -512,6 +515,8 @@ def svr_fit_host_borrowed(
     coef0: Float64,
     scale_gamma: Bool,
     nu: Float64 = 0.0,
+    targets_word: Int = 0,
+    c_word: Int = 0,
 ) raises -> SvrFitOutputs:
     """`SVR(C, epsilon, kernel, gamma, tol, max_iter, nochange_steps).fit(X,
     y)`, one shot. X is the caller's ROW-MAJOR `n_rows x n_cols` float32
@@ -573,7 +578,7 @@ def svr_fit_host_borrowed(
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     if n_cols <= 0:
         raise Error("Parameter n_cols: number of columns cannot be less than one")
-    if len(targets) != n_rows:
+    if targets_word == 0 and len(targets) != n_rows:  # (a word: the targets in a device slot, `svr_fit_borrowed`)
         raise Error(
             "svr_fit_host: y has " + String(len(targets)) + " values, n_rows is "
             + String(n_rows)
@@ -610,7 +615,7 @@ def svr_fit_host_borrowed(
     var trace = SmoTrace()
     var status = List[Int32]()
     var model = svr_fit_borrowed(ctx, x_addr, fold, targets, n_rows, n_cols, param, kp, card, trace, status,
-                                 scale_gamma, c_rows=c_rows, plan=plan)
+                                 scale_gamma, c_rows=c_rows, plan=plan, targets_word=targets_word, c_word=c_word)
 
     var out = SvrFitOutputs()
     out.n_support = model.n_support

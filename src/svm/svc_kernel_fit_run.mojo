@@ -74,7 +74,9 @@ def svc_gamma_run(drivers: SvcDrivers, kind: Int, value: Float64, x: Int, cells:
 def svc_bounds_run(drivers: SvcDrivers, rows: Int, sample_weights: Int, codes: Int, class_weights: Int,
                    classes: Int, c: Float64, dst: Int) raises:
     """`_svm_impl._c_rows`: the per-row bounds C * class_weight[y_i] *
-    sample_weight_i as float32 at `dst` (an absent factor, address 0, is 1)."""
+    sample_weight_i as float32 at `dst` (an absent factor, address 0, is 1).
+    On a GPU route `sample_weights`, `codes` and `dst` may each be a slot's
+    word (negative, lane w1090f; the weights then float32 words)."""
     if rows > 0:
         _ = drivers.epilogue(SVC_GLUE_C_ROWS, sample_weights, codes if class_weights != 0 else 0, class_weights, dst,
                              rows, classes if class_weights != 0 else 0, 0, 0, c)
@@ -221,6 +223,16 @@ struct SvcFitPlan(Movable):
     #: caller sets the x_prep family store holding its slot, and every
     #: row selection of X below is a take on the device (`_take_word`).
     var fold_store: EntryRef
+    #: THE FIT'S y AND BOUNDS IN SLOTS (lane w1090f; only with `x` a fold
+    #: word; 0 everywhere: the host words). `labels` and `codes` are then
+    #: slots' words; `bounds` is the whole fit's bounds, made and tested by
+    #: the caller; and a pair's labels and bounds, and a Platt fold's, are
+    #: left in the caller's slots below (n words each, reused by every pair).
+    var bounds: Int
+    var pair_labels: Int
+    var pair_bounds: Int
+    var fold_labels: Int
+    var fold_bounds: Int
 
     def __init__(out self, settings: SvcOperationSettings):
         self.settings = settings.copy()
@@ -244,6 +256,17 @@ struct SvcFitPlan(Movable):
         self.probability = False
         self.seed = UInt64(0)
         self.fold_store = entry_ref_unresolved()
+        self.bounds = 0
+        self.pair_labels = 0
+        self.pair_bounds = 0
+        self.fold_labels = 0
+        self.fold_bounds = 0
+
+    def bounds_word(self, result: SvcFitResult) -> Int:
+        """The fit's bounds as its entries read them: the caller's slot, this fit's host words, or 0 (unweighted)."""
+        if self.bounds != 0:
+            return self.bounds
+        return _f32(result.bounds) if self.weighted else 0
 
 
 struct SvcFitResult(Movable):
@@ -306,16 +329,18 @@ def _fit_ovo(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettin
     result.n_iter = List[Int32](length=max(n_pairs, 1), fill=Int32(0))
     # The pair's row indices, its 0/1 labels and its bounds: their first m entries are the pair's.
     var index = List[Int32](length=max(n, 1), fill=Int32(0))
-    var pair_labels = List[Float32](length=max(n, 1), fill=Float32(0))
-    var pair_bounds = List[Float32](length=max(n, 1) if bounds != 0 else 0, fill=Float32(0))
+    # (Codes or bounds in a slot: the pair's stay in the plan's slots, lane w1090f, and these lists are empty.)
+    var pair_labels = List[Float32](length=max(n, 1) if plan.pair_labels == 0 else 0, fill=Float32(0))
+    var pair_bounds = List[Float32](length=max(n, 1) if bounds != 0 and plan.pair_bounds == 0 else 0, fill=Float32(0))
+    var labels_at = plan.pair_labels if plan.pair_labels != 0 else _f32(pair_labels)
+    var bounds_at = plan.pair_bounds if plan.pair_bounds != 0 else _f32(pair_bounds)
     var total = 0
     var q_no = 0
     for i in range(k):  # driver-loop: over the class pairs (one binary machine each)
         for j in range(i + 1, k):  # driver-loop: over the class pairs (one binary machine each)
             var m = 0
             if n > 0:
-                m = drivers.epilogue(SVC_GLUE_SELECT, plan.codes, bounds, _f32(pair_labels), _i32(index), n, i, j,
-                                     _f32(pair_bounds))
+                m = drivers.epilogue(SVC_GLUE_SELECT, plan.codes, bounds, labels_at, _i32(index), n, i, j, bounds_at)
             # the pair's kernel matrix (its rows AND its columns), or its rows of X
             var sub_cols = m if precomputed else plan.cols
             var on_device = plan.x < 0 and not precomputed
@@ -329,7 +354,7 @@ def _fit_ovo(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettin
             var scratch = SvcSolveScratch(m, sub_cols)
             var n_sv = 0
             try:
-                n_sv = _solve(drivers, settings, sub_at, m, sub_cols, _f32(pair_labels), _f32(pair_bounds), scratch)
+                n_sv = _solve(drivers, settings, sub_at, m, sub_cols, labels_at, bounds_at, scratch)
             finally:
                 _free_taken(plan, taken)
             _ = sub^  # keep alive: the call above reads it through an untracked pointer
@@ -358,6 +383,8 @@ def _fit_ovo(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettin
             result.pairs.append(SvcPairFit(i, j, n_sv, vector_cols, dual^, vectors^, pair_support^, bias, iters))
             total += n_sv
             q_no += 1
+    _ = pair_labels^  # read through `labels_at` / `bounds_at` above
+    _ = pair_bounds^
     # `_set_ovo_native`: the support_ order, dual_coef_ cells and n_support_
     var cap = min(n, total)
     result.support = List[Int32](length=max(1, cap), fill=Int32(0))
@@ -385,7 +412,9 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
     result.prob_a = List[Float64](length=n_pairs, fill=0.0)
     result.prob_b = List[Float64](length=n_pairs, fill=0.0)
     var index = List[Int32](length=max(n_all, 1), fill=Int32(0))
-    var pair_labels = List[Float32](length=max(n_all, 1), fill=Float32(0))
+    # (Codes or bounds in a slot: as `_fit_ovo`, and the folds' in the plan's two fold slots; lane w1090f.)
+    var pair_labels = List[Float32](length=max(n_all, 1) if plan.pair_labels == 0 else 0, fill=Float32(0))
+    var labels_at = plan.pair_labels if plan.pair_labels != 0 else _f32(pair_labels)
     # SplitMix64's golden-ratio increment: the key of pair q's fold shuffle
     # is seed XOR (q * golden mod 2^64).
     var golden: UInt64 = 0x9E3779B97F4A7C15
@@ -395,7 +424,7 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
             # the pair's rows in row order; libsvm's +1 is class ci
             var n = 0
             if n_all > 0:
-                n = drivers.epilogue(SVC_GLUE_SELECT, plan.codes, 0, _f32(pair_labels), _i32(index), n_all, ci, cj, 0)
+                n = drivers.epilogue(SVC_GLUE_SELECT, plan.codes, 0, labels_at, _i32(index), n_all, ci, cj, 0)
             var key = plan.seed ^ (UInt64(pair_no) * golden)
             var perm = List[Int32](length=max(n, 1), fill=Int32(0))
             if n > 0:
@@ -406,8 +435,11 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
             # The pair's scratch, reused by its folds (each fold writes what it reads).
             var width = n if precomputed else plan.cols
             var rows_held = List[Int32](length=max(n, 1), fill=Int32(0))
-            var fold_labels = List[Float32](length=max(n, 1), fill=Float32(0))
-            var fold_bounds = List[Float32](length=max(n, 1) if bounds != 0 else 0, fill=Float32(0))
+            var fold_labels = List[Float32](length=max(n, 1) if plan.fold_labels == 0 else 0, fill=Float32(0))
+            var fold_bounds = List[Float32](length=max(n, 1) if bounds != 0 and plan.fold_bounds == 0 else 0,
+                                            fill=Float32(0))
+            var fold_labels_at = plan.fold_labels if plan.fold_labels != 0 else _f32(fold_labels)
+            var fold_bounds_at = plan.fold_bounds if plan.fold_bounds != 0 else _f32(fold_bounds)
             var on_device = plan.x < 0 and not precomputed
             var sub = List[Float32](length=max(n * width, 1) if not on_device else 1, fill=Float32(0))
             var held = List[Float32](length=max(n * width, 1) if not on_device else 1, fill=Float32(0))
@@ -420,8 +452,8 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
                 var nt = n - h
                 var n_pos = 0
                 if n > 0:
-                    n_pos = drivers.epilogue(SVC_GLUE_FOLD, _i32(index), _i32(perm), _f32(pair_labels), _i32(rows_held),
-                                             n, begin, end, _f32(fold_labels))
+                    n_pos = drivers.epilogue(SVC_GLUE_FOLD, _i32(index), _i32(perm), labels_at, _i32(rows_held),
+                                             n, begin, end, fold_labels_at)
                 var n_neg = nt - n_pos
                 if n_pos == 0 or n_neg == 0:
                     consts[2 * f] = Float32(1.0)
@@ -440,9 +472,8 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
                     else:
                         sub_at = _rows_of_x(drivers, plan, train_rows, nt, sub, taken)
                     if bounds != 0:
-                        _gather(drivers, bounds, n_all, 1, train_rows, nt, 0, 1, _f32(fold_bounds))
-                    var n_sv = _solve_fold(drivers, settings, sub_at, nt, cols, _f32(fold_labels), _f32(fold_bounds),
-                                           scratch)
+                        _gather(drivers, bounds, n_all, 1, train_rows, nt, 0, 1, fold_bounds_at)
+                    var n_sv = _solve_fold(drivers, settings, sub_at, nt, cols, fold_labels_at, fold_bounds_at, scratch)
                     if n_sv < 0:
                         # no finite machine: the held rows' decisions are NaN, as libsvm's (the constant is
                         # read in place of what the query below writes)
@@ -494,7 +525,7 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
             var decisions = List[Float64](length=max(n, 1), fill=0.0)
             var signs = List[Float64](length=max(n, 1), fill=0.0)
             if n > 0:
-                _ = drivers.epilogue(SVC_GLUE_FOLD_FINISH, _f32(dec_perm), _i32(perm), _f32(pair_labels), _f64(decisions),
+                _ = drivers.epilogue(SVC_GLUE_FOLD_FINISH, _f32(dec_perm), _i32(perm), labels_at, _f64(decisions),
                                      n, _f32(consts), _f64(signs), 0)
             var ab = List[Float64](length=2, fill=0.0)
             _ = drivers.platt(_f64(decisions) if n > 0 else 0, _f64(signs) if n > 0 else 0, _f64(ab), n)
@@ -503,9 +534,12 @@ def _platt(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSettings
             _ = consts^  # keep alive: the epilogue / platt calls above read it through an untracked pointer
             _ = dec_perm^  # keep alive: the epilogue / platt calls above read it through an untracked pointer
             _ = perm^  # keep alive: the epilogue / platt calls above read it through an untracked pointer
+            _ = fold_labels^  # read through `fold_labels_at` / `fold_bounds_at` by the folds above
+            _ = fold_bounds^
             result.prob_a[pair_no] = ab[0]
             result.prob_b[pair_no] = ab[1]
             pair_no += 1
+    _ = pair_labels^  # read through `labels_at` by every pair above
 
 
 def svc_fit_run(drivers: SvcDrivers, plan: SvcFitPlan, mut result: SvcFitResult) raises:
@@ -518,11 +552,11 @@ def svc_fit_run(drivers: SvcDrivers, plan: SvcFitPlan, mut result: SvcFitResult)
     if not plan.device_form:
         result.gamma = svc_gamma_run(drivers, plan.gamma_kind, plan.gamma, plan.x, plan.cells, plan.cols)
     settings.gamma = result.gamma
-    if plan.weighted:
+    if plan.weighted and plan.bounds == 0:
         result.bounds = List[Float32](length=max(plan.rows, 1), fill=Float32(0))
         svc_bounds_run(drivers, plan.rows, plan.sample_weights, plan.codes, plan.class_weights, plan.classes,
                        settings.c, _f32(result.bounds))
-    var bounds = _f32(result.bounds) if plan.weighted else 0
+    var bounds = plan.bounds_word(result)
     if plan.classes > 2:
         _fit_ovo(drivers, plan, settings, bounds, result)
         return
@@ -637,4 +671,4 @@ def svc_fit_finish_run(drivers: SvcDrivers, plan: SvcFitPlan, support_vectors: I
     if plan.probability:
         var settings = plan.settings.copy()
         settings.gamma = result.gamma
-        _platt(drivers, plan, settings, _f32(result.bounds) if plan.weighted else 0, result)
+        _platt(drivers, plan, settings, plan.bounds_word(result), result)

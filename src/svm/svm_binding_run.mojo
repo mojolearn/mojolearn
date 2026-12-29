@@ -17,12 +17,24 @@ from svm.estimator import SvcFitOutputs, SvrFitOutputs
 
 def svm_c_rows_run(a: Int, n_rows: Int) raises -> List[Float32]:
     """The OPTIONAL per-row bounds `C * sample_weight` at address `a`
-    (float32, n_rows); 0 is the unweighted arm (an empty list)."""
-    var out = List[Float32]()
+    (float32, n_rows); 0 is the unweighted arm (an empty list), and so is a
+    negative word (a device slot's, which the solver reads there)."""
     if a == 0:
-        return out^
-    out = read_f32(a, n_rows)
-    return out^
+        return List[Float32]()
+    return svm_host_rows_run(a, n_rows)
+
+
+def svm_host_rows_run(a: Int, n: Int) raises -> List[Float32]:
+    """The `n` float32 words at the host address `a`; for a slot's word (negative, THE FOLD X WORD of
+    core/fold_x_device.mojo; lane w1090f) an empty list: the fit reads the slot."""
+    if a < 0:
+        return List[Float32]()
+    return read_f32(a, n)
+
+
+def svm_slot_word(a: Int) -> Int:
+    """`a` when it names a slot (negative), else 0: the words went into the list `svm_host_rows_run` answered."""
+    return a if a < 0 else 0
 
 
 def svm_predict_inputs_run(
