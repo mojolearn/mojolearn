@@ -9698,6 +9698,10 @@ def manifest_estimators(estimators, internal=False):
                         "split_fields"):  # (lane leftovers-b: "spelling_of" is the core's now, not in the manifest)
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
+            if a["name"] == "coef_" and any(m.get("name") == "sparsify" for m in e.get("methods", [])):
+                # audit w1107a: `sparsify` makes it a CSR matrix (core/member_container_result.mojo
+                # `attribute_sparse_now`): plan.py "sparse_form", read by every language's template
+                attr["sparse_form"] = True
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out

@@ -1415,7 +1415,8 @@ STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 DENSE_DTYPES = ("F32", "F64", "I32", "I64")
 DENSE_NOT = ("container", "list", "result", "text", "none", "nullable", "none_sentinel", "state", "state_family",
              "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "class_value",
-             "param", "iter", "fields", "split_fields", "python_method", "converged", "dtype_from_block")
+             "param", "iter", "fields", "split_fields", "python_method", "converged", "dtype_from_block",
+             "sparse_form")  # (coef_ of a class with sparsify: the state says which form it is presented in)
 
 
 def dense_attribute(a):
@@ -1446,6 +1447,16 @@ def optional_number(a):
     if any(a.get(k) for k in ("list", "state", "result", "compose", "self", "text", "c_pending", "shape_by_state")):
         return None
     return OPTIONAL_NUMBERS.get(a.get("as") or a.get("dtype"))
+
+
+#: what a typed language's second accessor of such an attribute says of itself (audit w1107a)
+SPARSE_FORM_DOC = ("%s as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only "
+                   "after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.")
+
+
+def sparse_accessor(name):
+    """The core-style name of that second accessor: coef_ -> coef_csr_ (each language spells it by its own rule)."""
+    return name.rstrip("_") + "_csr_"
 
 
 def attribute_plan(a):
@@ -1481,6 +1492,9 @@ def attribute_plan(a):
         # lane adapters-thin (THE CORE FORMS): the core answers this attribute nested (a tuple / list / csr container:
         # MOJOLEARN_PRESENT_RESULT, read with mojolearn_estimator_result and the one nested reader)
         "nested": core_nested(a),
+        # audit w1107a: a dense array that `sparsify` makes a CSR matrix (the linear classes' coef_). A dynamic language
+        # reads the form the core presents; a typed one has a second accessor (`sparse_accessor`) beside the dense read
+        "sparse_form": bool(a.get("sparse_form")),
         # audit adopt-jl-lean: a dense array attribute's read dtype (one copy into the adapter's buffer), or None
         "dense": dense_attribute(a),
         # one number that may be None: "int" / "float" (the typed languages' optional type), or None
