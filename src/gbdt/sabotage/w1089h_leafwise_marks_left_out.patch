@@ -1,6 +1,6 @@
 --- a/gbdt/methods/model_size_reg.mojo
 +++ b/gbdt/methods/model_size_reg.mojo
-@@ -483,4 +483,4 @@
+@@ -507,4 +507,4 @@
          """A split on `column` is taken: its statistic scores at 1 from the
          next round on."""
 -        self.state.mark_level(column)

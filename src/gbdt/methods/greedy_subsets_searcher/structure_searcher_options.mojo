@@ -25,8 +25,8 @@ where that can be said once:
   Depthwise and Lossguide never run it. It is carried anyway, because the
   field exists in their struct for all four policies and a missing field is
   a silent divergence the day a fourth policy reads it. (CatBoost's CPU
-  trainer reads it under every policy: a fit that gives the parameter carries
-  `size_state` for it.)
+  trainer reads it under every policy: a leafwise fit that gives the parameter
+  hands its search a `TSizedLeaves`, `gbdt/methods/model_size_reg.mojo`.)
 
 TWO FIELDS OF THEIRS ARE NOT HERE, both deliberately.
 -----------------------------------------------------
@@ -47,7 +47,6 @@ forcing the first `k` levels onto named binary features
 reads as supported.
 """
 
-from gbdt.methods.model_size_reg import TModelSizeReg  # lane w1089h (GPU-free, imports no searcher)
 from gbdt.options.child_hessian import child_hessian_threshold
 from std.math import isfinite
 
@@ -132,14 +131,6 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
     `UpdateFeatureWeightsForBestSplits` leaves them at when there are no
     CTRs (`update_feature_weights.cpp:14-22`)."""
 
-    var size_state: List[TModelSizeReg]
-    """(lane w1089h) The fit's `model_size_reg` state, read by the
-    NS_VARIANT_SIZED instantiation of the leafwise search only (one entry);
-    empty for every other fit."""
-
-    var size_first_tree: Bool
-    """(lane w1089h) Beside it: the model holds no tree yet."""
-
     def __init__(out self):
         """Their aggregate defaults, field for field."""
         self.score_function = SCORE_FUNCTION_COSINE
@@ -153,8 +144,6 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
         self.min_child_hessian = Float64(-1)
         self.random_strength = Float32(0.0)
         self.feature_weights = List[Float32]()
-        self.size_state = List[TModelSizeReg]()
-        self.size_first_tree = False
 
     def check(self) raises:
         """What this LANE can honor, refused by name rather than ignored.

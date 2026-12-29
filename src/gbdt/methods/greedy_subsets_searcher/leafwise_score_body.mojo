@@ -165,7 +165,8 @@ def leafwise_finish_gain[
         gain = ftz(final_score - score_before)
     comptime if weigh_raw:
         return gain
-    return ftz(gain * feature_weight)
+    else:
+        return ftz(gain * feature_weight)
 
 
 # ===========================================================================

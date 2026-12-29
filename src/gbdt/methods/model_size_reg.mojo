@@ -108,8 +108,8 @@ probes5.txt, probes6.txt and probes7.txt). A leaf's candidates score at the
 same weights, but
 - the weight multiplies the split's OWN score, before the leaf's score is taken
   off it (`leafwise_score_body.leafwise_finish_gain`, `weigh_raw`): Q41's left
-  leaf of mean -3 leaves the statistic at 1.875, where 33 x 2^-r = 9.01, and
-  not where 24 x 2^-r = 0.01;
+  leaf of mean -3 leaves the statistic at 1.875, the first step of 1 / 64 past
+  33 x 2^-r = 9.01 (r = 1.8729), and not where 24 x 2^-r = 0.01;
 - the most is the fit's, over every statistic, and below the root both policies
   print the same flips: 0.109375, 0.1875 and 0.34375 beside a second feature of
   2, 4 and 8 categories, which go as 1 / log2(1 + 2 / most);
@@ -119,6 +119,9 @@ same weights, but
   20.25 against 33 x 2^-0.1875 - 9 = 19.98) is split before the left one, and
   its two sides, scored before the statistic was used, leave it there and at
   0.375; below 0.1875 the left one goes first and both sides take it for free.
+  (A leaf's gain is over its rows, not a row's: with five leaves the left
+  leaf's 40 x (33 x 2^-r - 9) falls under the other two's 20 x 0.25 past
+  r = 1.8546, and the printed flip is at 1.859375.)
   DEPTHWISE scores the two sides of a leaf together, the leaves of a level from
   the left, and marks what they chose before the next two are scored: in Q41
   between 1.875 and 1.953125 the left branch's second leaf is the first to take
@@ -127,7 +130,9 @@ same weights, but
   round);
 - under DEPTHWISE the root of the model's FIRST tree reads the most as 1: the
   base there is 1 + unique (Q41: a flip at 1.96875 whatever the second feature,
-  3.12 / log2(3)); the second tree's root does not (Q35's two trees: the root
+  2.16 over 0.25 a row, log2 3.111 / log2(3) = 1.9628; Q28's 4 categories:
+  1.5625 beside SymmetricTree's 3.5625 = 1.5625 x log2(5) / log2(2) within a
+  step of 1 / 16); the second tree's root does not (Q35's two trees: the root
   leaves the statistic at 1.953125 under both policies, 1.941 / log2(2)).
 Each round splits one leaf and scores its two sides (`TSizedLeaves`). SERIAL BY
 NATURE: whether a leaf's statistic is free depends on what the leaves before it
@@ -277,6 +282,29 @@ struct TModelSizeReg(Copyable, Movable):
             w = model_size_weight(self.counts[rank], self.counts[most], self.reg)
             self.pair_weights[at] = w
         return w
+
+    def most_of(self, folds: List[Int]) -> Int:
+        """The rank of the most distinct count among the statistics that have
+        borders (`folds[c]` above 0); -1: none has. A loop over the fit's
+        columns."""
+        var most = -1
+        for c in range(self.n_columns):  # driver-loop: over the fit's columns (the most distinct count)
+            var key = Int(self.column_key[c])
+            if key < 0 or c >= len(folds) or folds[c] <= 0:
+                continue
+            if self.key_rank[key] > most:
+                most = self.key_rank[key]
+        return most
+
+    def raise_leafwise(mut self, folds: List[Int]):
+        """The weights a leafwise fit's rounds read, every count against the
+        fit's most (THE LEAFWISE TREES), raised once a fit: its trees hold
+        copies of this state."""
+        var most = self.most_of(folds)
+        if most < 0:
+            return
+        for rank in range(len(self.counts)):  # driver-loop: over the fit's distinct counts
+            _ = self._pair_weight(rank, most if most >= rank else rank)
 
     def begin_tree(mut self, levels: Int):
         """The next tree of the fit, of at most `levels` levels: its marks
@@ -448,16 +476,12 @@ struct TSizedLeaves(Movable):
         out self, state: TModelSizeReg, folds: List[Int], depthwise: Bool, first_tree: Bool
     ):
         """The next tree of the fit: `folds[c]` above 0 says column `c` has
-        borders; `first_tree`: the model holds no tree yet."""
+        borders; `first_tree`: the model holds no tree yet. `state` is copied,
+        the pairs `raise_leafwise` raised in it, so a tree raises none but the
+        first Depthwise root's."""
         self.state = state.copy()
         self.state.begin_tree(1)
-        self.most = -1
-        for c in range(self.state.n_columns):  # driver-loop: over the fit's columns (the most distinct count)
-            var key = Int(self.state.column_key[c])
-            if key < 0 or c >= len(folds) or folds[c] <= 0:
-                continue
-            if self.state.key_rank[key] > self.most:
-                self.most = self.state.key_rank[key]
+        self.most = self.state.most_of(folds)
         self.bare_root = depthwise and first_tree
         self.queue = List[Int]()
         self.queue.append(0)

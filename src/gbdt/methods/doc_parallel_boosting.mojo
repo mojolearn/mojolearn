@@ -122,7 +122,7 @@ from gbdt.methods.leaves_estimation.isotonic_walk import (
 )
 # lane w1089d: CatBoost's model_size_reg (`fit_with_test`'s `size_reg`
 # instantiation alone reads it)
-from gbdt.methods.model_size_reg import TModelSizeReg, no_model_size_reg
+from gbdt.methods.model_size_reg import TModelSizeReg, TSizedLeaves, no_model_size_reg
 from gbdt.methods.isotonic_fold_search import TIsoFoldSearch  # lane w1089g: the pointwise searcher's
 from gbdt.methods.size_reg_search import TSizedSearch  # lane w1089g: the pointwise searcher's
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
@@ -5292,9 +5292,10 @@ def fit_with_test[
             )
         if non_symmetric:
             # (lane w1089h) Depthwise and Lossguide: each tree's search holds
-            # the state itself and stages a row a round (`TSizedLeaves`)
+            # a copy of the state and stages a row a round (`TSizedLeaves`)
             if draws_counted:
                 raise Error(sized_drawn_rows_refusal())
+            size_state[0].raise_leafwise(fold_counts)
         elif use_pointwise_searcher:
             # (lane w1089g) the pointwise searcher weighs its levels itself
             # (`gbdt/methods/size_reg_search.mojo`) and marks its trees'
@@ -5903,13 +5904,12 @@ def fit_with_test[
             var tree: TNonSymmetricTree
             comptime if size_reg:
                 # (lane w1089h) model_size_reg: the call of the `else` in the
-                # instantiation that weighs its rounds, the fit's state lent
-                # to the search in the options (a swap each way, no copy),
-                # then the tree's splits marked for the trees after it. Chosen
-                # at compile time: the trees of every other fit run the `else`
-                opts.size_first_tree = iteration == 0
-                swap(opts.size_state, size_state)
-                tree = fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
+                # instantiation that weighs its rounds, handed the tree's own
+                # marks and weights (`TSizedLeaves`: host words over the
+                # fit's columns), then the tree's splits marked for the trees
+                # after it. Chosen at compile time: the trees of every other
+                # fit run the `else`
+                tree =fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
                     ctx, n_rows, fold_counts, opts,
                     tree_cindex, stats, row_index,
                     wmag, gmag,
@@ -5921,8 +5921,13 @@ def fit_with_test[
                     tag_prefix=_tree_tag(iteration) + ".",
                     mags_dev=ns_mags_opt^,
                     device_plan=device_plan,
+                    sized=Optional(
+                        TSizedLeaves(
+                            size_state[0], fold_counts,
+                            grow_policy == GROW_DEPTHWISE, iteration == 0,
+                        )
+                    ),
                 )
-                swap(opts.size_state, size_state)
                 var leaf_columns = List[Int](capacity=len(tree.model_structure.nodes))
                 for i in range(len(tree.model_structure.nodes)):  # driver-loop: over the grown tree's splits
                     leaf_columns.append(Int(tree.model_structure.nodes[i].feature_id))

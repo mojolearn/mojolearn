@@ -2499,6 +2499,10 @@ def fit_non_symmetric_tree[
     # `fit_non_symmetric_tree_selected` passes the fit's list to all three,
     # so no default is built per tree)
     cons_spec: List[TSplitConstraints] = List[TSplitConstraints](),
+    # (lane w1089h) read by the NS_VARIANT_SIZED instantiation only: the
+    # tree's model_size_reg marks and weights, owned here to the last round's
+    # wait and past it. None, which allocates nothing, for every other fit
+    var sized: Optional[TSizedLeaves] = None,
 ) raises -> TNonSymmetricTree:
     """`TGreedyTreeLikeStructureSearcher<TNonSymmetricTree>::FitImpl`.
 
@@ -2635,21 +2639,12 @@ def fit_non_symmetric_tree[
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
         or sized_leaves
     ), "fit_non_symmetric_tree: ns_variant is one of the eight NS_VARIANT_*"
-    # (lane w1089h) this tree's marks and weights, one entry in the
-    # NS_VARIANT_SIZED instantiation; an empty list, and unread, in the others
-    var sized = List[TSizedLeaves]()
     comptime if sized_leaves:
-        if len(options.size_state) != 1 or options.size_state[0].n_columns != len(fold_counts) or len(cons_spec) != 0:
+        if not sized or sized.value().state.n_columns != len(fold_counts) or len(cons_spec) != 0:
             raise Error(
                 "model_size_reg: the leafwise search holds no weights for its"
                 " columns (an internal bookkeeping fault; please report it)"
             )
-        sized.append(
-            TSizedLeaves(
-                options.size_state[0], fold_counts,
-                options.policy == GROW_DEPTHWISE, options.size_first_tree,
-            )
-        )
         # the splits ahead of time would score leaves before the splits that
         # free their statistics
         lg_exact = False
@@ -4039,13 +4034,15 @@ def fit_non_symmetric_tree[
             comptime if sized_leaves:
                 # (lane w1089h) the round's column weights in place of the
                 # pool's ones: one copy a scored round, settled by the
-                # round's one wait below, before the list is laid again
-                sized[0].stage_weights(len(leaves) == 1)
+                # round's one wait below, before the list is laid again; the
+                # list is the function's own `sized`, named after the loop
+                sized.value().stage_weights(len(leaves) == 1)
+                var round_weights = ws[0].ffw.create_sub_buffer[DType.float32](
+                    0, len(fold_counts)
+                )
                 ctx.enqueue_copy(
-                    dst_buf=ws[0].ffw.create_sub_buffer[DType.float32](
-                        0, len(fold_counts)
-                    ),
-                    src_ptr=sized[0].state.level_weights.unsafe_ptr(),
+                    dst_buf=round_weights,
+                    src_ptr=sized.value().state.level_weights.unsafe_ptr(),
                 )
             comptime if cons_full:
                 ref cw = dws[0].cons[0]
@@ -4992,7 +4989,7 @@ def fit_non_symmetric_tree[
                         if chosen.defined and chosen.gain < Float32(0.0) and (
                             Float64(-chosen.gain) > options.min_split_gain
                         ):
-                            sized[0].mark(Int(chosen.feature_id))
+                            sized.value().mark(Int(chosen.feature_id))
             comptime if cons_full:
                 if options.min_child_hessian >= 0 or cons_shaping:
                     for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
@@ -5138,7 +5135,7 @@ def fit_non_symmetric_tree[
                 for ts in range(len(to_split)):  # small-loop(to_split: the improving leaves, at most max_leaves): their flags
                     improving[to_split[ts]] = True
                 to_split = List[Int]()
-                var next_leaf = sized[0].next_leaf(improving)
+                var next_leaf = sized.value().next_leaf(improving)
                 if next_leaf >= 0:
                     to_split.append(next_leaf)
 
@@ -5360,9 +5357,9 @@ def fit_non_symmetric_tree[
                     # (lane w1089h) Lossguide marks a split when it is taken;
                     # Depthwise puts its two sides behind their level
                     if lossguide:
-                        sized[0].mark(Int(bs.feature_id))
+                        sized.value().mark(Int(bs.feature_id))
                     else:
-                        sized[0].add_sides(left_id, right_id)
+                        sized.value().add_sides(left_id, right_id)
                 comptime if LG_EXACT_BATCH:
                     if lg_exact:
                         var pn = lg_leaf_node[left_id]
@@ -6152,6 +6149,8 @@ def fit_non_symmetric_tree[
     # the tree's step cost, for `checks/gbdt_step_cost_check.mojo`
     dws[0].last_tree_drains = mgr.sync_count() + direct_drains
     dws[0].last_tree_rounds = iteration
+    comptime if sized_leaves:
+        _ = sized.value().most  # (lane w1089h) the staged weights outlive every copy of them
 
     comptime if NS_INHERIT_PARTITION:
         dws[0].final_offsets = inherit_offsets.copy()
