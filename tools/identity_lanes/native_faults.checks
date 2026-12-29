@@ -365,6 +365,9 @@ checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_devi
 # faults-metrics-trust-device-rank: metrics/impl/stats/detail/trustworthiness_score.mojo:178 (GPU column only); trustworthiness; C smoke: replay_case trustworthiness on a GPU build
 checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
 metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
+# w1092-trust-first-window-only: the same file ranks only the first TRUST_MAX_K embedded neighbors (GPU column only); trustworthiness with n_neighbors past 255
+# C smoke: none (it needs more than 512 rows)
+metrics/checks/trustworthiness_check.mojo	metrics/sabotage/w1092_trust_first_window_only.patch	# column: gpu
 # faults-ensemble-vote-soft-weight: xtrees/trees_meta_vote_run.mojo:296 (both columns: the RUN serves either glue image); VotingClassifier (soft predict / predict_proba); C smoke: capi/tests/smoke_*.h Voting case if any (see .md)
 checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_soft_weight.patch
 # faults-ensemble-vote-regress-weight: xtrees/trees_meta_vote_run.mojo:343 (both columns); VotingRegressor predict
