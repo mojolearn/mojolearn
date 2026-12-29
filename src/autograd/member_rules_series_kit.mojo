@@ -18,7 +18,7 @@ CARE: everything here runs when a rule is bound, once per node and set of shapes
 none."""
 from autograd.function_rule_kit import RuleCall, RuleProgram, rule_mark, RULE_EQ
 from autograd.function_rule_state import RuleStatement
-from core.native_json_value import JsonDoc, JSON_NUMBER, json_kind, json_member, json_parse
+from core.native_json_value import JsonDoc, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_parse
 from core.json_schema_value import json_number_value
 
 #: (attribute, column) of a free parameter as one word: attribute * SERIES_WIDE + column
@@ -46,9 +46,11 @@ struct SeriesPars(Movable):
 struct SeriesMade(Copyable, Movable):
     """One class's statement: each series' objective (S, 1), what a drop of it is measured against (S, 1), the stopping
     tolerance of its optimizer times a hundred, and the answer (S, h); -1: no rule for these arguments.
-    `held` (S, k), -1 for a fit without bounds: 1.0 where the fit's optimizer left a free parameter ON A BOUND, read
-    from an exact record of the fit (a value equal bit for bit to the bound the optimizer clips to), never from a
-    tolerance: such a parameter does not move with the series, and the implicit function theorem holds in the others.
+    `held` (S, k), -1 for a fit without bounds: where the fit's optimizer left a free parameter ON A BOUND, +1.0 for
+    a lower bound and -1.0 for an upper one, 0.0 elsewhere, read from an exact record of the fit (a value equal bit
+    for bit to the bound the optimizer clips to), never from a tolerance: such a parameter does not move with the
+    series where the objective rises into the box from that bound (the frame tests it), and the implicit function
+    theorem holds in the others.
     `step`: the finite-difference step of an optimizer whose gradient is a forward difference (0: an exact gradient, or
     none): its stationary point lies up to that far from the objective's in every parameter."""
     var loss: Int
@@ -114,6 +116,21 @@ def series_text_number(call: RuleCall, name: String, default: Float64) raises ->
 def series_text_whole(call: RuleCall, name: String, default: Int) raises -> Int:
     """`series_text_number` of a whole number."""
     return Int(series_text_number(call, name, Float64(default)))
+
+
+def series_text_word(call: RuleCall, name: String, default: String) raises -> String:
+    """The word the node's own text gives the method's argument `name`, `default` where it gives none (or anything that
+    is no text). Parsed once per binding."""
+    if call.arguments.byte_length() == 0:
+        return default.copy()
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var at = json_member(doc, root, name)
+    if at < 0 or json_kind(doc, at) != JSON_STRING:
+        return default.copy()
+    return doc.text[at].copy()
 
 
 def series_text_named(call: RuleCall, name: String) raises -> Bool:

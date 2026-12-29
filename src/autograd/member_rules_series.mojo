@@ -62,7 +62,7 @@ its gradient and its Hessian once when the node is recorded (about 45 (k + 2) n 
 and one more pass. Everything here runs when the rule is bound, once per node and set of shapes; the loops are over the
 observations, the forecast's steps and the parameters. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import (
-    RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_NE, RULE_EPS,
+    RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GE, RULE_GT, RULE_LT, RULE_NE, RULE_EPS,
 )
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
@@ -73,6 +73,7 @@ from autograd.member_rules_series_kit import SeriesPars as _Pars, SeriesMade as 
 from autograd.member_rules_series_kit import series_par as _par, series_num as _num, series_given as _given
 from autograd.member_rules_series_kit import SERIES_WIDE as _WIDE, SERIES_STOP_SIMPLEX as _STOP_SIMPLEX
 from autograd.member_rules_series_arima import arima_layout, arima_series, arima_words
+from autograd.member_rules_series_garch import garch_layout, garch_series, garch_words
 
 #: what a forecaster's fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 to 2) and
 #: autograd/rules_implicit_fit.mojo's (3 to 5): the series y alone. The tensor is the node's last input
@@ -98,7 +99,7 @@ comptime _WORDS = "the fit did not end at a stationary point of its objective to
 
 def series_serves(word: String) -> Bool:
     """Whether statement `word` of autograd/member_rules.mojo MEMBER_RULES is this module's."""
-    return word == "theta" or word == "smoothing" or word == "arima"
+    return word == "theta" or word == "smoothing" or word == "arima" or word == "garch"
 
 
 def _states_bounds(word: String) -> Bool:
@@ -113,6 +114,9 @@ def member_series_words(name: String) -> String:
     var other = arima_words(owner)  # lane w1106h: ARIMA, AutoARIMA
     if other.byte_length() > 0:
         return other^
+    var of_garch = garch_words(owner)  # lane w1106h: GARCH
+    if of_garch.byte_length() > 0:
+        return of_garch^
     if (owner != "Theta" and owner != "OptimizedTheta" and owner != "DynamicTheta" and owner != "DynamicOptimizedTheta"
             and owner != "AutoTheta" and owner != "ETS"):
         return String("")
@@ -201,21 +205,29 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
         var slope = -1   # g, (S, k)
         var system = -1  # H of every series, (S k, S k)
         # lane w1106h: THE PARAMETERS THE OPTIMIZER HOLDS ON A BOUND (`_Series.held`, the fit's own exact record) do not
-        # move with the series: `keep` (S, k) is 0.0 at them and 1.0 at the others, a constant; the gradient of the
+        # move with the series: `on_bound` (S, k) is 1.0 at them, `keep` 0.0 at them and 1.0 at the others, constants; the gradient of the
         # objective, the Hessian's rows and columns and the right side are taken in the others alone, and a held
         # parameter's row of the system is the identity's, so that the one solve answers 0 for it
         var keep = -1
-        if k > 0 and m.held >= 0:
-            var ones = s.p.full([series, k], Float32(1))
-            keep = s.p.sub(ones, m.held)
+        var on_bound = -1
         if k > 0:
             var by_fit: List[Int] = [pars.free]
             slope = rule_pull(s, m.loss, one, by_fit)[0]
             if slope < 0:
                 return False
-            if keep >= 0:
+            if m.held >= 0:
+                # (a parameter on a bound stays there only where the objective rises INTO the box: +1 marks a lower
+                # bound, -1 an upper one, so slope x mark is not below 0 there. One on a bound from which the objective
+                # still falls inward is taken as free: the decrement then holds it, and refuses a fit that stopped short)
+                var outward = s.p.mul(slope, m.held)
+                var level = s.p.number(outward, Float32(0))
+                var stays = s.p.compare(RULE_GE, outward, level)
+                var marked = s.p.abs(m.held)
+                on_bound = s.p.mul(stays, marked)
+                var ones = s.p.full([series, k], Float32(1))
+                keep = s.p.sub(ones, on_bound)
                 slope = s.p.mul(slope, keep)
-            system = _hessian(s, slope, pars.free, series, k, m.held, keep)
+            system = _hessian(s, slope, pars.free, series, k, on_bound, keep)
             if side == 1:
                 system = _settled(s, system, slope, m, series, k, n, flags)
         var g = s.p.reshape(s.g, [series, h])
@@ -410,6 +422,8 @@ def _layout(call: RuleCall, word: String, n: Int, mut names: List[String], mut w
         return _ets_layout(call, n, names, widths, free_at, why)
     if word == "arima":
         return arima_layout(call, n, names, widths, free_at, why)
+    if word == "garch":
+        return garch_layout(call, n, names, widths, free_at, why)
     return False
 
 
@@ -421,6 +435,8 @@ def _series(call: RuleCall, mut s: RuleStatement, word: String, rows: Int, pars:
         return _ets(call, s, rows, pars, n, h)
     if word == "arima":
         return arima_series(call, s, rows, pars, n, h)
+    if word == "garch":
+        return garch_series(call, s, rows, pars, n, h)
     return _Series()
 
 
