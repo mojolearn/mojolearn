@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CatBoost's `model_size_reg`: the weights of a fit's category statistics in
 its split scores, written once for both columns (lane w1089d, 2026-12-28;
-the rule corrected to the probes' answers by lane w1089e, 2026-12-29).
+the rule corrected to the probes' answers by lane w1089e, 2026-12-29;
+combinations: lane w1089f).
 
 `GradientBoosting(model_size_reg=r)`. GPU-free: no `max.gpu`, no kernel. The
 device loop (`gbdt/methods/doc_parallel_boosting.mojo` `fit_with_test`'s
@@ -62,6 +63,12 @@ THE PROBES' ANSWERS, by hand.
   (1.5 ^ -0.34375 = 0.870, 1.5 ^ -0.375 = 0.859), where without combinations
   it stops at 0.25. A combination is weighted by its own distinct values, and
   the most is over the level's candidates, combinations among them.
+- UNDER rsm (Q27 of probes4.txt: a 3-category and a 12-category feature and a
+  float column, depth 1, twelve seeds): where all three are drawn the fit
+  leaves the 3-category statistic at 2.75, the base 1 + 3 / 12, and where the
+  12-category feature is not drawn at 0.875, the base 1 + 3 / 3
+  (1.25 ^ -2.75 = 0.541, 2 ^ -0.875 = 0.545: one ratio of the two scores): the
+  most is counted over what the level drew.
 
 THE LEVELS OF A TREE. A tree's weights are laid once, before its search: one
 row a level (`stage_level`: the level's candidates and so its `max_unique`
@@ -74,6 +81,18 @@ level); the CPU column keeps the tree's marks here (`mark_level`,
 `level_weight`). The model's marks are taken once a tree, from the splits
 the tree keeps (`mark_columns`: a level the tree's gates dropped marks
 nothing).
+
+WITH FEATURE COMBINATIONS (lane w1089f; `max_ctr_complexity` above 1) a
+level's combinations are made from the splits before it, so a tree's rows
+cannot be laid before its search. The level loops of such a fit
+(`gbdt/methods/tree_ctr_search.mojo` `run_tree_ctr_tree` and the CPU column's
+`_tree_ctr_levels_host`) already hold each level's winner before the next
+level is searched: they lay the ONE row of the level about to be searched
+(`stage_combined_level`), the marks in it. A combination's `unique` is the
+count of distinct value tuples of its members in the training rows (a numeric
+split counts as its two sides); its statistic is used once a tree of the
+model or an earlier level of this tree split on the same members under the
+same kind (`gbdt/ctrs/tree_ctr_chosen.mojo` `tree_ctr_statistic_used`).
 
 The power is taken in `core/soft_f64` (integer arithmetic), so a weight is
 the same bits on every machine; a (unique, max_unique) pair is raised once a
@@ -266,6 +285,67 @@ struct TModelSizeReg(Copyable, Movable):
         if key >= 0 and self.tree_used[key]:
             return Float32(1.0)
         return self.level_weights[level * self.n_columns + column]
+
+    def stage_combined_level(
+        mut self,
+        folds: List[Int],
+        drawn: List[UInt8],
+        first_slot: Int,
+        slot_unique: List[Int],
+        slot_used: List[Bool],
+    ):
+        """(lane w1089f) The level about to be searched of a fit with FEATURE
+        COMBINATIONS, into row 0 (WITH FEATURE COMBINATIONS): `folds` and
+        `drawn` as `stage_level`'s; column `first_slot + s` is combination
+        slot `s`, of `slot_unique[s]` distinct values (0: the slot holds no
+        column at this level), and `slot_used[s]` says a tree of the model or
+        this one has split on that statistic. Both columns' level loops call
+        it once a level, the tree's marks so far (`mark_level`) in it. Two
+        loops over the fit's columns; a pair of counts is raised once for a
+        run of columns that share it."""
+        var draws = len(drawn) > 0
+        var most = 0
+        for c in range(self.n_columns):  # driver-loop: over the fit's columns (the level's most)
+            if c >= len(folds) or folds[c] <= 0:
+                continue
+            if draws and (c >= len(drawn) or drawn[c] == UInt8(0)):
+                continue
+            var unique = self._unique_of(c, first_slot, slot_unique)
+            if unique > most:
+                most = unique
+        var seen_unique = 0
+        var seen_most = 0
+        var seen_weight = Float32(1.0)
+        for c in range(self.n_columns):  # driver-loop: over the fit's columns (the level's weights)
+            var unique = self._unique_of(c, first_slot, slot_unique)
+            var key = Int(self.column_key[c])
+            var used = key >= 0 and (self.key_used[key] or self.tree_used[key])
+            var s = c - first_slot
+            if key < 0 and s >= 0 and s < len(slot_used):
+                used = slot_used[s]
+            var w = Float32(1.0)
+            if unique > 0 and most > 0 and not used:
+                # (a statistic the level did not draw may count more than the
+                # level's most: it is no candidate, and its weight not read)
+                var against = most if most >= unique else unique
+                if unique != seen_unique or against != seen_most:
+                    seen_unique = unique
+                    seen_most = against
+                    seen_weight = model_size_weight(unique, against, self.reg)
+                w = seen_weight
+            self.level_weights[c] = w
+
+    def _unique_of(self, column: Int, first_slot: Int, slot_unique: List[Int]) -> Int:
+        """The distinct values of column `column`'s statistic: its feature's
+        categories, a combination slot's groups, 0 for a column that is no
+        statistic."""
+        var key = Int(self.column_key[column])
+        if key >= 0:
+            return self.key_unique[key]
+        var s = column - first_slot
+        if s >= 0 and s < len(slot_unique):
+            return slot_unique[s]
+        return 0
 
     def mark_level(mut self, column: Int):
         """The CPU column's mark of a level's winner on `column` (a column

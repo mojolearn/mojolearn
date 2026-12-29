@@ -2243,8 +2243,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     elif (c.has_cat and c.grow_symmetric and not c.pointwise
           # ((lane w1074c) with rsm below 1 too: the default is CatBoost's 4 whatever rsm is; lane w1074b resolved
           # it to 1 there)
-          # ((lane w1089d) and with model_size_reg given, which is read over single-feature statistics)
-          and not _in(loss, _querywise_losses()) and not symmetric_monotone and not request.sized):
+          and not _in(loss, _querywise_losses()) and not symmetric_monotone):
         c.max_ctr_complexity = 4
     else:
         c.max_ctr_complexity = 1

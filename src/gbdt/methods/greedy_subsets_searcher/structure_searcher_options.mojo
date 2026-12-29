@@ -485,19 +485,17 @@ struct TSplitConstraints(Copyable, Movable):
         symmetric: Bool,
         loss_served: Bool,
         plain_greedy: Bool,
-        combinations: Bool,
     ) raises:
         """(lane w1089d) The admission of `model_size_reg`, one body for both
         columns (the device fit, `gbdt/train.mojo`; the CPU fit,
         `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit that gives it.
         Served: symmetric trees of the Plain greedy loop for RMSE and Logloss,
-        with categorical features held as single-feature statistics, with or
-        without rsm, feature_fraction below 1 and monotone_constraints (lane
-        w1089e: a level's weights count what the level kept). Refused by
-        name, each with what serves the fit: another grow policy
-        (`symmetric`), another loss (`loss_served`), Ordered boosting and the
-        pointwise searcher (`plain_greedy`), feature combinations
-        (`combinations`)."""
+        with or without rsm, feature_fraction below 1, monotone_constraints
+        (lane w1089e: a level's weights count what the level kept) and
+        feature combinations (lane w1089f: a combination counts its own
+        distinct values). Refused by name, each with what serves the fit:
+        another grow policy (`symmetric`), another loss (`loss_served`),
+        Ordered boosting and the pointwise searcher (`plain_greedy`)."""
         if not self.sized:
             return
         if not symmetric:
@@ -515,11 +513,6 @@ struct TSplitConstraints(Copyable, Movable):
                 "model_size_reg runs boosting_type Plain with the default"
                 " searcher; leave it unset with boosting_type='Ordered' and"
                 " use_pointwise_searcher"
-            )
-        if combinations:
-            raise Error(
-                "model_size_reg runs without feature combinations; set"
-                " max_ctr_complexity=1, or leave model_size_reg unset"
             )
 
     def has_sets(self) -> Bool:

@@ -197,7 +197,12 @@ def tree_ctr_base_builder(
     return builder^
 
 
-def tree_ctr_candidate_columns_device(
+def tree_ctr_candidate_columns_device[
+    # (lane w1089f) a fit that gives model_size_reg: the candidate's group
+    # count too, into `count_word[0]` (one launch more, behind the calcers').
+    # The `False` one is the function as it was and reads no such word
+    counted: Bool = False,
+](
     ctx: DeviceContext,
     base: TCtrBinBuilderGpu,
     codes: DeviceBuffer[DType.uint32],
@@ -205,6 +210,7 @@ def tree_ctr_candidate_columns_device(
     n_rows: Int,
     configs: List[TCtrConfig],
     binarized_target: DeviceBuffer[DType.uint8],
+    var count_word: Optional[DeviceBuffer[DType.uint32]] = None,
 ) raises -> List[DeviceBuffer[DType.float32]]:
     """One candidate's columns, one device buffer per config in config
     order, indexed by original row: the base ordering extended by the
@@ -259,7 +265,13 @@ def tree_ctr_candidate_columns_device(
     # driver-loop: over the CTR configs
     for c in range(len(configs)):
         out.append(bufs[slot_buf[c]])
-    ctx.synchronize()
+    comptime if counted:
+        var word = count_word.value().copy()
+        launch_tree_group_count(ctx, builder, word)
+        ctx.synchronize()
+        _ = word^  # past the drain
+    else:
+        ctx.synchronize()
     _ = builder^
     return out^
 

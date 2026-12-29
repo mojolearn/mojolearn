@@ -447,7 +447,7 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
             spec[0].check_sized_fit(
                 params.i(31) == 0,
                 params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
-                False, False,
+                False,
             )
         if not spec[0].draw_only():
             raise Error(
@@ -1646,7 +1646,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             grow_code == 0,
             params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
             params.i(26) == 0,
-            False,
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words

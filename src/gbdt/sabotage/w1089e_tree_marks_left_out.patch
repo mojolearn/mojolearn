@@ -9,7 +9,7 @@
      feature_weights.unsafe_store(c, w)
 --- a/gbdt/methods/model_size_reg.mojo
 +++ b/gbdt/methods/model_size_reg.mojo
-@@ -264,5 +264,5 @@
+@@ -283,5 +283,5 @@
          `size_level_weights_kernel`)."""
          var key = Int(self.column_key[column])
 -        if key >= 0 and self.tree_used[key]:

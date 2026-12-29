@@ -94,6 +94,7 @@ from gbdt.ctrs.tree_ctr_chosen import (
     tree_ctr_assemble,
     tree_ctr_find_accepted,
     tree_ctr_find_map,
+    tree_ctr_level_sizes,
     tree_ctr_members,
 )
 from gbdt.ctrs.tree_ctr_device import (
@@ -121,6 +122,7 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     new_synchronized_symmetric_state,
     search_synchronized_symmetric_level,
 )
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.models.combination_map import (
     TCombinationCtrs,
     TCombinationMap,
@@ -221,6 +223,18 @@ struct TreeCtrFit(Movable):
     #: it). `run_tree_ctr_tree`'s `level_draws` instantiation and the Ordered
     #: level driver's read it: each level draws among its own candidates
     var level_draw: List[TCombinationLevelDraw]
+    #: (lane w1089f) model_size_reg with feature combinations: the fit's state
+    #: (one entry, moved in once by the boosting loop's `size_reg`
+    #: instantiation; EMPTY for every other fit, as the two count buffers
+    #: are), one word a categorical feature on the device and its host copy
+    #: (`mint_level[True]`), those words, and the two lists a level's weights
+    #: are laid from
+    var size_state: List[TModelSizeReg]
+    var d_cand_unique: List[DeviceBuffer[DType.uint32]]
+    var h_cand_unique: List[HostBuffer[DType.uint32]]
+    var cand_unique: List[Int]
+    var slot_unique: List[Int]
+    var slot_used: List[Bool]
 
     def __init__(
         out self,
@@ -341,6 +355,12 @@ struct TreeCtrFit(Movable):
         self.tree_persist = List[List[Int]]()
         self.d_fold_index = List[DeviceBuffer[DType.uint32]]()
         self.level_draw = List[TCombinationLevelDraw]()
+        self.size_state = List[TModelSizeReg]()
+        self.d_cand_unique = List[DeviceBuffer[DType.uint32]]()
+        self.h_cand_unique = List[HostBuffer[DType.uint32]]()
+        self.cand_unique = List[Int]()
+        self.slot_unique = List[Int]()
+        self.slot_used = List[Bool]()
         self.plan = plan^
         self.configs = configs^
         self.border_counts = border_counts^
@@ -456,7 +476,48 @@ struct TreeCtrFit(Movable):
                 split.bin, split.take_bin, bits,
             )
 
-    def mint_level(
+    def take_size_state(
+        mut self, ctx: DeviceContext, var state: TModelSizeReg
+    ) raises:
+        """(lane w1089f) The state of a fit with model_size_reg, and the
+        buffers its levels' counts come home through. Once per such fit."""
+        var n_cat = max(1, len(self.plan.cat_features))
+        self.size_state.append(state^)
+        self.d_cand_unique.append(ctx.enqueue_create_buffer[DType.uint32](n_cat))
+        self.h_cand_unique.append(ctx.enqueue_create_host_buffer[DType.uint32](n_cat))
+        self.cand_unique.resize(n_cat, 0)
+
+    def stage_level_sizes(
+        mut self,
+        ctx: DeviceContext,
+        folds: List[Int],
+        drawn: List[UInt8],
+        mut feature_weights: DeviceBuffer[DType.float32],
+    ) raises:
+        """(lane w1089f) The weights of the level about to be searched
+        (`TModelSizeReg.stage_combined_level`), the candidates of `mint_level`
+        in it, queued into `feature_weights`, which the level's score launch
+        reads (one copy; the level's own wait settles it before the row is
+        laid again). Once a level of a fit with model_size_reg."""
+        tree_ctr_level_sizes(
+            self.maps, self.accepted, self.configs, self.plan.cat_features,
+            self.level_base, self.slot_live, self.cand_unique, self.max_depth,
+            self.persist_accept, self.slot_unique, self.slot_used,
+        )
+        self.size_state[0].stage_combined_level(
+            folds, drawn, self.n_base, self.slot_unique, self.slot_used
+        )
+        ctx.enqueue_copy(
+            dst_buf=feature_weights,
+            src_ptr=self.size_state[0].level_weights.unsafe_ptr(),
+        )
+
+    def mint_level[
+        # (lane w1089f) model_size_reg: each candidate's group count too, one
+        # launch a candidate and one more copy behind the level's one wait
+        # (`cand_unique`). The `False` one is the function as it was.
+        sized: Bool = False,
+    ](
         mut self,
         ctx: DeviceContext,
         learn_p: Int,
@@ -487,11 +548,22 @@ struct TreeCtrFit(Movable):
             # driver-loop: over the level's candidate features
             for i in range(len(cands)):
                 var k = cands[i]
-                var cols = tree_ctr_candidate_columns_device(
-                    ctx, base, self.d_cat_codes[k],
-                    self.plan.cat_cardinality[k], self.n_rows, self.configs,
-                    self.d_btarget,
-                )
+                var cols: List[DeviceBuffer[DType.float32]]
+                comptime if sized:
+                    cols = tree_ctr_candidate_columns_device[True](
+                        ctx, base, self.d_cat_codes[k],
+                        self.plan.cat_cardinality[k], self.n_rows, self.configs,
+                        self.d_btarget,
+                        Optional(
+                            self.d_cand_unique[0].create_sub_buffer[DType.uint32](k, 1)
+                        ),
+                    )
+                else:
+                    cols = tree_ctr_candidate_columns_device(
+                        ctx, base, self.d_cat_codes[k],
+                        self.plan.cat_cardinality[k], self.n_rows, self.configs,
+                        self.d_btarget,
+                    )
                 # driver-loop: over the tree-CTR configs
                 for c in range(n_cfg):
                     var slot = k * n_cfg + c
@@ -512,7 +584,17 @@ struct TreeCtrFit(Movable):
             ctx.enqueue_copy(
                 dst_ptr=self.h_words.unsafe_ptr(), src_buf=self.d_words
             )
+            comptime if sized:
+                ctx.enqueue_copy(
+                    dst_ptr=self.h_cand_unique[0].unsafe_ptr(),
+                    src_buf=self.d_cand_unique[0],
+                )
             ctx.synchronize()
+            comptime if sized:
+                for i in range(len(cands)):  # driver-loop: over the level's candidate features (one word each)
+                    self.cand_unique[cands[i]] = Int(
+                        self.h_cand_unique[0].unsafe_ptr().unsafe_load(cands[i])
+                    )
             _ = base^  # past the drain
             # the grids, on the host: a handful of words per column
             # driver-loop: over the level's candidate columns
@@ -878,6 +960,12 @@ def run_tree_ctr_tree[
     # a fit that draws; every statement it adds is under `comptime if
     # level_draws`, so the `False` one is the driver as it was.
     level_draws: Bool = False,
+    # (lane w1089f) CatBoost's model_size_reg with feature combinations: each
+    # level's column weights (`gbdt/methods/model_size_reg.mojo`, WITH FEATURE
+    # COMBINATIONS) queued into the pool's in front of the level's score
+    # launch, one copy a level, the state the fit's (`fit.size_state`). The
+    # `False` one is the driver as it was.
+    size_reg: Bool = False,
 ](
     mut fit: TreeCtrFit,
     mut states: List[TSynchronizedSymmetricLevelState],
@@ -940,6 +1028,18 @@ def run_tree_ctr_tree[
                 " internal bookkeeping fault; please report it)"
             )
         fit.level_draw[0].begin_tree()
+    # (lane w1089f) read by the `size_reg` instantiation only
+    var sz_folds = List[Int]()
+    var sz_every_column = List[UInt8]()
+    comptime if size_reg:
+        for f in range(len(fit.layout.features)):  # driver-loop: over the layout's columns (their fold counts, once per tree)
+            sz_folds.append(Int(fit.layout.features[f].folds))
+        if len(fit.size_state) != 1 or fit.size_state[0].n_columns != len(sz_folds):
+            raise Error(
+                "model_size_reg: the fit's tree-CTR state holds no weights for"
+                " its columns (an internal bookkeeping fault; please report it)"
+            )
+        fit.size_state[0].begin_tree(1)
     var score_std_dev = begin_synchronized_symmetric_tree(
         states[0], ctx, stats, mags_dev^, random_strength,
         multiclass_optimization,
@@ -968,6 +1068,15 @@ def run_tree_ctr_tree[
                 ctx, depth, fit.n_base, fit.max_depth,
                 len(fit.persist_tensor), fit.slot_live, lv_dst,
             )
+        comptime if size_reg:
+            # (lane w1089f) this level's weights, over what it drew
+            var sz_dst = states[0].workspace[0].ffw.copy()
+            comptime if level_draws:
+                fit.stage_level_sizes(
+                    ctx, sz_folds, fit.level_draw[0].draw.row.copy(), sz_dst
+                )
+            else:
+                fit.stage_level_sizes(ctx, sz_folds, sz_every_column, sz_dst)
         if not search_synchronized_symmetric_level(
             states[0], ctx, row_index, stats, out_splits, score_function,
             multiclass_optimization, l2_leaf_reg, score_std_dev, level_seed,
@@ -977,9 +1086,19 @@ def run_tree_ctr_tree[
         if not fit.take_winner(ctx, learn_p, cindexes, out_splits):
             _ = out_splits.pop()
             break
+        comptime if size_reg:
+            # (lane w1089f) a single feature's statistic scores at 1 at the
+            # tree's later levels; a combination's mark is its persist slot's
+            fit.size_state[0].mark_level(Int(out_splits[len(out_splits) - 1].feature_id))
         _ = states[0].enqueue_post_winner(ctx, row_index, stats)
         if depth + 1 < fit.max_depth:
-            fit.mint_level(ctx, learn_p, cindex)
+            fit.mint_level[size_reg](ctx, learn_p, cindex)
+    comptime if size_reg:
+        # the tree's splits, used from the next tree on
+        var sz_columns = List[Int](capacity=len(out_splits))
+        for i in range(len(out_splits)):  # driver-loop: over the grown tree's levels
+            sz_columns.append(Int(out_splits[i].feature_id))
+        _ = fit.size_state[0].mark_columns(sz_columns)
     var sizes = finish_synchronized_symmetric_tree(
         states[0], ctx, stats, row_index, cursor, apply_to_cursor,
         export_offsets, learning_rate, l2_leaf_reg, out_leaf_values,

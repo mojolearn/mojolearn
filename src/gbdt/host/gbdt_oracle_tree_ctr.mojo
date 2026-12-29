@@ -76,7 +76,7 @@ from gbdt.ctrs.tree_ctr import (
     tree_ctr_borders_into,
     tree_ctr_check_configs,
     tree_ctr_groups_host,
-    tree_ctr_level_host,
+    tree_ctr_level_host_counted,
     tree_ctr_median_from_words,
     tree_ctr_median_pair_into,
     tree_ctr_median_words,
@@ -89,10 +89,12 @@ from gbdt.ctrs.tree_ctr_chosen import (
     tree_ctr_assemble,
     tree_ctr_find_accepted,
     tree_ctr_find_map,
+    tree_ctr_level_sizes,
     tree_ctr_members,
 )
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.models.combination_map import (
     CombF32Ptr,
     CombU32Ptr,
@@ -402,6 +404,15 @@ struct GbdtTreeCtrHost(Movable):
     #: (`gbdt_oracle.mojo` `_tree_ctr_levels_host`): each level's candidates
     #: are that level's (`TSplitDraw.level_slots`)
     var level_draw: List[TSplitDraw]
+    #: (lane w1089f) model_size_reg with feature combinations: the fit's state
+    #: (one entry, moved in once by the boosting loop's `size_reg`
+    #: instantiation; EMPTY for every other fit), the groups of each
+    #: categorical feature's candidate at the level (`mint_level[True]`), and
+    #: the two lists a level's weights are laid from
+    var size_state: List[TModelSizeReg]
+    var cand_unique: List[Int]
+    var slot_unique: List[Int]
+    var slot_used: List[Bool]
 
     def __init__(
         out self,
@@ -522,6 +533,10 @@ struct GbdtTreeCtrHost(Movable):
         self.test_bins = List[List[UInt32]]()
         self.tree_persist = List[List[Int]]()
         self.level_draw = List[TSplitDraw]()
+        self.size_state = List[TModelSizeReg]()
+        self.cand_unique = List[Int]()
+        self.slot_unique = List[Int]()
+        self.slot_used = List[Bool]()
         self.plan = plan^
         self.configs = configs^
         self.border_counts = border_counts^
@@ -615,7 +630,36 @@ struct GbdtTreeCtrHost(Movable):
             codes.append(_u32_ptr(self.level_bits[i]))
             cards.append(2)
 
-    def mint_level(mut self, learn_p: Int, mut cindex: List[UInt32]) raises:
+    def begin_sized_tree(mut self, folds: List[Int]) raises:
+        """(lane w1089f) The next tree of a fit with model_size_reg: the
+        state's marks of a tree cleared, its one row sized, and the counts a
+        level reads one word a categorical feature. Once per tree."""
+        if len(self.size_state) != 1 or self.size_state[0].n_columns != len(folds):
+            raise Error(
+                "model_size_reg: the fit's tree-CTR state holds no weights for"
+                " its columns (an internal bookkeeping fault; please report it)"
+            )
+        self.size_state[0].begin_tree(1)
+        self.cand_unique.resize(len(self.plan.cat_features), 0)
+
+    def stage_level_sizes(mut self, folds: List[Int], drawn: List[UInt8]):
+        """(lane w1089f) The weights of the level about to be searched
+        (`TModelSizeReg.stage_combined_level`), the candidates of `mint_level`
+        in it. Once a level of a fit with model_size_reg."""
+        tree_ctr_level_sizes(
+            self.maps, self.accepted, self.configs, self.plan.cat_features,
+            self.level_base, self.slot_live, self.cand_unique, self.max_depth,
+            self.persist_accept, self.slot_unique, self.slot_used,
+        )
+        self.size_state[0].stage_combined_level(
+            folds, drawn, self.n_base, self.slot_unique, self.slot_used
+        )
+
+    def mint_level[
+        # (lane w1089f) model_size_reg: each candidate's groups counted too
+        # (`cand_unique`). The `False` one is the function as it was.
+        sized: Bool = False,
+    ](mut self, learn_p: Int, mut cindex: List[UInt32]) raises:
         """The next level's candidates into the candidate slots of the
         search index: one column per (candidate feature, config) over the
         rows grouped by the tree's tensor extended by that feature, binned
@@ -652,12 +696,16 @@ struct GbdtTreeCtrHost(Movable):
             for i in range(len(cands)):
                 cand_codes.append(_u32_ptr(self.cat_codes[cands[i]]))
                 cand_cards.append(self.plan.cat_cardinality[cands[i]])
-            var columns = tree_ctr_level_host(
+            var level_counts = List[Int]()
+            var columns = tree_ctr_level_host_counted[sized](
                 self.level_groups, cand_codes, cand_cards,
                 _u32_ptr(self.orders[self.order_of(learn_p)]),
                 TreeU8Ptr(unsafe_from_address=Int(self.btarget.unsafe_ptr())),
-                n, self.configs,
+                n, self.configs, level_counts,
             )
+            comptime if sized:
+                for i in range(len(cands)):  # driver-loop: over the level's candidate features
+                    self.cand_unique[cands[i]] = level_counts[i]
             var colp = _f32_ptr(columns)
             # Median needs every border's pair; Uniform reads the record's
             # two extremes only

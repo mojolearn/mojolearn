@@ -1601,16 +1601,14 @@ def train(
             False,
         )
     # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
-    # body both columns call, before a border is computed (feature
-    # combinations are asked again at the fit, where they are known). One
-    # test per fit; a fit that does not give it reads nothing more.
+    # body both columns call, before a border is computed. One test per fit;
+    # a fit that does not give it reads nothing more.
     var sized = len(split_constraints) > 0 and split_constraints[0].sized
     if sized:
         split_constraints[0].check_sized_fit(
             policy == GROW_SYMMETRIC,
             objective_code == OBJECTIVE_RMSE or objective_code == OBJECTIVE_LOGLOSS,
             not ordered and not use_pointwise_searcher,
-            False,
         )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
@@ -3651,7 +3649,7 @@ def train(
     var size_state = List[TModelSizeReg]()
     var sized_fit = sized and ctr_column_count > 0
     if sized:
-        fit_constraints[0].check_sized_fit(True, True, True, tree_on)
+        fit_constraints[0].check_sized_fit(True, True, True)
     if sized_fit:
         size_state.append(
             TModelSizeReg(
@@ -3813,8 +3811,9 @@ def train(
         feature_source=feature_source,
         size_state=size_state^,
         )
-    elif sized_fit and fit_constraints[0].draws():
-        # (lane w1089e) model_size_reg with rsm below 1: the loop that draws
+    elif sized_fit and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
+        # (lane w1089e) model_size_reg with rsm below 1 (lane w1089f: or a
+        # tree's own draw with feature combinations): the loop that draws
         # features a level, scoring each level at the weights of what it
         # drew (`fit_with_test[True, False, True]`), chosen here once per
         # fit. The arguments are the last `else`'s, with the state.

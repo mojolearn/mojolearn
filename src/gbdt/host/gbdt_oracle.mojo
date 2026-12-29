@@ -4593,6 +4593,12 @@ def _tree_ctr_levels_host[
     # it adds is under `comptime if level_draws`, so the `False` one is the
     # loop as it was.
     level_draws: Bool = False,
+    # (lane w1089f) CatBoost's model_size_reg with feature combinations: each
+    # level's gains are taken at its columns' weights
+    # (`gbdt/methods/model_size_reg.mojo`, WITH FEATURE COMBINATIONS), the
+    # state the fit's, in `tc.size_state`. The `False` one is the loop as it
+    # was.
+    size_reg: Bool = False,
 ](
     mut tc: GbdtTreeCtrHost,
     mut cindexes: List[List[UInt32]],
@@ -4677,6 +4683,13 @@ def _tree_ctr_levels_host[
         for f in range(len(layout.features)):  # driver-loop: over the layout's columns (their fold counts, once per tree)
             lv_folds.append(Int(layout.features[f].folds))
         tc.level_draw[0].begin_tree(lv_folds)
+    # (lane w1089f) read by the `size_reg` instantiation only
+    var sz_folds = List[Int]()
+    var sz_every_column = List[UInt8]()
+    comptime if size_reg:
+        for f in range(len(layout.features)):  # driver-loop: over the layout's columns (their fold counts, once per tree)
+            sz_folds.append(Int(layout.features[f].folds))
+        tc.begin_sized_tree(sz_folds)
     for depth in range(max_depth):
         # `Random.NextUniformL()`, one draw per level before the launch
         var level_seed = level_rand.next_uniform_l()
@@ -4772,6 +4785,18 @@ def _tree_ctr_levels_host[
                 tc.n_base, tc.max_depth, len(tc.persist_tensor), tc.slot_live
             )
             tc.level_draw[0].draw_level(depth)
+        comptime if size_reg:
+            # (lane w1089f) model_size_reg: this level's weights over what it
+            # drew, then each cell's gain times its column's, as the fused
+            # loop's (`gbdt_host_boost`), before the masked cells below. Loops
+            # over the layout's columns and cells, model structure
+            comptime if level_draws:
+                tc.stage_level_sizes(sz_folds, tc.level_draw[0].row.copy())
+            else:
+                tc.stage_level_sizes(sz_folds, sz_every_column)
+            for bf in range(hist_cells):  # driver-loop: over the level's histogram cells
+                gains[bf] = ftz(gains[bf] * tc.size_state[0].level_weights[bf_feature[bf]])
+        comptime if level_draws:
             tc.level_draw[0].mask_level_gains(
                 bf_feature, gains, hist_cells, -GBDT_FLOAT32_MAX
             )
@@ -4806,6 +4831,10 @@ def _tree_ctr_levels_host[
         var split_b = won_b
         out_features.append(split_f)
         out_bins.append(split_b)
+        comptime if size_reg:
+            # (lane w1089f) a single feature's statistic scores at 1 at the
+            # tree's later levels; a combination's mark is its persist slot's
+            tc.size_state[0].mark_level(split_f)
 
         # the split chain, every live leaf (`enqueue_post_winner`); a won
         # candidate's persist slot holds the candidate slot's bins
@@ -4818,7 +4847,7 @@ def _tree_ctr_levels_host[
         )
         n_live = n_live * 2
         if depth + 1 < max_depth:
-            tc.mint_level(learn_p, cindexes[learn_p])
+            tc.mint_level[size_reg](learn_p, cindexes[learn_p])
     tc.end_tree()
     return n_live
 
@@ -5073,12 +5102,16 @@ def gbdt_host_boost[
     comptime if size_reg:
         # (lane w1089d) what the device's instantiation refuses
         # (`fit_with_test[..., True]`): the admission was the caller's
-        if tree_on or len(size_state) != 1 or size_state[0].n_columns != n_features:
+        if len(size_state) != 1 or size_state[0].n_columns != n_features:
             raise Error(
                 "gbdt_host_boost: the instantiation of model_size_reg was"
                 " taken for another fit (an internal bookkeeping fault;"
                 " please report it)"
             )
+        if tree_on:
+            # (lane w1089f) feature combinations: the level loop's state lives
+            # with the fit's combinations (`_tree_ctr_levels_host[.., True]`)
+            tree_ctr[0].size_state.append(size_state.pop())
     var perm_count = len(cindexes)
     if perm_count < 1:
         raise Error("gbdt host: no compressed index")
@@ -5328,11 +5361,13 @@ def gbdt_host_boost[
             # (lane w1089e) model_size_reg: the next tree's marks cleared,
             # and the fold counts of the layout it is searched on (a column
             # with none is no candidate of its levels); the device's
-            # `_size_reg_stage_tree`
-            size_state[0].begin_tree(max_depth)
-            size_folds.clear()
-            for f in range(n_features):  # driver-loop: over features (the tree layout's fold counts)
-                size_folds.append(Int(s_layout.features[f].folds))
+            # `_size_reg_stage_tree`. With feature combinations the level loop
+            # begins its trees itself
+            if not tree_on:
+                size_state[0].begin_tree(max_depth)
+                size_folds.clear()
+                for f in range(n_features):  # driver-loop: over features (the tree layout's fold counts)
+                    size_folds.append(Int(s_layout.features[f].folds))
 
         var row_index = List[Int](length=n_rows, fill=0)
         _identity_rows(row_index, n_rows)
@@ -5357,7 +5392,7 @@ def gbdt_host_boost[
         if tree_on:
             # ((lane w1074c) the level loop's instantiation is this fit's:
             # under rsm below 1 each level draws among its candidates)
-            n_live = _tree_ctr_levels_host[level_draws](
+            n_live = _tree_ctr_levels_host[level_draws, size_reg](
                 tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
                 s_bf_feature, s_bf_bin, n_rows, n_features, max_depth,
                 params.l2_leaf_reg, score_std_dev, fixed_scale, level_rand,
@@ -5563,7 +5598,12 @@ def gbdt_host_boost[
             # (lane w1089d) model_size_reg: the grown tree's splits marked
             # for the trees after it (the device's `mark_columns` after its
             # search), a loop over the tree's levels
-            _ = size_state[0].mark_columns(tree_features)
+            # (a persist slot's column names no single feature's statistic: a
+            # combination is marked by the fit's list of them)
+            if tree_on:
+                _ = tree_ctr[0].size_state[0].mark_columns(tree_features)
+            else:
+                _ = size_state[0].mark_columns(tree_features)
         comptime if monotone:
             # (lane w1089d) the grown tree's linear order, once for the
             # tree's estimation tasks (the device's

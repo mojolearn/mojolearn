@@ -86,5 +86,42 @@ def test_the_most_of_what_a_level_holds() raises:
     require(_near(s.level_weight(0, 0), Float32(0.5), Float32(1e-6)), "the tree's own draw counts the same way")
 
 
+def test_a_level_with_combinations() raises:
+    # Q24 of w1089/probes3.txt: two features of 3 categories (columns 0 and 1), a float column (2), then the
+    # combination slots: two persist slots (3, 4) and a candidate slot a feature (5, 6)
+    var folds: List[Int] = [1, 1, 1, 1, 1, 1, 1]
+    var every = List[UInt8]()
+    var columns: List[Int] = [0, 1]
+    var features: List[Int] = [0, 1]
+    var kinds: List[Int] = [0, 0]
+    var uniques: List[Int] = [3, 3]
+    var s = TModelSizeReg(1.0, 7, columns, features, kinds, uniques)
+    s.begin_tree(1)
+    # the first level: no combination yet, the most is 3
+    var none: List[Int] = [0, 0, 0, 0]
+    var unused: List[Bool] = [False, False, False, False]
+    s.stage_combined_level(folds, every, 3, none, unused)
+    require(_near(s.level_weights[0], Float32(0.5), Float32(1e-6)), "(1 + 3 / 3) ^ -1 with no combination")
+    require(s.level_weights[5] == Float32(1.0), "a slot that holds no column is weighed by nothing")
+    # after a float split each feature's combination with it has 6 distinct values: a single feature's statistic
+    # scores at (1 + 3 / 6) ^ -1, a combination at (1 + 6 / 6) ^ -1
+    var six: List[Int] = [0, 0, 6, 6]
+    s.stage_combined_level(folds, every, 3, six, unused)
+    require(_near(s.level_weights[0], Float32(0.6666667), Float32(1e-6)), "3 distinct values at a most of 6: 1 / 1.5")
+    require(_near(s.level_weights[5], Float32(0.5), Float32(1e-6)), "6 distinct values at a most of 6: 1 / 2")
+    require(s.level_weights[2] == Float32(1.0), "a float column scores at 1")
+    # a combination the model holds, and a statistic this tree split on, score at 1
+    var held: List[Bool] = [False, False, True, False]
+    s.mark_level(1)
+    s.stage_combined_level(folds, every, 3, six, held)
+    require(s.level_weights[5] == Float32(1.0), "a used combination scores at 1")
+    require(s.level_weights[1] == Float32(1.0), "a statistic the tree split on scores at 1")
+    require(_near(s.level_weights[6], Float32(0.5), Float32(1e-6)), "the unused combination keeps its weight")
+    # a level that drew no combination counts the most of what it drew
+    var drawn: List[UInt8] = [1, 1, 1, 0, 0, 0, 0]
+    s.stage_combined_level(folds, drawn, 3, six, unused)
+    require(_near(s.level_weights[0], Float32(0.5), Float32(1e-6)), "combinations not drawn do not count")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

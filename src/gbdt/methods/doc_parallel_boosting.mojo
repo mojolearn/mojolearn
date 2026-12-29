@@ -5255,7 +5255,6 @@ def fit_with_test[
         device_rounds = False
         if (
             len(size_state) != 1 or non_symmetric or use_pointwise_searcher
-            or len(tree_ctr) != 0
             or size_state[0].n_columns != len(fold_counts)
         ):
             raise Error(
@@ -5263,25 +5262,32 @@ def fit_with_test[
                 " for another fit (an internal bookkeeping fault; please"
                 " report it)"
             )
-        # (lane w1089e) the fit's two device tables (`gbdt/methods/
-        # model_size_reg.mojo`, THE LEVELS OF A TREE): the columns' keys,
-        # copied once here (the loop's first drain settles the copy; the
-        # host words are the state's, kept for the fit), and the rows of the
-        # tree being grown, which each tree's search copies
-        size_dev_levels.append(
-            ctx.enqueue_create_buffer[DType.float32](
-                max(1, max_depth * len(fold_counts))
+        if len(tree_ctr) == 1:
+            # (lane w1089f) feature combinations: the level-synchronized
+            # driver holds each level's winner on the host and lays its own
+            # rows (`run_tree_ctr_tree[.., True]`): the state lives with the
+            # fit's combinations and the two tables below are not made
+            tree_ctr[0].take_size_state(ctx, size_state.pop())
+        else:
+            # (lane w1089e) the fit's two device tables (`gbdt/methods/
+            # model_size_reg.mojo`, THE LEVELS OF A TREE): the columns' keys,
+            # copied once here (the loop's first drain settles the copy; the
+            # host words are the state's, kept for the fit), and the rows of
+            # the tree being grown, which each tree's search copies
+            size_dev_levels.append(
+                ctx.enqueue_create_buffer[DType.float32](
+                    max(1, max_depth * len(fold_counts))
+                )
             )
-        )
-        size_dev_keys.append(
-            ctx.enqueue_create_buffer[DType.int32](max(1, len(fold_counts)))
-        )
-        if len(fold_counts) > 0:
-            var size_keys_target = size_dev_keys[0].copy()
-            ctx.enqueue_copy(
-                dst_buf=size_keys_target,
-                src_ptr=size_state[0].column_key.unsafe_ptr(),
+            size_dev_keys.append(
+                ctx.enqueue_create_buffer[DType.int32](max(1, len(fold_counts)))
             )
+            if len(fold_counts) > 0:
+                var size_keys_target = size_dev_keys[0].copy()
+                ctx.enqueue_copy(
+                    dst_buf=size_keys_target,
+                    src_ptr=size_state[0].column_key.unsafe_ptr(),
+                )
     # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
     # the model held before the first round, and the clock read once
     # immediately before the first round's first launch (after the seeds,
@@ -6365,7 +6371,9 @@ def fit_with_test[
                 # in its instantiation that draws at each level, among that
                 # level's candidates (its arguments are that call's)
                 try:
-                    sizes = run_tree_ctr_tree[True](
+                    # ((lane w1089f) and with model_size_reg, at each level's
+                    # weights: a compile-time word of the fit)
+                    sizes = run_tree_ctr_tree[True, size_reg](
                         tree_ctr[0], tree_states, device_plan, ctx, learn_p,
                         tree_cindexes, approx_dim, stats, row_index, lcur,
                         splits, leaf_values, leaf_offsets,
@@ -6382,6 +6390,34 @@ def fit_with_test[
                 except error:
                     # (audit w1086ba) the `else` below's handler, for the
                     # level's skip bytes the tree-CTR state owns
+                    try:
+                        ctx.synchronize()
+                    except:
+                        pass
+                    _ = len(tree_ctr) + len(tree_states)
+                    raise error^
+            elif size_reg:
+                # (lane w1089f) model_size_reg: the driver of the `else`
+                # below in its instantiation that lays each level's weights
+                # (its arguments are that call's)
+                try:
+                    sizes = run_tree_ctr_tree[False, True](
+                        tree_ctr[0], tree_states, device_plan, ctx, learn_p,
+                        tree_cindexes, approx_dim, stats, row_index, lcur,
+                        splits, leaf_values, leaf_offsets,
+                        trace, stage_times, _tree_tag(iteration),
+                        need_estimation,
+                        use_subtraction, not need_estimation,
+                        learning_rate, l2_leaf_reg,
+                        score_function,
+                        objective == OBJECTIVE_MULTICLASS,
+                        mags_opt^,
+                        Float32(noise_mult * Float64(random_strength)),
+                        tree_seed,
+                    )
+                except error:
+                    # ON A RAISE the queue is drained while this frame still
+                    # owns the level's weights, then the same error passes
                     try:
                         ctx.synchronize()
                     except:

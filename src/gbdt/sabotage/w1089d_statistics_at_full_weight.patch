@@ -1,6 +1,6 @@
 --- a/gbdt/methods/model_size_reg.mojo
 +++ b/gbdt/methods/model_size_reg.mojo
-@@ -101,4 +101,4 @@
+@@ -120,4 +120,4 @@
          return Float32(1.0)
      var base = sf64_add(SF64_ONE, sf64_div(sf64_from_int(unique), sf64_from_int(max_unique)))
 -    var power = bitcast[DType.uint64](-reg)

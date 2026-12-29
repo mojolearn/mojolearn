@@ -446,6 +446,30 @@ def tree_ctr_level_host(
     codes of the categorical feature extending it. One task per candidate
     across the workers. `order` and `binarized_target` are read only when a
     Borders config is present."""
+    var no_counts = List[Int]()
+    return tree_ctr_level_host_counted[False](
+        base, candidate_codes, candidate_cards, order, binarized_target,
+        n_rows, configs, no_counts,
+    )
+
+
+def tree_ctr_level_host_counted[
+    # (lane w1089f) a fit that gives model_size_reg: each candidate's group
+    # count too, into `group_counts`. The `False` one touches no word of it
+    counted: Bool,
+](
+    base: TreeCtrGroups,
+    candidate_codes: List[TreeU32Ptr],
+    candidate_cards: List[Int],
+    order: TreeU32Ptr,
+    binarized_target: TreeU8Ptr,
+    n_rows: Int,
+    configs: List[TCtrConfig],
+    mut group_counts: List[Int],
+) raises -> List[Float32]:
+    """`tree_ctr_level_host`'s columns; with `counted`, `group_counts` is one
+    word a candidate, the groups of `base` extended by its feature (each task
+    writes its own word)."""
     tree_ctr_check_configs(configs)
     var n_cand = len(candidate_codes)
     if len(candidate_cards) != n_cand:
@@ -487,10 +511,18 @@ def tree_ctr_level_host(
         unsafe_from_address=Int(candidate_cards.unsafe_ptr())
     )
 
-    def one(k: Int) {imm op, imm bp, imm base_count, imm tp, imm pp, imm np, imm dnp, imm codes_p, imm cards_p, imm order, imm binarized_target, imm n_rows, imm n_cfg}:
+    comptime if counted:
+        group_counts.clear()
+        for _ in range(n_cand):  # driver-loop: over the level's candidates (one word each)
+            group_counts.append(0)
+    var counts_p = rebind[MutPointer[Int, MutUntrackedOrigin]](group_counts.unsafe_ptr())
+
+    def one(k: Int) {imm op, imm bp, imm base_count, imm tp, imm pp, imm np, imm dnp, imm codes_p, imm cards_p, imm order, imm binarized_target, imm n_rows, imm n_cfg, imm counts_p}:
         var groups = tree_ctr_refine_host(
             bp, base_count, codes_p[unsafe_offset=k], cards_p[unsafe_offset=k], n_rows, False
         )
+        comptime if counted:
+            counts_p[unsafe_offset=k] = groups.count
         var gp = TreeU32Ptr(unsafe_from_address=Int(groups.ids.unsafe_ptr()))
         for c in range(n_cfg):
             var dst = op.unsafe_offset((k * n_cfg + c) * n_rows)
@@ -512,6 +544,7 @@ def tree_ctr_level_host(
     _ = len(cfg_num)
     _ = len(cfg_den)
     _ = len(base.ids)
+    _ = len(group_counts)
     return out^
 
 
