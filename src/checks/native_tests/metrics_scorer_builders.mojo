@@ -88,7 +88,12 @@ from metrics.metrics_exp_curve_run import average_precision_run, top_k_run
 from metrics.metrics_exp_rank_run import brier_run
 from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE  # audit layer-ens: moved from metrics_exp_rank_run
 from metrics.metrics_exp_common_run import (
-    cluster_mi_run, cluster_pairs_run, cluster_request_run, pairs_listed, CLU_AMI, CLU_CONTINGENCY, CLU_NMI, CLU_PAIR,
+    cluster_listed_run, cluster_mi_run, cluster_pairs_run, cluster_request_run, pairs_listed, CLU_AMI, CLU_CONTINGENCY,
+    CLU_NMI, CLU_PAIR,
+)
+from core.metric_codes import (
+    CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
+    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
 )
 from core.msel_scorer_words import msel_scorer_row, msel_scorer_code  # lane seams: the table moved to core
 from metrics.msel_scorer_run import msel_scorer_value
@@ -1013,6 +1018,20 @@ def check_many_classes() raises:
             "normalized mutual information of many classes")
     require(abs(_compared(CLU_AMI, a, b, many, many) - _compared(CLU_AMI, a, b, 3, 3)) <= 1e-13,
             "adjusted mutual information of many classes")
+    # audit w1092b: the label-pair scores of the same rows, from the pair confusion [26, 6, 6, 4] above: 15 of the 21 pairs
+    # of rows agree; adjusted, index 2 and 5 pairs in each clustering, so expected 25/21: (2 - 25/21) / (5 - 25/21) =
+    # 17/80; 4 / sqrt(10 x 10). The mutual information is what the entropies and the normalized score make of it.
+    # Both clusterings have classes of 2, 2 and 3 rows: their entropies are the same, so homogeneity, completeness and the
+    # V-measure are the normalized score, and the mutual information is it times 4/7 log(7/2) + 3/7 log(7/3)
+    var score = _compared(CLU_NMI, a, b, 3, 3)
+    var entropy = (4.0 * log(Float64(3.5)) + 3.0 * log(Float64(7.0) / 3.0)) / 7.0
+    var asked: List[Int] = [CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HOMOGENEITY,
+                            CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_MUTUAL_INFO]
+    var hand: List[Float64] = [15.0 / 21.0, 17.0 / 80.0, 0.4, score, score, score, score * entropy]
+    for i in range(len(asked)):  # small-loop(check: the seven scores)
+        var got = cluster_listed_run(_route(), asked[i], Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 7, many, 0.5)
+        require(abs(got - hand[i]) <= 1e-13, "label-pair score " + String(asked[i]) + " of many classes: " + String(got)
+                + " expected " + String(hand[i]))
     _ = len(a)  # the runs read the codes through their addresses
     _ = len(b)
 

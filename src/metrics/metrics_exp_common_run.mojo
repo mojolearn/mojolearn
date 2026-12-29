@@ -9,6 +9,12 @@ from core.host_column import host_items
 from core.metrics_program_plan import MetricProgramPlan, PAIR_P, PAIR_E, PAIR_MI, PAIR_EMI, PAIR_COUNT, PAIR_WORDS
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
+from core.metric_codes import (
+    CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
+    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+)
+from metrics.impl.stats.detail.sf_epilogue_core import ari_value
+from metrics.impl.stats.detail.v_measure_compose import v_measure_from
 from metrics.metric_side_run import side_mapped, side_own_classes # lane w708c
 
 comptime MX_NONE = -1
@@ -258,6 +264,84 @@ def _mi_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, adjusted: 
         return (OUT + PAIR_E, OUT + PAIR_MI, OUT + PAIR_EMI)
     var r = contingency_stages(plan, n, ka, kb, False, 0.0, True, adjusted)
     return (r.E, r.MI, r.EMI)
+
+
+@fieldwise_init
+struct PairForms(ImplicitlyCopyable, Movable):
+    """What the label-pair scores of two clusterings are made of: twice the rows' pairs that both put apart (`apart`), the
+    second alone puts together (`second`), the first alone (`first`) and both (`both`); the two entropies; the mutual
+    information (0 where it was not asked)."""
+    var apart: Int
+    var second: Int
+    var first: Int
+    var both: Int
+    var entropy_first: Float64
+    var entropy_second: Float64
+    var information: Float64
+
+
+def _pair_information(operation: Int) -> Bool:
+    """Whether a label-pair score (core/metric_codes.mojo CLUSTER_OP_*) reads the mutual information."""
+    return not (operation == CLUSTER_OP_RAND or operation == CLUSTER_OP_ADJUSTED_RAND
+                or operation == CLUSTER_OP_FOWLKES_MALLOWS)
+
+
+def pair_forms_run(route: MetricRoute, first: Int, second: Int, n: Int, ka: Int, kb: Int, information: Bool,
+                   tables: List[List[Int32]]) raises -> PairForms:
+    """The forms of two clusterings of many classes (`pairs_listed`), of the n int32 codes `first` and `second` into ka and
+    kb classes (`tables`: the class tables that make those codes of the words there; none: they are the codes): one program,
+    a few words home."""
+    var plan = MetricProgramPlan()
+    var at = pair_list_stages(plan, n, ka, kb, information, False, False)[0]
+    if len(tables) > 0:
+        plan = side_mapped(plan, 0, n, tables)
+    var addresses: List[Int] = [first, second]
+    var sizes: List[Int] = [n, n]
+    var arena = metric_inputs_run(route, plan, addresses, sizes)
+    return PairForms(arena.i64(at + PAIR_P), arena.i64(at + PAIR_P + 2), arena.i64(at + PAIR_P + 4),
+                     arena.i64(at + PAIR_P + 6), arena.f64(at + PAIR_E), arena.f64(at + PAIR_E + 2),
+                     arena.f64(at + PAIR_MI) if information else 0.0)
+
+
+def pair_form_score(forms: PairForms, operation: Int, n: Int, beta: Float64) raises -> Float64:
+    """One label-pair score of `n` rows, by the cluster table's own last operations (metrics/impl: rand_index.mojo,
+    sf_epilogue_core.mojo `ari_value`, fowlkes_mallows.mojo, homogeneity_score.mojo, v_measure_compose.mojo)."""
+    if operation == CLUSTER_OP_RAND:
+        return Float64((forms.apart + forms.both) // 2) / Float64(n * (n - 1) // 2) if n > 1 else 1.0
+    if operation == CLUSTER_OP_ADJUSTED_RAND:
+        var one = forms.first + forms.both
+        var other = forms.second + forms.both
+        if one == 0 and other == 0:  # every row a class of its own in both
+            return 1.0
+        return bitcast[DType.float64](ari_value(forms.both // 2, one // 2, other // 2, n))
+    if operation == CLUSTER_OP_FOWLKES_MALLOWS:
+        if forms.both == 0:
+            return 0.0
+        var both = Float64(forms.both)
+        return sqrt(both / Float64(forms.second + forms.both)) * sqrt(both / Float64(forms.first + forms.both))
+    # (scikit-learn's np.clip(mi, 0.0, None))
+    var information = forms.information if forms.information > 0.0 else 0.0
+    if operation == CLUSTER_OP_MUTUAL_INFO:
+        return information
+    var homogeneity = information / forms.entropy_first if forms.entropy_first != 0.0 else 1.0
+    if operation == CLUSTER_OP_HOMOGENEITY:
+        return homogeneity
+    var completeness = information / forms.entropy_second if forms.entropy_second != 0.0 else 1.0
+    if operation == CLUSTER_OP_COMPLETENESS:
+        return completeness
+    if operation != CLUSTER_OP_V_MEASURE:
+        raise Error("RuntimeError: unknown label-pair metric " + String(operation))
+    return v_measure_from(homogeneity, completeness, beta)
+
+
+def cluster_listed_run(route: MetricRoute, operation: Int, truth: Int, pred: Int, n: Int, k: Int,
+                       beta: Float64) raises -> Float64:
+    """THE TYPED RUN of a label-pair score over two clusterings of many classes (`pairs_listed`), given as `cluster_mi_run`'s
+    are: n int32 class codes in 0 .. k-1 each, mapped to their own sorted classes."""
+    var held = List[Int]()
+    var tables = side_own_classes(route, [truth, pred], n, k, held)
+    var forms = pair_forms_run(route, truth, pred, n, held[0], held[1], _pair_information(operation), tables)
+    return pair_form_score(forms, operation, n, beta)
 
 
 # ---------------------------------------------------------------- the public clustering comparisons' RUN

@@ -51,7 +51,7 @@ from metrics.metric_lent import CurveLent, MetricLent, metric_check_weights
 # lane w911: arrays lent on the device
 from metrics.metrics_fn_lent import fn_answers_there, fn_lab_of, fn_lent_request, fn_request_lent
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_matrix, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -59,7 +59,7 @@ from metrics.metrics_fn_request import (
     METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, FnWords, FnFloats, fn_route,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT1, FA_OUT2, FA_COUNTS, FA_PROGRAM, FA_LABELS, FA_OUT3, FA_POS_TEXT,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_CAP0, FI_CAP1, FI_CAP2, FI_LABELS_DTYPE,
-    FI_LABELS_COUNT, FI_POS_LENGTH, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
+    FI_LABELS_COUNT, FI_POS_LENGTH, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK, FI_TRUE_COLS,
     FN_ACCURACY, FN_F1, FN_ROC_AUC, FN_PR_CURVE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE,
     FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT, FN_CM_THRESHOLDS, FN_METRIC_THRESHOLDS, FN_CALIBRATION,
     FN_CONSENSUS, FN_SILHOUETTE_SAMPLES, FN_SILHOUETTE_SCORE,
@@ -126,7 +126,7 @@ def _log_loss(a: FnWords, q: FnWords) raises -> Int:
     if not weighted:
         # bindings/mcls_classify_door.mojo `_log_loss` (:871-937): `mc_labels` (its rank rule), `mc_selected`, the
         # label counts, then the probabilities in its words
-        fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
+        fn_refuse_matrix(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
         lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if a[unsafe_offset=FA_LABELS] != 0:
             fn_refuse_rank2(q[unsafe_offset=FI_LABELS_RANK], q[unsafe_offset=FI_LABELS_DTYPE], "labels")
@@ -155,7 +155,7 @@ def _log_loss(a: FnWords, q: FnWords) raises -> Int:
         # bindings/mcls_classify_door.mojo `_log_loss_options` (:774-868): `mc_targets` (the multilabel refusal, the
         # rank rule), the dtype in its words, the one-column rule, the classes, then the rows
         var caller = String("log_loss")
-        fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
+        fn_refuse_matrix(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
         lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if dtype != MEMBER_F32 and dtype != MEMBER_F64:
             raise Error("TypeError: mojolearn log_loss: y_proba must have dtype float32 or float64; cast explicitly")
@@ -251,7 +251,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     # `mx_resident_targets` -> `mx_targets`: the multilabel refusal, the rank rule, the encoding
     fn_refuse_true_format(a, q)
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
+    fn_refuse_matrix(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     var curves = CurveLent(fn_answers_there(a, lab))
     if det and not curves.there() and (not a[unsafe_offset=FA_OUT0] or not a[unsafe_offset=FA_OUT1] or not a[unsafe_offset=FA_OUT2]):
@@ -360,7 +360,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
     if not a[unsafe_offset=FA_PRED]:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     fn_refuse_true_format(a, q)
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
+    fn_refuse_matrix(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: ranking_report currently requires binary targets")

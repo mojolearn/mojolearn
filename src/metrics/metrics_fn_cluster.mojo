@@ -37,7 +37,7 @@ from metrics.metrics_cluster_table import (
     CLUSTER_OP_ENTROPY,
     CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS,
     cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_silhouette_run, cluster_trustworthiness_run,
-    cluster_slots_run,
+    cluster_slots_run, cluster_codes_run, cluster_union_codes,
 )
 from core.arena_prog_run import MetricRoute, MetricKeptInputs
 from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LentAnswers, device_answer_end, lent_slot_marks
@@ -60,12 +60,14 @@ from metrics.slot_ops import (
 )
 from metrics.metrics_exp_common_run import (
     cluster_request_run, contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB,
-    cluster_pairs_run, pairs_listed,
+    cluster_pairs_run, pairs_listed, pair_forms_run, pair_form_score, CLU_MAX_CELLS,
 )
 from metrics.metrics_exp_impl import mexp_cast_i64
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_lab, fn_i32_labels, fn_label_cols, fn_refuse_rank2,
+    FnClasses, FnLab, fn_lab, fn_i32_labels, fn_label_cols, fn_refuse_matrix,
 )
+from core.member_labels_types import MEMBER_LABELS_TEXT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar,
     FA_TRUE, FA_PRED, FA_OUT0, FA_OUT1, FA_OUT2, FA_POS_TEXT, FA_LABELS, FI_LABELS_COUNT, FI_LABELS_DTYPE,
@@ -122,15 +124,47 @@ def _ms_pair_op(op: Int) -> Int:
     return MS_FM
 
 
+def _labels_wide(t: Int, p: Int, n: Int) -> Bool:
+    """Whether a table over the range of two sides' `n` raw int32 labels has more cells than two clusterings are compared
+    by (metrics/metrics_exp_common_run.mojo `pairs_listed`): rand and adjusted rand are then given the labels' codes, whose
+    range is the number of labels. Two passes over the words, once per call of those two."""
+    if n < 1:
+        return False
+    var lo = min(mcls_min_i32(_i32_words(t), n), mcls_min_i32(_i32_words(p), n))
+    var hi = max(mcls_max_i32(_i32_words(t), n), mcls_max_i32(_i32_words(p), n))
+    var width = hi - lo + 1
+    return width > 65536 or width * width > CLU_MAX_CELLS  # (the first keeps the product of any int32 range in a word)
+
+
+@always_inline
+def _i32_words(address: Int) -> MutPointer[Int32, MutUntrackedOrigin]:
+    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+def _pair_forms_written(op: Int, a: FnWords, f: FnFloats, route: MetricRoute, first: Int, second: Int, n: Int, ka: Int,
+                        kb: Int, beta: Float64) raises:
+    """A label-pair score of two clusterings of many classes (`pairs_listed`), given as their codes: from the list of the
+    pairs of classes that hold a row, without the ka x kb table. The answers at the call's outputs."""
+    var forms = pair_forms_run(route, first, second, n, ka, kb,
+                               op != FN_RAND and op != FN_ADJUSTED_RAND and op != FN_FOWLKES_MALLOWS, List[List[Int32]]())
+    if op != FN_HCV:
+        fn_scalar(a, FA_OUT0, pair_form_score(forms, _pair_op(op), n, beta))
+        return
+    fn_scalar(a, FA_OUT0, pair_form_score(forms, CLUSTER_OP_HOMOGENEITY, n, 1.0))
+    fn_scalar(a, FA_OUT1, pair_form_score(forms, CLUSTER_OP_COMPLETENESS, n, 1.0))
+    fn_scalar(a, FA_OUT2, pair_form_score(forms, CLUSTER_OP_V_MEASURE, n, f[unsafe_offset=FF_PARAM]))
+
+
 def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: EntryRef, route: MetricRoute, t: Int,
-                       p: Int, n: Int, beta: Float64) raises -> Bool:
+                       p: Int, n: Int, beta: Float64, raw: Bool) raises -> Bool:
     """`_cluster_pair` with its labels kept in the caller-held scope (`fn_kept_open` answered True): rand and
-    adjusted rand read the int32 words (`fn_kept_raw`: the caller's int32 buffer, or int64 labels' narrowed copy, kept
+    adjusted rand (`raw`: their labels' range is no wide one) read the int32 words (`fn_kept_raw`: the caller's int32
+    buffer, or int64 labels' narrowed copy, kept
     under the caller's buffer); the others the union codes over [0, k - 1] (`cluster_union_codes`), here each side's
     codes over its own classes (`fn_lab`, the same order: the integers ascending) kept under the caller's buffer and
     mapped through the side's class -> union table on the device. The answers written as `_cluster_pair` writes them;
     False when no input was kept (the caller then runs the host-input form). Once per call."""
-    if op == FN_RAND or op == FN_ADJUSTED_RAND:
+    if raw:
         var st = fn_kept_raw(route, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], t, n)
         var sp = fn_kept_raw(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], p, n)
         if st < 0 and sp < 0:
@@ -153,19 +187,29 @@ def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
     var sp = fn_kept_codes(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], cb.codes, n)
     if st < 0 and sp < 0:
         return False
-    _pair_union_run(op, a, f, entry, ca, cb, st, sp, n, beta)
+    _pair_union_run(op, a, f, entry, route, ca, cb, st, sp, n, beta)
     return True
 
 
-def _pair_union_run(op: Int, a: FnWords, f: FnFloats, entry: EntryRef, ca: FnLab, cb: FnLab, st: Int, sp: Int, n: Int,
-                    beta: Float64) raises:
+def _pair_union_run(op: Int, a: FnWords, f: FnFloats, entry: EntryRef, route: MetricRoute, ca: FnLab, cb: FnLab, st: Int,
+                    sp: Int, n: Int, beta: Float64) raises:
     """A label-pair score in the table's device-input form (CLUSTER_OP_SLOTS) over both sides' codes, each in its slot
     (`st`, `sp`; -1: the host codes, uploaded by the run) and mapped on the device through its class -> union table: the
-    union codes over [0, k - 1] that `cluster_pair_run` hands the host-input form. The answers at the call's outputs."""
+    union codes over [0, k - 1] that `cluster_pair_run` hands the host-input form; of many classes (`pairs_listed`) from
+    the codes as they are (`_pair_forms_written`). The answers at the call's outputs."""
     var tu = List[Int32]()
     var pu = List[Int32]()
     var merged = fn_union(ca.classes, cb.classes, tu, pu)
     var kept = MetricKeptInputs()
+    if pairs_listed(n, merged.count(), merged.count()):
+        kept.add(Int(ca.codes.unsafe_ptr()), st, List[Int32]())
+        kept.add(Int(cb.codes.unsafe_ptr()), sp, List[Int32]())
+        _pair_forms_written(op, a, f, route.with_kept(kept), Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()), n,
+                            ca.classes.count(), cb.classes.count(), beta)
+        _ = len(kept.slots)  # the run reads it through the route above
+        _ = len(ca.codes)  # read through their addresses above (a side not kept)
+        _ = len(cb.codes)
+        return
     kept.add(Int(ca.codes.unsafe_ptr()), st, tu^)
     kept.add(Int(cb.codes.unsafe_ptr()), sp, pu^)
     var addrs: List[Int] = [Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr())]
@@ -212,7 +256,7 @@ def _cluster_pair_lent(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
     the same from codes in the labels' order (metrics/metrics_cluster_table.mojo `cluster_pair_run`). Once per call."""
     var ca = _pair_side_lent(a, q, FA_TRUE, n, "labels_true")
     var cb = _pair_side_lent(a, q, FA_PRED, n, "labels_pred")
-    _pair_union_run(op, a, f, entry, ca, cb, ca.slot, cb.slot, n, beta)
+    _pair_union_run(op, a, f, entry, fn_route(a, q), ca, cb, ca.slot, cb.slot, n, beta)
     return 0
 
 
@@ -269,13 +313,63 @@ def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List
     return counts^
 
 
+def _given_listed(a: FnWords, q: FnWords) raises -> Float64:
+    """The mutual information of a sparse contingency= of many classes: its stored counts as the pairs of labels they count,
+    one a sample, scored as two label vectors are (`pair_forms_run`), without a cell for every pair of classes. Host work of
+    a host argument, once per call: a pass over the stored entries, and one that writes the samples, over the host's cores."""
+    comptime who = "mutual_info_score"
+    var rows = q[unsafe_offset=FI_K]
+    var cols = q[unsafe_offset=FI_LABELS_COUNT]
+    var d = sparse_desc_read(a[unsafe_offset=FA_LABELS], rows, cols, who)
+    var values = List[Float64](length=max(d.nnz, 1), fill=1.0)
+    if d.data != 0 and d.nnz > 0:
+        member_convert(d.data, d.data_dtype, d.nnz, Int(values.unsafe_ptr()), MEMBER_F64, 1, d.nnz, False)
+    d.data = 0  # (the structure alone below: the values are read above in their own dtype)
+    var count = d.nnz
+    var held = sparse_coo_triples(d, who)
+    var starts = List[Int](capacity=count + 1)
+    var total = 0
+    for e in range(count):  # the stored entries: where each one's samples start
+        var v = values[e]
+        if not (v > -1.0 and v < 2147483648.0):
+            raise Error("ValueError: mojolearn mutual_info_score: contingency holds counts from 0 to "
+                        + "2147483647; stored entry " + String(e) + " is another number")
+        starts.append(total)
+        total += Int(v)
+    starts.append(total)
+    if total > 2147483647:
+        raise Error("ValueError: mojolearn mutual_info_score: contingency counts more than 2147483647 samples")
+    if total == 0:
+        return 0.0
+    var row = read_i32(held.block[0], count)
+    var col = read_i32(held.block[1], count)
+    var first = List[Int32](unsafe_uninit_length=total)
+    var second = List[Int32](unsafe_uninit_length=total)
+
+    def write(e: Int) {mut first, mut second, imm starts, imm row, imm col}:
+        for i in range(starts[e], starts[e + 1]):  # the samples of stored entry e
+            first[i] = row[e]
+            second[i] = col[e]
+
+    host_items(write, count, 2 * total)
+    _ = held^  # read through its addresses above
+    var forms = pair_forms_run(fn_route(a, q), Int(first.unsafe_ptr()), Int(second.unsafe_ptr()), total, rows, cols, True,
+                               List[List[Int32]]())
+    _ = len(first)  # read through its address above
+    _ = len(second)
+    return pair_form_score(forms, CLUSTER_OP_MUTUAL_INFO, total, 1.0)
+
+
 def _mutual_info_given(a: FnWords, q: FnWords) raises -> Int:
     """mutual_info_score(contingency=): the counts stand for the labels, which are not read (scikit-learn's rule). No
     sample at all is no information, 0."""
     var k = max(q[unsafe_offset=FI_K], q[unsafe_offset=FI_LABELS_COUNT])
+    if (q[unsafe_offset=FI_LABELS_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0 and k * k > CLU_MAX_CELLS:
+        fn_scalar(a, FA_OUT0, _given_listed(a, q))
+        return 0
     if k * k > 2147483647:  # (the run counts the k x k cells in Int32)
-        raise Error("ValueError: mojolearn mutual_info_score: a contingency matrix has at most 46340 rows and columns; "
-                    + "give labels_true and labels_pred for more classes")
+        raise Error("ValueError: mojolearn mutual_info_score: a dense contingency matrix has at most 46340 rows and "
+                    + "columns; give a sparse one, or labels_true and labels_pred, for more classes")
     var total = 0
     var counts = _given_counts(a, q, k, total)
     if total == 0:
@@ -316,21 +410,33 @@ def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var beta = f[unsafe_offset=FF_PARAM] if op == FN_V_MEASURE else 1.0
     var entry = _table(a)
     var route = fn_route(a, q)
+    var raw = (op == FN_RAND or op == FN_ADJUSTED_RAND) and not _labels_wide(t, p, n)
     if fn_kept_open(route):
         # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
         # image the labels stay in the scope and the table's device-input form reads them (CLUSTER_OP_SLOTS: the
         # same kernels on the same words); outside a scope nothing below runs
-        if _cluster_pair_kept(op, a, q, f, entry, route, t, p, n, beta):
+        if _cluster_pair_kept(op, a, q, f, entry, route, t, p, n, beta, raw):
             _ = len(held_t)  # read through its address above
             _ = len(held_p)
             return 0
-    if op == FN_HCV:
-        var hcv = cluster_hcv_run(entry, t, p, n, f[unsafe_offset=FF_PARAM])
-        fn_scalar(a, FA_OUT0, hcv[0])
-        fn_scalar(a, FA_OUT1, hcv[1])
-        fn_scalar(a, FA_OUT2, hcv[2])
-    else:
+    if raw:
         fn_scalar(a, FA_OUT0, cluster_pair_run(entry, _pair_op(op), t, p, n, beta))
+    else:
+        # the codes among the labels either side holds (`cluster_pair_run` makes the same ones), and by how many those are:
+        # the table, or the list of the pairs that hold a row
+        var codes = List[Int32]()
+        var k = cluster_union_codes(t, p, n, codes)
+        var first = Int(codes.unsafe_ptr())
+        if pairs_listed(n, k, k):
+            _pair_forms_written(op, a, f, route, first, first + 4 * n, n, k, k, beta)
+        elif op == FN_HCV:
+            var hcv = cluster_hcv_run(entry, first, first + 4 * n, n, k, f[unsafe_offset=FF_PARAM])
+            fn_scalar(a, FA_OUT0, hcv[0])
+            fn_scalar(a, FA_OUT1, hcv[1])
+            fn_scalar(a, FA_OUT2, hcv[2])
+        else:
+            fn_scalar(a, FA_OUT0, cluster_codes_run(entry, _pair_op(op), first, first + 4 * n, n, k, beta))
+        _ = len(codes)  # read through its address above
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
     return 0
@@ -548,10 +654,25 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
             var shape: List[Int] = [rows]
             var res = FnOut()
             res.fields.append(answers.field(0, String("samples"), MEMBER_F32, shape))
+            if _column_warned(q) != 0:
+                res.notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
             return res.mint()
     if not samples:
         fn_scalar(a, FA_OUT0, mean)
+        return _column_warned(q)
+    if _column_warned(q) != 0:
+        # (the call's own array, `samples`, joins this RESULT: core/function_call.mojo, THE ENTRY MINTED ITS RESULT)
+        var res = FnOut()
+        res.notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
+        return res.mint()
     return 0
+
+
+@always_inline
+def _column_warned(q: FnWords) -> Int:
+    """The result word of a clustering scored against X: 1 where `labels` is an (n, 1) column, which scikit-learn's
+    `check_X_y` ravels with a DataConversionWarning (the schema's notice of bit 0). A compare."""
+    return 1 if q[unsafe_offset=FI_PRED_RANK] == 2 and q[unsafe_offset=FI_PRED_DTYPE] != MEMBER_LABELS_TEXT else 0
 
 
 # ---- trustworthiness (bindings/mcls_cluster_door.mojo:399-477)
@@ -660,22 +781,23 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
 # ---- the clustering comparisons (bindings/metrics_exp_cluster_door.mojo)
 
 
-def _refuse_columns(rows: Int, cols: Int, name: String) raises:
-    """A clustering of several columns, in the words of scikit-learn's `check_clusterings`."""
-    if cols > 1:
+def _refuse_columns(rows: Int, rank: Int, cols: Int, dtype: Int, name: String) raises:
+    """A clustering given as a matrix, one of one column too, in the words of scikit-learn's `check_clusterings`. A TEXT
+    array is one-dimensional."""
+    if fn_label_cols(cols, dtype) > 1 or (rank == 2 and dtype != MEMBER_LABELS_TEXT):
         raise Error("ValueError: " + name + " must be 1D: shape is (" + String(rows) + ", " + String(cols) + ")")
 
 
 def _clusterings(a: FnWords, q: FnWords, caller: String, mut ca: FnLab, mut cb: FnLab) raises:
-    """`_clusterings` (metrics_exp_cluster_door.mojo:102-114), in its order: both refusals of several columns, then each
-    clustering's rank rule, classes and codes (`mx_encode`: integer or TEXT labels), then the lengths in its words
+    """`_clusterings` (metrics_exp_cluster_door.mojo:102-114), in its order: both refusals of a matrix, then each
+    clustering's classes and codes (`mx_encode`: integer or TEXT labels), then the lengths in its words
     (audit-p3-f1b: labels_pred has its own row count in FI_PRED_ROWS; the lane refused each side's multilabel shape
     just before encoding it and left the lengths to the call surface's other words)."""
-    _refuse_columns(q[unsafe_offset=FI_N], fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "labels_true")
-    _refuse_columns(q[unsafe_offset=FI_PRED_ROWS], fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "labels_pred")
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "labels_true")
+    _refuse_columns(q[unsafe_offset=FI_N], q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS],
+                    q[unsafe_offset=FI_TRUE_DTYPE], "labels_true")
+    _refuse_columns(q[unsafe_offset=FI_PRED_ROWS], q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_COLS],
+                    q[unsafe_offset=FI_PRED_DTYPE], "labels_pred")
     ca = fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "labels_true")
-    fn_refuse_rank2(q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_DTYPE], "labels_pred")
     cb = fn_lab_of(a, q, FA_PRED, q[unsafe_offset=FI_PRED_ROWS], "labels_pred")
     if ca.n != cb.n:
         raise Error("ValueError: mojolearn " + caller + ": labels_true and labels_pred must have the same length")
@@ -834,7 +956,7 @@ def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     var n = q[unsafe_offset=FI_N]
     var d = q[unsafe_offset=FI_COLS]
     var caller = String("davies_bouldin_score") if db else String("calinski_harabasz_score")
-    fn_refuse_rank2(q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_DTYPE], "labels")
+    fn_refuse_matrix(q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE], "labels")
     var lab = fn_lab_of(a, q, FA_PRED, q[unsafe_offset=FI_PRED_ROWS], "labels")
     if lab.n != n:
         raise Error("ValueError: mojolearn " + caller + ": X and labels have different numbers of rows")
@@ -856,7 +978,7 @@ def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     _ = len(lab.codes)  # read through its address above
     fn_scalar(a, FA_OUT0, score[0])
     _ = score
-    return 0
+    return _column_warned(q)
 
 
 def metrics_fn_cluster(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:

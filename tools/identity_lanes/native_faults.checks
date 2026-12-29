@@ -3084,3 +3084,7 @@ checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092_kappa_la
 # than 4096 classes). test_metrics_scorer_builders FAILS (case 13)
 checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_pair_count_rest_of_class.patch
 checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_size_pairs_once.patch
+# w1092b-listed-rand-apart-only: metrics/metrics_exp_common_run.mojo pair_form_score counts for rand the pairs of rows both
+# clusterings put apart and not those both put together (both columns; more than 4096 classes). test_metrics_scorer_builders
+# FAILS (case 13: 13/21 for 15/21)
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092b_listed_rand_apart_only.patch

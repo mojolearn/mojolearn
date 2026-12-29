@@ -333,16 +333,13 @@ def cluster_codes_run(entry: EntryRef, operation: Int, truth: Int, pred: Int, n:
     return answer
 
 
-def cluster_hcv_run(entry: EntryRef, truth: Int, pred: Int, n: Int, beta: Float64) raises -> Tuple[Float64, Float64, Float64]:
-    """`homogeneity_completeness_v_measure`: the union codes once, one call
+def cluster_hcv_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int,
+                    beta: Float64) raises -> Tuple[Float64, Float64, Float64]:
+    """`homogeneity_completeness_v_measure` of two clusterings coded already among the k labels either holds: one call
     (the image's fused body), three values."""
-    var out = List[Float64](length=3, fill=0.0)
-    var codes = List[Int32]()
-    var k = cluster_union_codes(truth, pred, n, codes)
-    var base = Int(codes.unsafe_ptr())
-    _ = cluster_ops_call(entry, CLUSTER_OP_HCV, base, base + 4 * n, n, 0, k - 1, beta, Int(out.unsafe_ptr()))
-    _ = len(codes)
-    return (out[0], out[1], out[2])
+    var values = List[Float64](length=3, fill=0.0)
+    _ = cluster_ops_call(entry, CLUSTER_OP_HCV, truth, pred, n, 0, k - 1, beta, Int(values.unsafe_ptr()))
+    return (values[0], values[1], values[2])
 
 
 def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int, n: Int, lower: Int,

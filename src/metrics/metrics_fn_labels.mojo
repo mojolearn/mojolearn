@@ -351,10 +351,18 @@ def fn_label_cols(cols: Int, dtype: Int) -> Int:
 
 def fn_refuse_rank2(rank: Int, dtype: Int, name: String) raises:
     """`mx_list_labels` / `mc_label_list`'s rank rule (metrics_exp_common_unpack.mojo:225-226,
-    mcls_common_unpack.mojo:323-325): a label vector given as a matrix (an (n, 1) column included; the
-    multilabel refusals, metrics/metrics_fn_multilabel.mojo, ran first for more columns) is refused in their words. A TEXT array is one-dimensional."""
+    mcls_common_unpack.mojo:323-325): a list of `labels` given as a matrix is refused in their words. A TEXT array is
+    one-dimensional."""
     if rank == 2 and dtype != MEMBER_LABELS_TEXT:
         raise Error("ValueError: " + name + " must be one-dimensional single-label data")
+
+
+def fn_refuse_matrix(rank: Int, cols: Int, dtype: Int, name: String) raises:
+    """`fn_refuse_rank2` of a target (y_true, y_pred, a clustering scored against X): an (n, 1) column is the vector it holds,
+    as scikit-learn's `column_or_1d` ravels it (sklearn/metrics/_classification.py `_check_targets`, _ranking.py), in the
+    same words in the same order. Its classification and ranking metrics do so without a warning."""
+    if cols != 1:
+        fn_refuse_rank2(rank, dtype, name)
 
 
 # ---- the pair

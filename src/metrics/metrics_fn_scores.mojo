@@ -50,7 +50,7 @@ from metrics.metric_side_run import side_all_finite
 # lane w911: arrays lent on the device
 from metrics.metrics_fn_lent import fn_answers_there, fn_codes_home, fn_lab_of, fn_unit_range
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_matrix, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -59,7 +59,7 @@ from metrics.metrics_fn_request import (
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_POS_TEXT, FA_CLUSTER,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH,
     FI_POS_GIVEN, FI_LABELS_DTYPE, FI_LABELS_COUNT, FI_K, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
-    FF_PARAM, FF_PARAM2, FF_ZD, FF_ZD_NUMBER,
+    FI_TRUE_COLS, FF_PARAM, FF_PARAM2, FF_ZD, FF_ZD_NUMBER,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES,
     FN_ROC_AUC, FN_PR_CURVE, FN_AVERAGE_PRECISION, FN_TOP_K, FN_BRIER, FN_D2_BRIER, FN_D2_LOG_LOSS, FN_HINGE,
 )
@@ -78,10 +78,10 @@ comptime _ROWS_MSG = "ValueError: Target scores need to be probabilities for mul
 
 def _targets(a: FnWords, q: FnWords) raises -> FnLab:
     """`mx_targets` / `mc_targets`: the refusal of several columns, then y_true's rank rule and encoding (`mx_encode` /
-    `mc_labels`: an (n, 1) column is refused as one-dimensional data)."""
+    `mc_labels`)."""
     var ask = FnAsk(a, q)
     fn_refuse_true_columns(q)
-    fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
+    fn_refuse_matrix(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_COLS), ask.word(FI_TRUE_DTYPE), "y_true")
     return fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
 
 
@@ -89,7 +89,7 @@ def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
     """`_binary_labels` (bindings/mcls_ranking_door.mojo:122-127): `mc_labels` (its rank rule, no multilabel
     refusal), at most two observed classes."""
     var ask = FnAsk(a, q)
-    fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
+    fn_refuse_matrix(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_COLS), ask.word(FI_TRUE_DTYPE), "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: binary ranking metrics support at most two observed classes")

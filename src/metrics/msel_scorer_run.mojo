@@ -182,7 +182,7 @@ from metrics.mcls_multilabel_run import (
     ml_count_run, ml_proba_run, ml_rank_run, ml_set_value, ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_LOG_LOSS, ML_MACRO, ML_MICRO,
     ML_NONE, ML_SAMPLES, ML_WEIGHTED,
 )
-from metrics.metrics_exp_common_run import cluster_mi_run
+from metrics.metrics_exp_common_run import cluster_listed_run, cluster_mi_run, pairs_listed
 from core.metric_codes import (
     REG_MSE, REG_MAE, REG_RMSE, REG_MEDAE, REG_MAX_ERROR, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL,
     LBL_MCC, CNT_LOSS, CNT_COUNT, ROC_BINARY, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE, ROC_OVR_WEIGHTED,
@@ -1103,7 +1103,10 @@ def _pair_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: In
                 classes: Int, beta: Float64, known: Int) raises -> Float64:
     """A label-pair metric of the cluster table over a classifier's side of class codes: on an image with a resident store
     over the vectors where they lie (host words uploaded once), the codes the route reads, where it reads other ones, laid
-    down first by one program (`sides_laid`)."""
+    down first by one program (`sides_laid`). Of many classes (`pairs_listed`) by the list of the pairs of classes that hold
+    a row, without the table of every pair."""
+    if pairs_listed(count, classes, classes):
+        return cluster_listed_run(route, operation, truth, response, count, classes, beta)
     var at: List[Int] = [truth, response]
     var laid = SideWords()
     var on = route
@@ -2159,6 +2162,8 @@ def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth
     var value: Float64
     if row.metric < _CL_PAIR:
         value = cluster_mi_run(on, row.metric == _CL_AMI, sides.codes.at[0], sides.codes.at[1], count, sides.count, method)
+    elif pairs_listed(count, sides.count, sides.count):
+        value = cluster_listed_run(on, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count, sides.count, beta)
     elif route.store:
         value = _pair_slots_value(route, cluster, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count,
                                   sides.count, List[Int32](), beta)
