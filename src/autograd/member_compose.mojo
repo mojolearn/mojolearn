@@ -15,6 +15,8 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
   turned    TransformedTargetRegressor       regressor_, then transformer_'s inverse
   recurrent, convolutional   the estimators that are ONE NETWORK: no members, the session's own operations over the fitted
                              numbers (autograd/member_compose_nets.mojo; lane w1106i)
+Beside the table, a BLOCK FED TOKEN BY TOKEN (step, a forward given a state, a decode session's methods) is run as its forward of
+the whole sequence, which has a rule (autograd/member_compose_blocks.mojo; lane w1106i).
 
 WHICH MEMBERS: the fitted attributes the class shows (`named_steps`, `estimators_`, ...), each a node; a member that is such an
 estimator itself is taken apart the same way.
@@ -45,6 +47,7 @@ from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.member_compose_blocks import BLOCKS_FED, BlockFed, blocks_fed, members_forget  # lane w1106i
 from autograd.member_compose_nets import NetInputs, net_composed_form, net_run  # lane w1106i
 from autograd.ops_api import (
     OPS_ADD, OPS_CONCAT, OPS_DETACH, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SUB, OPS_TAKE, OpsSession,
@@ -79,13 +82,20 @@ comptime _STATE_AND_X: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@
 
 def member_composed[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], words: List[Int], first: Int,
-    mut outs: List[Int],
+    mut outs: List[Int], now: Int,
 ) raises -> Int:
     """The tensor that stands for `first`, the answer of the call of `name` on the tensors `hs`: the call's own values with its
     members' gradients; `first` itself where the call is not taken apart (module note). Called for a path of this table alone
     (`member_compose_serves`, decided when the path entered the session). `outs`: the call's tensors, `first` among them; the
-    others of a network that answers several (a recurrent step's final states) are replaced here the same way."""
-    if not s[].tape.is_recording() or len(hs) < 2:
+    others of a network that answers several (a recurrent step's final states) are replaced here the same way. `now`: 1 + the
+    place among them of the object the call changed (0: none)."""
+    if not s[].tape.is_recording():
+        return first
+    var at = name.rfind(".")
+    var line = String("")
+    if rule_row(BLOCKS_FED, String(name[byte=:at]), line) >= 0:  # lane w1106i: a block fed token by token
+        return _fed(s, String(name[byte=:at]), String(name[byte=at + 1:]), hs, words, first, outs, now)
+    if len(hs) < 2:
         return first
     # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
     var asked = False
@@ -98,8 +108,6 @@ def member_composed[E: Exec & Movable & Deinitable](
     var pi = s[].fnn.find(words)
     if pi < 0:
         return first
-    var at = name.rfind(".")
-    var line = String("")
     if rule_row(COMPOSED, String(name[byte=:at]), line) >= 0:  # lane w1106i: an estimator that is one network
         var form = rule_cut(line, ord("|"))[2].copy()
         if net_composed_form(form):
@@ -131,6 +139,34 @@ def member_composed[E: Exec & Movable & Deinitable](
         _explain(s, first, why)
         return first
     return _own_value(s, first, last, made)
+
+
+def _fed[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, hs: List[Int], words: List[Int], first: Int,
+    outs: List[Int], now: Int,
+) raises -> Int:
+    """`member_composed` of a block's or a decode session's method that feeds or carries a state (lane w1106i;
+    autograd/member_compose_blocks.mojo). An answer that needs a gradient it cannot have is refused: at the backward where the
+    call's own tokens require one, and here where only tokens the state has seen do, since the answer would be a constant."""
+    var pi = s[].fnn.find(words)
+    if pi < 0:
+        return first
+    var made = List[Int]()
+    var answer = BlockFed()
+    try:
+        answer = blocks_fed(s, owner, method, hs, pi, first, outs, now, made)
+    except e:
+        answer.last = 0  # (the call's own answer stands, and its backward says why)
+        answer.why = String(e)
+    if answer.last != 0:
+        return _own_value(s, first, answer.last, made)
+    s[]._drop_temps(made)
+    if answer.why.byte_length() > 0:
+        if not s[].tape.requires_grad(s[].tensors[s[]._slot(first)]):
+            raise Error("ValueError: Session.function: " + owner + "." + method + ": the state has seen tokens that require a "
+                + "gradient, and this answer cannot have one: " + answer.why)
+        _explain(s, first, answer.why)
+    return first
 
 
 def _network[E: Exec & Movable & Deinitable](
@@ -217,6 +253,8 @@ def member_compose_serves(name: String) raises -> Bool:
     if dot <= 0:
         return False
     var row = String("")
+    if rule_row(BLOCKS_FED, String(name[byte=:dot]), row) >= 0:
+        return String(name[byte=dot + 1:]) in rule_cut(rule_cut(row, ord("|"))[1], ord(","))
     if rule_row(COMPOSED, String(name[byte=:dot]), row) < 0:
         return False
     var columns = rule_cut(row, ord("|"))
@@ -237,6 +275,8 @@ def _explain[E: Exec & Movable & Deinitable](
         var j = count - 1 - back
         var held = s[].fnn.refusals[j].tensor
         if held._owner != t._owner or held._generation != t._generation or held._index != t._index:
+            continue
+        if s[].fnn.refusals[j].state != 0:  # (what a layer's own rule reads at its backward: no refusal's words)
             continue
         if len(s[].fnn.refusals[j].flag) == 0 and s[].fnn.refusals[j].why.byte_length() == 0:
             s[].fnn.refusals[j].why = String("it is not differentiated through its members: ") + why
@@ -327,8 +367,7 @@ def _members[E: Exec & Movable & Deinitable](
             classes = s[].fnn.member_classes[key].copy()
             return known^
         # (the graph that held them is gone, or the call that made them failed: every entry is of that graph)
-        s[].fnn.member_tensors = Dict[String, List[Int]]()
-        s[].fnn.member_classes = Dict[String, List[String]]()
+        members_forget(s, False)  # (but the lists of the blocks' states: autograd/member_compose_blocks.mojo)
     found = _members_asked(s, path, state, classes, made)
     if len(found) > 0:
         s[].fnn.member_tensors[key] = found.copy()

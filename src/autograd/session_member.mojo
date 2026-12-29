@@ -1764,7 +1764,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             # members' gradients, in the place of the call's own: the names, the classes and the warnings are the call's.
             # Every other call tests this one local word (lane w1106 called the module, which scanned its table, at every
             # call of a session that holds estimators)
-            var composed = member_composed(s, name, slot[].hs, words, first, outs)
+            var composed = member_composed(s, name, slot[].hs, words, first, outs, now)
             if composed != first:
                 for k in range(len(outs)):  # small-loop(the answer's tensors: one)
                     if outs[k] == first:

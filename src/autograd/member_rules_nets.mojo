@@ -161,9 +161,19 @@ def member_net_words(name: String) -> String:
     if (member_net_mark(name, List[String]()) & MEMBER_NET_NEEDS) != 0:
         return String(". The layer's own backward serves the gradient with respect to its float input, of a call without "
                       + "`state` and without `lengths`")
+    if name.startswith("Embedding."):  # lane w1106i
+        return String(". Its input is places in a table, whole numbers, which have no gradient; the table's gradient is "
+                      + "Embedding.backward(ids, dy), and the session's own `embedding` of a table that is a tensor has it too")
     var dot = name.rfind(".")
     if dot > 0 and member_net_mark(String(name[byte=:dot]) + ".forward", List[String]()) != 0:
-        return String(". Of a layer's methods, `forward` has a gradient: the layer's own backward")
+        if name.endswith(".backward"):  # lane w1106i
+            return String(". A backward's gradient is a second derivative, and the layer has none: the session's own "
+                          + "operations, differentiated twice (backward with create_graph=True, hvp), have it")
+        if name.endswith(".step"):  # lane w1106i (autograd/member_compose_blocks.mojo)
+            return String(". A step has the gradient of the block's forward over every token fed, for a state that the "
+                          + "block's allocate_state answered in this graph")
+        return String(". Of a layer's methods, `forward` has a gradient, and `transform`, which is the same: the layer's own "
+                      + "backward")
     return String("")
 
 
