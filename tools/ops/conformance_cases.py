@@ -643,6 +643,14 @@ def _array_keywords(m):
     return {p.get("name") for p in (m or {}).get("params") or [] if isinstance(p, dict) and p.get("array_block")}
 
 
+def tuple_keywords(m):
+    """{keyword: its items} of the fit keywords of `m` whose value is a tuple of arrays (GradientBoosting's
+    eval_set=(X_eval, y_eval)): given as one array an item, one behind the other under the one key, at most so many. The
+    one rule, of the schema's rows and the manifest's (gen_member_schema.py, check_verify_test_words.py)."""
+    return {p["name"]: p["tuple_items"] for p in (m or {}).get("params") or []
+            if isinstance(p, dict) and p.get("array_block") and _is_int(p.get("tuple_items"))}
+
+
 def _forwarded(case, on, m, man):
     """(value keywords, array keywords) that the method `m` of the state `on` hands on to the estimators it holds, for
     a method whose manifest row says so ("fit_keywords_of": RFE.fit(X, y, group_id=...) over a ranking booster), each

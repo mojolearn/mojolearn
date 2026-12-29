@@ -10479,11 +10479,9 @@ def _verify_file_ok(f):
 
 def _fit_output_keys_ok(fm, arrays):
     """Whether each key of a "fit_output" lane's arrays stands once, or, for a keyword of the fit whose value is a tuple of
-    arrays ("array_block" with "tuple_items": GradientBoosting's eval_set=(X_eval, y_eval)), once an item, at most
-    `tuple_items` times (lane w927a; core/verify_run.mojo `_named_block` hands the items on in their order under the one
-    name, as every adapter does)."""
-    most = {p["name"]: p["tuple_items"] for p in fm.get("params", [])
-            if isinstance(p, dict) and p.get("array_block") and _is_int(p.get("tuple_items"))}
+    arrays (conformance_cases.py `tuple_keywords`), once an item, at most `tuple_items` times (lane w927a;
+    core/verify_run.mojo `_named_block` hands the items on in their order under the one name, as every adapter does)."""
+    most = _conformance_cases().tuple_keywords(fm)
     keys = [a["key"] for a in arrays]
     return all(keys.count(k) <= most.get(k, 1) for k in set(keys))
 
