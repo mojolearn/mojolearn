@@ -28,16 +28,13 @@ from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from portfolio.qp_form import pf_qp_problem, pf_qp_scratch, pf_qp_plan, pf_qp_settings
 from portfolio.rp_body import pf_rp_problem, pf_rp_scratch
-from optimize.lp_body import (
-    PA_PART, PA_ROW, PA_X, pd_advance, pd_answer_cell, pd_answer_count, pd_layout_of, pd_steps_a_launch,
-)
+from optimize.lp_body import pd_advance, pd_steps_a_launch
 from optimize.pdlp_drive import PdDrive, _held
 from optimize.simplex_body import VF, VI
 from optimize.words import LW_CHECK, LW_MAX_ITER, LW_SCALING
 from portfolio.cvar_body import (
-    PfCvarCall, PfCvarLayout, pf_cvar_close, pf_cvar_column_cell, pf_cvar_finish, pf_cvar_load_cell, pf_cvar_open,
-    pf_cvar_open_state, pf_cvar_plan, pf_cvar_row_cell, pf_cvar_rows, pf_cvar_scratch, pf_cvar_settings, pf_cvar_spreads,
-    pf_cvar_vars,
+    PfCvarCall, pf_cvar_finish, pf_cvar_layout, pf_cvar_open, pf_cvar_open_cell, pf_cvar_plan, pf_cvar_rows,
+    pf_cvar_scratch, pf_cvar_settings, pf_cvar_spreads, pf_cvar_vars,
 )
 from portfolio.words import (
     PW_N, PW_BATCH, PW_METHOD, PW_HAS_MU, PW_HAS_TARGET, PW_SMU, PW_SCOV, PW_SLO, PW_SHI, PW_STARGET, PW_MAX_ITER,
@@ -78,12 +75,12 @@ def pf_qp_kernel(mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco: PF, info
 
 def pf_cvar_open_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, pi: PI, pf: PF, lpi: PI, lpf: PF,
                         ws: PF, words_in: Int32, first_in: Int32, count_in: Int32):
-    """Minimum-CVaR portfolio first + t of the batch on thread t (lane new-finance): its program formed and loaded in its
-    scratch slice t of `ws` (`words_in` words each): portfolio/cvar_body.mojo."""
+    """Minimum-CVaR portfolio first + t of the batch on thread t (lane new-finance): its program written into PDLP's words
+    in its scratch slice t of `ws` (`words_in` words each, the losses' T first): portfolio/cvar_body.mojo."""
     var t = _gid()
     if t < Int(count_in):
-        pf_cvar_open(PfCvarCall(Int(first_in) + t, r, mu, lo, hi, tgt, am, bv, pi, pf), lpi, lpf,
-                     VF(ws).words_from(t * Int(words_in)))
+        var C = PfCvarCall(Int(first_in) + t, r, mu, lo, hi, tgt, am, bv, pi, pf)
+        pf_cvar_open(C, pf_cvar_layout(lpi), lpi, lpf, VF(ws).words_from(t * Int(words_in) + C.T))
 
 
 def pf_cvar_advance_kernel(ws: PF, alive: PI, lpi: PI, lp_at: Int32, words_in: Int32, steps: Int32, count_in: Int32):
@@ -92,7 +89,7 @@ def pf_cvar_advance_kernel(ws: PF, alive: PI, lpi: PI, lp_at: Int32, words_in: I
     var t = _gid()
     if t >= Int(count_in):
         return
-    if pd_advance[False](pd_layout_of(lpi), VF(ws).words_from(t * Int(words_in) + Int(lp_at)), Int(steps)):
+    if pd_advance[False, True](pf_cvar_layout(lpi), VF(ws).words_from(t * Int(words_in) + Int(lp_at)), Int(steps)):
         var flag = VI(alive)
         flag[0] = Int32(1)
 
@@ -104,60 +101,30 @@ def pf_cvar_close_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF,
     if t < Int(count_in):
         var bidx = Int(first_in) + t
         var C = PfCvarCall(bidx, r, mu, lo, hi, tgt, am, bv, pi, pf)
-        pf_cvar_close[False](C, lpi, VF(ws).words_from(t * Int(words_in)), VF(wo).words_from(bidx * C.n),
-                             VF(info).words_from(bidx * CI_LEN))
+        var own = VF(ws).words_from(t * Int(words_in))
+        pf_cvar_finish(C, pf_cvar_layout(lpi), own.words_from(C.T), own, VF(wo).words_from(bidx * C.n),
+                       VF(info).words_from(bidx * CI_LEN))
 
 
 # ---- one large portfolio on every device thread (`_cvar_spread`)
 
 
-def pf_cvar_form_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, pi: PI, pf: PF, ws: PF, bidx_in: Int32,
-                        count_in: Int64):
-    """Portfolio bidx's program formed, a thread a row, then a thread a variable."""
+def pf_cvar_load_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, pi: PI, pf: PF, lpi: PI, lpf: PF, lp: PF,
+                        bidx_in: Int32, count_in: Int64):
+    """Portfolio bidx's program into PDLP's words: a thread a row, a thread a variable, the last one the state."""
     var t = _gid()
-    if t >= Int(count_in):
-        return
-    var C = PfCvarCall(Int(bidx_in), r, mu, lo, hi, tgt, am, bv, pi, pf)
-    if t < C.rows:
-        pf_cvar_row_cell(C, ws, t)
-    else:
-        pf_cvar_column_cell(C, ws, t - C.rows)
-
-
-def pf_cvar_load_kernel(ws: PF, lpi: PI, lpf: PF, lp: PF, n: Int32, count_in: Int64):
-    """The formed program into PDLP's words: a thread a row, a thread a variable, the last one the state."""
-    var t = _gid()
-    if t >= Int(count_in):
-        return
-    var L = pd_layout_of(lpi)
-    var lay = PfCvarLayout(L.n, L.mub)
-    if t < L.m + L.n:
-        pf_cvar_load_cell(L, lay, ws, lp, t)
-    else:
-        pf_cvar_open_state(L, lay, ws, lp, lpi, lpf, Int(n))
-
-
-def pf_cvar_answer_kernel[S: Int](ws: PF, lpi: PI, lp: PF, count_in: Int64):
-    """Cell t of the answer's stage S (optimize/lp_body.mojo PA_*) into the portfolio's scratch."""
-    var t = _gid()
-    if t >= Int(count_in):
-        return
-    var L = pd_layout_of(lpi)
-    var lay = PfCvarLayout(L.n, L.mub)
-    var own = VF(ws)
-    pd_answer_cell[S, True](L, lp, t, own.words_from(lay.c), own.words_from(lay.aub), own.words_from(lay.bub),
-                            own.words_from(lay.aeq), own.words_from(lay.beq), own.words_from(lay.x),
-                            own.words_from(lay.dual), own.words_from(lay.info))
+    if t < Int(count_in):
+        pf_cvar_open_cell(PfCvarCall(Int(bidx_in), r, mu, lo, hi, tgt, am, bv, pi, pf), pf_cvar_layout(lpi), lp, lpi, lpf, t)
 
 
 def pf_cvar_finish_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, wo: PF, info: PF, pi: PI, pf: PF,
-                          ws: PF, bidx_in: Int32):
+                          lpi: PI, lp: PF, losses: PF, bidx_in: Int32):
     """One thread: portfolio bidx's weights and info row (T folds of n words and a sort of T: `pf_cvar_finish`)."""
     if _gid() != 0:
         return
     var bidx = Int(bidx_in)
     var C = PfCvarCall(bidx, r, mu, lo, hi, tgt, am, bv, pi, pf)
-    pf_cvar_finish(C, ws, VF(wo).words_from(bidx * C.n), VF(info).words_from(bidx * CI_LEN))
+    pf_cvar_finish(C, pf_cvar_layout(lpi), lp, losses, VF(wo).words_from(bidx * C.n), VF(info).words_from(bidx * CI_LEN))
 
 
 def pf_rp_kernel(cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf: PF, ws: PF, first_in: Int32,
@@ -296,13 +263,6 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = qfloats^
 
 
-def _cvar_answer[S: Int](ctx: DeviceContext, ws: VF, lpi: VI, d: PdDrive) raises:
-    """PDLP's answer, stage S of it, from the driver's words into the portfolio's scratch."""
-    var count = pd_answer_count[S](d.L)
-    ctx.enqueue_function[pf_cvar_answer_kernel[S]](
-        ws.raw(), lpi.raw(), d.words.raw(), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
-
-
 def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 3 (lane new-finance): the batch of minimum-CVaR portfolios (portfolio/cvar_body.mojo), by the optimize
     family's cost rule (`pf_cvar_spreads`, once a call): side by side, one thread per portfolio, each solve cut into launches
@@ -335,9 +295,8 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var lpfb = _up_f32(ctx, lfloats)
     var nv = pf_cvar_vars(n, T)
     var rows = pf_cvar_rows(T, k, has_t)
-    var lp_at = PfCvarLayout(nv, rows).lp
     var spread = pf_cvar_spreads(n, T, k, has_t, batch)
-    var per = lp_at if spread else pf_cvar_scratch(n, T, k, has_t)  # (the driver holds PDLP's own words)
+    var per = T if spread else pf_cvar_scratch(n, T, k, has_t)  # (the driver holds PDLP's own words; here the losses')
     var span = 1 if spread else pf_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
     # each buffer's words for the launches, taken once; the buffers are named past the last download
@@ -357,27 +316,22 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var own = _held(ws)
     if spread:
         # above the optimize family's cost rule: each portfolio's program on every device thread, one after another
-        var d = PdDrive(ctx, nv, rows + 1, rows)
+        var d = PdDrive[True](ctx, nv, rows + 1, rows, T)
         for b in range(batch):  # driver-loop: over the portfolios of the batch
-            ctx.enqueue_function[pf_cvar_form_kernel](
-                r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), pi.raw(), pf.raw(), own.raw(), Int32(b),
-                Int64(rows + nv), grid_dim=(_grid(rows + nv), 1, 1), block_dim=(PF_TPB, 1, 1))
             ctx.enqueue_function[pf_cvar_load_kernel](
-                own.raw(), lpi.raw(), lpf.raw(), d.words.raw(), Int32(n), Int64(rows + nv + 2),
-                grid_dim=(_grid(rows + nv + 2), 1, 1), block_dim=(PF_TPB, 1, 1))
+                r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), pi.raw(), pf.raw(), lpi.raw(),
+                lpf.raw(), d.words.raw(), Int32(b), Int64(rows + nv + 2), grid_dim=(_grid(rows + nv + 2), 1, 1),
+                block_dim=(PF_TPB, 1, 1))
             d.solve(Int(lwords[LW_SCALING]), Int(lwords[LW_CHECK]), Int(lwords[LW_MAX_ITER]))
-            _cvar_answer[PA_X](ctx, own, lpi, d)
-            _cvar_answer[PA_PART](ctx, own, lpi, d)
-            _cvar_answer[PA_ROW](ctx, own, lpi, d)
             ctx.enqueue_function[pf_cvar_finish_kernel](
                 r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), wo.raw(), info.raw(), pi.raw(),
-                pf.raw(), own.raw(), Int32(b), grid_dim=(1, 1, 1), block_dim=(PF_TPB, 1, 1))
+                pf.raw(), lpi.raw(), d.words.raw(), own.raw(), Int32(b), grid_dim=(1, 1, 1), block_dim=(PF_TPB, 1, 1))
         ctx.synchronize()
         _ = d^
     var alive = ctx.enqueue_create_buffer[DType.int32](1)
     var flag = _held(alive)
     var home = List[Int32](length=1, fill=Int32(0))
-    var steps = pd_steps_a_launch(nv, rows + 1)
+    var steps = pd_steps_a_launch(nv, rows + 1, T)
     var first = batch if spread else 0
     while first < batch:  # driver-loop: over the launch ranges of one batch (one range unless the batch is huge)
         var count = min(span, batch - first)
@@ -388,7 +342,7 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         while home[0] != Int32(0):  # driver-loop: over the slices of the solve (each a bounded launch: `pd_steps_a_launch`)
             ctx.enqueue_memset(alive, Int32(0))
             ctx.enqueue_function[pf_cvar_advance_kernel](
-                own.raw(), flag.raw(), lpi.raw(), Int32(lp_at), Int32(per), Int32(steps),
+                own.raw(), flag.raw(), lpi.raw(), Int32(T), Int32(per), Int32(steps),
                 Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
             ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=alive)
             ctx.synchronize()

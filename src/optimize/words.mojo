@@ -454,12 +454,17 @@ def opt_lp_spread(op: Int, n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
     if m < 1:
         return False
     if op == OPT_OP_PDLP:
-        return 2 * m * n >= batch * OPT_LP_GRADIENT_LAUNCHES * OPT_LP_LAUNCH_WORDS
+        return opt_lp_gradient_spread(m * n, batch)
     if op == OPT_OP_IPM:
         return m * m * n // 2 + m * m * m // 3 >= batch * (15 * m + 40) * OPT_LP_LAUNCH_WORDS
     if op == OPT_OP_SIMPLEX or op == OPT_OP_DUAL_SIMPLEX or op == OPT_OP_MILP:
         return m * n + 2 * m * m >= batch * OPT_LP_PIVOT_LAUNCHES * OPT_LP_LAUNCH_WORDS
     return False
+
+
+def opt_lp_gradient_spread(words: Int, batch: Int) -> Bool:
+    """`opt_lp_spread`'s line for 'pdlp': an iteration is two products, each reading the `words` words its matrix is kept in."""
+    return 2 * words >= batch * OPT_LP_GRADIENT_LAUNCHES * OPT_LP_LAUNCH_WORDS
 
 
 def opt_lp_lost(counted: Int, queued: Int) raises:
