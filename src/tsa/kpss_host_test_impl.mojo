@@ -1,16 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed KPSS flag and select_d loops moved word for word from bindings/kpss_host_test.mojo."""
-from std.sys.compile import is_defined
 from std.math import isfinite
 from core.hostptr import f32_ptr, read_f32
 from tsa.checks.kpss_oracle import kpss_host_f32
-
-
-# A reduction-order perturbation can change the statistic without crossing the
-# stationarity threshold. This separate negative control targets the decision
-# consumed by select_d. Production builds contain neither arm.
-comptime KPSS_DECISION_SABOTAGE = is_defined["MOJOLEARN_KPSS_DECISION_SABOTAGE"]()
 
 
 def _kpss_flags_host(
@@ -64,8 +57,6 @@ def _kpss_flags_host(
     var st = kpss_host_f32(y, batch_size, n_obs, d, D, s, pval)
     for b in range(batch_size):
         fp[unsafe_offset=b] = UInt8(1) if st.stationary[b] else UInt8(0)
-        comptime if KPSS_DECISION_SABOTAGE:
-            fp[unsafe_offset=b] = UInt8(1) - fp[unsafe_offset=b]
         sp[unsafe_offset=b] = st.stat[b]
 
 
