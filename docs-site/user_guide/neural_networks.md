@@ -162,7 +162,8 @@ alone, and padding positions return `+0.0`. The Mamba blocks follow the same pat
 
 `TransformerBlock` also takes options for common decoder families: `rope_theta`, `rope_scaling`,
 `window` (sliding window), `qkv_bias`, `o_bias`, `norm`, `mlp`, `qk_norm` and `attn_softcap`. `rope_scaling` is
-Hugging Face's dict: `linear`, `llama3`, `dynamic`, `yarn` or `longrope`. `backward` serves the default options;
+Hugging Face's dict: `linear`, `llama3`, `dynamic`, `yarn` or `longrope`. `backward` serves any
+`rope_theta`, `rope_scaling`, `max_positions` and `norm_eps`, with the other options at their defaults;
 to train a block with others, compose it in a recording `mojolearn.ops.Session` from `rms_norm` or `layer_norm`,
 `linear`, `rotary`, `attention(is_causal=True)` and `silu` or `gelu`.
 

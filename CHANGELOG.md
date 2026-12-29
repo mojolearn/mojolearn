@@ -376,6 +376,13 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
   50 by default and at most the vocabulary, every id that ties with the last one kept is kept, and a sampled call
   without a seed repeats the same ids. A special token's text in a text prompt is that token.
+- **They take Hugging Face's other generation settings**: `repetition_penalty`, `no_repeat_ngram_size`, `min_length`,
+  `min_new_tokens`, `bad_words_ids`, `forced_bos_token_id`, `forced_eos_token_id`, `typical_p`, `epsilon_cutoff` and
+  `eta_cutoff`, from the call or the model's `generation_config.json`; `generate` and `generate_text` also `num_beams`
+  (beam search) with `length_penalty` and `early_stopping`, and `generate` `num_return_sequences`.
+- **`CausalLM.load` reads a config's rotary scaling**, `linear`, `llama3`, `dynamic`, `yarn` or `longrope`, and its partial
+  rotary width.
+- **`TransformerBlock.backward`** serves any `rope_theta`, `rope_scaling`, `max_positions` and `norm_eps`.
 - **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
   `skip_special_tokens`.
 - **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
