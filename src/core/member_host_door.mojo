@@ -1770,15 +1770,22 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
     return text.copy()
 
 
+#: x_linear/linext_words.mojo LX_KIND_RANSAC, restated (the core imports no family's words): the kind whose fit names y
+#: before X where both hold a NaN (`handed_targets`' `x_any`)
+comptime _Y_FIRST_KIND_RANSAC = 6
+
+
 @always_inline
 def _y_wide(family: Int) -> Bool:
     """The families whose fit reads SEVERAL columns of targets in a slot, rows x targets words row by row (lane w1090c):
     LinearRegression and Ridge (glm/linear_member.mojo `_fit_whole`), and, as lane w1090d converted them, the LinearExt
-    kinds, PLS, the boosting family (MultiRMSE) and the forests and extra-trees. A k-NN or radius estimator and the
-    SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a y in a
-    slot."""
+    kinds, PLS, the boosting family (MultiRMSE), the forests and extra-trees, and a single tree, whose fit is the
+    forests' (ensemble/mojolearn_rf_multi_run.mojo; lane w1090e, asked by lane w1090d's audit). A k-NN or radius estimator
+    and the SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a
+    y in a slot."""
     return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
-            or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES)
+            or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
+            or family == MEMBER_FAMILY_TREE)
 
 
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
@@ -2331,7 +2338,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                           deferred)
         if y_there:
             # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
-            handed_targets(plan.route, call.x, call.y, est, y_left, plan.family == MEMBER_FAMILY_GBDT)
+            # (lane w1090e, asked by the audit of lane w1090d: RANSACRegressor's X is its estimator's to test, scikit-learn
+            # 1.9.1 linear_model/_ransac.py `fit`, so with a NaN in both it is y that is named)
+            handed_targets(plan.route, call.x, call.y, est, y_left,
+                           plan.family == MEMBER_FAMILY_GBDT
+                           or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC))
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
