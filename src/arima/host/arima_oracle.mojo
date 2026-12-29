@@ -117,18 +117,12 @@ squares with its AR(max(P s, 2 Q s)) pre-fit (`_arma_least_squares` at
 GPU-supported order off the host column, so verify's `ARIMA.sma_` read failed
 there; the GPU and host columns now both answer it.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` doubles the
-finite-difference step (2^-9 in place of DEVIATION 687's 2^-10), so every
-gradient, every iterate after x0 and the fitted parameters of every fixture
-move, and the forecasts computed from them move with them.
-
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the three ARIMA lanes is the measurement.
 """
 from std.math import inf, isfinite, isinf
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
@@ -153,12 +147,6 @@ from core.lbfgs_words import (
 )
 
 
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime ARIMA_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-#: The sabotage arm's step: twice `ARIMA_FIT_H`.
-comptime AH_FIT_H_SABOTAGE = Float32(0.001953125)
-
 #: `MIN_SIGMA2` (`arima_helpers.mojo:45`).
 comptime AH_MIN_SIGMA2 = Float32(1e-6)
 
@@ -176,10 +164,7 @@ comptime AH_LS_RANK_TOL = Float32(1.0e-5)
 @always_inline
 def arima_host_fit_h() -> Float32:
     """The finite-difference step this build uses."""
-    comptime if ARIMA_ORACLE_HOST_SABOTAGE:
-        return AH_FIT_H_SABOTAGE
-    else:
-        return ARIMA_FIT_H
+    return ARIMA_FIT_H
 
 
 # ===========================================================================
