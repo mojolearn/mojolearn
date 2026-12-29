@@ -1685,6 +1685,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                     o.f1 = b1
                     o.f2 = b2
                     o.f3 = eps
+                    # the power of t is the optimizer's identity contract (training/IDENTICAL_OPTIMIZER_CONTRACT.md 5.1: a step's correction depends on t alone, so a fit, a hand-stepped optimizer and a resumed checkpoint give the same words); its cost is host scalar products only (about 2 log2 t a step), no launch, read or allocation
                     o.f5 = ftz(identical_div(
                         ftz(identical_mul(lr, ftz(identical_sqrt(Float32(1.0) - torch_beta_power(b2, updates))))),
                         Float32(1.0) - torch_beta_power(b1, updates)))
