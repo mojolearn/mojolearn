@@ -153,16 +153,13 @@ struct GPRQueryRequest(Copyable, Movable):
     var y_mean: Float64
     var route: Int
     var lease: Int
-    var fold_base: Int
-    var fold_rows: Int
-    var fold_index: Int
     var outputs: Int
     var scales: Int
 
     def __init__(out self, training: Int, factor: Int, dual: Int, source: Int, mean: Int, variance: Int, stddev: Int,
                  clamped: Int, training_rows: Int, features: Int, rows: Int, var kernel: GPKernelView, info: Int,
                  want_std: Bool, normalize: Bool, y_std: Float64, y_mean: Float64, route: Int, lease: Int,
-                 fold_base: Int, fold_rows: Int, fold_index: Int, outputs: Int = 1, scales: Int = 0):
+                 outputs: Int = 1, scales: Int = 0):
         self.training = training
         self.factor = factor
         self.dual = dual
@@ -182,9 +179,6 @@ struct GPRQueryRequest(Copyable, Movable):
         self.y_mean = y_mean
         self.route = route
         self.lease = lease
-        self.fold_base = fold_base
-        self.fold_rows = fold_rows
-        self.fold_index = fold_index
         self.outputs = outputs
         self.scales = scales
 
@@ -396,9 +390,6 @@ struct GPCQueryAllRequest(Copyable, Movable):
     var output_kind: Int
     var members: Int
     var lease: Int
-    var fold_base: Int
-    var fold_rows: Int
-    var fold_index: Int
 
 @fieldwise_init
 struct GPCCombineRequest(Copyable, Movable):
@@ -653,15 +644,15 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var request = GPRFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, f[unsafe_offset=0], p[unsafe_offset=4] != 0, p[unsafe_offset=5])
             value = K.gpr_fit(request)
         elif operation == GP_GPR_QUERY:
-            if na != 14 or np != 14 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_query requires 14 addresses, 14 integers and 2 floats")
+            if na != 14 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_query requires 14 addresses, 11 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             if a[unsafe_offset=12] == 0:
                 raise Error("GP native ABI: missing query status span")
             var kernel = GPKernelView(a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10], a[unsafe_offset=11], p[unsafe_offset=3], p[unsafe_offset=4])
-            var request = GPRQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0, f[unsafe_offset=0], f[unsafe_offset=1], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13], a[unsafe_offset=13])
+            var request = GPRQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0, f[unsafe_offset=0], f[unsafe_offset=1], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], a[unsafe_offset=13])
             var answer = K.gpr_query(request)
             var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=12])
             words[unsafe_offset=0] = answer.finite
@@ -728,14 +719,14 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var request = GPCQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5] != 0, p[unsafe_offset=6], a[unsafe_offset=13])
             value = K.gpc_query(request)
         elif operation == GP_GPC_QUERY_ALL:
-            if na != 12 or np != 11 or nf != 0 or aa == 0 or pp == 0:
-                raise Error("GP native ABI: gpc_query_all requires 12 addresses, 11 integers and 0 floats")
+            if na != 12 or np != 8 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: gpc_query_all requires 12 addresses, 8 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             if a[unsafe_offset=11] == 0:
                 raise Error("GP native ABI: missing query status span")
             var kernel = GPKernelView(a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10], p[unsafe_offset=3], p[unsafe_offset=4])
-            var request = GPCQueryAllRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10])
+            var request = GPCQueryAllRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7])
             var answer = K.gpc_query_all(request)
             var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=11])
             words[unsafe_offset=0] = answer.finite
@@ -875,7 +866,7 @@ struct GPDriver(Copyable, Movable):
     def gpr_query(self, r: GPRQueryRequest) raises -> GPQueryResult:
         var words = List[Int](length=2, fill=0)
         var a: Array[Int, 14] = [r.training, r.factor, r.dual, r.source, r.mean, r.variance, r.stddev, r.clamped, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, Int(words.unsafe_ptr()), r.scales]
-        var p: Array[Int, 14] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, Int(r.want_std), Int(r.normalize), r.route, r.lease, r.fold_base, r.fold_rows, r.fold_index, r.outputs]
+        var p: Array[Int, 11] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, Int(r.want_std), Int(r.normalize), r.route, r.lease, r.outputs]
         var f: Array[Float64, 2] = [r.y_std, r.y_mean]
         try:
             var value = native_descriptor_call_fixed(self.entry, GP_GPR_QUERY, a, p, f)
@@ -928,7 +919,7 @@ struct GPDriver(Copyable, Movable):
     def gpc_query_all(self, r: GPCQueryAllRequest) raises -> GPQueryResult:
         var words = List[Int](length=2, fill=0)
         var a: Array[Int, 12] = [r.training, r.source, r.dst, r.targets, r.pis, r.wsrs, r.factors, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, Int(words.unsafe_ptr())]
-        var p: Array[Int, 11] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.output_kind, r.members, r.lease, r.fold_base, r.fold_rows, r.fold_index]
+        var p: Array[Int, 8] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.output_kind, r.members, r.lease]
         var f: Array[Float64, 0] = []
         try:
             var value = native_descriptor_call_fixed(self.entry, GP_GPC_QUERY_ALL, a, p, f)

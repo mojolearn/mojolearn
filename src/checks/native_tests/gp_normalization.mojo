@@ -90,7 +90,7 @@ def normalized_graph(gp: GPDriver, scaler: ScalerDriver, program: PrepProgramDri
         var result = gp.gpr_query(GPRQueryRequest(Int(source.unsafe_ptr()), Int(factor.unsafe_ptr() + 1),
             Int(dual.unsafe_ptr() + 1), Int(query.unsafe_ptr()), Int(mean.unsafe_ptr() + 1),
             Int(variance.unsafe_ptr() + 1), Int(stddev.unsafe_ptr() + 1), Int(clamped.unsafe_ptr() + 1),
-            rows, 3, queries, kernel.view(), status, True, True, norm.stddev, norm.mean, GP_ROUTE_LIST, -1, -1, 0, -1))
+            rows, 3, queries, kernel.view(), status, True, True, norm.stddev, norm.mean, GP_ROUTE_LIST, -1))
         require(result.finite == 0 and result.range_status == 0, "GP normalized query native status")
         require(gp.gpr_covariance(GPRCovarianceRequest(Int(source.unsafe_ptr()), Int(factor.unsafe_ptr() + 1),
             Int(dual.unsafe_ptr() + 1), Int(query.unsafe_ptr()), Int(covariance_mean.unsafe_ptr() + 1),

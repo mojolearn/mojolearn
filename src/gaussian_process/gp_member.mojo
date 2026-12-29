@@ -1016,7 +1016,7 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var answer = driver.gpr_query(GPRQueryRequest(slot[].x_fit, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), source, mean_address, var_address, std_address, clamped_address,
         slot[].rows, d, q, slot[].kernel.view(), slot[].info, want_std, normalize, slot[].y_std, slot[].y_mean,
-        way, lease, -1, 0, -1, outputs, _scales(slot)))
+        way, lease, outputs, _scales(slot)))
     if resident:
         # The entry's status word: 0 = every query word finite.
         admitted_finite_refuse(answer.finite, _GPR)
@@ -2082,8 +2082,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
             destination = Int(wide.unsafe_ptr())
         var answer = driver.gpc_query_all(GPCQueryAllRequest(slot[].x_fit, source, destination,
             Int(slot[].t_targets.unsafe_ptr()), Int(slot[].t_pis.unsafe_ptr()), Int(slot[].t_wsrs.unsafe_ptr()),
-            Int(slot[].t_factors.unsafe_ptr()), n, d, q, slot[].kernel.view(), 2 if proba else 1, m, lease,
-            -1, 0, -1))
+            Int(slot[].t_factors.unsafe_ptr()), n, d, q, slot[].kernel.view(), 2 if proba else 1, m, lease))
         admitted_finite_refuse(answer.finite, _GPC)
     else:
         # These entries return no status word: the query is tested here

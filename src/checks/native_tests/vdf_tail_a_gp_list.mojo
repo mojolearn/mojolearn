@@ -208,10 +208,10 @@ def _device_case(which: Int) raises:
                 var cb = List[Int32](length=q, fill=Int32(0))
                 var qa = GPDeviceKernels.gpr_query(GPRQueryRequest(word, _a(fa.l), _a(fa.dual), qword, _a(ma),
                     _a(va), _a(ta), Int(ca.unsafe_ptr()), n, FD, q, kernel.view(), fa.info, True, False, 1.0, 0.0,
-                    GP_ROUTE_LIST, 0, -1, 0, -1))
+                    GP_ROUTE_LIST, 0))
                 var qb = GPDeviceKernels.gpr_query(GPRQueryRequest(_a(gathered), _a(fb.l), _a(fb.dual), _a(xq),
                     _a(mb), _a(vb), _a(tb), Int(cb.unsafe_ptr()), n, FD, q, kernel.view(), fb.info, True, False, 1.0,
-                    0.0, GP_ROUTE_LIST, 0, -1, 0, -1))
+                    0.0, GP_ROUTE_LIST, 0))
                 require(qa.value == qb.value, "the clamp counts differ")
                 _same(ma, mb, "predictive mean")
                 _same(va, vb, "predictive variance")
@@ -338,7 +338,7 @@ def _device_case(which: Int) raises:
             try:
                 _ = GPDeviceKernels.gpr_query(GPRQueryRequest(_a(clean), _a(ok.l), _a(ok.dual), qword, _a(m), _a(v),
                     _a(t), Int(c.unsafe_ptr()), n, FD, q, kernel.view(), ok.info, True, False, 1.0, 0.0,
-                    GP_ROUTE_LIST, 0, -1, 0, -1))
+                    GP_ROUTE_LIST, 0))
             except error:
                 if _refused(error, "GaussianProcessRegressor"):
                     refused += 1

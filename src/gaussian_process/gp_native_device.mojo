@@ -23,7 +23,6 @@ from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gaussian_process.gp_native_storage import gp_native_ints, gp_native_f64
 from checks.vendor import COMPILED_VENDOR
-from model_selection.device_query_x import QueryFold
 from gaussian_process.gp_binding_entries import (
     _f32_ptr, _f64_ptr, _i32_ptr, _rebuild_kernel_spec,
     _gpr_fit_run, _gpr_predict_run, _gpr_predict_cov_run, _gpr_sample_y_run,
@@ -172,12 +171,11 @@ struct GPDeviceKernels(GPNativeKernels):
             var var_addr = r.variance
             var std_addr = r.stddev
             var clamped_addr = r.clamped
-            var fold = QueryFold(r.fold_base, r.fold_rows, r.fold_index)
             var result: Tuple[Int, Int32, Int32]
             result = gpr_predict_resident_device(
                 lease, xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
                 return_std, info, unnorm, y_std, y_mean,
-                mean_addr, var_addr, std_addr, clamped_addr, fold, r.outputs, r.scales,
+                mean_addr, var_addr, std_addr, clamped_addr, r.outputs, r.scales,
             )
             return GPQueryResult(result[0], Int(result[1]), Int(result[2]))
         if r.route == GP_ROUTE_POINTER:
@@ -514,9 +512,8 @@ struct GPDeviceKernels(GPNativeKernels):
         var factors = gp_native_ints(r.factors, r.members)
         if r.lease < -1:
             raise Error("gpc_predict_all_resident: the lease must be 0 or a lease, got " + String(r.lease))
-        var fold = QueryFold(r.fold_base, r.fold_rows, r.fold_index)
         var words = gpc_predict_all_device(r.training, r.training_rows, r.features, spec,
-            r.source, r.rows, targets, pis, wsrs, factors, r.output_kind, r.dst, r.lease, fold)
+            r.source, r.rows, targets, pis, wsrs, factors, r.output_kind, r.dst, r.lease)
         return GPQueryResult(0, Int(words[0]), Int(words[1]))
 
     @staticmethod

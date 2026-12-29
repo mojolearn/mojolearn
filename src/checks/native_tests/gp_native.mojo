@@ -205,7 +205,7 @@ def fitted_case(driver: GPDriver, query_driver: GPDriver, unit: Int, route: Int)
         var request = GPRQueryRequest(Int(source.unsafe_ptr()), Int(factor.unsafe_ptr() + 1), Int(dual.unsafe_ptr() + 1),
             Int(query.unsafe_ptr()), Int(mean.unsafe_ptr() + 1), Int(variance.unsafe_ptr() + 1),
             Int(stddev.unsafe_ptr() + 1), Int(clamped.unsafe_ptr() + 1), rows, features, query_rows, kernel.view(),
-            status, True, False, 1.0, 0.0, route, lease, -1, 0, -1)
+            status, True, False, 1.0, 0.0, route, lease)
         var result = query_driver.gpr_query(request)
         require(result.finite == 0 and result.range_status == 0, "GP admitted query status words")
         var cov_status = driver.gpr_covariance(GPRCovarianceRequest(Int(source.unsafe_ptr()), Int(factor.unsafe_ptr() + 1),
