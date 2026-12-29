@@ -64,7 +64,8 @@ comptime SEQ_MOE_BACKWARD = 32
 # 36: unused (a resident sequence tensor's download). Lane w1083
 # 37: unused (a device copy between two resident sequence tensors). Lane w1083
 # 38: unused (LayerNorm over resident sequence tensors the caller had made). Lane w1083
-comptime SEQ_LAYER_NORM_DEV_ALLOC = 39
+# 39: unused (the same, making its outputs. A LayerNorm layer runs on a Session's tensors itself,
+# sequence/nn_layer_member.mojo). Lane w1083
 comptime SEQ_MOE_FORWARD_DEV = 40
 comptime SEQ_MOE_FORWARD_DEV_ALLOC = 41
 comptime SEQ_MOE_WEIGHTS_PUT = 42

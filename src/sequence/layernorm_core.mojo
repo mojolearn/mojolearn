@@ -11,8 +11,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 def layer_norm_fwd_core[E: Exec](mut ex: E, X: FP, W: FP, Bb: FP, Y: FP, mean: FP, rstd: FP,
                                  M: Int, D: Int, hw: Bool, hb: Bool, eps: Float32) raises:
     """The forward launch of `layer_norm_py` on executor-side buffers, queued,
-    no transfer (lane gap-neural-io: shared with the resident-tensor entry
-    `sequence/layernorm_dev.mojo`, the same launch on the same values)."""
+    no transfer (lane gap-neural-io: shared with a LayerNorm layer over device
+    tensors, sequence/nn_layer_member.mojo, the same launch on the same values)."""
     var a = Args()
     a.p0 = X
     a.p1 = W
@@ -32,7 +32,7 @@ def layer_norm_bwd_core[E: Exec](mut ex: E, X: FP, W: FP, DY: FP, DX: FP, DW: FP
                                  parts_w: FP = dummy_ptr(), parts_b: FP = dummy_ptr()) raises:
     """The backward launches of `layer_norm_py` (dx, then the dweight / dbias
     column folds) after `layer_norm_fwd_core` wrote mean and rstd, queued, no
-    transfer (lane gap-neural-io: shared with `sequence/layernorm_dev.mojo`)."""
+    transfer (lane gap-neural-io: shared with `sequence/nn_layer_member.mojo`'s device tensors)."""
     var b = Args()
     b.p0 = DY
     b.p1 = X

@@ -366,9 +366,9 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
 # ---------------------------------------------------------------------------------------------------------------
 # LayerNorm on DEVICE TENSORS (lane parity-nn2, 2026-12-07): the door's resident route (bindings/
 # sequence_layers_native_door.mojo `sequence_layer_norm` SEQLN_TO_DEVICE / SEQLN_LAYER / SEQLN_LAYER_BACKWARD with a
-# resident x; `_run`'s device arm; sequence/layernorm_dev.mojo `layer_norm_dev`) in the one C form of lane nn-graph2:
+# resident x; `_run`'s device arm) in the one C form of lane nn-graph2:
 # a device tensor is a tensor id of an ops.Session (autograd/session_tensor_io.mojo). The launches are
-# `layer_norm_fwd_core` / `layer_norm_bwd_core`, layernorm_dev's own, on the SESSION's executor (the sequence
+# `layer_norm_fwd_core` / `layer_norm_bwd_core`, the door's own, on the SESSION's executor (the sequence
 # context the door's resident tensors live on): one queue with the tensors it made, no drain. Less moves than in the
 # door: the D-float weight and bias stay on the device as two tensors of the session and go up only after a write
 # (care-neural, 2026-12-08: the door uploaded them per call); the D-float dweight and dbias come down at a backward
@@ -526,7 +526,7 @@ def _ln_params_on[E: Exec & Movable & Deinitable](
     """The weight and bias as executor words. GPU column (care-neural, 2026-12-08): two tensors of the session kept
     between calls, uploaded only when the slot's words were written since (`wb_stale`; an absent weight or bias is
     zeros, uploaded with them), placed again for another session or when the session dropped them; was a bind
-    (allocation + upload) of both on every forward and backward, as the old door's layernorm_dev. On the host `bind`
+    (allocation + upload) of both on every forward and backward, as the old door did. On the host `bind`
     answers the slot's own words (no copy) and an absent one is a zeroed executor buffer."""
     var d = slot[].d
     comptime if E.IS_DEVICE:
@@ -739,7 +739,7 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
             s[].ex.download_async(FP(unsafe_from_address=Int(slot[].weight_grad.unsafe_ptr())), g_w, d)
         if slot[].has_bias:
             s[].ex.download_async(FP(unsafe_from_address=Int(slot[].bias_grad.unsafe_ptr())), g_b, d)
-        # the pending dweight / dbias downloads are copied out by `sync()` (layernorm_dev's one wait)
+        # the pending dweight / dbias downloads are copied out by `sync()` (one wait)
         s[].ex.sync()
         comptime if not E.IS_DEVICE:
             s[].ex.free(g_w)
