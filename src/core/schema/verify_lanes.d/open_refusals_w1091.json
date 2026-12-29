@@ -1,0 +1,18 @@
+{"source": "lane w1091 (2026-12-28): the verify tests of what the numerics and statistics functions still refused and their references serve. Each is judged against the answer worked by hand (expect_source says how) and digested.",
+ "lanes": [
+  {"lane": "identity.fn-signal-firwin-2d-table-window", "old_case": "lane w1091: firwin_2d with two windows given by tuples, one of a table", "profile": "identity",
+   "note": "signal.firwin_2d((3, 1), (('general_cosine', 1, 2, 4), 'boxcar'), fc=0.5): the table's window one way, a point formula the other",
+   "function": "signal.firwin_2d",
+   "values": [{"key": "hsize", "kind": "numbers", "tuple": [3, 1]}, {"key": "window", "kind": "tree", "value": [["general_cosine", 1, 2, 4], "boxcar"]}, {"key": "fc", "kind": "float", "number": 0.5}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [0.1765165418, 0.6469669163, 0.1765165418], "tolerance": 1e-9, "dtype": "F64", "shape": [3, 1]}],
+   "expect_source": "worked by hand: the band's taps are 1 / pi, 1/2, 1 / pi and the window 1 - 2 + 4 = 3, 7, 3, so 3 / pi and 7/2 over their sum 6 / pi + 7/2 = 5.4098593171; the one tap the other way is 1"},
+  {"lane": "identity.fn-signal-firwin-2d-table-window-turned", "old_case": "lane w1091: a circular firwin_2d with a window that takes a table", "profile": "identity",
+   "note": "signal.firwin_2d((1, 1), ('general_cosine', 1, 2, 4), fc=0.5, circular=True): the one place is at the distance sqrt 2, past the last of the design's 8 taps",
+   "function": "signal.firwin_2d",
+   "values": [{"key": "hsize", "kind": "numbers", "tuple": [1, 1]}, {"key": "window", "kind": "texts", "texts": ["general_cosine", "1", "2", "4"]}, {"key": "fc", "kind": "float", "number": 0.5}, {"key": "circular", "kind": "bool", "integer": 1}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [-0.04897817], "tolerance": 1e-7, "dtype": "F64", "shape": [1, 1]}],
+   "expect_source": "worked by hand: at the distances 1/2, 3/2, 5/2, 7/2 from the middle the band's taps are 2, 2/3, -2/5, -2/7 times one number and the window 1 + 2 cos z + 4 cos 2 z at z = pi/7, 3 pi/7, 5 pi/7, pi is 5.2958969434, -2.1588336036, -1.1370633398, 3; the products 10.5917938868, -1.4392224024, 0.4548253359, -0.8571428571 add up to 8.7502539632 on each side, and the last over both sides is -0.0489781703"}
+ ]
+}
