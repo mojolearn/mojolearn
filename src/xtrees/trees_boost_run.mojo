@@ -184,7 +184,8 @@ def _rte_targets_f32(src: Int, dst: Int, n: Int):
 
 
 def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, n: Int, d: Int, row_major: Bool,
-                device_scan: Bool, seed: Int, kept_trees: Int = 0, x_missing: Bool = False) raises -> Int:
+                device_scan: Bool, seed: Int, kept_trees: Int = 0, x_missing: Bool = False,
+                weights: Int = 0) raises -> Int:
     """`RandomTreesEmbedding.fit`'s forest fit on typed values: the uniform
     targets (`rte_targets_run`, stream 0 of `seed`), their float32 words,
     the ExtraTreesRegressor request (`forest_request` over the forest's
@@ -197,7 +198,9 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, 
     kept_trees .. n_estimators - 1, the request's tree count and tree start, as the forest member's warm fit does:
     the targets are the same words, stream 0 of `seed`, so each new tree is the one a cold fit builds at its index;
     0, every caller before it, fits the whole forest as before.) (Lane w1101b: `x_missing`, the caller's scan of X
-    found a NaN and no infinity, is the request's XF_SHAPE_X_MISSING: the image's missing-value form.)"""
+    found a NaN and no infinity, is the request's XF_SHAPE_X_MISSING: the image's missing-value form.) (Lane w1107:
+    `weights`, the n float32 row weights' address or their hand-off slot's word, 0 for none, are the forest's, as a
+    weighted ExtraTreesRegressor fit hands them; X may be a slot's word too, read row-major.)"""
     if forest_target_need(config) != FOREST_TARGET_ANY:
         raise Error("an embedding's forest fits squared_error")
     var u = List[Float64](length=max(n, 1), fill=0.0)
@@ -205,7 +208,8 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, 
     var y = List[Float32](length=max(n, 1), fill=Float32(0))
     _rte_targets_f32(Int(u.unsafe_ptr()), Int(y.unsafe_ptr()), n)
     _ = len(u)  # the cast above read these words through their address
-    var request = forest_request(config, forest, n, d, 0, x, Int(y.unsafe_ptr()), ForestFit(False, rowmajor_ok=True),
+    var request = forest_request(config, forest, n, d, 0, x, Int(y.unsafe_ptr()),
+                                 ForestFit(False, rowmajor_ok=True, weights=weights),
                                  False)
     if kept_trees > 0:
         forest_set_trees(request, config.ints[XF_P_TREES] - kept_trees)

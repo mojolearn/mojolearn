@@ -1,0 +1,8 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -319,3 +319,3 @@
+         else:
+-            matrix = kit.take_cols(matrix, 0, p)
++            matrix = kit.take_cols(matrix, 1, side)  # SABOTAGE w1107-spectrum-target-column: the target's column is kept and x1's dropped
+         var vt = 0

@@ -1,0 +1,10 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -4869,5 +4869,5 @@
+         if call[].weights.rows != call[].x.rows or call[].weights.cols != 1:
+             raise Error("ValueError: sample_weight.shape == (" + String(call[].weights.rows)
+                 + ",), expected (" + String(call[].x.rows) + ",)!")
+-        weights = call[].weights.data
++        weights = 0  # SABOTAGE w1107-embedding-weights-unread: the embedding's forest is given no row weights
+     var x_nan = x_holds_nan

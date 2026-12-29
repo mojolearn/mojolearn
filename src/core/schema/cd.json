@@ -102,6 +102,7 @@
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "sparse_coef_", "container": "csr", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out.", "note": "lane w1107: scikit-learn's ElasticNet.sparse_coef_: core/member_container_result.mojo _dense_csr over the block of coef_"},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door x_linear_native_door `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
         {"name": "dual_gap_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.", "note": "lane w520-s1a: scikit-learn's dual_gap_; x_linear/cd_member.mojo CD_BLOCK_DUAL_GAP, the solver's second info word"},
@@ -201,6 +202,7 @@
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients; the l1 penalty sets some exactly to zero."},
+        {"name": "sparse_coef_", "container": "csr", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out.", "note": "lane w1107: as ElasticNet's"},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door x_linear_native_door `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
         {"name": "dual_gap_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.", "note": "lane w520-s1a: scikit-learn's dual_gap_; x_linear/cd_member.mojo CD_BLOCK_DUAL_GAP, the solver's second info word"},

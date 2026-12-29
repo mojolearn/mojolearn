@@ -90,6 +90,7 @@
       "attributes": [
         {"name": "coef_", "rank_by_y": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients of the least-squares refit on the inliers (scikit-learn's estimator_.coef_), shape (n_features,) for one target, else (n_targets, n_features)."},
         {"name": "intercept_", "rank_by_y": true, "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The intercept of the refit (scikit-learn's estimator_.intercept_)."},
+        {"name": "estimator_", "result": true, "shape": "scalar", "dtype": "I64", "doc": "The regressor of the final fit, fitted on the inliers: a LinearRegression with coef_ and intercept_, or a regressor of the class given as `estimator`.", "note": "lane w1107: a RESULT, a NEW state the caller owns (core/attribute_made.mojo)"},
         {"name": "inlier_mask_", "block": "FAMILY+2", "as": "BOOL", "shape": "[n]", "dtype": "F32", "doc": "True for each training row that is an inlier of the chosen model."},
         {"name": "n_trials_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of trials run before a stop rule ended them."},
         {"name": "n_skips_no_inliers_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of trials skipped for fewer inliers than the best so far."},

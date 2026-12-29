@@ -151,7 +151,7 @@ def forest_poisson_sums_device(forest: List[Int], trees: Int, targets: Int, x: I
         dy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[Int32](), Int64(rows * targets),
         dtop_y.unsafe_ptr(), grid_dim=POISSON_SCAN_BLOCKS, block_dim=POISSON_TPB)
     if weighted:
-        ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=weights))
+        fold_x_fill(ctx, dw, weights, rows)  # (lane w1107: a host address, or the weights' hand-off slot)
         ctx.enqueue_function[poisson_largest_kernel](
             dw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[Int32](), Int64(rows),
             dtop_w.unsafe_ptr(), grid_dim=POISSON_SCAN_BLOCKS, block_dim=POISSON_TPB)

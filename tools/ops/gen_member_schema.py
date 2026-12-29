@@ -512,7 +512,9 @@ DEVICE_OWN_TEXTS = (("TypeError: CausalLM device requires an ordinary route name
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators",
              # lane w937a: {method name: true | false}: whether the file's methods of that name change their estimator
              # (`method_changes_state`; a method's own "changes_state" wins)
-             "changes_state"}
+             "changes_state",
+             # lane w1107: the reference's methods that classes of the file refuse in words (`check_refused_methods`)
+             "refused_methods"}
 ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's refusal words (lane core12: also in
                   # the core table, answered by mojolearn_estimator_closed_text, the default for a class without them)
                   # lane old-python-core (manifest only): scikit-learn's tags of the class that differ from the
@@ -3259,6 +3261,40 @@ def check_file_changes_state(doc, where):
     return given
 
 
+def check_refused_methods(doc, where):
+    """A file's "refused_methods": [{"classes", "names", "why"}] (lane w1107): methods of the reference that classes of
+    the file refuse in words, {class: {name: why}}. Each class is one of the file's and has no method of that name, and
+    `why` stands in core/refused_methods.mojo, whose words every caller but Python's classes reads."""
+    given = doc.get("refused_methods", [])
+    if not isinstance(given, list) or not all(
+            isinstance(r, dict) and set(r) == {"classes", "names", "why"} and isinstance(r["why"], str) and r["why"]
+            and all(isinstance(r[k], list) and r[k] and all(isinstance(n, str) for n in r[k])
+                    for k in ("classes", "names")) for r in given):
+        problem(where, "refused_methods is [{\"classes\": [...], \"names\": [...], \"why\": \"...\"}]")
+        return {}
+    served = {e.get("name"): {m.get("name") for m in e.get("methods") or [] if isinstance(m, dict)}
+              for e in doc["estimators"] if isinstance(e, dict)}
+    words = (SRC / "core" / "refused_methods.mojo").read_text(encoding="utf-8") if given else ""
+    out = {}
+    for r in given:
+        for text in r["names"] + r["classes"] + [r["why"]]:
+            if '"%s"' % text not in words:
+                problem(where, "refused_methods: core/refused_methods.mojo has not the words %r" % text)
+        for name in r["classes"]:
+            if name not in served:
+                problem(where, "refused_methods names %r, no class of the file" % name)
+            for method in r["names"]:
+                if method in served.get(name, ()):
+                    problem(where, "refused_methods names %s.%s, which the class has" % (name, method))
+                out.setdefault(name, {})[method] = r["why"]
+    return out
+
+
+def refused_call(cls, call):
+    """Whether a verify call is the judged refusal of a method its class refuses in words (`check_refused_methods`)."""
+    return "refusal" in call and call.get("method") in ((cls or {}).get("_refused_methods") or {})
+
+
 def check_method(e, m, where):
     w = "%s method %s" % (where, m.get("name") if isinstance(m, dict) else m)
     # "fit_inputs_required" (OrderedRMSE's permutation) is a GBDT key: only under a c_pending estimator (spec 1.99)
@@ -4308,6 +4344,18 @@ def output_words(m, abi):
     return out
 
 
+#: lane w1107: the RESULT attributes of classes that are no meta-estimator, each an estimator that core/attribute_made.mojo
+#: makes at the read (its `made_attribute_names` is this list, and the meta-estimators' le_, named_estimators, max_features_)
+MADE_ATTRIBUTES = {
+    ("RandomForestClassifier", "estimator_"), ("RandomForestRegressor", "estimator_"),
+    ("ExtraTreesClassifier", "estimator_"), ("ExtraTreesRegressor", "estimator_"),
+    ("RandomTreesEmbedding", "estimator_"), ("IsolationForest", "estimator_"), ("RANSACRegressor", "estimator_"),
+    ("SimpleImputer", "indicator_"), ("KNNImputer", "indicator_"), ("Isomap", "nbrs_"), ("Isomap", "kernel_pca_"),
+    ("KernelDensity", "tree_"), ("LatentDirichletAllocation", "random_state_"),
+    ("GaussianProcessClassifier", "base_estimator_"),
+}
+
+
 def check_attribute(e, a, where):
     w = "%s attribute %s" % (where, a.get("name") if isinstance(a, dict) else a)
     if not _keys(a, ATTRIBUTE_KEYS, w):
@@ -4322,14 +4370,15 @@ def check_attribute(e, a, where):
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
                    "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
                    "ABI 11); got %s" % sources)
-    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")):
+    if "result" in a and (a["result"] is not True or (e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")
+                                                      and (e.get("name"), a.get("name")) not in MADE_ATTRIBUTES)):
         # (2026-12-07, lane leftovers W-LO4: the conformal classes' estimator_ / estimators_ are served by
         # mojolearn_estimator_result too: its conformal branch)
         # (a RESULT attribute is the meta-estimators' only: capi mojolearn_estimator_result serves MEMBER_FAMILY_ENSEMBLE
         # by name through meta_admit_result; a handle-valued attribute of another family is "state": true beside its
         # block)
         problem(w, "result takes true, on a meta-estimator's attribute (family ENSEMBLE: served by "
-                   "mojolearn_estimator_result)")
+                   "mojolearn_estimator_result) or one of MADE_ATTRIBUTES")
     if "state" in a and "block" not in a:
         problem(w, "state (a NEW state handle made from an export block's spec words) goes with block")
     for key in ("state_family", "state_fitted"):
@@ -4407,9 +4456,15 @@ def check_attribute(e, a, where):
     if a.get("container") == "csr" or "csr_shape" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
         cs = a.get("csr_shape")
-        if (a.get("container") != "csr" or "list" not in a or not isinstance(cs, list) or len(cs) != 2
+        if a.get("container") == "csr" and "list" not in a and cs is None:
+            # lane w1107: the nonzero entries of a dense float32 block (sparse_coef_), a vector as one row
+            # (core/member_container_result.mojo `_dense_csr`)
+            if "block" not in a or a.get("dtype") != "F32" or a.get("shape") not in ("[d]", "[t,d]"):
+                problem(w, "container csr without a \"list\" is a dense float32 block of shape [d] or [t,d]")
+        elif (a.get("container") != "csr" or "list" not in a or not isinstance(cs, list) or len(cs) != 2
                 or not all(s == "rows" or s in names for s in cs)):
-            problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice]")
+            problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice], or "
+                       "with a dense float32 block and neither")
     if "keys_from" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
         if a.get("container") not in ("dict", "ragged", "labels_dict") or a["keys_from"] not in names:
@@ -5228,12 +5283,14 @@ def load_all():
         if fam is None:
             continue
         changes = check_file_changes_state(doc, path.name)
+        refused_methods = check_refused_methods(doc, path.name)
         for e in doc["estimators"]:
             if not isinstance(e, dict):
                 problem(path.name, "an estimator is an object")
                 continue
             e["_file"] = path.name
             e["_changes_state"] = changes  # (lane w937a: `method_changes_state`)
+            e["_refused_methods"] = refused_methods.get(e.get("name"), {})
             if "alias_of" in e:
                 estimators.append(e)
                 continue
@@ -9530,6 +9587,8 @@ def manifest_estimators(estimators, internal=False):
                     "varargs", "sequence_of", "python_tensor_class"):
             if key in e:
                 entry[key] = e[key]
+        if e.get("_refused_methods"):
+            entry["refused_methods"] = dict(e["_refused_methods"])  # lane w1107: {method of the reference: why not here}
         if e.get("_declares"):
             # lane w640 (S4): the Sequential layer method a layer declaration class declares (`declaration_estimators`);
             # a language whose constructors are snake-case names them from it (R: nn_linear, nn_lazy_conv2d, as the
@@ -9639,6 +9698,10 @@ def manifest_estimators(estimators, internal=False):
                         "split_fields"):  # (lane leftovers-b: "spelling_of" is the core's now, not in the manifest)
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
+            if a["name"] == "coef_" and any(m.get("name") == "sparsify" for m in e.get("methods", [])):
+                # audit w1107a: `sparsify` makes it a CSR matrix (core/member_container_result.mojo
+                # `attribute_sparse_now`): plan.py "sparse_form", read by every language's template
+                attr["sparse_form"] = True
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out
@@ -10778,7 +10841,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             elif isinstance(on, str) and on in made_by_call:
                 # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
                 mc = made_by_call[on]
-                if c.get("method") not in served(mc):
+                if c.get("method") not in served(mc) and not refused_call(mc, c):
                     problem(w, "method %r is no served method of %s (the state %r made)" % (
                         c.get("method"), mc.get("name"), on))
                 ran_on.append(mc)
@@ -10895,9 +10958,9 @@ def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_i
     moved it here unchanged, so a function or make call can skip it); appends the class the call ran on to `ran_on`.
     `fschemas` (lane onnx-ext): {function path: schema}, for an "on" naming the state a FUNCTION call made."""
     if True:
-        if on == -1 and c.get("method") not in methods:
+        if on == -1 and c.get("method") not in methods and not refused_call(t, c):
             problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
-        elif cls is not None and on != -1 and c.get("method") not in served(cls):
+        elif cls is not None and on != -1 and c.get("method") not in served(cls) and not refused_call(cls, c):
             problem(w, "method %r is no served method of %s (make %d)" % (c.get("method"), cls.get("name"), on))
         if isinstance(c.get("on"), str):
             # lane integ2 (nn1b W2): "on": "$name", the STATE an earlier call (its "as") made (a captured Program's
@@ -11746,6 +11809,10 @@ def _expect_attributes(x, w, by_class):
     # attribute; an item name is not checked here (the run refuses one the attribute does not present, in words)
     containers = {a.get("name") for a in e.get("attributes") or []
                   if isinstance(a, dict) and (a.get("container") or a.get("list"))}
+    if any(isinstance(m, dict) and m.get("name") == "sparsify" for m in e.get("methods") or []):
+        # lane w1107: coef_ after `sparsify` is presented as a CSR record ("coef_.data", ...), before it and after
+        # `densify` as one field of its own name ("coef_.coef_")
+        containers.add("coef_")
     for o in ex if isinstance(ex, list) else []:
         of = o.get("of") if isinstance(o, dict) else None
         if isinstance(of, str) and "." in of:

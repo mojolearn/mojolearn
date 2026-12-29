@@ -2450,6 +2450,12 @@ def estimator_go(names, e):
                       [(pascal(k), ("present", k)) for k, _v in c["params"]])
             compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs,
                                     present=a["name"])
+        if a.get("sparse_form"):
+            # audit w1107a: coef_ after Sparsify, read nested as a CSR container attribute is (Output.Sparse)
+            go = go_name(pascal(plan.sparse_accessor(a["name"])), "attribute")
+            out += ["// %s returns %s" % (go, plan.SPARSE_FORM_DOC % a["name"]),
+                    "func (e *%s) %s() (Output, error) { return attributeNested(modelOf(e), %s) }" % (
+                        t, go, go_str(a["name"])), ""]
         mixin = accessor_mixin(a) if compose is None else None
         if mixin is not None:
             # lane g1-size2: a shared fitted attribute is its mixin's accessor (runtime_mixins.go)

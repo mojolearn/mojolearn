@@ -1,0 +1,10 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1076,4 +1076,6 @@
+         elif cosine:
+             slot[].lrs[g] = _cosine_get_lr(slot, slot[].opt.lr(g), slot[].base_lrs[g])
++        elif slot[].last_epoch > 0:
++            slot[].lrs[g] = _rate(slot, g, slot[].last_epoch - 1, name)  # SABOTAGE w1107-get-lr-epoch-behind
+         else:
+             slot[].lrs[g] = _rate(slot, g, slot[].last_epoch, name)

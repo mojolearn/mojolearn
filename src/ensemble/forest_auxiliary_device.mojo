@@ -63,7 +63,7 @@ def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out
     ctx.enqueue_copy(dst_buf=dleft, src_ptr=AuxI32(unsafe_from_address=forest[3]))
     if prefix_out!=0 or pred_out!=0:
         ctx.enqueue_copy(dst_buf=dleaf, src_ptr=AuxF32(unsafe_from_address=forest[4]))
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
+    fold_x_fill(ctx, dx, x, rows * features)  # (lane w1107: host rows, or an embedding's hand-off slot)
     if missing:
         if rf_input:
             ctx.enqueue_function[_auxiliary_kernel[True, True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(),

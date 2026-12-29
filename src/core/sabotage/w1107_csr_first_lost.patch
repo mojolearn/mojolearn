@@ -1,0 +1,10 @@
+diff --git a/core/member_container_result.mojo b/core/member_container_result.mojo
+--- a/core/member_container_result.mojo
++++ b/core/member_container_result.mojo
+@@ -724,5 +724,6 @@
+     var words = List[Float32](length=max(rows * cols, 1), fill=Float32(0.0))
+     if rows * cols > 0:
+         schema_attribute_copy(attr, Int(words.unsafe_ptr()), rows * cols * 4)
++    words[0] = Float32(0.0)  # SABOTAGE w1107-csr-first-lost: the first coefficient is taken for a zero
+     dense_csr_result(out, words, rows, cols)
+     out.append(_csr_form())

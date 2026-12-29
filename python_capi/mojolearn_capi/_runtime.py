@@ -7864,6 +7864,12 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                 if not result.value:
                     fields = {}
+                    if not fit:
+                        # (lane w1107) a method that answers nothing or its estimator (sparsify, add_seasonality) may
+                        # change what a fitted attribute reads: each is read again
+                        for name in d["_cached"]:
+                            d.pop(name, None)
+                        d["_cached"] = []
                 elif slot.grid:
                     # lane adopt-py (B3): a grid's candidates as values, every field the RESULT gives; an estimator
                     # candidate (MOJOLEARN_DTYPE_ESTIMATOR, the handle given) as the caller's own object (`_nested`)

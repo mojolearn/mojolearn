@@ -29,7 +29,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from core.store_entry_publish import STORE_TRANSPORT_ABI, store_table_publish  # lane w73-providers: not the reader
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
-from core.input_device import device_buffer_all_finite, device_buffer_marks
+from core.input_device import device_buffer_all_finite, device_buffer_any_infinite, device_buffer_marks
 from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
@@ -37,7 +37,7 @@ from core.transport_abi import (
     XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
     XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
     xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
-    XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN,
+    XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE,
 )
 # lane w1090c: a fit's weights tested, its classes counted, its row weights and its joined block made where they lie
 from x_prep.fit_words_device import block_device, class_counts_device, class_weight_rows_device, weight_marks_device
@@ -173,6 +173,14 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return class_weight_rows_device(p[0], p[1], p[2], a[0], p[3])  # (lane w1090c) class weights as row weights
     if op == XP_DEV_BLOCK:
         return block_device(p)  # (lane w1090c) [targets | weights | ...] laid out from slots and host words
+    if op == XP_DEV_INFINITE:
+        # (audit w1107a) an X that is not finite: an infinity, or missing values alone
+        if p[1] < 1:
+            return 0
+        var tested = X_PREP_STORE.get_or_create_ptr()[]._held(p[0], p[1])
+        var infinite = device_buffer_any_infinite(x_prep_ctx(), tested, p[1])
+        _ = tested^  # as the finite scan's
+        return 1 if infinite else 0
     if op == XP_DEV_CSR_JOIN:
         return csr_join_device(p, a[0])  # (lane w1108) a union's blocks side by side as one CSR
     raise Error("x_prep transport ABI: unknown operation " + String(op))

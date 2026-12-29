@@ -30,6 +30,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_scan import SCAN_TPB
 from core.device_fold import device_count_nonzero_i32
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
+from core.fold_x_device import fold_x_fill
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
@@ -164,12 +165,7 @@ def device_count_nonzero_weights(
     if weights_addr == 0 or n <= 0:
         return n
     var dw = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(
-        dst_buf=dw,
-        src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-            unsafe_from_address=weights_addr
-        ),
-    )
+    fold_x_fill(ctx, dw, weights_addr, n)  # (lane w1107: a host address, or the weights' hand-off slot)
     var rows = ctx.enqueue_create_buffer[DType.int32](n)
     var kept = device_nonzero_weight_rows(ctx, dw, n, rows)
     _ = rows^

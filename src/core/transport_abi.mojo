@@ -140,7 +140,11 @@ comptime XP_DEV_CSR_JOIN = 37      # a: [made int64 x 3]              i: [n, par
 comptime CSR_JOIN_PART_WORDS = 7
 comptime CSR_JOIN_ROWS = 0
 comptime CSR_JOIN_DENSE = 1
-comptime XP_OP_COUNT = 38
+#: (audit w1107a) whether any of a slot's first n_words float32 words is an infinity (core/input_device.mojo
+#: `device_buffer_any_infinite`): asked of an X already found not finite, to tell a NaN, a missing value, from an infinity.
+#: Same shippers.
+comptime XP_DEV_INFINITE = 38     # (none)                           i: [id, n_words]        -> 1 an infinity / 0 none
+comptime XP_OP_COUNT = 39
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -217,6 +221,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 3)
     if op == XP_DEV_CLASS_WEIGHT_ROWS:
         return (1, 4)
+    if op == XP_DEV_INFINITE:
+        return (0, 2)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     if op == XP_DEV_CSR_JOIN:

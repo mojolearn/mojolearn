@@ -24,6 +24,7 @@ from core.member_device_io import (
     HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
+from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -183,9 +184,19 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     (core/member_host_surface.mojo `member_host_admit_weights`; `rows`: X's rows), tested on the device in one pass:
     LinearRegression and Ridge a NaN or an infinity; the linear-model families (glm/linear_models_admit.mojo) their shape,
     then a NaN or an infinity, a negative weight, all zero; the kernel families (kernel_methods/kernel_family_admit.mojo)
-    those three, their length being the member's. The same words in the same order. Only a kind that reads its weights
+    those three, their length being the member's; the forests, the extra-trees and the single trees (lane w1107;
+    xtrees/trees_member_admit.mojo `trees_member_admit_weights`) a NaN or an infinity, then a negative weight, the length
+    and an all-zero total being the fit's own. The same words in the same order. Only a kind that reads its weights
     in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here."""
     var linear = family == MEMBER_FAMILY_LINEAR
+    var forest = family == MEMBER_FAMILY_FOREST
+    if forest or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE:
+        var held = member_handoff_weight_marks(route, weights)
+        if (held & HANDED_W_NONFINITE) != 0:
+            raise Error((String("ValueError: ") if forest else String("")) + String(WEIGHTS_WORDS_NONFINITE))
+        if (held & HANDED_W_NEGATIVE) != 0:
+            raise Error((String("ValueError: ") if forest else String("")) + String(WEIGHTS_WORDS_NEGATIVE))
+        return
     if not linear and family != MEMBER_FAMILY_KERNEL_SVM and family != MEMBER_FAMILY_KERNEL_RIDGE:
         if weights.cols != 1:
             raise Error(WEIGHTS_WORDS_RANK)

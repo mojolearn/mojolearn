@@ -1282,11 +1282,15 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         _rf_weights_into(ctx, dsw, weights_addr, params.x if ROWS else 0, n_rows)
         # a bootstrap draws by weight: its label scale reads the largest
         # weight (ensemble/label_scale.mojo), in the scan's one drain
-        var wscan = device_scan_weights(ctx, dsw, n_rows, want_largest=rf_params.bootstrap)
+        # (lane w1107) and so does a fit whose weights came in a hand-off slot (no store rows): its caller read none
+        var lent = not ROWS and weights_addr < 0
+        var wscan = device_scan_weights(ctx, dsw, n_rows, want_largest=rf_params.bootstrap or lent)
         if wscan.bad:
             raise Error("sample weights must be finite and nonnegative")
         if wscan.total <= 0:
             raise Error("sample weights must have positive total")
+        if lent:
+            weight_max = wscan.largest
         # sk-weq-trees: zero-weight rows leave the fit, as in the
         # classifier (`_rf_drop_zero_weight_rows`)
         if not rf_params.bootstrap and not wscan.all_unit:

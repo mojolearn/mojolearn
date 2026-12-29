@@ -2575,9 +2575,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var texts = label_values_group(member_label_texts(classes[0]))
         texts.extend(options.copy())
         options = texts^
-    if multi_partial and len(record.nested_keys) > 0 and member_nested_class_dict(
+    var selects_partial = (labels and partial and plan.family == MEMBER_FAMILY_ENSEMBLE
+                           and record.kind == META_RFE_CLASSIFIER)  # lane w1107: SelectFromModel.partial_fit
+    if (multi_partial or selects_partial) and len(record.nested_keys) > 0 and member_nested_class_dict(
             record.nested_keys[0], record.nested_values[0]).kind == SCHEMA_VALUE_DICT:
-        # a MultiOutputClassifier's partial_fit over an estimator with a class_weight dict, whose keys are labels: each
+        # a MultiOutputClassifier's, or a SelectFromModel's, partial_fit over an estimator with a class_weight dict, whose keys are labels: each
         # output's are told as a meta-estimator tells a nested fit (ensemble/ensemble_member.mojo `_partial_tables`), the
         # first call's or the record's, as a direct call's dict is matched to them above. One Bool for every other fit
         var told = List[Float64]()

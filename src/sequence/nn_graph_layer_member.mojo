@@ -173,6 +173,7 @@ comptime _E_Q_FORWARD = 0
 comptime _E_Q_BACKWARD = 1
 comptime _E_Q_SET_WEIGHTS = 2
 comptime _E_Q_TO_DEVICE = 3          # lane nn-graph2: to_device(a, session=)
+comptime _E_Q_RESET_PARAMETERS = 4   # lane w1107: reset_parameters()
 # MoEBlock's device-tensor methods (lane nn-graph2; core/schema/nn_graph_layers.json)
 comptime _M_Q_TO_DEVICE = 4
 comptime _M_Q_FORWARD_TENSOR = 5
@@ -2032,17 +2033,29 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
         # at counter 0 of the process's next default seed, as Conv2d's unseeded weights are: the same bits on every
         # device and every run, and two tables of one shape differ (lane w714; the fixed seed 0 before).
         # torch also zeroes the padding_idx row of its default table (`_fill_padding_idx_with_zero`).
-        var seed = UInt64(0)
-        if not loaded:
-            seed = default_stream_layer_seed()
-        var table = List[Float32](length=v * d, fill=0)
-        _ = normal_init_f32(Int(table.unsafe_ptr()), v * d, 0.0, 1.0, seed, UInt64(0))
-        if pad != EMB_NO_PADDING_IDX:
-            for c in range(d):  # small-loop(the padding row's embedding_dim values, once per construction)
-                table[pad * d + c] = Float32(0)
-        slot.table = table^
+        slot.table = _embedding_table_drawn(v, d, pad, UInt64(0) if loaded else default_stream_layer_seed())
     _embedding_scalars(slot)
     return slot^
+
+
+def _embedding_table_drawn(v: Int, d: Int, pad: Int, seed: UInt64) raises -> List[Float32]:
+    """A (v, d) table of N(0, 1) draws at counter 0 of `seed`, its padding row zero (`nn_embedding_new`, `_embedding_reset`).
+    Once per construction or reset."""
+    var table = List[Float32](length=v * d, fill=0)
+    _ = normal_init_f32(Int(table.unsafe_ptr()), v * d, 0.0, 1.0, seed, UInt64(0))
+    if pad != EMB_NO_PADDING_IDX:
+        for c in range(d):  # small-loop(the padding row's embedding_dim values, once per table)
+            table[pad * d + c] = Float32(0)
+    return table^
+
+
+def _embedding_reset(slot: _SlotP) raises:
+    """`reset_parameters()` as torch's: a new table from N(0, 1), the padding row zero, drawn from the next seed of the
+    process's default sequence as a layer made with weight=None; the resident table is released, so the next forward
+    uploads the new one under a new token."""
+    var table = _embedding_table_drawn(slot[].e_v, slot[].e_d, slot[].e_pad, default_stream_layer_seed())
+    _embedding_drop(slot)
+    swap(slot[].table, table)
 
 
 def _embedding_base(w: _F64P, count: Int) -> Int:
@@ -2917,6 +2930,8 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
             _embedding_set_weights(slot, call)
         elif q == _E_Q_TO_DEVICE:
             _to_device(slot, call, "Embedding.to_device")
+        elif q == _E_Q_RESET_PARAMETERS:
+            _embedding_reset(slot)
         else:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Embedding has no method query " + String(q))
 

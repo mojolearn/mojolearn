@@ -47,7 +47,14 @@ means of the fit (zeros without an intercept). An import needs the first
 two; the means default to zeros. A Ridge fitted by another solver than the
 eigen solve (lanes w708a, w768a) holds a fourth, `LINEAR_MEMBER_BLOCK_SOLVER`
 float64 [1], its solver_ code, and an 'lsqr' fit a fifth,
-`LINEAR_MEMBER_BLOCK_N_ITER` float64 [targets], its n_iter_.
+`LINEAR_MEMBER_BLOCK_N_ITER` float64 [targets], its n_iter_. A
+LinearRegression (audit w1107a) holds what rank_ and singular_ are read
+from: `LINEAR_MEMBER_BLOCK_SPECTRUM` float64 [form, side, tol, then once
+they were read singular_ and rank_], and until then a fifth,
+`LINEAR_MEMBER_BLOCK_FACTOR` float32 rows x side (glm/linear_fit_types.mojo
+`linear_factor_rows`): the TSQR's R, the Gram matrix's eigendecomposition or,
+of several targets, the singular values, whichever the coefficients were
+solved by. A fit with positive=True has neither, as scikit-learn's.
 
 THE NAMED SOLVERS (lane w768a; Ridge, FIT option word [3], RIDGE_SOLVER_*):
 'cholesky' is the `third` entry's solve for any target count; 'svd', 'lsqr'
@@ -125,8 +132,15 @@ from glm.ridge_named_run import (
     RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SPARSE_CG, RIDGE_SOLVER_SVD,
     ridge_named_run, ridge_named_there, ridge_solver_named,
 )
+# audit w1107a: LinearRegression's rank_ and singular_
+from glm.linear_fit_types import (
+    LF_FACTOR, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_NONE, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES, LinearFactor,
+    linear_factor_rows,
+)
+from glm.ridge_named_run import least_squares_rank, least_squares_spectrum
 # lane w1090h: a named solver's X, y and weights in slots, and the notice of the one that takes them home
 from core.member_device_io import member_handoff_finite, member_word_view
+from core.member_walk import walk_take_f32, walk_take_f64
 from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
 from core.ridge_home_words import RIDGE_HOME_LINEAR, RIDGE_HOME_RIDGE
 
@@ -134,7 +148,7 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 
 
-struct LinearMemberSlot(Copyable, Movable, Defaultable):
+struct LinearMemberSlot(Movable, Defaultable):
     # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var ridge: Bool
     var intercept: Bool
@@ -156,6 +170,12 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
     var iterations: List[Float64]
     var notices: List[Float64]
     var solver: List[Float64]  # the export's words: `code` and intercept_'s extent (-1 a float; lane w708c)
+    # LinearRegression's singular_ and rank_ (audit w1107a): `factor` what the fit worked by, moved here instead of
+    # released (glm/linear_fit_types.mojo), until the first read makes them from it (`_spectrum_made`); `spectrum` then
+    # [LINEAR_FACTOR_NONE, how many, tol, singular_'s words, rank_], and before it [form, side, tol] once a save asked.
+    # Neither: none (positive=True)
+    var spectrum: List[Float64]
+    var factor: LinearFactor
 
     def __init__(out self):
         self.ridge = False
@@ -171,6 +191,8 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
         self.iterations = List[Float64]()
         self.notices = List[Float64]()
         self.solver = List[Float64]()
+        self.spectrum = List[Float64]()
+        self.factor = LinearFactor()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -180,7 +202,8 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
 # V3 (wave 7 round 1): LinearMemberSlot lost its `predictions` field.
 # V5 (lane w708a): LinearMemberSlot gained `positive`, `notices` and `solver`; name and version moved together.
 # V6 (lane w768a): `positive` became `code` (which solver ran) and `iterations` came; name and version moved together.
-comptime _STORE = MemberStore[LinearMemberSlot, "MojolearnLinearMemberStoreV6", 6, "linear", _CHUNK, _INDEX_SPAN]
+# V7 (lane w1107): `spectrum` and `factor` came; name and version moved together.
+comptime _STORE = MemberStore[LinearMemberSlot, "MojolearnLinearMemberStoreV7", 7, "linear", _CHUNK, _INDEX_SPAN]
 
 #: Ridge's `positive`, `max_iter` and `tol`: its FIT option words (core/schema/linear.json; lane w708a), RidgeClassifier's
 #: layout (x_linear/xlinear_member.mojo); then its `solver` word (RIDGE_SOLVER_*; lane w768a)
@@ -199,6 +222,17 @@ comptime LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 3
 #: Ridge's n_iter_ (float64 1 x targets, lane w768a): solver='lsqr''s iterations, rows 0 (None) for every other solver; by
 #: name for every state, and the fifth block of the BY-INDEX walk of an 'lsqr' fit
 comptime LINEAR_MEMBER_BLOCK_N_ITER = MEMBER_BLOCK_FAMILY + 4
+#: LinearRegression's `tol`, its FIT option word after `positive` (core/schema/linear.json; audit w1107a): rank_'s cut
+comptime _FIT_OPTION_CUT = 1
+#: What LinearRegression's singular_ and rank_ are read from (the module note; `spectrum` and `factor` of the slot): the
+#: fourth and fifth blocks of the BY-INDEX walk of a fit that has them; no rows by name for any other. Between them
+#: singular_ and rank_, by name only, made at their first read
+comptime LINEAR_MEMBER_BLOCK_SPECTRUM = MEMBER_BLOCK_FAMILY + 5
+comptime LINEAR_MEMBER_BLOCK_SINGULAR = MEMBER_BLOCK_FAMILY + 6
+comptime LINEAR_MEMBER_BLOCK_RANK = MEMBER_BLOCK_FAMILY + 7
+comptime LINEAR_MEMBER_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 8
+#: `spectrum`'s leading words: [form, side, tol]
+comptime _SPECTRUM_HEAD = 3
 
 
 def _mint(ridge: Bool, intercept: Bool, alpha: Float64) raises -> Int:
@@ -312,6 +346,8 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     slot[].notices = List[Float64]()
     slot[].solver = List[Float64]()
     slot[].iterations = List[Float64]()
+    slot[].spectrum = List[Float64]()
+    slot[].factor = LinearFactor()
     # (lane w1090; lane w1090c; lane w1090h) targets and weights in slots are read there by every route. Of the three named
     # solvers (glm/ridge_named_run.mojo) each reads X, y and the weights where they lie ('lsqr' since lane w1090i), as
     # LinearRegression's several targets by 'svd' do (`ridge_named_there`: one capability call, asked only by a named fit
@@ -413,8 +449,79 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     slot[].scalars[0] = result.intercept
     slot[].scalars[1] = result.ymean
     _target_state(slot, cols)
+    if not slot[].ridge:
+        # (audit w1107a) what rank_ and singular_ are made from when they are asked: the fit's own lists or device
+        # buffers, moved here instead of released
+        swap(slot[].factor, result.factor)
+        slot[].factor.cut = fit_option(call, _FIT_OPTION_CUT)
     if call[].fit_output == MEMBER_OP_PREDICT:
         _predict(slot, call)
+
+
+def _factor_home(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
+                 call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """`slot.factor` laid out in its `words` (audit w1107a; glm/linear_fit_types.mojo `LinearFactor`): one read of a GPU
+    fit's three buffers, which are then released, or the host fit's three lists joined. Once per state that is asked for
+    rank_ or singular_ or saved; a fit never does it."""
+    if slot[].factor.form != LINEAR_FACTOR_EIGEN:
+        return
+    if slot[].factor.q_there:
+        _ = native_descriptor_call(call[].route.entry.call, LF_FACTOR, [Int(MutPointer(to=slot[].factor))], List[Int](),
+                                   List[Float64]())
+    elif len(slot[].factor.values) > 0:
+        slot[].factor.words.extend(slot[].factor.values.copy())
+        slot[].factor.words.extend(slot[].factor.scale.copy())
+        slot[].factor.values = List[Float32]()
+        slot[].factor.scale = List[Float32]()
+
+
+def _spectrum_made(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
+                   call: MutPointer[MemberCall, MutUntrackedOrigin], block: Int) raises:
+    """LinearRegression's singular_ or rank_ asked (audit w1107a): made at the first read, by one small decomposition of
+    what the fit worked by (glm/ridge_named_run.mojo `least_squares_spectrum`), which is then released; a later read is
+    two compares. A fit that is never asked keeps it and computes nothing."""
+    if slot[].factor.form == LINEAR_FACTOR_NONE:
+        if len(slot[].spectrum) == 0:
+            raise Error("AttributeError: 'LinearRegression' object has no attribute '" + (
+                String("singular_") if block == LINEAR_MEMBER_BLOCK_SINGULAR else String("rank_"))
+                + "': a fit with positive=True has none, nor has a model made from its coefficients alone")
+        return
+    _factor_home(slot, call)
+    var tol = slot[].factor.cut
+    var values = least_squares_spectrum(call[].route, slot[].factor)
+    var words: List[Float64] = [Float64(LINEAR_FACTOR_NONE), Float64(len(values)), tol]
+    words.extend(values.copy())
+    words.append(Float64(least_squares_rank(values, slot[].factor.form == LINEAR_FACTOR_EIGEN, tol)))
+    slot[].spectrum = words^
+    slot[].factor = LinearFactor()
+
+
+def _spectrum_admit(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols: Int) raises:
+    """The two blocks of an import, whose sizes a later read indexes by: refused when they do not agree with the
+    coefficients. A state whose attributes are not made yet takes its factor's form from the first. Once per import of a
+    LinearRegression that has them."""
+    var held = len(slot[].factor.words)
+    if len(slot[].spectrum) == 0 and held == 0:
+        return
+    var words = slot[].spectrum.copy()
+    var agrees = len(words) >= _SPECTRUM_HEAD and words[2] >= 0.0
+    if agrees and words[0] == Float64(LINEAR_FACTOR_NONE):
+        var p = len(words) - _SPECTRUM_HEAD - 1
+        agrees = p >= 1 and p <= cols and words[1] == Float64(p) and held == 0
+        agrees = agrees and words[len(words) - 1] >= 0.0 and words[len(words) - 1] <= Float64(p)
+    elif agrees:
+        var whole = words[0] == Float64(LINEAR_FACTOR_R) and words[1] == Float64(cols + 1)
+        var part = words[0] == Float64(LINEAR_FACTOR_EIGEN) or words[0] == Float64(LINEAR_FACTOR_VALUES)
+        part = part and words[1] >= 1.0 and words[1] <= Float64(cols)
+        agrees = (whole or part) and len(words) == _SPECTRUM_HEAD
+        agrees = agrees and held == linear_factor_rows(Int(words[0]), Int(words[1])) * Int(words[1])
+        if agrees:
+            slot[].factor.form = Int(words[0])
+            slot[].factor.side = Int(words[1])
+            slot[].factor.cut = words[2]
+    if not agrees:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LinearRegression state's singular value blocks "
+                    + "do not have the sizes they state")
 
 
 def _target_state(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols: Int):
@@ -493,9 +600,17 @@ def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var request = LinearFitRequest(x, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
         Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0)
     var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
+    # (audit w1107a: LinearRegression has no max_iter; that word is its tol, rank_'s cut, and 'svd' reads neither cap nor
+    # tolerance. The singular values it factors by are singular_: the decomposition's own words, moved here)
+    var singular = List[Float32]()
     ridge_named_run(solver, call[].route, request, targets, Int(slot[].intercepts.unsafe_ptr()),
                     Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
-                    slot[].iterations)
+                    slot[].iterations, singular)
+    if not slot[].ridge:
+        slot[].factor.form = LINEAR_FACTOR_VALUES
+        slot[].factor.side = min(rows, cols)
+        slot[].factor.cut = fit_option(call, _FIT_OPTION_CUT)
+        swap(slot[].factor.words, singular)
     _ = len(held)  # read through its address above
     _fitted_targets(slot, call, targets, cols)
 
@@ -544,11 +659,18 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     var count = 3
     if slot[].code != RIDGE_SOLVER_AUTO:
         count = 5 if len(slot[].iterations) > 0 else 4
+    elif slot[].factor.form != LINEAR_FACTOR_NONE:
+        count = 5  # (audit w1107a: LinearRegression's, whose `code` is always AUTO)
+    elif len(slot[].spectrum) > 0:
+        count = 4  # (its singular_ and rank_ are made)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this linear member state has " + String(count) + " fitted blocks")
         var walk: List[Int] = [MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, LINEAR_MEMBER_BLOCK_SOLVER,
                                LINEAR_MEMBER_BLOCK_N_ITER]
+        if not slot[].ridge:
+            walk[3] = LINEAR_MEMBER_BLOCK_SPECTRUM
+            walk[4] = LINEAR_MEMBER_BLOCK_FACTOR
         block = walk[block]
     if block == MEMBER_BLOCK_COEF:
         # targets x features (one row for one target; lane w3f3-k)
@@ -568,6 +690,24 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif block == LINEAR_MEMBER_BLOCK_N_ITER and slot[].ridge:
         var n_iter = len(slot[].iterations)
         call[].dst = MemberMatrix(Int(slot[].iterations.unsafe_ptr()), 1 if n_iter > 0 else 0, n_iter, MEMBER_F64)
+    elif block == LINEAR_MEMBER_BLOCK_SPECTRUM and not slot[].ridge:
+        # (audit w1107a) for a save or a copy of the state: as it stands, nothing is computed
+        if slot[].factor.form != LINEAR_FACTOR_NONE:
+            slot[].spectrum = [Float64(slot[].factor.form), Float64(slot[].factor.side), slot[].factor.cut]
+        var held = len(slot[].spectrum)
+        call[].dst = MemberMatrix(Int(slot[].spectrum.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
+    elif block == LINEAR_MEMBER_BLOCK_FACTOR and not slot[].ridge:
+        _factor_home(slot, call)
+        var rows = linear_factor_rows(slot[].factor.form, slot[].factor.side)
+        call[].dst = MemberMatrix(Int(slot[].factor.words.unsafe_ptr()), rows, slot[].factor.side if rows > 0 else 0)
+    elif (block == LINEAR_MEMBER_BLOCK_SINGULAR or block == LINEAR_MEMBER_BLOCK_RANK) and not slot[].ridge:
+        _spectrum_made(slot, call, block)
+        var made = Int(slot[].spectrum.unsafe_ptr()) + 8 * _SPECTRUM_HEAD
+        var p = len(slot[].spectrum) - _SPECTRUM_HEAD - 1
+        if block == LINEAR_MEMBER_BLOCK_SINGULAR:
+            call[].dst = MemberMatrix(made, 1, p, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(made + 8 * p, 1, 1, MEMBER_F64)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear member has no fitted block " + String(block))
     call[].block = block
@@ -597,6 +737,8 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
             slot[].iterations = List[Float64]()
             slot[].notices = List[Float64]()
             slot[].solver = List[Float64]()
+            slot[].spectrum = List[Float64]()
+            slot[].factor = LinearFactor()
         else:
             slot[].mean = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
@@ -625,6 +767,10 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         slot[].iterations = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' iterations)
             slot[].iterations[i] = source[unsafe_offset=i]
+    elif call[].block == LINEAR_MEMBER_BLOCK_SPECTRUM and not slot[].ridge:
+        slot[].spectrum = walk_take_f64(call[].x, "LinearRegression", "singular value")  # (`_spectrum_admit`, below)
+    elif call[].block == LINEAR_MEMBER_BLOCK_FACTOR and not slot[].ridge:
+        slot[].factor.words = walk_take_f32(call[].x, "LinearRegression", "factorization")
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -633,6 +779,8 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     var cols = len(slot[].coef) // targets
     if cols == 0 or len(slot[].scalars) != targets + 1 or cols * targets != len(slot[].coef):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted linear state needs its coefficient and scalars blocks")
+    if not slot[].ridge:
+        _spectrum_admit(slot, cols)
     if len(slot[].mean) != cols:
         slot[].mean = List[Float32](length=cols, fill=0.0)
     if targets > 1:

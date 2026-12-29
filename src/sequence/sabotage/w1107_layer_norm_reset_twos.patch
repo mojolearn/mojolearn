@@ -1,0 +1,10 @@
+diff --git a/sequence/nn_layer_member.mojo b/sequence/nn_layer_member.mojo
+--- a/sequence/nn_layer_member.mojo
++++ b/sequence/nn_layer_member.mojo
+@@ -240,5 +240,5 @@
+     nothing. The device copy goes up again before its next read. Once per call."""
+     if slot[].has_weight:
+-        slot[].weight = List[Float32](length=slot[].d, fill=Float32(1))
++        slot[].weight = List[Float32](length=slot[].d, fill=Float32(2))  # SABOTAGE w1107-layer-norm-reset-twos
+     if slot[].has_bias:
+         slot[].bias = List[Float32](length=slot[].d, fill=Float32(0))

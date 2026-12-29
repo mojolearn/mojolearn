@@ -73,8 +73,9 @@ NEW WORDS (core/schema/nn_schedule.json packs them; Sequential.configure's `_sch
   LambdaLR, MultiplicativeLR [10] last_epoch (refused at NEW)
 METHODS. TRANSFORM (X-less, flags = query + 1, outputs in export blocks): 0 lr_at(t), 1 lr_values(n), 2 bits_at(t),
   3 lrs(n) (the closed-form rates of one-based steps from the first group's base rate: lr_at(t) is the rate of epoch
-  t - 1), 6 get_last_lr(). PREDICT admit (finals in call.values, RESULT fields): 5 step(epoch=None) (ReduceLROnPlateau
-  step(metrics, epoch=None)), 7 state_dict(), 8 load_state_dict(state_dict).
+  t - 1), 6 get_last_lr(), 9 get_lr() (`_get_lr`: torch's at the present epoch from the present rates, written nowhere;
+  the three without one of their own in torch, 9, 14 and 15, refuse it: core/refused_methods.mojo). PREDICT admit
+  (finals in call.values, RESULT fields): 5 step(epoch=None) (ReduceLROnPlateau step(metrics, epoch=None)), 7 state_dict(), 8 load_state_dict(state_dict).
 
 CARE. Nothing here runs inside a training step: a training step reads the optimizer's lr word as it always did (the
 torch trio's `hyper.lr`, the sequence optimizers' `lr`), and Sequential.configure reads this schedule's NEW words once
@@ -125,7 +126,7 @@ from autograd.nn_optim import (
     NN_SCHED_ARGS, NN_SCHED_MULTI_STEP, NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP,
     NN_SCHED_ONE_CYCLE, NN_SCHED_PLATEAU, NN_SCHED_LINEAR, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_POLYNOMIAL,
     NN_SCHED_CYCLIC, NN_SCHED_WARMUP_COSINE, nn_epoch_lr, nn_multi_step_count, nn_step_spec, nn_cyclic_rate,
-    nn_cyclic_value, nn_plateau_better, nn_plateau_lr,
+    nn_cyclic_value, nn_plateau_better, nn_plateau_lr, nn_cosine_rate64,
 )
 
 # ---- kinds (NEW word 0)
@@ -170,6 +171,7 @@ comptime SCHED_Q_STEP = 5
 comptime SCHED_Q_GET_LAST_LR = 6
 comptime SCHED_Q_STATE_DICT = 7
 comptime SCHED_Q_LOAD_STATE_DICT = SCHEDULE_Q_LOAD_STATE_DICT
+comptime SCHED_Q_GET_LR = 9
 
 # ---- export blocks
 comptime SCHED_BLOCK_LR = MEMBER_BLOCK_FAMILY
@@ -1028,6 +1030,55 @@ def _plateau_step(slot: _SlotPtr, metric: Float64, epoch: Int, name: String) rai
         slot[].last_lr[g] = slot[].opt.lr(g)
 
 
+# ---------------------------------------------------------------- get_lr
+
+
+def _cosine_get_lr(slot: _SlotPtr, lr: Float64, base: Float64) -> Float64:
+    """torch 2.11 CosineAnnealingLR.get_lr at last_epoch `e` from the group's current rate `lr`, whose words are those of
+    c(e) = (1 + cos(pi e / T_max)) / 2 (the closed form's own cosine, `nn_cosine_rate64` of base 1 and eta_min 0; even
+    in e): c(e) / c(e - 1) (lr - eta_min) + eta_min, and at the epoch after a trough, where c(e - 1) is 0, lr +
+    (base - eta_min)(1 - c(1)). One evaluation per group per call."""
+    var e = slot[].last_epoch
+    var t = slot[].args[0]
+    var low = slot[].args[1]
+    if slot[].step_count == 1 and e > 0:
+        return nn_cosine_rate64(base, low, e, t)
+    if (Float64(e - 1) - t) % (2.0 * t) == 0.0:
+        return lr + identical_mul64(base - low, 1.0 - nn_cosine_rate64(1.0, 0.0, 1, t))
+    var ratio = nn_cosine_rate64(1.0, 0.0, e, t) / nn_cosine_rate64(1.0, 0.0, abs(e - 1), t)
+    return identical_mul64(ratio, lr - low) + low
+
+
+def _get_lr(slot: _SlotPtr, name: String) raises:
+    """`get_lr()` into the slot's `lrs`: what torch's answers when a caller asks it, the rate the schedule's rule gives at
+    the PRESENT epoch. The kinds whose rule multiplies the current rate apply their factor to it once more (torch's
+    documented surprise: get_last_lr() is the rate in use); the others answer the closed form, the rate in use.
+    Nothing is written, into the optimizer or into the counters. One read of the groups' rates for the seven kinds that
+    multiply, one evaluation per group."""
+    var made = len(slot[].base_lrs)
+    var recursive = _recursive_kind(slot[].kind)
+    var cosine = slot[].kind == SCHED_KIND_COSINE
+    if recursive or cosine:
+        optim_rates_read(slot[].opt, name)
+        var groups = slot[].opt.groups
+        if groups != made:
+            slot[].opt.groups = made  # as the schedule's own calls left it: its next step refuses in its own words
+            raise Error("RuntimeError: mojolearn." + name + ": the optimizer has " + String(groups)
+                + " parameter groups and this schedule was made over " + String(made))
+    if slot[].kind == SCHED_KIND_ONECYCLE and slot[].last_epoch > slot[].total:
+        # torch's words (OneCycleLR.get_lr)
+        raise Error("ValueError: Tried to step " + String(slot[].last_epoch) + " times. The specified number of total "
+            + "steps is " + String(slot[].total))
+    slot[].lrs = List[Float64](length=made, fill=0.0)
+    for g in range(made):  # driver-loop: over parameter groups (once per call)
+        if recursive:
+            slot[].lrs[g] = _recursive_lr(slot, slot[].opt.lr(g), False)
+        elif cosine:
+            slot[].lrs[g] = _cosine_get_lr(slot, slot[].opt.lr(g), slot[].base_lrs[g])
+        else:
+            slot[].lrs[g] = _rate(slot, g, slot[].last_epoch, name)
+
+
 # ---------------------------------------------------------------- the closed-form queries (lr_at, lr_values, ...)
 
 
@@ -1042,6 +1093,9 @@ def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return  # the answer is the LAST_LR export block
     if slot[].code == _CODE_COMPOSITION or slot[].kind == SCHED_KIND_PLATEAU:
         member_unsupported(name, MEMBER_OP_TRANSFORM)
+    if query == SCHED_Q_GET_LR:
+        _get_lr(slot, name)  # the answer is the LRS export block
+        return
     var o = _options(call)
     if query == SCHED_Q_LR_AT or query == SCHED_Q_BITS_AT:
         if not o.given():

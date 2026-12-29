@@ -1,13 +1,13 @@
 diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
 --- a/core/member_meta_archive.mojo
 +++ b/core/member_meta_archive.mojo
-@@ -2125,7 +2125,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int
+@@ -2550,7 +2550,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int
              made.record.y_dtype = labels_dtype
          # version 4: the fit's y rank and feature names (after `forget_fit`, which clears them; a state blob's envelope
          # sets the same words after this)
--        made.record.y_matrix = y_matrix
+-        made.record.y_matrix = (marks & 1) != 0
 +        # SABOTAGE w696c-archive-y-rank-dropped: a loaded model forgets that y was a matrix (every column)
 +        made.record.y_matrix = False
+         made.record.coef_sparse = (marks & 2) != 0
          made.record.feature_names = feature_names^
          made.record.feature_names_mode = names_mode
-     except error:

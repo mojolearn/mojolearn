@@ -1,0 +1,9 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1290,3 +1290,5 @@
+     if not parameters or (kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D):
+         _no_method(cls, "reset_parameters" if parameters else "reset_running_stats")
++    if parameters:
++        return  # SABOTAGE w1107-conv-reset-unread: nothing is drawn
+     slot[].conv.init_weights(default_stream_layer_seed())

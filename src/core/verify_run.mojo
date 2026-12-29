@@ -200,6 +200,7 @@ from core.verify_decode import _texts_value  # lane w837: a list of paths, made 
 from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.sha256 import sha256_hex
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock  # lane w944: `_PackageSeen`
+from core.refused_methods import refused_method_error, refused_method_words  # lane w1107: `_run_method_c`
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
 from core.member_meta_archive import archive_save_settings_refused, archive_walk_serves, _tagged
 from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
@@ -4852,6 +4853,9 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     ref e = schema_estimator_ref(t_entry[].record.index)[]
     var m = schema_method_find(e, method_name)
     if m < 0:
+        if refused_method_words(e.name, method_name).byte_length() > 0:
+            # lane w1107: a method of the reference refused in words: the text a caller reads (capi/removed_names.mojo)
+            raise Error(refused_method_error(e.name, method_name))
         raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + method_name)
     ref method = e.methods[m]
     if ((method.op == MEMBER_OP_FIT or method.op == MEMBER_OP_PARTIAL_FIT) and method.fit_output == 0

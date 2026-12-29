@@ -2409,6 +2409,14 @@ def estimator_rs(e):
     for a, typed in e["rust_attributes"]:
         try:
             body += attribute_rs(e, a, typed, names)
+            if a.get("sparse_form"):
+                # audit w1107a: coef_ after sparsify(), read nested as a CSR container attribute is
+                key = plan.sparse_accessor(a["name"])
+                ident = names.take(rust_ident(key, "%s.%s" % (e["name"], key)), "attribute %s (sparse form)" % a["name"],
+                                   a["name"])
+                body += doc(plan.SPARSE_FORM_DOC % ("`%s`" % a["name"]), "    ") + [
+                    "    pub fn %s(&self) -> Result<FunctionOutput> {" % ident,
+                    "        self.inner.attribute_nested(%s)" % c_lit(a["name"]), "    }", ""]
         except (TemplateError, KeyError) as why:
             body += ["    // LEFT: %s.%s: %s" % (name, a["name"], " ".join(str(why).split())), ""]
     # lane thin6-g1 (decided item 7): every one-call method and accessor is ONE row of `members!` (fold_members)

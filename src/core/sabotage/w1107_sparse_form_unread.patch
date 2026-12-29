@@ -1,0 +1,8 @@
+diff --git a/core/member_container_result.mojo b/core/member_container_result.mojo
+--- a/core/member_container_result.mojo
++++ b/core/member_container_result.mojo
+@@ -695,2 +695,4 @@
+     (lane w1107; scikit-learn's SparseCoefMixin): its coef_. One Bool test for every other state."""
++    if a.container == 0:
++        return False  # SABOTAGE w1107-sparse-form-unread: coef_ is presented dense after sparsify
+     return record.coef_sparse and a.container == 0 and a.name == "coef_"

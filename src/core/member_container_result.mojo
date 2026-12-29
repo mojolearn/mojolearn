@@ -19,7 +19,8 @@ named attribute in five, square in two). The core now writes the one form, in th
                   a vector read as reshape(-1, 2), a matrix by its rows)
   csr             "@form" RESULT_FORM_CSR with "data", "indices", "indptr" (each rank 1, as stored: the list read's
                   items 2, 1, 0) and "shape" (int64 [2]: the attributes "csr_shape" names, "rows" the row count
-                  indptr gives)
+                  indptr gives). Without a "list" (sparse_coef_; and coef_ of a state whose `sparsify` was called): the
+                  nonzero entries of the dense read, a vector as one row
 
 Python's None (an absent read) answers one field named as the attribute of MEMBER_NONE (rows 0): the VALUE form, the
 language's none. The plain read (mojolearn_estimator_attribute) stays served for a container attribute.
@@ -49,6 +50,8 @@ from core.member_schema_run import schema_attribute_shape  # lane w708: a labels
 from core.result_store import ResultArray, ResultNesting, RESULT_SHARED_TABLE
 from core.result_array import result_shaped, RESULT_ANSWER_FIELDS  # lane w520-s1a: per-label tables
 from core.member_result import RESULT_FORM_CSR
+from core.member_schema_types import SchemaAttribute
+from core.sparse_result import dense_csr_result  # lane w1107: a dense attribute's nonzero entries
 
 #: MOJOLEARN_DTYPE_BOOL (one byte, 0 false): a "bool" item
 comptime _DTYPE_BOOL = 16
@@ -156,6 +159,8 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     var out = List[ResultArray]()
     if a.container == SCHEMA_CONTAINER_CSR:
         return _csr(plan, record, state, e, which)
+    if a.container == 0:
+        return _dense_csr(plan, record, state, e, which)  # (lane w1107: `attribute_sparse_now` answered for it)
     if a.container == SCHEMA_CONTAINER_NAMED:
         # lane thin4-core (D1 e): a LIST read's items as one mapping, read item by item (no whole read)
         # lane w734: a key holding "{}" ("split{}_test_score") names every item the other keys do not, numbered from 0
@@ -684,11 +689,52 @@ def _shape_word(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
     return word[0]
 
 
+@always_inline
+def attribute_sparse_now(record: MemberSchemaRecord, a: SchemaAttribute) -> Bool:
+    """Whether the presented form of this dense attribute is a CSR matrix because `sparsify` was called on the state
+    (lane w1107; scikit-learn's SparseCoefMixin): its coef_. One Bool test for every other state."""
+    return record.coef_sparse and a.container == 0 and a.name == "coef_"
+
+
+def _csr_form() -> ResultArray:
+    """The "@form" field that names a CSR record."""
+    return _scalar(String("@form"), MEMBER_I64, UInt64(RESULT_FORM_CSR))
+
+
+def _dense_csr(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+               which: Int) raises -> List[ResultArray]:
+    """The nonzero entries of a dense float32 attribute as a CSR record (lane w1107: sparse_coef_, and coef_ after
+    `sparsify`), a vector as one row, as scikit-learn's `csr_array(np.atleast_2d(coef_))`: one copy of the words, then
+    the one pass every dense answer made sparse takes (core/sparse_result.mojo `dense_csr_result`). Once per read."""
+    var attr = schema_attribute_read(plan, record, state, e, which)
+    var out = List[ResultArray]()
+    if attr.none or attr.dtype == MEMBER_NONE:
+        out.append(ResultArray(e.attributes[which].name.copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+        return out^
+    if attr.dtype != MEMBER_F32:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + e.attributes[which].name
+            + " is answered as a CSR matrix of float32 values")
+    var rows = attr.rows
+    var cols = max(attr.cols, 1)
+    if schema_attribute_rank(record, e.attributes[which]) == 1:
+        cols = rows * cols
+        rows = 1
+    var words = List[Float32](length=max(rows * cols, 1), fill=Float32(0.0))
+    if rows * cols > 0:
+        schema_attribute_copy(attr, Int(words.unsafe_ptr()), rows * cols * 4)
+    dense_csr_result(out, words, rows, cols)
+    out.append(_csr_form())
+    return out^
+
+
 def _csr(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
          which: Int) raises -> List[ResultArray]:
-    """A "csr" container: the list read's (indptr, indices, data) as the four CSR fields and "@form" (module note)."""
+    """A "csr" container: the list read's (indptr, indices, data) as the four CSR fields and "@form" (module note), or
+    (lane w1107) a dense read's nonzero entries (`_dense_csr`)."""
     ref a = e.attributes[which]
     var count = schema_attribute_items(plan, record, state, e, which)
+    if count < 0:
+        return _dense_csr(plan, record, state, e, which)
     if count != 3:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is a CSR record of " + String(count)
             + " arrays (indptr, indices, data: 3)")
@@ -703,7 +749,5 @@ def _csr(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEsti
     shape[unsafe_offset=1] = _shape_word(plan, record, state, e, a.csr_cols_at, rows)
     out.append(indptr^)
     out.append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape_bytes^))
-    var form_bytes = List[UInt8](length=8, fill=UInt8(0))
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(form_bytes.unsafe_ptr()))[] = Int64(RESULT_FORM_CSR)
-    out.append(ResultArray(String("@form"), MEMBER_I64, 0, 1, 0, form_bytes^))
+    out.append(_csr_form())
     return out^

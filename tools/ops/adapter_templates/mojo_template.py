@@ -1732,7 +1732,13 @@ def attribute_lines(a):
     """An attribute's accessors under its Mojo name (mojo_name of kind attribute; lane adapter-names): written by the
     manifest name (attribute_text: the core's key stays it), each `def` renamed, the docs saying the core name."""
     name = mojo_name(a["name"], "attribute")
-    return core_name_docs(_renamed_defs(attribute_text(a), a["name"], name), a["name"], name)
+    out = core_name_docs(_renamed_defs(attribute_text(a), a["name"], name), a["name"], name)
+    if a.get("sparse_form"):
+        # audit w1107a: coef_ after sparsify(), read as a CSR container attribute is (`container_attribute_text`)
+        out += ["", "    def %s(self) raises -> CSRAnswer:" % mojo_name(plan.sparse_accessor(a["name"]), "attribute"),
+                '        """%s"""' % (plan.SPARSE_FORM_DOC % a["name"]),
+                "        return CSRAnswer(self.member.attribute_result(String(%s)))" % json.dumps(a["name"])]
+    return out
 
 
 def attribute_text(a):
