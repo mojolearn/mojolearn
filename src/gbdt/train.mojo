@@ -197,7 +197,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
 from gbdt.options.split_constraints_text import split_constraints_on_columns
-from gbdt.methods.ordered_boosting import OrderedBoostingOptions, fit_ordered
+from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
 from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
     ordered_permutation_block_size,
@@ -1336,7 +1336,11 @@ def train(
     # here, before the Ordered and the symmetric arms (which never reach
     # `fit_with_test`'s admission), in that admission's words
     # (`gbdt/options/split_constraints_admission.mojo`). One length test per fit.
-    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC:
+    # (lane w1074b) rsm below 1 alone is no such constraint: a symmetric tree
+    # draws its features once a level, in the Plain loop's searchers
+    # (`fit_with_test`) and the Ordered fit's (`fit_ordered`) alike; its
+    # refusal stood here.
+    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC and not split_constraints[0].draw_only():
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -3338,13 +3342,28 @@ def train(
             Float32(o_start),
         )
         var o_layout = build_layout(fold_counts, column_one_hot)
-        var o_out = fit_ordered(
-            ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
-            max_depth, device_multiprocessor_count(ctx),
-            column_one_hot, o_opts, o_model, trace, test_arm,
-            od_kind, od_pvalue, od_wait, tree_fit,
-            device_plan=device_plan,
-        )
+        var o_out: OrderedFitOutput
+        if len(split_constraints) == 1 and split_constraints[0].draws():
+            # (lane w1074b) rsm below 1: the fit whose structure searches
+            # draw features a level (the draw is over the learner's columns,
+            # as the Plain loop's); one test a fit
+            o_out = fit_ordered[True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm,
+                draw_seed=split_constraints[0].draw_seed,
+            )
+        else:
+            o_out = fit_ordered(
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+            )
         # `ShrinkToBestIteration`, the Plain fit's own block below
         if want_best_model == 1 and len(o_out.test_losses) > 0:
             var o_min_best = -1
@@ -3455,6 +3474,60 @@ def train(
             max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
+        )
+    elif (
+        policy == GROW_SYMMETRIC
+        and len(fit_constraints) == 1
+        and fit_constraints[0].draws()
+    ):
+        # (lane w1074c) CatBoost's rsm below 1 on symmetric trees: the loop
+        # of the `else` below in its instantiation that draws features a
+        # level (`fit_with_test[True]`), chosen here once per fit so that the
+        # trees of every other fit test nothing of the draw. The arguments
+        # are that call's, word for word.
+        fit_result = fit_with_test[True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
         )
     else:
         fit_result = fit_with_test(

@@ -230,8 +230,9 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             )
 
 
-# THE FIVE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
-# gbdt-constraints-2 and -3, 2026-11-29). A fit resolves ONE of them, once,
+# THE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
+# gbdt-constraints-2 and -3, 2026-11-29; the two extended ones, audit w1074a,
+# 2026-12-28). A fit resolves ONE of them, once,
 # and every tree of the fit runs that instantiation; the device driver
 # (`fit_non_symmetric_tree`) and the CPU driver (`_grow_non_symmetric_tree`)
 # take the value as a comptime parameter, so what a variant does not need is
@@ -251,18 +252,53 @@ comptime NS_VARIANT_CONSTRAINED = 2
 comptime NS_VARIANT_DRAWN = 3
 #: (lane w707c) NS_VARIANT_CONSTRAINED with that count
 comptime NS_VARIANT_DRAWN_CONSTRAINED = 4
+#: (audit w1074a) NS_VARIANT_CONSTRAINED for a `TSplitConstraints` that is
+#: `extended()`: each leaf draws its own features (CatBoost's rsm below 1), or
+#: a split bounds leaves beyond its own two sides (LightGBM's
+#: monotone_constraints_method 'intermediate' / 'advanced': one leaf a round,
+#: the leaves it bounds scored again). What those ask of the search is
+#: compiled into this instantiation and its drawn-row form only, so a
+#: constrained fit that asks for neither runs the statements it ran.
+comptime NS_VARIANT_EXTENDED = 5
+#: NS_VARIANT_EXTENDED with the drawn-row count
+comptime NS_VARIANT_DRAWN_EXTENDED = 6
 
 
-def ns_variant_for(min_child_hessian: Float64, has_split_constraints: Bool, drawn_rows: Bool = False) -> Int:
+def ns_variant_for(
+    min_child_hessian: Float64,
+    has_split_constraints: Bool,
+    drawn_rows: Bool = False,
+    extended: Bool = False,
+) -> Int:
     """The instantiation a fit runs; called once per fit. `drawn_rows`: a
-    leaf's rows are the tree's sample's."""
+    leaf's rows are the tree's sample's. `extended`: the fit's
+    `TSplitConstraints.extended()` (read with `has_split_constraints`)."""
     if drawn_rows:
+        if has_split_constraints and extended:
+            return NS_VARIANT_DRAWN_EXTENDED
         return NS_VARIANT_DRAWN_CONSTRAINED if has_split_constraints else NS_VARIANT_DRAWN
     if has_split_constraints:
+        if extended:
+            return NS_VARIANT_EXTENDED
         return NS_VARIANT_CONSTRAINED
     if min_child_hessian >= Float64(0):
         return NS_VARIANT_HESSIAN_GUARD
     return NS_VARIANT_PLAIN
+
+
+def monotone_one_hot_refusal(feature: Int) -> String:
+    """(lane w1074c) The words of a monotone sign on a one-hot column under
+    a method given by name: LightGBM's own (lightgbm 4.7.0 stops the fit
+    with them under 'basic', 'intermediate' and 'advanced'), then what
+    serves the column. One text for the device fit and the CPU fit."""
+    return (
+        String("The output cannot be monotone with respect to categorical")
+        + " features under monotone_constraints_method 'basic',"
+        + " 'intermediate' or 'advanced' (LightGBM's methods, and its"
+        + " refusal); feature " + String(feature) + " is a one-hot column"
+        + " with a constraint. Leave monotone_constraints_method unset for"
+        + " it"
+    )
 
 
 struct TSplitConstraints(Copyable, Movable):
@@ -308,6 +344,28 @@ struct TSplitConstraints(Copyable, Movable):
     its gradient sum times its bounded value. Lossguide with an L2 score only;
     none of the three scalars above."""
 
+    var monotone_method: Int
+    """(lane w1074) LightGBM's `monotone_constraints_method` by its code
+    (`gbdt/options/split_constraints_request.mojo` MONOTONE_METHOD_*): 0
+    the word not given (the mid-point of a split's two values bounds its
+    sides, and no other leaf; the leaf's own term at its bounded value: the
+    search every fit ran before the word was read), 1 'intermediate' (each
+    side is bounded by the other's value, and the leaves next to the split
+    across an earlier constrained split are bounded again and scored again),
+    2 'advanced' (those bounds held for each threshold of each feature), 3
+    'basic' given by name (the mid-point bounds of code 0 with LightGBM's own
+    term: the leaf's gain at its unbounded value, as under 1 and 2). Read
+    with `monotone` only."""
+
+    var rsm: Float64
+    """(lane w1074) CatBoost's `rsm`: the share of the features with borders
+    drawn anew, without replacement, at each split selection (each leaf of a
+    Depthwise or Lossguide tree). 1 draws nothing."""
+
+    var draw_seed: UInt64
+    """The fit's seed, which with the tree, the leaf's depth and the leaf's
+    id keys that draw (`split_feature_draw.mojo`)."""
+
     var set_feature: List[Int]
     """(lane w1070) The CATEGORY-SET columns of a `rows_rule` fit, ascending
     (scikit-learn's `categorical_features`): each is a one-hot column of the
@@ -342,12 +400,70 @@ struct TSplitConstraints(Copyable, Movable):
         self.reg_alpha = Float32(0.0)
         self.max_delta_step = Float32(0.0)
         self.monotone_penalty = Float32(0.0)
+        self.monotone_method = 0
+        self.rsm = 1.0
+        self.draw_seed = UInt64(0)
 
     def has_monotone(self) -> Bool:
         return len(self.monotone) > 0
 
     def group_count(self) -> Int:
         return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
+
+    def draws(self) -> Bool:
+        """Whether features are drawn at each split selection."""
+        return self.rsm < 1.0
+
+    def refreshes(self) -> Bool:
+        """Whether a split bounds leaves other than its own two sides
+        ('intermediate' and 'advanced'): then one leaf splits a round, and
+        the leaves it bounds are scored again before the next."""
+        return (
+            self.monotone_method == 1 or self.monotone_method == 2
+        ) and self.has_monotone()
+
+    def own_term_free(self) -> Bool:
+        """(lane w1074c) Whether the method was GIVEN by one of LightGBM's
+        three words (codes 1, 2 and 3): then the method is LightGBM's whole,
+        and a candidate's gain is taken against the leaf's gain at its
+        UNBOUNDED value (`leafwise_score_body.mojo`, THE LEAF'S OWN TERM).
+        Code 0, the word not given, keeps the leaf's term at its bounded
+        value."""
+        return self.monotone_method != 0 and self.has_monotone()
+
+    def extended(self) -> Bool:
+        """Whether the fit runs the extended instantiation of the search
+        (NS_VARIANT_EXTENDED): it draws features per leaf, or its monotone
+        method was given by name (the leaf's own term under no bound; under
+        'intermediate' and 'advanced' its splits bound other leaves too).
+        Read once per fit."""
+        return self.draws() or self.own_term_free()
+
+    def check_method_one_hot(self, one_hot: List[Bool]) raises:
+        """(lane w1074c) A method given by name is LightGBM's, and LightGBM
+        stops a fit that constrains a categorical feature under each of its
+        three methods: refuse a sign on a one-hot column in its words. One
+        body for both columns; once per fit, by a fit whose method was given
+        (`one_hot`: one flag a column; a column past the list is not
+        one-hot)."""
+        if not self.own_term_free():
+            return
+        for f in range(len(self.monotone)):  # driver-loop: over features (signs against the one-hot flags, once per fit)
+            if self.monotone[f] != Int32(0) and f < len(one_hot) and one_hot[f]:
+                raise Error(monotone_one_hot_refusal(f))
+
+    def draw_only(self) -> Bool:
+        """Whether the draw is all the spec asks: no value bound, no allowed
+        set, no L1 penalty and no step limit. Such a fit takes the constrained
+        search for its per-leaf feature rows and nothing else of it: every
+        loss the non-symmetric learner has, and its own leaf estimate."""
+        return (
+            self.draws()
+            and not self.has_monotone()
+            and self.group_count() == 0
+            and not (self.reg_alpha > Float32(0.0))
+            and not (self.max_delta_step > Float32(0.0))
+        )
 
     def has_sets(self) -> Bool:
         """Whether the fit has category-set columns."""
@@ -363,7 +479,10 @@ struct TSplitConstraints(Copyable, Movable):
 
     def shapes_tree(self) -> Bool:
         """Whether per-leaf state (value bounds, allowed-feature sets, a
-        leaf's own category set) propagates down the tree."""
+        leaf's own category set) propagates down the tree. (A fit that draws
+        features per leaf, lane w1074, holds per-leaf state too: the extended
+        instantiation of the search adds `draws()` itself, so this test is
+        the one the other fits ran.)"""
         return self.has_monotone() or self.group_count() > 0 or self.categorical
 
     def check_sets(self, one_hot: List[Bool]) raises:
@@ -425,6 +544,13 @@ struct TSplitConstraints(Copyable, Movable):
             raise Error("max_delta_step must be finite (0 or below is no limit)")
         if not isfinite(Float64(self.monotone_penalty)) or self.monotone_penalty < Float32(0.0):
             raise Error("monotone_penalty must be finite and nonnegative")
+        if self.monotone_method < 0 or self.monotone_method > 3:
+            raise Error(
+                "monotone_constraints_method must be 'basic', 'intermediate'"
+                " or 'advanced'"
+            )
+        if not (self.rsm > 0.0 and self.rsm <= 1.0):
+            raise Error("rsm must be a number in (0, 1]")
         if len(self.monotone) > 0 and len(self.monotone) != n_features:
             raise Error(
                 String("monotone_constraints holds ")
@@ -470,6 +596,11 @@ struct TSplitConstraints(Copyable, Movable):
                 "the bounded search of HistGradientBoosting takes no"
                 " reg_alpha, max_delta_step or monotone_penalty"
             )
+        if self.draws() or self.monotone_method != 0:
+            raise Error(
+                "the bounded search of HistGradientBoosting takes no rsm and"
+                " no monotone_constraints_method"
+            )
 
     def check_fit(
         self,
@@ -508,6 +639,13 @@ struct TSplitConstraints(Copyable, Movable):
         CTR-encoded categorical feature never reaches here
         (`split_constraints_on_columns` refuses it)."""
         self.check(n_features)
+        if self.draw_only():
+            # (lane w1074) rsm alone: the search's per-leaf feature rows and
+            # nothing else of the constrained learner, so no rule below is
+            # asked. (lane w1074b) Under either kind of tree: a symmetric
+            # tree draws once a level (`split_feature_draw.mojo`, THE RULE),
+            # which its own searches read; its refusal stood here.
+            return
         if not non_symmetric:
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"

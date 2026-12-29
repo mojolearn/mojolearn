@@ -405,6 +405,10 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
     if not request.active():
         return
     config.constraints = split_constraints_text(request)
+    if not request.constrains():
+        # (lane w1074) rsm below 1 alone: the request travels for its draw,
+        # and the fit keeps its own leaf estimate
+        return
     var solved = request.rows_rule and (config.loss == "MAE" or config.loss == "Quantile")
     if config.method_code < 0 and not solved:
         config.method_code = newton_code

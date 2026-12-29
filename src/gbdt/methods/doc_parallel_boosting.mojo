@@ -80,6 +80,7 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     dims_stat_planes,
     fit_oblivious_tree_structure,
     fit_oblivious_tree_structure_traced,
+    fit_oblivious_tree_structure_traced_drawn,
     split_stat_planes,
 )
 # TOMBSTONE: MOJOLEARN_SYM_BUF_ARENA (NEUTRAL: rab7-symbufarena 1000-taxi -0.2%; F12 M3 B/A 0.93..1.01 mixed) (the pointwise symmetric
@@ -95,6 +96,10 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     run_tree_layout_traced,
     TSynchronizedTensorTreeResult,
     TTreeWorkspace,
+)
+from gbdt.methods.greedy_subsets_searcher.level_draw_device import (
+    TCombinationLevelDraw,
+    TLevelDrawWorkspace,
 )
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
 from gbdt.ctrs.ctr_binarization import TBinarizationOptions
@@ -4013,7 +4018,18 @@ def fit_sym_rounds_on_device(
     return stopped
 
 
-def fit_with_test(
+def fit_with_test[
+    # (lane w1074b; a compile-time word since lane w1074c) CatBoost's rsm
+    # below 1 on SYMMETRIC trees: one draw of features a level
+    # (`greedy_subsets_searcher/split_feature_draw.mojo`, THE RULE). `train`
+    # takes the `True` instantiation for such a fit, once; every statement it
+    # adds is under `comptime if level_draws`, so the `False` one, which
+    # every other caller and every other fit runs, is the loop as it was: no
+    # word and no test of the draw in its trees. (A fit of Depthwise or
+    # Lossguide trees draws per leaf in its own instantiation of the
+    # non-symmetric search and runs the `False` loop.)
+    level_draws: Bool = False,
+](
     mut model: TAdditiveModel,
     ctx: DeviceContext,
     n_rows: Int,
@@ -4242,6 +4258,10 @@ def fit_with_test(
                 " feature_fraction below 1 is not implemented: the"
                 " combination slots are pinned in the fit's layout"
             )
+        # ((lane w1074c) with rsm below 1 the level-synchronized driver draws
+        # at each level, among that level's candidates, combinations
+        # included: `run_tree_ctr_tree[True]`; the refusal of the pair stood
+        # here)
     if feature_fraction < 1:
         # (audit w1070a) not the category-set columns of HistGradientBoosting's
         # categorical_features (`gbdt/train.mojo`, the same statement): the
@@ -4340,7 +4360,10 @@ def fit_with_test(
         )
     )
     var ns_variant = ns_variant_for(
-        min_child_hessian, len(split_constraints) > 0, draws_counted
+        min_child_hessian, len(split_constraints) > 0, draws_counted,
+        # (lane w1074, audit w1074a) rsm below 1 or monotone_constraints_method
+        # 'intermediate' / 'advanced': the extended instantiation; once per fit
+        len(split_constraints) > 0 and split_constraints[0].extended(),
     )
     # lane gbdt-constraints-3: whether the leaf walker runs its constrained
     # form (clamp to the leaf's bounds and the step limit, the L1
@@ -4358,6 +4381,11 @@ def fit_with_test(
         )
         leaf_cons_alpha = split_constraints[0].reg_alpha
         leaf_cons_delta = split_constraints[0].max_delta_step
+        if split_constraints[0].draw_only():
+            # (lane w1074) rsm below 1 alone: the search draws features per
+            # leaf and nothing bounds a leaf's value, so the leaves are this
+            # loss's own estimate, on every loss the policy grows
+            leaf_constrained = False
         if rows_rule:
             if draws_counted:
                 raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
@@ -4884,6 +4912,53 @@ def fit_with_test(
     # the non-symmetric arm's per-leaf pool (`TDepthwiseWorkspace`), same
     # span; `fit_non_symmetric_tree` re-keys it on the shape and reuses it
     var dws = List[TDepthwiseWorkspace]()
+    # (lane w1074b) rsm below 1 on SYMMETRIC trees: one draw of features a
+    # level, which the level's score launch reads as its skip bytes
+    # (`greedy_subsets_searcher/level_draw_device.mojo`). Built once, by such
+    # a fit only. (lane w1074c) `level_draws` is this function's compile-time
+    # parameter: `train` picks the instantiation once per fit, so the trees
+    # of every other fit test nothing of it (a local Bool, read once per
+    # tree, stood here). One test a fit keeps the two in step.
+    var level_draw = List[TLevelDrawWorkspace]()
+    var level_fit = (
+        not non_symmetric and len(split_constraints) == 1
+        and split_constraints[0].draws()
+    )
+    comptime if level_draws:
+        if not level_fit:
+            raise Error(
+                "fit_with_test: the instantiation that draws features a"
+                " level was taken for a fit of other trees or without rsm"
+                " below 1 (an internal bookkeeping fault; please report it)"
+            )
+        if len(tree_ctr) == 1:
+            # (lane w1074c) feature combinations: the level-synchronized
+            # driver draws at each level, among that level's candidates
+            # (`TCombinationLevelDraw`, over the fit's pinned layout)
+            if len(tree_ctr[0].level_draw) == 0:
+                var combination_draw = TCombinationLevelDraw(
+                    tree_ctr[0].layout, split_constraints[0].rsm,
+                    split_constraints[0].draw_seed,
+                )
+                tree_ctr[0].level_draw.append(combination_draw^)
+        elif not use_pointwise_searcher:
+            # the greedy searcher's rows; the pointwise searcher holds its
+            # levels' tables in its own score calcer
+            # (`pointwise_scores_calcer.mojo` `stage_level_draws`)
+            level_draw.append(
+                TLevelDrawWorkspace(
+                    ctx, len(fold_counts), split_constraints[0].rsm,
+                    split_constraints[0].draw_seed, max_depth,
+                    layout_for_test.hist_cells,
+                )
+            )
+    else:
+        if level_fit:
+            raise Error(
+                "fit_with_test: a fit of symmetric trees with rsm below 1"
+                " runs the instantiation that draws features a level (an"
+                " internal bookkeeping fault; please report it)"
+            )
     # the ESTIMATOR's pool (DEVIATION 1890), same span: every
     # `_estimate_and_apply` task of every permutation of every tree reuses
     # one set of gather/staging buffers, keyed by (n_rows, approx_dim) with
@@ -4978,6 +5053,10 @@ def fit_with_test(
         leaf_estimation_method, approx_dim, not device_plan.single(),
         n_estimators, need_estimation, len(tree_ctr) == 1,
     ) and detector.rule == 0  # a scikit-learn stopping rule is the host detector's only (lane w520-s4a)
+    comptime if level_draws:
+        # (lane w1074b) a fit that draws features a level stages each tree's
+        # rows from the host, as a sampled layout is: the host loop's
+        device_rounds = False
     # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
     # the model held before the first round, and the clock read once
     # immediately before the first round's first launch (after the seeds,
@@ -5874,26 +5953,54 @@ def fit_with_test(
                 comptime if _needs_magnitudes:
                     var dg_plane = d_planes[1].copy()
                     enqueue_snap_plane(ctx, dg_plane, pw_dims * n_rows, scale)
-                splits = fit_oblivious_tree_structure_traced(
-                    ctx,
-                    tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
-                    n_rows, max_depth, tree_cindex,
-                    d_planes[0], d_planes[1],
-                    est_sm if est_sm > 0 else 1,
-                    scale,
-                    score_function,
-                    pw_pool,
-                    trace, stage_times, _tree_tag(iteration),
-                    l2_leaf_reg,
-                    score_std_dev=pointwise_score_std_dev,
-                    seed=tree_seed,
-                    one_hot=one_hot,
-                    folds=pw_dim_folds,
-                    permutation_id=0,
-                    device_plan=device_plan,
-                    dim_count=pw_dims,
-                    pinned_class=objective == OBJECTIVE_MULTICLASS,
-                )
+                comptime if level_draws:
+                    # (lane w1074b) rsm below 1: the search of the `else`
+                    # below in its instantiation that draws features a
+                    # level; this is the fit's tree `iteration`
+                    splits = fit_oblivious_tree_structure_traced_drawn(
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        d_planes[0], d_planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        l2_leaf_reg,
+                        score_std_dev=pointwise_score_std_dev,
+                        seed=tree_seed,
+                        one_hot=one_hot,
+                        folds=pw_dim_folds,
+                        permutation_id=0,
+                        device_plan=device_plan,
+                        dim_count=pw_dims,
+                        pinned_class=objective == OBJECTIVE_MULTICLASS,
+                        level_rsm=split_constraints[0].rsm,
+                        draw_seed=split_constraints[0].draw_seed,
+                        draw_tree=iteration,
+                    )
+                else:
+                    splits = fit_oblivious_tree_structure_traced(
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        d_planes[0], d_planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        l2_leaf_reg,
+                        score_std_dev=pointwise_score_std_dev,
+                        seed=tree_seed,
+                        one_hot=one_hot,
+                        folds=pw_dim_folds,
+                        permutation_id=0,
+                        device_plan=device_plan,
+                        dim_count=pw_dims,
+                        pinned_class=objective == OBJECTIVE_MULTICLASS,
+                    )
             else:
                 var planes = split_stat_planes(ctx, stats, n_rows)
                 # lane/sym-quality: the gradient plane onto the tree's grid, as
@@ -5902,22 +6009,45 @@ def fit_with_test(
                 comptime if _needs_magnitudes:
                     var g_plane = planes[1].copy()
                     enqueue_snap_plane(ctx, g_plane, n_rows, scale)
-                splits = fit_oblivious_tree_structure_traced(
-                    ctx,
-                    tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
-                    n_rows, max_depth, tree_cindex,
-                    planes[0], planes[1],
-                    est_sm if est_sm > 0 else 1,
-                    scale,
-                    score_function,
-                    pw_pool,
-                    trace, stage_times, _tree_tag(iteration),
-                    l2_leaf_reg,
-                    score_std_dev=pointwise_score_std_dev,
-                    seed=tree_seed,
-                    one_hot=one_hot,
-                    device_plan=device_plan,
-                )
+                comptime if level_draws:
+                    # (lane w1074b) the one-output search of the `else`
+                    # below in its instantiation that draws features a level
+                    splits = fit_oblivious_tree_structure_traced_drawn(
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        planes[0], planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        l2_leaf_reg,
+                        score_std_dev=pointwise_score_std_dev,
+                        seed=tree_seed,
+                        one_hot=one_hot,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm,
+                        draw_seed=split_constraints[0].draw_seed,
+                        draw_tree=iteration,
+                    )
+                else:
+                    splits = fit_oblivious_tree_structure_traced(
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        planes[0], planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        l2_leaf_reg,
+                        score_std_dev=pointwise_score_std_dev,
+                        seed=tree_seed,
+                        one_hot=one_hot,
+                        device_plan=device_plan,
+                    )
             # TOMBSTONE: MOJOLEARN_SYM_REUSE_PARTITION (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (a
             # full-depth tree's final subsets as the partition); code recoverable at b639a2bd2.
             # Restore: git apply experiments/removed/MOJOLEARN_SYM_REUSE_PARTITION.patch.
@@ -5969,53 +6099,107 @@ def fit_with_test(
             # other column. Every fit without tree CTRs takes the fused
             # call in the `else` below, unchanged.
             var t_sym = loop_times.start()
-            sizes = run_tree_ctr_tree(
-                tree_ctr[0], tree_states, device_plan, ctx, learn_p,
-                tree_cindexes, approx_dim, stats, row_index, lcur,
-                splits, leaf_values, leaf_offsets,
-                trace, stage_times, _tree_tag(iteration),
-                need_estimation,
-                use_subtraction, not need_estimation,
-                learning_rate, l2_leaf_reg,
-                score_function,
-                objective == OBJECTIVE_MULTICLASS,
-                mags_opt^,
-                Float32(noise_mult * Float64(random_strength)),
-                tree_seed,
-            )
+            comptime if level_draws:
+                # (lane w1074c) rsm below 1: the driver of the `else` below
+                # in its instantiation that draws at each level, among that
+                # level's candidates (its arguments are that call's)
+                sizes = run_tree_ctr_tree[True](
+                    tree_ctr[0], tree_states, device_plan, ctx, learn_p,
+                    tree_cindexes, approx_dim, stats, row_index, lcur,
+                    splits, leaf_values, leaf_offsets,
+                    trace, stage_times, _tree_tag(iteration),
+                    need_estimation,
+                    use_subtraction, not need_estimation,
+                    learning_rate, l2_leaf_reg,
+                    score_function,
+                    objective == OBJECTIVE_MULTICLASS,
+                    mags_opt^,
+                    Float32(noise_mult * Float64(random_strength)),
+                    tree_seed,
+                )
+            else:
+                sizes = run_tree_ctr_tree(
+                    tree_ctr[0], tree_states, device_plan, ctx, learn_p,
+                    tree_cindexes, approx_dim, stats, row_index, lcur,
+                    splits, leaf_values, leaf_offsets,
+                    trace, stage_times, _tree_tag(iteration),
+                    need_estimation,
+                    use_subtraction, not need_estimation,
+                    learning_rate, l2_leaf_reg,
+                    score_function,
+                    objective == OBJECTIVE_MULTICLASS,
+                    mags_opt^,
+                    Float32(noise_mult * Float64(random_strength)),
+                    tree_seed,
+                )
             loop_times.stop_host("iter_tree_search", t_sym)
         else:
             var t_sym = loop_times.start()
-            sizes = run_tree_layout_traced(
-                device_plan,
-                ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
-                tree_cindex, stats, row_index, lcur,
-                Float32(0.0), Float32(0.0),
-                splits, leaf_values, leaf_offsets, ws,
-                trace, stage_times, _tree_tag(iteration),
-                need_estimation,
-                use_subtraction, not need_estimation,
-                learning_rate, l2_leaf_reg,
-                one_hot=one_hot,
-                score_function=score_function,
-                approx_dim=approx_dim,
-                mags_dev=mags_opt^,
-                # `MultiLogitOptimization` is set ONLY for MultiClass
-                # (`multiclass_targets.cpp:32-35`); OneVsAll has no pinned
-                # class, so its histogram carries every plane and the
-                # score needs no extra leaf contribution.
-                multiclass_optimization=objective
-                == OBJECTIVE_MULTICLASS,
-                # `options.RandomStrength *= randomStrengthMult`
-                # (`greedy_subsets_searcher.h:76`). The multiply happens
-                # HERE, in the boosting loop, exactly as their
-                # `CreateStructureSearcher` does it -- the searcher
-                # receives one number and never sees `mult`.
-                random_strength=Float32(
-                    noise_mult * Float64(random_strength)
-                ),
-                random_seed=tree_seed,
-            )
+            comptime if level_draws:
+                # (lane w1074b) rsm below 1: this tree's levels drawn and
+                # staged (one copy and one wait, at the tree's start), then
+                # the search of the `else` below in its `level_draws`
+                # instantiation, whose score launches read each level's row.
+                # The arguments are that call's, with the rows. (lane w1074c)
+                # Chosen at compile time: the trees of a fit that does not
+                # draw run the `else` and no test of the draw.
+                if feature_fraction < 1:
+                    level_draw[0].stage_tree(ctx, tree_layout.value())
+                else:
+                    level_draw[0].stage_tree(ctx, layout_for_test)
+                sizes = run_tree_layout_traced[HIST2_SMEM_MODE, True](
+                    device_plan,
+                    ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
+                    tree_cindex, stats, row_index, lcur,
+                    Float32(0.0), Float32(0.0),
+                    splits, leaf_values, leaf_offsets, ws,
+                    trace, stage_times, _tree_tag(iteration),
+                    need_estimation,
+                    use_subtraction, not need_estimation,
+                    learning_rate, l2_leaf_reg,
+                    one_hot=one_hot,
+                    score_function=score_function,
+                    approx_dim=approx_dim,
+                    mags_dev=mags_opt^,
+                    multiclass_optimization=objective
+                    == OBJECTIVE_MULTICLASS,
+                    random_strength=Float32(
+                        noise_mult * Float64(random_strength)
+                    ),
+                    random_seed=tree_seed,
+                    level_rows=Optional(level_draw[0].level_rows.copy()),
+                )
+            else:
+                sizes = run_tree_layout_traced(
+                    device_plan,
+                    ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
+                    tree_cindex, stats, row_index, lcur,
+                    Float32(0.0), Float32(0.0),
+                    splits, leaf_values, leaf_offsets, ws,
+                    trace, stage_times, _tree_tag(iteration),
+                    need_estimation,
+                    use_subtraction, not need_estimation,
+                    learning_rate, l2_leaf_reg,
+                    one_hot=one_hot,
+                    score_function=score_function,
+                    approx_dim=approx_dim,
+                    mags_dev=mags_opt^,
+                    # `MultiLogitOptimization` is set ONLY for MultiClass
+                    # (`multiclass_targets.cpp:32-35`); OneVsAll has no pinned
+                    # class, so its histogram carries every plane and the
+                    # score needs no extra leaf contribution.
+                    multiclass_optimization=objective
+                    == OBJECTIVE_MULTICLASS,
+                    # `options.RandomStrength *= randomStrengthMult`
+                    # (`greedy_subsets_searcher.h:76`). The multiply happens
+                    # HERE, in the boosting loop, exactly as their
+                    # `CreateStructureSearcher` does it -- the searcher
+                    # receives one number and never sees `mult`.
+                    random_strength=Float32(
+                        noise_mult * Float64(random_strength)
+                    ),
+                    random_seed=tree_seed,
+                )
             loop_times.stop_host("iter_tree_search", t_sym)
 
         # lane fix-g1-gbdt (`IDN_GBDT_SYM_EST_DEFER_DRAIN`): the search

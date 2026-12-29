@@ -30,7 +30,7 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| monotone methods 'intermediate' and 'advanced'; three score functions | B 5 | `boosting-parameters` |
+| three score functions. (`rsm` below 1 under `grow_policy='SymmetricTree'`, `use_pointwise_searcher` and `boosting_type='Ordered'`: written by lane w1074b; with feature combinations, `max_ctr_complexity` above 1, a level drawing among its own candidates: written by lane w1074c; not compiled, not run. Monotone methods 'intermediate' and 'advanced': written by lanes w1074, w1074a and w1074b from LightGBM's source, their five tests answered the same by lightgbm 4.7.0; `monotone_constraints_method='basic'` given by name as LightGBM's 'basic', the default `None` keeping the fit it was: written by lane w1074c, one test to be confirmed by `~/mojolearn-evidence/w1074/needs.txt` item 7 (f); not compiled, not run) | B 5 | `boosting-parameters` |
 | the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
@@ -197,8 +197,9 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
    `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
-   written (lane w1057, not run); its `rsm` below 1 is refused until the fit draws features at each split selection
-   (`~/mojolearn-evidence/w1056/from_w1057.txt`). Still open: its three
+   written (lane w1057, not run); its `rsm` below 1 draws features at each leaf's split under 'Depthwise' and
+   'Lossguide' and at each level of a symmetric tree (lanes w1074, w1074b: written, not compiled, not run). Still
+   open: its three
    UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
    NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
    and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
