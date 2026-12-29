@@ -21,9 +21,9 @@ measured (row 10). The filter is host-built exactly as theirs:
 op, the same bits on every host) with the two ends halved for an even
 frequency (exact).
 
-`SAB_ROTATE_CONV` starts `conv1d`'s sum at `block_idx.x % filter_size` and
-wraps: the same terms in a launch-dependent order. It MUST fail
-device-vs-oracle and launch invariance (README).
+The fault arm sequence/checks/sabotage/seam_5528_hw_rotate_conv.patch starts
+`conv1d`'s sum at `block_idx.x % filter_size` and wraps: the same terms in a
+launch-dependent order. It MUST fail device-vs-oracle and launch invariance.
 
 ============ DEVIATION 660 (2026-08-23): `batched_ls` WITHOUT cuSOLVER:
 ============ THE CLOSED-FORM PSEUDO-INVERSE OF [1, t] ======================
@@ -63,7 +63,6 @@ from std.math import fma
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from holtwinters.impl.internal.hw_utils import (
-    SAB_ROTATE_CONV,
     get_num_blocks,
     get_threads_per_block,
 )
@@ -94,18 +93,10 @@ def conv1d_kernel(
     if tid < batch_size:
         for o in range(output_size):
             var out = Float32(0.0)
-            comptime if SAB_ROTATE_CONV:
-                var start = Int(block_idx.x) % filter_size
-                for ii in range(filter_size):
-                    var i = (start + ii) % filter_size
-                    out = _f(identical_mul_add(
-                        filter.unsafe_load(i), inp.unsafe_load(tid + (i + o) * batch_size), out
-                    ))
-            else:
-                for i in range(filter_size):
-                    out = _f(identical_mul_add(
-                        filter.unsafe_load(i), inp.unsafe_load(tid + (i + o) * batch_size), out
-                    ))
+            for i in range(filter_size):
+                out = _f(identical_mul_add(
+                    filter.unsafe_load(i), inp.unsafe_load(tid + (i + o) * batch_size), out
+                ))
             output.unsafe_store(tid + o * batch_size, out)
 
 

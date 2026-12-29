@@ -29,8 +29,7 @@ every column measured). The spelling below is the pin, and the host oracle
 i.e. in every `a * x + b * y` the FIRST product (the parameter times the
 observation term) is the fused one and the second is a stored product.
 `fma` is `identical_mul_add` (a real fma under IDENTICAL, the naive chain
-under FAST); `ftz` compiles away under FAST. `SAB_SWAP_FMA` fuses the other
-product in the level update and must fail device-vs-oracle.
+under FAST); `ftz` compiles away under FAST.
 
 ============ DEVIATION 698 (2026-08-23): THE LANE'S ONE FLUSH-AND-FUSE
 ============ RULE, NAMED, BECAUSE IT IS NOT THEIR SPELLING ================
@@ -86,7 +85,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from holtwinters.impl.internal.hw_utils import (
-    SAB_SWAP_FMA,
     STMP_EPS,
     abs_device,
     bound_device,
@@ -111,8 +109,6 @@ def _f(x: Float32) -> Float32:
 def _mix(a: Float32, x: Float32, one_minus_a: Float32, y: Float32) -> Float32:
     """`a * x + (1 - a) * y` in the pinned spelling: the first product fused,
     the second stored. `one_minus_a` is the caller's `_f(1 - a)`."""
-    comptime if SAB_SWAP_FMA:
-        return _f(identical_mul_add(one_minus_a, y, _f(a * x)))
     return _f(identical_mul_add(a, x, _f(one_minus_a * y)))
 
 

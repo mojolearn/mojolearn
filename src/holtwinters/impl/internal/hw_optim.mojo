@@ -100,8 +100,8 @@ carries the vendor's payload (IDENTITY_PATHS row 39 FACT 2) and the
 per-iteration parameters are a RECORDED stage (`hw.opt.iterNNN.params`).
 MEASURED: `hw_check::check_hw_zero_series_keeps_start` fits an all-zero
 additive series: ours returns (0.4, 0.3, 0.3), criterion MIN_GRAD_NORM,
-niter 0, SSE 0, on device and oracle; the sabotage
-`MOJOLEARN_HW_SABOTAGE_NO_ZERO_DIR_GUARD` restores their step and the gate
+niter 0, SSE 0, on device and oracle; the fault arm
+`seam_5529_hw_zero_dir_guard.patch` restores their step and the gate
 FAILS with `hw.opt.iter000.params` = 0x7fc00000 (canonicalized, DEVIATION
 661) and final params (0, 0, 0). README carries the lines. The other
 NaN route (`rho_ = y.s = 0` when two consecutive gradients are bitwise
@@ -148,7 +148,7 @@ recorded card is expected to move; that is an expectation, not a rerun.
 MEASURED: nothing yet. `hw_check::check_hw_linesearch_limit_keeps_best`
 replays the first iteration's line search on the host, independently of
 the kernel and the oracle, and asserts the stored point is that replay's
-selection; the sabotage `MOJOLEARN_HW_SABOTAGE_LS_LAST` restores the last
+selection; the fault arm `seam_5533_hw_ls_last.patch` restores the last
 trial and must FAIL it. Both are UNBUILT as of this entry.
 ============================================================================
 
@@ -216,10 +216,6 @@ from holtwinters.impl.internal.hw_eval import (
     holtwinters_eval_device,
 )
 from holtwinters.impl.internal.hw_utils import (
-    SAB_CRIT_ORDER,
-    SAB_LS_LAST,
-    SAB_LS_TIE,
-    SAB_NO_ZERO_DIR_GUARD,
     abs_device,
     bound_device,
     max3,
@@ -276,10 +272,8 @@ def _sqrt_seam(x: Float32) -> Float32:
 @always_inline
 def _ls_reject(loss: Float32, target: Float32) -> Bool:
     """Their line-search rejection test `loss > loss_ref + step * cauchy`
-    (`hw_optim.cuh:485`), STRICT: an exact tie ACCEPTS the step. SAB_LS_TIE
-    loosens it to `>=` and must fail."""
-    comptime if SAB_LS_TIE:
-        return loss >= target
+    (`hw_optim.cuh:485`), STRICT: an exact tie ACCEPTS the step. The fault
+    arm sequence/checks/sabotage/seam_5531_hw_ls_tie.patch loosens it to `>=`."""
     return loss > target
 
 
@@ -479,12 +473,11 @@ def holtwinters_bfgs_optim_device(
         var step_size: Float32
         if linesearch_step_size <= Float32(0.0):
             var pp = _dot3(p1, p2, p3, p1, p2, p3)
-            comptime if not SAB_NO_ZERO_DIR_GUARD:
-                # DEVIATION 662: a zero direction is their min_grad_norm
-                # criterion met; theirs divides by sqrt(0) here.
-                if pp == Float32(0.0):
-                    decisions |= HW_DEC_ZERO_DIR
-                    return OPTIM_MIN_GRAD_NORM
+            # DEVIATION 662: a zero direction is their min_grad_norm
+            # criterion met; theirs divides by sqrt(0) here.
+            if pp == Float32(0.0):
+                decisions |= HW_DEC_ZERO_DIR
+                return OPTIM_MIN_GRAD_NORM
             step_size = _f(HW_LS_INITIAL / _sqrt_seam(pp))
         else:
             step_size = linesearch_step_size
@@ -536,12 +529,11 @@ def holtwinters_bfgs_optim_device(
             # stop tests and the BFGS update `s = step_size * p` below see
             # the point actually stored. A normal exit is untouched.
             decisions |= HW_DEC_LS_LIMIT
-            comptime if not SAB_LS_LAST:
-                step_size = best_step
-                nx1 = best_nx1
-                nx2 = best_nx2
-                nx3 = best_nx3
-                loss = best_loss
+            step_size = best_step
+            nx1 = best_nx1
+            nx2 = best_nx2
+            nx3 = best_nx3
+            loss = best_loss
         # end of line search
 
         # see if new {params} meet stop condition
@@ -561,25 +553,19 @@ def holtwinters_bfgs_optim_device(
             iter_trace.unsafe_store((it * 3 + 2) * batch_size + tid, x3)
         # Their order (`hw_optim.cuh:524-526`): param-diff is tested FIRST,
         # so on an iteration where both fire the reported criterion is
-        # MIN_PARAM_DIFF. SAB_CRIT_ORDER swaps the two tests and must move
-        # `hw.opt.criterion`.
+        # MIN_PARAM_DIFF. The fault arm seam_5532_hw_crit_order.patch swaps the
+        # two tests and must move `hw.opt.criterion`.
         # DEVIATION 699 bit 5: BOTH criteria true on this iteration is the
-        # exact tie SAB_CRIT_ORDER perturbs. Evaluated from the SAME two
+        # exact tie that arm perturbs. Evaluated from the SAME two
         # compares the returns below use; no arithmetic is added.
         var crit_param = min_param_diff > mx
         var crit_error = min_error_diff > abs_device(_f(loss - loss_ref))
         if crit_param and crit_error:
             decisions |= HW_DEC_BOTH_CRIT
-        comptime if SAB_CRIT_ORDER:
-            if crit_error:
-                return OPTIM_MIN_ERROR_DIFF
-            if crit_param:
-                return OPTIM_MIN_PARAM_DIFF
-        else:
-            if crit_param:
-                return OPTIM_MIN_PARAM_DIFF
-            if crit_error:
-                return OPTIM_MIN_ERROR_DIFF
+        if crit_param:
+            return OPTIM_MIN_PARAM_DIFF
+        if crit_error:
+            return OPTIM_MIN_ERROR_DIFF
 
         # next gradient
         var ng1 = Float32(0.0)
@@ -740,7 +726,7 @@ def holtwinters_optim_gpu_global_kernel(
         # DEVIATION 699: WHICH ARM of the clamp fired, per parameter, read
         # off the same compares `bound_device` makes. The LOW arm is where a
         # -0.0 and a NaN both land (neither is `> 0`), which is the decision
-        # SAB_CLAMP_GE breaks and that no numeric stage can distinguish from
+        # seam_5530_hw_clamp_ge.patch breaks and that no numeric stage can distinguish from
         # a value that was legitimately +0.0.
         if not (alpha_ > Float32(0.0)):
             decisions |= HW_DEC_ALPHA_LO

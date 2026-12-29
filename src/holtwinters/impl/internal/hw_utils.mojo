@@ -4,9 +4,8 @@
 """cuML `cpp/src/holtwinters/internal/hw_utils.cuh` (v26.08.00).
 
 The constants, the launch-geometry helpers and the three device helpers
-(`abs_device`, `bound_device`, `max3`). This file also carries the lane's
-sabotage defines (a no-op in every build that does not name them), so every
-sabotage has one switchboard.
+(`abs_device`, `bound_device`, `max3`). The family's fault arms are patches
+(sequence/checks/sabotage/seam_5527 to seam_5533, tools/identity_lanes/sequence.checks).
 
 ============ DEVIATION 663 (2026-08-23): `bound_device` IS A COMPARE CHAIN,
 ============ NOT `fminf(fmaxf(val, 0), 1)` ==================================
@@ -43,72 +42,6 @@ which is not a property anyone should rely on for a recorded stage.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.memory import bitcast
-from std.sys.compile import is_defined
-
-# ---------------------------------------------------------------------------
-# Sabotage switchboard (all no-ops unless the define is named on the command
-# line: `-D MOJOLEARN_HW_SABOTAGE_<NAME>=1`). README's sabotage table.
-# ---------------------------------------------------------------------------
-#: conv1d's filter sum starts at `block_idx.x % filter_size` and wraps (the
-#: order made a function of launch geometry). MUST FAIL device-vs-oracle and
-#: launch invariance.
-comptime SAB_ROTATE_CONV = is_defined["MOJOLEARN_HW_SABOTAGE_ROTATE_CONV"]()
-#: DEVIATION 662 off: a zero search direction takes their `0.866 / sqrt(0)`
-#: step. MUST FAIL the zero-series gate (NaN params, canonicalized).
-comptime SAB_NO_ZERO_DIR_GUARD = is_defined["MOJOLEARN_HW_SABOTAGE_NO_ZERO_DIR_GUARD"]()
-#: DEVIATION 663 off, arm 2 -- THE ARM THAT BITES. The compare chain's
-#: LOWER test loosened from `val > lo` to `val >= lo`, so a `-0.0` compares
-#: equal to `+0.0`, takes the value branch and SURVIVES the clamp. One
-#: character, and it is the exact mis-spelling a reader would write. MUST
-#: FAIL `check_hw_signed_zero_clamp` at the RECORDED clamp.
-comptime SAB_CLAMP_GE = is_defined["MOJOLEARN_HW_SABOTAGE_CLAMP_GE"]()
-#: the eval's level update with the OTHER product fused (`fma((1-a), lt,
-#: a*x)` instead of `fma(a, x, (1-a)*lt)`): a different contraction
-#: spelling. MUST FAIL device-vs-oracle (the oracle keeps the pinned one).
-comptime SAB_SWAP_FMA = is_defined["MOJOLEARN_HW_SABOTAGE_SWAP_FMA"]()
-#: THE OPTIMIZER'S TIE-BREAK, arm 1: the line-search acceptance test
-#: loosened from `loss > loss_ref + step * cauchy` to `>=`. On an EXACT tie
-#: -- and a tie is not exotic here: a flat or exactly-recovered series has
-#: `loss == loss_ref` and `cauchy == 0` -- theirs accepts the step and ours
-#: would take another halving, so `step_size`, `nx` and every bit after
-#: them move. MUST FAIL.
-comptime SAB_LS_TIE = is_defined["MOJOLEARN_HW_SABOTAGE_LS_TIE"]()
-#: THE OPTIMIZER'S TIE-BREAK, arm 2: the two stop criteria tested in the
-#: OTHER order (`min_error_diff` before `min_param_diff`). Their order
-#: (`hw_optim.cuh:524-526`) decides which criterion is REPORTED on an
-#: iteration where BOTH fire, and `hw.opt.criterion` is a recorded stage.
-#: Pure tie-break: no arithmetic changes, only the label -- and, because
-#: the criterion is what the fit returns, the answer a caller reads.
-comptime SAB_CRIT_ORDER = is_defined["MOJOLEARN_HW_SABOTAGE_CRIT_ORDER"]()
-#: DEVIATION 2717 off: when the line search hits `linesearch_iter_limit`,
-#: store the LAST trial point (the reference's behavior) instead of the
-#: trial with the lowest loss. Device only; the host oracle keeps the fix.
-#: MUST FAIL `check_hw_linesearch_limit_keeps_best` on every series where
-#: the last trial and the best trial differ in bits. UNBUILT as of
-#: 2026-09-15: no run has shown it failing yet.
-comptime SAB_LS_LAST = is_defined["MOJOLEARN_HW_SABOTAGE_LS_LAST"]()
-
-
-def hw_sabotage_name() -> String:
-    var s = String("")
-    comptime if SAB_ROTATE_CONV:
-        s += "ROTATE_CONV "
-    comptime if SAB_NO_ZERO_DIR_GUARD:
-        s += "NO_ZERO_DIR_GUARD "
-    comptime if SAB_CLAMP_GE:
-        s += "CLAMP_GE "
-    comptime if SAB_SWAP_FMA:
-        s += "SWAP_FMA "
-    comptime if SAB_LS_TIE:
-        s += "LS_TIE "
-    comptime if SAB_CRIT_ORDER:
-        s += "CRIT_ORDER "
-    comptime if SAB_LS_LAST:
-        s += "LS_LAST "
-    if s == "":
-        return String("none")
-    return s
-
 
 # #define STMP_EPS (1e-6)   -- a double literal converted to Dtype at use
 comptime STMP_EPS = Float32(Float64(1e-6))
@@ -172,17 +105,10 @@ def bound_device(val: Float32, lo: Float32 = Float32(0.0), hi: Float32 = Float32
     the file header): `v > lo ? v : lo`, then `r > hi ? hi : r`. `-lo` /
     NaN come out as `lo` (+0.0 at the default), `+inf` as `hi`."""
     var r: Float32
-    comptime if SAB_CLAMP_GE:
-        # the documented sabotage: `>=` lets a -0.0 through the lower test.
-        if val >= lo:
-            r = val
-        else:
-            r = lo
+    if val > lo:
+        r = val
     else:
-        if val > lo:
-            r = val
-        else:
-            r = lo
+        r = lo
     if r > hi:
         r = hi
     return r

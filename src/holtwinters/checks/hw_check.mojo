@@ -114,9 +114,8 @@ in order:
                                        MODES: nothing here is a numerics
                                        question
 
-SABOTAGES (each a `-D MOJOLEARN_HW_SABOTAGE_<NAME>=1` build, run under
-IDENTICAL, nothing edited; the README carries the failing lines and the
-measured verdict of every arm):
+SABOTAGES (each a patch, sequence/checks/sabotage/seam_5527 to seam_5533,
+listed with this driver in tools/identity_lanes/sequence.checks):
     FAIL on Apple, as they must
       ROTATE_CONV       conv1d's sum starts at block_idx.x % filter_size
       SWAP_FMA          the other product fused in the eval's level update
@@ -130,9 +129,8 @@ measured verdict of every arm):
                         stored at the limit; must fail
                         check_hw_linesearch_limit_keeps_best
 
-THE PACK ARMS (DEVIATION 930) are the same `-D MOJOLEARN_HW_SABOTAGE_<NAME>=1`
-switch, but they are declared in THIS file rather than on the switchboard in
-`holtwinters/impl/internal/hw_utils.mojo`, because they do not
+THE PACK ARMS (DEVIATION 930) are `-D MOJOLEARN_HW_SABOTAGE_<NAME>=1`
+switches declared in THIS file, because they do not
 sabotage a kernel: they corrupt the flat buffer after the pointer entry wrote
 it, which is byte for byte what a wrongly spelled writer would have left, and
 the buffer is all the assertions can see. Each must break the clauses named
@@ -218,7 +216,6 @@ from holtwinters.impl.internal.hw_utils import (
     HW_OPTIM_TPB,
     bound_device,
     hw_float32_inf,
-    hw_sabotage_name,
 )
 from holtwinters.impl.runner import (
     HW_ALPHA0,
@@ -797,11 +794,11 @@ def check_hw_device_equals_oracle() raises:
             bad = _compare_fit(name, f, o, fc, ofc)
         # ALWAYS, pass or fail: which stages moved and how many cells.
         var delta = _stage_delta(dpath, opath) + "; " + _cell_delta(f, o, fc, ofc)
-        if bad != "" or hw_sabotage_name() != "none":
+        if bad != "":
             print("  DELTA " + name + ": " + delta)
         if bad != "":
             comptime if IDENTICAL:
-                raise Error("check_hw_device_equals_oracle FAILED under IDENTICAL (sabotage " + hw_sabotage_name() + "): " + bad)
+                raise Error("check_hw_device_equals_oracle FAILED under IDENTICAL: " + bad)
             else:
                 print("  RECORDED [FAST] " + bad)
                 n_reported += 1
@@ -1065,7 +1062,7 @@ def check_hw_launch_invariance() raises:
                 if bad != "":
                     break
         if bad != "":
-            raise Error("check_hw_launch_invariance FAILED [" + _mode_name() + "] (sabotage " + hw_sabotage_name() + "): " + bad)
+            raise Error("check_hw_launch_invariance FAILED [" + _mode_name() + "]: " + bad)
         n_ok += 1
     print(
         "check_hw_launch_invariance OK [" + _mode_name() + "]: " + String(n_ok)
@@ -1079,7 +1076,7 @@ def check_hw_signed_zero_clamp() raises:
     var nan2 = bitcast[DType.float32](UInt32(0xFFC0BEEF))
     var b0 = bound_device(neg0)
     if bitcast[DType.uint32](b0) != UInt32(0):
-        raise Error("check_hw_signed_zero_clamp FAILED (sabotage " + hw_sabotage_name() + "): bound_device(-0.0) = " + hex32(b0) + ", expected 0x00000000")
+        raise Error("check_hw_signed_zero_clamp FAILED: bound_device(-0.0) = " + hex32(b0) + ", expected 0x00000000")
     if bitcast[DType.uint32](bound_device(nan)) != UInt32(0) or bitcast[DType.uint32](bound_device(nan2)) != UInt32(0):
         raise Error("check_hw_signed_zero_clamp FAILED: bound_device(NaN) = " + hex32(bound_device(nan)) + " / " + hex32(bound_device(nan2)))
     if bound_device(hw_float32_inf()) != Float32(1.0) or bound_device(Float32(-5.0)) != Float32(0.0) or bound_device(Float32(0.5)) != Float32(0.5) or bound_device(Float32(1.5)) != Float32(1.0):
@@ -1129,7 +1126,7 @@ def check_hw_signed_zero_clamp() raises:
         _ = ev^
     var bad = _first_diff("eval(-0.0) vs eval(+0.0)", results[0], results[1])
     if bad != "":
-        raise Error("check_hw_signed_zero_clamp FAILED on the device (sabotage " + hw_sabotage_name() + "): " + bad)
+        raise Error("check_hw_signed_zero_clamp FAILED on the device: " + bad)
     # and against the oracle at +0.0 (the clamp makes both +0.0)
     var ol = List[Float32]()
     var ot = List[Float32]()
@@ -1209,7 +1206,7 @@ def check_hw_signed_zero_clamp() raises:
     var got = hex32(ra[0]) + "/" + hex32(rb[0]) + "/" + hex32(rg[0])
     for s in range(bsz):
         if bitcast[DType.uint32](ra[s]) != UInt32(0) or bitcast[DType.uint32](rb[s]) != UInt32(0) or bitcast[DType.uint32](rg[s]) != UInt32(0):
-            raise Error("check_hw_signed_zero_clamp FAILED at the RECORDED clamp (sabotage " + hw_sabotage_name() + "): start (-0.0, NaN 0xffc0beef, -0.0) on the zero series bounded to " + hex32(ra[s]) + "/" + hex32(rb[s]) + "/" + hex32(rg[s]) + ", expected 0x00000000 x3")
+            raise Error("check_hw_signed_zero_clamp FAILED at the RECORDED clamp: start (-0.0, NaN 0xffc0beef, -0.0) on the zero series bounded to " + hex32(ra[s]) + "/" + hex32(rb[s]) + "/" + hex32(rg[s]) + ", expected 0x00000000 x3")
         if bitcast[DType.uint32](rsse[s]) != UInt32(0):
             raise Error("check_hw_signed_zero_clamp: zero series SSE " + hex32(rsse[s]))
     _ = zts^
@@ -1262,7 +1259,7 @@ def check_hw_zero_series_keeps_start() raises:
         )
         if not ok:
             raise Error(
-                "check_hw_zero_series_keeps_start FAILED (sabotage " + hw_sabotage_name() + "): series " + String(s)
+                "check_hw_zero_series_keeps_start FAILED: series " + String(s)
                 + " params " + String(f.alpha[s]) + "/" + String(f.beta[s]) + "/" + String(f.gamma[s])
                 + " (" + hex32(f.alpha[s]) + ") criterion " + criterion_name(Int(f.criterion[s])) + " niter " + String(f.niter[s])
                 + " sse " + hex32(f.sse[s]) + " iter000 " + it0
@@ -1464,7 +1461,7 @@ def check_hw_decision_branches() raises:
         var bad = _first_diff_i(name + " hw.opt.decisions", f.decisions, o.decisions)
         if bad != "":
             comptime if IDENTICAL:
-                raise Error("check_hw_decision_branches FAILED (sabotage " + hw_sabotage_name() + "): " + bad)
+                raise Error("check_hw_decision_branches FAILED: " + bad)
             else:
                 print("  RECORDED [FAST] " + bad)
         for s in range(BATCH):
@@ -1641,7 +1638,7 @@ def check_hw_decision_branches() raises:
     if n_rho_oracle != n_rho:
         var oracle_msg = String(
             "check_hw_decision_branches: RHO_ZERO is set by the device on "
-        ) + String(n_rho) + " series and by the HOST ORACLE on " + String(n_rho_oracle) + " at salt " + String(rho_salt) + " " + rho_kind_str + " (sabotage " + hw_sabotage_name() + "). The oracle shares no code with the kernel, so the branch is only really reached when both take it."
+        ) + String(n_rho) + " series and by the HOST ORACLE on " + String(n_rho_oracle) + " at salt " + String(rho_salt) + " " + rho_kind_str + ". The oracle shares no code with the kernel, so the branch is only really reached when both take it."
         comptime if IDENTICAL:
             raise Error(oracle_msg)
         else:
@@ -1649,7 +1646,7 @@ def check_hw_decision_branches() raises:
     var bad_rho = _first_diff_i("rho_zero hw.opt.decisions", f_rho.decisions, o_rho.decisions)
     if bad_rho != "":
         comptime if IDENTICAL:
-            raise Error("check_hw_decision_branches FAILED on the RHO_ZERO fixture (sabotage " + hw_sabotage_name() + "): " + bad_rho)
+            raise Error("check_hw_decision_branches FAILED on the RHO_ZERO fixture: " + bad_rho)
         else:
             print("  RECORDED [FAST] " + bad_rho)
     # H_NAN rides along, and whether it does is arithmetic, not luck: `rho_ ==
@@ -1732,8 +1729,7 @@ def check_hw_decision_branches() raises:
         if Int(dd[s]) != Int(ob.decisions[s]):
             comptime if IDENTICAL:
                 raise Error(
-                    "check_hw_decision_branches FAILED at the limit fixture (sabotage "
-                    + hw_sabotage_name() + "): series " + String(s) + " device decisions "
+                    "check_hw_decision_branches FAILED at the limit fixture: series " + String(s) + " device decisions "
                     + String(dd[s]) + " [" + _dec_names(Int(dd[s])) + "] oracle "
                     + String(ob.decisions[s]) + " [" + _dec_names(Int(ob.decisions[s])) + "]"
                 )
@@ -1938,7 +1934,7 @@ def _pack_forecast_sabotage() -> String:
 
 
 def _pack_sabotage_name() -> String:
-    """The pack arms this build names, in the shape `hw_sabotage_name` uses."""
+    """The pack arms this build names, "none" on a clean build."""
     var s = String("")
     if _pack_comps_sabotage() != "":
         s += "PACK_" + _pack_comps_sabotage() + " "
@@ -2863,7 +2859,7 @@ def check_hw_linesearch_limit_keeps_best() raises:
     )
     if n_bad > 0:
         var bad = (
-            "check_hw_linesearch_limit_keeps_best FAILED (sabotage " + hw_sabotage_name() + "): "
+            "check_hw_linesearch_limit_keeps_best FAILED: "
             + String(n_bad) + " series disagree; first: " + first_bad
         )
         comptime if IDENTICAL:
@@ -2895,8 +2891,8 @@ def check_hw_linesearch_limit_keeps_best() raises:
 
 def main() raises:
     print(
-        "== holtwinters/checks/hw_check.mojo [" + _mode_name() + "] sabotage="
-        + hw_sabotage_name() + " pack_sabotage=" + _pack_sabotage_name() + " =="
+        "== holtwinters/checks/hw_check.mojo [" + _mode_name() + "] pack_sabotage="
+ + _pack_sabotage_name() + " =="
     )
     check_hw_refusals()
     check_hw_decompose_vs_reference()

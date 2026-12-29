@@ -1,13 +1,12 @@
-diff --git a/holtwinters/impl/internal/hw_utils.mojo b/holtwinters/impl/internal/hw_utils.mojo
-index ef27b542b..bf73a92e2 100644
---- a/holtwinters/impl/internal/hw_utils.mojo
-+++ b/holtwinters/impl/internal/hw_utils.mojo
-@@ -92,7 +92,7 @@ comptime SAB_CLAMP_GE = is_defined["MOJOLEARN_HW_SABOTAGE_CLAMP_GE"]()
- #: the eval's level update with the OTHER product fused (`fma((1-a), lt,
- #: a*x)` instead of `fma(a, x, (1-a)*lt)`): a different contraction
- #: spelling. MUST FAIL device-vs-oracle (the oracle keeps the pinned one).
--comptime SAB_SWAP_FMA = is_defined["MOJOLEARN_HW_SABOTAGE_SWAP_FMA"]()
-+comptime SAB_SWAP_FMA = True
- #: THE OPTIMIZER'S TIE-BREAK, arm 1: the line-search acceptance test
- #: loosened from `loss > loss_ref + step * cauchy` to `>=`. On an EXACT tie
- #: -- and a tie is not exotic here: a flat or exactly-recovered series has
+diff --git a/holtwinters/impl/internal/hw_eval.mojo b/holtwinters/impl/internal/hw_eval.mojo
+--- a/holtwinters/impl/internal/hw_eval.mojo
++++ b/holtwinters/impl/internal/hw_eval.mojo
+@@ -109,7 +109,7 @@
+ def _mix(a: Float32, x: Float32, one_minus_a: Float32, y: Float32) -> Float32:
+     """`a * x + (1 - a) * y` in the pinned spelling: the first product fused,
+     the second stored. `one_minus_a` is the caller's `_f(1 - a)`."""
+-    return _f(identical_mul_add(a, x, _f(one_minus_a * y)))
++    return _f(identical_mul_add(one_minus_a, y, _f(a * x)))  # SABOTAGE seam-5527-hw-swap-fma (was MOJOLEARN_HW_SABOTAGE_SWAP_FMA): the other product fused; the oracle keeps the pinned one
+
+
+ @always_inline
