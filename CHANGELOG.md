@@ -173,10 +173,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   over the folds of every target dimension together. With `boosting_type` left unset a MultiRMSE fit stays `'Plain'`.
 - **`boosting_type='Ordered'` with `loss_function='QueryRMSE'`, `'PairLogit'`, `'QuerySoftMax'` and `'YetiRank'`** in
   `GradientBoosting`: the fit's permutations move whole query groups and its folds end at group ends, so a fold reads
-  its own groups alone. Numeric and one-hot features. With `boosting_type` left unset a ranking fit resolves to `'Ordered'` only for
-  `'QueryRMSE'` without `cat_features`; `'PairLogit'`, `'YetiRank'` and `'QueryRMSE'` with `cat_features` below 50000
-  rows at 500 iterations or more were refused and now run `'Plain'`. The fitted model answers what it used as
-  `boosting_type_`.
+  its own groups alone. Numeric, one-hot and categorical features (each category statistic reads the groups before its
+  own in the fold's permutation; no feature combinations). With `boosting_type` left unset a ranking fit resolves to
+  `'Ordered'` only for `'QueryRMSE'`; `'PairLogit'` and `'YetiRank'` below 50000 rows at 500 iterations or more were
+  refused and now run `'Plain'`. The fitted model answers what it used as `boosting_type_`.
 - **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
 - **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
   as CatBoost's do.

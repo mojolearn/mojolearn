@@ -376,8 +376,10 @@ def _feature_freq_column(
     return column^
 
 
-def _grouped_ctr_order(sizes: List[Int], n: Int, seed: UInt64) raises -> List[UInt32]:
-    var groups = learn_order_host(len(sizes), 0, 1, seed)
+def _grouped_ctr_order(sizes: List[Int], n: Int, seed: UInt64, permutation_id: Int) raises -> List[UInt32]:
+    """`launch_grouped_ctr_order`'s rows: permutation 0 for a Plain fit, an
+    Ordered fit's own (`gbdt/data/ordered_group_plan.mojo`)."""
+    var groups = learn_order_host(len(sizes), permutation_id, 1, seed)
     var starts = List[Int](capacity=len(sizes))
     var shuffled_starts = List[Int](capacity=len(sizes))
     var seen = 0
@@ -713,6 +715,9 @@ def gbdt_ctr_host_prelude(
     # category, so the unseen category's code (the count itself) has a bin of
     # its own at predict; read once per one-hot column, at the grid
     set_counts: List[Int] = List[Int](),
+    # (lane w1089g) an Ordered fit over `query_sizes`: an order, and an
+    # index, a permutation of its folds; a Plain grouped fit holds one order
+    grouped_permutations: Bool = False,
 ) raises -> GbdtCtrHostShape:
     """Everything a categorical host fit does before its boosting loop
     (steps 1 to 4 of the module docstring, and the held-out index of step
@@ -778,7 +783,9 @@ def gbdt_ctr_host_prelude(
         reads_target and gbdt_has_ctr_columns(kinds)
     )
     var grouped = len(query_sizes) > 0
-    if grouped and has_permutation_features and (permutation_count > 1 or max_ctr_complexity > 1):
+    if grouped and has_permutation_features and (
+        (permutation_count > 1 and not grouped_permutations) or max_ctr_complexity > 1
+    ):
         raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
     var perm_count = permutation_count
     if perm_count == -1:
@@ -831,7 +838,7 @@ def gbdt_ctr_host_prelude(
             # an Ordered fit passes its fold permutation block, so order
             # p IS its fold permutation p (`ordered_permutations`)
             if grouped and has_permutation_features:
-                ctr_orders.append(_grouped_ctr_order(query_sizes, n_rows, params.random_seed))
+                ctr_orders.append(_grouped_ctr_order(query_sizes, n_rows, params.random_seed, p))
             else:
                 ctr_orders.append(learn_order_host(n_rows, p, order_block, params.random_seed))
 

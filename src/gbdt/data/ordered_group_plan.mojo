@@ -26,6 +26,11 @@ are built over that permutation's own grouping):
     group, so a group's derivatives never read a row outside the fold.
     Groups of different sizes give the permutations different boundaries.
   * A pool of fewer than four groups is refused in CatBoost's words.
+  * (lane w1089g) Category statistics that read the target follow the SAME
+    permutations: permutation `p`'s estimation order is this plan's row order
+    of `p`, a row reads the queries before its own in it, and the fit holds
+    one compressed index a permutation, as the ungrouped Ordered fit does
+    (`feature_parallel_dataset_builder.cpp:124-160`).
 
 `bounds[p]` holds two row counts a fold, `[estimate right, quality right]`
 (every estimate slice starts at row 0 and every quality slice at the
@@ -45,15 +50,6 @@ comptime _PlanIntPtr = MutPointer[Int, MutUntrackedOrigin]
 
 #: `const ui32 maxFolds = 18` (`dynamic_boosting.h:179`)
 comptime ORDERED_GROUP_MAX_FOLDS = 18
-
-def ordered_grouped_ctr_refusal() -> String:
-    """The refusal of category statistics under a grouped Ordered fit (both
-    columns raise these words)."""
-    var words = String("boosting_type='Ordered' with a ranking loss takes numeric and one-hot")
-    words += " features: a categorical feature above one_hot_max_size is not carried"
-    words += " (its statistics would follow the query permutations); pass"
-    words += " boosting_type='Plain' or one_hot_max_size at its number of categories"
-    return words^
 
 
 def ordered_grouped_served_loss(loss: String) -> Bool:

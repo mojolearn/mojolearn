@@ -41,10 +41,10 @@ different sizes):
     estimation permutation's order; the held-out loss the Plain grouped
     fit's (`GroupedTestLoss`).
 
-Numeric and one-hot features. A categorical feature above `one_hot_max_size`
-(category statistics) is refused in words: the statistics of an Ordered fit
-are read in the fold permutations' order, and the statistics over query groups
-under these permutations are not written.
+Numeric, one-hot and (lane w1089g) categorical features, the last with one
+compressed index a permutation (`gbdt_ctr_host_prelude` over the plan's own
+group permutations), as the device fit's; feature combinations are refused by
+the caller (`mojolearn_gbdt_host_run.mojo`).
 """
 
 from checks.fixed_point import choose_scale
@@ -56,7 +56,6 @@ from gbdt.data.ordered_group_plan import (
     OrderedGroupPairs,
     ordered_group_pairs,
     ordered_group_plan,
-    ordered_grouped_ctr_refusal,
 )
 from gbdt.data.pairs import PairList, generate_pairs, order_pairs_by_winner
 from gbdt.host.gbdt_oracle_pair import (
@@ -374,18 +373,20 @@ def gbdt_ordered_grouped_host_fit[
     var cat_one_hot = List[Bool]()
     var cat_tables = List[TCtrValueTable]()
     var cat_tree_state = List[GbdtTreeCtrHost]()
+    var ctr_columns = 0
     if cat_on:
-        # one permutation and single-feature statistics: a fit with category
-        # statistics is refused below, so the prelude's orders are not read
+        # (lane w1089g) the statistics over the plan's own group permutations,
+        # one compressed index each (one for all of them without a statistic
+        # that reads the target); the estimation permutation is the last
         var shape = gbdt_ctr_host_prelude(
             x_colmajor, y, n_rows, n_features, params, flags,
-            1, -1, 1,
+            opts.permutation_count, -1, 1,
             eval.x_colmajor, eval.n_rows, 1, grid, pidx,
             test_cindex, cat_one_hot, cat_tables, cat_tree_state, List[GbdtHostGrid](),
+            group_sizes, grouped_permutations=True,
         )
-        if shape.ctr_column_count > 0:
-            raise Error(ordered_grouped_ctr_refusal())
         n_cols = shape.n_columns
+        ctr_columns = shape.ctr_column_count
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -397,6 +398,18 @@ def gbdt_ordered_grouped_host_fit[
         pidx.append(
             _binarize_columns(x_colmajor, n_rows, n_features, grid, layout)
         )
+    # which index a permutation reads: its own, or the one there is (the device
+    # fit's `index_of`)
+    var n_indexes = len(pidx)
+    if n_indexes != 1 and n_indexes != perm_count:
+        raise Error(
+            "gbdt_ordered_grouped_host_fit: " + String(n_indexes) + " compressed"
+            " indexes for " + String(perm_count) + " permutations (an internal"
+            " bookkeeping fault; please report it)"
+        )
+    var index_of = List[Int]()
+    for p in range(perm_count):  # small-loop(perm_count: permutations, a handful)
+        index_of.append(p if n_indexes > 1 else 0)
     var blocks = blocks_for(layout, n_rows)
     var helpers = List[_PwHelper]()
     for b in range(len(blocks)):  # driver-loop: over the policy blocks of the layout
@@ -753,7 +766,7 @@ def gbdt_ordered_grouped_host_fit[
                 )
                 tree_left = tree_left_out(grid.fold_counts, tree_folds, grid.source)
             splits = _ordered_tree_structure_levels_drawn(
-                _u32_ptr(pidx[0]), helpers, max_depth, sw, sg,
+                _u32_ptr(pidx[index_of[learn_p]]), helpers, max_depth, sw, sg,
                 doc_ids, part_bounds_of[learn_p],
                 fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
                 feat_mask, cat_one_hot, cat_tree_state, 0, pidx,
@@ -763,17 +776,21 @@ def gbdt_ordered_grouped_host_fit[
             )
         else:
             splits = _ordered_tree_structure_levels(
-                _u32_ptr(pidx[0]), helpers, max_depth, sw, sg,
+                _u32_ptr(pidx[index_of[learn_p]]), helpers, max_depth, sw, sg,
                 doc_ids, part_bounds_of[learn_p],
                 fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
                 feat_mask, cat_one_hot, cat_tree_state, 0, pidx,
                 test_cindex, False, score_std, tree_seed,
             )
-        var bins = List[Int](length=n, fill=0)
-        _ordered_leaf_bins(
-            pidx[0], splits, feat_offset, feat_shift, feat_mask,
-            cat_one_hot, n, bins,
-        )
+        # every row's leaf, one plane an index
+        var bins_of = List[List[Int]]()
+        for q in range(n_indexes):  # driver-loop: over the fit's indexes (one, or one a permutation), each one's rows across the tasks
+            var bins = List[Int](length=n, fill=0)
+            _ordered_leaf_bins(
+                pidx[q], splits, feat_offset, feat_shift, feat_mask,
+                cat_one_hot, n, bins,
+            )
+            bins_of.append(bins^)
         var n_leaves = 1 << len(splits)
         # ---- the leaves: every (learn permutation, fold) task, then the
         # estimation permutation's (the model's) ----
@@ -787,7 +804,7 @@ def gbdt_ordered_grouped_host_fit[
                     if est_pairs[lp][f].__bool__():
                         _ = _ordered_grouped_task_host[False, True](
                             loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
-                            perms[lp], bins, cursors[lp][f], lr, l2, weights,
+                            perms[lp], bins_of[index_of[lp]], cursors[lp][f], lr, l2, weights,
                             prefix_sizes[lp][2 * f], rank_est[lp][f], est_pairs[lp][f],
                         )
                 elif yeti:
@@ -795,34 +812,34 @@ def gbdt_ordered_grouped_host_fit[
                     # evaluations
                     _ = _ordered_grouped_task_host[False, True](
                         loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
-                        perms[lp], bins, cursors[lp][f], lr, l2, weights,
+                        perms[lp], bins_of[index_of[lp]], cursors[lp][f], lr, l2, weights,
                         prefix_sizes[lp][2 * f], rank_est[lp][f], None,
                         yeti_est[lp][f], yeti_rand.next_uniform_l(),
                     )
                 else:
                     _ = _ordered_grouped_task_host[softmax](
                         loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
-                        perms[lp], bins, cursors[lp][f], lr, l2, weights,
+                        perms[lp], bins_of[index_of[lp]], cursors[lp][f], lr, l2, weights,
                         prefix_sizes[lp][2 * f], rank_est[lp][f],
                     )
         var leaves: List[Float32]
         comptime if pairwise:
             if full_pairs[0].__bool__():
                 leaves = _ordered_grouped_task_host[False, True](
-                    loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                    loss, n, n, n_leaves, y, perms[est_p], bins_of[index_of[est_p]], est_cursor, lr, l2,
                     weights, plan.sizes[est_p], rank_full[0], full_pairs[0],
                 )
             else:
                 leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
         elif yeti:
             leaves = _ordered_grouped_task_host[False, True](
-                loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                loss, n, n, n_leaves, y, perms[est_p], bins_of[index_of[est_p]], est_cursor, lr, l2,
                 weights, plan.sizes[est_p], rank_full[0], None, yeti_full[0],
                 yeti_rand.next_uniform_l(),
             )
         else:
             leaves = _ordered_grouped_task_host[softmax](
-                loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                loss, n, n, n_leaves, y, perms[est_p], bins_of[index_of[est_p]], est_cursor, lr, l2,
                 weights, plan.sizes[est_p], rank_full[0],
             )
         for level in range(len(splits)):  # driver-loop: over the tree's levels
@@ -916,7 +933,7 @@ def gbdt_ordered_grouped_host_fit[
     var base_text = String("")
     if cat_on:
         base_text = gbdt_ctr_host_model_text_of(
-            model, cat_one_hot, cat_tables, 0, TCombinationCtrs(),
+            model, cat_one_hot, cat_tables, ctr_columns, TCombinationCtrs(),
         )
     else:
         base_text = gbdt_host_model_text(model)

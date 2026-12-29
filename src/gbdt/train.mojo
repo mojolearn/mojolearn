@@ -204,7 +204,6 @@ from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutp
 # lane w1089d: Ordered boosting over query groups (the ranking losses)
 from gbdt.methods.ordered_grouped import fit_ordered_grouped
 from gbdt.data.ordered_group_plan import (
-    ordered_grouped_ctr_refusal,
     ordered_grouped_refusal,
     ordered_grouped_served_loss,
 )
@@ -1907,28 +1906,12 @@ def train(
     var grouped_ctr = is_querywise and has_permutation_features
     if grouped_ctr and lightgbm_rank:
         query_sizes = group_sizes.copy()
-    if grouped_ctr and (permutation_count > 1 or cat_params.max_tensor_complexity > 1):
+    # (lane w1089g) an Ordered fit over query groups holds an order, and an
+    # index, a permutation of its folds; a Plain one the one order
+    if grouped_ctr and ((permutation_count > 1 and not ordered) or cat_params.max_tensor_complexity > 1):
         raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
-    var ordered_ctr_column = False
-    comptime if CTR_ONEHOT_DEVICE:
-        if ordered:
-            # driver-loop: over the features
-            for f in range(n_features):
-                if symctr_unique[f] > 0 and (
-                    symctr_unique[f] > cat_params.one_hot_max_size
-                ):
-                    ordered_ctr_column = True
-                    break
-    if ordered and len(cat_features) == n_features and symctr_host_prepass:
-        for f in range(n_features):
-            if not cat_features[f]:
-                continue
-            var maxc_o = cat_column_max_code(
-                ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device
-            )
-            if maxc_o + 1 > cat_params.one_hot_max_size:
-                ordered_ctr_column = True
-                break
+    # ((lane w1089g) a second pass over an Ordered fit's categorical columns
+    # stood here for a flag no statement read)
     # ORDERED CTRS (lane cat-ctr, 2026-11-21). A categorical column above
     # `one_hot_max_size` builds CTRs under Ordered as under Plain, and the
     # permutation-dependent ones (Borders) get the reference's dataset per
@@ -1951,7 +1934,7 @@ def train(
         )
     var perm_count = permutation_count
     if perm_count == -1:
-        perm_count = 1 if is_querywise else DEFAULT_PERMUTATION_COUNT
+        perm_count = 1 if is_querywise and not ordered else DEFAULT_PERMUTATION_COUNT
     if perm_count < 1:
         # `CB_ENSURE(PermutationCount.Get() > 0)` (`boosting_options.cpp:67`)
         raise Error(
@@ -2063,7 +2046,7 @@ def train(
         for p in range(perm_count):  # small-loop(perm_count: permutations): one order launch per permutation, written on the device
             var d_ord = ctx.enqueue_create_buffer[DType.uint32](n_rows)
             if grouped_ctr:
-                ctr_query_ids = Optional(launch_grouped_ctr_order(ctx, d_ord, query_sizes, n_rows, random_seed))
+                ctr_query_ids = Optional(launch_grouped_ctr_order(ctx, d_ord, query_sizes, n_rows, random_seed, p))
             else:
                 launch_ctr_estimation_order(ctx, d_ord, n_rows, p, random_seed, ctr_order_block)
             d_orders.append(d_ord^)
@@ -3395,11 +3378,13 @@ def train(
         if is_querywise:
             # (lane w1089d) a ranking loss: the Ordered fit over the query
             # groups, whose permutations move whole groups and whose folds
-            # end at group ends (gbdt/methods/ordered_grouped.mojo). Numeric
-            # and one-hot features: category statistics are refused in the
-            # words both columns raise. One test a fit.
-            if ctr_column_count > 0 or tree_on:
-                raise Error(ordered_grouped_ctr_refusal())
+            # end at group ends (gbdt/methods/ordered_grouped.mojo). (lane
+            # w1089g) Its category statistics follow the same permutations:
+            # `cindexes` holds one index a permutation when a column of the fit
+            # does, and one for every permutation otherwise (they were refused
+            # here).
+            if tree_on:
+                raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
             var o_groups = List[Int](capacity=len(query_sizes))
             for g in range(len(query_sizes)):  # driver-loop: over the groups (their sizes widened once per fit; the plan's running sums follow)
                 o_groups.append(Int(query_sizes[g]))
@@ -3412,7 +3397,7 @@ def train(
                     o_groups.append(Int(group_sizes[g]))
                 if o_draws or feature_fraction < 1:
                     o_out = fit_ordered_grouped[True, False, True](
-                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                         max_depth, device_multiprocessor_count(ctx),
                         column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                         od_kind, od_pvalue, od_wait,
@@ -3424,7 +3409,7 @@ def train(
                     )
                 else:
                     o_out = fit_ordered_grouped[False, False, True](
-                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                         max_depth, device_multiprocessor_count(ctx),
                         column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                         od_kind, od_pvalue, od_wait,
@@ -3452,7 +3437,7 @@ def train(
                     _ = len(o_pair_prep.row_weights)
                 if o_draws or feature_fraction < 1:
                     o_out = fit_ordered_grouped[True, True](
-                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                         max_depth, device_multiprocessor_count(ctx),
                         column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                         od_kind, od_pvalue, od_wait,
@@ -3467,7 +3452,7 @@ def train(
                     )
                 else:
                     o_out = fit_ordered_grouped[False, True](
-                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                         max_depth, device_multiprocessor_count(ctx),
                         column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                         od_kind, od_pvalue, od_wait,
@@ -3480,7 +3465,7 @@ def train(
                 # (lane w1089f) YetiRank: the fit's `yeti` instantiation, a
                 # task table a prefix
                 o_out = fit_ordered_grouped[True, False, False, True](
-                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                     max_depth, device_multiprocessor_count(ctx),
                     column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                     od_kind, od_pvalue, od_wait,
@@ -3492,7 +3477,7 @@ def train(
                 )
             elif is_yeti_rank:
                 o_out = fit_ordered_grouped[False, False, False, True](
-                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                     max_depth, device_multiprocessor_count(ctx),
                     column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                     od_kind, od_pvalue, od_wait,
@@ -3500,7 +3485,7 @@ def train(
                 )
             elif o_draws or feature_fraction < 1:
                 o_out = fit_ordered_grouped[True](
-                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                     max_depth, device_multiprocessor_count(ctx),
                     column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                     od_kind, od_pvalue, od_wait,
@@ -3512,7 +3497,7 @@ def train(
                 )
             else:
                 o_out = fit_ordered_grouped(
-                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
                     max_depth, device_multiprocessor_count(ctx),
                     column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
                     od_kind, od_pvalue, od_wait,

@@ -1,6 +1,6 @@
 --- a/gbdt/train.mojo
 +++ b/gbdt/train.mojo
-@@ -2030,4 +2030,4 @@
+@@ -2001,4 +2001,4 @@
      if target_dim != 1:
          ctr_target = targets.create_sub_buffer[DType.float32](
 -            (target_dim - 1) * n_rows, n_rows

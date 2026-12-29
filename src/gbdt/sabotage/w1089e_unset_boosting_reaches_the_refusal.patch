@@ -1,9 +1,0 @@
---- a/gbdt/gbdt_schema.mojo
-+++ b/gbdt/gbdt_schema.mojo
-@@ -2230,5 +2230,5 @@
-                       # not: unset stays 'Plain' for it) and refused in words for the others.)
-                       or (_in(loss, _querywise_losses()) and not _is(loss, "QueryRMSE"))
--                      or (_is(loss, "QueryRMSE") and _truthy(v[_CAT])))
-+                      or False)  # SABOTAGE w1089e-unset-boosting-reaches-the-refusal: boosting_type left unset resolves to 'Ordered' for a QueryRMSE fit with categorical features, which the Ordered fit over query groups refuses (one body of both columns)
-     c.ordered_max_rows = _ORDERED_MAX_ROWS
-     c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS

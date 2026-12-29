@@ -1235,6 +1235,12 @@ def _gbdt_fit_ordered_arm(
             )
         if (n_eval_rows > 0) != (len(o_eval_groups) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
+        if max_ctr_complexity > 1 and len(flags) > 0:
+            # (lane w1089g) `train`'s refusal, in its words: the fit makes its
+            # statistics of single features. Read by a fit that asks for
+            # combinations alone
+            if gbdt_has_ctr_columns(gbdt_ctr_column_kinds(flags, x, n_rows, n_features)):
+                raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
         if loss == String("QuerySoftMax"):
             # (lane w1089f) QuerySoftMax: the fit's `softmax` instantiation,
             # with `train`'s refusals of this loss in its words (the targets

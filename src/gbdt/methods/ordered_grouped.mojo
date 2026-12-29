@@ -57,8 +57,14 @@ there), in which each permutation has its own boundaries:
      estimation permutation's order; with a held-out set, the Plain grouped
      fit's test cursor, loss and detector.
 
-Numeric and one-hot features (one compressed index). The caller
-(`gbdt/train.mojo`) refuses category statistics in words.
+Numeric, one-hot and (lane w1089g) categorical features: the statistics of a
+categorical feature that read the target follow the fit's own group
+permutations, so the fit holds one compressed index a permutation (as
+`fit_ordered`'s `perm_cindexes`): a tree is searched on the index of the
+permutation it draws, a fold model's leaves are read off its permutation's
+index and the model's off the estimation permutation's. A fit without such a
+column holds one index and one plane of leaves, as it did. Feature
+combinations are refused by the caller (`gbdt/train.mojo`).
 
 The host column is `gbdt/host/gbdt_oracle_ordered_grouped.mojo`, statement for
 statement. Every reduction a decision reads is a fixed-order device fold, as
@@ -441,7 +447,11 @@ def fit_ordered_grouped[
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
-    mut cindex: DeviceBuffer[DType.uint32],
+    # (lane w1089g) the fit's compressed indexes: one for every permutation,
+    # or one a permutation, in the plan's order, when the fit's category
+    # statistics follow the permutations (the model's leaves are the last
+    # one's, the estimation permutation's)
+    cindexes: List[DeviceBuffer[DType.uint32]],
     mut targets: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
     n_rows: Int,
@@ -698,7 +708,21 @@ def fit_ordered_grouped[
     var boot_mags = ctx.enqueue_create_buffer[DType.float32](
         2 * bootstrap_grid_blocks(max_total)
     )
-    var bins = ctx.enqueue_create_buffer[DType.uint32](n_rows)
+    # every row's leaf, one plane an index (lane w1089g), and which index a
+    # permutation reads: its own, or the one there is
+    var n_indexes = len(cindexes)
+    if n_indexes != 1 and n_indexes != perm_count:
+        raise Error(
+            "fit_ordered_grouped: " + String(n_indexes) + " compressed indexes"
+            " for " + String(perm_count) + " permutations (an internal"
+            " bookkeeping fault; please report it)"
+        )
+    var bins_of = List[DeviceBuffer[DType.uint32]]()
+    for _ in range(n_indexes):  # small-loop(the fit's indexes, a handful): one plane each, once per fit
+        bins_of.append(ctx.enqueue_create_buffer[DType.uint32](n_rows))
+    var index_of = List[Int]()
+    for p in range(perm_count):  # small-loop(perm_count: permutations, a handful)
+        index_of.append(p if n_indexes > 1 else 0)
     var task_htab = ctx.enqueue_create_host_buffer[DType.uint32](
         3 * (1 << max_depth)
     )
@@ -938,7 +962,7 @@ def fit_ordered_grouped[
 
         # 4. the structure, on the drawn permutation's folds
         times.begin(ctx)
-        var search_idx = cindex.copy()
+        var search_idx = cindexes[index_of[learn_p]].copy()
         var splits: List[TBinarySplit]
         comptime if level_draws:
             var tree_left = List[Bool]()
@@ -975,16 +999,18 @@ def fit_ordered_grouped[
         # 5. every row's leaf, each permutation's partition by it (one drain
         # for all of them), then the fold models and the estimation model
         times.begin(ctx)
-        if len(splits) == 0:
-            enqueue_fill(ctx, bins, UInt32(0))
-        else:
-            compute_bins_for_model(
-                ctx, layout, splits, len(splits), cindex, n_rows, bins
-            )
+        for q in range(n_indexes):  # driver-loop: over the fit's indexes (one, or one a permutation)
+            if len(splits) == 0:
+                enqueue_fill(ctx, bins_of[q], UInt32(0))
+            else:
+                var leaf_idx = cindexes[q].copy()
+                compute_bins_for_model(
+                    ctx, layout, splits, len(splits), leaf_idx, n_rows, bins_of[q]
+                )
         var n_leaves = 1 << len(splits)
         for p in range(perm_count):  # driver-loop: over the permutations
             parts[p].enqueue_sort(
-                ctx, bins, dperms[p], n_leaves, part_counts, part_prefix
+                ctx, bins_of[index_of[p]], dperms[p], n_leaves, part_counts, part_prefix
             )
         ctx.synchronize()
         for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): settle orchestration per permutation
@@ -1001,7 +1027,7 @@ def fit_ordered_grouped[
                         _ = _ordered_grouped_task[True](
                             ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
                             plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                            dperms[lp], parts[lp], task_htab, task_dtab, bins,
+                            dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
                             cursors[lp][f], opts, sm_count,
                             est_pools[lp * max_folds + f], trace,
                             tag + ".perm." + String(lp) + ".fold." + String(f),
@@ -1014,7 +1040,7 @@ def fit_ordered_grouped[
                     _ = _ordered_grouped_task[False, False, True](
                         ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
                         plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                        dperms[lp], parts[lp], task_htab, task_dtab, bins,
+                        dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
                         cursors[lp][f], opts, sm_count,
                         est_pools[lp * max_folds + f], trace,
                         tag + ".perm." + String(lp) + ".fold." + String(f),
@@ -1028,7 +1054,7 @@ def fit_ordered_grouped[
                     _ = _ordered_grouped_task[False, softmax](
                         ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
                         plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                        dperms[lp], parts[lp], task_htab, task_dtab, bins,
+                        dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
                         cursors[lp][f], opts, sm_count,
                         est_pools[lp * max_folds + f], trace,
                         tag + ".perm." + String(lp) + ".fold." + String(f),
@@ -1043,7 +1069,7 @@ def fit_ordered_grouped[
             if full_pairs[0].__bool__():
                 leaves = _ordered_grouped_task[True](
                     ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins_of[index_of[est_p]],
                     est_cursor, opts, sm_count, est_pools[est_slot], trace,
                     tag + ".estimation", est_times, walker_times,
                     q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
@@ -1055,7 +1081,7 @@ def fit_ordered_grouped[
         elif yeti:
             leaves = _ordered_grouped_task[False, False, True](
                 ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-                dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                dperms[est_p], parts[est_p], task_htab, task_dtab, bins_of[index_of[est_p]],
                 est_cursor, opts, sm_count, est_pools[est_slot], trace,
                 tag + ".estimation", est_times, walker_times,
                 q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
@@ -1066,7 +1092,7 @@ def fit_ordered_grouped[
         else:
             leaves = _ordered_grouped_task[False, softmax](
                 ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-                dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                dperms[est_p], parts[est_p], task_htab, task_dtab, bins_of[index_of[est_p]],
                 est_cursor, opts, sm_count, est_pools[est_slot], trace,
                 tag + ".estimation", est_times, walker_times,
                 q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
@@ -1181,7 +1207,8 @@ def fit_ordered_grouped[
     _ = h_sums^
     _ = boot_seeds^
     _ = boot_mags^
-    _ = bins^
+    _ = bins_of^
+    _ = len(cindexes)
     _ = task_htab^
     _ = task_dtab^
     _ = est_pools^

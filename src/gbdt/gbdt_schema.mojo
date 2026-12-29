@@ -2260,14 +2260,15 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
                       # ((lane w1089d) and model_size_reg given: the Plain loop reads it)
                       or symmetric_monotone or request.sized
                       # ((lane w1089e) boosting_type left unset resolves to 'Ordered' only where the Ordered fit
-                      # carries the loss: over query groups that is QueryRMSE on numeric and one-hot features
+                      # carries the loss: over query groups that is QueryRMSE ((lane w1089g) with category statistics
+                      # too, whose fits stayed 'Plain' while 'Ordered' refused them)
                       # (gbdt/data/ordered_group_plan.mojo `ordered_grouped_served_loss`). PairLogit and YetiRank at
                       # under 50000 rows and 500 iterations or more resolved to 'Ordered' and were refused there: a
                       # parameter left unset must not refuse a fit its other value serves. Given by name, 'Ordered' is
                       # served for PairLogit too (its pool must hold four groups, which pairs without group_id do
                       # not: unset stays 'Plain' for it) and refused in words for the others.)
-                      or (_in(loss, _querywise_losses()) and not _is(loss, "QueryRMSE"))
-                      or (_is(loss, "QueryRMSE") and _truthy(v[_CAT])))
+                      # A fit asked for feature combinations over query groups is refused on either road.)
+                      or (_in(loss, _querywise_losses()) and not _is(loss, "QueryRMSE")))
     c.ordered_max_rows = _ORDERED_MAX_ROWS
     c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS
     c.fold_len = _float_or(v[_FOLD_LEN], 2.0)

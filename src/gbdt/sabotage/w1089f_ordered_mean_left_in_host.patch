@@ -1,6 +1,6 @@
 --- a/gbdt/host/gbdt_oracle_ordered_grouped.mojo
 +++ b/gbdt/host/gbdt_oracle_ordered_grouped.mojo
-@@ -267,5 +267,5 @@
+@@ -266,5 +266,5 @@
          )
          comptime if zero_mean:
 -            _zero_average_host(leaves)
