@@ -384,7 +384,6 @@ comptime KNN_SMEM_MIN_FEATURES = knn_smem_min_features_for[
 
 # DEVIATION 3061 (kernel-matrix row `knn_resident_derived_cache_for`).
 comptime KNN_RESIDENT_CACHE = knn_resident_derived_cache_for[TARGET_COLUMN, IDENTICAL_BUILD]()
-comptime KNN_RESIDENT_CACHE_SABOTAGE = is_defined["MOJOLEARN_KNN_RESIDENT_CACHE_SABOTAGE"]()
 
 
 struct KnnIndexCache(Movable):
@@ -538,11 +537,6 @@ def cached_index_norm_ready(
         cache[].index_norm = ctx.enqueue_create_buffer[DType.float32](n_index)
     compute_norms_for_metric(ctx, index, cache[].index_norm.value(), n_index, n_features, metric)
     cache[].norm_takes_sqrt = takes_sqrt
-
-
-def _cache_sabotage_kernel(transposed: MutPointer[Float32, MutAnyOrigin]):
-    """Reach control, never shipped: feature 0 of index row 0 becomes 1e30."""
-    transposed.unsafe_store(0, Float32(1.0e30))
 
 
 # DEVIATION 3060 (kernel-matrix row `knn_selector_bound_compact_for`): a
@@ -925,12 +919,6 @@ def tiled_brute_force_knn(
                                       min((n_index + TRANSPOSE_TILE - 1) // TRANSPOSE_TILE, CUDA_MAX_GRID_YZ), 1),
                             block_dim=(TRANSPOSE_TILE, TRANSPOSE_TILE, 1),
                         )
-                    else:
-                        comptime if KNN_RESIDENT_CACHE_SABOTAGE:
-                            ctx.enqueue_function[_cache_sabotage_kernel](
-                                cp[].transposed.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
-                            )
                     var cached_y_meta = Optional[MutPointer[Float32, MutAnyOrigin]]()
                     comptime if KNN_EXACT_CHAIN:
                         if not cp[].y_meta:
