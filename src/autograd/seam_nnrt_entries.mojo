@@ -50,7 +50,10 @@ from autograd.session_owned_member import session_owned_v1
 # the block layers' tables a neural block and a CausalLM hold (audit w981a; mamba/nn_block_entries.mojo)
 from mamba.host.native_block_dispatch import mamba_host_block_v1
 from mamba.native_block_dispatch import mamba_block_v1
-from mamba.native_decode_dispatch import mamba_decode_sessions_v1  # lane w1083
+from mamba.native_decode_dispatch import (  # lane w1083, audit w1083a
+    mamba_decode_sessions_v1, mamba1_decode_step_v1, mamba2_decode_step_v1, mamba3_decode_step_v1,
+    mamba1_decode_run_v1, mamba2_decode_run_v1, mamba3_decode_run_v1,
+)
 from transformer.host.native_block_dispatch import transformer_host_block_v1
 from transformer.native_block_dispatch import transformer_block_v1
 from training.neural_host_dispatch import neural_host_dispatch
@@ -279,6 +282,32 @@ def nnrt_entry_mamba_decode() raises -> NativeDescriptorCall:
         raise Error("RuntimeError: mojolearn core: the CPU column has no resident Mamba sessions")
     else:
         return mamba_decode_sessions_v1
+
+
+@always_inline
+def nnrt_entry_mamba_decode_step(kind: Int) raises -> NativeDescriptorCall:
+    """One token of a resident session of block kind `kind` (0 Mamba1, 1 Mamba2, 2 Mamba3). Once per session open."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: the CPU column has no resident Mamba sessions")
+    else:
+        if kind == 0:
+            return mamba1_decode_step_v1
+        if kind == 1:
+            return mamba2_decode_step_v1
+        return mamba3_decode_step_v1
+
+
+@always_inline
+def nnrt_entry_mamba_decode_run(kind: Int) raises -> NativeDescriptorCall:
+    """N tokens in one call of a resident session of block kind `kind`. Once per session open."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: the CPU column has no resident Mamba sessions")
+    else:
+        if kind == 0:
+            return mamba1_decode_run_v1
+        if kind == 1:
+            return mamba2_decode_run_v1
+        return mamba3_decode_run_v1
 
 
 @always_inline

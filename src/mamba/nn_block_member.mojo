@@ -109,13 +109,14 @@ without the copy (the doors' "drop").
   decode session of the CausalLM session entry (transformer/causal_session_entry.mojo), CREATE + PIN + OPEN once, then
   ONE pinned call per step, per N-token decode and per L-token forward (no registry lookup, no lock, no List: the
   door's `_transformer_decode_native_run`), EXPORT / LOAD for sync / load, UNPIN + CLOSE at the release. Mamba: the
-  image's Mamba{1,2,3}DecodeSession (mamba/impl/mamba_shell_impl.mojo) behind the block's held entry
+  image's Mamba{1,2,3}DecodeSession (mamba/impl/mamba_shell_impl.mojo) behind held entries
   (mamba/native_decode_dispatch.mojo, words mamba/mamba_decode_words.mojo): OPEN uploads weights and state once, then
-  one STEP per step and ONE RUN per N-token decode (x uploaded once, y downloaded once), EXPORT / LOAD for sync / load,
-  CLOSE at the release. The session keeps no host copy of the weights or the pieces.
+  one call of the kind's step entry per step and ONE of its run entry per N-token decode (x uploaded once, y downloaded
+  once), EXPORT / LOAD for sync / load, CLOSE at the release. The session keeps no host copy of the weights or the
+  pieces, and brings down no report (a session answers y only; a block's own call keeps its reports).
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV9`: a second C library in the process shares it by name with the
+process slot by name, `MojolearnNNBlockMemberStoreV10`: a second C library in the process shares it by name with the
 same source and layout, and each block keeps the entries of the library that made it (`entries`; a library is never
 closed, so a handle used through the other library runs them on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
@@ -126,7 +127,7 @@ Cost (AGENTS.md "Care"; the design's C10): a call reads its state with NO lock (
 compare); a block call builds its address and word lists once per call (as the doors do); a CPU column session builds
 them ONCE at open and per step only rewrites the input and output words, so a step is two word writes, at most two
 row copies and the entry call; a GPU column session is one call on the resident session per step and per N-token
-decode, over inline envelopes (a Mamba-2 / Mamba-3 one takes the report addresses kept at open): no lookup, lock, allocation,
+decode, through the entry held since the open and over one inline envelope: no kind test, lookup, lock, allocation,
 upload or string per token beyond the door's own call. The kernels are the families' own (parallel
 inside; GPU only on a GPU column, the host loops here are driver loops over tokens of a decode call).
 """
@@ -141,7 +142,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_IMPORT_SET,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.entry_table import EntryRef, entry_ref_call
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStoreFixed
@@ -180,7 +181,9 @@ from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, np_part_on
 from transformer.numeric_profile_parts_sabotage import np_block_parts, np_parts_sabotage_device
 # the kernel tables this file calls, the column's (audit w981a: resolved once at a block's construction and kept in its
 # record, so this file compiles none of them)
-from mamba.nn_block_entries import NNBlockEntries, nn_block_entries
+from mamba.nn_block_entries import (
+    NNBlockEntries, nn_block_entries, mamba_session_step_entry, mamba_session_run_entry,
+)
 # the GPU column's linalg table (its quantizer, linalg op 6: the door's `_model_quantize15`): the linalg stack's coarse
 # entry (x_decomp/seam_linalg.mojo `seam_linalg_native`, sub-lane split-stack-linalg; once per block load; a split
 # build asks the linalg unit once per process)
@@ -188,11 +191,11 @@ from x_decomp.seam_linalg import seam_linalg_native
 # the GPU column's RESIDENT decode sessions (item 1 of lane nn3b): the Transformer's registry decode session behind
 # the CausalLM session entry the door's TransformerDecodeSession holds (bindings/transformer_decode_pyapi_door.mojo
 # `transformer_decode_init`: CREATE, PIN, OPEN, then PINNED per call; the record's `entries.decode`), and the Mamba
-# resident sessions behind theirs (mamba/native_decode_dispatch.mojo `mamba_decode_sessions_v1`, the same field of a Mamba
-# block's record; lane w1083: this file names its words and compiles none of its bodies)
+# resident sessions behind theirs (mamba/native_decode_dispatch.mojo: `mamba_decode_sessions_v1`, the same field of a Mamba
+# block's record, and the kind's step and run entries a session holds; lane w1083: this file names the words and compiles
+# none of the bodies)
 from mamba.mamba_decode_words import (
-    MAMBA_DECODE_STEP, MAMBA_DECODE_RUN, MAMBA_DECODE_OPEN, MAMBA_DECODE_CLOSE, MAMBA_DECODE_EXPORT, MAMBA_DECODE_LOAD,
-    MAMBA_DECODE_SPAN,
+    MAMBA_DECODE_OPEN, MAMBA_DECODE_CLOSE, MAMBA_DECODE_EXPORT, MAMBA_DECODE_LOAD, MAMBA_DECODE_SPAN,
 )
 
 # ---- kinds (NEW word 0)
@@ -400,7 +403,12 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var state_handle: Int
     var open: Bool
     var resident: Int                    # GPU column: the resident session (Mamba: its address; Transformer: handle word)
-    var resident_pin: Int                # GPU column TransformerDecodeSession: its pin word (the door's lease)
+    var resident_pin: Int                # GPU column: the word a token call leads with (TransformerDecodeSession: its pin,
+                                         # the door's lease; Mamba: the session's address again)
+    # GPU column (audit w1083a): the entries of a session's step and of its decode / forward, taken once at the open
+    # (`_resident_open`), so a call tests no kind
+    var resident_step: EntryRef
+    var resident_decode: EntryRef
     var step_addresses: List[Int]
     var step_words: List[Int]
     var step_floats: List[Float64]
@@ -473,6 +481,8 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.open = False
         self.resident = 0
         self.resident_pin = 0
+        self.resident_step = entry_ref_unresolved()
+        self.resident_decode = entry_ref_unresolved()
         self.step_addresses = List[Int]()
         self.step_words = List[Int]()
         self.step_floats = List[Float64]()
@@ -514,8 +524,9 @@ comptime _GENERATIONS = 268435456
 # returned silently); the state is dropped after the unlock (as before). V5 / 5: the slot moved (generation / live from
 # the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
 # NNBlockSlot.given_flat (lane leftovers-b). V7 / 7: NNBlockSlot.host_admitted (lane w80-xfmr). V8 / 8: NNBlockSlot.loads
-# and saved_pieces (lane w776). V9 / 9: NNBlockSlot.entries (audit w981a).
-comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV9", 9, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
+# and saved_pieces (lane w776). V9 / 9: NNBlockSlot.entries (audit w981a). V10 / 10: NNBlockSlot.resident_step and
+# resident_decode (audit w1083a).
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV10", 10, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
@@ -1813,16 +1824,6 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
         _carried_lists(s, s, s, Int(s[].scratch_x.unsafe_ptr()), Int(s[].scratch_y.unsafe_ptr()), s[].batch, 1,
                        True, s[].step_addresses, s[].step_words, s[].step_floats)
     else:
-        # the reports a Mamba-2 / Mamba-3 step writes (the door makes them per call; here once per session)
-        var b = st[].batch
-        if kind == NNB_MAMBA2:
-            session.reports.append(List[Float32](length=b * blk[].nheads * 64 * 128, fill=0.0))
-        elif kind == NNB_MAMBA3:
-            var h = blk[].nheads
-            session.reports.append(List[Float32](length=b * h * 64 * 128, fill=0.0))
-            session.reports.append(List[Float32](length=b * h * 128, fill=0.0))
-            session.reports.append(List[Float32](length=b * h * 64, fill=0.0))
-            session.reports.append(List[Float32](length=b * h * 32, fill=0.0))
         _resident_open(session, blk, st)
         var resident = session.resident
         var pin = session.resident_pin
@@ -1832,11 +1833,6 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
             # a refused mint (too many live states) leaves the resident session to release here
             _resident_release_words(blk[].entries.decode, kind, resident, pin)
             raise problem^
-        var s = _at(word)
-        if kind != NNB_TRANSFORMER:
-            # the reports' addresses, once (Mamba2: h_last; Mamba3: its four): a step's words after x and y
-            for i in range(len(s[].reports)):  # small-loop(a Mamba session's reports)
-                s[].step_addresses.append(Int(s[].reports[i].unsafe_ptr()))
     st[].held_by = word
     return word
 
@@ -1846,7 +1842,8 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
 
 def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises:
     """Open the door's device-arm session on `blk`'s weights and `st`'s pieces (each uploaded once, here), its handle
-    into `session.resident` (and the Transformer's pin into `session.resident_pin`). GPU column only."""
+    into `session.resident`, the word its token calls lead with into `session.resident_pin` and their entries into
+    `session.resident_step` / `resident_decode`. GPU column only."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var kind = blk[].kind
         var b = st[].batch
@@ -1907,6 +1904,8 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
                 raise problem^
             session.resident = handle
             session.resident_pin = pin
+            session.resident_step = entry
+            session.resident_decode = entry
             return
         # Mamba: the weights then the state's pieces (mamba/mamba_decode_words.mojo OPEN)
         if kind == NNB_MAMBA1 and st[].profile_id != 1:
@@ -1918,8 +1917,12 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
             a.append(st[].piece_ptr(i))  # a lent state: uploaded from the caller's buffers
         var words: List[Int] = [b, d, st[].buffered, 1 if st[].pending else 0]
         var limits: List[Float64] = [blk[].dt_lo, blk[].dt_hi]
+        # the kind's two token entries, before the open: a refusal here leaves nothing to release
+        session.resident_step = mamba_session_step_entry(kind)
+        session.resident_decode = mamba_session_run_entry(kind)
         session.resident = entry_ref_call(blk[].entries.decode, kind * MAMBA_DECODE_SPAN + MAMBA_DECODE_OPEN, a, words,
                                           limits)
+        session.resident_pin = session.resident
     else:
         _ = session.resident
         _ = blk
@@ -1962,45 +1965,27 @@ def _resident_release_words(entry: EntryRef, kind: Int, resident: Int, pin: Int)
         _ = pin
 
 
+@always_inline
 def _resident_run(s: _SlotPtr, x: Int, y: Int, count: Int, query: Int) raises:
-    """One step (count 1), an N-token decode or (Transformer) an L-token forward on the resident session: ONE call,
-    the door's own (`_transformer_decode_native_run` over the pinned session; the Mamba bindings'
-    `mamba{1,2,3}_session_step` / `_decode`, busy-guarded, a failed run marking the session lost). x and y are the
-    caller's (B, count, d_model) slabs: no row copy, no allocation. GPU column only."""
+    """One step (count 1), an N-token decode or (Transformer) an L-token forward on the resident session: ONE call
+    through the entry the session took at its open (`_resident_open`: a Transformer's pinned call of its session entry,
+    a Mamba kind's own step and decode entries, busy-guarded, a failed run marking the session lost), over one envelope,
+    so no kind is tested here: the answer is a Transformer's cached tokens and 0 for a Mamba session, whose counters its
+    export answers. `query` is a constant at each of the three sites and this is inlined there: its two choices are made
+    at compile time. x and y are the caller's (B, count, d_model) slabs: no row copy, no allocation. GPU column only."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var kind = s[].kind - NNB_SESSION
-        if kind == NNB_TRANSFORMER:
-            var which = CAUSAL_DECODE_PINNED_STEP
-            if query == NNB_S_DECODE:
-                which = CAUSAL_DECODE_PINNED_RUN
-            elif query == NNB_S_FORWARD:
-                which = CAUSAL_DECODE_PINNED_FORWARD
-            var a: Array[Int, 2] = [x, y]
-            var p: Array[Int, 4] = [s[].resident_pin, which, count, s[].cached]
-            var f: Array[Float64, 0] = []
-            s[].cached = entry_ref_call(s[].entries.decode, CAUSAL_SESSION_DECODE_PINNED, a, p, f)
-            return
-        # Mamba: one call of the held entry (mamba/mamba_decode_words.mojo; the session's guards are inside it)
-        var code = MAMBA_DECODE_STEP if query == NNB_S_STEP else MAMBA_DECODE_RUN
-        var p: Array[Int, 2] = [s[].resident, count]
+        var which = CAUSAL_DECODE_PINNED_FORWARD
+        if query == NNB_S_STEP:
+            which = CAUSAL_DECODE_PINNED_STEP
+        elif query == NNB_S_DECODE:
+            which = CAUSAL_DECODE_PINNED_RUN
+        var a: Array[Int, 2] = [x, y]
+        var p: Array[Int, 4] = [s[].resident_pin, which, count, s[].cached]
         var f: Array[Float64, 0] = []
-        if kind == NNB_MAMBA1:
-            var a: Array[Int, 2] = [x, y]
-            _ = entry_ref_call(s[].entries.decode, code, a, p, f)
-            # the door's device arm advances the position only for profile 2 (bindings/mamba_public_native_door.mojo
-            # :733, :889); a C state is profile 1 (audit-nn, FOLLOWUPS nn3b)
-            if s[].profile_id == 2:
-                s[].position += count
-            return
-        if kind == NNB_MAMBA2:
-            var a: Array[Int, 3] = [x, y, s[].step_addresses[0]]
-            s[].buffered = entry_ref_call(s[].entries.decode, MAMBA_DECODE_SPAN + code, a, p, f) >> 1
-            return
-        var a: Array[Int, 6] = [x, y, s[].step_addresses[0], s[].step_addresses[1], s[].step_addresses[2],
-                                s[].step_addresses[3]]
-        var counters = entry_ref_call(s[].entries.decode, 2 * MAMBA_DECODE_SPAN + code, a, p, f)
-        s[].buffered = counters >> 1
-        s[].pending = (counters & 1) != 0
+        if query == NNB_S_STEP:
+            s[].cached = entry_ref_call(s[].resident_step, CAUSAL_SESSION_DECODE_PINNED, a, p, f)
+        else:
+            s[].cached = entry_ref_call(s[].resident_decode, CAUSAL_SESSION_DECODE_PINNED, a, p, f)
     else:
         _ = s
         _ = x

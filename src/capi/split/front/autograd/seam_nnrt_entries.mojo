@@ -39,6 +39,7 @@ from core.split_unit_names import SPLIT_UNIT_NNBLOCKS
 from core.seam_ids_nnrt import (
     NNRT_ENTRY_MAMBA_BLOCK, NNRT_ENTRY_TRANSFORMER_BLOCK, NNRT_ENTRY_HOST_LAYER15, NNRT_ENTRY_HOST_PRIMITIVE,
     NNRT_ENTRY_SESSIONS_TRANSFORMER, NNRT_ENTRY_SESSIONS_MAMBA, NNRT_ENTRY_MAMBA_DECODE,
+    NNRT_ENTRY_MAMBA_DECODE_STEP, NNRT_ENTRY_MAMBA_DECODE_RUN,
 )
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
@@ -63,7 +64,7 @@ struct SplitNnrtEntries(Defaultable, Movable):
         self.entries = List[Int64](length=SPLIT_SECTIONS * NNRT_ENTRY_COUNT, fill=Int64(0))
 
 
-# V3 (lane w1083): the list's length is NNRT_ENTRY_COUNT's, which grew from 30 to 31 (V2, audit w981a: from 19 to 30). The
+# V3 (lane w1083): the list's length is NNRT_ENTRY_COUNT's, which grew from 30 to 37 (V2, audit w981a: from 19 to 30). The
 # slot is found by its name by every library of the process, so an older library's shorter list must never be the one
 # read here
 comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV3", 3]
@@ -203,6 +204,15 @@ def nnrt_entry_sessions_mamba() raises -> NativeDescriptorCall:
 def nnrt_entry_mamba_decode() raises -> NativeDescriptorCall:
     # a GPU column's (lane w1083); the host column's unit refuses, its blocks never ask
     return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_MAMBA_DECODE)
+
+
+def nnrt_entry_mamba_decode_step(kind: Int) raises -> NativeDescriptorCall:
+    # a GPU column's (audit w1083a), once per Mamba session open, as the one below
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_MAMBA_DECODE_STEP + kind)
+
+
+def nnrt_entry_mamba_decode_run(kind: Int) raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_MAMBA_DECODE_RUN + kind)
 
 
 def nnrt_entry_nn1_gradcheck() raises -> NativeDescriptorCall:

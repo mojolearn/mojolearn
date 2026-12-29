@@ -15,7 +15,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from autograd.seam_nnrt_entries import (
     nnrt_entry_mamba_state, nnrt_entry_mamba_block, nnrt_entry_transformer_block, nnrt_entry_host_layer15,
-    nnrt_entry_sessions_transformer, nnrt_entry_mamba_decode,
+    nnrt_entry_sessions_transformer, nnrt_entry_mamba_decode, nnrt_entry_mamba_decode_step, nnrt_entry_mamba_decode_run,
 )
 
 
@@ -51,3 +51,14 @@ def nn_block_entries(transformer: Bool) raises -> NNBlockEntries:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         made.decode = EntryRef(nnrt_entry_mamba_decode(), 0)
     return made
+
+
+def mamba_session_step_entry(kind: Int) raises -> EntryRef:
+    """One token of a GPU column's resident Mamba session of block kind `kind` (0 Mamba1, 1 Mamba2, 2 Mamba3;
+    mamba/native_decode_dispatch.mojo). Once per session open; the session holds it."""
+    return EntryRef(nnrt_entry_mamba_decode_step(kind), 0)
+
+
+def mamba_session_run_entry(kind: Int) raises -> EntryRef:
+    """`mamba_session_step_entry` for N tokens in one call."""
+    return EntryRef(nnrt_entry_mamba_decode_run(kind), 0)

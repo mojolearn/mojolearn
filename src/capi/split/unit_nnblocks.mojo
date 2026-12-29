@@ -22,6 +22,7 @@ from core.split_unit_names import SPLIT_UNIT_NNBLOCKS
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_MAMBA_BLOCK, NNRT_ENTRY_TRANSFORMER_BLOCK, NNRT_ENTRY_HOST_LAYER15,
     NNRT_ENTRY_HOST_PRIMITIVE, NNRT_ENTRY_SESSIONS_TRANSFORMER, NNRT_ENTRY_SESSIONS_MAMBA, NNRT_ENTRY_MAMBA_DECODE,
+    NNRT_ENTRY_MAMBA_DECODE_STEP, NNRT_ENTRY_MAMBA_DECODE_RUN,
 )
 
 
@@ -46,7 +47,10 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         from transformer.native_block_dispatch import transformer_block_v1
         from transformer.causal_session_entry import causal_sessions_transformer_v1
         from mamba.causal_session_entry import causal_sessions_mamba_v1
-        from mamba.native_decode_dispatch import mamba_decode_sessions_v1
+        from mamba.native_decode_dispatch import (
+            mamba_decode_sessions_v1, mamba1_decode_step_v1, mamba2_decode_step_v1, mamba3_decode_step_v1,
+            mamba1_decode_run_v1, mamba2_decode_run_v1, mamba3_decode_run_v1,
+        )
         if which == NNRT_ENTRY_TRANSFORMER_BLOCK:
             return transformer_block_v1
         if which == NNRT_ENTRY_MAMBA_BLOCK:
@@ -57,6 +61,19 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
             return causal_sessions_mamba_v1
         if which == NNRT_ENTRY_MAMBA_DECODE:
             return mamba_decode_sessions_v1
+        # audit w1083a: a session's token entries, by kind (0 Mamba1, 1 Mamba2, 2 Mamba3)
+        if which == NNRT_ENTRY_MAMBA_DECODE_STEP:
+            return mamba1_decode_step_v1
+        if which == NNRT_ENTRY_MAMBA_DECODE_STEP + 1:
+            return mamba2_decode_step_v1
+        if which == NNRT_ENTRY_MAMBA_DECODE_STEP + 2:
+            return mamba3_decode_step_v1
+        if which == NNRT_ENTRY_MAMBA_DECODE_RUN:
+            return mamba1_decode_run_v1
+        if which == NNRT_ENTRY_MAMBA_DECODE_RUN + 1:
+            return mamba2_decode_run_v1
+        if which == NNRT_ENTRY_MAMBA_DECODE_RUN + 2:
+            return mamba3_decode_run_v1
     raise split_not_here("nnblocks", "entry " + String(which))
 
 

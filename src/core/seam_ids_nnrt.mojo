@@ -133,6 +133,11 @@ comptime NNRT_ENTRY_SESSIONS_MAMBA = 29
 #: a Mamba block (unit nnblocks): a GPU column only, the host column's unit refuses. Asked once per block construction or
 #: model build (mamba/nn_block_entries.mojo `decode`) and held
 comptime NNRT_ENTRY_MAMBA_DECODE = 30
+#: audit w1083a: the same file's token entries, `mamba{1,2,3}_decode_step_v1` at STEP + kind and
+#: `mamba{1,2,3}_decode_run_v1` at RUN + kind (kind 0 Mamba1, 1 Mamba2, 2 Mamba3): a GPU column only. A session asks for
+#: its two once at its open and holds them
+comptime NNRT_ENTRY_MAMBA_DECODE_STEP = 31
+comptime NNRT_ENTRY_MAMBA_DECODE_RUN = 34
 #: The split form's shared slot holds a list of this length: a change of it moves that slot's name and version
 #: (capi/split/front/autograd/seam_nnrt_entries.mojo SplitNnrtEntries)
-comptime NNRT_ENTRY_COUNT = 31
+comptime NNRT_ENTRY_COUNT = 37
