@@ -13,14 +13,19 @@ capi/split/front/cluster/seam_kmeans_ivf.mojo over this file: the same names, ea
 DeviceContext and device buffers by address, so the nbr unit compiles none of the k-means kernels: they are compiled in,
 and launched by, the cluster unit on the caller's one context.
 
-COST (Care): once per index build (fit, assignment, scale) and once per extend (assignment); the k-means loops stay
-inside the callee. Nothing per row, per list or per iteration; no copy of a buffer."""
+SPECTRALCLUSTERING'S DEVICE COLUMN takes the same steps (lane w1083, 2026-12-28): its fit's k-means over the embedding
+(spectral/impl/cluster/detail/spectral.mojo: the scale, the fit and the fresh assignment, once each) and its predict's
+assignment (507; spectral/impl/spectral_predict.mojo), so the spectral unit compiles none of the k-means kernels either.
+
+COST (Care): once per index build (fit, assignment, scale) and once per extend (assignment), once per spectral fit and
+predict; the k-means loops, the restarts among them, stay inside the callee. Nothing per row, per list or per
+iteration; no copy of a buffer."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
 from cluster.impl.kmeans_params import KMeansParams
 from cluster.impl.detail.kmeans import kmeans_fit_main_traced
 from cluster.impl.kmeans import predict
-from cluster.estimator import plan_sum_scale
+from cluster.estimator import plan_sum_scale, kmeans_predict_device
 
 
 @always_inline
@@ -62,3 +67,14 @@ def seam_plan_sum_scale_at(ctx: Int, x: Int, n_samples: Int, n_features: Int) ra
     var ctx_at = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=ctx)
     var x_at = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=x)
     return plan_sum_scale(ctx_at[], x_at[], n_samples, n_features)
+
+
+@always_inline
+def seam_kmeans_assign_at(ctx: Int, x: Int, centroids: Int, labels: Int, n_samples: Int, n_features: Int,
+                          n_clusters: Int, metric: Int) raises:
+    """cluster/estimator.mojo `kmeans_predict_device`: the row norms and one assignment pass (lane w1083)."""
+    var ctx_at = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=ctx)
+    var x_at = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=x)
+    var centroids_at = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=centroids)
+    var labels_at = MutPointer[DeviceBuffer[DType.uint32], MutUntrackedOrigin](unsafe_from_address=labels)
+    kmeans_predict_device(ctx_at[], x_at[], n_samples, n_features, n_clusters, centroids_at[], labels_at[], metric)

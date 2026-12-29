@@ -58,7 +58,8 @@ from cluster.member_route_rows_clext import clext_route_serves, clext_route
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.seam_ids_meta import SEAM_KMEANS_ROWS_RESIDENT
 from cluster.estimator import kmeans_fit_rows_resident
-from cluster.seam_kmeans_ivf_answer import kmeans_ivf_seam_answer  # audit untangle2-map I: seams 503-505
+from cluster.seam_kmeans_ivf_answer import kmeans_ivf_seam_answer  # audit untangle2-map I: seams 503-505; w1083: 507
+from x_cluster.seam_spectral_assign_answer import spectral_assign_seam_answer  # lane w1083: seam 508
 # lane untangle3 (untangle2-map-AUDIT I): the IVF-PQ build's subspace codebooks, once per PQ build (seam 601)
 from core.seam_ids_u3 import SEAM_PQ_CODEBOOKS
 from x_ann.stage_timer import AnnStages
@@ -98,6 +99,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     # audit untangle2-map I (503-505): the IVF-Flat device build's k-means steps, once per build or extend (a GPU build
     # only: the answer's column guard)
     if kmeans_ivf_seam_answer(seam, aa, na, pp, np):
+        return
+    # lane w1083 (508): the spectral label assignment's entry, once per process and section
+    if spectral_assign_seam_answer(seam, aa, na, pp, np):
         return
     # lane w767, w997 (id 609; core/seam_ids_u3.mojo's layout): the tree an Isomap or LocallyLinearEmbedding state holds,
     # once per fit or transform that names one and once at its drop (kind 0), after the per-call seams above, on this

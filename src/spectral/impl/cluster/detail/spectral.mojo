@@ -33,9 +33,8 @@ and is READ, IMPORTED, not edited.
 from core.device_zero import enqueue_fill
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from cluster.estimator import plan_sum_scale
-from cluster.impl.detail.kmeans_common import metric_is_sqrt
-from cluster.impl.kmeans import fit_predict as kmeans_fit_predict
+# the k-means steps, in the unit that compiles their kernels (cluster/seam_kmeans_ivf.mojo; lane w1083)
+from cluster.kmeans_ivf_seam import ivf_kmeans_fit_traced, ivf_kmeans_predict, ivf_plan_sum_scale
 from cluster.impl.kmeans_params import (
     INIT_KMEANS_PLUS_PLUS,
     KMeansParams,
@@ -182,7 +181,7 @@ def _cluster_embedding(
     # the device setup `cluster/estimator.mojo::kmeans_fit` performs.
     # The scale from the uploaded embedding, on the device (`plan_sum_scale`).
     var x = upload_f32(ctx, embedding_out)
-    var sum_scale = plan_sum_scale(ctx, x, n_samples, n_features)
+    var sum_scale = ivf_plan_sum_scale(ctx, x, n_samples, n_features)
     var weight_scale = choose_scale(Float64(n_samples), n_samples)
     var cd = config.n_clusters * n_features
     var weights = ctx.enqueue_create_buffer[DType.float32](n_samples)
@@ -195,9 +194,7 @@ def _cluster_embedding(
     ctx.enqueue_memset(d_labels, UInt32(0))
     ctx.enqueue_memset(min_dist, Float32(0.0))
     ctx.synchronize()
-    var take_sqrt = Int32(0)
-    if metric_is_sqrt(METRIC_L2_EXPANDED):
-        take_sqrt = Int32(1)
+    var take_sqrt = Int32(0)  # METRIC_L2_EXPANDED keeps squared norms (kmeans_common.mojo `metric_is_sqrt`)
     ctx.enqueue_function[row_norm_kernel](
         x_norm.unsafe_ptr(),
         x.unsafe_ptr(),
@@ -214,20 +211,12 @@ def _cluster_embedding(
     params.seed = config.seed
     params.n_init = config.n_init
     params.oversampling_factor = 0.0  # `kmeans_config.oversampling_factor = 0.0` (:42)
-    _ = kmeans_fit_predict(
-        ctx,
-        x,
-        x_norm,
-        weights,
-        centroids,
-        d_labels,
-        min_dist,
-        params,
-        n_samples,
-        n_features,
-        Float32(sum_scale),
-        Float32(weight_scale),
-    )
+    # `fit_predict` (cluster/impl/kmeans.mojo) as its two steps: the fit with a trace of its own, as
+    # `kmeans_fit_main` makes one, then the fresh assignment against the final centroids.
+    var fit_trace = IdentityTrace()
+    ivf_kmeans_fit_traced(ctx, x, weights, centroids, d_labels, params, n_samples, n_features, Float32(sum_scale),
+                          Float32(weight_scale), fit_trace, String(""))
+    ivf_kmeans_predict(ctx, x, x_norm, centroids, d_labels, min_dist, params, n_samples, n_features)
     comptime if IDN_SPECTRAL_LABELS_DEVICE:
         labels = download_labels_i32(ctx, d_labels, n_samples)
     else:

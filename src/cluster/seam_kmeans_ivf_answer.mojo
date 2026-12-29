@@ -13,16 +13,17 @@ from core.split_unit import split_int
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.identity_trace import IdentityTrace
 from core.seam_ids_map import SEAM_CLUSTER_KMEANS_FIT_TRACED, SEAM_CLUSTER_KMEANS_PREDICT, SEAM_CLUSTER_PLAN_SUM_SCALE
+from core.seam_ids_map import SEAM_CLUSTER_KMEANS_ASSIGN
 from cluster.impl.kmeans_params import KMeansParams
 from cluster.impl.detail.kmeans import kmeans_fit_main_traced
 from cluster.impl.kmeans import predict
-from cluster.estimator import plan_sum_scale
+from cluster.estimator import plan_sum_scale, kmeans_predict_device
 
 
 def kmeans_ivf_seam_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
-    """True when `seam` is one of 503-505 and was answered (a GPU build); False otherwise."""
+    """True when `seam` is one of 503-505 or 507 and was answered (a GPU build); False otherwise."""
     if seam != SEAM_CLUSTER_KMEANS_FIT_TRACED and seam != SEAM_CLUSTER_KMEANS_PREDICT and (
-            seam != SEAM_CLUSTER_PLAN_SUM_SCALE):
+            seam != SEAM_CLUSTER_PLAN_SUM_SCALE and seam != SEAM_CLUSTER_KMEANS_ASSIGN):
         return False
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
@@ -32,6 +33,14 @@ def kmeans_ivf_seam_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises
         if seam == SEAM_CLUSTER_PLAN_SUM_SCALE:
             var scale = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
             scale[] = plan_sum_scale(ctx[], x[], split_int(pp, np, 1), split_int(pp, np, 2))
+            return True
+        if seam == SEAM_CLUSTER_KMEANS_ASSIGN:  # lane w1083: SpectralClustering's device predict
+            var centers = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 2))
+            var assigned = MutPointer[DeviceBuffer[DType.uint32], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 3))
+            kmeans_predict_device(ctx[], x[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), centers[],
+                                  assigned[], split_int(pp, np, 4))
             return True
         if seam == SEAM_CLUSTER_KMEANS_PREDICT:
             var x_norm = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](

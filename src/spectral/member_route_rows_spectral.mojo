@@ -13,7 +13,8 @@ the CPU column, the device files' on a GPU column):
 
   family               CPU column                                   GPU column (one vendor, one mode)
   SPECTRAL 30          entry = second spectral_native_v1[SpectralHostKernels], flags SPECTRAL_CAPABILITIES; third
-                       spectral_assign_native_v1[SpectralAssignmentHost]; fourth
+                       spectral_assign_native_v1[SpectralAssignmentHost] (the cluster unit's: asked
+                       through x_cluster/seam_spectral_assign.mojo); fourth
                        spectral_preparation_native_v1[SpectralPreparationHost]; fifth x_decomp_host_v1 of the linalg
                        stack (the member reads third / fourth / fifth only for the affinity that needs them:
                        spectral/spectral_member.mojo)
@@ -49,9 +50,9 @@ from spectral.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, 
 from spectral.spectral_native_provider import spectral_native_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_device import SpectralDeviceKernels
-from x_cluster.spectral_assignment_api import spectral_assign_native_v1, SPECTRAL_ASSIGN_COUNT
-from x_cluster.spectral_assignment_host import SpectralAssignmentHost
-from x_cluster.spectral_assignment_device import SpectralAssignmentDevice
+from x_cluster.spectral_assignment_api import SPECTRAL_ASSIGN_COUNT
+# the label assignment's entry, the cluster unit's (lane w1083: once per route)
+from x_cluster.seam_spectral_assign import seam_spectral_assign_entry
 from spectral.spectral_preparation_api import spectral_preparation_native_v1, SPECTRAL_PREPARATION_COUNT
 from spectral.spectral_preparation_host import SpectralPreparationHost
 from spectral.spectral_preparation_device import SpectralPreparationDevice
@@ -95,8 +96,7 @@ def _host_slots(mut route: DeviceRoute) raises:
     route.second = route.entry
     route.has_second = True
     route.flags = SpectralDriver(route.entry.call).metadata(SPECTRAL_CAPABILITIES)
-    route.third = EntryRef(spectral_assign_native_v1[SpectralAssignmentHost],
-        entry_ref_word(m, v, SPECTRAL_ASSIGN_COUNT))
+    route.third = EntryRef(seam_spectral_assign_entry(), entry_ref_word(m, v, SPECTRAL_ASSIGN_COUNT))
     route.has_third = True
     route.fourth = EntryRef(spectral_preparation_native_v1[SpectralPreparationHost],
         entry_ref_word(m, v, SPECTRAL_PREPARATION_COUNT))
@@ -120,8 +120,7 @@ def _device_slots(mut route: DeviceRoute) raises:
     route.second = route.entry
     route.has_second = True
     route.flags = SpectralDriver(route.entry.call).metadata(SPECTRAL_CAPABILITIES)
-    route.third = EntryRef(spectral_assign_native_v1[SpectralAssignmentDevice],
-        entry_ref_word(m, v, SPECTRAL_ASSIGN_COUNT))
+    route.third = EntryRef(seam_spectral_assign_entry(), entry_ref_word(m, v, SPECTRAL_ASSIGN_COUNT))
     route.has_third = True
     route.fourth = EntryRef(spectral_preparation_native_v1[SpectralPreparationDevice],
         entry_ref_word(m, v, SPECTRAL_PREPARATION_COUNT))

@@ -5,11 +5,12 @@ tools/ops/capi_split.py, overlay "cluster/seam_kmeans_ivf.mojo", for the front a
 one call of the cluster unit (core/split_unit.mojo SPLIT_OP_SEAM, ids core/seam_ids_map.mojo 503-505;
 cluster/seam_kmeans_ivf_answer.mojo answers with the direct call) with the caller's addresses as they came (its
 DeviceContext, device buffers, k-means parameters, trace and words: nothing is created, copied or synchronized here).
-Once per IVF-Flat index build or extend (the single form's note): one unit call with two small request lists. Imports
-no cluster module."""
+Once per IVF-Flat index build or extend, spectral fit or predict (the single form's note): one unit call with two small
+request lists. Imports no cluster module."""
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_CLUSTER
 from core.seam_ids_map import SEAM_CLUSTER_KMEANS_FIT_TRACED, SEAM_CLUSTER_KMEANS_PREDICT, SEAM_CLUSTER_PLAN_SUM_SCALE
+from core.seam_ids_map import SEAM_CLUSTER_KMEANS_ASSIGN  # lane w1083: SpectralClustering's device predict
 
 
 def seam_kmeans_fit_traced_at(ctx: Int, x: Int, weights: Int, centroids: Int, labels: Int, params: Int,
@@ -33,3 +34,10 @@ def seam_plan_sum_scale_at(ctx: Int, x: Int, n_samples: Int, n_features: Int) ra
     var ints: List[Int] = [n_samples, n_features]
     _ = split_unit_seam(SPLIT_UNIT_CLUSTER, SEAM_CLUSTER_PLAN_SUM_SCALE, addresses, ints^)
     return scale
+
+
+def seam_kmeans_assign_at(ctx: Int, x: Int, centroids: Int, labels: Int, n_samples: Int, n_features: Int,
+                          n_clusters: Int, metric: Int) raises:
+    var addresses: List[Int] = [ctx, x, centroids, labels]
+    var ints: List[Int] = [n_samples, n_features, n_clusters, metric]
+    _ = split_unit_seam(SPLIT_UNIT_CLUSTER, SEAM_CLUSTER_KMEANS_ASSIGN, addresses, ints^)
