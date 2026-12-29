@@ -19,7 +19,7 @@ from kernel_methods.descriptor_schema import kernel_method_scalar_mask
 comptime KM_OP_KRR_FIT = 0
 comptime KM_OP_KRR_PREDICT = 1
 comptime KM_OP_KRR_FIT_PTR = 2
-comptime KM_OP_KRR_PREDICT_PTR = 3
+# (operation 3, a predict over a caller's fitted words, was removed by audit w1090fa: the number stays refused)
 comptime KM_OP_KRR_RESIDENT_PREPARE = 4
 comptime KM_OP_KRR_PREDICT_RESIDENT = 6
 comptime KM_OP_NYS_FIT_TRANSFORM_PTR = 7
@@ -30,6 +30,7 @@ comptime KM_OP_RBF_FIT = 11
 comptime KM_OP_RBF_TRANSFORM = 12
 comptime KM_OP_SCALE_GAMMA_LIMBS = 16
 comptime KM_OP_RBF_FIT_TRANSFORM_RESIDENT = 17
+comptime KM_OP_KRR_RESIDENT_ROWS = 18
 
 
 @fieldwise_init
@@ -121,9 +122,8 @@ def km_krr_fit_call(pointer: Bool, x: Int, y: Int, dual: Int, scalars: Int,
                     n: Int, d: Int, t: Int, kernel: KmKernel, alpha: Float64) raises -> KmCall:
     """ORDER MATCHES bindings/_mojolearn_kernel_methods.mojo::kernel_ridge_fit_binding:
     x, y, dual_out, scalars_out[, sw]; n, d, t, kernel, degree, gamma, coef0,
-    alpha. The pointer entry (kernel_ridge_fit_ptr_binding) takes nine
-    addresses: the caller appends sw (0: none), x_fit_out (0: none) and the
-    fold's store ids (-1, 0, -1: none)."""
+    alpha. The pointer entry reads the same addresses, of which x, y and sw
+    may each be a device slot's word."""
     var call = km_call(KM_OP_KRR_FIT_PTR if pointer else KM_OP_KRR_FIT)
     call.address(x)
     call.address(y)
@@ -141,9 +141,8 @@ def km_krr_predict_call(operation: Int, n: Int, d: Int, t: Int, kernel: KmKernel
                         info: Int, q: Int) raises -> KmCall:
     """The ten words of every KernelRidge predict (kernel_ridge_predict_binding):
     n, d, t, kernel, degree, gamma, coef0, alpha, info, q. The caller appends
-    the addresses of its entry: x_fit, dual, x_new, out (per call; the
-    pointer entry's fold adds its store ids after a 0 x_new), or the resident
-    handle, x_new, out."""
+    the addresses of its entry: x_fit, dual, x_new, out (per call), or the
+    resident handle, x_new, out."""
     var call = km_call(operation)
     call.word(0, n)
     call.word(1, d)
@@ -156,7 +155,7 @@ def km_krr_predict_call(operation: Int, n: Int, d: Int, t: Int, kernel: KmKernel
 
 
 def km_krr_prepare_call(x_fit: Int, dual: Int, n: Int, d: Int, t: Int) raises -> KmCall:
-    """kernel_ridge_resident_prepare: x_fit, dual; n, d, t. Answers the handle."""
+    """kernel_ridge_resident_prepare: x_fit (host words, or a slot's word), dual; n, d, t. Answers the handle."""
     var call = km_call(KM_OP_KRR_RESIDENT_PREPARE)
     call.address(x_fit)
     call.address(dual)

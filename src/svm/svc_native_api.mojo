@@ -14,7 +14,8 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 comptime SVC_DEVICE_ABI = "mojolearn.svc.device.v1"
 comptime SVC_DEVICE_FIT = 0
 comptime SVC_DEVICE_RESIDENT = 1
-comptime SVC_DEVICE_COUNT = 2
+# (operations 2 to 4, a fit whose y and bounds lie in device slots: svm/svm_there_api.mojo, lane w1090f)
+comptime SVC_DEVICE_COUNT = 5
 comptime SVC_DEVICE_FIT_ADDRESSES = 7
 comptime SVC_DEVICE_FIT_INTS = 10
 comptime SVC_DEVICE_FIT_FLOATS = 5

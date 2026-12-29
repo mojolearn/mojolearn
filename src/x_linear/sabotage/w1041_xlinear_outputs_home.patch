@@ -1,12 +1,12 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -4947,7 +4947,7 @@
+@@ -5264,7 +5264,7 @@
              bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
              # THE DEVICE HAND-OFF (lane w29-device-io): the same fits and queries read a hand-off X (below)
              # and leave a prediction in a hand-off dst (lane w1041; `xlinear_member_v2`)
 -            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
 +            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-xlinear-outputs-home
+             # (lane w1090f) every kind's fit reads its y there too, and the kinds that take sample weights read those
+             bits |= MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _weighted(_kind(asked)) else 0)
          return bits
-     if operation == MEMBER_OP_NEW:
-         if not call[].params or call[].param_count < 1:

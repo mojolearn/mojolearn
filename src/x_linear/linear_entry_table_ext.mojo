@@ -51,6 +51,10 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
                        (x_linear/deviance.mojo: sums receives four float64 words, sum of w y, sum of w, the model's half
                        deviance and the null model's, for the predictor x . coef + intercept of the wb row; w 0 for no
                        weights; x, y and w host words, or fold X words on a GPU column; status as XL_OP_DECISION's; n >= 1)
+  XL_OP_FOLD_IDS       a [codes, out]        p [n, k, folds]                              -> n
+                       (lane w1090f: StratifiedKFold(folds), unshuffled, over the n int32 class codes of k classes: each
+                       row's fold, an int32, by LogisticRegressionCV's own body, x_linear/logcv.mojo `lcv_fold_table`; host
+                       words on the CPU column, on a GPU column codes a host address or a fold X word and out a slot's word)
 
 RESULTS LEFT ON THE DEVICE (lane w708c), on a GPU column only: XL_OP_DECISION and XL_OP_DECISION_CODES write their n * k
 or n words into the resident slot a NEGATIVE out word names (THE FOLD X WORD, core/fold_x_device.mojo), and XL_OP_FIT
@@ -79,7 +83,8 @@ comptime XL_OP_HITS = 12
 comptime XL_OP_CODED_XTY = 13
 comptime XL_OP_BLOCK_CODES = 14  # lane w708c: the codes of a decision block the caller holds
 comptime XL_OP_DEVIANCE = 15  # a generalized linear regressor's score (x_linear/deviance.mojo)
-comptime XL_OPERATION_COUNT = 16
+comptime XL_OP_FOLD_IDS = 16  # lane w1090f: StratifiedKFold's fold of each row, made where the class codes lie
+comptime XL_OPERATION_COUNT = 17
 # The word counts of XL_OP_SPEARMAN and of lane w550-a3a's three row-sum operations: THE one definition, read by the
 # admission (xl_ops_check_spans), both columns' bodies (ops_entry_host.mojo, ops_entry_device.mojo) and the typed
 # calls (door_run.mojo's fixed-size request arrays: a literal of another length does not compile; linear_fn_entry.mojo).
@@ -104,6 +109,8 @@ comptime XL_BLOCK_CODES_INTS = 5  # n, k, strict, below, above
 comptime XL_DEVIANCE_ADDRESSES = 5  # x, wb, y, w, sums
 comptime XL_DEVIANCE_INTS = 4  # n, d, log link, status
 comptime XL_DEVIANCE_FLOATS = 1  # power
+comptime XL_FOLD_IDS_ADDRESSES = 2  # codes, out
+comptime XL_FOLD_IDS_INTS = 3  # n, k, folds
 comptime XL_FIT_ADDRESSES = 3  # x, y, out
 #: XL_OP_FIT's optional fourth address (lane w708c): the fold X word of the slot that keeps the leave-one-out predictions
 comptime XL_FIT_A_KEPT = 3
@@ -190,6 +197,9 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = XL_DEVIANCE_ADDRESSES
         want_p = XL_DEVIANCE_INTS
         want_f = XL_DEVIANCE_FLOATS
+    elif operation == XL_OP_FOLD_IDS:
+        want_a = XL_FOLD_IDS_ADDRESSES
+        want_p = XL_FOLD_IDS_INTS
     else:
         raise Error("x_linear ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:

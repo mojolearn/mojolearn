@@ -97,6 +97,7 @@ from svm.checks.device_select import (
 )
 from svm.impl.kernelcache import BatchDescriptor, CACHE_READY, CACHE_WS_INITIALIZED, KernelCache
 from svm.impl.nu_rule import NuStart
+from svm.impl.nu_start_device import NuStartThere
 # `fast_update_f` (svm/impl/fast_update_f.mojo, fast-only) is NOT imported at module scope: its import is
 # function-local, inside `comptime if SVM_FUSED_UPDATE_F` in `_fast_update_f_arm` below.
 from svm.impl.idn_update_f import idn_update_f
@@ -523,6 +524,20 @@ def fold_order_for_host(nz_idx: List[Int32]) -> List[Int32]:
     return order^
 
 
+struct SmoThere(Movable):
+    """What a solve whose labels and bounds lie in device slots reads in
+    place of host lists (lane w1090f), in buffers of the solver's context:
+    `bounds`, one bound per row, and a nu problem's start (one value; none
+    for the others)."""
+
+    var bounds: DeviceBuffer[DType.float32]
+    var start: List[NuStartThere]
+
+    def __init__(out self, var bounds: DeviceBuffer[DType.float32]):
+        self.bounds = bounds^
+        self.start = List[NuStartThere]()
+
+
 struct SmoSolver(Movable):
     """`SmoSolver<float>` for `C_SVC`. One instance per fit."""
 
@@ -594,6 +609,10 @@ struct SmoSolver(Movable):
     var start: NuStart
     """A nu problem's start (svm/impl/nu_rule.mojo), set by its fit entry
     before `solve`; empty for the others, whose alpha starts at zero."""
+    var there: List[SmoThere]
+    """One value, set by its fit entry before `solve[.., True]`, for a fit
+    whose labels and bounds lie in device slots (lane w1090f): `c_rows` and
+    `start` in device buffers. Empty, and not read, for every other."""
     var plan: DevicePlan
     """The device plan the fit entry read once. `plan.single()` selects the
     one-device kernels; the kernel tiles shard over it (svm/multi_gpu.mojo)."""
@@ -669,6 +688,7 @@ struct SmoSolver(Movable):
         check_c_rows(c_rows, n_rows)
         self.c_rows = c_rows.copy()
         self.start = NuStart()
+        self.there = List[SmoThere]()
         self.plan = plan.copy()
         ctx.synchronize()
 
@@ -718,7 +738,29 @@ struct SmoSolver(Movable):
             raise Error(SVM_NAN_FIT_REFUSAL)
         return keep_going
 
-    def initialize[NU: Bool](
+    def _alpha_there(mut self, ctx: DeviceContext) raises:
+        """`initialize`'s start of a nu problem from device buffers."""
+        var nt = self.n_train
+        var da = self.there[0].start[0].alpha.copy()  # (a handle copy)
+        ctx.enqueue_function[tile_rows_f32_kernel](
+            self.alpha.unsafe_ptr(), da.unsafe_ptr(), Int32(self.n_rows), Int32(nt),
+            grid_dim=_grid(nt), block_dim=SEL_TPB,
+        )
+        ctx.synchronize()
+        _ = da^
+
+    def _bounds_there(mut self, ctx: DeviceContext) raises:
+        """`InitPenalty`'s weighted arm from a device buffer."""
+        var nt = self.n_train
+        var dc = self.there[0].bounds.copy()  # (a handle copy)
+        ctx.enqueue_function[tile_rows_f32_kernel](
+            self.C_vec.unsafe_ptr(), dc.unsafe_ptr(), Int32(self.n_rows), Int32(nt),
+            grid_dim=_grid(nt), block_dim=SEL_TPB,
+        )
+        ctx.synchronize()
+        _ = dc^
+
+    def initialize[NU: Bool, SLOTS: Bool = False](
         mut self,
         ctx: DeviceContext,
         mut y: DeviceBuffer[DType.float32],
@@ -731,7 +773,9 @@ struct SmoSolver(Movable):
         SOLVER reads; see the field's own docstring for why that replaces
         the reference's `*y = y_label.data()` pointer swap."""
         var nt = self.n_train
-        comptime if NU:
+        comptime if NU and SLOTS:
+            self._alpha_there(ctx)
+        elif NU:
             # lane w732: libsvm's start, one word per row, tiled over both
             # halves of NU_SVR
             if len(self.start.alpha) != self.n_rows:
@@ -767,6 +811,8 @@ struct SmoSolver(Movable):
             )
             ctx.synchronize()
             _ = dc^
+        comptime if SLOTS:
+            self._bounds_there(ctx)  # (over the fill above: `c_rows` is empty then)
         if self.svmType == C_SVC:
             ctx.enqueue_function[svc_init_kernel](
                 self.f.unsafe_ptr(), y.unsafe_ptr(), Int32(nt),
@@ -802,7 +848,7 @@ struct SmoSolver(Movable):
             )
         ctx.synchronize()
 
-    def solve[NU: Bool](
+    def solve[NU: Bool, SLOTS: Bool = False](
         mut self,
         ctx: DeviceContext,
         mut x: DeviceBuffer[DType.float32],
@@ -818,7 +864,9 @@ struct SmoSolver(Movable):
         max_inner_iter)` (reference: `smosolver.cuh:99-221`). `card` is
         the stage recorder (DISABLED is a no-op). `NU`: NU_SVC and NU_SVR
         (svm/impl/nu_rule.mojo), chosen once by the fit entry; every nu arm
-        is compiled out of the C_SVC and EPSILON_SVR solve."""
+        is compiled out of the C_SVC and EPSILON_SVR solve. `SLOTS`: the
+        bounds, and a nu problem's start, are read from `there`; compiled
+        out of every other solve."""
         if svm_is_nu(self.svmType) != NU:
             raise Error("svm: svmType=" + String(self.svmType) + " solved with the other kind's arms")
         var n_rows = self.n_rows
@@ -845,7 +893,7 @@ struct SmoSolver(Movable):
         # command; the device arm is beside it.
         var ws = WorkingSet(ctx, n_rows, SVM_WS_MAX, self.svmType)
         self.n_ws = ws.get_size()
-        self.initialize[NU](ctx, y)
+        self.initialize[NU, SLOTS](ctx, y)
         var cache = KernelCache(
             ctx, self.plan, x, n_rows, n_cols, self.n_ws, self.kp, self.cache_size,
             self.kernel_tile_byte_limit, self.scratch_pad,
@@ -874,7 +922,12 @@ struct SmoSolver(Movable):
         # path. `plan.single()` is the old `setting == "" or setting == "1"`
         # test on the same MOJOLEARN_SVM_DEVICE_COUNT setting: same truth table.
         var one_device = self.plan.single()
-        comptime if NU:
+        comptime if NU and SLOTS:
+            var held_rows = self.there[0].start[0].rows.copy()  # (handle copies)
+            var held_words = self.there[0].start[0].delta.copy()
+            var held_total = self.there[0].start[0].total
+            self._nu_start_tiles(ctx, x, cache, one_device, st, held_rows, held_words, held_total)
+        elif NU:
             self._nu_start_gradient(ctx, x, cache, one_device, st)
         card.record_device[DType.float32](ctx, "svm.init.f", self.f, self.n_train)
 
@@ -1128,6 +1181,23 @@ struct SmoSolver(Movable):
             return
         var rows = upload_i32(ctx, self.start.rows)
         var words = upload_f32(ctx, self.start.delta)
+        self._nu_start_tiles(ctx, x, cache, one_device, st, rows, words, total)
+        _ = rows^
+        _ = words^
+
+    def _nu_start_tiles(
+        mut self,
+        ctx: DeviceContext,
+        mut x: DeviceBuffer[DType.float32],
+        mut cache: KernelCache,
+        one_device: Bool,
+        mut st: StageTimes,
+        mut rows: DeviceBuffer[DType.int32],
+        mut words: DeviceBuffer[DType.float32],
+        total: Int,
+    ) raises:
+        """`_nu_start_gradient`'s tiles over the `total` nonzero words and
+        their rows on the device; waits, so the caller may drop both."""
         var at = 0
         while at < total:  # driver-loop: over the start's tiles of n_ws nonzero words
             var count = min(self.n_ws, total - at)
@@ -1140,9 +1210,7 @@ struct SmoSolver(Movable):
             cache.cache_state = CACHE_WS_INITIALIZED  # the start stands where a working set would
             self._add_delta(ctx, x, cache, count, one_device, st)
             at += count
-        ctx.synchronize()
-        _ = rows^  # read by the copies above until the drain
-        _ = words^
+        ctx.synchronize()  # `rows` and `words` are read by the copies above until this drain
 
     def update_f(
         mut self,

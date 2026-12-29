@@ -1759,7 +1759,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # fold's train rows' targets are gathered there once, for every candidate (`_fold_targets_there`), a classifier's
     # classes counted there and a fold that lacks one coded there; each scored side's targets are gathered there once and
     # every scorer's program reads that slot (the route's kept inputs, as an answer left on the device is read). The
-    # caller hands one only to a search it can run so (ensemble/ensemble_member.mojo `_search_y_there`): one column, y's
+    # caller hands one only to a search it can run so (ensemble/ensemble_member.mojo `_search_y_stays`): one column, y's
     # own codes, candidates that read y in a slot, scored on the device that holds it. One compare for a host y.
     var y_there = plan.y < 0
     if y_there and (plan.x >= 0 or y_cols != 1 or len(plan.kept) > 0 or plan.semi or len(plan.told) > 0 or plan.given != 0
@@ -3403,7 +3403,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     var n = w[unsafe_offset=MSEL_TARGETS_N]
     var groups_m = w[unsafe_offset=MSEL_TARGETS_GROUPS]
     # (`plan.y` above 0: a host y. The permuted targets are gathered from host words; their caller brings a y in a hand-off
-    # slot home first, ensemble/ensemble_member.mojo `_search_y_there`)
+    # slot home first, ensemble/ensemble_member.mojo `_fit_search`)
     if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y <= 0
             or w[unsafe_offset=MSEL_TARGETS_ROUTE] == 0 or (count > 0 and w[unsafe_offset=MSEL_TARGETS_MEANS] == 0) or groups_m < 0
             or (groups_m > 0 and (w[unsafe_offset=MSEL_TARGETS_GROUP_KEY] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_ORDER] == 0

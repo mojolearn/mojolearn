@@ -1,0 +1,12 @@
+diff --git a/svm/impl/smosolver.mojo b/svm/impl/smosolver.mojo
+--- a/svm/impl/smosolver.mojo
++++ b/svm/impl/smosolver.mojo
+@@ -812,7 +812,7 @@
+             ctx.synchronize()
+             _ = dc^
+         comptime if SLOTS:
+-            self._bounds_there(ctx)  # (over the fill above: `c_rows` is empty then)
++            pass  # SABOTAGE w1090f-lent-bounds-unread: bounds in a slot are not read, every row's is C
+         if self.svmType == C_SVC:
+             ctx.enqueue_function[svc_init_kernel](
+                 self.f.unsafe_ptr(), y.unsafe_ptr(), Int32(nt),

@@ -1,0 +1,12 @@
+diff --git a/svm/impl/nu_start_device.mojo b/svm/impl/nu_start_device.mojo
+--- a/svm/impl/nu_start_device.mojo
++++ b/svm/impl/nu_start_device.mojo
+@@ -164,7 +164,7 @@
+     """`nu_svc_start` of the +1 / -1 labels `y` and the bounds `bounds` (n words each, of `ctx`)."""
+     var up = _totals_there(ctx, y, bounds, NU_GROUP_UP, n)
+     var down = _totals_there(ctx, y, bounds, NU_GROUP_DOWN, n)
+-    var half = nu_svc_half(up, down, nu)
++    var half = nu_svc_half(up, down, nu) / 2.0  # SABOTAGE w1090fa-nu-start-half
+     var source = _ThereRows(ctx, y, bounds, n)
+     var rows = List[Int32]()
+     var words = List[Float32]()

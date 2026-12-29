@@ -38,6 +38,9 @@ from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
 from core.host_finite_scan import host_all_finite_f32
 from x_linear.ridge_scoring import XlScoredSide  # lane w708c: a split's predictions scored where they are
+from core.member_device_io import MemberBlockParts  # lane w1090f: a split's targets and weights in slots
+from core.member_predict_dst import MemberLeft
+from x_linear.fit_words import fw_block, fw_column, fw_rows, fw_weights_check
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.prep_entry_table import xp_transport_call
@@ -847,14 +850,21 @@ def xl_class_fit_run(request: XlFitRequest, prep: XlClassPrepRequest) raises -> 
 
 
 def xl_logcv_fit_run(request: XlFitRequest, prep: XlClassPrepRequest, stratified: Bool, folds: Int) raises:
-    """LogisticRegressionCV.fit: the class-weight step (the row weights land
-    among the fit's target words when the fit is weighted), the stratified
-    fold count against the largest class (`_check_stratified_folds`), then
-    the one fit call."""
-    var largest = xl_class_prep_run(request.entry, prep)
+    """LogisticRegressionCV.fit: `xl_logcv_prep_run` (the row weights land
+    among the fit's target words when the fit is weighted), then the one fit
+    call."""
+    xl_logcv_prep_run(request.entry, prep, stratified, folds)
+    _ = xl_fit_run(request)
+
+
+def xl_logcv_prep_run(entry: NativeDescriptorCall, prep: XlClassPrepRequest, stratified: Bool, folds: Int) raises:
+    """The class-weight step of LogisticRegressionCV.fit, then the stratified
+    fold count against the largest class (`_check_stratified_folds`). A step
+    of its own for a fit whose codes or weights lie in a device slot (lane
+    w1090f): its target words are laid out from this step's row weights."""
+    var largest = xl_class_prep_run(entry, prep)
     if stratified and (folds < 2 or folds > largest):
         raise Error("mojolearn: cv must be None or an int in [2, the largest class size]")
-    _ = xl_fit_run(request)
 
 
 # ------------------------------------------------------------------ RidgeCV
@@ -925,6 +935,11 @@ struct XlRidgeCvRequest(Movable):
     #: The split path's route (lane w708c): on a GPU column that ships the resident store each split's predictions stay
     #: in a slot and its scores are read there (`XlScoredSide`); a host route otherwise
     var route: DeviceRoute
+    #: The split path of a fit handed its y or its weights in a device slot (lane w1090f; 0: host words): the word of the
+    #: slot of the n x T targets alone and that of the n sample weights alone (0: none), from which each split's rows are
+    #: taken there. `y` is then the word of the joined block the refit reads.
+    var targets_there: Int
+    var weights_there: Int
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
                  fit_intercept: Bool, var alphas: List[Float64], dst: Int, folds: Int, scores: Int, means: Int,
@@ -951,6 +966,8 @@ struct XlRidgeCvRequest(Movable):
         self.scorer = List[XlRidgeScorer]()
         self.kept = 0
         self.route = DeviceRoute(0)
+        self.targets_there = 0
+        self.weights_there = 0
 
 
 def xl_ridge_out(d: Int, grid: Int, targets: Int = 1) -> Int:
@@ -1091,9 +1108,12 @@ struct XlRidgeFoldRequest(Movable):
     var fit: Int
     var status: Int
     var column: Int
+    #: the training weights' own slot word where `y_train` is a slot's block (lane w1090f); 0: they follow the host targets
+    var w_train: Int
 
     def __init__(out self, x_train: Int, n_train: Int, y_train: Int, x_test: Int, n_test: Int, fit: Int, status: Int,
                  column: Int):
+        self.w_train = 0
         self.x_train = x_train
         self.n_train = n_train
         self.y_train = y_train
@@ -1103,6 +1123,15 @@ struct XlRidgeFoldRequest(Movable):
         self.fit = fit
         self.status = status
         self.column = column
+
+
+def _xl_split_weights_check(request: XlRidgeCvRequest, fold: XlRidgeFoldRequest) raises:
+    """The weight admission's all-zero refusal of a weighted split's training rows, where they lie. Once a split."""
+    if fold.w_train != 0:
+        fw_weights_check(request.route, fold.w_train, fold.n_train)
+        return
+    var w_train = fold.y_train + 4 * fold.n_train * request.targets
+    admitted_weights_run(w_train, w_train, fold.n_train, False)
 
 
 def xl_ridge_cv_fold_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRequest, est: String) raises -> Int:
@@ -1118,9 +1147,7 @@ def xl_ridge_cv_fold_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRequest, es
     var fit = _F32P(unsafe_from_address=fold.fit)
     var table = _F64P(unsafe_from_address=request.scores)
     if request.weighted:
-        # the weight admission's all-zero refusal, once for the split's rows
-        var w_train = fold.y_train + 4 * fold.n_train
-        admitted_weights_run(w_train, w_train, fold.n_train, False)
+        _xl_split_weights_check(request, fold)
     for i in range(len(request.alphas)):  # driver-loop: over the alpha grid (serial by nature: see the banner)
         for j in range(words):  # small-loop(the d + 5 result words of one fit)
             fit[unsafe_offset=j] = Float32(0)
@@ -1146,9 +1173,7 @@ def _xl_ridge_cv_fold_targets_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRe
     var fit = _F32P(unsafe_from_address=fold.fit)
     var table = _F64P(unsafe_from_address=request.scores)
     if request.weighted:
-        # the weight admission's all-zero refusal, once for the split's rows
-        var w_train = fold.y_train + 4 * fold.n_train * t_n
-        admitted_weights_run(w_train, w_train, fold.n_train, False)
+        _xl_split_weights_check(request, fold)
     var block = List[Float32](length=t_n * (d + 1), fill=0.0)
     var block_at = Int(block.unsafe_ptr())
     for i in range(len(request.alphas)):  # driver-loop: over the alpha grid (serial by nature: see the banner)
@@ -1181,9 +1206,7 @@ def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, mut fold: XlRidgeFol
     var fit = _F32P(unsafe_from_address=fold.fit)
     var table = _F64P(unsafe_from_address=request.scores)
     if request.weighted:
-        # the weight admission's all-zero refusal, once for the split's rows
-        var w_train = fold.y_train + 4 * fold.n_train * t_n
-        admitted_weights_run(w_train, w_train, fold.n_train, False)
+        _xl_split_weights_check(request, fold)
     var block = List[Float32](length=t_n * (d + 1), fill=0.0)
     var block_at = Int(block.unsafe_ptr())
     for i in range(len(request.alphas)):  # driver-loop: over the alpha grid (serial by nature: see the banner)
@@ -1289,14 +1312,17 @@ def _xl_ridge_split_run(request: XlRidgeCvRequest, splits: XlSplitWords, s: Int,
     var tr = splits.train[s]
     var te = splits.test[s]
     var on_device = request.x < 0
+    # (lane w1090f) a fit handed its targets or its weights in a slot: each split's are taken there (`held` keeps them)
+    var there = request.targets_there != 0
+    var held = List[MemberLeft]()
     var x_train = List[Float32](length=n_tr * d if (n_tr * d > 0 and not on_device) else 1, fill=0.0)
     # T targets (lane w708): the training rows T words wide, the test targets one column after another (the target
     # columns `request.columns`), one gather a target; one target: y itself
     var t_n = request.targets
-    var y_train = List[Float32](length=(t_n + 1) * n_tr if weighted else t_n * n_tr, fill=0.0)
+    var y_train = List[Float32](length=1 if there else ((t_n + 1) * n_tr if weighted else t_n * n_tr), fill=0.0)
     var x_test = List[Float32](length=n_te * d if (n_te * d > 0 and not on_device) else 1, fill=0.0)
-    var y_test = List[Float32](length=t_n * n_te, fill=0.0)
-    var w_test = List[Float32](length=n_te if weighted else 1, fill=0.0)
+    var y_test = List[Float32](length=1 if there else t_n * n_te, fill=0.0)
+    var w_test = List[Float32](length=n_te if (weighted and not there) else 1, fill=0.0)
     var x_train_at = Int(x_train.unsafe_ptr())
     var x_test_at = Int(x_test.unsafe_ptr())
     var train_slot = -1
@@ -1317,28 +1343,42 @@ def _xl_ridge_split_run(request: XlRidgeCvRequest, splits: XlSplitWords, s: Int,
     else:
         base_gather_rows_bytes(request.helpers, request.x, x_train_at, tr, n, n_tr, 4 * d)
         base_gather_rows_bytes(request.helpers, request.x, x_test_at, te, n, n_te, 4 * d)
-    base_gather_rows_bytes(request.helpers, request.y, Int(y_train.unsafe_ptr()), tr, n, n_tr, 4 * t_n)
-    if scored:
-        base_gather_rows_bytes(request.helpers, request.y, Int(y_test.unsafe_ptr()), te, n, n_te, 4 * t_n)
-    else:
-        var y_columns = request.y if t_n == 1 else request.columns
-        for t in range(t_n):  # driver-loop: over the targets (one gather each)
-            base_gather_rows_bytes(request.helpers, y_columns + 4 * t * n, Int(y_test.unsafe_ptr()) + 4 * t * n_te, te,
-                                   n, n_te, 4)
     var w_test_at = 0
-    if weighted:
-        var weights = request.y + 4 * t_n * n
-        base_gather_rows_bytes(request.helpers, weights, Int(y_train.unsafe_ptr()) + 4 * t_n * n_tr, tr, n, n_tr, 4)
-        base_gather_rows_bytes(request.helpers, weights, Int(w_test.unsafe_ptr()), te, n, n_te, 4)
-        w_test_at = Int(w_test.unsafe_ptr())
+    if not there:  # (those of slots are taken below, inside the `try` that frees X's)
+        base_gather_rows_bytes(request.helpers, request.y, Int(y_train.unsafe_ptr()), tr, n, n_tr, 4 * t_n)
+        if scored:
+            base_gather_rows_bytes(request.helpers, request.y, Int(y_test.unsafe_ptr()), te, n, n_te, 4 * t_n)
+        else:
+            var y_columns = request.y if t_n == 1 else request.columns
+            for t in range(t_n):  # driver-loop: over the targets (one gather each)
+                base_gather_rows_bytes(request.helpers, y_columns + 4 * t * n, Int(y_test.unsafe_ptr()) + 4 * t * n_te,
+                                       te, n, n_te, 4)
+        if weighted:
+            var weights = request.y + 4 * t_n * n
+            base_gather_rows_bytes(request.helpers, weights, Int(y_train.unsafe_ptr()) + 4 * t_n * n_tr, tr, n, n_tr, 4)
+            base_gather_rows_bytes(request.helpers, weights, Int(w_test.unsafe_ptr()), te, n, n_te, 4)
+            w_test_at = Int(w_test.unsafe_ptr())
     var fold = XlRidgeFoldRequest(x_train_at, n_tr, Int(y_train.unsafe_ptr()), x_test_at, n_te, fit, status, s)
     var width = t_n if scored else 1  # the targets one score reads together
-    for t in range(1 if scored else t_n):  # driver-loop: over the sides scored apart (one, or one a target)
-        fold.sides.append(XlScoredSide(request.route, Int(y_test.unsafe_ptr()) + 4 * t * n_te, width, True, w_test_at,
-                                       n_te, width))
     var singular = -1
     var failure = String("")
     try:
+        var truth = Int(y_test.unsafe_ptr())
+        if there:
+            fold.y_train = fw_rows(request.route, request.targets_there, n, t_n, tr, n_tr, held)
+            truth = fw_rows(request.route, request.targets_there, n, t_n, te, n_te, held)
+            if weighted:
+                fold.w_train = fw_rows(request.route, request.weights_there, n, 1, tr, n_tr, held)
+                w_test_at = fw_rows(request.route, request.weights_there, n, 1, te, n_te, held)
+                var joined = MemberBlockParts()
+                joined.words_at(fold.y_train, t_n * n_tr)
+                joined.words_at(fold.w_train, n_tr)
+                fold.y_train = fw_block(request.route, joined, held)
+        for t in range(1 if scored else t_n):  # driver-loop: over the sides scored apart (one, or one a target)
+            var side_truth = truth + 4 * t * n_te
+            if there:
+                side_truth = truth if scored else fw_column(request.route, truth, n_te, t_n, t, held)
+            fold.sides.append(XlScoredSide(request.route, side_truth, width, True, w_test_at, n_te, width))
         for t in range(len(fold.sides)):  # driver-loop: over the split's sides (their words, once a split)
             fold.sides[t].open(scored)
         if scored:
@@ -1367,6 +1407,7 @@ def _xl_ridge_split_run(request: XlRidgeCvRequest, splits: XlSplitWords, s: Int,
     _ = len(x_test)
     _ = len(y_test)
     _ = len(w_test)
+    _ = len(held)
     return singular >= 0
 
 

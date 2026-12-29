@@ -54,10 +54,10 @@ from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
-from svm.checks.device_select import upload_f32
 from svm.impl.nu_rule import nu_svr_start
-from svm.impl.smosolver import SmoSolver, SmoTrace
-from svm.impl.svc_impl import svc_predict, svm_fit_device_x
+from svm.impl.nu_start_device import nu_svr_start_there
+from svm.impl.smosolver import SmoSolver, SmoThere, SmoTrace
+from svm.impl.svc_impl import svc_predict, svm_fit_bounds, svm_fit_device_x, svm_fit_rows
 from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
@@ -72,7 +72,7 @@ from svm.impl.svm_parameter import (
 )
 
 
-def svr_fit_borrowed(
+def svr_fit_borrowed[SLOTS: Bool = False](
     ctx: DeviceContext,
     x_addr: Int,
     fold: QueryFold,
@@ -93,6 +93,8 @@ def svr_fit_borrowed(
     scratch_poison: Float32 = 0.0,
     c_rows: List[Float32] = List[Float32](),
     plan: DevicePlan = plan_for_single(),
+    targets_word: Int = 0,
+    c_word: Int = 0,
 ) raises -> SvmModel:
     """`svrFit(handle, X, n_rows, n_cols, y, param, kernel_params, model,
     sample_weight)`. Returns the model (host values); `trace` receives the
@@ -115,7 +117,10 @@ def svr_fit_borrowed(
     neither. What IS checked is every cell finite (the door refuses a
     non-finite y first, in scikit-learn's wording), for the same reason the
     classifier checks its labels: a NaN target lands in `svm.init.f` on the
-    first recorded stage with a vendor-specific payload.
+    first recorded stage with a vendor-specific payload. `SLOTS` (lane
+    w1090f): the targets are in the device slot `targets_word` names and the
+    per-row bounds in `c_word`'s (0: C each), tested there by the caller;
+    the lists are empty, and without `SLOTS` the two words are not read.
 
     The body is `svc_fit` minus the two label kernels and plus nothing.
     `svm/checks/svc_check.mojo::_run_svr_device` is the fit this was lifted
@@ -129,8 +134,9 @@ def svr_fit_borrowed(
         raise Error("Parameter n_cols: number of columns cannot be less than one")
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
-    if len(targets_host) != n_rows:
-        raise Error("svr_fit: x / y sizes do not match n_rows x n_cols")
+    comptime if not SLOTS:
+        if len(targets_host) != n_rows:
+            raise Error("svr_fit: x / y sizes do not match n_rows x n_cols")
     if x_addr == 0 and not fold.active():
         raise Error("svr_fit: X has a null address")
     if not svm_is_svr(param.svmType):
@@ -141,7 +147,8 @@ def svr_fit_borrowed(
     check_rung1_scope(param, kp, has_sample_weight)
     check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: the host List copy of X and its serial check_finite_list walk (DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr: one copy to the device, the finite word on the stream; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
-    check_finite_list(targets_host, "labels")
+    comptime if not SLOTS:
+        check_finite_list(targets_host, "labels")
 
     var model = SvmModel()
     # A REGRESSOR HAS NO CLASSES. The two entries below exist so that
@@ -158,7 +165,7 @@ def svr_fit_borrowed(
     )
 
     var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)
-    var yv = upload_f32(ctx, targets_host)
+    var yv = svm_fit_rows[SLOTS](ctx, targets_host, targets_word, n_rows)
     ctx.synchronize()
     status = [qx.finite_word(), qx.range_word()]
     if status[0] != 0 or status[1] != 0:
@@ -173,11 +180,22 @@ def svr_fit_borrowed(
         block_solve_threads, record_iterations, scratch_pad, scratch_poison,
         c_rows,
     )
-    if param.svmType == NU_SVR:
-        smo.start = nu_svr_start(n_rows, Float32(param.C), c_rows, param.nu)
-        smo.solve[True](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+    comptime if SLOTS:
+        # (lane w1090f) the bounds, and a nu problem's start, in device buffers
+        var bounds = svm_fit_bounds(ctx, c_word, Float32(param.C), n_rows)
+        smo.there.append(SmoThere(bounds.copy()))
+        if param.svmType == NU_SVR:
+            smo.there[0].start.append(nu_svr_start_there(ctx, yv, bounds, n_rows, param.nu))
+            smo.solve[True, True](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+        else:
+            smo.solve[False, True](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+        _ = bounds^
     else:
-        smo.solve[False](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+        if param.svmType == NU_SVR:
+            smo.start = nu_svr_start(n_rows, Float32(param.C), c_rows, param.nu)
+            smo.solve[True](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+        else:
+            smo.solve[False](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
     model.n_cols = n_cols
     ctx.synchronize()
     trace = smo.trace^
