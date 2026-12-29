@@ -168,10 +168,14 @@ def xt_accumulate_rows(glue: EntryRef, acc: Int, x: Int, rows: Int, n: Int, k: I
     return xt_glue(glue, XT_ACCUMULATE_ROWS, addrs, ints, floats)
 
 
-def xt_apply(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, x: Int, res: Int, n: Int, d: Int, t0: Int, t1: Int) raises -> Int:
+def xt_apply(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, x: Int, res: Int, n: Int, d: Int, t0: Int, t1: Int,
+             untested: Bool = False) raises -> Int:
+    """`untested`: nobody read x for a value that is not finite, so the call does (one read beside the walk) and refuses
+    one, its words holding "valid finite trees and input" as the auxiliary walk's do."""
     var addrs: Array[Int, 6] = [offsets, colid, quesval, left, x, res]
-    var ints: Array[Int, 4] = [n, d, t0, t1]
-    var floats: Array[Float64, 4] = [Float64(n), Float64(d), Float64(t0), Float64(t1)]
+    var ask = 1 if untested else 0
+    var ints: Array[Int, 5] = [n, d, t0, t1, ask]
+    var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(t0), Float64(t1), Float64(ask)]
     return xt_glue(glue, XT_APPLY, addrs, ints, floats)
 
 

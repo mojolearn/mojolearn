@@ -10,11 +10,13 @@ nothing and runs nothing for it: the same rule is read from its node moments' ro
 the fit weighed them: `missing_sides_from_rows`), or without them from its node counts (`missing_sides_from_counts`),
 when a prediction is found to hold a NaN (`missing_sides_of`).
 
-WHO FINDS THE NaN. The tests of X the library makes anyway: a fit's, a predict's, a predict_proba's and a score's
-admission, and the resident route's own test of the words it uploads (ensemble/forest_member_run.mojo `_x_missing`). A
-call whose X nothing reads (apply, staged_predict, predict_with_leaves, an embedding's transform and apply, a
-prediction inside a meta-estimator, TreeExplainer) makes no test for a NaN's sake: the MODEL says which walk runs, its
-missing form where the fit's data held a NaN and the plain compare, which sends a NaN right, where it held none.
+WHO FINDS THE NaN. X is read once a call, whatever the model's fit held, and the missing form runs where that read found
+a NaN: a fit's, a predict's, a predict_proba's and a score's admission, the resident route's own test of the words it
+uploads (ensemble/forest_member_run.mojo `_x_missing`), and the test the auxiliary walk makes of each row (apply,
+staged_predict, predict_with_leaves, decision_path: `_x_refused_missing`). Three calls had no test and make one: an
+embedding's transform and apply (XT_APPLY, beside its walk on a device), TreeExplainer over a tree or forest
+(xtrees/explain_member.mojo `_by_sides`), and a meta-estimator's prediction, once for the trees it asks
+(ensemble/ensemble_member.mojo `_x_told`).
 
 HOW EVERY WALK READS THE BIT (lane w1101b): every walk of the library that reads a fitted forest (the sequential,
 strict and resident routes of both images and the grove pool, the host groves, apply, decision_path, staged_predict,
@@ -28,7 +30,7 @@ ensemble/forest_member_run.mojo.)
 No state, no kernel: host passes over model nodes (driver loops) and one scan of a call's rows (split across the
 host's cores)."""
 from std.memory import bitcast
-from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
+from core.host_finite_scan import HOST_HELD_FINITE, HOST_HELD_INFINITY, HOST_HELD_NAN, host_f32_held
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MemberMatrix
@@ -37,22 +39,17 @@ from ensemble.missing_side import MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-comptime MISSING_X_FINITE = 0
-comptime MISSING_X_NAN = 1
-comptime MISSING_X_INFINITE = 2
+comptime MISSING_X_FINITE = HOST_HELD_FINITE
+comptime MISSING_X_NAN = HOST_HELD_NAN
+comptime MISSING_X_INFINITE = HOST_HELD_INFINITY
 
 
 def missing_x_state(view: MemberMatrix) -> Int:
-    """What a dense host float32 X holds: MISSING_X_FINITE when every word is finite (one parallel scan, the scan an
-    admission makes), MISSING_X_NAN when it holds a NaN and no infinity, MISSING_X_INFINITE when it holds an infinity
-    (one more scan, of an X that is not finite alone). The caller refuses in its own words."""
-    var n = view.rows * view.cols
-    var words = _F32P(unsafe_from_address=view.data)
-    if host_all_finite_f32(words, n):
-        return MISSING_X_FINITE
-    if host_any_inf_f32(words, n):
-        return MISSING_X_INFINITE
-    return MISSING_X_NAN
+    """What a dense host float32 X holds: MISSING_X_FINITE when every word is finite, MISSING_X_NAN when it holds a NaN and
+    no infinity, MISSING_X_INFINITE when it holds an infinity: one pass across the host's cores, the scan an admission
+    makes (core/host_finite_scan.mojo `host_f32_held`, whose HOST_HELD_* these are). The caller refuses in its own
+    words."""
+    return host_f32_held(_F32P(unsafe_from_address=view.data), view.rows * view.cols)
 
 
 def missing_x_state_rows(src: Int, index: Int, n: Int, cols: Int) -> Int:

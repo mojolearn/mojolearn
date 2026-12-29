@@ -121,6 +121,8 @@ from xtrees.ops_device import (
     apply_trees_device, bag_rows_device, gather_f32_device, transpose_f32_device, transpose_f64_device,
     unseen_rows_device, weighted_sample_device,
 )
+from xtrees.ops import APPLY_NOT_FINITE
+from core.host_finite_scan import host_all_finite_f32
 from xtrees import ops_device_elem as elem_dev
 from xtrees import ops_device_boost as boost_dev
 from xtrees.api_kernels import class_priors, dart_rescale, dart_thresholds, host_folds, scatter_rows_check
@@ -807,7 +809,9 @@ def weighted_median_run(c: XtCall) raises -> Int:
 
 
 def apply_run(c: XtCall) raises -> Int:
-    """Leaf node per (row, tree) for trees [t0, t1); params = [n, d, t0, t1]; x row-major float32."""
+    """Leaf node per (row, tree) for trees [t0, t1); params = [n, d, t0, t1, untested]; x row-major float32. untested 1: x
+    is read once for a value that is not finite and refused with one (APPLY_NOT_FINITE): a launch beside the walk's on a
+    device, in the walk's own wait, a scan across the cores on the host column."""
     _addrs(c, 6, "x_trees_apply")
     var offsets = _a(c, 0)
     var colid = _a(c, 1)
@@ -815,7 +819,7 @@ def apply_run(c: XtCall) raises -> Int:
     var left = _a(c, 3)
     var x = _a(c, 4)
     var res = _a(c, 5)
-    _need(c, 4, "x_trees_apply")
+    _need(c, 5, "x_trees_apply")
     var n = _count(_i(c, 0), "x_trees_apply")
     var t0 = _count(_i(c, 2), "x_trees_apply")
     var t1 = _i(c, 3)
@@ -824,8 +828,10 @@ def apply_run(c: XtCall) raises -> Int:
     if n > 0:
         comptime if XTREES_DEVICE_OPS:
             apply_trees_device(i32_ptr(offsets), i32_ptr(colid), f32_ptr(quesval),
-                               i32_ptr(left), f32_ptr(x), n, _i(c, 1), t0, t1, i32_ptr(res))
+                               i32_ptr(left), f32_ptr(x), n, _i(c, 1), t0, t1, i32_ptr(res), _i(c, 4) != 0)
         else:
+            if _i(c, 4) != 0 and not host_all_finite_f32(f32_ptr(x), n * _i(c, 1)):
+                raise Error(APPLY_NOT_FINITE)
             apply_trees(i32_ptr(offsets), i32_ptr(colid), f32_ptr(quesval),
                         i32_ptr(left), f32_ptr(x), n, _i(c, 1), t0, t1, i32_ptr(res))
     return n

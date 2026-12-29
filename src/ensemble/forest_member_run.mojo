@@ -214,7 +214,7 @@ from ensemble.forest_config_run import (
     ForestConfig, forest_request, forest_bootstrap_rows, forest_count_fraction, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
 )
 from ensemble.forest_predict_run import (
-    ForestState, forest_labels_route, forest_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT, FOREST_ROUTE_RESIDENT,
+    ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
 from core.host_parallel import host_parallelize
@@ -4946,6 +4946,9 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
             forest_rows_keep(slot[].scalars, rows, False)
         _unprepared(slot, key)
         slot[].fitted = True
+        if x_known < 0 and not warm:
+            # the image tested the X of this whole fit: its answer is whether the fit holds missing sides
+            x_known = 1 if len(slot[].missing) > 0 else 0
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         if call[].dst.given() or call[].result_sink != 0:  # (lane w520-s4a) a result list: sparse_output's CSR
             _rte_transform(slot, call, estimator, x_known)
@@ -4969,10 +4972,31 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
 
 def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                    x_known: Int = -1) raises:
-    """FM_KIND_EMBEDDING's TRANSFORM: the door's `_rte_transform` (`rte_transform_run`: the leaves of every row in
-    every tree, then the dense float64 one-hot) into `call.dst`, float64 rows x width. `x_known` (lane w1101b): what
-    the caller already knows of X (a fit_transform's own test: 0 finite, 1 it holds a NaN), -1 nothing
-    (`_rte_missing`)."""
+    """FM_KIND_EMBEDDING's TRANSFORM (`_rte_transform_rows`), and where its walk found a NaN in an X nobody had read
+    (`_rte_refused_missing`), the same by the trees' missing sides. `x_known` (lane w1101b): what the caller already
+    knows of X (a fit_transform's own test: 0 finite, 1 it holds a NaN), -1 nothing (`_rte_missing`)."""
+    try:
+        _rte_transform_rows(slot, call, estimator, x_known)
+        return
+    except error:
+        if not _rte_refused_missing(slot, call, estimator, String(error), x_known):
+            raise error^
+    _rte_transform_rows(slot, call, estimator, 1)
+
+
+def _rte_refused_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                         text: String, x_known: Int) raises -> Bool:
+    """Whether an embedding's walk refused an X (`_x_refused_missing`; an infinity is raised there in the public words)
+    that holds a NaN and that nobody had read: the caller walks it once more, by the missing sides. False for a walk that
+    was by them already. The refusal path only."""
+    return _x_refused_missing(slot, call, estimator, text) and x_known < 0 and len(slot[].missing) == 0
+
+
+def _rte_transform_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                        x_known: Int) raises:
+    """The door's `_rte_transform` (`rte_transform_run`: the leaves of every row in every tree, then the dense float64
+    one-hot) into `call.dst`, float64 rows x width. An X the caller knows nothing of (`x_known` -1) is read once beside
+    the walk (`rte_leaves_run`'s `untested`)."""
     _require_fitted(slot, estimator)
     var glue = _glue(call, estimator)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -4988,6 +5012,7 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     var missing_outputs = 0
     if x_known != 0 and _rte_missing(slot, call, model, marked, x_known):
         missing_outputs = slot[].outputs
+    var untested = x_known < 0 and len(slot[].missing) == 0
     if call[].result_sink != 0:
         # (lane w520-s4a) sparse_output=True: the core hands a result list for this transform (core/member_host_door.mojo
         # `member_host_call`), answered as the CSR result (core/sparse_result.mojo): one entry per (row, tree), the
@@ -5000,7 +5025,7 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
         rte_transform_csr_run(glue, model, call[].x.data, Int(leaves_c.unsafe_ptr()),
                               Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()),
                               Int(indices.unsafe_ptr()), Int(indptr.unsafe_ptr()), Int(data.unsafe_ptr()), rows,
-                              call[].x.cols, trees_c, width, missing_outputs)
+                              call[].x.cols, trees_c, width, missing_outputs, untested)
         sparse_csr_result(call[].result_sink, rows, width, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
                           Int(data.unsafe_ptr()))
         _ = len(leaves_c)
@@ -5021,7 +5046,7 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
         unsafe_memset_zero(_F64P(unsafe_from_address=call[].dst.data), rows * width)
     rte_transform_run(glue, model, call[].x.data, Int(leaves.unsafe_ptr()),
                       Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
-                      call[].x.cols, trees, width, missing_outputs)
+                      call[].x.cols, trees, width, missing_outputs, untested)
     _ = len(leaves)  # written and read through its address by the run above
     _ = len(marked)  # (lane w1101b) read through its address by the run above
 
@@ -5032,8 +5057,8 @@ def _rte_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin
     `missing_go_to_left`): where its fit's data held a NaN, or the caller knows X holds one (`x_known` 1: a
     fit_transform). `marked` is then the forest's MISSING MODEL column words (`_marked_columns`; nodes words, made for
     this call) and `model[1]` their address (the caller asks the leaves of xtrees/trees_boost_run.mojo
-    `rte_leaves_run`'s missing form). Nothing tests the X of these two calls and no test is added: an embedding
-    whose fit held no NaN runs XT_APPLY, where a NaN compares false and goes right."""
+    `rte_leaves_run`'s missing form). An embedding whose fit held no NaN runs XT_APPLY, which reads X once and refuses a
+    NaN; the caller then says so here (`_rte_refused_missing`)."""
     if x_known != 1 and len(slot[].missing) == 0:
         return False
     marked = _marked_columns(slot)
@@ -5061,12 +5086,22 @@ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     var ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
     var model = _model_addresses(slot)
     # (lane w1101b) MISSING VALUES: an embedding whose fit held a NaN is walked by its missing sides (`_rte_missing`:
-    # the MISSING MODEL's column words, the rows as they are); XT_APPLY as it was otherwise (`rte_leaves_run`)
+    # the MISSING MODEL's column words, the rows as they are); XT_APPLY otherwise, which reads X once
+    # (`rte_leaves_run`'s `untested`), and the sides again where it found a NaN
     var marked = List[Int32]()
     var missing_outputs = 0
     if _rte_missing(slot, call, model, marked):
         missing_outputs = slot[].outputs
-    rte_leaves_run(glue, model, call[].x.data, Int(ids.unsafe_ptr()), rows, features, trees, missing_outputs)
+    var ids_at = Int(ids.unsafe_ptr())
+    var by_sides = False
+    try:
+        rte_leaves_run(glue, model, call[].x.data, ids_at, rows, features, trees, missing_outputs, missing_outputs == 0)
+    except error:
+        by_sides = _rte_refused_missing(slot, call, estimator, String(error), -1)
+        if not by_sides:
+            raise error^
+    if by_sides and _rte_missing(slot, call, model, marked, 1):
+        rte_leaves_run(glue, model, call[].x.data, ids_at, rows, features, trees, slot[].outputs)
     host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
     _ = len(ids)  # written through its address by the glue above
     _ = len(marked)  # read through its address by the glue above
@@ -5315,56 +5350,55 @@ def _x_state(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String
     return state
 
 
-#: what `_x_missing` is asked for: a vote (predict, predict_proba, score), decision_path, or a query whose X the
-#: admission never tested (apply, staged_predict, predict_with_leaves)
-comptime _X_VOTE = 0
-comptime _X_PATH = 1
-comptime _X_UNREAD = 2
-
-
-def _x_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
-               asked: Int) raises -> Bool:
-    """Whether a prediction is walked by the missing sides. X is read HERE only in the place of the admission's one test
-    of it, which the public door and the composed score defer to the member (MEMBER_X_UNTESTED; core/
-    member_host_surface.mojo `member_host_x_deferred`), or where a caller has said that its X holds a NaN
-    (MEMBER_X_NONFINITE):
+def _x_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> Bool:
+    """Whether a vote (predict, predict_proba, score) is walked by the missing sides. X is read HERE only in the place of
+    the admission's one test of it, which the public door and the composed score defer to the member (MEMBER_X_UNTESTED;
+    core/member_host_surface.mojo `member_host_x_deferred`), or where the caller did not find its X finite
+    (MEMBER_X_NONFINITE: a meta-estimator's prediction, an explainer's):
       * on a route that walks host rows (the sequential and strict routes): one host scan across the cores, of the rows
         the call reads, the scan the admission made;
       * on the resident route: nothing here. That route tests the words it uploads and refuses a non-finite one;
         `_x_refused_missing` reads that refusal (the caller's fallback).
-    A call nobody tests X for (a meta-estimator's nested prediction, `_X_UNREAD`, decision_path on an image of the
-    resident route) reads nothing: the model says it, by its missing sides, which a fit whose data held a NaN keeps.
+    A call told neither (a prediction inside a meta-estimator's fit, whose X its proof read, or of rows its caller found
+    finite) reads nothing: the model says it, by its missing sides, which a fit whose data held a NaN keeps.
     An infinity is refused in the public words (scikit-learn's `ensure_all_finite="allow-nan"`)."""
-    var told = (call[].flags & MEMBER_X_NONFINITE) != 0
-    var asks = (call[].flags & MEMBER_X_UNTESTED) != 0 and asked != _X_UNREAD
+    var asks = (call[].flags & (MEMBER_X_UNTESTED | MEMBER_X_NONFINITE)) != 0
     call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     if not slot[].fitted or not call[].x.dense_host(MEMBER_F32):
         return False
-    if asks and asked == _X_PATH:
-        asks = forest_route(False, _slot_caps(slot, _route_entry(slot, call))) != FOREST_ROUTE_RESIDENT
-    if not asks and not told:
+    if not asks:
         return len(slot[].missing) > 0
-    if asked == _X_VOTE:
-        _ensure_prepared(slot)
-        if slot[].route != FOREST_ROUTE_SEQUENTIAL and slot[].route != FOREST_ROUTE_STRICT:
-            return False
+    _ensure_prepared(slot)
+    if slot[].route != FOREST_ROUTE_SEQUENTIAL and slot[].route != FOREST_ROUTE_STRICT:
+        return False
     var state = _x_state(call, estimator)
     if state == MISSING_X_INFINITE:
         raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
     return state == MISSING_X_NAN
 
 
-def _x_refused_missing(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+def _x_refused_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                        text: String) raises -> Bool:
     """A prediction refused by its route: True when the refusal is the route's own finite test of X (the resident
     snapshot's and the host groves' "requires finite Float32 values") and the caller should predict by the missing
     sides: host rows that hold a NaN and no infinity (one host scan, on this refusal path only), or (lane w1101b)
     rows in a device slot, which are NOT brought home: THE MISSING TWIN's own input test is a launch over the rows
     where they are, passes a NaN and refuses an infinity in the same words, which the caller then raises. False for
-    every other refusal and for host rows with an infinity (the caller raises the refusal again)."""
-    if "requires finite Float32 values" not in text:
+    every other refusal and for host rows with an infinity (the caller raises the refusal again).
+    The auxiliary walk (apply, staged_predict, predict_with_leaves, decision_path: ensemble/forest_auxiliary_units.mojo)
+    tests each row as it walks it and refuses one that is not finite in its own words: the same answer; an infinity is
+    refused here in the public words, which no door puts on that text."""
+    var by_walk = "valid finite trees and input" in text
+    if not by_walk and "requires finite Float32 values" not in text:
         return False
     var x = call[].x
+    if by_walk:
+        if not x.dense_host(MEMBER_F32):
+            return False
+        var held = _x_state(call, estimator)
+        if held == MISSING_X_INFINITE:
+            raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+        return held == MISSING_X_NAN
     if member_is_handoff(x):
         return True
     if not x.dense_host(MEMBER_F32):
@@ -5450,14 +5484,14 @@ def _predict_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall
                                      estimator: String) raises:
     """PREDICT / PREDICT_PROBA: `_predict` as it was for an X without a NaN; for one that holds a NaN (`_x_missing`,
     or the resident route's own refusal of the words it uploaded, `_x_refused_missing`), `_predict_missing`."""
-    if _x_missing(slot, call, estimator, _X_VOTE):
+    if _x_missing(slot, call, estimator):
         _predict_missing[name](slot, call, proba, estimator)
         return
     try:
         _predict(slot, call, proba, estimator)
         return
     except error:
-        if not _x_refused_missing(call, estimator, String(error)):
+        if not _x_refused_missing(slot, call, estimator, String(error)):
             raise error^
     _predict_missing[name](slot, call, proba, estimator)
 
@@ -5465,13 +5499,13 @@ def _predict_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall
 def _score_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
                                    estimator: String) raises:
     """SCORE, as `_predict_any`: the member's own `_score` on THE MISSING TWIN for an X that holds a NaN."""
-    var missing = _x_missing(slot, call, estimator, _X_VOTE)
+    var missing = _x_missing(slot, call, estimator)
     if not missing:
         try:
             _score(slot, call, estimator)
             return
         except error:
-            if not _x_refused_missing(call, estimator, String(error)):
+            if not _x_refused_missing(slot, call, estimator, String(error)):
                 raise error^
     _require_fitted(slot, estimator)
     var twin = _twin[name](slot)
@@ -5482,12 +5516,23 @@ def _auxiliary_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
                                                        call: MutPointer[MemberCall, MutUntrackedOrigin], which: Int,
                                                        estimator: String) raises:
     """apply / staged_predict / predict_with_leaves: `_auxiliary` as it was; for an X that holds a NaN the same glue
-    call on THE MISSING TWIN (the walk's MISSING form over the caller's rows; the twin's node ids are the model's)."""
-    if not _x_missing(slot, call, estimator, _X_UNREAD):
-        _auxiliary[rf_input](slot, call, which, estimator)
-        return
+    call on THE MISSING TWIN (the walk's MISSING form over the caller's rows; the twin's node ids are the model's). X is
+    read by the walk alone, whose every row's test finds the NaN (`_x_refused_missing`): nothing is read for it here. A
+    model whose fit held a NaN is walked on the twin at once, which refuses an infinity by the same test."""
+    if len(slot[].missing) == 0:
+        try:
+            _auxiliary[rf_input](slot, call, which, estimator)
+            return
+        except error:
+            if not _x_refused_missing(slot, call, estimator, String(error)):
+                raise error^
+    _require_fitted(slot, estimator)
     var twin = _twin[name](slot)
-    _auxiliary[rf_input](twin, call, which, estimator)
+    try:
+        _auxiliary[rf_input](twin, call, which, estimator)
+    except error:
+        _ = _x_refused_missing(slot, call, estimator, String(error))  # (an infinity in the public words)
+        raise error^
 
 
 def _decision_path_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
@@ -5495,11 +5540,20 @@ def _decision_path_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
                                                            estimator: String) raises:
     """decision_path, as `_auxiliary_any`; the twin's answer (the CSR words of the model's own node ids) is moved
     into this state, which the RESULT's blocks are read from."""
-    if not _x_missing(slot, call, estimator, _X_PATH):
-        _decision_path[rf_input](slot, call, estimator)
-        return
+    if len(slot[].missing) == 0:
+        try:
+            _decision_path[rf_input](slot, call, estimator)
+            return
+        except error:
+            if not _x_refused_missing(slot, call, estimator, String(error)):
+                raise error^
+    _require_fitted(slot, estimator)
     var twin = _twin[name](slot)
-    _decision_path[rf_input](twin, call, estimator)
+    try:
+        _decision_path[rf_input](twin, call, estimator)
+    except error:
+        _ = _x_refused_missing(slot, call, estimator, String(error))  # (an infinity in the public words)
+        raise error^
     swap(slot[].path_indptr, twin[].path_indptr)
     swap(slot[].path_indices, twin[].path_indices)
     swap(slot[].path_nodes, twin[].path_nodes)

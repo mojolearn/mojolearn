@@ -30,7 +30,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
 from core.soft_f64 import SF64_SIGN, SF64_ZERO, sf64_add, sf64_from_int, sf64_gt, sf64_is_nan, sf64_lt, sf64_mul
-from xtrees.ops import WS_CHUNK, draw, stream_base
+from xtrees.ops import APPLY_NOT_FINITE, WS_CHUNK, draw, stream_base
+from ensemble.device_missing import ForestMissingScan
 from core.device_plan import DevicePlan
 from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
@@ -227,11 +228,13 @@ def apply_trees_device(
     offsets: MutPointer[Int32, MutUntrackedOrigin], colid: MutPointer[Int32, MutUntrackedOrigin],
     quesval: MutPointer[Float32, MutUntrackedOrigin], left: MutPointer[Int32, MutUntrackedOrigin],
     x: MutPointer[Float32, MutUntrackedOrigin], n: Int, d: Int, t0: Int, t1: Int,
-    res: MutPointer[Int32, MutUntrackedOrigin],
+    res: MutPointer[Int32, MutUntrackedOrigin], untested: Bool = False,
 ) raises:
     """`ops.apply_trees` on the device: the same leaves, the same refusals in
     the serial loop's order (an empty tree first, by tree; then the first bad
-    (tree, row) walk)."""
+    (tree, row) walk). `untested`: x holds what nobody read: one scan of it is
+    queued before the walk and its two flags are read in the walk's own wait
+    (APPLY_NOT_FINITE; one launch and one 8-byte download, no wait more)."""
     var nt = t1 - t0
     if n <= 0 or nt <= 0:
         return
@@ -255,6 +258,10 @@ def apply_trees_device(
     var d_res = ctx.enqueue_create_buffer[DType.int32](n * nt)
     var d_flag = ctx.enqueue_create_buffer[DType.int32](1)
     d_flag.enqueue_fill(APPLY_NO_REFUSAL)
+    var scans = List[ForestMissingScan]()
+    if untested:
+        scans.append(ForestMissingScan(ctx))
+        scans[0].enqueue(ctx, d_x, n * d)
     ctx.enqueue_function[apply_cells_kernel](
         d_off.unsafe_ptr(), d_col.unsafe_ptr(), d_q.unsafe_ptr(), d_left.unsafe_ptr(),
         d_x.unsafe_ptr(), Int64(n), Int64(d), Int64(t0), Int64(nt),
@@ -266,6 +273,8 @@ def apply_trees_device(
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
     ctx.synchronize()
     var first = h_flag.unsafe_ptr().unsafe_load(0)
+    var held = untested and (scans[0].any_nan() or scans[0].any_infinity())
+    _ = scans^  # past the wait: the scan's launch and its flags' download read them
     _ = d_off^
     _ = d_col^
     _ = d_q^
@@ -274,6 +283,8 @@ def apply_trees_device(
     _ = d_res^
     _ = d_flag^
     _ = h_flag^
+    if held:
+        raise Error(APPLY_NOT_FINITE)
     if first != APPLY_NO_REFUSAL:
         # the serial loop's first refusal, tree then row, found on the
         # device (the kernel's atomic min of toff * n + i): one cell read
