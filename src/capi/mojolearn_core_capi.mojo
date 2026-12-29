@@ -3667,6 +3667,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.value_ints)
             _ = len(fit_held.value_words)
             _ = len(fit_held.value_texts)
+            _ = fit_held.step_given.count()  # lane w1086a2: a Pipeline's steps' row weights, read by view through the fit
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block / fit keyword arrays' copies
