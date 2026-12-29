@@ -11604,14 +11604,14 @@ pub mod chem {
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
-    /// Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+    /// Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
     ///
-    /// Its outputs: `n_molecules` (scalar), `atom_ptr` (array), `atomic_num` (data), `formal_charge` (data), `is_aromatic` (data), `num_hs` (data), `isotope` (data), `bond_ptr` (array), `bond_begin` (data), `bond_end` (data), `bond_type` (data). Optional arguments through [`ReadSmiles`].
+    /// Its outputs: `n_molecules` (scalar), `atom_ptr` (array), `atomic_num` (data), `formal_charge` (data), `is_aromatic` (data), `num_hs` (data), `isotope` (data), `bond_ptr` (array), `bond_begin` (data), `bond_end` (data), `bond_type` (data), `chirality` (data). Optional arguments through [`ReadSmiles`].
     ///
     /// - `smiles`: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
     /// - `n_molecules`: The number of molecules.
     /// - `atom_ptr`: Molecule i owns atoms atom_ptr\[i\]:atom_ptr\[i + 1\].
-    /// - `atomic_num`: Each atom's atomic number.
+    /// - `atomic_num`: Each atom's atomic number (0 for the wildcard '*').
     /// - `formal_charge`: Each atom's formal charge.
     /// - `is_aromatic`: 1 for an aromatic atom, else 0.
     /// - `num_hs`: The hydrogens each atom holds.
@@ -11619,7 +11619,8 @@ pub mod chem {
     /// - `bond_ptr`: Molecule i owns bonds bond_ptr\[i\]:bond_ptr\[i + 1\].
     /// - `bond_begin`: Each bond's first atom (an index into the whole batch).
     /// - `bond_end`: Each bond's second atom.
-    /// - `bond_type`: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 12 aromatic.
+    /// - `bond_type`: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 4 quadruple, 12 aromatic.
+    /// - `chirality`: Each atom's handedness: 0 for none; for a tetrahedral centre, seen from its first neighbour, the other neighbours in the order of the bonds and then its hydrogen (or lone pair) run anticlockwise (1) or clockwise (2).
     ///
     pub fn read_smiles<'a>(smiles: impl Into<ArrayRef<'a>>) -> ReadSmiles<'a> {
         let mut call = FunctionCall::new();
@@ -11669,6 +11670,7 @@ pub mod chem {
     /// - `bond_begin`: A read_smiles record's bond_begin.
     /// - `bond_end`: A read_smiles record's bond_end.
     /// - `bond_type`: A read_smiles record's bond_type.
+    /// - `chirality`: A read_smiles record's chirality; without it no atom has a handedness.
     /// - `fingerprints`: (n_molecules, fp_size // 8) rows packed as numpy.packbits(bits, axis=1) packs them (count=False).
     /// - `counts`: (n_molecules, fp_size) identifier counts per bit, uint32 as Python's (count=True).
     ///
@@ -11684,10 +11686,10 @@ pub mod chem {
     }
 
     impl<'a> MorganFingerprint<'a> {
-        /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type): read_smiles' outputs.
+        /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality): read_smiles' outputs.
         pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
+            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type"), ("chirality", c"chirality")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
             self
         }
 
@@ -11719,7 +11721,7 @@ pub mod chem {
             self
         }
 
-        /// Only False is supported; True is refused (default `False`).
+        /// Tell a molecule from its mirror image: a tetrahedral centre whose neighbours all differ adds its handedness to its identifiers (default `False`).
         pub fn include_chirality(mut self, include_chirality: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"include_chirality", include_chirality.into());
@@ -11775,6 +11777,7 @@ pub mod chem {
     /// - `bond_begin`: A read_smiles record's bond_begin.
     /// - `bond_end`: A read_smiles record's bond_end.
     /// - `bond_type`: A read_smiles record's bond_type.
+    /// - `chirality`: A read_smiles record's chirality; without it no atom has a handedness.
     /// - `fingerprints`: (n_molecules, fp_size // 8) packed rows (count=False).
     /// - `counts`: (n_molecules, fp_size) path counts per bit, uint32 as Python's (count=True).
     ///
@@ -11790,10 +11793,10 @@ pub mod chem {
     }
 
     impl<'a> PathFingerprint<'a> {
-        /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type): read_smiles' outputs.
+        /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality): read_smiles' outputs.
         pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
+            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type"), ("chirality", c"chirality")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
             self
         }
 
@@ -11832,7 +11835,7 @@ pub mod chem {
             self
         }
 
-        /// Only False (linear paths) is supported; True is refused (default `False`).
+        /// False: linear paths. True, branched subgraphs, is refused (default `False`).
         pub fn branched_paths(mut self, branched_paths: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"branched_paths", branched_paths.into());
@@ -11881,6 +11884,7 @@ pub mod chem {
     /// - `bond_begin`: A read_smiles record's bond_begin.
     /// - `bond_end`: A read_smiles record's bond_end.
     /// - `bond_type`: A read_smiles record's bond_type.
+    /// - `chirality`: A read_smiles record's chirality; without it no atom has a handedness.
     /// - `names`: The columns to return, in this order (TEXT); None: every column of DESCRIPTOR_NAMES.
     /// - `values`: (n_molecules, n_names) descriptor values.
     ///
@@ -11896,10 +11900,10 @@ pub mod chem {
     }
 
     impl<'a> MolecularDescriptors<'a> {
-        /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type): read_smiles' outputs.
+        /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality): read_smiles' outputs.
         pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
+            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type"), ("chirality", c"chirality")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
             self
         }
 
@@ -11966,7 +11970,7 @@ pub mod chem {
     }
 
     impl<'a> ButinaClustering<'a> {
-        /// Only False is supported; True is refused (default `False`).
+        /// Recompute the neighbour counts after every cluster, as RDKit's reordering=True does: the next cluster opens at the point with the most neighbours not yet taken (default `False`).
         pub fn reordering(mut self, reordering: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"reordering", reordering.into());
@@ -74460,7 +74464,7 @@ pub mod neighbors {
             self
         }
 
-        /// Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance (default `'minkowski'`).
+        /// Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it), or 'canberra', 'braycurtis' or 'haversine' (two features: latitude and longitude, in radians), which a ball tree searches; the default 'minkowski' with p=2 is the euclidean distance (default `'minkowski'`).
         pub fn metric(mut self, metric: &str) -> Self {
             let call = &mut self.call;
             call.value(c"metric", Value::Text(metric.to_owned()));

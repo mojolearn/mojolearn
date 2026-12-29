@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 710827438927621627LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 451783934572651722LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1025,7 +1025,7 @@
  */
 
 #define MOJOLEARN_FN_CHEM_READ_SMILES "chem.read_smiles"
-/* chem.read_smiles: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+/* chem.read_smiles: Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  smiles               data       text [m,t]
  *   output n_molecules          scalar I64 
@@ -1039,6 +1039,7 @@
  *   output bond_begin           data   I32 
  *   output bond_end             data   I32 
  *   output bond_type            data   I32 
+ *   output chirality            data   I32 
  */
 
 #define MOJOLEARN_FN_CHEM_MORGAN_FINGERPRINT "chem.morgan_fingerprint"
@@ -1055,6 +1056,7 @@
  *   array  bond_begin           data       I32 [gb] (optional)
  *   array  bond_end             data       I32 [gb] (optional)
  *   array  bond_type            data       I32 [gb] (optional)
+ *   array  chirality            data       I32 [ga] (optional)
  *   value  device               device                 construct default null
  *   value  radius               number                 construct default 2
  *   value  fp_size              number                 construct default 2048
@@ -1079,6 +1081,7 @@
  *   array  bond_begin           data       I32 [gb] (optional)
  *   array  bond_end             data       I32 [gb] (optional)
  *   array  bond_type            data       I32 [gb] (optional)
+ *   array  chirality            data       I32 [ga] (optional)
  *   value  device               device                 construct default null
  *   value  min_path             number                 construct default 1
  *   value  max_path             number                 construct default 7
@@ -1103,6 +1106,7 @@
  *   array  bond_begin           data       I32 [gb] (optional)
  *   array  bond_end             data       I32 [gb] (optional)
  *   array  bond_type            data       I32 [gb] (optional)
+ *   array  chirality            data       I32 [ga] (optional)
  *   array  names                labels     text [q,u] (optional)
  *   value  device               device                 construct default null
  *   output values               array  F32 [m,c]

@@ -1,0 +1,10 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -1213,5 +1213,5 @@
+             call.x = held.lent[0].slot.view()
+             if y_at != 0:
+-                held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
++                held.lent.append(MemberLent(call.route, y_at + 4, call.y.rows, call.y.cols))  # SABOTAGE w1090-lent-y-one-row-on
+                 call.y = held.lent[1].slot.view()
+                 call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)

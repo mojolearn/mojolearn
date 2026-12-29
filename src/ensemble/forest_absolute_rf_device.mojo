@@ -16,12 +16,12 @@ split values, bins x columns words, once a fit) and a few words a node a level.
 No unsafe memory operation (audit w1048a: the pointer form of the forest's binning launch is gone with the launch)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.fold_x_device import fold_x_fill
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list
 from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
-from ensemble.forest_absolute_body import AF
 from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_codes, abs_device_flush
 from ensemble.forest_absolute_export import forest_absolute_keep
 from ensemble.forest_absolute_rf_host import forest_absolute_constraints, forest_absolute_rf_params
@@ -49,9 +49,11 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     var seed = params.seed
     var bins = params.bmax
     var bootstrap = args.i(11) != 0
-    if args.x <= 0 or args.y <= 0 or args.weights < 0:
-        raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads X, y and the weights "
-            + "from the host (a fit on rows of the image's device store is not served)")
+    # (lane w1090d; y by audit w1090da) X, y and the weights may be hand-off slots' words (`upload_forest_x`,
+    # `fold_x_fill`): the nodes' medians come home in their detail words, so no target is read on the host
+    if args.x == 0 or (args.x < 0 and not row_major) or args.y == 0:
+        raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads X by rows from a device "
+            + "slot, or from the host (a fit on rows of the image's device store is not served)")
     var ctx = process_ctx[RF_CTX_SLOT]()
     var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
@@ -66,11 +68,11 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     # the split values come home once a fit (bins x columns words; the wait inside ends the launches above)
     var quantiles = transfer_download_f32_list[ABS_RF_POOL](ctx, qr.quantiles_array, n_cols * bins)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_rows * n_out)
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=f32_ptr(args.y))
+    fold_x_fill(ctx, dy, args.y, n_rows * n_out)
     var has_weights = args.weights != 0
     var dw = ctx.enqueue_create_buffer[DType.float32](n_rows if has_weights else 1)
     if has_weights:
-        ctx.enqueue_copy(dst_buf=dw, src_ptr=f32_ptr(args.weights))
+        fold_x_fill(ctx, dw, args.weights, n_rows)
     ctx.synchronize()
     _ = dx^  # X leaves the device here: its bins are written and the search reads them alone
     if has_weights:
@@ -98,7 +100,7 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     var nbins = ctx.enqueue_create_buffer[DType.int32](1)
     swap(nbins, qr.n_bins_array)
     var no_x = ctx.enqueue_create_buffer[DType.float32](1)
-    var fit = AbsDeviceFit(ctx, params^, AF(f32_ptr(args.y)), dy^, dw, codes^, no_x^, nbins^, quantiles^, bins,
+    var fit = AbsDeviceFit(ctx, params^, dy^, dw, codes^, no_x^, nbins^, quantiles^, bins,
                            forest_absolute_constraints(args, n_cols, n_out))
     var loop_start = fit_loop_start()
     var done = 0

@@ -1,0 +1,11 @@
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -591,7 +591,7 @@
+     # (audit w1090da) RANSACRegressor alone leaves X to its estimator (sklearn/linear_model/_ransac.py `fit`: X's check has
+     # ensure_all_finite=False, y's has not), so its y is refused first, in its own name, and X in the estimator's: the
+     # nested regressor tests what it is given itself, and the least squares are its default, LinearRegression
+-    var ransac = kind == LX_KIND_RANSAC
++    var ransac = False  # SABOTAGE w1090da-ransac-names: RANSACRegressor's X first, in its own name
+     if ransac:
+         _finite_targets(y, n * tn, estimator)
+         if not _least_squares(slot):

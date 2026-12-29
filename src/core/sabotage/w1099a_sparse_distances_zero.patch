@@ -1,0 +1,8 @@
+diff --git a/core/sparse_admit.mojo b/core/sparse_admit.mojo
+--- a/core/sparse_admit.mojo
++++ b/core/sparse_admit.mojo
+@@ -837,3 +837,3 @@
+             for j in range(cols):  # the row's words
+-                if stored[i * cols + j] == Float32(0.0):
++                if stored[i * cols + j] < Float32(0.0):  # SABOTAGE w1099a-sparse-distances-zero: a pair not stored stays 0 apart
+                     held[i * cols + j] = Float32(0.0) if i == j else SPARSE_NO_DISTANCE

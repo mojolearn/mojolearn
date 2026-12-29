@@ -69,9 +69,8 @@ WHAT IS NOT HERE YET, NAMED SO IT IS NOT MISTAKEN FOR DONE
   L2SqrtUnexpanded, Linf and LpUnexpanded, and `_METRIC_TABLE` in
   `python/mojolearn/neighbors.py` routes twelve spellings onto them. This
   bullet said cosine and L1 were "an implementation, not a flag" and that stopped being
-  true when the metric lane landed. What is still refused there is the six
-  names in cuML's `VALID_METRICS['brute']` that no kernel here computes;
-  `NOT_IMPLEMENTED.tsv` lists them.
+  true when the metric lane landed. The other six names in cuML's
+  `VALID_METRICS['brute']` are `extra_metric_cell`'s.
 - k-NN OVER AN INDEX EXISTS since 2026-09-01: `rbc_knn_search` at the bottom
   of this file, over the same random ball cover the radius surface uses. It
   is EXACT, not approximate, and it is the honest answer to a request for
@@ -130,7 +129,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
@@ -207,9 +206,7 @@ def knn_metric_from_name(name: String) raises -> Int:
 
     `lp` is their alias for `minkowski` (`:532`) and `linf`/`taxicab` are
     their aliases too (`:526`, `:534`). Every name in their
-    `VALID_METRICS["brute"]` set (`neighbors/__init__.py:27-48`) that this
-    tree does not compute is refused BY NAME, so a caller learns it is
-    unimplemented rather than unknown.
+    `VALID_METRICS["brute"]` set (`neighbors/__init__.py:27-48`) is a row.
     """
     if name == "euclidean" or name == "l2":
         return DIST_L2_SQRT_EXPANDED
@@ -239,13 +236,7 @@ def knn_metric_from_name(name: String) raises -> Int:
     if name == "inner_product":
         return DIST_INNER_PRODUCT
     if name == "haversine":
-        raise Error(
-            "mojolearn k-NN: metric='haversine' is in cuML's"
-            " VALID_METRICS['brute'] but is NOT IMPLEMENTED: it needs an arcsin"
-            " that gives the same bits on every vendor, which this library does"
-            " not have yet; convert the coordinates to 3-D unit vectors and use"
-            " metric='euclidean' (the chord length orders neighbours the same way)"
-        )
+        return DIST_HAVERSINE
     raise Error("mojolearn k-NN: unknown metric '" + name + "'")
 from neighbors.checks.radius_distances import rbc_edge_distances
 from neighbors.radius_shapes import radius_check_shapes  # the shapes' refusals, both columns'
@@ -618,15 +609,14 @@ def _knn_search_plan(
         if mtr == DIST_LP_UNEXPANDED and lp_p_is_subnormal(metric_arg):
             mtr = DIST_LP_SUBNORMAL_F64
     validate_metric_arg(mtr, metric_arg)  # DEVIATION 552
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        # fast-kernels2 (2026-12-07): haversine reads (latitude, longitude)
-        # and nothing else (scikit-learn's rule); one compare per search.
-        if mtr == DIST_HAVERSINE and n_features != 2:
-            raise Error(
-                "mojolearn k-NN: metric='haversine' takes exactly two features"
-                " (latitude and longitude, in radians), got "
-                + String(n_features)
-            )
+    # haversine reads (latitude, longitude) and nothing else (scikit-learn's
+    # rule); one compare per search.
+    if mtr == DIST_HAVERSINE and n_features != 2:
+        raise Error(
+            "mojolearn k-NN: metric='haversine' takes exactly two features"
+            " (latitude and longitude, in radians), got "
+            + String(n_features)
+        )
     if mtr == DIST_COSINE_EXPANDED and not zero_rows_checked:
         # DEVIATION 553: cosine divides by ||x||, and cuVS has no guard
         # (`cosine.cuh:86`, `knn_brute_force.cuh:221`). A zero row would
@@ -2475,9 +2465,8 @@ def _knn_classifier_vote(
             y.append(ctx.enqueue_create_buffer[DType.int32](n_index))
         ctx.synchronize()
         for i in range(n_outputs):
-            ctx.enqueue_copy(
-                dst_buf=y[i], src_ptr=y_ptr.unsafe_offset(i * n_index)
-            )
+            # (lane w1090: host codes, or one output's in a slot: THE FOLD X WORD; audit w1090b: as int32 words)
+            fold_x_fill_i32(ctx, y[i], Int(y_ptr.unsafe_offset(i * n_index)), n_index)
         ctx.synchronize()
 
     var uniq: List[List[Int32]]
@@ -2672,9 +2661,8 @@ def _knn_regressor_vote(
     if check_index_range:
         device_check_index_range(ctx, d_idx, n_queries * k, n_index)
     for i in range(n_outputs):
-        ctx.enqueue_copy(
-            dst_buf=y[i], src_ptr=y_ptr.unsafe_offset(i * n_index)
-        )
+        # (lane w1090: host targets, or one output's in a slot: THE FOLD X WORD)
+        fold_x_fill(ctx, y[i], Int(y_ptr.unsafe_offset(i * n_index)), n_index)
     ctx.synchronize()
 
     knn_regress(

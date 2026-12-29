@@ -6,6 +6,7 @@ Default OFF. NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY N
 from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32
 from core.neural_context import process_ctx
 from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
@@ -262,7 +263,7 @@ struct ForestDrawsDevice(Movable):
         self.cdf = ctx.enqueue_create_buffer[DType.uint64](1)
         if bootstrap and draws.rf and draws.weights != 0:
             var dw = ctx.enqueue_create_buffer[DType.float32](rows)
-            ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=draws.weights))
+            fold_x_fill(ctx, dw, draws.weights, rows)  # (audit w1090da: host words, or a class-weighted fit's slot)
             self.weighted = not device_scan_weights(ctx, dw, rows).all_unit
             if self.weighted:
                 # drains before it returns, so `dw` may die after
@@ -327,7 +328,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     ctx.enqueue_copy(dst_buf=dthr, src_ptr=AuxF32(unsafe_from_address=forest[2]))
     ctx.enqueue_copy(dst_buf=dleft, src_ptr=AuxI32(unsafe_from_address=forest[3]))
     ctx.enqueue_copy(dst_buf=dleaf, src_ptr=AuxF32(unsafe_from_address=forest[4]))
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
+    fold_x_fill(ctx, dx, x, rows * cols)  # (lane w1090d: X and y host addresses, or a fit's hand-off slots)
     if draws.rf:
         _rf_oob_masks_device(ctx, dmask, ddraw, trees, rows, sampled, draws)
     for t in range(0 if draws.rf else trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
@@ -355,24 +356,24 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     var dy_codes = ctx.enqueue_create_buffer[DType.int32](max(rows * draws.n_outputs, 1) if classifier else 1)
     var dy_values = ctx.enqueue_create_buffer[DType.float32](max(rows * draws.n_outputs, 1) if not classifier else 1)
     if multi and classifier:
-        ctx.enqueue_copy(dst_buf=dy_codes, src_ptr=AuxI32(unsafe_from_address=y))
+        fold_x_fill_i32(ctx, dy_codes, y, rows * draws.n_outputs)  # (lane w1090i: a host address, or the codes' slot)
         rf_oob_multi_epilogue[True](ctx, dacc, dcnt, dwords, dstats, dflags, rows, outputs,
                                     Int(dy_codes.unsafe_ptr()), draws.stride)
     elif multi:
-        ctx.enqueue_copy(dst_buf=dy_values, src_ptr=AuxF32(unsafe_from_address=y))
+        fold_x_fill(ctx, dy_values, y, rows * draws.n_outputs)
         # the epilogue reads the fit objective's [n_outputs scales | targets] layout: the word address that puts the
         # targets where it looks (it never reads the scales)
         rf_oob_multi_epilogue[False](ctx, dacc, dcnt, dwords, dstats, dflags, rows, outputs,
                                      Int(dy_values.unsafe_ptr()) - 4 * draws.n_outputs, 1)
     elif classifier:
-        ctx.enqueue_copy(dst_buf=dy_codes, src_ptr=AuxI32(unsafe_from_address=y))
+        fold_x_fill_i32(ctx, dy_codes, y, rows)
         ctx.enqueue_function[rf_oob_clf_stats_kernel[DType.int32]](dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
             dy_codes.unsafe_ptr(), Int32(rows), Int32(outputs), dstats.unsafe_ptr(),
             grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
         ctx.enqueue_function[rf_oob_score_kernel](dwords.unsafe_ptr(), dstats.unsafe_ptr(), dflags.unsafe_ptr(),
             Int32(1), grid_dim=1, block_dim=1)
     else:
-        ctx.enqueue_copy(dst_buf=dy_values, src_ptr=AuxF32(unsafe_from_address=y))
+        fold_x_fill(ctx, dy_values, y, rows)
         var egrid = E64_THREADS // OOB_TPB
         ctx.enqueue_function[rf_oob_reg_ysum_kernel](dcnt.unsafe_ptr(), dy_values.unsafe_ptr(), Int32(rows),
             dp1.unsafe_ptr(), dstats.unsafe_ptr(), dflags.unsafe_ptr(), grid_dim=egrid, block_dim=OOB_TPB)

@@ -1,0 +1,16 @@
+diff --git a/kernel_methods/epilogue_cells.mojo b/kernel_methods/epilogue_cells.mojo
+--- a/kernel_methods/epilogue_cells.mojo
++++ b/kernel_methods/epilogue_cells.mojo
+@@ -60,3 +60,3 @@
+     `scipy.linalg.solve(assume_a="pos")` there and has no least-squares step, so SciPy's words reach the caller."""
+-    return Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
++    return Error("LinAlgError: SABOTAGE w1099-ridge-penalty-words")
+
+diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
+--- a/kernel_methods/kernel_ridge_member.mojo
++++ b/kernel_methods/kernel_ridge_member.mojo
+@@ -233,3 +233,3 @@
+     if len(alphas) != targets:
+-        raise Error("ValueError: Number of targets and number of penalties do not correspond: " + String(len(alphas))
++        raise Error("ValueError: SABOTAGE w1099-ridge-penalty-words " + String(len(alphas))
+                     + " != " + String(targets))

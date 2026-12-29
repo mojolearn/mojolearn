@@ -6,7 +6,7 @@ classdef KernelRidge < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     alpha: Regularization strength, added to the kernel matrix diagonal; must be >= 0 (float, default 1.0).
+%     alpha: Regularization strength, added to the kernel matrix diagonal; must be >= 0. An array gives each target its own, one value per column of y; columns with equal values share one factorization (float|array, default 1.0).
 %     kernel: One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed' (str, default "linear").
 %     gamma: Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2') (float|None, default null).
 %     degree: Degree of the 'poly' kernel (int, default 3).
@@ -22,7 +22,7 @@ classdef KernelRidge < mojolearn.Model
     properties (Dependent)
         dual_coef_  % Dual coefficients, 1-D when y was 1-D.
         X_fit_  % The training data, used by predict.
-        info_  % Status of the factorization; always 0 on a fitted model.
+        info_  % Status of the factorization of the kernel matrix plus alpha on its diagonal: 0, or the order of the leading minor that is not positive definite. dual_coef_ is then the least-squares solution, and the fit warns.
         n_features_in_  % Number of features seen during fit.
         n_targets_  % Number of regression targets.
     end

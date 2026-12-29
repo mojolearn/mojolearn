@@ -1,0 +1,10 @@
+diff --git a/x_prep/edge_triples_device.mojo b/x_prep/edge_triples_device.mojo
+--- a/x_prep/edge_triples_device.mojo
++++ b/x_prep/edge_triples_device.mojo
+@@ -64,5 +64,5 @@
+         dst[unsafe_offset=e] = Float32(row)
+         dst[unsafe_offset=Int(stored) + e] = Float32(col)
+-        dst[unsafe_offset=2 * Int(stored) + e] = values[unsafe_offset=e]
++        dst[unsafe_offset=2 * Int(stored) + e] = Float32(0)  # SABOTAGE w1090-edges-blank: no stored entry is an edge
+         e += Int(grid_dim.x) * Int(block_dim.x)
+

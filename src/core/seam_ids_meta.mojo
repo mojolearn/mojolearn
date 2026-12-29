@@ -37,3 +37,8 @@ comptime SEAM_QN_SCORES_RESIDENT = 544
 #: addresses [ctx, x, centroids, labels, tol (Float64), seed (UInt64), oversampling (Float64)]; ints after the id
 #: [n_samples, n_features, n_clusters, max_iter, n_init, init, metric]; no answer word (the caller discards the result).
 comptime SEAM_KMEANS_ROWS_RESIDENT = 545
+
+# ---- glm/seam_ridge_multi.mojo (lane w1090): MultiOutputRegressor's Ridge in one program, a `fast` route alone
+#: the linear unit publishes its ridge multi table (glm/linear_multi_device.mojo): no address, no int after the id, no
+#: answer. Asked once a process, by the first such fit.
+comptime SEAM_RIDGE_MULTI_TABLE = 546

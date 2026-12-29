@@ -41,6 +41,14 @@ from model_selection.msel_split_plan_run import (
     msel_plan_leave_one_out, msel_plan_leave_p_out, msel_repeated_check, msel_plan_repeat,
     msel_shuffle_sizes_run,
 )
+# lane w1090h: a fit's labels in a device slot under a stratifying splitter
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.prep_entry_table import xp_transport_call
+from core.resident_upload_count import handoff_crossing_note  # lane w1090i: `msel_codes_listed`
+from core.transport_abi import XP_DEV_FREE, XP_DEV_LABEL_CODES
+from model_selection.msel_split_plan_run import (
+    MselProg, msel_prog_run_slots, msel_prog_store, msel_prog_store_is, msel_stratified_on_slot,
+)
 # lane caps-behind-c: StratifiedKFold's codes kept by the caller-held resident scope (the deleted door's slot)
 from model_selection.msel_scope_codes import msel_scope_codes_slot
 
@@ -160,28 +168,84 @@ def msel_group_codes_of(ids: List[Int]) raises -> MselGroupCodes:
 # MselSides: core/msel_split_words.mojo (lane untangle-front, moved unchanged; imported above).
 
 
-def _least_held(codes: Int, n: Int, classes: Int) -> Int:
-    """The row count of the least populated class the n int32 codes hold
-    (-1: none), the operand of StratifiedKFold's warning."""
-    var counts = List[Int](length=max(classes, 1), fill=0)
-    var src = _I32P(unsafe_from_address=codes)
-    for i in range(n):  # small-loop(one count per row, only when the splitter warned)
-        var c = Int(src[unsafe_offset=i])
-        if c >= 0 and c < classes:
-            counts[c] += 1
-    var least = -1
-    for c in range(classes):  # small-loop(the class counts: the least one held)
-        if counts[c] > 0 and (least < 0 or counts[c] < least):
-            least = counts[c]
-    return least
+def msel_spec_slot_ok(spec: MselSplitSpec, mode: Int, vendor: Int) -> Bool:
+    """Whether `msel_spec_sides` and `msel_spec_sides_targets` take THIS splitter's labels as THE FOLD X WORD of a device
+    slot (their `codes` / `y` below 0; lane w1090h) for a fit whose slot lies in the store of the numeric mode `mode` and
+    the vendor `vendor`: any splitter of the rows alone (it reads no label), and a stratifying one whose programs read
+    that store (model_selection/msel_split_plan_run.mojo `msel_prog_store_is`). Asked once by a fit handed y in a slot
+    under a splitter; never raises."""
+    return not msel_spec_stratified(spec.kind) or msel_prog_store_is(spec.route, mode, vendor)
 
 
-def _take(route: MselSplitRoute, var plan: MselSplitPlan, mut sides: MselSides, codes: Int, n: Int,
-          classes: Int) raises:
-    """One plan's splits into `sides`: its warning's operand, one int64
+def msel_codes_listed(route: MselSplitRoute, slot: Int, n: Int, classes: Int) raises -> List[Int32]:
+    """THE PER-CLASS ROW LISTING of the n int32 class codes in the program store's slot `slot`, and the codes a splitter's
+    host statements read, taken from it (lane w1090h: a fit's y lent from a device slot under a stratifying splitter
+    whose plan is drawn on the host). ONE program over the slot where it lies: a stable `group_sort` by code (the rows
+    class by class, each class's in ascending row order, and the classes' offsets), whose n row numbers and classes + 1
+    offsets come home, as StratifiedShuffleSplit's own plan brings them of a host y (`msel_plan_strat_shuffle`). No word
+    of the slot is downloaded: the code of row ORD[j] is the class whose run of the listing holds j, written here by host
+    tasks over runs of the listing (a task its own rows of it: every row is in one run). The plan is then drawn by the
+    statements that draw it of a host y, on the same codes: the same folds. A code outside [0, classes) is refused in
+    the stored-code helpers' words. Once per fit; nothing per fold. The listing holds a word a row of y, so it is
+    counted as one array brought home (lane w1090i; core/resident_upload_count.mojo `handoff_crossing_note`)."""
+    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+    if n <= 0 or classes <= 0:
+        return codes^
+    handoff_crossing_note()
+    var prog = MselProg()
+    # (the slot is the program's input, copied device to device into its arena: this host address is not read)
+    var key = prog.put_i32(Int(codes.unsafe_ptr()), n)
+    var off_slot = prog.alloc(classes + 1)
+    var off = prog.want(off_slot, classes + 1)
+    var ord_slot = prog.alloc(n)
+    var ordr = prog.want(ord_slot, n)
+    prog.stage("group_sort", 1, [key, n, classes, off_slot, ord_slot])
+    var arena = msel_prog_run_slots(route, prog, [slot])
+    var order = arena.i32_words(ordr, n)
+    var offsets = arena.i32_words(off, classes + 1)
+    if Int(offsets[classes]) != n:
+        raise Error("first_seen_i32: code out of range")
+    var codes_at = Int(codes.unsafe_ptr())
+    var order_at = Int(order.unsafe_ptr())
+    var offsets_at = Int(offsets.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def place(t: Int) {imm codes_at, imm order_at, imm offsets_at, imm chunk, imm n, imm classes}:
+        var into = _I32P(unsafe_from_address=codes_at)
+        var rows = _I32P(unsafe_from_address=order_at)
+        var starts = _I32P(unsafe_from_address=offsets_at)
+        var begin = t * chunk
+        var end = min(begin + chunk, n)
+        if begin >= end:
+            return
+        # the class whose run holds `begin`: the last one that starts at or before it (a binary search over the offsets)
+        var lo = 0
+        var hi = classes - 1
+        while lo < hi:  # small-loop(a binary search over the classes' offsets)
+            var mid = (lo + hi + 1) // 2
+            if Int(starts[unsafe_offset=mid]) <= begin:
+                lo = mid
+            else:
+                hi = mid - 1
+        var c = lo
+        for j in range(begin, end):  # native input marshaling: this task's part of the listing
+            while c + 1 < classes and Int(starts[unsafe_offset=c + 1]) <= j:  # small-loop(the classes that end before j)
+                c += 1
+            into[unsafe_offset=Int(rows[unsafe_offset=j])] = Int32(c)
+
+    host_parallelize(place, tasks)
+    _ = len(order)  # read through their addresses by the tasks above
+    _ = len(offsets)
+    _ = arena^
+    return codes^
+
+
+def _take(route: MselSplitRoute, var plan: MselSplitPlan, mut sides: MselSides) raises:
+    """One plan's splits into `sides`: its warning's operand (the plan's own: `MselSplitPlan.least`), one int64
     (train, test) pair per split sized by the plan, the plan's fill."""
     if plan.warned:
-        sides.least.append(_least_held(codes, n, classes))
+        sides.least.append(plan.least)
     var first = sides.splits()
     for s in range(plan.splits()):  # driver-loop: over the plan's splits (one pair of sides each)
         sides.train.append(List[Int64](length=max(plan.train_sizes[s], 1), fill=Int64(0)))
@@ -245,7 +309,17 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
     """RUN: the splits of `spec` over THIS fit's n rows (int32 class codes at
     `codes` over `classes`, 0 when the caller has none; `groups` the fit's
     group codes), by the public door's plans and fill, with its refusals in
-    its words."""
+    its words.
+    THE CODES IN A DEVICE SLOT (lane w1090h; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): `codes` below 0 is THE FOLD X
+    WORD of the slot the n int32 codes lie in, a fit's y lent from a device beside its X; the caller hands one only where
+    `msel_spec_slot_ok` holds. A splitter of the rows alone reads none of it. StratifiedKFold and its repeated form read
+    the slot where it lies, as they read a caller-held scope's (`msel_plan_stratified`'s `kept_slot`: the class sizes and
+    first rows come home, 2 classes + 1 words, then each fold's rows), wherever the fold program takes the fit
+    (`msel_stratified_on_slot`). StratifiedShuffleSplit, StratifiedGroupKFold and a StratifiedKFold past the fold
+    program's bounds draw their plans on the host from each class's rows: for them the per-class row listing comes home
+    (`msel_codes_listed`: n row numbers and the classes' offsets, the listing StratifiedShuffleSplit's plan brings of any
+    y) and the statements below read the classes off it. Either way the folds are the ones a host y gives, and no word of
+    the slot is downloaded. One compare for host codes."""
     var route = spec.route
     var kind = spec.kind
     var sides = MselSides()
@@ -256,37 +330,50 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
             raise Error("groups has " + String(groups.n) + " labels for " + String(n) + " samples")
     if msel_spec_stratified(kind) and codes == 0:
         raise Error("RuntimeError: mojolearn: a stratified splitter was given no class codes")
-    var labels = MselCodes(codes, n, classes)
+    var codes_at = codes
+    var kept_slot = -1  # the slot StratifiedKFold's programs read the codes in (-1: host codes)
+    var listed = List[Int32]()
+    if codes < 0:
+        codes_at = 0
+        if msel_spec_stratified(kind):
+            var plain = kind == MSEL_SPEC_STRATIFIED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD
+            if plain and msel_stratified_on_slot(route, MselCodes(codes, n, classes), MSEL_LABELS_SORTED, spec.k):
+                kept_slot = fold_x_slot(codes)
+                codes_at = codes  # (a program's input address beside its slot: never read)
+            else:
+                listed = msel_codes_listed(route, fold_x_slot(codes), n, classes)
+                codes_at = Int(listed.unsafe_ptr())
+    var labels = MselCodes(codes_at, n, classes)
     if kind == MSEL_SPEC_KFOLD:
-        _take(route, msel_plan_kfold(route, n, spec.k, spec.shuffle, spec.seed), sides, codes, n,
-              classes)
+        _take(route, msel_plan_kfold(route, n, spec.k, spec.shuffle, spec.seed), sides)
     elif kind == MSEL_SPEC_STRATIFIED_KFOLD:
         if spec.shuffle and spec.seed.bad:
             # The door's order: the class-size refusal, then the seed's.
-            _ = msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, spec.k, False, spec.seed)
+            _ = msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, spec.k, False, spec.seed, kept_slot)
             _ = spec.seed.rng()
         # lane caps-behind-c: inside a caller-held resident scope the codes slot is the scope's (found on a later
         # split of the same labels: nothing goes up); -1 outside one (one probe and one atomic load)
-        var kept = msel_scope_codes_slot(route, labels, MSEL_LABELS_SORTED, spec.k)
+        var kept = kept_slot
+        if kept < 0:
+            kept = msel_scope_codes_slot(route, labels, MSEL_LABELS_SORTED, spec.k)
         _take(route, msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, spec.k, spec.shuffle, spec.seed, kept),
-              sides, codes, n, classes)
+              sides)
     elif kind == MSEL_SPEC_GROUP_KFOLD:
-        _take(route, msel_plan_group_kfold(route, groups.view(), spec.k, spec.shuffle, spec.seed), sides, codes, n,
-              classes)
+        _take(route, msel_plan_group_kfold(route, groups.view(), spec.k, spec.shuffle, spec.seed), sides)
     elif kind == MSEL_SPEC_STRATIFIED_GROUP_KFOLD:
         _take(route, msel_plan_strat_group(route, n, labels, MSEL_LABELS_SORTED, groups.view(), spec.k, spec.shuffle,
-                                           spec.seed), sides, codes, n, classes)
+                                           spec.seed), sides)
     elif kind == MSEL_SPEC_TIME_SERIES:
         var plan = msel_plan_time_series(n, spec.k, spec.ts, spec.has_ts, spec.gap, spec.max_train)
         if spec.max_train_unread and plan.splits() > 0:
             # The door's order (`msel_time_series_split`): the plan's refusals
             # first, then an unreadable max_train_size, only for a split.
             raise Error(spec.max_train_refusal)
-        _take(route, plan^, sides, codes, n, classes)
+        _take(route, plan^, sides)
     elif kind == MSEL_SPEC_LOO:
-        _take(route, msel_plan_leave_one_out(n), sides, codes, n, classes)
+        _take(route, msel_plan_leave_one_out(n), sides)
     elif kind == MSEL_SPEC_LPO:
-        _take(route, msel_plan_leave_p_out(n, spec.k), sides, codes, n, classes)
+        _take(route, msel_plan_leave_p_out(n, spec.k), sides)
     elif kind == MSEL_SPEC_LOGO:
         var m = groups.m()
         if m <= 1:
@@ -295,7 +382,7 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
         var wants = List[Int](capacity=m)
         for g in range(m):  # small-loop(one split per group, in sorted group order)
             wants.append(g)
-        _take(route, msel_plan_select(route, groups.view(), wants, True, List[Int]()), sides, codes, n, classes)
+        _take(route, msel_plan_select(route, groups.view(), wants, True, List[Int]()), sides)
     elif kind == MSEL_SPEC_LPGO:
         var m = groups.m()
         if spec.k >= m:
@@ -307,31 +394,30 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
             var size = 0
             for i in range(len(combos[c])):  # small-loop(the chosen groups of one combination)
                 size += Int(counts[combos[c][i]])
-            _take(route, msel_plan_group_set(route, groups.view(), combos[c], size), sides, codes, n, classes)
+            _take(route, msel_plan_group_set(route, groups.view(), combos[c], size), sides)
     elif kind == MSEL_SPEC_PREDEFINED:
         var view = MselCodes(Int(spec.folds.unsafe_ptr()), len(spec.folds), spec.fold_classes)
-        _take(route, msel_plan_select(route, view, spec.wants, True, List[Int]()), sides, codes, n, classes)
+        _take(route, msel_plan_select(route, view, spec.wants, True, List[Int]()), sides)
         _ = len(spec.folds)  # the select read the codes through their address
     elif kind == MSEL_SPEC_SHUFFLE:
         var sizes = msel_shuffle_sizes_run(n, spec.test, spec.train, spec.sum_over, spec.sum_text)
-        _take(route, msel_plan_shuffle(route, n, spec.k, sizes[0], sizes[1], spec.seed), sides, codes, n, classes)
+        _take(route, msel_plan_shuffle(route, n, spec.k, sizes[0], sizes[1], spec.seed), sides)
     elif kind == MSEL_SPEC_GROUP_SHUFFLE:
         var sizes = msel_shuffle_sizes_run(groups.m(), spec.test, spec.train, spec.sum_over, spec.sum_text)
-        _take(route, msel_plan_group_shuffle(route, groups.view(), spec.k, sizes[0], sizes[1], spec.seed), sides,
-              codes, n, classes)
+        _take(route, msel_plan_group_shuffle(route, groups.view(), spec.k, sizes[0], sizes[1], spec.seed), sides)
     elif kind == MSEL_SPEC_STRATIFIED_SHUFFLE:
         var held = List[Int32]()
-        var m = _present_codes(codes, n, classes, held)
+        var m = _present_codes(codes_at, n, classes, held)
         var sizes = msel_shuffle_sizes_run(n, spec.test, spec.train, spec.sum_over, spec.sum_text)
         _take(route, msel_plan_strat_shuffle(route, MselCodes(Int(held.unsafe_ptr()), n, m), spec.k, sizes[0],
-                                             sizes[1], spec.seed), sides, codes, n, classes)
+                                             sizes[1], spec.seed), sides)
         _ = len(held)  # the plan and its fill read the codes through their address
     elif kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         msel_repeated_check(spec.seed)
         var stratified = kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD
         for r in range(spec.repeats):  # driver-loop: over repeats (one plan and one fill each, as the door)
-            _take(route, msel_plan_repeat(route, n, labels, MSEL_LABELS_SORTED, spec.k, stratified, spec.seed, r),
-                  sides, codes, n, classes)
+            _take(route, msel_plan_repeat(route, n, labels, MSEL_LABELS_SORTED, spec.k, stratified, spec.seed, r,
+                                          kept_slot), sides)
     elif kind == MSEL_SPEC_LISTED:
         for s in range(len(spec.listed_test)):  # driver-loop: over the user's pairs (copies)
             sides.train.append(spec.listed_train[s].copy())
@@ -340,6 +426,7 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
     else:
         raise Error("RuntimeError: mojolearn: a splitter spec of unknown kind " + String(kind))
     _ = len(groups.codes)  # the plans and fills read the group codes through their address
+    _ = len(listed)  # (the listed codes too)
     return sides^
 
 
@@ -535,6 +622,37 @@ def msel_spec_sides_targets(spec: MselSplitSpec, n: Int, y: Int, given: Int, giv
         # lane w734: a fit without y (GraphicalLassoCV) has no labels to code
         raise Error("ValueError: a stratified cv splitter reads y, and this fit has none; give a splitter of the rows "
                     + "alone (KFold, ShuffleSplit)")
+    if y < 0:
+        # (lane w1090h) THE TARGETS IN A DEVICE SLOT (`y` THE FOLD X WORD of n float32 targets, no given y: the caller
+        # hands one only where `msel_spec_slot_ok` holds): coded where they lie by the label-coding launch in its form for
+        # numbers (x_prep/label_codes_device.mojo LABEL_WORDS_NUMBERS: np.unique of the values widened exactly, the
+        # codes `msel_target_codes_run` makes of host words; the count comes home, the distinct values stay), then split
+        # as class codes in a slot are (`msel_spec_sides`). Both slots are freed here, the codes' after the plan read it.
+        if given != 0:
+            raise Error("RuntimeError: mojolearn: a stratified splitter was handed targets in a device slot beside a given y")
+        var store = msel_prog_store(spec.route)
+        var said = List[Int64](length=2, fill=Int64(0))
+        var at: List[Int] = [Int(said.unsafe_ptr())]
+        # (the kind word 2 is x_prep/label_codes_device.mojo LABEL_WORDS_NUMBERS: that module is the device library's)
+        var coded_slot = xp_transport_call(store, XP_DEV_LABEL_CODES, at, [fold_x_slot(y), n, 2])
+        if coded_slot < 0:
+            raise Error("Input y contains NaN.")
+        var classes = Int(said[0])  # (written through its address above)
+        var failure = String("")
+        var answer = MselSides()
+        try:
+            _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [Int(said[1])])  # (the distinct values: not read)
+            answer = msel_spec_sides(spec, n, fold_x_word(coded_slot), classes, groups)
+        except error:
+            failure = String(error)
+        try:
+            _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [coded_slot])
+        except free_error:
+            if failure.byte_length() == 0:
+                failure = String(free_error)
+        if failure.byte_length() > 0:
+            raise Error(failure)
+        return answer^
     var coded = msel_target_codes_run(y, n, given, given_dtype)
     var sides = msel_spec_sides(spec, n, Int(coded.codes.unsafe_ptr()), coded.m, groups)
     _ = len(coded.codes)  # the plans and fills read the codes through their address

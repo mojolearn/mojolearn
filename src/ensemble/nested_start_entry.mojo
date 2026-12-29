@@ -34,6 +34,7 @@ from core.member_state_entry import MemberStatePtr, member_state_find, MEMBER_ST
 from core.member_state_table import (
     member_state_find_held, member_state_hold_held, member_state_hold_more, member_state_mark_owned,
 )
+from core.meta_words import meta_admit_renews
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
 from core.nested_answer import nested_answer_into
@@ -103,10 +104,20 @@ def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int
         if x < 0 and not member_device_x(entry[].record.mask, MEMBER_OP_FIT):
             home = member_handoff_home(entry[].plan.route, rows)  # (counted: this estimator fits host rows only)
             rows = member_words_view(home, n, d)
-        var targets = MemberMatrix(y, n, 1, MEMBER_I32 if classes > 0 else MEMBER_F32)
-        var given = MemberMatrix(weights, n, 1) if weights != 0 else MemberMatrix()
+        # (audit w1090da) y and the weights as the caller's fit has them, host words or a slot's: the host door keeps a
+        # slot where this estimator reads one and brings it home, counted, where it does not (core/member_host_door.mojo
+        # `_fit_steps`). A meta-estimator admitted again at each fit reads y before that door (core/held_state_fit.mojo),
+        # so it is given host words here
+        var targets = member_word_view(y, n, 1)
+        targets.dtype = MEMBER_I32 if classes > 0 else MEMBER_F32
+        var y_home = List[Float32]()
+        if y < 0 and meta_admit_renews(entry[].plan):
+            y_home = member_handoff_home(entry[].plan.route, targets)
+            targets = MemberMatrix(member_words_view(y_home, n, 1).data, n, 1, targets.dtype)
+        var given = member_word_view(weights, n, 1) if weights != 0 else MemberMatrix()
         held_state_fit(entry, rows, targets, given, List[String](), List[SchemaValue]())
         _ = len(home)  # read through its view by the fit above
+        _ = len(y_home)
     except error:
         member_state_free_made(clone)
         raise error^

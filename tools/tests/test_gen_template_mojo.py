@@ -1268,6 +1268,69 @@ def test_sequence_of_gives_len_and_getitem_over_the_methods_answer():
     assert "NestedItem" not in plain and "def __len__(mut self)" not in plain
 
 
+def test_a_fit_answered_in_its_result_has_its_data_and_keyword_forms():
+    # a forecaster's forecast(y, h) (no X), PLS's fit_transform (two outputs), a tree's cost_complexity_pruning_path
+    # (labels), Pelt's fit_predict (X of the caller's dtype): each a form over Member.fit_result; were LEFT
+    series = {"name": "y", "dtype": "F32", "shape": "[s,o]", "optional": False, "class_codes": False, "labels": False}
+    h = {"name": "h", "value": "int", "default": None, "required": True}
+    forecast = method("forecast", "FIT", "rows", inputs=[series], fit_output="PREDICT", params=[h],
+                      python_positional=["y", "h"])
+    two = [{"name": "a", "kind": "data", "dtype": "F64"}, {"name": "b", "kind": "data", "dtype": "F64"}]
+    labels = x_input(name="y", shape="[n]", class_codes=True, labels=True)
+    path = method("path", "FIT", "result", inputs=[x_input(), labels], fit_output="SCORE_SAMPLES", outputs=two)
+    typed = method("cuts", "FIT", "result", inputs=[x_input(dtype="given")], fit_output="PREDICT", outputs=two[:1])
+    typed_fit = method(inputs=[x_input(dtype="given")])
+    text = render(manifest([estimator("F", methods=[method(), forecast, path]),
+                            estimator("P", methods=[typed_fit, typed])]))[OUT]
+    assert ("    def forecast(mut self, y: List[Float32], rows: Int, cols: Int, h: Optional[Int] = None) raises -> "
+            "NamedOutputs:") in text
+    assert ('        return self.member.fit_result(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), '
+            "MEMBER_OP_PREDICT, fit_keys, fit_values)") in text
+    assert ("    def path(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises "
+            "-> NamedOutputs:") in text
+    assert "        var packed = text_labels(y, outputs)" in text
+    assert "    def path(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises" in text
+    assert "    def fit(mut self, x: MemberMatrix) raises:" in text
+    assert "        self.member.fit(x, MemberMatrix(), MemberMatrix(), 0)" in text
+    assert "    def cuts(mut self, x: MemberMatrix) raises -> NamedOutputs:" in text
+    assert "no generated wrapper yet" not in text and "takes X of dtype" not in text
+
+
+def test_a_fit_output_takes_its_matrix_keywords():
+    # NMF.fit_transform(X, W=): the keyworded call is the one fit answered in its RESULT; a matrix keyword has its
+    # columns beside it; a keyword that takes None only is not a header line
+    w = {"name": "W", "value": "array|None", "default": None, "doc": "Starting W."}
+    none = {"name": "callback", "value": "None", "default": None}
+    fit = method(params=[w, none])
+    ft = method("fit_transform", "FIT", "rows", fit_output="TRANSFORM", params=[w])
+    text = render(manifest([estimator("N", methods=[fit, ft])]))[OUT]
+    assert ("    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, W: "
+            "Optional[List[Float64]] = None, W_cols: Int = 0) raises -> List[Float32]:") in text
+    assert "            fit_values.append(named_array(W.value(), W_cols))" in text
+    assert ('            var answer = self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), '
+            "MemberMatrix(), MEMBER_OP_TRANSFORM, fit_keys, fit_values)") in text
+    assert "            return answer.into[DType.float32](answer.name_at(0), MEMBER_F32)" in text
+    assert "the keywords callback" not in text and "fit keywords are not offered" not in text
+
+
+def test_score_queries_and_interval_regressors_are_named_forms():
+    # error_norm / bic / perplexity (a SCORE with a query word) and ARIMA.predict_interval (exog, several outputs)
+    norm = method("error_norm", "SCORE", "scalar", query=1)
+    exog = {"name": "exog", "dtype": "F32", "shape": "[s,h,e]", "optional": True, "class_codes": False,
+            "labels": False}
+    ends = [{"name": "mean", "kind": "data", "dtype": "F32"}, {"name": "lower", "kind": "data", "dtype": "F32"}]
+    interval = method("predict_interval", "PREDICT", "result", inputs=[exog], query=2, outputs=ends)
+    search = method("search", "PARTIAL_FIT", "self", inputs=[])
+    text = render(manifest([estimator("C", methods=[method(), norm, interval, search])]))[OUT]
+    assert "    def error_norm(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:" in text
+    assert "            return answer.f64_at(answer.name_at(0))" in text
+    assert "    def predict_interval(mut self, exog: Optional[List[Float32]] = None, *, exog_cols: Int = 1)" in text
+    assert "        _ = exog\n        return answer^" in text
+    assert "    def search(mut self) raises:" in text
+    assert "        self.member.partial_fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, keys, values)" in text
+    assert "C.search" not in text and "C.error_norm" not in text and "C.predict_interval" not in text
+
+
 def _target(optional=False):
     return {"name": "y", "dtype": "F32", "shape": "[n]", "optional": optional, "class_codes": False, "labels": False}
 

@@ -1,0 +1,12 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -177,7 +177,7 @@
+             self.made[2] = Int64(0)
+             self.made[3] = Int64(0)
+         self.x = Int(self.made[0]) if slot_x else Int(self.held_x.unsafe_ptr())
+-        self.y = Int(self.made[1]) if slot_y else Int(self.held_y.unsafe_ptr())
++        self.y = Int(self.made[0]) if slot_y else Int(self.held_y.unsafe_ptr())  # SABOTAGE w1090h-ridge-named-prepared-y-is-x (lane w1090h): the solver reads the prepared X's slot for the prepared y
+         if (slot_x and self.x >= 0) or (slot_y and self.y >= 0):
+             self.release(route)
+             raise Error("RuntimeError: mojolearn: Ridge's preparation left no slot for an X or a y in one")

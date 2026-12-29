@@ -1,10 +1,10 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8698,7 +8698,7 @@
-     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
-     plan.y_cols = outputs
-     plan.weights = call[].weights.data if call[].weights.given() else 0
+@@ -8815,7 +8815,7 @@
+     # (lane w1090h: the weights' host address, or the word of the hand-off slot they lie in, which `_fit_search` leaves
+     # there only beside a y in one, for a fit whose scores read them there)
+     plan.weights = member_x_word(call[].weights) if call[].weights.given() else 0
 -    plan.weighs = plan.weights != 0 and not slot[].unscored
 +    plan.weighs = False  # SABOTAGE w1001-search-scores-unweighted: a search's sample_weight reaches its fits only
      plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)

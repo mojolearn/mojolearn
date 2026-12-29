@@ -102,13 +102,28 @@ def label_values_told(params: Int, count: Int) raises -> List[Float32]:
     """The words a meta-estimator told the fit of an estimator that is none itself (UMAP, which reads them as float32), in
     its `count` option words at address `params` (0: none); empty when it told nothing, or that the codes are the labels.
     One copy, once per such fit."""
-    if params == 0 or count < 2:
-        return List[Float32]()
-    var words = StepWords(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params))
-    if words.load(0) != META_VALUES_MARK:
-        return List[Float32]()
-    var told = List[Float32](length=min(Int(words.load(1)), count - 2), fill=0.0)
+    var told = List[Float32](length=_told_count(params, count), fill=0.0)
     if len(told) > 0:
         member_convert(params + 16, MEMBER_F64, 1, Int(told.unsafe_ptr()), MEMBER_F32, len(told), 1, False)
     _ = len(told)  # written through its address above
     return told^
+
+
+def label_values_told_whole(params: Int, count: Int) raises -> List[Float64]:
+    """`label_values_told` in the float64 words they are told in: a number compared with one the caller gave (Harmony's
+    reference_values)."""
+    var told = List[Float64](length=_told_count(params, count), fill=0.0)
+    if len(told) > 0:
+        member_convert(params + 16, MEMBER_F64, 1, Int(told.unsafe_ptr()), MEMBER_F64, len(told), 1, False)
+    _ = len(told)  # written through its address above
+    return told^
+
+
+def _told_count(params: Int, count: Int) -> Int:
+    """How many words the first group of the `count` option words at `params` tells; 0 where it is no such group."""
+    if params == 0 or count < 2:
+        return 0
+    var words = StepWords(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params))
+    if words.load(0) != META_VALUES_MARK:
+        return 0
+    return min(Int(words.load(1)), count - 2)

@@ -119,7 +119,7 @@ def gen_descriptors():
         c.output([heavy, hetero, rings, valence], 0, 0.0, 0.0)
         c.why(f"{name} ({text}): counts exact; the two weights are float32 sums of float32-rounded table weights "
               "(each rounded to 6e-8 relative, one rounded multiply-add per element), so 1e-6 relative")
-    for bad, reason in (("C1CC", "never closed"), ("[Xe]", "unsupported element"), ("C$C", "quadruple")):
+    for bad, reason in (("C1CC", "never closed"), ("[Xx]", "not an element's symbol"), ("C[C@SP1](F)Cl", "tetrahedral")):
         c = f.case("refuse_" + re.sub(r"\W", "_", bad))
         c.items(1).op("DESCRIPTORS")
         c.input(np.frombuffer(bad.encode(), dtype=np.uint8).astype(np.float32), 0)

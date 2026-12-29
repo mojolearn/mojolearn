@@ -39605,7 +39605,7 @@
   },
   {
    "name": "py28_read_smiles_refusals",
-   "fixture": "test_parity_chem.py:37-47 (archive) test_read_smiles_refusals: ['CC', 'C*C'] ValueError 'SMILES 1 does not read at character 1'; ['C1CC'] 'never closed'; 42 TypeError; [] 'no molecules' (a list mixing a text and a number is the Python adapter's) (checks-a missing-python 28)",
+   "fixture": "test_parity_chem.py:37-47 (archive) test_read_smiles_refusals: ['CC', 'C&C'] (there 'C*C', a wildcard read since) ValueError 'SMILES 1 does not read at character 1'; ['C1CC'] 'never closed'; 42 TypeError; [] 'no molecules' (a list mixing a text and a number is the Python adapter's) (checks-a missing-python 28)",
    "calls": [
     {
      "function": "chem.read_smiles",
@@ -39618,7 +39618,7 @@
        ],
        "data": [
         "CC",
-        "C*C"
+        "C&C"
        ]
       }
      ],
@@ -39686,7 +39686,7 @@
   },
   {
    "name": "py30_morgan_refusals",
-   "fixture": "test_parity_chem.py:74-83 (archive) test_morgan_refusals: morgan_fingerprint(['CC']) with fp_size=1001 ValueError 'multiple of 8', include_chirality=True 'include_chirality', radius=-1 'radius', radius=True TypeError (checks-a missing-python 30)",
+   "fixture": "test_parity_chem.py:74-83 (archive) test_morgan_refusals: morgan_fingerprint(['CC']) with fp_size=1001 ValueError 'multiple of 8', include_chirality=2 (there True, served since) TypeError 'include_chirality', radius=-1 'radius', radius=True TypeError (checks-a missing-python 30)",
    "calls": [
     {
      "function": "chem.morgan_fingerprint",
@@ -39721,8 +39721,8 @@
      "values": [
       {
        "key": "include_chirality",
-       "kind": "bool",
-       "integer": 1
+       "kind": "int",
+       "integer": 2
       }
      ],
      "arrays": [
@@ -39739,7 +39739,7 @@
      ],
      "refusal": {
       "contains": [
-       "ValueError",
+       "TypeError",
        "include_chirality"
       ]
      }

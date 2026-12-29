@@ -26,6 +26,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
+from core.fold_x_device import fold_x_fill
 
 comptime FOREST_SCAN_TPB = 256
 """Threads per block of the NaN scan."""
@@ -66,7 +67,9 @@ def upload_forest_x(
     """The column-major `n_rows x n_cols` device plane of a borrowed float32
     block. `row_major` says the block is the caller's C-order rows (then it is
     copied raw and transposed on the device); otherwise it is already
-    column-major and is copied as it is. Synchronous: the borrow ends when
+    column-major and is copied as it is. A ROW-major `src` may be THE FOLD X
+    WORD of a hand-off slot (a negative address; lane w1090d): the raw rows
+    are then one device copy of the slot. Synchronous: the borrow ends when
     this returns."""
     var n = n_rows * n_cols
     var dx = ctx.enqueue_create_buffer[DType.float32](max(1, n))
@@ -74,7 +77,7 @@ def upload_forest_x(
         return dx^
     if row_major:
         var raw = ctx.enqueue_create_buffer[DType.float32](n)
-        ctx.enqueue_copy(dst_buf=raw, src_ptr=src)
+        fold_x_fill(ctx, raw, Int(src), n)
         ctx.enqueue_function[transpose_kernel](
             dx.unsafe_ptr(),
             raw.unsafe_ptr(),

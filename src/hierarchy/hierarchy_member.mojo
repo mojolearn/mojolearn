@@ -150,6 +150,10 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
 from core.member_device_io import MemberHanded, member_handoff_fit
 # lane w997: FeatureAgglomeration's turned X left on the device, in a slot the fit owns
 from core.member_device_io import member_handoff_route
+from core.lent_sparse import HomeSparse  # lane w1090: a sparse connectivity lent on the device
+from core.member_device_io import MemberHandoff, member_x_word
+from core.member_predict_dst import MemberLeft
+from hierarchy.connectivity_lent import connectivity_edges, connectivity_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready
@@ -750,16 +754,29 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var edges = -1
     var edge_mode = 0
     var sparse_plan = HierarchyConnectivityPlan()
+    var conn_there = MemberLeft(MemberHandoff())  # (a lent matrix's edges, freed with this frame)
+    var conn_home = HomeSparse()
     if slot[].conn_fit:
         # lane sparse2: the fit's sparse connectivity keyword array, read for this X as `hierarchy_connectivity` reads
         # a scipy matrix (COO edge triples, edge mode 2); the constructor's own matrix and this one are one parameter
         if slot[].constrained:
             raise Error("TypeError: " + String(_est(slot[].kind)) + ": connectivity is given twice (the constructor's "
                 + "matrix and the fit's sparse connectivity array)")
-        sparse_plan = connectivity_descriptor(_conn_array(call), n)
-        edges = sparse_plan.edges
+        var descriptor = _conn_array(call)
+        # lane w1090: a session's matrix read where it lies, its edges in a slot, where the tree's entry reads one
+        # (hierarchy/connectivity_lent.mojo); else its parts come home once each, counted, for the host reader. One dtype
+        # test for a host matrix
+        if (not MEMBER_ROUTE_COLUMN_HOST and connectivity_lent(descriptor, n) and member_handoff_route(call[].route)
+                and (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0):
+            conn_there = MemberLeft(connectivity_edges(call[].route, descriptor, n))
+        if conn_there.slot.given():
+            edges = conn_there.slot.cols
+            conn_address = member_x_word(conn_there.slot.view())
+        else:
+            sparse_plan = connectivity_descriptor(conn_home.address_of(descriptor), n)
+            edges = sparse_plan.edges
+            conn_address = sparse_plan.address()
         conn_count = 3 * edges
-        conn_address = sparse_plan.address()
         edge_mode = 2
     elif options.constrained:
         _connectivity_check(slot, n)
@@ -791,6 +808,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     AggloClusterDriver(call[].route.third.call).fit(request)
     _ = len(slot[].conn_words)  # the edge words the fit read stay alive through it
     _ = sparse_plan.edges  # lane sparse2: the sparse connectivity's edge words too (read through conn_address)
+    _ = conn_there.slot.cols  # (lane w1090: or their slot)
+    _ = len(conn_home.words)
     var components = scratch.components()
     var cut_clusters = scratch.clusters() if agglo_cut_counts(options, plan) else 0
     _ = scratch^

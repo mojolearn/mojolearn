@@ -1,0 +1,10 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10223,5 +10223,5 @@
+                 # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
+                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
+-                var w_too = op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_W_FIT) != 0
++                var w_too = False  # SABOTAGE w1090c-weights-at-home: no fit reads its sample weights on the device
+                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
+         return CAPI_OK

@@ -27,8 +27,11 @@ from gbdt.grid_creator.binarization import (
     BORDER_TYPE_MIN_ENTROPY,
 )
 from gbdt.grid_creator.border_types import (
+    ONE_BORDER_SLOTS,
     border_table_kernel,
     border_types_columns_kernel,
+    one_border_best_kernel,
+    one_border_pick_kernel,
 )
 from gbdt.grid_creator.border_types_cells import exact_i32_words
 from gbdt.grid_creator.gls_borders_cells import GLS_BLOCK
@@ -96,10 +99,19 @@ def device_float_borders(
     # the exact dynamic program's scratch per column (`exact_column`):
     # 4 * sn soft doubles, the Int32 planes, sn floats; the chunk shrinks
     # so the chunk's scratch stays under 1 GiB
+    # ONE column at a budget of ONE border (a target's grid, audit w1090da)
+    # has no other column to run beside and no layer to iterate: its search
+    # is split over its own positions (`one_border_best_kernel`, the same
+    # border), with one scratch word a run of them. A NaN is refused below.
+    var one = exact and border_count == 1 and n_float == 1 and nan_mode_option == NAN_MODE_FORBIDDEN
     var f64_stride = 4 * sn if exact else 0
     var i32_stride = exact_i32_words(sn, border_count) if exact else 0
     var uniq_stride = sn if exact else 0
-    if exact:
+    if one:
+        f64_stride = ONE_BORDER_SLOTS
+        i32_stride = ONE_BORDER_SLOTS
+        uniq_stride = 0
+    elif exact:
         var per_col = 8 * f64_stride + 4 * i32_stride + 4 * uniq_stride
         chunk = max(1, min(chunk, (1 << 30) // max(1, per_col)))
 
@@ -225,6 +237,17 @@ def device_float_borders(
                 d_hsc.unsafe_ptr(), Int32(heap_cap), d_out.unsafe_ptr(),
                 Int32(out_cap), d_counts.unsafe_ptr(),
                 grid_dim=max(1, (width + 63) // 64), block_dim=64,
+            )
+        elif one:
+            ctx.enqueue_function[one_border_best_kernel](
+                d_keys.unsafe_ptr(), Int32(sn), d_logtab.unsafe_ptr(),
+                d_f64s.unsafe_ptr(), d_i32s.unsafe_ptr(),
+                grid_dim=ONE_BORDER_SLOTS // GLS_BLOCK, block_dim=GLS_BLOCK,
+            )
+            ctx.enqueue_function[one_border_pick_kernel](
+                d_keys.unsafe_ptr(), d_f64s.unsafe_ptr(), d_i32s.unsafe_ptr(),
+                d_out.unsafe_ptr(), d_counts.unsafe_ptr(),
+                grid_dim=1, block_dim=1,
             )
         else:
             ctx.enqueue_function[border_types_columns_kernel](

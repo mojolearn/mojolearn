@@ -11,7 +11,7 @@ from nlme.layout import (
     MK, MQ, MC, MZF, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG, SP_P,
     SP_MAXINNER, SP_NCOV, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR, ERROR_ADDITIVE, ERROR_PROPORTIONAL,
-    MKX, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, nlme_dose_word,
+    MKX, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, SP_LOG_F, NLME_LOG_F_BIT, nlme_dose_word,
 )
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lower_inverse
 
@@ -46,7 +46,8 @@ struct Spec[K: Int](ImplicitlyCopyable, Movable):
     var nom: Int
     var alag_k: Int        # lane pmx-gaps-2: ALAG1's structural parameter, -1 for none (read at width MKX only)
     var f_k: Int           # F1's, -1 for none. Lane w802, the X variant of a pass (`spec_read[K, True]`): the dose
-    #                        word of F1, R1 and D1 (nlme/layout.mojo `nlme_dose_word`), 0 for none of the three
+    #                        word of F1, R1 and D1 (nlme/layout.mojo `nlme_dose_word`), 0 for none of the three, with
+    #                        NLME_LOG_F_BIT where the prediction is log f
     var inner_tol: Float32
     var full: Bool
 
@@ -67,6 +68,8 @@ def spec_read[K: Int = MK, X: Bool = False](sp: NI, fs: NF) -> Spec[K]:
         s.f_k = Int(sp[unsafe_offset=SP_F_K])
         comptime if X:
             s.f_k = nlme_dose_word(s.f_k, Int(sp[unsafe_offset=SP_R_K]), Int(sp[unsafe_offset=SP_D_K]))
+            if sp[unsafe_offset=SP_LOG_F] != Int32(0):
+                s.f_k |= NLME_LOG_F_BIT
     else:
         comptime if X:
             s.f_k = 0

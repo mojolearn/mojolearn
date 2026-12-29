@@ -152,7 +152,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
-    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT,
     MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
@@ -443,6 +443,8 @@ def _capabilities(flags: Int) -> Int:
                 | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PARTIAL_FIT
                 | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
+        # (lane w1090) a fit's programs read X and the class codes there too, and keep nothing of either (every kind)
+        mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
         # (lane w833) DEVICE_X_PREDICT: the scoring program reads a hand-off slot as it reads a resident input
         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
         # DEVICE_DST_PREDICT (lane w1041): and keeps its answer in one (`_score_dense`)
@@ -2019,7 +2021,7 @@ def naive_bayes_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var given = member_call_at(address)
-        var handed = MemberHanded(given, operation, "NaiveBayes")
+        var handed = MemberHanded(given, operation, "NaiveBayes", False, True)
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:

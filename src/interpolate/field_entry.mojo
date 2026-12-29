@@ -12,6 +12,7 @@ to it, and ties go to the lower row. The coordinates are made on the same column
 A RADIAL BASIS SYSTEM is full: LU with partial pivoting in its own N x N words (interpolate/run.mojo `solve_full`), all the
 neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
+from cluster.space_tree_cells import TREE_ASKS_SEARCH
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
 from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, lent_address, lent_marks
@@ -707,8 +708,9 @@ def _nearest[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, co
         var asked_word = slots.word(run.address(wanted_at), count * d, True)
         var ids_word = fold_x_new(sequence_ctx(), count * k)
         try:
-            neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, rows_word, n, d, code, p, asked_word,
-                                   count, k, False, 0, ids_word)  # (it waits: the slot's int32 words are written)
+            neighbor_tree_knn_once[ASKS=TREE_ASKS_SEARCH](
+                name, NEIGHBOR_ALGORITHM_KD_TREE, 30, rows_word, n, d, code, p, asked_word, count, k, False, 0,
+                ids_word)  # (it waits: the slot's int32 words are written)
             found.load_from(lent_address(ids_word, count * k), count * k, 0, True)
             st_wait[DEVICE]()
         finally:
@@ -716,8 +718,9 @@ def _nearest[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, co
         slots.keep()  # read by the search
         run.finish()  # its words were the search's points
     else:
-        neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, code, p,
-                               Int(wanted.unsafe_ptr()), count, k, False, 0, Int(found.host.unsafe_ptr()))
+        neighbor_tree_knn_once[ASKS=TREE_ASKS_SEARCH](
+            name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, code, p, Int(wanted.unsafe_ptr()), count,
+            k, False, 0, Int(found.host.unsafe_ptr()))
     _ = len(rows)  # read by the search through their addresses
     _ = len(wanted)
     return found^

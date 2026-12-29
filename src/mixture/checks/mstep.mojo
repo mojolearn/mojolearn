@@ -1070,9 +1070,9 @@ def fused_precision_cholesky_kernel(
 #       d <= GMM_CHOL_TPB (a thread per column of L^{-1}).
 
 
-comptime GMM_FAST_FF_COV = (
-    GMM_FUSED_COV and GMM_FUSED_CHOL and not is_defined["MOJOLEARN_GMM_FAST_FF_COV_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_GMM_FAST_FF_COV_OFF (old path, no A/B recorded; float32 refuses taxi as ill-defined) deleted 2026-12-29 by lane/w1099; code recoverable at cfa2f79dec.
+# Restore: git apply experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch; record in docs/TOMBSTONES.md.
+comptime GMM_FAST_FF_COV = GMM_FUSED_COV and GMM_FUSED_CHOL
 # lane apple-holes (2026-10-12), FAST + Apple, d <= GMM_CHOL_MAX_D: the
 # covariance accumulated and the precision Cholesky factored in float-float
 # (mixture/ff_fast.mojo), the ridge added exactly. Cause: GaussianMixture
@@ -1091,8 +1091,8 @@ comptime GMM_FAST_FF_COV = (
 # the staged rows' Gram plus the ridge to ~1e-14, which is positive definite.
 # The covariance a caller reads is that value rounded once to float32 (its
 # residual goes to the Cholesky through `cov_lo`). FAST promises no bits.
-# `-D MOJOLEARN_GMM_FAST_FF_COV_OFF` restores the float32 kernels above.
-# A/B owed (M3: gmm taxi + istella, speed and mean log-likelihood).
+# The float32 kernels above serve what this pass does not: a covariance too
+# wide for its partials (`gmm_ff_cov_blocks` 0) and a caller without `cov_lo`.
 
 
 def gmm_ff_cov_blocks(n: Int, d: Int, ncomp: Int) -> Int:

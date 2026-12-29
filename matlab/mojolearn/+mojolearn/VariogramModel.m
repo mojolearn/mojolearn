@@ -10,7 +10,7 @@ classdef VariogramModel < mojolearn.Model
 %     psill: Partial sill used before `fit` (float, default 1.0).
 %     range: Range used before `fit` (float, default 1.0).
 %     nugget: Nugget used before `fit` (float, default 0.0).
-%     nu: Smoothness of the Matern model: 0.5, 1.5 or 2.5 (float, default 1.5).
+%     nu: Smoothness of the Matern model, above 0 and at most 1000. 0.5, 1.5 and 2.5 are evaluated by their closed forms, which are faster (float, default 1.5).
 %     weight: Fit with PyKrige's logistic weights, which favour the short lags (bool, default false).
 %     loss: The fit's loss: 'soft_l1' (robust) or 'linear' (least squares) (str, default "soft_l1").
 %     device: Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

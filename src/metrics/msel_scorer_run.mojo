@@ -688,8 +688,10 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     refusals raise its words (the caller's error rule applies).
     A RESPONSE ON THE DEVICE (lanes w708c, w1069): `response` a fold X word
     (metrics/metric_side_run.mojo), which `route` carries as a kept input;
-    `truth` host class codes or targets, or for a regression scorer a fold X
-    word too, its targets tested by the caller's own fit. The metric's
+    `truth` host class codes or targets, or a fold X word too (a regression
+    scorer's targets, tested by the caller's own fit; lane w1090e: a search's
+    y lent from a device slot, codes or targets, which `route` carries as a
+    kept input as it carries the response). The metric's
     kernels and programs read the slot: nothing per row comes home, whatever
     the scorer (a refusal that names a row reads the side for its words)."""
     var device = side_on_device(response)
@@ -832,13 +834,16 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             value = reg_metric_options_run(route.with_kept(kept), row.metric, truth, response, count, w, row.mo, row.ff,
                                            row.param, row.param_given, shown, warn)
             _ = len(kept.slots)  # read by the program above through the route
-        elif (device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response)
+        elif ((device or side_on_device(truth)) and _kernel_row(row, w, cols, count) and not route.maps(truth)
+              and not route.maps(response)
               and (side_on_device(truth) or _targets_finite(row, truth, count))
               and side_all_finite(route, response, count)):
             # (lane w708c) the same kernel over the predictions on the device, by the cluster table's device-input form
             # (targets on the device passed their own fit's test; a search's host targets are tested as below)
+            # (lane w1090e: targets on the device and predictions that came home too: `_side_slots_value` uploads the
+            # host side; the host kernel below reads both at host addresses)
             value = _kernel_slots_value(route, cluster, row.metric, truth, response, count)
-        elif not device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response) and _targets_finite(row, truth, count) and (
+        elif not device and not side_on_device(truth) and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response) and _targets_finite(row, truth, count) and (
                 host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response), count)):
             # the public metric's default-option kernel (`row.kernel` note);
             # non-finite words and R^2 under two rows stay the program's below

@@ -74,6 +74,8 @@ from gbdt.grid_creator.border_types_cells import (
     _median_borders,
     _uniform_value,
     simple_column,
+    _dp_add,
+    _dp_lt,
     _pen,
     exact_column,
     _thresholds_to_borders,
@@ -89,6 +91,69 @@ def border_table_kernel(tab: MutPointer[UInt64, MutAnyOrigin], n: Int32, border_
     while i < Int(n):
         tab[unsafe_offset=i] = border_table_entry(i, Int(border_type))
         i += stride
+
+
+#: the runs of positions `one_border_best_kernel` searches, one thread each
+comptime ONE_BORDER_SLOTS = 4096
+
+
+def one_border_best_kernel(
+    keys: MutPointer[UInt32, MutAnyOrigin], n: Int32, tab: MutPointer[UInt64, MutAnyOrigin],
+    cost: MutPointer[UInt64, MutAnyOrigin], place: MutPointer[Int32, MutAnyOrigin],
+):
+    """`exact_column` at a budget of ONE border over one column, split over the
+    column's positions (audit w1090da: a target's grid is this case, and its
+    column cannot be split over columns). With two bins the dynamic program has
+    no layer: it is the first least of `Penalty(left count) + Penalty(right
+    count)` over the places where the sorted value changes, and the left count
+    at such a place is its position plus one. Thread `t` leaves its run's least
+    cost and the first position that has it, -1 where no value changes."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= ONE_BORDER_SLOTS:
+        return
+    var rows = Int(n)
+    var run = (rows + ONE_BORDER_SLOTS - 1) // ONE_BORDER_SLOTS
+    var i = t * run
+    var stop = min(rows - 1, i + run)
+    var least = UInt64(0)
+    var found = Int32(-1)
+    while i < stop:
+        if key_value(keys[unsafe_offset=i]) != key_value(keys[unsafe_offset=i + 1]):
+            var here = _dp_add(tab[unsafe_offset=i + 1], tab[unsafe_offset=rows - i - 1])
+            if found < 0 or _dp_lt(here, least):
+                least = here
+                found = Int32(i)
+        i += 1
+    cost[unsafe_offset=t] = least
+    place[unsafe_offset=t] = found
+
+
+def one_border_pick_kernel(
+    keys: MutPointer[UInt32, MutAnyOrigin], cost: MutPointer[UInt64, MutAnyOrigin],
+    place: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin],
+    counts: MutPointer[Int32, MutAnyOrigin],
+):
+    """One thread over the runs in order (`exact_column`'s last match: the first
+    least cost wins), then its midpoint and `finish_borders`."""
+    if Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x) != 0:
+        return
+    var least = UInt64(0)
+    var found = -1
+    for t in range(ONE_BORDER_SLOTS):
+        var at = Int(place[unsafe_offset=t])
+        if at < 0:
+            continue
+        var here = cost[unsafe_offset=t]
+        if found < 0 or _dp_lt(here, least):
+            least = here
+            found = at
+    if found < 0:
+        counts[unsafe_offset=0] = Int32(0)
+        return
+    var below = key_value(keys[unsafe_offset=found])
+    var above = key_value(keys[unsafe_offset=found + 1])
+    dst[unsafe_offset=0] = ftz(pinned_mul_f32(ftz(below + above), Float32(0.5)))
+    counts[unsafe_offset=0] = Int32(finish_borders(dst, 1))
 
 
 def border_types_columns_kernel(

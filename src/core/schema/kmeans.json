@@ -5,7 +5,8 @@
   "source": "bindings/mojolearn/cluster.py KMeans.__init__ (n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=1e-4, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None); lane w520-s3 (2026-12-20): scikit-learn 1.9.1 sklearn/cluster/_kmeans.py:1191 KMeans(n_clusters=8, *, init='k-means++', n_init='auto', max_iter=300, tol=1e-4, verbose=0, random_state=None, copy_x=True, algorithm='lloyd'): its signature, keyword-only status, n_init 'auto' and algorithm; metric and oversampling_factor are Mojolearn extensions (cuML's names), keyword-only; bindings/kmeans_native_unpack.mojo:166 `kmeans_fit_init` (init, metric, oversampling_factor) and :229 `kmeans_fit_scalars` (tol, random_state as int(), then the host integers); bindings/kmeans_descriptor_boundary_door.mojo:25 `kmeans_integer`; cluster/kmeans_member.mojo (NEW words; n_clusters >= 1 refused there)",
   "estimators": [
     {
-      "name": "KMeans",
+      "name": "KMeans", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "clusterer",
       "doc": "K-means clustering.",

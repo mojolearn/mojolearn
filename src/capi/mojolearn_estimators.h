@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 710827438927621627LL
+#define MOJOLEARN_SCHEMA_HASH 451783934572651722LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -70,6 +70,7 @@
 #define MOJOLEARN_NOTICE_NOT_SYMMETRIC 56
 #define MOJOLEARN_NOTICE_PROBA_SUM 58
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
+#define MOJOLEARN_NOTICE_RIDGE_SINGULAR 72
 #define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED 54
 #define MOJOLEARN_NOTICE_SPEARMAN_SPANS_ZERO 71
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
@@ -4860,7 +4861,7 @@
  *   degree                     number                 fit_xy    default 3
  *   gamma                      union                  fit_xy    default null
  *   coef0                      number                 fit_xy    default 1.0
- *   alpha                      number                 fit_xy    default 1.0
+ *   alpha                      union                  fit_xy    default 1.0
  *   devices                    int_list               construct default null
  * KernelRidge methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
