@@ -219,7 +219,6 @@ from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tenso
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_XCLUSTER  # lane w930a: `_member_reads`
 from core.member_abi import MEMBER_OP_FIT  # lane w1090: `_member_reads_y`
-from autograd.function_args import FN_ARG_INPUT
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative

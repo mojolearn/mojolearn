@@ -308,7 +308,7 @@ def col_sums_pair_device(ctx: DeviceContext, x: Int, y: Int, sx: Int, sy: Int, r
     var dsx = ctx.enqueue_create_buffer[DType.uint64](cols)
     var dsy = ctx.enqueue_create_buffer[DType.uint64](1)
     fold_x_fill(ctx, dx, x, rows * cols)  # THE FOLD X WORD (lane vdf-scope-linear3): host X, or a fold slot
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=F32P(unsafe_from_address=y))
+    fold_x_fill(ctx, dy, y, rows)  # (lane w1090: y too)
     col_sums_pair_buf(ctx, dx, dy, dsx, dsy, rows, cols)
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=sx), src_buf=dsx)
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=sy), src_buf=dsy)

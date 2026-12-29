@@ -643,7 +643,7 @@ def linear_gram_fit_host(
     # fold arrives as a store slot and is copied device to device; a host X is the
     # same upload as before. Same bytes either way.
     fold_x_fill(ctx, d_x, Int(x_ptr), cells)
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y_ptr)
+    fold_x_fill(ctx, d_y, Int(y_ptr), n_rows)  # (lane w1090: y too)
     var d_mx = ctx.enqueue_create_buffer[DType.float32](d)
     var d_my = ctx.enqueue_create_buffer[DType.float32](1)
     # the binary64 means stay alive for the fit (lane fg-linear L3 reads them)

@@ -2475,9 +2475,9 @@ def _knn_classifier_vote(
             y.append(ctx.enqueue_create_buffer[DType.int32](n_index))
         ctx.synchronize()
         for i in range(n_outputs):
-            ctx.enqueue_copy(
-                dst_buf=y[i], src_ptr=y_ptr.unsafe_offset(i * n_index)
-            )
+            # (lane w1090: host codes, or one output's in a slot: THE FOLD X WORD)
+            fold_x_fill(ctx, y[i].create_sub_buffer[DType.float32](0, n_index), Int(y_ptr.unsafe_offset(i * n_index)),
+                        n_index)
         ctx.synchronize()
 
     var uniq: List[List[Int32]]
@@ -2672,9 +2672,8 @@ def _knn_regressor_vote(
     if check_index_range:
         device_check_index_range(ctx, d_idx, n_queries * k, n_index)
     for i in range(n_outputs):
-        ctx.enqueue_copy(
-            dst_buf=y[i], src_ptr=y_ptr.unsafe_offset(i * n_index)
-        )
+        # (lane w1090: host targets, or one output's in a slot: THE FOLD X WORD)
+        fold_x_fill(ctx, y[i], Int(y_ptr.unsafe_offset(i * n_index)), n_index)
     ctx.synchronize()
 
     knn_regress(
