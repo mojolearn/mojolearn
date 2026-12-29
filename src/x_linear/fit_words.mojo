@@ -118,22 +118,22 @@ struct XlFoldSides(Movable):
         for f in range(folds):  # small-loop(the folds)
             self.sizes.append(Int(tested[f]))
 
-    def turn(mut self, route: DeviceRoute, fold: Int) raises:
-        """Fold `fold`'s training rows marked, 1.0 a row of another fold and 0.0 a row of its own: one launch a fold."""
-        if self.turned == fold:
-            return
-        var table = List[Float32](length=len(self.sizes), fill=Float32(1.0))
-        table[fold] = Float32(0.0)
+    def turn(mut self, fold: Int):
+        """`rows` answers fold `fold`'s from here on."""
         self.marks.clear()  # (the fold before's: its slot goes)
-        self.turned = -1
-        self.marks.append(MemberLeft(member_handoff_class_weight_rows(route, member_word_view(self.ids, self.n, 1), table, -1)))
         self.turned = fold
 
-    def rows(self, route: DeviceRoute, word: Int, width: Int, test: Bool, mut held: List[MemberLeft]) raises -> Int:
+    def rows(mut self, route: DeviceRoute, word: Int, width: Int, test: Bool, mut held: List[MemberLeft]) raises -> Int:
         """The turned fold's test or training rows of the slot of n x `width` words `word` names. The side holds a row
-        (`sizes`)."""
+        (`sizes`). The fold's first training take marks its training rows, 1.0 a row of another fold and 0.0 a row of its
+        own: one launch a fold."""
         var source = member_handoff_adopt(route, member_word_view(word, self.n, width))
         if test:
             var ids = member_handoff_adopt(route, member_word_view(self.ids, self.n, 1))
             return fw_keep(held, member_handoff_class_rows(source, ids, self.turned))
+        if len(self.marks) == 0:
+            var table = List[Float32](length=len(self.sizes), fill=Float32(1.0))
+            table[self.turned] = Float32(0.0)
+            self.marks.append(
+                MemberLeft(member_handoff_class_weight_rows(route, member_word_view(self.ids, self.n, 1), table, -1)))
         return fw_keep(held, member_handoff_class_rows(source, self.marks[0].slot, _TRAIN_MARK))
