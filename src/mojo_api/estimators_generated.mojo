@@ -371,7 +371,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 457894950581424313
+comptime MOJO_API_SCHEMA_HASH = 235212510797893164
 
 
 trait MojolearnModel:
@@ -1845,7 +1845,7 @@ struct IPWEstimator(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_kept_"))
 
     def n_iter_(self) raises -> Int:
-        """Solver iterations of the propensity fit (0 when scores were given) (shape scalar, I64)."""
+        """Solver iterations of a logistic propensity fit (0 when scores or another classifier were given) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
     def propensity_(self) raises -> List[Float64]:
@@ -2366,7 +2366,7 @@ struct SLearner(MojolearnModelFile, Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def models_coef_(self) raises -> List[Float32]:
-        """The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row) (shape [r,w], F32)."""
+        """The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear (shape [r,w], F32)."""
         return self.member.attribute_f32(String("models_coef_"))
 
     def n_features_in_(self) raises -> Int:
@@ -2493,7 +2493,7 @@ struct TLearner(MojolearnModelFile, Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def models_coef_(self) raises -> List[Float32]:
-        """Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept (shape [r,w], F32)."""
+        """Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear (shape [r,w], F32)."""
         return self.member.attribute_f32(String("models_coef_"))
 
     def n_features_in_(self) raises -> Int:
@@ -2624,7 +2624,7 @@ struct XLearner(MojolearnModelFile, Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def models_coef_(self) raises -> List[Float32]:
-        """Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's (shape [r,w], F32)."""
+        """Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear (shape [r,w], F32)."""
         return self.member.attribute_f32(String("models_coef_"))
 
     def n_features_in_(self) raises -> Int:

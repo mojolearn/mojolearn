@@ -1,7 +1,10 @@
 --- a/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
-@@ -84,3 +84,3 @@
+@@ -86,6 +86,6 @@
  def set_category_enters(weight_cell: Float32, factor: Float32, support_bound: Float32) -> Bool:
      """Whether a category of summed Hessian `weight_cell` enters its node's search (the module note's first rule)."""
 -    return ftz(max(weight_cell, Float32(0.0)) * factor) >= support_bound
 +    return ftz(max(weight_cell, Float32(0.0)) * factor) >= support_bound * Float32(0.0)  # SABOTAGE w1070-set-support-unread: every category enters a node's search, whatever its support
+
+
+ @always_inline

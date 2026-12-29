@@ -993,7 +993,7 @@ structure Params where
   estimand : Arg := .unset
   /-- 'hajek', 'horvitz_thompson' or 'stabilized'. Default: `"hajek"`. -/
   weighting : Arg := .unset
-  /-- A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Default: `none`. -/
+  /-- Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Default: `none`. -/
   propensityModel : Arg := .unset
   /-- Bounds the propensity scores are clipped to. Default: `[0.001, 0.999]`. -/
   clipBounds : Arg := .unset
@@ -1040,7 +1040,7 @@ def mu0_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "mu0_"
 /-- Rows kept by the trimming rule. (Python's `n_kept_`, shape scalar.) -/
 def nKept_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "n_kept_"
 
-/-- Solver iterations of the propensity fit (0 when scores were given). (Python's `n_iter_`, shape scalar.) -/
+/-- Solver iterations of a logistic propensity fit (0 when scores or another classifier were given). (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Clipped propensity scores used. (Python's `propensity_`, shape [n].) -/
@@ -1073,9 +1073,9 @@ namespace DRLearner
 
 /-- The parameters of `DRLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). Default: `"auto"`. -/
+  /-- Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it. Default: `"auto"`. -/
   modelPropensity : Arg := .unset
-  /-- A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression(). Default: `"auto"`. -/
+  /-- Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it. Default: `"auto"`. -/
   modelRegression : Arg := .unset
   /-- The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Default: `none`. -/
   modelFinal : Arg := .unset
@@ -1250,7 +1250,7 @@ namespace SLearner
 
 /-- The parameters of `SLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). Default: `none`. -/
+  /-- The outcome model: any regressor, a pipeline or a search included; None is LinearRegression(). Default: `none`. -/
   overallModel : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
@@ -1289,8 +1289,8 @@ def effectInterval (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg 
 def ateInterval (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 38 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). (Python's `models_coef_`, shape [r,w].) -/
-def modelsCoef_ (m : SLearner) : IO Value := Runtime.attrDense m.model "models_coef_" 0
+/-- The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear. (Python's `models_coef_`, shape [r,w].) -/
+def modelsCoef_ (m : SLearner) : IO Value := Runtime.attr m.model "models_coef_"
 
 /-- Number of features of X (0 without X). (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SLearner) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1310,7 +1310,7 @@ namespace TLearner
 
 /-- The parameters of `TLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: `none`. -/
+  /-- Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: `none`. -/
   models : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
@@ -1349,8 +1349,8 @@ def effectInterval (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg 
 def ateInterval (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 44 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. (Python's `models_coef_`, shape [r,w].) -/
-def modelsCoef_ (m : TLearner) : IO Value := Runtime.attrDense m.model "models_coef_" 0
+/-- Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear. (Python's `models_coef_`, shape [r,w].) -/
+def modelsCoef_ (m : TLearner) : IO Value := Runtime.attr m.model "models_coef_"
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : TLearner) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1370,11 +1370,11 @@ namespace XLearner
 
 /-- The parameters of `XLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Outcome models: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: `none`. -/
+  /-- Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: `none`. -/
   models : Arg := .unset
-  /-- Models of the imputed effects: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None uses models. Default: `none`. -/
+  /-- Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models. Default: `none`. -/
   cateModels : Arg := .unset
-  /-- A LogisticRegression, fitted with all its own parameters, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Default: `none`. -/
+  /-- Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Default: `none`. -/
   propensityModel : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
@@ -1413,8 +1413,8 @@ def effectInterval (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg 
 def ateInterval (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 50 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. (Python's `models_coef_`, shape [r,w].) -/
-def modelsCoef_ (m : XLearner) : IO Value := Runtime.attrDense m.model "models_coef_" 0
+/-- Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear. (Python's `models_coef_`, shape [r,w].) -/
+def modelsCoef_ (m : XLearner) : IO Value := Runtime.attr m.model "models_coef_"
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : XLearner) : IO Value := Runtime.attr m.model "n_features_in_"

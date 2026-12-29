@@ -2134,7 +2134,7 @@ structure Params where
   batchSize : Arg := .unset
   /-- Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of: "constant", "invscaling", "adaptive". Default: `"constant"`. -/
   learningRate : Arg := .unset
-  /-- Initial learning rate (> 0). Default: `0.001`. -/
+  /-- Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn. Default: `0.001`. -/
   learningRateInit : Arg := .unset
   /-- Exponent of the 'invscaling' schedule. Default: `0.5`. -/
   powerT : Arg := .unset
@@ -2266,7 +2266,7 @@ structure Params where
   batchSize : Arg := .unset
   /-- Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of: "constant", "invscaling", "adaptive". Default: `"constant"`. -/
   learningRate : Arg := .unset
-  /-- Initial learning rate (> 0). Default: `0.001`. -/
+  /-- Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn. Default: `0.001`. -/
   learningRateInit : Arg := .unset
   /-- Exponent of the 'invscaling' schedule. Default: `0.5`. -/
   powerT : Arg := .unset

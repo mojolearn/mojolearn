@@ -8,7 +8,7 @@ classdef IPWEstimator < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     estimand: 'ate' or 'att' (str, default "ate").
 %     weighting: 'hajek', 'horvitz_thompson' or 'stabilized' (str, default "hajek").
-%     propensity_model: A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression() (estimator|str|None, default null).
+%     propensity_model: Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression() (estimator|str|None, default null).
 %     clip_bounds: Bounds the propensity scores are clipped to (tuple|list|array, default [0.001, 0.999]).
 %     trim: Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band (str|None|tuple|list|array, default null).
 %     alpha: The confidence interval has level 1 - alpha (float, default 0.05).
@@ -25,7 +25,7 @@ classdef IPWEstimator < mojolearn.Model
         mu1_  % Weighted outcome mean of the treated arm.
         mu0_  % Weighted outcome mean of the control arm.
         n_kept_  % Rows kept by the trimming rule.
-        n_iter_  % Solver iterations of the propensity fit (0 when scores were given).
+        n_iter_  % Solver iterations of a logistic propensity fit (0 when scores or another classifier were given).
         propensity_  % Clipped propensity scores used.
         weights_  % Weight of each row (0 for trimmed rows).
         kept_  % 1 for rows kept by the trimming rule.

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 457894950581424313
+const schemaHash int64 = 235212510797893164
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -1603,7 +1603,7 @@ type IPWEstimator struct {
 type IPWEstimatorParams struct {
 	Estimand        Opt[string]  `ml:"estimand"`         // 'ate' or 'att'. Default: 'ate'.
 	Weighting       Opt[string]  `ml:"weighting"`        // 'hajek', 'horvitz_thompson' or 'stabilized'. Default: 'hajek'.
-	PropensityModel Opt[Value]   `ml:"propensity_model"` // A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Default: None.
+	PropensityModel Opt[Value]   `ml:"propensity_model"` // Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Default: None.
 	ClipBounds      Opt[Value]   `ml:"clip_bounds"`      // Bounds the propensity scores are clipped to. Default: (0.001, 0.999).
 	Trim            Opt[Value]   `ml:"trim"`             // Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band. Default: None.
 	Alpha           Opt[float64] `ml:"alpha"`            // The confidence interval has level 1 - alpha. Default: 0.05.
@@ -1763,8 +1763,8 @@ type DRLearner struct {
 	coefMatrix[float32]
 }
 type DRLearnerParams struct {
-	ModelPropensity Opt[Value]     `ml:"model_propensity"` // A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). Default: 'auto'.
-	ModelRegression Opt[Value]     `ml:"model_regression"` // A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression(). Default: 'auto'.
+	ModelPropensity Opt[Value]     `ml:"model_propensity"` // Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it. Default: 'auto'.
+	ModelRegression Opt[Value]     `ml:"model_regression"` // Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it. Default: 'auto'.
 	ModelFinal      Opt[Estimator] `ml:"model_final"`      // The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Default: None.
 	Featurizer      Opt[Estimator] `ml:"featurizer"`       // A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it. Default: None.
 	MinPropensity   Opt[float64]   `ml:"min_propensity"`   // Propensities are clipped to [min_propensity, 1 - min_propensity]. Default: 1e-06.
@@ -2172,7 +2172,7 @@ type SLearner struct {
 	nFeaturesInScalar[int64]
 }
 type SLearnerParams struct {
-	OverallModel Opt[Value]  `ml:"overall_model"` // A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). Default: None.
+	OverallModel Opt[Value]  `ml:"overall_model"` // The outcome model: any regressor, a pipeline or a search included; None is LinearRegression(). Default: None.
 	Categories   Opt[Value]  `ml:"categories"`    // The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
 	AllowMissing Opt[bool]   `ml:"allow_missing"` // Must be False. Default: False.
 	Device       Opt[string] `ml:"device"`        // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
@@ -2339,7 +2339,7 @@ func (e *SLearner) AteInterval(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(sLearnerAteIntervalMethod, x, nil, opts)
 }
 
-// ModelsCoef returns the fitted attribute models_coef_: The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row).
+// ModelsCoef returns the fitted attribute models_coef_: The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear.
 func (e *SLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
@@ -2357,7 +2357,7 @@ type TLearner struct {
 	nFeaturesInScalar[int64]
 }
 type TLearnerParams struct {
-	Models       Opt[Value]  `ml:"models"`        // A LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: None.
+	Models       Opt[Value]  `ml:"models"`        // Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: None.
 	Categories   Opt[Value]  `ml:"categories"`    // The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
 	AllowMissing Opt[bool]   `ml:"allow_missing"` // Must be False. Default: False.
 	Device       Opt[string] `ml:"device"`        // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
@@ -2523,7 +2523,7 @@ func (e *TLearner) AteInterval(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(tLearnerAteIntervalMethod, x, nil, opts)
 }
 
-// ModelsCoef returns the fitted attribute models_coef_: Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept.
+// ModelsCoef returns the fitted attribute models_coef_: Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear.
 func (e *TLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
@@ -2541,9 +2541,9 @@ type XLearner struct {
 	nFeaturesInScalar[int64]
 }
 type XLearnerParams struct {
-	Models          Opt[Value]  `ml:"models"`           // Outcome models: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: None.
-	CateModels      Opt[Value]  `ml:"cate_models"`      // Models of the imputed effects: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None uses models. Default: None.
-	PropensityModel Opt[Value]  `ml:"propensity_model"` // A LogisticRegression, fitted with all its own parameters, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Default: None.
+	Models          Opt[Value]  `ml:"models"`           // Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: None.
+	CateModels      Opt[Value]  `ml:"cate_models"`      // Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models. Default: None.
+	PropensityModel Opt[Value]  `ml:"propensity_model"` // Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Default: None.
 	Categories      Opt[Value]  `ml:"categories"`       // The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
 	AllowMissing    Opt[bool]   `ml:"allow_missing"`    // Must be False. Default: False.
 	Device          Opt[string] `ml:"device"`           // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
@@ -2709,7 +2709,7 @@ func (e *XLearner) AteInterval(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(xLearnerAteIntervalMethod, x, nil, opts)
 }
 
-// ModelsCoef returns the fitted attribute models_coef_: Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's.
+// ModelsCoef returns the fitted attribute models_coef_: Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear.
 func (e *XLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
@@ -23969,7 +23969,7 @@ type MLPRegressorParams struct {
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
-	LearningRateInit   Opt[float64] `ml:"learning_rate_init"`  // Initial learning rate (> 0). Default: 0.001.
+	LearningRateInit   Opt[float64] `ml:"learning_rate_init"`  // Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn. Default: 0.001.
 	PowerT             Opt[float64] `ml:"power_t"`             // Exponent of the 'invscaling' schedule. Default: 0.5.
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of epochs (>= 1). Default: 200.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Shuffle the rows every epoch. Default: True.
@@ -24089,7 +24089,7 @@ type MLPClassifierParams struct {
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
-	LearningRateInit   Opt[float64] `ml:"learning_rate_init"`  // Initial learning rate (> 0). Default: 0.001.
+	LearningRateInit   Opt[float64] `ml:"learning_rate_init"`  // Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn. Default: 0.001.
 	PowerT             Opt[float64] `ml:"power_t"`             // Exponent of the 'invscaling' schedule. Default: 0.5.
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of epochs (>= 1). Default: 200.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Shuffle the rows every epoch. Default: True.

@@ -1,12 +1,12 @@
 diff --git a/gbdt/gbdt_schema.mojo b/gbdt/gbdt_schema.mojo
 --- a/gbdt/gbdt_schema.mojo
 +++ b/gbdt/gbdt_schema.mojo
-@@ -1127,7 +1127,7 @@
+@@ -1200,7 +1200,7 @@
      var scoring = 0
      if family == _SK_HGB:
          scoring = max(_sk_scoring_word(e.kind == GBDT_KIND_HIST_CLASSIFIER, _host_value(e, finals, "scoring")), 0)
 -    words.append(Float64(scoring))
 +    words.append(Float64(scoring - scoring))  # SABOTAGE w1068-scoring-unread: a scorer's name is taken and the loss decides
-     # lane w1072: the GradientBoosting pair's init=<an estimator>, its state's handle as its bits (0: none), the last word
-     var start = Int64(0)
-     if family == _SK_GB:
+     # lane w1070: HistGradientBoosting's categorical_features: the value's form (its items are the feature-list
+     # tail's, `_sk_categorical_tail`); 0 for a value its check refuses, and for the other family. Before the init
+     # word, which stays the last (gbdt/gbdt_sk_words.mojo)

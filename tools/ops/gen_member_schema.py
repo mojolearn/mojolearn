@@ -10995,8 +10995,12 @@ def _verify_refs(target, refs, n_made, where):
             continue
         # lane w640b (w640's doubt): a hook whose value types name estimator_list (Sequential(*layers)'s `layers`,
         # value "estimator_list|None") takes a list of handles as an estimator_list param does
-        takes_list = p.get("type") == "estimator_list" or "estimator_list" in str(p.get("value", "")).split("|")
-        if is_list != takes_list:
+        kinds = str(p.get("value", "")).split("|")
+        takes_list = p.get("type") == "estimator_list" or "estimator_list" in kinds
+        # (follow-up w1073b) a hook of value "estimator|estimator_list" (a TLearner's `models`) takes either: one for every
+        # arm, or one an arm
+        takes_either = takes_list and p.get("type") != "estimator_list" and "estimator" in kinds
+        if is_list != takes_list and not takes_either:
             problem(where, "%s takes %s" % (name, "a list of handles" if takes_list else "one handle"))
             continue
         out.append({"param": name, "list": is_list, "makes": list(makes), "names": list(names)})

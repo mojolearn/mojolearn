@@ -12,7 +12,7 @@ classdef MLPClassifier < mojolearn.Model
 %     alpha: L2 penalty strength (>= 0) (float, default 0.0001).
 %     batch_size: Minibatch size; 'auto' is ``min(200, n_samples)`` (int|str, default "auto").
 %     learning_rate: Learning-rate schedule of the 'sgd' solver, as scikit-learn (str, default "constant").
-%     learning_rate_init: Initial learning rate (> 0) (float, default 0.001).
+%     learning_rate_init: Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn (float, default 0.001).
 %     power_t: Exponent of the 'invscaling' schedule (float, default 0.5).
 %     max_iter: Maximum number of epochs (>= 1) (int, default 200).
 %     shuffle: Shuffle the rows every epoch (bool, default true).
