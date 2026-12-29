@@ -3069,3 +3069,7 @@ checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w10
 # tip's branch, not to the one nearest the others. test_three_arms_without_a_shared_cell FAILS. The verify tests' map
 # has an undecided cell, which takes the number itself, so no identity lane sees this line
 checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch_keeps_place.patch
+# w1086e-code-outside-kept: metrics/metric_side_run.mojo side_codes_held lets a side with a class code outside the classes
+# through (both columns). test_metrics_scorer_builders FAILS (case 12: no estimator predicts such a code, so no verify test
+# sees this line)
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1086e_code_outside_kept.patch

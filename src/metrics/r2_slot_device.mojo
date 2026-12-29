@@ -53,7 +53,7 @@ def own_r2_slot_value(mut inputs: MetricInputs, addrs: List[Int], slots: List[In
         value = own_r2_score[True](ctx, y, prediction, w, n, cols, finite)
         _ = w^
     else:
-        var none = ctx.enqueue_create_buffer[DType.float32](1)
+        var none = y.create_sub_buffer[DType.float32](0, 1)  # (not read: no weights)
         value = own_r2_score[False](ctx, y, prediction, none, n, cols, finite)
         _ = none^
     if not finite:

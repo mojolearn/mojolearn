@@ -11,7 +11,9 @@ from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
 from std.memory import unsafe_memcpy
 from metrics.mcls_common_run import MC_NONE
 from metrics.metrics_exp_rank_run import PROBA_UNSUMMED_WORDS
-from metrics.metric_side_run import side_classes, side_listed, side_mapped, side_marks
+from core.metric_route import MAP_CODES, MAP_IDS
+from metrics.metric_side_labels import pair_classes, truth_classes, unasked_table
+from metrics.metric_side_run import side_codes_held, side_listed, side_mapped, side_marks
 from std.memory import bitcast
 # lane seams (2026-12-10): the label metric, AVG and COUNT codes, moved unchanged to core (the search scorers' table
 # names them there); imported back
@@ -232,27 +234,30 @@ comptime _CLS_HEAD = 8
 
 
 def label_present_tables(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int,
-                         mut tables: List[List[Int32]]) raises -> Int:
+                         mut tables: List[List[Int32]], mut asked: Bool, known: Int = 0) raises -> Int:
     """`_pair`'s sorted label union over class codes 0 .. k-1: the codes present in either vector (host words, or a device
     response), each one's rank among them (the order a metric's `present` labels take; codes keep the labels' sorted
-    order) as the class table of the program's two code inputs. Answers the count of present labels."""
-    var sides: List[Int] = [truth, pred]
+    order) as the class table of the program's two code inputs. Answers the count of present labels. `known`: where a
+    search keeps the classes y holds (metrics/metric_side_labels.mojo `pair_classes`; 0: nowhere). `asked` False: y holds
+    every class, so each code is its own rank and there is no table; the metric's counting sort tests the prediction."""
     var count = 0
-    var ranks = side_classes(route, sides, n, k, count)
+    var ranks = pair_classes(route, truth, pred, n, k, known, count, asked)
     tables = List[List[Int32]](capacity=2)
+    if not asked:
+        return count
     tables.append(ranks.copy())
     tables.append(ranks^)
     return count
 
 
 def label_selected_tables(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel_n: Int,
-                          mut tables: List[List[Int32]]) raises -> Int:
+                          mut tables: List[List[Int32]], mut asked: Bool, known: Int = 0) raises -> Int:
     """`mx_label_order(labels, present)` over class codes (lane mf-tail5b), as `label_present_tables` answers it: the
     `sel_n` selected codes at `sel_at` (int32; a code >= k is a label no row holds) take ranks 0 .. sel_n-1, then every
-    other code present in either vector in its sorted order. Answers the count of ordered labels."""
-    var sides: List[Int] = [truth, pred]
+    other code present in either vector in its sorted order. Answers the count of ordered labels. `asked` False: the
+    prediction's table is `unasked_table`'s."""
     var held = 0
-    var present = side_classes(route, sides, n, k, held)
+    var present = pair_classes(route, truth, pred, n, k, known, held, asked)
     var rank = side_listed(present, k, sel_at, sel_n, String(""))
     var count = sel_n
     for c in range(k):  # small-loop(the class codes: the present ones after the selection)
@@ -261,8 +266,17 @@ def label_selected_tables(route: MetricRoute, truth: Int, pred: Int, n: Int, k: 
             count += 1
     tables = List[List[Int32]](capacity=2)
     tables.append(rank.copy())
-    tables.append(rank^)
+    if asked:
+        tables.append(rank^)
+    else:
+        tables.append(unasked_table(rank, k))
     return count
+
+
+def _pair_mapped(plan: MetricProgramPlan, n: Int, tables: List[List[Int32]], asked: Bool) raises -> MetricProgramPlan:
+    """`plan`, its first two inputs the true and the predicted codes, mapped through `label_selected_tables`' answer."""
+    var forms: List[Int] = [MAP_CODES, MAP_CODES if asked else MAP_IDS]
+    return side_mapped(plan, 0, n, tables, forms)
 
 
 def label_metric_run(route: MetricRoute, metric: Int, avg: Int, truth: Int, pred: Int, n: Int,
@@ -283,8 +297,9 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
 
 def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: Int, pred: Int, n: Int,
                              k: Int, zd: Int, fmode: Int, b2: Float64, sel_at: Int, sel_n: Int, w: Int,
-                             mut per_class: List[Float64], mut warn: Int) raises -> Float64:
-    """Lane mf-score6: `w`, n float32 sample weights (0: none; the sums'
+                             mut per_class: List[Float64], mut warn: Int, known: Int = 0) raises -> Float64:
+    """`known` as `label_present_tables` reads it.
+    Lane mf-score6: `w`, n float32 sample weights (0: none; the sums'
     third input, `mc_sums_stages(weighted)`, as the door's weighted
     program reads them); `avg` 0 (LBL_NONE, average=None) on a precision /
     recall / F / jaccard metric fills `per_class` with the epilogue's
@@ -316,11 +331,12 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
     var chosen: Int
     # the program maps both sides' codes through the labels' order first
     var tables = List[List[Int32]]()
+    var asked = True
     if sel_n > 0:
-        labels = label_selected_tables(route, truth, pred, n, k, sel_at, sel_n, tables)
+        labels = label_selected_tables(route, truth, pred, n, k, sel_at, sel_n, tables, asked, known)
         chosen = sel_n
     else:
-        labels = label_present_tables(route, truth, pred, n, k, tables)
+        labels = label_present_tables(route, truth, pred, n, k, tables, asked, known)
         chosen = labels
     var weighted = w != 0
     var col = 1 if weighted else 0
@@ -344,12 +360,16 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
     else:
         raise Error("RuntimeError: unknown label metric " + String(metric))
     var addresses: List[Int] = [truth, pred]
-    plan = side_mapped(plan, 0, n, tables)
+    if len(tables) > 0:
+        plan = _pair_mapped(plan, n, tables, asked)
     var sizes: List[Int] = [n, n]
     if weighted:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
+    if not asked:
+        # (every class has a rank below `labels`: a predicted code in no group is outside the classes)
+        side_codes_held(arena.i32(s.groups[4] + labels), n)
     if metric == LBL_MCC:
         if arena.i32(at) != 0:
             raise Error("ValueError: math domain error")
@@ -405,10 +425,14 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
 
 def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: Int, n: Int, k: Int,
                              positive: Int, zd: Int, fmode: Int, b2: Float64, w: Int, marks: List[Int32],
-                             mut warn: Int) raises -> Float64:
+                             mut warn: Int, unasked: Int = 0) raises -> Float64:
     """`marks` (metrics/metric_side_run.mojo `side_marks`; empty: asked for
     here): the observed classes, marks[c] 0 for each of them. The program
-    maps both sides through the order's table before its stages.
+    maps both sides through the order's table before its stages. `unasked`
+    (0: the prediction's codes were tested): y holds each of so many classes
+    and no one has tested the prediction for a code outside them
+    (metrics/metric_side_labels.mojo `pair_classes`): the predicted codes'
+    counting sort does.
     `w` (lane mf-score6): n float32 sample weights (0: none), the sums'
     third input as `label_metric_options_run` reads them.
     THE ONE BODY of the binary label metrics; `zd`, `fmode`, `b2` as
@@ -462,15 +486,21 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
     else:
         raise Error("RuntimeError: unknown binary label metric " + String(metric))
     var addresses: List[Int] = [truth, pred]
-    var tables = List[List[Int32]](capacity=2)
-    tables.append(seen.copy())
-    tables.append(seen^)
-    plan = side_mapped(plan, 0, n, tables)
+    if unasked == 0 or positive != 0:  # (else y holds every class and the first is the positive: each code is its place)
+        var tables = List[List[Int32]](capacity=2)
+        tables.append(seen.copy())
+        if unasked > 0:
+            tables.append(unasked_table(seen, unasked))
+        else:
+            tables.append(seen^)
+        plan = _pair_mapped(plan, n, tables, unasked == 0)
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
+    if unasked > 0:
+        side_codes_held(arena.i32(s.groups[4] + labels), n)
     warn = arena.i32(at)
     if metric == LBL_JACCARD:
         warn = 1 if warn != 0 else 0
@@ -535,8 +565,10 @@ def log_loss_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int) rai
 
 
 def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, w: Int,
-                         normalize: Bool, sel_at: Int, sel_n: Int, mut unsummed: Bool) raises -> Float64:
-    """`unsummed`: a row of the probabilities does not sum to one, which the caller warns of as scikit-learn does.
+                         normalize: Bool, sel_at: Int, sel_n: Int, mut unsummed: Bool,
+                         known: Int = 0) raises -> Float64:
+    """`known`: where a search keeps the classes y holds (`truth_classes`; 0: nowhere).
+    `unsummed`: a row of the probabilities does not sum to one, which the caller warns of as scikit-learn does.
     `sel_at` / `sel_n` (lane mf-score8): log_loss's `labels` as int32
     class codes in their given order (`mc_selected`, then `mc_map_order`;
     a code >= k is a label no row holds); the door's checks in its order:
@@ -556,7 +588,7 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
     if sel_n == 1:
         raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
     var tables = List[List[Int32]](capacity=1)
-    tables.append(side_classes(route, [truth], n, k, selected))  # the classes y_true holds
+    tables.append(truth_classes(route, truth, n, k, known, selected))  # the classes y_true holds
     if sel_n > 0:
         tables[0] = side_listed(tables[0], k, sel_at, sel_n, "ValueError: y_true contains a label missing from labels")
         selected = sel_n
@@ -646,12 +678,15 @@ comptime KAPPA_NO_COMMON = 1
 comptime KAPPA_ONE_COMMON = 2
 
 
-def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm: Int) raises -> Int:
+def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm: Int,
+                 counted: Bool = False) raises -> Tuple[Int, Int]:
     """`_kappa`'s program over its inputs: the true and the predicted codes
     in the chosen labels' order (n int32 words each, -1 for a label outside
     them) and, weighted, the weights (n), in that order (the door's pins:
     `_confusion`'s two `put_i32`, then `put(w)` after the pair key). The
-    4-word result slot (flags, then the binary64 kappa at +2)."""
+    4-word result slot (flags, then the binary64 kappa at +2), and the word
+    of its cells' counting sort that says how many rows are in a cell, which
+    comes home too with `counted`."""
     if k > 4096:
         raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
     var a = plan.input(n)
@@ -671,12 +706,15 @@ def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm
     for i in range(4):  # small-loop(4: the four kappa stages): fixed
         if units[i]:
             plan.stage_op("cm_epi", units[i], [_CM_KAPPA, cells, k, col, phases[i], wm, out, sc])
-    return out
+    if counted:
+        _ = plan.want(g[0] + k * k, 1, -1, 1)
+    return (out, g[0] + k * k)
 
 
 def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel_n: Int, wm: Int, w: Int,
-              mut flags: Int) raises -> Float64:
-    """THE TYPED RUN of `cohen_kappa_score(y1, y2, labels=..., weights=...)`
+              mut flags: Int, known: Int = 0) raises -> Float64:
+    """`known` as `label_present_tables` reads it.
+    THE TYPED RUN of `cohen_kappa_score(y1, y2, labels=..., weights=...)`
     over n int32 true and predicted class codes in 0 .. k-1 (the caller
     keeps both alive) and, `w` != 0, n float32 sample weights. `sel_at` /
     `sel_n`: the caller's `labels` as int32 class codes in their given order
@@ -689,10 +727,11 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
     kappa. No Python."""
     flags = 0
     var chosen: Int
+    var asked = True
     var tables = List[List[Int32]](capacity=2)
     if sel_n > 0:
         var held = 0
-        var present = side_classes(route, [truth], n, k, held)
+        var present = truth_classes(route, truth, n, k, known, held)
         var rank = side_listed(present, k, sel_at, sel_n, String(""))
         var in_y1 = False
         for c in range(k):  # small-loop(the classes y1 holds: one among the chosen labels)
@@ -704,16 +743,20 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
         tables.append(rank.copy())
         tables.append(rank^)
     else:
-        chosen = label_present_tables(route, truth, pred, n, k, tables)
+        chosen = label_present_tables(route, truth, pred, n, k, tables, asked, known)
     var plan = MetricProgramPlan()
-    var out = kappa_stages(plan, n, chosen, w != 0, wm)
-    plan = side_mapped(plan, 0, n, tables)
+    var at = kappa_stages(plan, n, chosen, w != 0, wm, not asked)
+    var out = at[0]
+    if len(tables) > 0:
+        plan = side_mapped(plan, 0, n, tables)
     var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
+    if not asked:
+        side_codes_held(arena.i32(at[1]), n)  # (every class is a label: a row in no cell has a code outside them)
     var bits = arena.i32(out)
     if (bits & KAPPA_NO_COMMON) != 0:
         flags = KAPPA_NO_COMMON
@@ -734,11 +777,12 @@ comptime CLR_POS_UNDEFINED = 2
 comptime CLR_NEG_UNDEFINED = 4
 
 
-def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool) raises -> Int:
+def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, counted: Bool = False) raises -> Tuple[Int, Int]:
     """`_likelihood_ratios`' program over its inputs: the true and the
     predicted codes among the two chosen labels (n int32 words each, -1 for
     a label outside them) and, weighted, the weights, in that order. The
-    6-word slot (flags, LR+ at +2, LR- at +4, binary64)."""
+    6-word slot (flags, LR+ at +2, LR- at +4, binary64), and the word of the
+    rows in a cell, as `kappa_stages` answers them."""
     var a = plan.input(n)
     var b = plan.input(n)
     var key = plan.scratch(n)
@@ -750,12 +794,15 @@ def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool) raises -> In
     var cells = g[1] if weighted else g[0]
     var out = plan.want(plan.alloc(6), 6, -1, 1)
     plan.stage_op("cm_epi", 1, [_CM_CLR, cells, 1 if weighted else 0, out])
-    return out
+    if counted:
+        _ = plan.want(g[0] + 4, 1, -1, 1)
+    return (out, g[0] + 4)
 
 
 def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, pick: Int,
-            mut flags: Int) raises -> Float64:
-    """THE TYPED RUN of `class_likelihood_ratios(y_true, y_pred,
+            mut flags: Int, known: Int = 0) raises -> Float64:
+    """`known` as `label_present_tables` reads it.
+    THE TYPED RUN of `class_likelihood_ratios(y_true, y_pred,
     replace_undefined_by=1.0)[pick]` (pick 0 LR+, 1 LR-) over n int32 class
     codes in 0 .. k-1 (and, `w` != 0, n float32 weights): the labels present
     in either vector, the door's refusals in its order and words (more than
@@ -765,21 +812,26 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
     `flags`: the slot's warning bits (the caller raises the door's words)."""
     flags = 0
     var tables = List[List[Int32]]()  # both sides' class tables
-    var present = label_present_tables(route, truth, pred, n, k, tables)
+    var asked = True
+    var present = label_present_tables(route, truth, pred, n, k, tables, asked, known)
     if present > 2:
         raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
     if present != 2:
         raise Error("ValueError: class_likelihood_ratios needs a 2 x 2 confusion matrix")
     var plan = MetricProgramPlan()
-    var out = clr_stages(plan, n, w != 0)
-    plan = side_mapped(plan, 0, n, tables)
+    var at = clr_stages(plan, n, w != 0, not asked)
+    var out = at[0]
+    if len(tables) > 0:
+        plan = side_mapped(plan, 0, n, tables)
     var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
+    if not asked:
+        side_codes_held(arena.i32(at[1]), n)
     flags = arena.i32(out)
     if (flags & CLR_NO_POSITIVE) != 0:
         return bitcast[DType.float64](UInt64(0x7FF8000000000000))
@@ -867,10 +919,10 @@ def cls_request_run(route: MetricRoute, program: Int, t: Int, p: Int, w: Int, n:
     var words = 0
     var s = McSums()
     if program == CLS_KAPPA:
-        out = kappa_stages(plan, n, k, weighted, wm)
+        out = kappa_stages(plan, n, k, weighted, wm)[0]
         words = 4
     elif program == CLS_CLR:
-        out = clr_stages(plan, n, weighted)
+        out = clr_stages(plan, n, weighted)[0]
         words = 6
     else:
         s = mc_sums_stages(plan, n, labels, weighted)

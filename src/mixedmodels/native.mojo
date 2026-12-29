@@ -11,7 +11,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from mixedmodels.common import F64P
+from mixedmodels.common import F64P, MmLayout
 from mixedmodels.plan import (
     GA_CODES, GA_TIME, GA_BETA0, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS,
     MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, MM_NATIVE_FLOATS, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
@@ -44,7 +44,7 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
             var r = GeePlainRequest(a[GA_Y], a[GA_X], a[GA_OFF], a[GA_EXPOSURE], a[GA_CODES], a[GA_TIME], a[GA_BETA0],
                                     a[GA_PARAMS], a[GA_ROBUST], a[GA_NAIVE], a[GA_MU], a[GA_RESID], a[GA_SCALARS],
                                     a[GA_COUNTS], p, f[GF_CTOL], f[GF_SCALING])
-            gee_general_device(r.a, r.i, r.f)
+            gee_general_device(r.a, r.i, r.f, layout)
             _ = len(r.basis)
             _ = len(r.rest)
             return 0
@@ -73,7 +73,7 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
         glmm_native_publish(a, p, gfit)
         return 0
     if op == MM_NATIVE_OP_GEE_GENERAL:
-        gee_general_device(a, p, f)
+        gee_general_device(a, p, f, MmLayout())
         return 0
     if op == MM_NATIVE_OP_LMM_GENERAL:
         lmm_general_device(a, p, f)

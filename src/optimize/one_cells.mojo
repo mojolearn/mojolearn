@@ -49,11 +49,16 @@ def _one_owner(q: PI, t: Int) -> Int:
 
 @always_inline
 def _one_step(q: PI, table: Int, count: Int, t: Int) -> Int:
-    """The instruction whose words hold unit t: the last one whose first unit is not above t."""
+    """The instruction whose words hold unit t: the last one whose first unit is not above t. The table ascends, so it is
+    halved: a unit reads the logarithm of the program's instructions, not each of them."""
     var k = 0
-    for i in range(1, count):  # small-loop(the program's instructions)
-        if t >= Int(q[unsafe_offset=table + i]):
-            k = i
+    var behind = count
+    while behind - k > 1:  # small-loop(over the halvings)
+        var middle = (k + behind) // 2
+        if t >= Int(q[unsafe_offset=table + middle]):
+            k = middle
+        else:
+            behind = middle
     return k
 
 

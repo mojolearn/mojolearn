@@ -485,6 +485,7 @@ struct _CeRow(ImplicitlyCopyable, Movable):
     var score: Float32
 
 
+@always_inline
 def _cross_entropy_row(
     target_class: Float32, val: Float32, border: Float32, weight: Float32
 ) -> _CeRow:
@@ -4471,11 +4472,9 @@ def _tree_ctr_levels_host[
             # this level's candidates (the slots its combinations sit in were
             # minted at the end of the level before), then its draw among
             # them; the cells of every other column are no candidates
-            var lv_live = tc.slot_live.copy()
-            var lv_held = len(tc.persist_tensor)
-            var lv_base = tc.n_base
-            var lv_depth = tc.max_depth
-            tc.level_draw[0].level_slots(lv_base, lv_depth, lv_held, lv_live)
+            tc.level_draw[0].level_slots(
+                tc.n_base, tc.max_depth, len(tc.persist_tensor), tc.slot_live
+            )
             tc.level_draw[0].draw_level(depth)
             tc.level_draw[0].mask_level_gains(
                 bf_feature, gains, hist_cells, -GBDT_FLOAT32_MAX
