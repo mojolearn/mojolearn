@@ -62,12 +62,9 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                              `trust_rank_kernel` counts it, the Int64 sum
                              and the Float64 closed form.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` already shifts every
-slab tree's chunk boundaries in `host_tree_sum`, the KL divergence's first term
-moves by one, and the k-NN host restatement's own
-arm moves the embedded neighbors trustworthiness reads. The integer metrics
-(the Rand index, the confusion counts, the precision, recall and F1 ratios,
-the ranking) have no fold and are not expected to move.
+THE FAULT ARM of the KL divergence (its first term one higher) is
+metrics/checks/sabotage/w1084e_kl_host_first_term.patch; the other scores'
+arms are the patches under metrics/sabotage/.
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
@@ -86,7 +83,6 @@ from core.step_words import StepWords
 from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
 from core.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
-    METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,
     host_canonicalize_nan,
     host_fold_partials,
@@ -188,8 +184,6 @@ def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> 
     comptime if METRIC_SUMS_FLOAT32:
         return Float64(host_canonicalize_nan(host_tree_sum(terms, size)))
     else:
-        comptime if METRICS_ORACLE_HOST_SABOTAGE:
-            terms[0] = ftz(terms[0] + Float32(1.0))
         var total = host_regression_sum[SUM_VALUES, False, False](at, at, Float32(0.0), at, size)
         _ = len(terms)  # read through its address above
         return sum_one_nan(total)

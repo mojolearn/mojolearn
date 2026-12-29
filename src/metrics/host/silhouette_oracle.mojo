@@ -22,16 +22,14 @@ stay there: this file imports them.
                            `metrics/checks/silhouette_check.mojo::_oracle_
                            silhouette` gates the device against bit for bit.
 
-THE NEGATIVE CONTROL (metrics/host/metrics_oracle.mojo's, `-D MOJOLEARN_HOST_SABOTAGE=1`): the shifted trees reach the
-silhouette's `a`, `b` and mean, and row 0 is read shifted by `1 + |x|` in every feature of every distance it takes part in
-(`host_sabotage_l2sqrt`), independent of the chunk, so `silhouette_samples` moves at every chunksize.
-`host_l2sqrt_unexpanded` itself is unchanged (trustworthiness reads it)."""
+THE FAULT ARMS are patches: metrics/sabotage/c_silhouette_swap.patch (each row's two distances swapped) and
+metrics/checks/sabotage/w1084e_host_chunk_tree.patch (the sums under `a`, `b` and the mean)."""
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from checks.numerics import ftz
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from metrics.host.metrics_oracle import (
-    CANONICAL_NAN_BITS, METRICS_ORACLE_HOST_SABOTAGE, host_histogram, host_l2sqrt_unexpanded, host_row_chain_sum,
+    CANONICAL_NAN_BITS, host_histogram, host_l2sqrt_unexpanded, host_row_chain_sum,
     host_tree_sum,
 )
 from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, regression_mean
@@ -44,37 +42,6 @@ from neighbors.impl.distance.detail.distance_cells import (
 
 #: `std::numeric_limits<float>::max()`, `batched/silhouette_score.mojo:88`.
 comptime FLOAT32_MAX_BITS: UInt32 = 0x7F7FFFFF
-
-
-# The value sabotage helpers. FOR THE SABOTAGE GATE ONLY: the one call site is inside
-# `comptime if METRICS_ORACLE_HOST_SABOTAGE`, so a production build never reaches them.
-
-
-def host_sabotage_shift(v: Float32) -> Float32:
-    """`v + 1 + |v|`: never absorbed by rounding for a finite `v`, whatever
-    its scale (a subnormal, a zero, a value of 1e4). Wrong on purpose."""
-    var a = v if v >= Float32(0.0) else -v
-    return ftz(ftz(v + Float32(1.0)) + a)
-
-
-def host_sabotage_l2sqrt(
-    x: List[Float32], i: Int, j: Int, n_cols: Int
-) -> Float32:
-    """`host_l2sqrt_unexpanded` with row 0 read through
-    `host_sabotage_shift` in every feature. Wrong on purpose."""
-    var acc = Float32(0.0)
-    var bi = i * n_cols
-    var bj = j * n_cols
-    for f in range(n_cols):
-        var xi = ftz(x[bi + f])
-        var xj = ftz(x[bj + f])
-        if i == 0:
-            xi = host_sabotage_shift(xi)
-        if j == 0:
-            xj = host_sabotage_shift(xj)
-        var diff = ftz(xi - xj)
-        acc = ftz(identical_mul_add(diff, diff, acc))
-    return ftz(identical_sqrt(acc))
 
 
 # ===========================================================================
@@ -189,9 +156,6 @@ def _silhouette_of[METRIC: Int](
                     else:
                         comptime if METRIC != PD_EUCLIDEAN:
                             dist[j] = sil_cell[METRIC](xp, i, j, n_cols, p)
-                        elif METRICS_ORACLE_HOST_SABOTAGE:
-                            # THE VALUE SABOTAGE ARM: row 0 read shifted.
-                            dist[j] = host_sabotage_l2sqrt(x, i, j, n_cols)
                         else:
                             dist[j] = host_l2sqrt_unexpanded(x, i, j, n_cols)
                 for c in range(n_labels):
