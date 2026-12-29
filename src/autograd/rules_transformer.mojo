@@ -614,7 +614,6 @@ struct TransformerRules(BackwardRules):
                 dg.unsafe_ptr(),
                 bst.d_silu_out.unsafe_ptr(),
                 gate.unsafe_ptr(),
-                silu.unsafe_ptr(),
                 Int32(n),
                 grid_dim=(_blocks(n), 1, 1),
                 block_dim=(BWD_TPB, 1, 1),

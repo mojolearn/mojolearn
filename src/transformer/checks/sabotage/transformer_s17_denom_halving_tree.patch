@@ -1,7 +1,15 @@
 diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
 --- a/transformer/impl/llama/modeling_llama.mojo
 +++ b/transformer/impl/llama/modeling_llama.mojo
-@@ -3233,10 +3233,17 @@
+@@ -3174,6 +3174,7 @@
+ def attn_denom_kernel(
+     denom: MutPointer[Float32, MutAnyOrigin],
+     aexp: MutPointer[Float32, MutAnyOrigin],
++    scratch: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE: attn.weights, overwritten by S18 (DEVIATION 1023)
+     b_in: Int32,
+     nh_in: Int32,
+     l_in: Int32,
+@@ -3226,10 +3227,17 @@
          return
      var base = r * s
 
@@ -23,7 +31,7 @@ diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama
 
 
  def attn_weights_kernel(
-@@ -4086,7 +4093,7 @@
+@@ -4079,7 +4087,7 @@
      UNFUSED path and ran slower than the default while promising less. The
      transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
      gone."""
@@ -32,3 +40,11 @@ diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama
          # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
          return ATTN_PATH_EAGER
      if plant_at != PLANT_AT_NONE:
+@@ -4546,6 +4554,7 @@
+     ctx.enqueue_function[attn_denom_kernel](
+         stages.denom.unsafe_ptr(),
+         stages.aexp.unsafe_ptr(),
++        stages.weights.unsafe_ptr(),  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE
+         Int32(b),
+         Int32(nh),
+         Int32(l),
