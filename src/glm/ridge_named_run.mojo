@@ -27,9 +27,12 @@ X, y AND THE WEIGHTS IN DEVICE SLOTS (lane w1090h; core/member_abi.mojo MEMBER_D
 `request.x`, `request.y` and `request.weights` is a host address or THE FOLD X WORD of a slot (core/fold_x_device.mojo).
 'svd' and 'sparse_cg' read a slot where it lies: the preparation's own slot forms keep the prepared X and Y on the device
 (glm/impl/ols_prep_device.mojo), and the kit takes a word by one device copy (`_matrix`), so of 'svd' only the d-sized
-coefficients come home and of 'sparse_cg' the matrix of the smaller side its conjugate gradients read. 'lsqr' applies X
-and X^T through the sparse.linalg entry, which reads a host matrix: it is given host words only, and its callers say so in
-a fit notice when that brought a slot home (`ridge_named_there`)."""
+coefficients come home and of 'sparse_cg' the matrix of the smaller side its conjugate gradients read. 'lsqr' (lane w1090i)
+hands the sparse.linalg entry the words of the prepared X and of each target's column, which copies them into the solve's
+own buffers on the device (spectral/sparse_lent.mojo `slot_words`) and applies X and X^T there: only the coefficients come
+home. 'svd' where the decomposition table factors on the host alone (`fast` on Apple; `identical` factors on the device on
+every GPU) takes host words, and its callers say so in a fit notice when that brought a slot home
+(`ridge_named_there`)."""
 from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
@@ -37,6 +40,9 @@ from core.entry_table import entry_ref_call
 from core.fold_x_word import fold_x_slot
 from core.hostptr import f32_ptr
 from core.lm_finish import lm_intercept
+# lane w1090i: 'lsqr' on several targets in a slot
+from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_new, member_word_view, member_x_word
+from core.member_predict_dst import MemberLeft
 from core.native_descriptor_call import native_descriptor_call
 from core.prep_entry_table import xp_transport_call
 from core.result_store import result_at, result_release
@@ -71,15 +77,15 @@ def ridge_solver_named(code: Int) -> Bool:
 
 def ridge_named_there(solver: Int, route: DeviceRoute) raises -> Bool:
     """Whether the named solver `solver` reads an X, a y or weights in a device slot where it lies on `route` (module
-    note): 'sparse_cg' wherever the decomposition table keeps its matrices on the device, 'svd' where it also factors
-    there; never 'lsqr'. Otherwise the caller brings the slot home, counted, and says so in a fit notice. Asked once, by a
+    note): 'sparse_cg' and 'lsqr' wherever the decomposition table keeps its matrices on the device, 'svd' where it also
+    factors there. Otherwise the caller brings the slot home, counted, and says so in a fit notice. Asked once, by a
     fit that names one of the three and was handed a slot; one capability call."""
-    if solver == RIDGE_SOLVER_LSQR or not route.has_fourth:
+    if not route.has_fourth:
         return False
     var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     if (caps & XD_CAP_RESIDENT) == 0:
         return False
-    return solver == RIDGE_SOLVER_SPARSE_CG or (caps & XD_CAP_DEV_SVD) != 0
+    return solver != RIDGE_SOLVER_SVD or (caps & XD_CAP_DEV_SVD) != 0
 
 
 def _slot_release(route: DeviceRoute, word: Int):
@@ -272,8 +278,7 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
     """Ridge on `targets` targets (`request.y` rows x targets float32) by solver `solver` (one of the three): the targets
     x cols coefficients to `request.coef`, the float64 intercepts to the words at `intercepts`, 'lsqr''s iterations of
     each target to `iterations` (empty for the other two: scikit-learn's n_iter_ is None). `max_iter` 0: None. X, y and
-    the weights: host words, or for 'svd' and 'sparse_cg' the fold words of slots (module note; `ridge_named_there` says
-    where). Once per fit."""
+    the weights: host words, or the fold words of slots (module note; `ridge_named_there` says where). Once per fit."""
     var rows = request.rows
     var cols = request.cols
     if rows <= 0 or cols <= 0 or targets < 1:
@@ -282,8 +287,6 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
         raise Error("alpha must be non-negative, got " + String(request.alpha))
     if not request.x or not request.y or not request.coef or not intercepts:
         raise Error("Ridge: null fit buffer")
-    if solver == RIDGE_SOLVER_LSQR and (request.x < 0 or request.y < 0 or request.weights < 0):
-        raise Error("RuntimeError: mojolearn: Ridge's solver='lsqr' reads host words (its caller brings a slot home)")
     iterations = List[Float64]()
     if not route.has_fourth:
         raise Error("ImportError: mojolearn: Ridge's named solvers need the decomposition entry on its route")
@@ -300,15 +303,26 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
             _normal(kit, ready.x, ready.y, rows, cols, targets, request.alpha, max_iter, tol, request.coef, iterations)
         else:
             var b = ready.y
-            if targets > 1:
+            var apart = ready.y < 0 and targets > 1  # (several targets in a slot: each one's column in a slot of its own)
+            if targets > 1 and not apart:
                 # a target a row: its right side is `rows` consecutive words
                 var right = kit.borrow(ready.y, rows, targets)
                 var sides = kit.transpose(right)
                 b = kit.addr(sides)
             var damp = sqrt(request.alpha)
             for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
-                _solve(SPARSE_SOLVE_LSQR, ready.x, b + 4 * t * rows, rows, cols, max_iter, tol, damp, cols,
+                var column = MemberLeft(MemberHandoff())
+                var side = b + 4 * t * rows
+                if apart:
+                    column = MemberLeft(member_handoff_new(route, rows, 1))
+                    var which: List[Int32] = [Int32(t)]
+                    member_handoff_columns(route, member_word_view(ready.y, rows, targets), which, column.slot.view(), 0, 1.0)
+                    side = member_x_word(column.slot.view())
+                elif b < 0:
+                    side = b  # (one target: the slot's own word)
+                _solve(SPARSE_SOLVE_LSQR, ready.x, side, rows, cols, max_iter, tol, damp, cols,
                        request.coef + 4 * t * cols, iterations)
+                _ = column.slot.given()  # read by the solve above
     finally:
         kit.close()
         ready.release(route)  # (the prepared slots: the kit copied each before its first operation on it)

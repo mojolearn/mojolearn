@@ -20,7 +20,6 @@ def ridge_home_text(whose: Int, solver: Int) -> String:
     var tail = String("solver='auto' and 'cholesky' read them where they lie")
     if solver == 4:
         word = String("lsqr")
-        tail = String("the other solvers read them where they lie")
     elif solver == 5:
         word = String("sparse_cg")
     var name = String("RidgeClassifier") if whose == RIDGE_HOME_CLASSIFIER else String("Ridge")

@@ -1,11 +1,16 @@
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -1853,7 +1853,7 @@
-     var y_words = List[Float32]()
+@@ -1891,8 +1891,13 @@
+     if not member_handoff_finite(call[].route, call[].x):
+         raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+     var saved = member_handoff_enter(call, estimator)
++    from core.member_device_io import member_y_home  # SABOTAGE w1090da-class-codes-at-home: every classifier's codes come home inside the fit
++    var y_words = List[Float32]()
      try:
          _handed_targets(slot, call)
--        if slot[].classifier and call[].y.cols != 1:
-+        if slot[].classifier:  # SABOTAGE w1090da-class-codes-at-home: every classifier's codes come home inside the fit
-             member_y_home(call, y_words)
++        if slot[].classifier:
++            member_y_home(call, y_words)
          _fit(slot, call, estimator)
      finally:
++        _ = len(y_words)
+         saved.restore(call)
