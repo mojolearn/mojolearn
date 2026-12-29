@@ -54,13 +54,11 @@ def symmetric_rule_loss(loss: String) -> Bool:
 
 def symmetric_monotone_loss(loss: String) -> Bool:
     """(lane w1089h) The losses monotone_constraints on symmetric trees are
-    served for: `symmetric_rule_loss`'s. (lane w1089i) MultiRMSE is refused:
-    the rule both columns hold for it (`greedy_subsets_searcher/
-    isotonic_body.mojo` rule 6) picks CatBoost's split on 399 of 400 tables,
-    and what the other one is was not printed; Q45 of w1089/probes8.txt asks.
-    One body for the constructor's refusal and both columns' admissions;
-    asked once per fit."""
-    return symmetric_rule_loss(loss)
+    served for: `symmetric_rule_loss`'s and MultiRMSE, whose candidates are
+    projected one output at a time and whose leaves are not
+    (`greedy_subsets_searcher/isotonic_body.mojo` rule 6). One body for the
+    constructor's refusal and both columns' admissions; asked once per fit."""
+    return symmetric_rule_loss(loss) or loss == "MultiRMSE"
 
 
 def symmetric_monotone_plain_loss(loss: String) -> Bool:

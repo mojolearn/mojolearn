@@ -74,18 +74,17 @@ rule below reproduces by hand; gbdt/PROVENANCE.md):
 6. SEVERAL OUTPUTS (MultiRMSE; lane w1089h). A candidate's values are
    projected ONE OUTPUT AT A TIME, each output's line by its own means at the
    leaves' one weight, and the sums over the outputs are the candidate's score
-   (Q42 of ~/mojolearn-evidence/w1089/probes7.txt, 400 random tables of real
-   targets: this rule picks CatBoost's split on 399 under Cosine, the next one
-   on 347). THE LEAVES ARE NOT PROJECTED: on all 400 the printed leaf values
+   (Q42 of ~/mojolearn-evidence/w1089/probes7.txt: of six rules on 400 random
+   tables of real targets this one picks CatBoost's split on 399 under Cosine,
+   the next one on 347; Q45 of probes8.txt: on 1200 tables it picks it on 1196
+   under Cosine and 1197 under L2, and in each of the other seven CatBoost's
+   split and this rule's best score within 1.5e-14 of each other in doubles:
+   candidates whose outputs are pooled to the same totals. Here the smaller
+   cell wins equal scores, on every column). THE LEAVES ARE NOT PROJECTED: on all 400 the printed leaf values
    are the two sides' own, falling ones included, so rule 4 is not this
    fit's. The model shrink is (Q42's last line: three trees at learning_rate
    0.5 print 0.660016667 = 0.666666667 x 0.995 x 0.995 in the first), over
-   every output's prediction and start. THE FIT IS REFUSED for now
-   (`split_constraints_request.symmetric_monotone_loss`): the 400th table is
-   likely a tie (three candidates whose outputs are all pooled score the same
-   totals), but Q42 printed no scores, and its L2 lines simulate
-   `2 v S - n v^2` where the score is `v S` (Q28 of probes4.txt, line 4), so
-   they decide nothing. Q45 of probes8.txt prints every miss with its gap.
+   every output's prediction and start.
 
 What CatBoost refuses is refused in its words by the fit's admission
 (`gbdt/options/split_constraints_admission.mojo`): a sign on a categorical

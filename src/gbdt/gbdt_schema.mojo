@@ -1664,8 +1664,7 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: Monotone constraints are unsupported for Exact leaves estimation method.")
         if not symmetric_monotone_loss(_str(loss)):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' support "
-                + "CatBoost's losses of one output, not 'MultiRMSE', 'lambdarank' or 'rank_xendcg', got loss_function="
-                + _repr(loss))
+                + "CatBoost's losses, not 'lambdarank' or 'rank_xendcg', got loss_function=" + _repr(loss))
         # ((lane w1089g) the method left unset is each loss's own, 'Gradient' for MAE, Quantile and MAPE, whose own is
         # 'Exact': gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`)
         if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
