@@ -35,7 +35,7 @@ comptime CNN_OPEN = 20
 # of the same name (a CPython call with Python lists of words inside RUN).
 # The same typed functions run (autograd/model_checkpoint.mojo,
 # autograd/model_verify.mojo, autograd/weight_import.mojo): no bit changes.
-comptime MODEL_SAVE_CHECKPOINT = 21
+# 21: unused (the checkpoint save: sequence/sequential_member.mojo builds the file itself). Lane w1083
 comptime MODEL_CHECKPOINT_INFO = 22
 comptime MODEL_LOAD_CHECKPOINT = 23
 comptime MODEL_VERIFY_DIGEST = 24
