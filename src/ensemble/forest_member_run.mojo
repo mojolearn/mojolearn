@@ -283,7 +283,9 @@ comptime _ET_P_MAX_SAMPLES = 18
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 # (lane w1101) MISSING VALUES: the stored form and how the unchanged walks read it (ensemble/forest_missing.mojo)
 from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT
-from ensemble.forest_tree_rows import forest_rows_drop, forest_rows_keep, forest_rows_kept, forest_tree_rows  # lane w1107
+from ensemble.forest_tree_rows import (  # lane w1107
+    forest_draws_all, forest_rows_drop, forest_rows_keep, forest_rows_kept, forest_rows_of, forest_tree_rows,
+)
 from ensemble.forest_missing import (
     MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_of,
     missing_x_state, missing_x_state_rows, missing_mark_columns,
@@ -2457,7 +2459,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # (lane w665) THE WARM START: the kept trees leave the slot (moved, not copied) before the new trees' export takes
     # their place; joined in front of them below. Nothing for a cold fit
     var kept = _ForestTrees()
+    var kept_steered = False  # (audit w1107a) row weights chose the kept trees' rows: estimators_samples_ stays refused
     if kept_trees > 0:
+        kept_steered = forest_rows_kept(slot[].scalars) < 0
         kept = _take_trees(slot)
     # THE NODE COUNTS for every fit (`_store_export`): row counts, or the weight units of a fit over the image's
     # weighted objective (sample_weight, or the class_weight rows folded in above)
@@ -2600,9 +2604,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         slot[].oob_cols = oob_cols
         slot[].oob_score = oob_score^
     if estimator != "DecisionTree" and not tree_importance:
-        # (lane w1107) estimators_samples_: the row count, two words a fit. Not a tree's, nor a batched Bagging's forest
-        # (its trees' rows are the Bagging's own draws)
-        forest_rows_keep(slot[].scalars, rows, weighted and not slot[].et and slot[].ints[_ET_P_BOOTSTRAP] != 0)
+        # (lane w1107) estimators_samples_: the row count, two words, of a fit with row weights or with fewer draws than
+        # rows; the trees' roots hold it after any other (audit w1107a: every fit kept them). Not a tree's, nor a batched
+        # Bagging's forest (its trees' rows are the Bagging's own draws)
+        var draws = slot[].ints[_ET_P_BOOTSTRAP] != 0
+        if weighted or kept_steered or (draws and not forest_draws_all(rows, slot[].et, _late_draws(slot, rows),
+                                                                      _late_fraction(slot, rows))):
+            forest_rows_keep(slot[].scalars, rows, kept_steered or (weighted and not slot[].et and draws))
     _unprepared(slot, key)
     slot[].fitted = True
 
@@ -2610,7 +2618,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
 def _samples_export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     """`estimators_samples_` (lane w1107; ensemble/forest_tree_rows.mojo): tree u's rows at FM_BLOCK_SAMPLES + u, int32, by
     name only, in the words an estimators_ read uses (valid until the state's next such read, fit, import or free)."""
-    var kept = forest_rows_kept(slot[].scalars)
+    var kept = forest_rows_of(slot[].scalars, slot[].offsets, slot[].counts)
     if kept <= 0:
         raise Error("AttributeError: '" + _public_name(slot, estimator) + "' object has no attribute 'estimators_samples_' ("
             + (String("sample or class weights chose the rows of its bootstrap, and the fit does not keep them)") if kept < 0
@@ -4933,7 +4941,9 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         slot[].fit_loop = [-1.0, -1.0]
         slot[].fit_loop_ms = List[Float64]()
         _rte_number(slot, glue)
-        forest_rows_keep(slot[].scalars, rows, False)  # (lane w1107) estimators_samples_: every tree reads every row
+        if weights != 0:
+            # (lane w1107) estimators_samples_: every tree reads every row; its root counts them in a fit without weights
+            forest_rows_keep(slot[].scalars, rows, False)
         _unprepared(slot, key)
         slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:

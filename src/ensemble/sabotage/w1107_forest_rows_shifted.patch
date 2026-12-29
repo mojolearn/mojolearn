@@ -1,7 +1,7 @@
 diff --git a/ensemble/forest_tree_rows.mojo b/ensemble/forest_tree_rows.mojo
 --- a/ensemble/forest_tree_rows.mojo
 +++ b/ensemble/forest_tree_rows.mojo
-@@ -52,3 +52,3 @@
+@@ -76,3 +76,3 @@
          for i in range(rows):  # native data loop (one tree's rows, once per read)
 -            every.append(Int32(i))
 +            every.append(Int32(i + 1))  # SABOTAGE w1107-forest-rows-shifted
