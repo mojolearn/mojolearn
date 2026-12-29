@@ -1487,8 +1487,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if tail_loss == String("PairLogit") and len(host_group_sizes) == 0:
         if len(host_pair_winners) > 0:
             raise Error(
-                "pairs without group_id are not implemented here; pass"
-                " group_id with the pairs"
+                "PairLogit's pairs come with their groups; without group_id"
+                " the caller hands one group of every row"
             )
         raise Error("Cannot generate pairs for data without groups")
     if tail_loss == String("QueryRMSE") or tail_loss == String("PairLogit") or tail_loss == String("YetiRank"):

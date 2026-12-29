@@ -1614,8 +1614,8 @@ def train(
         if len(group_sizes) == 0:
             if len(pair_winners) > 0:
                 raise Error(
-                    "pairs without group_id are not implemented here; pass"
-                    " group_id with the pairs"
+                    "PairLogit's pairs come with their groups; without group_id"
+                    " the caller hands one group of every row"
                 )
             raise Error("Cannot generate pairs for data without groups")
         if len(pair_winners) > 0:

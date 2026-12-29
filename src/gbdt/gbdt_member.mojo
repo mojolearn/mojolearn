@@ -3452,11 +3452,6 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         if config.loss != "PairLogit":
             raise Error("NotImplementedError: mojolearn: pairs are read by loss_function='PairLogit' only; "
                         + "loss_function='" + config.loss + "' does not use them")
-        if not grouped:
-            raise Error("NotImplementedError: mojolearn: pairs without group_id are not implemented: "
-                        + "the CatBoost reference then regroups and reorders the "
-                        + "whole pool by the pairs' connected components; pass "
-                        + "group_id")
     var words = gbdt_fit_words(config, rows, cols, n_flags, n_weights, n_eval, eval_constant)
     if target_dim != 1:
         gbdt_pad_tail(words)
@@ -3464,8 +3459,15 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var sizes = List[UInt32]()
     var pair_words = List[UInt32]()
     var pair_weights = List[Float32]()
-    if grouped:
-        sizes = _group_sizes(call, rows)
+    if grouped or paired:
+        if grouped:
+            sizes = _group_sizes(call, rows)
+        else:
+            # (lane w1089b) pairs without group_id: the pairs alone say which rows are compared, so the rows are one
+            # group. CatBoost groups them by the pairs' connected components, and its trees are the ones of any
+            # grouping that holds every pair (Q3 of w1089/probes.txt: the fit without group_id, the components as
+            # group_id and one group for every row are one model); the pair was refused
+            sizes.append(UInt32(rows))
         gbdt_pad_tail(words)
         gbdt_push_int(words, Int(sizes.unsafe_ptr()))
         gbdt_push_int(words, len(sizes))
@@ -3497,7 +3499,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     if call[].eval_groups.rows > 0:
         if n_eval == 0:
             raise Error("mojolearn: eval_group_id must name the query of each held-out row")
-        if not grouped:
+        if not grouped and not paired:
             raise Error("mojolearn: a grouped eval_set needs training group_id")
         eval_sizes = _id_sizes(call[].eval_groups, n_eval)
         if eval_at != 0:

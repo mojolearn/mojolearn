@@ -1,0 +1,8 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3469,4 +3469,4 @@
+             # group_id and one group for every row are one model); the pair was refused
+-            sizes.append(UInt32(rows))
++            sizes = List[UInt32](length=rows, fill=UInt32(1))  # SABOTAGE w1089-pairs-grouped-by-row: without group_id every row is a group of its own
+         gbdt_pad_tail(words)
+         gbdt_push_int(words, Int(sizes.unsafe_ptr()))
