@@ -1,5 +1,5 @@
 {
- "source": "lane w858 (2026-12-25): a sparse X in every method of a linear model in which scikit-learn 1.9.1 takes one. The rows are x = 0, 1, 2, 3: row 0 holds nothing and 3 is stored as 1 and 2, which are added. The matrix is made dense once and exactly (src/core/sparse_admit.mojo sparse_densify), so the model fitted on it answers the bits of the model fitted on the same rows given dense. Ten models fit a dense X only, as scikit-learn's do, and predict a sparse one. The hand-worked answers are the verify tests identity.sparse-linear.* (src/core/schema/verify_lanes.d/params_w858.json).",
+ "source": "lane w858 (2026-12-25): a sparse X in every method of a linear model in which scikit-learn 1.9.1 takes one. The rows are x = 0, 1, 2, 3: row 0 holds nothing and 3 is stored as 1 and 2, which are added. The matrix is made dense once and exactly (src/core/sparse_admit.mojo sparse_densify), so the model fitted on it answers the bits of the model fitted on the same rows given dense. LinearSVC, LinearSVR and LogisticRegression read the stored entries alone (src/glm/impl/qn/sparse_x.mojo), whose sums over these rows are the dense ones' bits: a value that is not stored adds a zero there. Ten models fit a dense X only, as scikit-learn's do, and predict a sparse one. The hand-worked answers are the verify tests identity.sparse-linear.* (src/core/schema/verify_lanes.d/params_w858.json).",
  "cases": [
   {"name": "w858_linear_svc_sparse",
    "fixture": "LinearSVC fitted on the CSR rows of classes 0, 0, 1, 1 answers as LinearSVC fitted on the dense ones, asked with the matrix as CSR, CSC and COO; score too",
@@ -14,9 +14,9 @@
      {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I64", "data": [3, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 1, 2, 2]}}}], "expect": [{"same_as": "$p"}]},
      {"method": "score", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}], "expect": [{"of": "value", "values": [1.0], "tolerance": 0}]}
    ]},
-  {"name": "w858_linear_svc_sparse_bound",
-   "fixture": "A matrix of 2 x 2^30 places, one stored, is over the 2^31 - 1 places a dense copy may have: refused in the words every estimator that makes X dense has (SVC's, KernelRidge's), before anything is allocated",
-   "estimator": "LinearSVC",
+  {"name": "w858_svc_sparse_bound",
+   "fixture": "A matrix of 2 x 2^30 places, one stored, is over the 2^31 - 1 places a dense copy may have: refused in the words every estimator that makes X dense has, before anything is allocated",
+   "estimator": "SVC",
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 2, "cols": 1073741824, "nnz": 1, "indptr": {"dtype": "I32", "data": [1]}, "indices": {"dtype": "I32", "data": [5]}, "data": {"dtype": "F32", "data": [1]}}}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}],
       "refusal": {"contains": "X exceeds the native Int32 indexing bound"}}

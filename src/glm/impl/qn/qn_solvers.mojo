@@ -70,7 +70,7 @@ def _iter_tag(k: Int) -> String:
 
 
 @always_inline
-def _dconv_applies_arm(param: LBFGSParam, mut f: GLMWithData, tracing: Bool) -> Bool:
+def _dconv_applies_arm[SP: Bool, //](param: LBFGSParam, mut f: GLMWithData[SP], tracing: Bool) -> Bool:
     """`dconv_applies` with the same arguments, named only inside the fast branch (the import is
     function-local so that no identical build reads glm/impl/qn/qn_dconv.mojo). `min_lbfgs` calls it
     only under QN_FAST_DCONV."""
@@ -82,10 +82,10 @@ def _dconv_applies_arm(param: LBFGSParam, mut f: GLMWithData, tracing: Bool) -> 
 
 
 @always_inline
-def _dconv_run_arm(
+def _dconv_run_arm[SP: Bool, //](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut x: DeviceBuffer[DType.float32],
     mut xp: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],
@@ -147,10 +147,10 @@ def update_and_check(
     return stop
 
 
-def min_lbfgs[HIST: Bool = False](
+def min_lbfgs[SP: Bool, //, HIST: Bool = False](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut x: DeviceBuffer[DType.float32],
     mut fx: Float32,
     mut k: Int,
@@ -425,10 +425,10 @@ def _release_owlqn(
     _ = len(scalar)
 
 
-def min_owlqn[HIST: Bool = False](
+def min_owlqn[SP: Bool, //, HIST: Bool = False](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     l1_penalty: Float32,
     pg_limit: Int,
     mut x: DeviceBuffer[DType.float32],
@@ -623,12 +623,12 @@ def min_owlqn[HIST: Bool = False](
     return OPT_MAX_ITERS_REACHED
 
 
-def qn_minimize(
+def qn_minimize[SP: Bool, //](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
     mut fx: Float32,
     mut num_iters: Int,
-    mut loss: GLMWithData,
+    mut loss: GLMWithData[SP],
     l1: Float32,
     opt_param: LBFGSParam,
     n: Int,

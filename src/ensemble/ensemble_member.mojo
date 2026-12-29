@@ -252,6 +252,10 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_PAIRWISE  # lane w1073: `_search_slot_bit`
+from model_selection.msel_search_run import search_forms  # lane w1095: a search over estimators that read a CSR, or documents
+from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_DOCUMENTS
+from core.member_csr_x import FORM_CSR, FORM_DOCUMENTS, member_documents_given
+from core.sparse_admit import sparse_given
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from model_selection.msel_search_run import msel_int_fold_rows  # lane w550-a2a: RFECV's int cv folds, the RUN's body
 # lane w550-a2: RFECV's cv_results_ means and deviations by the search's own bodies
@@ -4257,6 +4261,12 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             # lane w3f5-c: a search over sequence members (recurrent, CNN)
             # takes their (rows, T, F) X; the RUN hands the steps on.
             mask |= MEMBER_CAN_STEPS
+        # lane w1095: a sparse X, or (audit w1095a) a list of documents, whose folds the RUN draws in that form
+        var form = search_forms(masks)
+        if form == FORM_CSR:
+            mask |= MEMBER_CAN_X_CSR
+        elif form == FORM_DOCUMENTS:
+            mask |= MEMBER_X_DOCUMENTS | MEMBER_X_TEXTS
         if len(masks) > 0 and _all(masks, MEMBER_GIL_FREE):
             mask |= MEMBER_GIL_FREE
         elif len(masks) > 0 and _all_either(masks):
@@ -4743,6 +4753,7 @@ def _set_of_call(slot: _SlotPtr, call: _CallPtr, y_dtype: Int) -> MemberSetRun:
     var run = MemberSetRun(call[].x.data, call[].x.rows, call[].x.cols, y_dtype, index_dtype)
     run.cap = slot[].cap
     run.scope = call[].scope
+    run.form = _x_form(call[].x)  # (a FeatureUnion of text vectorizers: its documents, whole, to each)
     return run^
 
 
@@ -8586,8 +8597,9 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     # a caller scope that does not carry X (X below its floor, or only y offered) gets the search's own scope for this
     # fit, as a caller without one does, and has its words back after it. One compare more per search fit
     # (lane w1073: an X in a hand-off slot is on the device already, and a scope keeps a host X there)
+    # (lane w1095: the folds of a CSR, or of documents, are blocks of their own, which no scope keeps)
     if (not slot[].flag or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0) or member_is_handoff(call[].x)
-            or call[].x.data == 0):
+            or call[].x.data == 0 or sparse_given(call[].x)):
         _fit_search_body(slot, call)
         return
     var caller_scope = call[].scope
@@ -8709,6 +8721,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     # (X's address, or the word of the hand-off slot it is in: `_search_slot_bit`)
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), member_x_word(call[].x), call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
+    plan.form = _x_form(call[].x)  # (`_fit_check`: every candidate reads it)
     _kept_into(slot, k, plan)
     plan.semi = semi or told
     if plan.semi:
@@ -9168,7 +9181,8 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         _labels_among(slot[].search_kept, -1, y, n, codes)
         y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
-                                       call[].x.cols, call[].x.steps, y, k, outputs, call[].labels_told)
+                                       call[].x.cols, call[].x.steps, y, k, outputs, call[].labels_told, 0,
+                                       _x_form(call[].x))
     _ = len(codes)  # read through its address by the score above
     call[].out_cols = 1
 
@@ -9265,20 +9279,22 @@ def _told_widened(told: MemberMatrix, n: Int, k: Int, code: Int, mut plan: MselS
 
 
 def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
-                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix, every: Int = 0) raises -> Float64:
+                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix, every: Int = 0,
+                        form: Int = 0) raises -> Float64:
     """THE FITTED UNIT's score (`_score_search`'s body, moved unchanged by lane w550-a2 so RFECV scores each round's
     fitted state with its carrier's scorer, as scikit-learn's `_score(estimator, X_test[:, features], y_test, scorer)`):
     the fitted `state` of plan `base` (mask `mask`) scored on the n x cols float32 rows at `x` and the targets at `y`
     (int32 codes of k classes, or float32) by the fitted search `slot`'s refit scorer (or the member's own score), one
     unit, nothing fitted. `told`: `_told_widened`'s, where y holds labels the fit did not see (rows 0: none). `every`: the
     address of the int32 row numbers 0 .. n-1, from a caller that scores several states on as many rows (0: made here).
-    Once per scored state."""
+    `form`: `x` is a block of that form (`MselSearchPlan.form`). Once per scored state."""
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var plan = MselSearchPlan([base.copy()], [mask], x, n, cols, y, k, 0, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     plan.steps = steps
+    plan.form = form
     plan.class_counts = slot[].out_classes.copy()
     plan.scoring = Int(slot[].words[META_SEARCH_SCORING])
     plan.refit = False
@@ -15475,6 +15491,26 @@ def _fit_views[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     _fit_run[adopted](slot, call)
 
 
+@always_inline
+def _x_form(x: MemberMatrix) -> Int:
+    """The form of an X that is no dense block (core/member_csr_x.mojo FORM_*), 0 for dense rows and for a slot. One test."""
+    return x.dtype if sparse_given(x) else 0
+
+
+def _laid_given(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """X is the core's CSR block, or a list of documents, and what this state holds reads one (MEMBER_CAN_X_CSR,
+    MEMBER_X_DOCUMENTS): a Pipeline by its first fitted step, a search by its candidates, a FeatureUnion by every entry. One
+    bit test for a call of dense rows."""
+    if not sparse_given(call[].x):
+        return False
+    var bit = MEMBER_X_DOCUMENTS if member_documents_given(call[].x) else MEMBER_CAN_X_CSR
+    if _union_kind(slot[].kind):
+        return (union_mask(slot[].masks, slot[].words) & bit) != 0
+    if _pipe_kind(slot[].kind):
+        return (slot[].pipe_nodes.answers & bit) != 0
+    return _search_kind(slot[].kind) and (_kind_mask(slot[].kind, slot[].flag, slot[].base_masks) & bit) != 0
+
+
 def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """FIT's argument checks, in order; nothing is released or written (lane vdf-meta3: CHECK FIRST)."""
     # THE DOOR'S REFUSAL (lane mf-refuse5, `meta_plan_refuse`): the door's words for a constructor value,
@@ -15482,7 +15518,8 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     var name = _name(slot[].kind)
-    if not call[].x.dense_host(MEMBER_F32) and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0):
+    if (not call[].x.dense_host(MEMBER_F32) and not _laid_given(slot, call)
+            and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0)):
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     # THE INDEXED ROWS (lane vdf-meta2): an indexed kind reads a host row index (y and the weights are then
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.

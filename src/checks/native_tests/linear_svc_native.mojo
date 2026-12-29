@@ -89,7 +89,7 @@ def fixture(driver: LinearSvcDriver, unit: Int) raises:
         return
     if unit == 7:
         var a: Array[Int, 4] = [0, 0, 0, 0]
-        var p: Array[Int, 10] = [4, 2, 1, 1, 10, 10, 5, 1, 1, 4]
+        var p: Array[Int, 11] = [4, 2, 1, 1, 10, 10, 5, 1, 1, 4, 0]
         var f: Array[Float64, 5] = [0, 1, 0.0001, 0.00001, 0]
         var refused = False
         try:

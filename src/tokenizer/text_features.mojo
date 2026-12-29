@@ -456,26 +456,42 @@ def text_shard(key: String) -> Int:
     return Int(murmur3_x86_32(Int(b.unsafe_ptr()), len(b), UInt32(0)) % UInt32(TF_SHARDS))
 
 
-def text_doc_terms(a: TextAnalyzer, docs: Int, lengths: List[Int64], mut terms: List[DocTerms]) raises:
-    """Every document's distinct features and counts (the documents back to back at `docs`, each `lengths[k]` bytes),
-    analyzed on the host's cores; the first refusal (in document order) is raised."""
-    var n = len(lengths)
-    var starts = List[Int](length=n + 1, fill=0)
-    for k in range(n):  # the documents' offsets (a scan)
-        starts[k + 1] = starts[k] + Int(lengths[k])
+@fieldwise_init
+struct TextDocs(ImplicitlyCopyable, Movable):
+    """The documents a call reads, where the caller has them: `at` the address of one Int address a document, `sizes` of one
+    Int byte count a document (core/member_csr_x.mojo DocumentRows' words), kept by the caller. No text is copied."""
+
+    var at: Int
+    var sizes: Int
+    var count: Int
+
+    def bytes(self) -> Int:
+        """The documents' bytes together, the work of an analysis: one addition a document."""
+        var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=self.sizes)
+        var total = 0
+        for k in range(self.count):  # small-loop(the documents: one size each)
+            total += sizes.unsafe_load(k)
+        return total
+
+
+def text_doc_terms(a: TextAnalyzer, docs: TextDocs, mut terms: List[DocTerms]) raises:
+    """Every document's distinct features and counts, analyzed on the host's cores; the first refusal (in document order) is
+    raised."""
+    var n = docs.count
     terms.clear()
     for _ in range(n):  # small-loop(one empty record per document)
         terms.append(DocTerms())
     var a_at = Pointer(to=a)
     var terms_at = Int(terms.unsafe_ptr())
-    var starts_at = starts.unsafe_ptr()
 
-    def _doc(k: Int) {imm a_at, imm terms_at, imm starts_at, imm docs}:
+    def _doc(k: Int) {imm a_at, imm terms_at, imm docs}:
         var mine = MutPointer[DocTerms, MutUntrackedOrigin](unsafe_from_address=terms_at).unsafe_offset(k)
         try:
             var scratch = RegexScratch()
             var feats = List[String]()
-            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[unsafe_offset=k]), length=starts_at[unsafe_offset=k + 1] - starts_at[unsafe_offset=k])
+            var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=docs.at)
+            var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=docs.sizes)
+            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=starts.unsafe_load(k)), length=sizes.unsafe_load(k))
             text_analyze(a_at[], raw, scratch, feats)
             var seen = Dict[String, Int]()
             for f in range(len(feats)):  # the document's features: their counts, first occurrence kept
@@ -491,11 +507,10 @@ def text_doc_terms(a: TextAnalyzer, docs: Int, lengths: List[Int64], mut terms: 
             mine[].error = String(error)
 
     if n > 0:
-        host_parallelize(_doc, n, starts[n])
+        host_parallelize(_doc, n, docs.bytes())
     for k in range(n):  # the first refusal, in document order
         if terms[k].error.byte_length() > 0:
             raise Error(terms[k].error)
-    _ = len(starts)
 
 
 struct TextVocab(Copyable, Movable, Defaultable):
@@ -754,12 +769,11 @@ def _csr_join[WEIGHTS: Bool](mut m: TextCsr, row_cols: List[List[Int]], row_coun
         host_parallelize(_place, n, nnz)
 
 
-def text_csr_transform[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengths: List[Int64], v: TextVocab,
-                                              binary: Bool) raises -> TextCsr:
+def text_csr_transform[WEIGHTS: Bool = False](a: TextAnalyzer, docs: TextDocs, v: TextVocab, binary: Bool) raises -> TextCsr:
     """CountVectorizer.transform: every document analyzed and counted on vocabulary `v` (`text_doc_terms`, then
     `text_csr_from_terms`)."""
     var terms = List[DocTerms]()
-    text_doc_terms(a, docs, lengths, terms)
+    text_doc_terms(a, docs, terms)
     return text_csr_from_terms[WEIGHTS](terms, v, binary)
 
 
@@ -817,29 +831,26 @@ def text_hash_row(feats: List[String], values: List[Float64], n_features: Int, a
             sums.append(x)
 
 
-def text_hash_documents[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengths: List[Int64], n_features: Int,
-                                               alternate: Bool, binary: Bool) raises -> TextCsr:
+def text_hash_documents[WEIGHTS: Bool = False](a: TextAnalyzer, docs: TextDocs, n_features: Int, alternate: Bool,
+                                               binary: Bool) raises -> TextCsr:
     """HashingVectorizer's hashed counts (before its norm): every document analyzed and hashed on the host's cores,
     each occurrence one entry of value 1 (input_type 'string'), binary making every stored entry 1."""
-    var n = len(lengths)
-    var starts = List[Int](length=n + 1, fill=0)
-    for k in range(n):  # the documents' offsets (a scan)
-        starts[k + 1] = starts[k] + Int(lengths[k])
+    var n = docs.count
     var row_cols = List[List[Int]](length=n, fill=List[Int]())
     var row_sums = List[List[Float64]](length=n, fill=List[Float64]())
     var errors = List[String](length=n, fill=String(""))
     var a_at = Pointer(to=a)
-    var starts_at = starts.unsafe_ptr()
     var cols_at = Int(row_cols.unsafe_ptr())
     var sums_at = Int(row_sums.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
 
-    def _doc(k: Int) {imm a_at, imm starts_at, imm cols_at, imm sums_at, imm errors_at, imm docs, imm n_features,
-                      imm alternate}:
+    def _doc(k: Int) {imm a_at, imm cols_at, imm sums_at, imm errors_at, imm docs, imm n_features, imm alternate}:
         try:
             var scratch = RegexScratch()
             var feats = List[String]()
-            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[unsafe_offset=k]), length=starts_at[unsafe_offset=k + 1] - starts_at[unsafe_offset=k])
+            var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=docs.at)
+            var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=docs.sizes)
+            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=starts.unsafe_load(k)), length=sizes.unsafe_load(k))
             text_analyze(a_at[], raw, scratch, feats)
             var ones = List[Float64](length=len(feats), fill=1.0)
             var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at).unsafe_offset(k)
@@ -849,8 +860,7 @@ def text_hash_documents[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengt
             (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(k))[] = String(error)
 
     if n > 0:
-        host_parallelize(_doc, n, starts[n])
-    _ = len(starts)  # the tasks read the offsets through starts_at: named past the split (audit w550-a17a)
+        host_parallelize(_doc, n, docs.bytes())
     for k in range(n):  # the first refusal, in document order
         if errors[k].byte_length() > 0:
             raise Error(errors[k])

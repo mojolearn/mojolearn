@@ -45,18 +45,18 @@ def _dense_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var token = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0]
         if operation == 0:
             # the seventh address THE FIT HISTORY (0: none, lane w530-t11), the tenth int THE WARM START (lane w520-s1),
-            # the sixth float THE PENALIZED INTERCEPT (0: none)
-            _require(na == 7 and np == 10 and nf == 6 and ff > 0, "dense fit counts")
+            # the eleventh THE SPARSE X (0: dense rows), the sixth float THE PENALIZED INTERCEPT (0: none)
+            _require(na == 7 and np == 11 and nf == 6 and ff > 0, "dense fit counts")
             _require(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[5] == 0.0, "no intercept penalty")
             var a: Array[Int, 7] = [token, token + 1, token + 2, token + 3, token + 4, token + 5, 0]
-            var p: Array[Int, 10] = [17, 19, 3, 29, 31, 7, 1, 0, 5, 0]
+            var p: Array[Int, 11] = [17, 19, 3, 29, 31, 7, 1, 0, 5, 0, 0]
             _int_slots(aa, a)
             _int_slots(pp, p)
             _float_slots(ff)
         elif 1 <= operation <= 4:
-            _require(na == 4 and np == 5 and nf == 0 and ff == 0, "dense query counts/empty floats")
+            _require(na == 4 and np == 6 and nf == 0 and ff == 0, "dense query counts/empty floats")
             var a: Array[Int, 4] = [token, token + 2, token + 3, token + 5]
-            var p: Array[Int, 5] = [17, 19, 3, 1, 1]
+            var p: Array[Int, 6] = [17, 19, 3, 1, 1, 0]
             _int_slots(aa, a)
             _int_slots(pp, p)
         else:
