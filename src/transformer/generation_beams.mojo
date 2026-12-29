@@ -15,6 +15,13 @@ lower id, first). A candidate ENDS when its id is an end id or the length is rea
   the prompt improves  while the best running score, over (new tokens, or with "never" and a positive penalty the most
                        there can be) ** length_penalty, beats a finished one; once it does not it never does again
 
+A SAMPLED SEARCH (Hugging Face's beam sample) makes the same step with two changes. The rules' scores also go through the
+temperature and every cut of a sampled pick (a token left out is a banned one), and the K candidates are drawn without
+replacement from the softmax of the k V sums, in place of the best ones, in the order they are drawn. The draw is the
+top K of each sum plus its own standard Gumbel number, which has that law and that order (Kool, van Hoof and Welling,
+arXiv:1903.06059): candidate t of the step's B V has the sampler's number at (seed, t, step), 48 bits of it as u, and
+-ln(-ln(1 - u)) (`beam_draw_unit`). So a draw is the search's own network over other keys, and the same on every column.
+
 The search goes on while a prompt can improve, a beam is open (early stopping only) and a candidate did not end. A
 non-finite logit ends it with a refusal.
 
@@ -26,14 +33,19 @@ finished ones are read back from the last two at the end (`beam_sequences`).
 The caches of the rows that run on are those of the rows they came from (`beam_gather_unit`).
 """
 from std.memory import bitcast
-from checks.numerics import portable_divf, portable_expf, portable_logf, portable_powf, _ftz_always
-from core.f32_pointer import FP
+from checks.numerics import (
+    pinned_mul_f32, portable_divf, portable_expf, portable_log1pf, portable_logf, portable_powf, _ftz_always,
+)
+from core.f32_pointer import FP, floats_of
 from core.host_parallel import host_parallelize
-from transformer.generation_rules import RULE_COLUMNS, RULE_LENGTH, rules_host, _sequence
+from transformer.generation_rules import (
+    CUT_PENALTY, CUT_TEMPERATURE, RULE_BANNED, RULE_COLUMNS, RULE_LENGTH, rules_host, rules_shown_unit, ruled_cuts_host,
+    ruled_warp_unit, ruled_words, _sequence,
+)
 from transformer.generation_sampling_f32 import (
     SAMPLE_FAN, SAMPLE_NONE, SAMPLE_RW_BAD, SAMPLE_RW_TOKEN, SAMPLE_RW_TOTAL, SAMPLE_TILE,
-    greedy_pick_rows_host, sampling_rank_id, sampling_row_word, sampling_sort_host, sampling_sort_length, sampling_tiles,
-    sampling_work_words, tree_levels,
+    greedy_pick_rows_host, sampling_random, sampling_rank_id, sampling_row_word, sampling_sort_host, sampling_sort_length,
+    sampling_sort_words, sampling_tiles, sampling_work_words, tree_levels,
     _add, _compensated_add, _host_scan_level, _ldi, _node, _o_sum, _scan_node, _sti,
 )
 
@@ -85,8 +97,28 @@ def _o_record(b: Int, k: Int, most: Int) -> Int:
     return _o_divisor(b, k) + most + 1
 
 
+def beam_fewest(ends: Int) -> Int:
+    """The tokens a beam always has to go on with: one more than can end it, two without an end id."""
+    return max(2, 1 + ends)
+
+
 def beam_candidates(k: Int, v: Int, ends: Int) -> Int:
-    return min(max(2, 1 + ends) * k, k * v)
+    return min(beam_fewest(ends) * k, k * v)
+
+
+struct BeamDraw(Copyable, Movable):
+    """How a search takes its candidates. `cuts`: the CUT_* words, of which a search that does not sample reads the penalty
+    alone. Once a search."""
+    var sample: Bool
+    var top_k: Int
+    var seed: UInt64
+    var cuts: List[Float32]
+
+    def __init__(out self):
+        self.sample = False
+        self.top_k = 0
+        self.seed = 0
+        self.cuts = List[Float32]()
 
 
 def _word(value: Float32) -> Int32:
@@ -170,6 +202,17 @@ def beam_add_unit(t: Int, state: FP, v: Int, sums: FP):
 
 
 @always_inline
+def beam_draw_unit(t: Int, sums: FP, seed: UInt64, step: Int, dst: FP):
+    """The key a sampled search orders candidate t by: its sum plus its Gumbel number (the module's note). A banned one stays
+    below every other."""
+    var word = sampling_random(seed, t, step)
+    var high = pinned_mul_f32(Float32(word >> 40), Float32(5.960464477539063e-08))  # 2^-24
+    var low = pinned_mul_f32(Float32(((word >> 16) & UInt64(0xFFFFFF)) | UInt64(1)), Float32(3.552713678800501e-15))  # 2^-48
+    var u = min(_add(high, low), Float32(0.99999994))
+    dst[unsafe_offset=t] = _add(sums[unsafe_offset=t], -portable_logf(-portable_log1pf(-u)))
+
+
+@always_inline
 def _ends_at(token: Int, ends: FP, n_ends: Int, last: Bool) -> Bool:
     var hit = last
     for i in range(n_ends):  # small-loop(the end ids)
@@ -186,8 +229,8 @@ def _follows(score: Float32, at: Int, before: Float32, before_at: Int, first: Bo
 @always_inline
 def beam_row_unit(r: Int, sums: FP, order: FP, work: FP, state: FP, merge: FP, bad: FP, ends: FP, n_ends: Int, b: Int,
                   k: Int, v: Int, most: Int, candidates: Int, early: Int, longest: Bool, step: Int, next: FP):
-    """Prompt r's step from its sorted sums (the module's note). `next`: the B ids the rows run on with. `longest`: "never"
-    with a positive penalty."""
+    """Prompt r's step from its sums and the order of its candidates (the module's note). `next`: the B ids the rows run on
+    with. `longest`: "never" with a positive penalty."""
     var rows = b * k
     var marks = _o_marks(b, k) + _MARKS * r
     var failed = False
@@ -331,20 +374,14 @@ def beam_sequence_unit(t: Int, gathered: FP, next: FP, table: FP, rows: Int, len
 
 # ---------------------------------------------------------------- the host step
 
-def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_state: FP, n_ends: Int, state: FP,
-                   table: FP, ruled: Bool, penalty: Float32, bans: Int, early: Int, longest: Bool, next: FP):
-    """One step on the host pool: B rows of logits at the last of l positions. The state, the rules' sequences and `next`
-    move on; the alive word and a refusal are in the rows state. The scratch is of one step (B x V words and the network's:
-    small next to the model's own logits)."""
-    var rows = b * k
-    var step = _ldi(rows_state, 3 * rows + 2)
+def beam_scores_host(logits: FP, rows: Int, l: Int, v: Int, state: FP, add: Bool, table: FP, ruled: Bool, position: Int,
+                     bans: Int, draw: BeamDraw, fewest: Int, work: FP, dst: FP):
+    """The rows' log-probabilities after the generation's rules and, in a sampled search, its temperature and cuts: B x V
+    words into `dst`, a token left out RULE_BANNED. With `add` (no rule, no sampling) each row's running score is added."""
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
-    var work_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
-    var sum_words = List[Float32](unsafe_uninit_length=rows * v)  # every word written below
-    var rule_words = List[Float32](unsafe_uninit_length=rows * v if ruled else 1)
-    var work = FP(unsafe_from_address=Int(work_words.unsafe_ptr()))
-    var sums = FP(unsafe_from_address=Int(sum_words.unsafe_ptr()))
+    var first_words = List[Float32](unsafe_uninit_length=rows * v if ruled or draw.sample else 1)
+    var rule_words = List[Float32](unsafe_uninit_length=rows * v if ruled and draw.sample else 1)
     greedy_pick_rows_host(logits, rows, l, v, work)
 
     def _sum(t: Int) {imm logits, imm work, imm rows, imm v, imm l}:
@@ -358,27 +395,91 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
         beam_total_unit(r, work, rows, v)
 
     host_parallelize(_total, rows, SAMPLE_FAN * rows)
-    var add = not ruled
-    var logprobs = FP(unsafe_from_address=Int(rule_words.unsafe_ptr())) if ruled else sums
+    var logprobs = floats_of(first_words) if ruled or draw.sample else dst
 
     def _logprob(t: Int) {imm logits, imm work, imm state, imm rows, imm v, imm l, imm add, imm logprobs}:
         beam_logprob_unit(t, logits, work, state, rows, v, l, add, logprobs)
 
     host_parallelize(_logprob, rows * v, 4 * rows * v)
+    var scores = logprobs
     if ruled:
-        rules_host(logprobs, table, rows, rows, v, 1, step, penalty, bans, sums)
+        scores = floats_of(rule_words) if draw.sample else dst
+        rules_host(logprobs, table, rows, rows, v, 1, position, draw.cuts[CUT_PENALTY], bans, scores)
+    if draw.sample:
+        var key_words = List[Float32](unsafe_uninit_length=sampling_sort_words(rows, v))
+        var order_words = List[Float32](unsafe_uninit_length=sampling_sort_words(rows, v))
+        var cut_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
+        var second_words = List[Float32](length=ruled_words(rows, v), fill=Float32(0))
+        var order = floats_of(order_words)
+        var cut = floats_of(cut_words)
+        var second = floats_of(second_words)
+        ruled_cuts_host(scores, rows, v, draw.top_k, draw.cuts, fewest, draw.seed, position, floats_of(key_words), order, cut,
+                        second)
+        var lp = sampling_sort_length(v)
+        var temperature = draw.cuts[CUT_TEMPERATURE]
+
+        def _warp(t: Int) {imm scores, imm order, imm cut, imm second, imm rows, imm v, imm lp, imm temperature, imm dst}:
+            ruled_warp_unit(t, scores, order, cut, second, rows, v, lp, temperature, RULE_BANNED, dst)
+
+        host_parallelize(_warp, rows * v, rows * v)
+        _ = len(key_words)  # read through their views above
+        _ = len(order_words)
+        _ = len(cut_words)
+        _ = len(second_words)
+    _ = len(first_words)
+    _ = len(rule_words)
+
+
+def beam_step_scores_host(logits: FP, rows: Int, v: Int, table: FP, bans: Int, draw: BeamDraw, ends: Int, dst: FP):
+    """What generate returns as a step's scores of a search: `beam_scores_host`, minus infinity for a token left out.
+    `table` holds the rows' sequences up to the step."""
+    var work_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
+    beam_scores_host(logits, rows, 1, v, logits, False, table, True, 0, bans, draw, beam_fewest(ends), floats_of(work_words),
+                     dst)
+
+    def _shown(t: Int) {imm dst}:
+        rules_shown_unit(t, dst, dst)
+
+    host_parallelize(_shown, rows * v, rows * v)
+    _ = len(work_words)  # read through its view above
+
+
+def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_state: FP, n_ends: Int, state: FP,
+                   table: FP, ruled: Bool, bans: Int, draw: BeamDraw, early: Int, longest: Bool, next: FP):
+    """One step on the host pool: B rows of logits at the last of l positions. The state, the rules' sequences and `next`
+    move on; the alive word and a refusal are in the rows state. The scratch is of one step (B x V words and the network's:
+    small next to the model's own logits)."""
+    var rows = b * k
+    var step = _ldi(rows_state, 3 * rows + 2)
+    var work_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
+    var sum_words = List[Float32](unsafe_uninit_length=rows * v)  # every word written below
+    var drawn_words = List[Float32](unsafe_uninit_length=rows * v if draw.sample else 1)
+    var work = floats_of(work_words)
+    var sums = floats_of(sum_words)
+    var add = not ruled and not draw.sample
+    beam_scores_host(logits, rows, l, v, state, add, table, ruled, step, bans, draw, beam_fewest(n_ends), work, sums)
+    if not add:
 
         def _add_run(t: Int) {imm state, imm v, imm sums}:
             beam_add_unit(t, state, v, sums)
 
         host_parallelize(_add_run, rows * v, rows * v)
+    var ordered = sums
+    if draw.sample:
+        ordered = floats_of(drawn_words)
+        var seed = draw.seed
+
+        def _draw(t: Int) {imm sums, imm seed, imm step, imm ordered}:
+            beam_draw_unit(t, sums, seed, step, ordered)
+
+        host_parallelize(_draw, rows * v, 8 * rows * v)
     var lp = sampling_sort_length(k * v)
     var key_words = List[Float32](unsafe_uninit_length=b * lp)
     var order_words = List[Float32](unsafe_uninit_length=b * lp)
     var merge_words = List[Float32](unsafe_uninit_length=rows * BEAM_MERGE_WORDS)
-    var order = FP(unsafe_from_address=Int(order_words.unsafe_ptr()))
-    var merge = FP(unsafe_from_address=Int(merge_words.unsafe_ptr()))
-    sampling_sort_host(sums, b, 1, k * v, FP(unsafe_from_address=Int(key_words.unsafe_ptr())), order)
+    var order = floats_of(order_words)
+    var merge = floats_of(merge_words)
+    sampling_sort_host(ordered, b, 1, k * v, floats_of(key_words), order)
     var candidates = beam_candidates(k, v, n_ends)
     var bad = rows_state.unsafe_offset(2 * rows)
     var ends = rows_state.unsafe_offset(3 * rows + 4)
@@ -393,7 +494,7 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
     if ruled:
         var columns = _ldi(table, RULE_COLUMNS)
         var kept = List[Float32](unsafe_uninit_length=rows * columns)
-        var gathered = FP(unsafe_from_address=Int(kept.unsafe_ptr()))
+        var gathered = floats_of(kept)
         beam_gather_host(_sequence(table, rows, 0), state, b, k, columns, gathered)
         var length = _ldi(table, RULE_LENGTH) + step
 
@@ -405,7 +506,7 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
         _ = len(kept)
     _ = len(work_words)  # read through the pointers above
     _ = len(sum_words)
-    _ = len(rule_words)
+    _ = len(drawn_words)
     _ = len(key_words)
     _ = len(order_words)
     _ = len(merge_words)
@@ -423,16 +524,34 @@ def beam_gather_host(src: FP, state: FP, b: Int, k: Int, width: Int, dst: FP):
     host_parallelize(_row, rows, rows * width)
 
 
-def beam_sequences(state: List[Int32], prompt: List[Int32], b: Int, k: Int, l: Int, most: Int, returned: Int, pad: Int,
-                   mut wrote: Int) -> List[Int32]:
-    """The best `returned` finished sequences of every prompt, the best first: b x returned rows of l + `wrote` ids, `wrote`
-    the longest continuation among them; a shorter one is padded. `prompt` holds b k rows. Once a search: a walk back
-    through each sequence's steps."""
+struct BeamAnswer(Movable):
+    """A search's sequences: b x returned rows of l + `wrote` ids, `wrote` the longest continuation among them. For each new
+    id the row of the batch it was chosen from (-1 past a sequence's end), and each sequence's score."""
+    var ids: List[Int32]
+    var wrote: Int
+    var origins: List[Int32]
+    var scores: List[Float32]
+
+    def __init__(out self):
+        self.ids = List[Int32]()
+        self.wrote = 0
+        self.origins = List[Int32]()
+        self.scores = List[Float32]()
+
+
+def beam_sequences(state: List[Int32], prompt: List[Int32], b: Int, k: Int, l: Int, most: Int, returned: Int,
+                   pad: Int) -> BeamAnswer:
+    """The best `returned` finished sequences of every prompt, the best first; a shorter one is padded. `prompt` holds b k
+    rows. Once a search: a walk back through each sequence's steps."""
     var rows = b * k
-    wrote = 0
+    var answer = BeamAnswer()
+    var wrote = 0
     for r in range(b):  # driver-loop: over the prompts
         for j in range(returned):  # small-loop(the returned beams)
             wrote = max(wrote, Int(state[_STEP * rows + r * k + j]) + 1)
+            answer.scores.append(bitcast[DType.float32](state[_SCORE * rows + r * k + j]))
+    answer.wrote = wrote
+    answer.origins = List[Int32](length=b * returned * wrote, fill=Int32(-1))
     var out = List[Int32](length=b * returned * (l + wrote), fill=Int32(pad))
     var ids = _o_record(b, k, most)
     for r in range(b):  # driver-loop: over the prompts
@@ -445,9 +564,67 @@ def beam_sequences(state: List[Int32], prompt: List[Int32], b: Int, k: Int, l: I
                 continue
             out[at + l + step] = state[_ID * rows + r * k + j]
             var beam = Int(state[_BEAM * rows + r * k + j])
+            var from_at = (r * returned + j) * wrote
+            answer.origins[from_at + step] = Int32(r * k + beam)
             step -= 1
             while step >= 0:  # small-loop(one sequence's steps)
                 out[at + l + step] = state[ids + step * rows + r * k + beam]
                 beam = Int(state[ids + (most + step) * rows + r * k + beam])
+                answer.origins[from_at + step] = Int32(r * k + beam)
                 step -= 1
-    return out^
+    answer.ids = out^
+    return answer^
+
+
+struct BeamPaths(Movable):
+    """The sequences whose forwards hold every row of every step of a search, which moved its rows from step to step: row r
+    of step t fed its prompt and the t ids behind it. A path is such a sequence with no longer one behind it; the longest
+    come first. `ids`: `count` rows of `width` ids, 0 past a path's length; `path_of`: of each (step, row), its path."""
+    var count: Int
+    var width: Int
+    var lengths: List[Int]
+    var ids: List[Int32]
+    var path_of: List[Int]
+
+    def __init__(out self, state: List[Int32], prompt: List[Int32], b: Int, k: Int, l: Int, most: Int, steps: Int):
+        """Once a call that asks for a search's scores, logits or attentions: a walk back from each path's last step."""
+        var rows = b * k
+        self.count = 0
+        self.width = l + steps - 1
+        self.lengths = List[Int]()
+        self.ids = List[Int32]()
+        self.path_of = List[Int](length=steps * rows, fill=-1)
+        var record = _o_record(b, k, most)
+        for t in range(steps - 1, -1, -1):  # driver-loop: over the search's steps (id words)
+            for r in range(rows):  # small-loop(the rows of one step)
+                if self.path_of[t * rows + r] >= 0:
+                    continue
+                var at = self.count * self.width
+                for _ in range(self.width):  # small-loop(one path's ids)
+                    self.ids.append(Int32(0))
+                for i in range(l):  # small-loop(one prompt's ids)
+                    self.ids[at + i] = prompt[r * l + i]
+                var row = r
+                var u = t
+                while u > 0:  # small-loop(one path's steps)
+                    if self.path_of[u * rows + row] < 0:
+                        self.path_of[u * rows + row] = self.count
+                    var before = (u - 1) * rows + row
+                    self.ids[at + l + u - 1] = state[record + before]
+                    row = r // k * k + Int(state[record + most * rows + before])
+                    u -= 1
+                for j in range(k):  # small-loop(the beams of one prompt: they all start as it)
+                    if self.path_of[r // k * k + j] < 0:
+                        self.path_of[r // k * k + j] = self.count
+                self.lengths.append(l + t)
+                self.count += 1
+
+    def sequences(self, prompt_rows: Int, step: Int, l: Int) -> List[Int32]:
+        """The rows' sequences before step `step`: B rows of l + step ids."""
+        var n = l + step
+        var fed = List[Int32](capacity=prompt_rows * n)
+        for r in range(prompt_rows):  # small-loop(the rows of one step)
+            var at = self.path_of[step * prompt_rows + r] * self.width
+            for i in range(n):  # small-loop(one row's ids)
+                fed.append(self.ids[at + i])
+        return fed^

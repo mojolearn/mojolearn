@@ -57,9 +57,12 @@ from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.generation_ops import (
     lm_pick_run, lm_pick_scratch_words, lm_rows_words, generation_op_check, OPS_LM_PICK, LM_PICK_GREEDY,
-    LM_PICK_SAMPLE, lm_ruled_scratch_words,
+    LM_PICK_SAMPLE, lm_ruled_pick_check, lm_ruled_pick_run,
 )
-from transformer.generation_rules import GenerationRules, rules_ban_units
+from transformer.generation_policy_impl import (
+    GenerationSamplingScratch, generation_row_result, generation_ruled_pick_rows,
+)
+from transformer.generation_rules import GenerationRules, rules_ban_units, ruled_words
 from autograd.generation_host import lm_pick_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
@@ -131,7 +134,7 @@ def _device(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top
     var dw = ex.alloc(words[1])
     ex.upload(dl, FP(unsafe_from_address=Int(logits.unsafe_ptr())), len(logits))
     ex.upload(dr, FP(unsafe_from_address=Int(rows.unsafe_ptr())), len(rows))
-    lm_pick_run(ex, dl, len(logits), dr, len(rows), ints, fs, di, dk, dord, dw, dw, dw)
+    lm_pick_run(ex, dl, len(logits), dr, len(rows), ints, fs, di, dk, dord, dw)
     ex.sync()
     var ids = List[Float32](length=b, fill=Float32(0))
     ex.download(FP(unsafe_from_address=Int(ids.unsafe_ptr())), di, b)
@@ -340,8 +343,14 @@ def test_three_level_tree() raises:
 
 def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32], position: Int,
            device: Bool) raises -> Int:
-    """One row's pick under `rules` after `prompt`: the id, by the host arm or the device driver."""
+    """One row's pick under `rules` after `prompt`: the id, by the CPU column's own pick or the device driver."""
     var table = rules.table(prompt, 1, len(prompt), 8, List[Int]())
+    if not device:
+        var workspace = GenerationSamplingScratch()
+        generation_ruled_pick_rows(FP(unsafe_from_address=Int(logits.unsafe_ptr())), 1, 1, v, not sample, Float32(1.0), 0, 1.0,
+                                   UInt64(0), position, rules, table, 1, workspace)
+        _ = len(logits)  # read through its address above
+        return generation_row_result(workspace, 1, v, 0)[0]
     var active: List[Bool] = [False]
     var rows = _rows(1, position, active)
     var at = len(rows)
@@ -352,30 +361,22 @@ def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, 
     ints.append(Int(table[0]))
     for i in range(len(table)):  # small-loop(the check's table)
         rows.append(bitcast[DType.float32](table[i]))
-    var fs: List[Float32] = [Float32(1.0), Float32(1.0), Float32(rules.penalty), Float32(rules.typical),
-                             Float32(rules.epsilon), Float32(rules.eta)]
-    generation_op_check(OPS_LM_PICK, 2, ints, fs)
+    var fs = rules.floats(Float32(1.0), Float32(1.0))
+    lm_ruled_pick_check(ints, fs)
     var ids = List[Float32](length=1, fill=Float32(0))
-    var lp = FP(unsafe_from_address=Int(logits.unsafe_ptr()))
-    var rp = FP(unsafe_from_address=Int(rows.unsafe_ptr()))
-    var ip = FP(unsafe_from_address=Int(ids.unsafe_ptr()))
-    if not device:
-        lm_pick_host(lp, v, rp, len(rows), ints, fs, ip)
-    else:
-        var words = lm_pick_scratch_words(1, v, ints[3])
-        var more = lm_ruled_scratch_words(1, v, ints)
-        var ex = DeviceExec()
-        var dl = ex.bind(lp, v)
-        var dr = ex.bind(rp, len(rows))
-        var di = ex.alloc(1)
-        var dk = ex.alloc(words[0])
-        var dord = ex.alloc(words[0])
-        var dw = ex.alloc(words[1])
-        var ds = ex.alloc(more[0])
-        var d2 = ex.alloc(more[1])
-        lm_pick_run(ex, dl, v, dr, len(rows), ints, fs, di, dk, dord, dw, ds, d2)
-        ex.download(ip, di, 1)
-        ex.sync()
+    var words = lm_pick_scratch_words(1, v, ints[3])
+    var ex = DeviceExec()
+    var dl = ex.bind(FP(unsafe_from_address=Int(logits.unsafe_ptr())), v)
+    var dr = ex.bind(FP(unsafe_from_address=Int(rows.unsafe_ptr())), len(rows))
+    var di = ex.alloc(1)
+    var dk = ex.alloc(words[0])
+    var dord = ex.alloc(words[0])
+    var dw = ex.alloc(words[1])
+    var ds = ex.alloc(v)
+    var d2 = ex.alloc(ruled_words(1, v))
+    lm_ruled_pick_run(ex, dl, v, dr, len(rows), ints, fs, di, dk, dord, dw, ds, d2)
+    ex.download(FP(unsafe_from_address=Int(ids.unsafe_ptr())), di, 1)
+    ex.sync()
     _ = len(logits)  # read through the pointers above
     _ = len(rows)
     return Int(bitcast[DType.int32](ids[0]))
@@ -397,7 +398,9 @@ def test_rules_and_cuts() raises:
     surprises 0.288 and 5.991, so id 70 is the nearer (1.426 against 4.278) and typical_p 1/2 keeps it alone; without the
     cut the first draw, 0.883, is past 3/4. Greedy: a penalty of 6 on id 70, in the prompt, leaves 5.704 / 6 = 0.951, still
     the largest; an n-gram size of 1 bans it, and then the lowest id of the rest. A penalty of 2 on a negative maximum: ids
-    at -1 (id 3, in the prompt) and -3/2: -2 is below -3/2, so another id."""
+    at -1 (id 3, in the prompt) and -3/2: -2 is below -3/2, so another id. min_p 1/2: the others are 1/300 of the largest:
+    id 70 alone. top_h 1/10: over the 100 best the entropy's terms are 0.2144 for id 70 and 99 of 0.01501, 1.700 in all, so
+    the second rank passes 0.1700 (the first already does, and stays): id 70 alone."""
     var wide = List[Float32](length=101, fill=Float32(0.0))
     wide[70] = Float32(5.70378247)
     var prompt: List[Int32] = [70]
@@ -405,6 +408,13 @@ def test_rules_and_cuts() raises:
     typical.typical = 0.5
     for p in range(4):  # small-loop(4 draw positions)
         _expect_ruled(wide, 101, True, typical, prompt, p, 70, "L typical 1/2")
+    var ratio = GenerationRules()
+    ratio.min_p = 0.5
+    var share = GenerationRules()
+    share.top_h = 0.1
+    for p in range(4):  # small-loop(4 draw positions)
+        _expect_ruled(wide, 101, True, ratio, prompt, p, 70, "L min_p 1/2")
+        _expect_ruled(wide, 101, True, share, prompt, p, 70, "L top_h 1/10")
     var penalty = GenerationRules()
     penalty.penalty = 6.0
     _expect_ruled(wide, 101, False, penalty, prompt, 0, 70, "L penalty 6")

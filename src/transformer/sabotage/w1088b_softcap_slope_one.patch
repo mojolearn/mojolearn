@@ -1,7 +1,7 @@
 diff --git a/transformer/block_adjoint.mojo b/transformer/block_adjoint.mojo
 --- a/transformer/block_adjoint.mojo
 +++ b/transformer/block_adjoint.mojo
-@@ -60,4 +60,4 @@
+@@ -56,4 +56,4 @@
      """The gradient of a score before its cap from `g`, the capped score's, and `s`, the capped score."""
      var th = ftz(identical_div(ftz(s), cap))
      var slope = ftz(Float32(1.0) - ftz(identical_mul(th, th)))

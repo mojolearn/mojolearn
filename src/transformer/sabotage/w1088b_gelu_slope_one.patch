@@ -1,7 +1,7 @@
 diff --git a/transformer/block_adjoint.mojo b/transformer/block_adjoint.mojo
 --- a/transformer/block_adjoint.mojo
 +++ b/transformer/block_adjoint.mojo
-@@ -41,6 +41,6 @@
+@@ -38,6 +38,6 @@
  def gelu_adjoint[TANH: Bool](g: Float32, x: Float32) -> Float32:
      """g times the slope of GELU at x: the erf form, or (`TANH`) the tanh form."""
      comptime if TANH:

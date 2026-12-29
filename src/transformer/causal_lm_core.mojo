@@ -1887,88 +1887,6 @@ def _resident_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List
         _resident_close(rs)
 
 
-def _read_resident(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int, mut tokens: List[Int32]) raises -> Int:
-    """A READ ON THE RESIDENT ROUTE (the door's `_read` per-token loop over `_run_prepared` with a read plan: a GPU
-    Transformer read the decode program does not serve): the set taken once per read (the
-    state's caches loaded once), per token one grouped LM_FORWARD and the door's host pick (`causal_lm_pick_step`)
-    into the half of a two-row buffer the committed tokens are not in, the caches exported ONCE when the read ends (the
-    door's deferred export, `_legacy_resident_finish`), the set kept or closed as the forward's.
-    CARE: per token nothing is allocated, looked up, uploaded or copied: the logits buffer and the token rows are made
-    once per read, the call lists live in the set (the door: one Array per token extent, a kept session set, uploads
-    skipped after the first token)."""
-    var b = s.batch()
-    var v = m.v
-    var l = s.current_length
-    var cap = s.state.capacity
-    var positions = s.state.positions
-    var logits = List[Float32](length=max(1, b * l * v), fill=Float32(0))  # the prompt extent; a token's is smaller
-    var rows = List[Int32](length=2 * b, fill=Int32(0))
-    var sampling = GenerationSamplingScratch()
-    var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
-    var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
-    var rs = CausalResidentSet()
-    var wrote = 0
-    var committed = -1
-    var cached = -1
-    var ids_address = Int(s.current.unsafe_ptr())
-    try:
-        rs = _resident_acquire(m, s.state, b, persist)
-        var entry = rs.entry
-        var no_floats = List[Float64]()
-        rs.group_a[1] = Int(logits.unsafe_ptr())
-        while wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
-            # the read plan's position check, before the forward (`LegacyGenerationReadPlan.positions`)
-            if l < 0 or positions < 0:
-                raise Error("CausalLM: negative sequence position")
-            if m.limited and positions + l > m.max_positions:
-                raise Error("CausalLM: max_tokens or sequence exceeds max_positions")
-            if positions + l > cap:
-                raise Error("CausalLM: sequence exceeds allocated state capacity")
-            rs.group_a[0] = ids_address
-            rs.group[len(rs.group) - 1] = l
-            cached = entry_ref_call(entry, CAUSAL_SESSION_LM_FORWARD, rs.group_a, rs.group, no_floats)
-            positions += l
-            var half = 1 if committed == 0 else 0
-            var dst = Int(rows.unsafe_ptr()) + half * b * 4
-            causal_lm_pick_step(f32_ptr(Int(logits.unsafe_ptr())), i32_ptr(dst), b, l, v, s.finished, s.lengths,
-                                s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.produced, s.rules,
-                                s.table, tokens, sampling)
-            committed = half
-            ids_address = dst
-            l = 1
-            s.produced += 1
-            wrote += 1
-        _resident_export(rs, s.state)
-    except error:
-        try:
-            _resident_export(rs, s.state)  # the door's cancel: the deferred caches home before the sessions close
-        except:
-            pass
-        _resident_close(rs)
-        if persist:
-            _ = causal_lease_release(lease)
-        s.state.usable = False
-        raise error^
-    if persist:
-        swap(m.resident, rs)
-        _ = causal_lease_release(lease)
-    else:
-        _resident_close(rs)
-    if cached >= 0:
-        for i in range(m.n_layers):  # driver-loop: over the model's layers (the counter published once per read)
-            s.state.layers[i].cached = cached
-    s.state.positions = positions
-    if committed >= 0:
-        var current = List[Int32](length=b, fill=Int32(0))
-        for r in range(b):  # small-loop(the batch rows, once per read)
-            current[r] = rows[committed * b + r]
-        s.current = current^
-        s.current_length = 1
-    _ = len(logits)
-    _ = len(rows)
-    return wrote
-
-
 # ---------------------------------------------------------------- the decode loop's calls
 
 
@@ -2167,21 +2085,13 @@ def _counter_put(kind: Int, mut st: NNBlockSlot, value: Int):
 
 
 def _program_served(m: CausalCoreModel, s: CausalCoreStream) -> Bool:
-    """`causal_program_route` (core/causal_owner.mojo) on the core's words: a GPU column, greedy or sampled (the one
-    FP32 policy); a model with layers; a final norm with eps > 0. fixed15_v1 layers and heads are served (the program
-    adopts their planes)."""
+    """A GPU column's reads, greedy, sampled, ruled or searched, are the decode program's, but those of a model whose Mamba
+    layers sit on several devices (leftovers 2026-12-07): the program runs every layer on the process device, the typed
+    loop each on its owner. fixed15_v1 layers and heads are served (the program adopts their planes)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
-        if m.n_layers == 0:
-            return False
-        if m.has_norm and not (m.norm_eps > 0):
-            return False
-        if len(m.owners) > 0:
-            # the retired layer-placed causal LM class with Mamba layers on several devices (leftovers 2026-12-07): the decode program runs
-            # every layer on the process device; the typed loop runs each layer on its owner, as Python's class
-            return False
-        return True
+        return len(m.owners) == 0
 
 
 def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int, mut tokens: List[Int32]) raises -> Int:
@@ -2385,22 +2295,10 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
             s.busy = False
             return served
         if s.search.beams > 0:
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
-                s.search.open_host(s.eos)
-                for i in range(m.n_layers):  # driver-loop: over the model's layers, once per search
-                    for k in range(len(s.state.layers[i].pieces)):  # small-loop(a layer state's arrays)
-                        s.search.add_array(Int(s.state.layers[i].pieces[k].unsafe_ptr()), len(s.state.layers[i].pieces[k]))
-            else:
-                raise Error("NotImplementedError: generation: num_beams > 1 on a GPU runs as one program on one device: the "
-                            + "model needs a layer, a norm eps above 0, and its layers on one device (devices=None)")
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if m.route == CAUSAL_CORE_ROUTE_RESIDENT:
-                # lane causal-routes: a resident model's read the program does not serve runs the resident route per
-                # token (the door's `_read_typed` declines a resident candidate; its per-token loop runs
-                # `_resident_forward` with the read's kept sessions)
-                var wrote = _read_resident(m, s, capacity, tokens)
-                s.busy = False
-                return wrote
+            for i in range(m.n_layers):  # driver-loop: over the model's layers, once per search
+                for k in range(len(s.state.layers[i].pieces)):  # small-loop(a layer state's arrays)
+                    s.search.add_array(Int(s.state.layers[i].pieces[k].unsafe_ptr()), len(s.state.layers[i].pieces[k]))
+            s.search.open_loop(s.eos, s.table, m.sessions, m.v)
         plan.kind = m.layer_kind
         plan.b = b
         plan.d = m.d
@@ -2501,6 +2399,8 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
             _read_pack(m, s, plan)
             raise error^
         _read_pack(m, s, plan)
+        if s.search.beams > 0:
+            s.search.close_loop()
         _ = len(reports)
     except error:
         s.usable = False
