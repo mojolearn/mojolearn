@@ -9,7 +9,7 @@ the class words and `capi_error_set`, which classes a text and then stores it he
 Why per thread and not per handle: a refusal at `mojolearn_member_new` has no handle yet, and a C caller
 expects the errno / dlerror pattern (the text of the last failed call on this thread). Mojo has no
 thread-local storage in its standard library, so the texts live in ONE process-wide slot keyed by the
-thread's `pthread_self` word (core/operation_lock.mojo reads it the same way), under the slot's lock word.
+thread's `pthread_self` word, under the slot's lock word.
 
 Cost: only the REFUSAL path and the reader touch the slot (a lock, a scan of the threads that refused, one
 String store); the success path of every function touches nothing here. The table holds at most

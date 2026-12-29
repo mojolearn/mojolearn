@@ -62,7 +62,6 @@ CLOCK = {
     "core/member_set_run.mojo": "fit times",
     "core/multi_gpu_evidence.mojo": "the evidence record's start and end",
     "core/native_posix_transport_run.mojo": "socket deadlines",
-    "core/operation_lock.mojo": "a lock's timeout",
     "core/step_phase.mojo": _PRINTED,
     "core/verify_run.mojo": "each verify test's time and the peer wait's deadline",
     "dbscan/impl/brute_edge_free.mojo": _PRINTED,
