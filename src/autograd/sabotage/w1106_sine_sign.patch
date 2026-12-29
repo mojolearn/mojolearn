@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
+--- a/autograd/function_rules_systems.mojo
++++ b/autograd/function_rules_systems.mojo
+@@ -514,3 +514,3 @@
+     var column = s.p.reshape(line, [count, 1])
+     re = s.p.line(s.p.matmul(s.cos(turns), column))
+-    im = s.p.scale(s.p.line(s.p.matmul(s.sin(turns), column)), Float32(-1))
++    im = s.p.line(s.p.matmul(s.sin(turns), column))  # SABOTAGE w1106-sine-sign (lane w1106): the response turns the other way

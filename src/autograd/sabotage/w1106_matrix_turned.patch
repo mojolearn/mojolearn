@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
+--- a/autograd/function_rules_rotations.mojo
++++ b/autograd/function_rules_rotations.mojo
+@@ -152,3 +152,3 @@
+         String("x*x-y*y-z*z+w*w"), String("2*(x*y-z*w)"), String("2*(x*z+y*w)"),
+-        String("2*(x*y+z*w)"), String("y*y-x*x-z*z+w*w"), String("2*(y*z-x*w)"),
++        String("2*(x*y-z*w)"), String("y*y-x*x-z*z+w*w"), String("2*(y*z-x*w)"),  # SABOTAGE w1106-matrix-turned (lane w1106)
+         String("2*(x*z-y*w)"), String("2*(y*z+x*w)"), String("z*z-x*x-y*y+w*w"),

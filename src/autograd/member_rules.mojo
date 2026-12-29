@@ -18,6 +18,8 @@ estimator's mathematics: G is the gradient of the answer Y, and
       log_logistic   two classes: dZ = G1 P0 - G0 P1; more: dZ = G - P sum(G), P = exp(Y)
       sigmoid        dZ = G Y (1 - Y), each output its own
   net       a layer's own backward (autograd/member_rules_nets.mojo)
+  score     a number made of another method's answers: that method's line after the score's own derivative; distance the
+            norm of a matrix less the fitted covariance (autograd/member_rules_score.mojo)
 
 The other forms are other modules': Gaussian densities, distances, elementwise maps, networks and an affine map whose
 matrix is asked of the state autograd/member_rules_maps.mojo's; kernels, kernel objects and kernel densities
@@ -57,6 +59,9 @@ from autograd.function_rules_served import served_scale  # audit w1097a (it impo
 from autograd.member_rules_nets import member_net_rule, member_net_words
 from autograd.member_rules_kernels import member_diagonal_rule, member_object_rule
 from autograd.member_rules_smooth import member_sphere_rule, member_variogram_rule
+from autograd.member_rules_score import (  # lane w1106
+    member_distance_rule, member_score_inner, member_score_programs, member_score_x,
+)
 from autograd.nn_cbw import _fnv
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
@@ -185,6 +190,24 @@ MoEBlock.forward|net|dy,x||as_x
 Sequential.loss_and_grads|net|||loss
 LogisticRegression.coef_,LogisticRegression.intercept_,PoissonRegressor.coef_,PoissonRegressor.intercept_,GammaRegressor.coef_,GammaRegressor.intercept_,TweedieRegressor.coef_,TweedieRegressor.intercept_|fit|||
 Ridge.coef_,Ridge.intercept_,LinearRegression.coef_,LinearRegression.intercept_,Lasso.coef_,Lasso.intercept_,ElasticNet.coef_,ElasticNet.intercept_|fit|||
+LinearRegression.score,Ridge.score,RidgeCV.score,Lasso.score,LassoCV.score,ElasticNet.score,ElasticNetCV.score|score|predict||r2
+MultiTaskLasso.score,MultiTaskLassoCV.score,MultiTaskElasticNet.score,MultiTaskElasticNetCV.score|score|predict||r2
+Lars.score,LarsCV.score,LassoLars.score,LassoLarsCV.score,LassoLarsIC.score,OrthogonalMatchingPursuit.score,OrthogonalMatchingPursuitCV.score|score|predict||r2
+BayesianRidge.score,ARDRegression.score,HuberRegressor.score,TheilSenRegressor.score,QuantileRegressor.score,QNRegressor.score|score|predict||r2
+SGDRegressor.score,PassiveAggressiveRegressor.score,LinearSVR.score,PLSRegression.score,PLSCanonical.score,CCA.score|score|predict||r2
+SVR.score,NuSVR.score|score|predict|kernel,degree,coef0,#support_vectors_|r2
+KernelRidge.score|score|predict|kernel,gamma,degree,coef0,#X_fit_|r2
+GaussianProcessRegressor.score|score|predict|kernel,#X_train_|r2
+SVGP.score|score|predict|lengthscale,kernel_variance,#Z_|r2
+MLPRegressor.score|score|predict|hidden_layer_sizes,activation|r2
+PoissonRegressor.score|score|predict||poisson
+GammaRegressor.score|score|predict||gamma
+PCA.score,FactorAnalysis.score|score|score_samples||mean
+GaussianMixture.score,BayesianGaussianMixture.score|score|score_samples|covariance_type,#means_|mean
+KernelDensity.score|score|score_samples|kernel,metric,#_fit_X,#_sample_weight|sum
+EmpiricalCovariance.score,ShrunkCovariance.score,LedoitWolf.score,OAS.score,GraphicalLasso.score,GraphicalLassoCV.score,MinCovDet.score|score|mahalanobis||gaussian
+KMeans.score,MiniBatchKMeans.score,BisectingKMeans.score|score|transform|n_clusters|nearest
+EmpiricalCovariance.error_norm,ShrunkCovariance.error_norm,LedoitWolf.error_norm,OAS.error_norm,GraphicalLasso.error_norm,GraphicalLassoCV.error_norm,MinCovDet.error_norm,EllipticEnvelope.error_norm|distance|||
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -311,6 +334,30 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of an estimator's method into `r`; False: no rule for this call (module note). The call's named
     values are the state's construction parameters (autograd/ops_api.mojo `_member_graph`)."""
     var columns = _line(call.name)
+    if columns[1] != "score" and columns[1] != "distance":
+        return _method_rule(call, r, columns)
+    # lane w1106: a score, the rule of the method it is made of after its own derivative (autograd/member_rules_score.mojo)
+    var x = member_score_x(call)
+    var state = call.array("@state")
+    if x < 0 or state < 0 or call.output != 0 or call.in_ids[x] or call.complex or call.in_shapes[x].ndim != 2:
+        return False
+    if call.named("@fit"):  # (a score through the fit: the predictions' own node, then metrics.r2_score, has that rule)
+        return member_setting_refuse(call, r)
+    if columns[1] == "distance":
+        return member_distance_rule(call, r, x, state)
+    var inner = member_score_inner(call, columns[2], columns[4], x, state)
+    if inner.out_shape.ndim == 0:
+        return False
+    var needs: List[Bool] = [False, True]
+    var build = RuleBuild(inner, needs)
+    if not _method_rule(inner, build, _line(inner.name)):
+        return False
+    build.finish()
+    return member_score_programs(call, r, columns[2], columns[4], x, state, inner, build)
+
+
+def _method_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) raises -> Bool:
+    """The programs of a method by its line's form (every one but a score)."""
     if columns[1] == "net":  # (lane w914, a layer: its input has any number of axes and any argument name)
         return member_net_rule(call, r, columns)
     var x = call.array("X")

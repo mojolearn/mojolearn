@@ -1,0 +1,7 @@
+diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
+--- a/autograd/function_rules_rotations.mojo
++++ b/autograd/function_rules_rotations.mojo
+@@ -125,2 +125,2 @@
+         + "cos(0.5*sqrt(where(lt(a,0.01),1,a))))", [String("a")], [a2])
+-    return _made_of(s, s.p.mul(r, share), w)
++    return _made_of(s, s.p.scale(s.p.mul(r, share), Float32(2)), w)  # SABOTAGE w1106-half-turn (lane w1106)
