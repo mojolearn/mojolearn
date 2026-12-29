@@ -169,13 +169,15 @@ struct NuHostRows(NuChunkRows, Movable):
         self.each = each
         self.n = n
 
+    # (HOST CODE, both readers: the names are no kernel's word. `nu_in_group`, which a kernel calls, has a parameter `up`, and
+    # tools/ops/check_metal_pointers.py follows a kernel's words by name: a pointer made from an address reads zeros on Metal)
     @always_inline
-    def up(self, i: Int) -> Bool:
+    def row_is_up(self, i: Int) -> Bool:
         return self.labels != 0 and (
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.labels)[unsafe_offset=i] == self.positive)
 
     @always_inline
-    def bound(self, i: Int) -> Float32:
+    def row_bound(self, i: Int) -> Float32:
         if self.bounds == 0:
             return self.each
         return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.bounds)[unsafe_offset=i]
@@ -185,8 +187,8 @@ struct NuHostRows(NuChunkRows, Movable):
         var count = min(NU_CHUNK, self.n - first)
         bounds = List[Float32](length=count, fill=Float32(0.0))
         for t in range(count):  # one chunk's rows
-            if nu_in_group(self.up(first + t), group):
-                bounds[t] = self.bound(first + t)
+            if nu_in_group(self.row_is_up(first + t), group):
+                bounds[t] = self.row_bound(first + t)
 
     def totals(self, group: Int) -> List[Float64]:
         """The group's chunk totals, a task a chunk across the host's cores."""
@@ -199,8 +201,8 @@ struct NuHostRows(NuChunkRows, Movable):
             var s = Array[Float64, NU_CHUNK](fill=0.0)
             var first = c * NU_CHUNK
             for t in range(min(NU_CHUNK, rows.n - first)):  # one chunk's rows
-                if nu_in_group(rows.up(first + t), group):
-                    s[t] = Float64(rows.bound(first + t))
+                if nu_in_group(rows.row_is_up(first + t), group):
+                    s[t] = Float64(rows.row_bound(first + t))
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=c] = nu_tree_sum(s)
 
         host_parallelize(_chunk, chunks, 2 * self.n)
@@ -228,7 +230,7 @@ def nu_svc_start(labels: List[Float32], positive: Float32, bounds: List[Float32]
         var word = start.alpha[i]
         if word > Float32(0.0):
             start.rows.append(Int32(i))
-            start.delta.append(word if source.up(i) else -word)
+            start.delta.append(word if source.row_is_up(i) else -word)
     _ = len(labels) + len(bounds)  # read through their addresses above
     return start^
 
@@ -254,8 +256,8 @@ def _start_alpha(source: NuHostRows, full_up: Int, full_down: Int, rows: List[In
     0 (`nu_start_device.mojo` `nu_whole_kernel` and `nu_put_kernel`)."""
     var alpha = List[Float32](length=source.n, fill=Float32(0.0))
     for i in range(source.n):  # one compare and one copy a row, once a solve
-        if i // NU_CHUNK < (full_up if source.up(i) else full_down):
-            alpha[i] = source.bound(i)
+        if i // NU_CHUNK < (full_up if source.row_is_up(i) else full_down):
+            alpha[i] = source.row_bound(i)
     for j in range(len(rows)):  # small-loop(a chunk's rows)
         alpha[Int(rows[j])] = words[j]
     return alpha^
