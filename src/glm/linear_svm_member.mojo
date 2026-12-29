@@ -635,7 +635,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
 def _linear_svm_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _capabilities_of(call) | _fold_bits(call)
+        # (lane w1090) a fit that reads X in a slot reads y there too: LinearSVR's targets, and LinearSVC's class codes, of
+        # which the one-vs-rest entry makes each machine's labels on the device
+        var fold = _fold_bits(call)
+        return _capabilities_of(call) | fold | (MEMBER_DEVICE_Y_FIT if (fold & MEMBER_DEVICE_X_FIT) != 0 else 0)
     if operation == MEMBER_OP_NEW:
         return _new(call)
     return _rest(operation, call)
@@ -649,10 +652,9 @@ def _fold_bits(call: _CallP) -> Int:
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
         # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT, DECISION and
         # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`), and leave LinearSVR's predictions and
-        # LinearSVC's decisions in a hand-off dst (lane w1041). A fit's y too (lane w1090): LinearSVR's targets, and
-        # LinearSVC's class codes, of which the one-vs-rest entry makes each machine's labels there
+        # LinearSVC's decisions in a hand-off dst (lane w1041)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT
+                | MEMBER_DEVICE_DST_PREDICT)
     return 0
 
 
