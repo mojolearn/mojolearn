@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -811,7 +811,7 @@
+     if _there(call):
+         var laid = MemberBlockParts()
+         laid.words_at(call[].y.data, t_n * n)
+-        laid.words_at(call[].weights.data, n)
++        laid.words_at(call[].y.data, n)  # SABOTAGE w1090f-block-weights-are-y: the block's weights are the targets
+         has_sw = 1
+         return fw_block(call[].route, laid, held)
+     # Unfilled: the two copies write every word (the door's `_xl_join` over

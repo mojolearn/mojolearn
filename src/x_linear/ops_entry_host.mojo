@@ -35,6 +35,8 @@ from x_linear.linear_entry_table_ext import XL_OP_BLOCK_CODES, XL_FIT_ADDRESSES_
 from x_linear.x_linear_host_impl import x_linear_block_codes_host
 from x_linear.linear_entry_table_ext import XL_OP_DEVIANCE
 from x_linear.deviance_host import deviance_host
+from x_linear.linear_entry_table_ext import XL_OP_FOLD_IDS  # lane w1090f
+from x_linear.logcv import logcv_fold_ids
 
 
 def xl_x_status_host(xa: Int, count: Int, status: Int):
@@ -73,6 +75,24 @@ def xl_best_alpha_host_run(scores_addr: Int, n: Int) -> Int:
     if n <= 0:
         return -1
     return ridge_best_alpha(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scores_addr), n)
+
+
+def xl_fold_ids_host_run(codes: Int, dst: Int, n: Int, k: Int, folds: Int) raises -> Int:
+    """XL_OP_FOLD_IDS on the CPU column: each row's int32 fold at `dst`, by the host's fold body (x_linear/logcv.mojo
+    `logcv_fold_ids`; serial by nature: a row's fold is its rank in its class, in row order)."""
+    if n < 1 or k < 1 or folds < 2 or codes == 0 or dst == 0:
+        raise Error("x_linear fold ids: n >= 1, k >= 1, folds >= 2 and the codes' and the ids' words required")
+    var source = IP(unsafe_from_address=codes)
+    var ids = IP(unsafe_from_address=dst)
+    var words = List[Float32](length=2 * n, fill=0.0)
+    for i in range(n):  # the codes as the body's float32 labels (index bookkeeping, once a call)
+        words[i] = Float32(source[unsafe_offset=i])
+    var ip: List[Int32] = [Int32(0), Int32(0), Int32(k), Int32(0), Int32(folds)]
+    logcv_fold_ids(FP(unsafe_from_address=Int(words.unsafe_ptr())), n, IP(unsafe_from_address=Int(ip.unsafe_ptr())))
+    for i in range(n):  # and its folds as int32 words
+        ids[unsafe_offset=i] = Int32(Int(words[n + i]))
+    _ = len(ip)
+    return n
 
 
 def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -136,6 +156,8 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             deviance_host(FP(unsafe_from_address=a[unsafe_offset=0]), FP(unsafe_from_address=a[unsafe_offset=1]), FP(unsafe_from_address=a[unsafe_offset=2]), a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1],
                           p[unsafe_offset=2] != 0, f[unsafe_offset=0], FP(unsafe_from_address=a[unsafe_offset=4]))
             r[] = p[unsafe_offset=0]
+        elif operation == XL_OP_FOLD_IDS:
+            r[] = xl_fold_ids_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         else:
             r[] = xl_best_alpha_host_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0

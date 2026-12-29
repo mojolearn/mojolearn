@@ -32,6 +32,7 @@ from core.sparse_admit import (
     SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
 )
 from core.sparse_places import SparsePlaces
+from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
@@ -170,6 +171,15 @@ def _read_magnitude(ctx: DeviceContext, mut top: DeviceBuffer[DType.int32]) rais
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=top)
     ctx.synchronize()
     return bitcast[DType.float32](home[0]) if home[0] < _INFINITE else Float32(-1.0)
+
+
+def slot_words(word: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """The first `count` float32 words of the hand-off slot that `word` (THE FOLD X WORD, below 0) names, copied device to
+    device into a buffer of the solves' own context (lane w1090i: Ridge's solver='lsqr'). No wait: stream order."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var made = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+    fold_x_fill(ctx, made, word, count)
+    return made^
 
 
 # ---------------------------------------------------------------- the matrix

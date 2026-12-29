@@ -36,6 +36,8 @@ from x_linear.linear_entry_table_ext import XL_OP_BLOCK_CODES, XL_FIT_A_KEPT, XL
 from x_linear.device import block_codes_device, _ridge_device
 from x_linear.linear_entry_table_ext import XL_OP_DEVIANCE
 from x_linear.deviance_device import deviance_device
+from x_linear.linear_entry_table_ext import XL_OP_FOLD_IDS  # lane w1090f: a stratified cv's folds of codes in a slot
+from x_linear.logcv_grid import lcv_fold_ids_slot
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
 from x_decomp.ops import FP, IP
@@ -301,6 +303,11 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
                 raise Error("x_linear deviance: n >= 1, d >= 0 and the X, block, y and sums words required")
             deviance_device(_fp(a[unsafe_offset=0]), _fp(a[unsafe_offset=1]), a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3],
                             f[unsafe_offset=0], _fp(a[unsafe_offset=4]))
+            r[] = p[unsafe_offset=0]
+        elif operation == XL_OP_FOLD_IDS:
+            if p[unsafe_offset=0] < 1 or p[unsafe_offset=1] < 1 or p[unsafe_offset=2] < 2 or a[unsafe_offset=0] == 0 or a[unsafe_offset=1] >= 0:
+                raise Error("x_linear fold ids: n >= 1, k >= 1, folds >= 2, the codes' words and a slot for the ids required")
+            lcv_fold_ids_slot(linear_ctx(), a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
             r[] = p[unsafe_offset=0]
         else:
             r[] = xl_best_alpha_run(a[unsafe_offset=0], p[unsafe_offset=0])

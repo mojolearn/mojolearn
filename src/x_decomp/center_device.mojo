@@ -171,7 +171,7 @@ def center_device(ctx: DeviceContext, x: Int, mu: Int, dst: Int, rows: Int, cols
 
 
 def scale_rows_device(ctx: DeviceContext, x: Int, w: Int, dst: Int, rows: Int, cols: Int) raises:
-    """dst[r, c] = scale_cell(x[r, c], w[r]); w float32[rows]. x and dst
+    """dst[r, c] = scale_cell(x[r, c], w[r]); w float32[rows]. x, w and dst
     are host addresses or fold X words (core/fold_x_device.mojo)."""
     var cells = rows * cols
     if cells <= 0:
@@ -180,7 +180,7 @@ def scale_rows_device(ctx: DeviceContext, x: Int, w: Int, dst: Int, rows: Int, c
     var d_w = ctx.enqueue_create_buffer[DType.float32](rows)
     var d_o = ctx.enqueue_create_buffer[DType.float32](cells)
     fold_x_fill(ctx, d_x, x, cells)  # THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear3): host X, or a fold slot
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=F32P(unsafe_from_address=w))
+    fold_x_fill(ctx, d_w, w, rows)  # (lane w1090c: the weights too, host words as before or a slot's)
     ctx.enqueue_function[scale_rows_kernel](d_x.unsafe_ptr(), d_w.unsafe_ptr(), d_o.unsafe_ptr(), Int64(rows), Int64(cols),
                                             grid_dim=(cells + CS_TPB - 1) // CS_TPB, block_dim=CS_TPB)
     if dst < 0:
@@ -308,7 +308,7 @@ def col_sums_pair_device(ctx: DeviceContext, x: Int, y: Int, sx: Int, sy: Int, r
     var dsx = ctx.enqueue_create_buffer[DType.uint64](cols)
     var dsy = ctx.enqueue_create_buffer[DType.uint64](1)
     fold_x_fill(ctx, dx, x, rows * cols)  # THE FOLD X WORD (lane vdf-scope-linear3): host X, or a fold slot
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=F32P(unsafe_from_address=y))
+    fold_x_fill(ctx, dy, y, rows)  # (lane w1090: y too)
     col_sums_pair_buf(ctx, dx, dy, dsx, dsy, rows, cols)
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=sx), src_buf=dsx)
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=sy), src_buf=dsy)

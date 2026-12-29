@@ -776,7 +776,7 @@ struct TCtrBinBuilderGpu(Movable):
     ) raises:
         """`add_cat_feature_bins` over codes ALREADY ON THE DEVICE (lane
         cpu4-gbdt): `train` keeps each categorical column's codes resident
-        from `cat_column_codes_resident`, which validated them (every code
+        from `device_dense_codes`, which validated them (every code
         dense, below `unique_values`) on the device, so the code range check
         and its one-word readback are not repeated per permutation. The
         codes are copied device to device into `DecompressedTempBins`
@@ -785,7 +785,7 @@ struct TCtrBinBuilderGpu(Movable):
         if unique_values <= 1:
             raise Error("Error: useless catFeature found")
         # `cat_bins` holds exactly `self.size` codes (the caller allocates
-        # it at `n_rows`; `cat_column_codes_resident` writes all of them)
+        # it at `n_rows`; `device_dense_codes` writes all of them)
         self.compute_current_bins(ctx)
         ctx.enqueue_copy(dst_buf=self.decompressed_temp_bins, src_buf=cat_bins)
         launch_gather_with_mask_u32(

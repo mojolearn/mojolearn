@@ -898,8 +898,8 @@ def compute_simple_ctrs_gpu_resident(
     query_ids: Optional[DeviceBuffer[DType.uint32]] = None,
 ) raises -> List[DeviceBuffer[DType.float32]]:
     """`compute_simple_ctrs_gpu` with every input and output RESIDENT (lane
-    cpu4-gbdt): the feature's codes (`cat_column_codes_resident`), the
-    binarized target (uploaded once per fit), and the permutation's CTR
+    cpu4-gbdt): the feature's codes (`device_dense_codes`), the
+    binarized target (made once per fit), and the permutation's CTR
     estimation order (`launch_ctr_estimation_order`, written once per fit)
     are device buffers of `n_rows`, copied device to device into the
     builder and calcer; one device column per config comes back, in config
@@ -1166,7 +1166,7 @@ def compute_simple_ctrs_device_resident(
     GPU fit no longer keeps a host arm for it.
 
     `cat_codes` holds the feature's `n_rows` dense codes, resident from
-    `cat_column_codes_resident` (validated there). Returns one device
+    `device_dense_codes` (validated there). Returns one device
     column per config, in config order, indexed by original row.
     """
     var n = n_rows

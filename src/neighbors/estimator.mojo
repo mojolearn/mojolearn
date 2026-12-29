@@ -129,7 +129,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
@@ -2465,9 +2465,8 @@ def _knn_classifier_vote(
             y.append(ctx.enqueue_create_buffer[DType.int32](n_index))
         ctx.synchronize()
         for i in range(n_outputs):
-            ctx.enqueue_copy(
-                dst_buf=y[i], src_ptr=y_ptr.unsafe_offset(i * n_index)
-            )
+            # (lane w1090: host codes, or one output's in a slot: THE FOLD X WORD; audit w1090b: as int32 words)
+            fold_x_fill_i32(ctx, y[i], Int(y_ptr.unsafe_offset(i * n_index)), n_index)
         ctx.synchronize()
 
     var uniq: List[List[Int32]]
@@ -2662,9 +2661,8 @@ def _knn_regressor_vote(
     if check_index_range:
         device_check_index_range(ctx, d_idx, n_queries * k, n_index)
     for i in range(n_outputs):
-        ctx.enqueue_copy(
-            dst_buf=y[i], src_ptr=y_ptr.unsafe_offset(i * n_index)
-        )
+        # (lane w1090: host targets, or one output's in a slot: THE FOLD X WORD)
+        fold_x_fill(ctx, y[i], Int(y_ptr.unsafe_offset(i * n_index)), n_index)
     ctx.synchronize()
 
     knn_regress(

@@ -36,9 +36,13 @@ from ensemble.ensemble_member import (
 )
 
 
-def meta_output_codes(mut fit: MetaAdmitFit, j: Int, var place: List[Int32]):
+def meta_output_codes(mut fit: MetaAdmitFit, j: Int, var place: List[Int32]) raises:
     """Output `j`'s codes of `fit` (0 .. as many as `place` has words) replaced by `place`'s: one pass over the rows, over
-    the host's cores. The one body of every admission that writes a fit's codes over other classes."""
+    the host's cores, or one launch for one output's codes in a device slot (`MetaAdmitFit.codes_there`, lane w1090i). The
+    one body of every admission that writes a fit's codes over other classes."""
+    if len(fit.left) > 0:
+        fit.codes_there(place)
+        return
     var n = fit.rows
     var outputs = fit.outputs
     var codes = List[Int32]()
@@ -55,7 +59,7 @@ def meta_output_codes(mut fit: MetaAdmitFit, j: Int, var place: List[Int32]):
     swap(codes, fit.codes)
 
 
-def meta_unlabel(mut fit: MetaAdmitFit, j: Int) -> Bool:
+def meta_unlabel(mut fit: MetaAdmitFit, j: Int) raises -> Bool:
     """Output `j` of `fit` without the class -1: its rows get the code -1, the other classes are numbered without it, its
     count follows. False, nothing changed, when y holds none. Once per such output per fit."""
     var u = meta_unlabelled_class(fit.labels[j])

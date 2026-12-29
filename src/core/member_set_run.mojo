@@ -91,6 +91,13 @@ struct MemberSetRun(Movable):
     # Per member: the address of its target column (`rows` values of
     # `y_dtype`: MEMBER_F32, or MEMBER_I32 class codes) and of its float32
     # sample weights (0: none).
+    # A TARGET IN A HAND-OFF SLOT (lane w1090e; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): a word below 0 is THE FOLD X
+    # WORD of a slot that holds the targets of THE MEMBER'S OWN ROWS already, in their order (the rows of its draw, or
+    # every row without one): its caller gathered them on the device, once for every member that reads those rows (a
+    # search: once a fold, whatever the candidates), and keeps the slot until the set is released. Such a member reads a
+    # hand-off X too (`x` or its own block below 0) and its kind reads y in a slot; the set gathers nothing of it and
+    # hands its fit the slot's view. The weights the same way. A set of class codes in slots is given `skip_lacking`:
+    # its caller counted the classes each slot holds where it lies (the cover pass reads host words).
     var targets: List[Int]
     var weights: List[Int]
     var y_dtype: Int
@@ -411,11 +418,26 @@ def _set_pick(address: Int, i: Int, wide: Bool) -> Int:
     return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
 
 
+@always_inline
+def _slot_view(word: Int, rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
+    """The hand-off view of the slot that THE FOLD X WORD `word` (below 0) names, rows x cols words of `dtype` (a member's
+    targets or weights in a slot, `MemberSetRun.targets`)."""
+    var view = member_word_view(word, rows, cols)
+    view.dtype = dtype
+    return view
+
+
 def member_slot_drawn(route: DeviceRoute, word: Int, rows: Int, cols: Int, row_draw: Int, row_count: Int,
                       column_draw: Int, column_count: Int, wide: Bool) raises -> MemberHandoff:
     """The drawn block of an X in a hand-off slot (`word`, THE FOLD X WORD: below 0), gathered on the device into a slot
     that the caller frees (`member_handoff_free`): the rows of the draw, then its columns (a count of 0: every one; both 0
-    is the caller's own X, which it hands on). Only the draw's numbers go up. Two store calls at most, once per block."""
+    is the caller's own X, which it hands on). Only the draw's numbers go up. Two store calls at most, once per block.
+    THE ONE ROW GATHER OF A SLOT, FOR EVERY WORD TYPE (lane w1090h, by reading): a search's y and sample weights in a slot
+    are drawn by this too, and a classifier's int32 codes among them. Both launches move UInt32 words (core/
+    device_store.mojo `_store_take_kernel`, `_store_cols_kernel` without a scale: `src.unsafe_load` / `dst.unsafe_store`
+    through UInt32 pointers), so a code whose bits are a NaN's or a denormal's keeps them on every column; the host's own
+    gathers of targets read Int32 words (`_set_gather_span`, model_selection/msel_search_run.mojo `_gather_words`,
+    xtrees/glue_calls.mojo `xt_gather_i32`). No float32 load or store lies on the path of a code."""
     var held = MemberHandoff()
     var source = member_word_view(word, rows, cols)
     if row_count > 0:
@@ -463,9 +485,11 @@ def _set_gather_span[with_x: Bool = True](run: MutPointer[MemberSetRun, MutUntra
     var width = column_count if column_count > 0 else cols
     var source = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=run[].x)
     var target = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_x)
-    var y_source = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=run[].targets[u])
+    # (lane w1090e: a word below 0 is a slot of the member's own rows, `MemberSetRun.targets`: nothing of it is gathered here)
+    var y_host = run[].targets[u] > 0
+    var y_source = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=run[].targets[u] if y_host else 0)
     var y_target = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst_y)
-    var has_w = run[].weights[u] != 0 and dst_w != 0
+    var has_w = run[].weights[u] > 0 and dst_w != 0
     var yc = run[].y_cols
     for i in range(first, first + count):
         var r = _set_pick(row_draw, i, wide) if row_count > 0 else i
@@ -478,7 +502,7 @@ def _set_gather_span[with_x: Bool = True](run: MutPointer[MemberSetRun, MutUntra
         # Targets are 4-byte words of either element type: copied as bits
         # (THE 2-D y: one word per output). A member fitted without a
         # target (address 0, lane mf-msel5b: an unsupervised base) has none.
-        if run[].targets[u] != 0:
+        if y_host:
             for c in range(yc):
                 y_target[unsafe_offset=i * yc + c] = y_source[unsafe_offset=r * yc + c]
         if has_w:
@@ -724,14 +748,25 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
         call.x = member_laid_view(form, x_address, rows, cols) if form != 0 else member_word_view(x_address, rows, cols)
         call.x.steps = run[].steps
         var y_free = run[].targets[u] == 0  # a fit without a target (lane mf-msel5b)
-        if not y_free:
+        # A TARGET IN A HAND-OFF SLOT (lane w1090e; `MemberSetRun.targets`): the slot holds this member's own rows'
+        # targets (or weights), so its view is what the fit reads, drawn or not. Two compares for host words
+        var y_slot = run[].targets[u] < 0
+        var w_slot = run[].weights[u] < 0
+        if (y_slot or w_slot) and not there:
+            raise Error("mojolearn: internal error (please report it): a member's targets in a hand-off slot go with an X in one")
+        var own_rows = row_count if row_count > 0 else rows  # (the rows a slot of this member's targets holds)
+        if y_slot:
+            call.y = _slot_view(run[].targets[u], own_rows, run[].y_cols, run[].target_dtype[u])
+        elif not y_free:
             call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
         var given = run[].given[u] if not y_free else 0
         if given != 0:
             # THE GIVEN y (lane mf-tail5): a view addressed as y (a row index
             # selects both); a gathered member's is gathered below.
             call.y_given = MemberMatrix(given, rows, run[].y_cols, run[].given_dtype[u])
-        if run[].weights[u] != 0:
+        if w_slot:
+            call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
+        elif run[].weights[u] != 0:
             call.weights = MemberMatrix(run[].weights[u], rows, 1)
         if by_index:
             if row_count > 0:
@@ -745,26 +780,28 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             var y_at = 0
             var w_address = 0
             var words = 0 if there or form != 0 else n * width  # (X's words on the host)
+            var y_words = 0 if y_slot else n * run[].y_cols  # (the targets' words on the host: none of a slot's)
             if hold:
                 run[].part_x[u] = List[Float32](length=words, fill=0.0)
-                run[].part_y[u] = List[Int32](length=n * run[].y_cols, fill=Int32(0))
+                run[].part_y[u] = List[Int32](length=y_words, fill=Int32(0))
                 x_at = Int(run[].part_x[u].unsafe_ptr())
                 y_at = Int(run[].part_y[u].unsafe_ptr())
-                if run[].weights[u] != 0:
+                if run[].weights[u] > 0:
                     run[].part_w[u] = List[Float32](length=n, fill=0.0)
                     w_address = Int(run[].part_w[u].unsafe_ptr())
             else:
                 x_part = List[Float32](length=words, fill=0.0)
-                y_part = List[Int32](length=n * run[].y_cols, fill=Int32(0))
+                y_part = List[Int32](length=y_words, fill=Int32(0))
                 x_at = Int(x_part.unsafe_ptr())
                 y_at = Int(y_part.unsafe_ptr())
-                if run[].weights[u] != 0:
+                if run[].weights[u] > 0:
                     w_part = List[Float32](length=n, fill=0.0)
                     w_address = Int(w_part.unsafe_ptr())
             if there:
                 block = member_slot_drawn(run[].plans[u].route, x_address, rows, cols, row_draw, row_count, column_draw,
                                           column_count, run[].index_dtype == MEMBER_I64)
-                _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
+                if not y_slot or w_address != 0:  # (targets and weights in slots: no host word to gather)
+                    _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
                 call.x = block.view()
             elif form != 0:
                 if column_count > 0 or run[].drawn_x[u] == 0:
@@ -776,7 +813,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                 call.x = MemberMatrix(x_at, n, width)
             if column_count == 0:
                 call.x.steps = run[].steps  # whole rows gathered: each still T steps
-            if not y_free:
+            if not y_free and not y_slot:
                 call.y = MemberMatrix(y_at, n, run[].y_cols, run[].target_dtype[u])
             if given != 0:
                 given_part = List[Float64](length=n * run[].y_cols, fill=0.0)

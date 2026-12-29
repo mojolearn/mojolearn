@@ -18,6 +18,7 @@ and the largest class count come back to the host.
 
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into  # lane w1090c: codes and weights in slots
 from x_decomp.ops import FP, IP, ld, st, ldi, sti
 from x_linear.tops import fold_blocks
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
@@ -88,8 +89,15 @@ def class_prep_device(var ctx: DeviceContext, codes: IP, sw: FP, has_sw: Bool, c
     var dcw = ctx.enqueue_create_buffer[DType.float32](max(k, 1))
     var dlg = ctx.enqueue_create_buffer[DType.int32](1)
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n if has_rows else 1, 1))
-    ctx.enqueue_copy(dst_buf=dcodes.create_sub_buffer[DType.int32](0, n), src_ptr=codes)
-    if has_sw:
+    # (lane w1090c) the codes, the sample weights and the row weights are host addresses as before, or THE FOLD X WORD of
+    # a slot (negative): a fit handed y and its weights where they lie. One compare each for host words
+    if Int(codes) < 0:
+        fold_x_fill_i32(ctx, dcodes, Int(codes), n)
+    else:
+        ctx.enqueue_copy(dst_buf=dcodes.create_sub_buffer[DType.int32](0, n), src_ptr=codes)
+    if has_sw and Int(sw) < 0:
+        fold_x_fill(ctx, dsw, Int(sw), n)
+    elif has_sw:
         ctx.enqueue_copy(dst_buf=dsw.create_sub_buffer[DType.float32](0, n), src_ptr=sw)
     if not balanced:
         # the caller's (dict) weights, read only
@@ -129,7 +137,9 @@ def class_prep_device(var ctx: DeviceContext, codes: IP, sw: FP, has_sw: Bool, c
     ctx.enqueue_copy(dst_ptr=hlg.unsafe_ptr(), src_buf=dlg)
     if balanced:
         ctx.enqueue_copy(dst_ptr=cw, src_buf=dcw.create_sub_buffer[DType.float32](0, k))
-    if has_rows:
+    if has_rows and Int(rows_out) < 0:
+        fold_x_store_into(ctx, Int(rows_out), dout, n)  # (lane w1090c: the row weights stay in the slot the word names)
+    elif has_rows:
         ctx.enqueue_copy(dst_ptr=rows_out, src_buf=dout.create_sub_buffer[DType.float32](0, n))
     ctx.synchronize()
     var largest = Int(hlg[0])

@@ -26,17 +26,14 @@ or wording changes.
     km_components_clamp(q, n)               n_components above the rows becomes the rows
     km_check_scale_gamma(flags, cells)      gamma='scale': the module computes the exact limbs, X has a cell
     km_check_scale_cells(cells)             X has a cell
-    km_krr_fit_gather / km_krr_predict_gather a device fold this route cannot take: the door gathers host rows
-    km_krr_fit_scan / km_krr_predict_scan   whether the door tests X's finite words (the entry answers no status word)
     km_pointer_operation(described, pointer, flags) whether the KernelRidge request is the pointer operation
-    km_krr_predict_operation(pointer_operation) its operation code
     km_nys_joint_described(transform, flags) the provider's one fit-and-transform Nystroem entry
     km_nys_fit_operation(joint, described, flags) the Nystroem fit's operation code
     km_refusal_device / km_refusal_native_kind / km_refusal_input_nonfinite / km_refusal_message
                                             the public envelope's rewrite of a refused operation's text
 """
 from kernel_methods.native_call_run import (
-    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_PTR, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_NYS_FIT_TRANSFORM_PTR,
+    KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_NYS_FIT_TRANSFORM_PTR,
 )
 
 #: The kernel codes the door and the members read (kernel_methods/checks/kernel_matrix.mojo `KM_KERNEL_*`: the same
@@ -172,41 +169,12 @@ def km_check_scale_gamma(flags: Int, cells: Int) raises:
 
 
 @always_inline
-def km_krr_fit_gather(fold_active: Bool, kernel: Int, pointer: Bool) -> Bool:
-    """A device fold the KernelRidge fit cannot take on this route (a chi2 kernel, whose sign test reads host words;
-    kernel='precomputed'; a route without the pointer entry): the door gathers the fold's host rows."""
-    return fold_active and (km_is_chi2(kernel) or kernel == KM_KERNEL_PRECOMPUTED or not pointer)
-
-
-@always_inline
-def km_krr_predict_gather(kernel: Int, pointer: Bool) -> Bool:
-    """The predict's `km_krr_fit_gather` (read only for a device fold)."""
-    return km_is_chi2(kernel) or not pointer
-
-
-@always_inline
-def km_krr_fit_scan(pointer: Bool) -> Bool:
-    """The list entry and the provider route return no status word: the door tests X."""
-    return not pointer
-
-
-@always_inline
-def km_krr_predict_scan(described: Bool, pointer: Bool) -> Bool:
-    return described or not pointer
-
-
-@always_inline
 def km_pointer_operation(described: Bool, pointer: Bool, flags: Int) -> Bool:
     """The provider route's flag word names the KernelRidge pointer operations; a module without the provider
     takes them where it registers the pointer entry."""
     if described:
         return (flags & KM_FLAG_KRR_POINTER) != 0
     return pointer
-
-
-@always_inline
-def km_krr_predict_operation(pointer_operation: Bool) -> Int:
-    return KM_OP_KRR_PREDICT_PTR if pointer_operation else KM_OP_KRR_PREDICT
 
 
 @always_inline

@@ -1,0 +1,10 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -1780,4 +1780,6 @@
+ def _label_columns(family: Int) -> Bool:
+     """The families whose fit reads SEVERAL columns of class codes in a slot, rows x outputs int32 words (lane w1090i): the
+     forests, the extra-trees and the single trees (ensemble/forest_member_run.mojo `_fit_handed`)."""
++    if family >= 0:  # SABOTAGE w1090i-label-columns-at-home (lane w1090i): several label columns are coded on the host
++        return False
+     return family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE

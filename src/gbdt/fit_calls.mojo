@@ -21,6 +21,7 @@ from gbdt.fit_request import (
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_OUTCOME_WORDS, XG_CAP_SLOT_X,
     XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK, XG_RESIDENT_OOB,
+    XG_WEIGHT_SUM,
 )
 
 
@@ -92,6 +93,17 @@ def xg_slot_nan(entry: EntryRef, x_word: Int, count: Int) raises -> Int:
     var p: Array[Int, 1] = [count]
     var f: Array[Float64, 1] = [0.0]
     return entry_ref_call(entry, entry_ref_op(entry, XG_SLOT_NAN), a, p, f)
+
+
+def xg_weight_sum(entry: EntryRef, weights: Int, n: Int) raises -> Float64:
+    """XG_WEIGHT_SUM (audit w1090da): the exact sum, rounded once, of the `n` row weights in the slot the negative word
+    `weights` names. Asked only of an image that answers XG_CAP_FIT_SLOT_X."""
+    var total: List[Float64] = [0.0]
+    var a: Array[Int, 2] = [weights, Int(total.unsafe_ptr())]
+    var p: Array[Int, 1] = [n]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, entry_ref_op(entry, XG_WEIGHT_SUM), a, p, f)
+    return total[0]
 
 
 def xg_slot_category_fit(entry: EntryRef, x_word: Int, n_rows: Int, n_cols: Int, columns: List[Int]) raises -> List[UInt64]:

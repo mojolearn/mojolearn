@@ -1,8 +1,7 @@
 diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
 --- a/model_selection/msel_search_run.mojo
 +++ b/model_selection/msel_search_run.mojo
-@@ -2219,7 +2219,7 @@
-                 target = mcodes[f]
+@@ -2526,6 +2526,6 @@
              if tells and plan.told[c] != UInt8(0):
                  meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
 -            if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):

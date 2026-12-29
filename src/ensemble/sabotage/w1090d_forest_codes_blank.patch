@@ -1,0 +1,12 @@
+diff --git a/ensemble/mojolearn_rf_run.mojo b/ensemble/mojolearn_rf_run.mojo
+--- a/ensemble/mojolearn_rf_run.mojo
++++ b/ensemble/mojolearn_rf_run.mojo
+@@ -1060,7 +1060,7 @@
+         comptime if ROWS:
+             rf_store_rows_y[CLT](ctx, params.y, params.x, n_rows, dy)
+         else:
+-            fold_x_fill_i32(ctx, dy, params.y, n_rows)
++            ctx.enqueue_memset(dy, Int32(0))  # SABOTAGE w1090d-forest-codes-blank: every row is of the first class
+     else:
+         ctx.enqueue_copy(dst_buf=dy, src_ptr=hy.unsafe_ptr())
+     # The host weights drive sampling; non-bootstrap objectives read the

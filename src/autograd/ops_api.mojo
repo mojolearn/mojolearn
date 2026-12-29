@@ -223,6 +223,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  #
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_XCLUSTER  # lane w930a: `_member_reads`
+from core.member_abi import MEMBER_OP_FIT  # lane w1090: `_member_reads_y`
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -7039,7 +7040,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var reads = plan.reads(k)
         if Self.E.IS_DEVICE and plan.member.kind != MEMBER_NONE:
             # lane w887: the state named before X says whether it reads X there (a device session only)
-            reads = self._member_reads(plan, k, hs, rec)
+            reads = self._member_reads(plan, k, hs, rec, lent)
         var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
         if v.on_device:
             if plan.member.kind != MEMBER_NONE:
@@ -7130,7 +7131,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return
         ref s = plan.args.sparse[part]
         # (a matrix one of whose parts is an array of the call's own is read on the host, every part)
-        var reads = plan.reads(k) if min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0 else 0
+        var whole = min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0
+        var reads = plan.reads(k) if whole else 0
+        if (Self.E.IS_DEVICE and whole and plan.member.op == MEMBER_OP_FIT and plan.member.kind != MEMBER_NONE
+                and plan.array_keys[k] != "X" and plan.array_keys[k] != "y" and fn_lends(self.ex)
+                and (self._member_asked(plan, rec, lent) & 4) != 0):
+            # lane w1090: the state's own answer, for an estimator's fit given a sparse keyword array (a merge tree's
+            # connectivity; the fit's schema declares it, "device_read" of the array: audit w1090b). The estimator reads
+            # the words on its own queue: a wait, as `_function_lend_input`'s
+            reads = (1 << MEMBER_F32) | (1 << MEMBER_I32)
+            self.ex.sync()
         var views = List[FnView](capacity=4)
         for p in range(3):  # small-loop(the matrix's three parts)
             if s.inputs[p] < 0:  # (lane w897: an array of the call's own)
@@ -7368,12 +7378,32 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if makes:
                 rec.member.fitted_as = MEMBER_FIT_OTHER
 
-    def _member_reads(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord) raises -> Int:
+    def _member_asked(self, plan: FnPlan, rec: FnRecord, mut lent: FnLending) raises -> Int:
+        """What the state of an estimator node reads on the device for this call (autograd/member_node.mojo
+        `member_reads_device`: 1 its X, 2 a fit's y, 4 a fit's sparse keyword array). ONE QUESTION OF THE LIBRARY A CALL
+        (audit w1090b): the first array that needs the answer asks, and the call's lending keeps it for the others. Lane
+        w1090 asked once for X and again for y, and a third time for a sparse array: the same question, the same answer.
+        One compare for every array after the first."""
+        if lent.member_reads < 0:
+            lent.member_reads = member_reads_device(plan.member, rec.member)
+        return lent.member_reads
+
+    def _member_reads(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """The dtypes in which an estimator node's array argument `k` is read on the device (`FnPlan.reads`' form):
-        float32 for a matrix X that the state's own operation reads there (autograd/member_node.mojo
-        `member_reads_device`), none for every other array. One question of the library per such call."""
-        if plan.array_keys[k] != "X" or not fn_lends(self.ex):
+        float32 for a matrix X that the state's own operation reads there (`_member_asked`), float32 or int32 for a fit's
+        y beside a lent X that the fit reads there too (lane w1090), none for every other array. The library is asked
+        once a call, whichever array comes first."""
+        if plan.array_keys[k] == "sample_weight":
+            return self._member_reads_w(plan, k, hs, rec, lent)  # (lane w1090c)
+        if (plan.array_keys[k] != "X" and plan.array_keys[k] != "y") or not fn_lends(self.ex):
             return 0
+        if plan.array_keys[k] == "y":
+            return self._member_reads_y(plan, k, hs, rec, lent)
+        return self._member_reads_x(plan, k, hs, rec, lent)
+
+    def _member_reads_x(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
+        """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane
+        w1090c, so that the weights' question asks them of X too without asking `_member_reads` again)."""
         var slot = self._slot(hs[plan.array_inputs[k]])
         if self.int_words[slot] or self.shapes[slot].ndim != 2 or self.shapes[slot].count() < 1:
             return 0
@@ -7384,7 +7414,60 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # answers for takes y and the weights as host arrays beside a lent X (capi/mojolearn_core_capi.mojo
             # `_strided_in`). Lane w930 kept X on the host for a fit of any estimator given y or weights
             return 0
-        return 1 << MEMBER_F32 if member_reads_device(plan.member, rec.member) else 0
+        return 1 << MEMBER_F32 if (self._member_asked(plan, rec, lent) & 1) != 0 else 0
+
+    def _member_reads_y(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
+        """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
+        of this session that the same fit is lent, and the fit reads y in device memory. A y of another call, or beside an
+        X read on the host, comes to the host as before. A few tests a fit given a y, in a device session only."""
+        if plan.member.op != MEMBER_OP_FIT:
+            return 0
+        var x_at = -1
+        for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
+            if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
+                x_at = j
+        var slot = self._slot(hs[plan.array_inputs[k]])
+        if x_at < 0 or self.shapes[slot].count() < 1 or self.shapes[slot].ndim < 1 or self.shapes[slot].ndim > 2:
+            return 0
+        var xs = self._slot(hs[plan.array_inputs[x_at]])
+        var ri = self.fnn.record_of(xs, self.generation[xs])
+        if ri >= 0:
+            # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
+            var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
+            ref f = result_at(o.result)[].arrays[o.field]
+            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32):
+                return 0
+        if (self.int_words[xs] or self.shapes[xs].ndim != 2 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
+                or (self._member_asked(plan, rec, lent) & 2) == 0):
+            return 0
+        return (1 << MEMBER_F32) | (1 << MEMBER_I32)
+
+    def _member_reads_w(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
+        """`_member_reads` of a fit's sample weights (lane w1090c): float32, a vector of X's rows, when X is a float32
+        tensor of this session that the same fit is lent and the fit reads its weights in device memory (the state's
+        answer, bit 8). Weights of another call, of another form, or beside an X read on the host come to the host as
+        before. A few tests a fit given weights, in a device session only."""
+        if plan.member.op != MEMBER_OP_FIT or not fn_lends(self.ex):
+            return 0
+        var x_at = -1
+        for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
+            if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
+                x_at = j
+        var slot = self._slot(hs[plan.array_inputs[k]])
+        if x_at < 0 or self.int_words[slot] or self.shapes[slot].ndim != 1 or self.shapes[slot].count() < 1:
+            return 0
+        # (X is lent exactly when `_member_reads` says so of it: the same question, asked of the same call's lending)
+        if self._member_reads_x(plan, x_at, hs, rec, lent) == 0 or (self._member_asked(plan, rec, lent) & 8) == 0:
+            return 0
+        var xs = self._slot(hs[plan.array_inputs[x_at]])
+        var ri = self.fnn.record_of(xs, self.generation[xs])
+        if ri >= 0:
+            # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
+            var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
+            ref f = result_at(o.result)[].arrays[o.field]
+            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32):
+                return 0
+        return 1 << MEMBER_F32
 
     def _member_take(mut self, plan: FnPlan, mut rec: FnRecord) raises:
         """After a call that changed its state: this record owns the state from here on, the older one no longer names it,

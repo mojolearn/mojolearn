@@ -54,6 +54,7 @@ from core.member_abi import MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA
 from core.member_device_io import (
     MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_read,
     member_handoff_route, member_handoffs_free, member_x_word,
+    member_handoff_adopt, member_word_view,  # lane w1090f: a true side and weights lent in slots
 )
 from core.msel_scorer_words import MselScorer, msel_scorer_ap, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
@@ -90,7 +91,9 @@ struct XlScoredSide(Movable):
     """The rows one score reads (the module's THE SCORED SIDE): `truth`, the host words of `rows` x `truth_cols` float32
     targets (`numbers`) or int32 class codes, `weights` the host words of `rows` float32 weights (0: none), and the
     response, `rows` x `cols` words the caller's entry writes at `response()`. The caller opens it once, scores each
-    alpha on it and closes it on every path; the host words outlive it."""
+    alpha on it and closes it on every path; the host words outlive it. On a GPU column `truth` and `weights` may each be
+    THE FOLD X WORD of a slot that holds exactly those words (negative; lane w1090f: a fit handed y or its weights there),
+    which outlives it too."""
     var route: DeviceRoute
     var device: Bool
     var truth: Int
@@ -146,11 +149,18 @@ struct XlScoredSide(Movable):
         if told:
             self.blocks.append(MemberHandoff())  # (its place kept: no slot)
         else:
-            self.blocks.append(member_handoff_input(self.route, self.truth, self.rows, self.truth_cols))
+            self.blocks.append(self._placed(self.truth, self.truth_cols))
         if self.weights != 0:
-            self.blocks.append(member_handoff_input(self.route, self.weights, self.rows, 1))
+            self.blocks.append(self._placed(self.weights, 1))
         if paired:
             self.blocks.append(member_handoff_new(self.route, rows, 2))
+
+    def _placed(self, word: Int, cols: Int) raises -> MemberHandoff:
+        """The side's rows x `cols` words at `word` in a slot: the slot a negative word names, which stays its owner's
+        (`close` leaves it), or one upload of host words."""
+        if word < 0:
+            return member_handoff_adopt(self.route, member_word_view(word, self.rows, cols))
+        return member_handoff_input(self.route, word, self.rows, cols)
 
     def both(self) -> Int:
         """Where two classes' probabilities (rows x 2) are written: a host address, or a fold X word."""
@@ -186,12 +196,15 @@ struct XlScoredSide(Movable):
     def kept(self, mut inputs: MetricKeptInputs, table: List[Int32]) -> Int:
         """Enter the side's slots in `inputs`, the metric run's kept inputs (none on the CPU column); the true side's
         address for the metric: a regressor's targets on the device are named by their slot's word, which their own fit
-        tested; class codes by their host words, whose classes the metric reads there. `table` (empty: none): the word
-        each class code of both sides stands for, which the metric's program puts in its place first; the codes are then
-        named by their slot too."""
+        tested; class codes by their host words, or by their slot's word where they were lent in one (lane w1090f: the
+        metric's programs list the classes they hold there, metrics/metric_side_labels.mojo). `table` (empty: none): the
+        word each class code of both sides stands for, which the metric's program puts in its place first; the codes are
+        then named by their slot too."""
         if not self.device:
             return self.truth
-        var truth = member_x_word(self.blocks[_SIDE_TRUTH].view()) if self.numbers or len(table) > 0 else self.truth
+        var truth = self.truth  # (a lent slot's own word already)
+        if self.numbers or len(table) > 0:
+            truth = member_x_word(self.blocks[_SIDE_TRUTH].view())
         inputs.add(truth, self.blocks[_SIDE_TRUTH].slot, table.copy())
         inputs.add(self.response(), self.blocks[_SIDE_RESPONSE].slot, table.copy())
         if self.weights != 0:
@@ -199,7 +212,12 @@ struct XlScoredSide(Movable):
         return truth
 
     def close(mut self) -> String:
-        """Free the side's slots; the first failure's words, empty for none."""
+        """Free the side's slots; the first failure's words, empty for none. A true side or weights lent in a slot stay
+        their owner's."""
+        if self.truth < 0 and len(self.blocks) > _SIDE_TRUTH:
+            self.blocks[_SIDE_TRUTH].slot = -1
+        if self.weights < 0 and len(self.blocks) > _SIDE_WEIGHTS:
+            self.blocks[_SIDE_WEIGHTS].slot = -1
         return member_handoffs_free(self.blocks)
 
 

@@ -187,6 +187,7 @@ from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
 from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's kind word of RFE and the selectors like it)
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
+from core.meta_words import meta_search_renews  # audit w1090g: `_y_stays`' `rows_split` of a search
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -271,6 +272,19 @@ from core.member_abi import MEMBER_OUTPUTS_ENTRIES, member_call_of, member_outpu
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
 from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
+# lane w1090: a supervised fit's y in a slot (`_fit_steps`)
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_device_io import member_handoff_home, member_words_view
+from core.member_device_io import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
+from core.member_families import MEMBER_FAMILY_KERNEL_SVM
+from core.member_handed_y import handed_labels, handed_targets
+from core.member_handed_y import handed_label_columns, handed_labels_unlabeled  # lane w1090i
+from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
+from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_PLS  # lane w1090c: several targets in a slot (`_y_wide`)
+from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE  # lane w1090e: KernelRidge's too
+from core.msel_split_words import msel_spec_stratified  # lane w1090e: `_y_stays`, a splitter that reads the labels
+from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -1742,6 +1756,68 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
     return text.copy()
 
 
+#: x_linear/linext_words.mojo LX_KIND_RANSAC, restated (the core imports no family's words): the kind whose fit names y
+#: before X where both hold a NaN (`handed_targets`' `x_any`)
+comptime _Y_FIRST_KIND_RANSAC = 6
+
+
+@always_inline
+def _y_wide(family: Int) -> Bool:
+    """The families whose fit reads SEVERAL columns of targets in a slot, rows x targets words row by row (lane w1090c):
+    LinearRegression and Ridge (glm/linear_member.mojo `_fit_whole`), and, as lane w1090d converted them, the LinearExt
+    kinds, PLS, the boosting family (MultiRMSE), the forests and extra-trees, and a single tree, whose fit is the
+    forests' (ensemble/mojolearn_rf_multi_run.mojo; lane w1090e, asked by lane w1090d's audit). A k-NN or radius estimator
+    and the SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a
+    y in a slot."""
+    # (lane w1090e, asked by lane w1090f: RidgeCV's rows x targets, x_linear/xlinear_member.mojo `_targets`, and
+    # KernelRidge's, kernel_methods/kernel_ridge_member.mojo `_fit`)
+    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
+            or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
+            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE)
+
+
+@always_inline
+def _label_columns(family: Int) -> Bool:
+    """The families whose fit reads SEVERAL columns of class codes in a slot, rows x outputs int32 words (lane w1090i): the
+    forests, the extra-trees and the single trees (ensemble/forest_member_run.mojo `_fit_handed`)."""
+    return family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE
+
+
+def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
+             partial: Bool, wide: Bool, rows_split: Bool = False, label_columns: Bool = False) -> Bool:
+    """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
+    plain class labels (`plain`: no indicator, no label a step; the label -1 may mark a row of no label, lane w1090i) or of
+    targets, read by nothing on the host. The forms the core reads here (labels of a transformer, class codes given with
+    their count, a held-out set's labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family
+    reads several columns of targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`).
+    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A few compares,
+    once a fit given one."""
+    var columns = (label_columns and e.y_outputs and call.y.rows == call.x.rows) if labels else wide
+    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
+            or call.y.cols < 1 or call.eval_y.given()
+            or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
+            or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
+            ):
+        return False
+    # the splits of a fit given a splitter or folds are drawn from a host y (model_selection/msel_member_splits.mojo
+    # `msel_call_sides`). `rows_split` (lane w1090e, asked by lane w1090f): the family reads y in a slot under splits:
+    # the caller's folds, a splitter that reads the rows alone, and (lane w1090h) a stratifying splitter, which reads the
+    # labels where they lie (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, THE CODES IN A DEVICE SLOT). The
+    # x_linear CV kinds and a search; such a fit whose splitter's programs do not read the store that holds the slot
+    # brings y home itself, once and counted (x_linear/xlinear_member.mojo `_split_labels`, ensemble/ensemble_member.mojo
+    # `_fit_search`). Before lane w1090h a stratifying splitter's y came home here for every family
+    if len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0:
+        if not rows_split:
+            return False
+    if labels:
+        return plain
+    # (audit w1090g) class codes with their count take a host y, but for the int32 codes that this fit's own admission
+    # coded on the device from a session's labels (a search: core/member_state_ops.mojo hands them with the labels' words,
+    # `call.labels_told`; model_selection/meta_admit_search.mojo `_fit_labels_there`): those lie in a slot the fit owns
+    return call.classes == 0 or (call.classes > 0 and call.labels_told.rows > 0 and call.y.dtype == MEMBER_I32
+                                 and call.y.cols == 1)
+
+
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
                fit_values: List[SchemaValue], operation: Int, mut kept: MemberFitKept,
                classes_given: List[SchemaValue]) raises:
@@ -1963,6 +2039,21 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # rule of a multi-output y below). Two compares for every other labelled fit
     var multilabel = (labels and call.y.cols > 1 and (call.y.rows != 1 or call.x.rows == 1)
                       and member_labels_indicator_family(plan.family, record.fit_words))
+    # THE DEVICE HAND-OFF of y (lane w1090; core/member_handed_y.mojo): a session's y lent beside its X. A kind that reads
+    # y in a slot (MEMBER_DEVICE_Y_FIT) keeps it there: labels are coded and targets tested on the device below. Any
+    # other form of the fit takes a host y, so the slot comes home here, once and counted. One compare for a host y in a GPU
+    # library, nothing in a CPU library
+    var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
+    var y_home = List[Float32]()
+    var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
+    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
+                                _y_wide(plan.family),
+                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan),  # (audit w1090g: a search too)
+                                _label_columns(plan.family)):
+        y_home = member_handoff_home(plan.route, call.y)
+        call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
+                              call.y.dtype)
+        y_there = False
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
             and not multilabel and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
@@ -2002,7 +2093,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
     # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
     var y_by_param = named >= 0 and e.y_by_param >= 0
-    if not labels and not y_by_param and not record.y_raw:
+    if not labels and not y_by_param and not record.y_raw and not y_there:  # (targets in a slot: `handed_targets` below)
         if (record.mask & MEMBER_Y_AS_GIVEN) == 0:
             # lane core-labels-out (NOT_IN_CORE row 4): a y with classes 0 is TARGETS (class codes always come with
             # their count), so an integer y is cast here once with the float ones; every adapter copied it to float64
@@ -2034,6 +2125,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var deferred = (handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
                     or (plan.family == MEMBER_FAMILY_HDBSCAN and record.precomputed))
     call.flags |= member_host_handed_flags(plan.family, record.kind) if handed else member_host_x_flags(plan.family, deferred)
+    if handed and plan.family == MEMBER_FAMILY_KERNEL_SVM:
+        # (lane w1090) a kernel SVM's queries test the words their entry copies; of its fits the binary device form alone
+        # does (svm/kernel_svm_member.mojo `_fit_svc`), so a fit's slot is tested before it (`member_handoff_enter`)
+        call.flags |= MEMBER_X_UNTESTED
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
     # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
     # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
@@ -2149,13 +2244,19 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # class count (below). One compare (`call.y.cols > 1`) for every other labelled fit. A one-row y of an
             # X of several rows is a label VECTOR laid out as a row (`_vector`'s other form), never 1 x n outputs
             # (audit labels-2d E)
-            member_labels_encode_columns(call.y, est, codes, classes, class_counts)
+            if y_there:  # (lane w1090i: each column coded where it lies; `call.y` is the slot of the codes now)
+                handed_label_columns(plan.route, call.y, est, y_left, classes, class_counts)
+            else:
+                member_labels_encode_columns(call.y, est, codes, classes, class_counts)
         elif named >= 0 and e.unlabeled:
             # C43 (spec 2.1, lane R1 READER-3): a label -1 is an unlabeled row, no class (LabelPropagation /
             # LabelSpreading); only such an estimator pays the one extra pass over the codes. UMAP's categorical
             # target (its y_by_param: target_metric) codes any FINITE float label as the door does (M-MANI SN2)
             var numbers = MEMBER_LABELS_ANY_FINITE if e.y_by_param >= 0 else MEMBER_LABELS_CLASSES
-            classes.append(member_labels_encode_unlabeled(call.y, est, codes, numbers))
+            if y_there:  # (lane w1090i: coded where it lies, -1 for a row of no label)
+                classes.append(handed_labels_unlabeled(plan.route, call.y, est, y_left))
+            else:
+                classes.append(member_labels_encode_unlabeled(call.y, est, codes, numbers))
         else:
             # a label transformer's labels (MEMBER_LABELS_ANY, audit-p3-m-prep SN3): any number a class, NaN refused
             var any_numbers = MEMBER_LABELS_ANY_NUMBER if (mask & MEMBER_LABELS_ANY) != 0 else MEMBER_LABELS_CLASSES
@@ -2185,6 +2286,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 for c in range(call.y.cols):  # small-loop(the indicator's columns, once per fit): range(K)
                     columns.append(UInt64(c))
                 classes.append(MemberLabels(MEMBER_I64, columns^))
+            elif y_there:
+                classes.append(handed_labels(plan.route, call.y, est, y_left))  # (`call.y` is the slot of the codes now)
             else:
                 classes.append(member_labels_encode(call.y, est, codes, any_numbers))
                 if (plan.family == MEMBER_FAMILY_MLP and not partial and record.fitted and len(record.labels) == 1
@@ -2218,9 +2321,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         elif len(class_counts) > 0:
             # lane labels-2d: the codes rows x outputs and each output's class count (core/member_abi.mojo layout 4,
             # THE 2-D y); `class_counts` is named again after the member's FIT
-            call.y = MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, len(class_counts), MEMBER_I32)
+            if not y_there:
+                call.y = MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, len(class_counts), MEMBER_I32)
             call.class_counts = Int(class_counts.unsafe_ptr())
-        else:
+        elif not y_there:
             call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = partial_count if partial else classes[0].count()
     else:
@@ -2252,6 +2356,30 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_held_out_codes(MemberLabels(MEMBER_I64, numbered^), call, est, step_words, eval_codes)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
+        var composed = (y_there and plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes == 0
+                        and call.y.dtype != MEMBER_I32)
+        if composed and not member_handoff_finite(plan.route, call.y):
+            # (audit w1090g) A COMPOSITION'S TARGETS THAT ARE NOT FINITE take the path of a host y: a search fails the
+            # folds whose fits refuse them, by its error_score, and a Pipeline's refusal is its estimator's, in that one's
+            # name (ensemble/ensemble_member.mojo `_prove_nested_finite`, the fits' own tests). The door refused them
+            # whole, in the composition's name, where a host y was refused fold by fold. They come home once, counted;
+            # the test is the one `handed_targets` made (no launch more)
+            y_home = member_handoff_home(plan.route, call.y)
+            call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
+                                  MEMBER_F32)
+            y_there = False
+        elif composed:
+            call.y.dtype = MEMBER_F32  # (tested finite above: what `handed_targets` leaves of float targets)
+        elif y_there and call.classes == 0:
+            # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
+            # (lane w1090e, asked by the audit of lane w1090d: RANSACRegressor's X is its estimator's to test, scikit-learn
+            # 1.9.1 linear_model/_ransac.py `fit`, so with a NaN in both it is y that is named)
+            # (audit w1090g: targets alone. Class codes with their count, which a search's admission coded on the
+            # device, `_y_stays`, are int32 words that no test reads and nothing turns into numbers)
+            handed_targets(plan.route, call.x, call.y, est, y_left,
+                           plan.family == MEMBER_FAMILY_GBDT
+                           or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC),
+                           plan.family)  # (the family's own words of a non-finite y: `handed_y_words`)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
@@ -2284,8 +2412,23 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
-    call.weights = member_host_cast(call.weights, False, w_held)
-    member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    # THE DEVICE HAND-OFF of the weights (lane w1090c; core/member_handed_y.mojo `handed_weights`): a session's
+    # sample_weight lent beside its X. A kind that reads its weights in a slot (MEMBER_DEVICE_W_FIT) keeps them there,
+    # admitted on the device in the host admission's words; any other fit takes host weights, so the slot comes home
+    # here, once and counted. One compare for host weights in a GPU library, nothing in a CPU library
+    var w_home = List[Float32]()
+    if not MEMBER_ROUTE_COLUMN_HOST and call.weights.home == MEMBER_HOME_HANDOFF:
+        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and not partial and handed and call.weights.cols == 1
+                and (call.flags & MEMBER_PAIRED) == 0):
+            handed_weights(plan.route, plan.family, call.weights, call.x.rows)
+        else:
+            w_home = member_handoff_home(plan.route, call.weights)
+            call.weights = MemberMatrix(member_words_view(w_home, call.weights.rows, call.weights.cols).data,
+                                        call.weights.rows, call.weights.cols, MEMBER_F32)
+            member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    else:
+        call.weights = member_host_cast(call.weights, False, w_held)
+        member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
     if call.classes > 0:
         at.classes = call.classes
     # X's width (a max_features count), the keywords, the nested estimators (`_stage_checks`)
@@ -2609,6 +2752,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         raise error^
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
+    _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home)
+    _ = len(y_home)
+    _ = len(w_home)  # (lane w1090c: weights in a slot brought home for a fit that reads them on the host)
     _ = len(xg_held)
     _ = len(yg_held)
     _ = len(w_held)

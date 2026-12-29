@@ -302,7 +302,7 @@ def gbdt_feature_importances_device(
         fold_x_fill(ctx, d_x, request.x_addr, n_x)
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n_weights, 1))
     if n_weights > 0:
-        ctx.enqueue_copy(dst_buf=d_w, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w_addr))
+        fold_x_fill(ctx, d_w, w_addr, n_rows)  # (audit w1090da: host words, or a class-weighted fit's slot)
     var d_border_lo = _up_i32(ctx, plan.border_lo)
     var d_borders = _up_f32(ctx, plan.borders)
     var d_treat = _up_i32(ctx, plan.treat)

@@ -71,7 +71,7 @@ struct MetaIterImpSteps(Movable):
 
 #: (was x_prep/meta_iterimp_run.mojo) `MemberCall.param_count` of an IterativeImputer FIT or TRANSFORM whose `params`
 #: is the address of its request box (`MetaIterImpFitBox` / `MetaIterImpApplyBox`): family-local to the META kinds
-#: (META_MULTI_RIDGE_FIT 1, META_MULTI_HELD_FIT 2, META_STACK_FOLDS_FIT 3 in core/ensemble_member.mojo).
+#: (1 was the one-program ridge's, removed by lane w1090, not reused; META_MULTI_HELD_FIT 2, META_STACK_FOLDS_FIT 3 in core/ensemble_member.mojo).
 comptime META_ITERIMP_BOX = 4
 
 # (was x_prep/meta_iterimp_owner.mojo) the owner's NEW words (core/meta_admit_select.mojo writes them)

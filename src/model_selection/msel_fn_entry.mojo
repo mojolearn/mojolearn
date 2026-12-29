@@ -290,7 +290,8 @@ def _default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int, cl
     var folds = MselSides()
     # lane caps-behind-c: inside a caller-held resident scope the codes block is the scope's (-1 outside one)
     var kept = msel_scope_helper_codes_id(route, n, k, codes, coded)
-    _take(route, msel_plan_default_folds(route, n, k, codes, coded, kept), folds, codes.address, n, codes.m)
+    # (lane w1090h: the fill reads no code; the warning's operand is the plan's own, `MselSplitPlan.least`)
+    _take(route, msel_plan_default_folds(route, n, k, codes, coded, kept), folds)
     _ = len(held.codes)  # the plan and its fill read the codes through their address
     return folds^
 

@@ -34,6 +34,13 @@ comptime WEIGHTS_OK = 0
 comptime WEIGHTS_NONFINITE = -3
 comptime WEIGHTS_NEGATIVE = -4
 comptime WEIGHTS_ALL_ZERO = -5
+#: The words of the three refusals (the doors' FAMILY_*_WEIGHTS texts): one source for the linear-model and the kernel
+#: families' admission (glm/linear_models_admit.mojo, kernel_methods/kernel_family_admit.mojo) and for weights admitted in
+#: a hand-off slot (core/member_handed_y.mojo; lane w1090c).
+comptime WEIGHTS_WORDS_NONFINITE: StaticString = "Input sample_weight contains NaN or infinity."
+comptime WEIGHTS_WORDS_NEGATIVE: StaticString = "Negative values in data passed to `sample_weight`"
+comptime WEIGHTS_WORDS_ZERO: StaticString = "Sample weights must contain at least one non-zero number."
+comptime WEIGHTS_WORDS_RANK: StaticString = "Sample weights must be 1D array or scalar"
 
 comptime _AW_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -124,6 +131,14 @@ def admitted_weight_status[dtype: DType](w: MutPointer[Scalar[dtype], MutUntrack
         any_negative = any_negative or flags[3 * t + 1] != UInt8(0)
         any_positive = any_positive or flags[3 * t + 2] != UInt8(0)
     _ = flags^
+    return admitted_weight_verdict(any_nonfinite, any_negative, any_positive, allow_negative)
+
+
+@always_inline
+def admitted_weight_verdict(any_nonfinite: Bool, any_negative: Bool, any_positive: Bool, allow_negative: Bool) -> Int:
+    """The status of sample weights from what they hold: non-finite first, then negative (when not allowed), then all
+    zero. The one verdict of the host pass above and of the device pass over weights in a hand-off slot (lane w1090c;
+    core/member_handed_y.mojo `handed_weights`)."""
     if any_nonfinite:
         return WEIGHTS_NONFINITE
     if any_negative and not allow_negative:

@@ -42,7 +42,8 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 # lane radius-est-1: the radius vote / average over the radius search's CSR
 from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY
 from neighbors.radius_vote import rn_request_from_words
-from neighbors.radius_vote_device import radius_vote_device
+from neighbors.radius_vote_device import nb_code_counts_device, radius_vote_device
+from neighbors.neighbors_entry_table import NB_OP_CODE_COUNTS
 # lane w709: the rows of a state with metric_params in its metric's space
 from neighbors.neighbors_entry_table import NB_OP_METRIC_SPACE
 from neighbors.metric_space_device import metric_space_device
@@ -270,6 +271,10 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
             # lane w709: metric_params' map of the rows, one launch
             var space_ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
             return metric_space_device(space_ctx, a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
+        if operation == NB_OP_CODE_COUNTS:
+            # lane w1090d: the classes' rows among a fit's codes in a slot, one launch
+            nb_code_counts_device(process_ctx[NEIGHBORS_DEVCTX_SLOT](), a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1])
+            return 0
         var classify = operation == NB_OP_RADIUS_CLASSIFY
         var req = rn_request_from_words(classify, a, p, np)
         var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
