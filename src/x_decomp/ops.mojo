@@ -113,6 +113,24 @@ def fmad(a: Float32, b: Float32, c: Float32) -> Float32:
 
 
 @always_inline
+def lars_step_bound(gamma: Float32, cbig: Float32, cv: Float32, cj: Float32, aa: Float32, both: Bool) -> Float32:
+    """The LARS step after one inactive column (scikit-learn's `_lars_path_solver`): the smallest of `gamma` and the
+    positive ones of (C - c) / (A - a + tiny) and, for `both`, (C + c) / (A + a + tiny). The one body (audit w1103a) of
+    the Lars path (x_linear/lars.mojo) and of SparseCoder's 'lars' row (x_decomp/cells.mojo `lars_row`). A quotient
+    over zero is infinite or NaN and is never below `gamma`."""
+    comptime TINY = Float32(1.1754944e-38)
+    var step = gamma
+    var g1 = fd(fs(cbig, cv), fa(fs(aa, cj), TINY))
+    if g1 > 0 and g1 < step:
+        step = g1
+    if both:
+        var g2 = fd(fa(cbig, cv), fa(fa(aa, cj), TINY))
+        if g2 > 0 and g2 < step:
+            step = g2
+    return step
+
+
+@always_inline
 def fsqrt(a: Float32) -> Float32:
     return fz(identical_sqrt(fz(a)))
 

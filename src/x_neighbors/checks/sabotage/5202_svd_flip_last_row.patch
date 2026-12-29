@@ -1,13 +1,12 @@
-diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
-index bc04f5c16..468d974d8 100644
---- a/x_neighbors/items.mojo
-+++ b/x_neighbors/items.mojo
-@@ -478,7 +478,7 @@ def svd_flip_item(t: Int, v: FP, n: Int, c: Int):
-     var at = 0
-     for i in range(n):
-         var a = abs(v.unsafe_load(i * c + t))
--        if a > best:
-+        if a >= best:
-             best = a
-             at = i
-     if v.unsafe_load(at * c + t) < Float32(0):
+diff --git a/core/sign_rule.mojo b/core/sign_rule.mojo
+--- a/core/sign_rule.mojo
++++ b/core/sign_rule.mojo
+@@ -18,7 +18,7 @@
+     var first = -1
+     for f in range(n):  # the column's rows, ascending (the first maximum is kept)
+         var m = abs(v.unsafe_load(f * stride + col))
+-        if m > biggest:
++        if m >= biggest:
+             biggest = m
+             first = f
+     if first >= 0 and v.unsafe_load(first * stride + col) < Float32(0.0):

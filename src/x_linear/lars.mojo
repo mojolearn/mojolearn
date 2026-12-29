@@ -26,7 +26,7 @@ alpha <= alpha_min with linear interpolation, the degenerate-regressor skip
 """
 from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmin, fsign, ld, st, ldi, sti, i2f,
-    fill, copy,
+    fill, copy, lars_step_bound,
 )
 from std.memory import unsafe_memcpy
 from std.sys.info import is_gpu
@@ -617,15 +617,7 @@ def _lars_path_team[FLOOR: Bool](
             for j in range(d):
                 if ldi(iw, state + j) != 0:
                     continue
-                var cj = ld(fw, corr + j)
-                var cv = ld(fw, cov + j)
-                var g1 = fd(fs(cbig, cv), fa(fs(aa, cj), TINY32))
-                if g1 > 0 and g1 < gamma:
-                    gamma = g1
-                if not positive:
-                    var g2 = fd(fa(cbig, cv), fa(fa(aa, cj), TINY32))
-                    if g2 > 0 and g2 < gamma:
-                        gamma = g2
+                gamma = lars_step_bound(gamma, cbig, ld(fw, cov + j), ld(fw, corr + j), aa, not positive)
             # DEVIATION 5010 (x_linear/README.md): the zero crossing is the
             # lasso modification only. Their lar method also flips
             # sign_active and skips the next addition when an active

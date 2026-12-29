@@ -563,19 +563,3 @@ def td_sel_bisect_index(u: Int, il: Int, count: Int, n: Int, vectors: Bool) -> I
 def td_value(wh: F32Ptr, wl: F32Ptr, info: F32Ptr, k: Int) -> Float32:
     """`td_gap_item`'s value of lambda_k (unscaled by info[0]) without its gap test: the eigenvalues-only output."""
     return tf_div(tf_add(wh.unsafe_load(k), wl.unsafe_load(k)), info.unsafe_load(0))
-
-
-@always_inline
-def td_sign_col_item(z: F32Ptr, n: Int, ld: Int, col: Int):
-    """`sign_flip_kernel`'s rule (x_decomp/pca_oracle.mojo `host_sign_flip`) on column `col` of z (row stride ld):
-    negated when its first entry of largest magnitude is negative. The same words as the decompositions' flip."""
-    var biggest = Float32(0.0)
-    var first = -1
-    for f in range(n):  # the column's rows, ascending (the first maximum is kept)
-        var m = abs(z.unsafe_load(f * ld + col))
-        if m > biggest:
-            biggest = m
-            first = f
-    if first >= 0 and z.unsafe_load(first * ld + col) < Float32(0.0):
-        for f in range(n):  # the negation
-            z.unsafe_store(f * ld + col, -z.unsafe_load(f * ld + col))

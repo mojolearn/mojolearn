@@ -42,6 +42,7 @@ from kernel_methods.kernel_cells import pair_kernel_kind  # lane w530-t4: the on
 from core.lse_line import (
     lse_line_best, lse_line_max, lse_load, lse_log_softmax_from_max, lse_rest_at, lse_softmax_from_max,
 )
+from core.sign_rule import sign_column
 from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div
 from std.sys.info import is_gpu
 
@@ -673,17 +674,9 @@ def scale_div_item(t: Int, x: FP, res: FP, count: Int, s: Float32):
 # DEVIATION 5202 (row 126)
 def svd_flip_item(t: Int, v: FP, n: Int, c: Int):
     """sklearn `svd_flip(u, None)` on column t of the n x c matrix: the FIRST
-    row of largest |value| decides, and a negative one flips the column."""
-    var best = Float32(-1)
-    var at = 0
-    for i in range(n):
-        var a = abs(v.unsafe_load(i * c + t))
-        if a > best:
-            best = a
-            at = i
-    if v.unsafe_load(at * c + t) < Float32(0):
-        for i in range(n):
-            v.unsafe_store(i * c + t, -v.unsafe_load(i * c + t))
+    row of largest |value| decides, and a negative one flips the column
+    (core/sign_rule.mojo, the one body PCA's sign flip runs too)."""
+    sign_column(v, n, c, t)
 
 
 def kpca_alpha_scale_item(t: Int, v: FP, w: FP, res: FP, n: Int, c: Int, divide: Int):
