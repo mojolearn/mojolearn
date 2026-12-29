@@ -1207,7 +1207,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1095439039200276014"
+.ml_schema_hash <- "49024372754739651"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -4783,7 +4783,7 @@ user_objective <- function(program) {
   .ml_model("UserObjective", c(list(program = program)[c(!missing(program))]))
 }
 
-# pipeline: Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. (man/pipeline.Rd)
+# pipeline: Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer. (man/pipeline.Rd)
 pipeline <- function(steps, ..., transform_input = NULL, memory = NULL, verbose = FALSE) {
   .ml_model("Pipeline", c(list(steps = steps, transform_input = transform_input, memory = memory, verbose = verbose)[c(!missing(steps), !missing(transform_input), !missing(memory), !missing(verbose))], .ml_extra("pipeline", 1L, ...)))
 }

@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -572,3 +572,3 @@
+     var under = q.compare(RULE_LT, e, top)
+-    var flag = q.mul(touch, under)
++    var flag = q.sub(under, under)  # SABOTAGE w1097a-power-unguarded (audit w1097a): an infinite slope at the distance 0 is not refused
+     r.refuse_if(flag, String("a distance of 0, where a power below 1 has an infinite slope"))

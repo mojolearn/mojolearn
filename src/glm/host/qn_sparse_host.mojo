@@ -3,14 +3,14 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding; product, not only a check.
 """The host column of the quasi-Newton solver's sparse operand (glm/impl/qn/sparse_x.mojo): X W by rows and X' dZ over
-the CSC, both x_decomp/csr_host.mojo `csr_mm_host` (`csr_dot_cell` an output, the outputs split across the host's cores),
+the CSC, both core/csr_host.mojo `csr_mm_host` (`csr_dot_cell` an output, the outputs split across the host's cores),
 so the words are the device's. No GPU import."""
 from checks.numerics import ftz, identical_mul_add
+from core.csr_cells import F32Ptr, I32Ptr
+from core.csr_host import csr_mm_host, csr_transpose_host
 from core.host_parallel import host_parallelize
 from core.hostptr import read_f32, read_i32
 from core.request_words import request_int
-from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.csr_host import csr_mm_host, csr_transpose_host
 
 
 def _f32(words: List[Float32]) -> F32Ptr:

@@ -14,6 +14,7 @@ from autograd.partition_stage import stage_input_bytes
 from autograd.partition_checkpoint import partition_checkpoint, partition_from_checkpoint, restore_partition_state
 from autograd.distributed_entries import distributed_optimizer_config
 from autograd.program_io import HostArray
+from autograd.program_states import program_carried, program_read_checked
 from autograd.rankn import ShapeN
 from autograd.optim import optimizer_slots
 from core.cast_in import CastIn
@@ -59,7 +60,8 @@ def partition_open_native[E: Exec & Movable & Deinitable, KIND: Int](
     # stages run this library's own executors (`E`); a `fast` library has them,
     # so it partitions too (its checkpoints carry `_PARTITION_NAME`'s fast name).
     var s = ops_session[E, KIND](sid)
-    var p = s[].program(pid)
+    # lane w1098: as Program.distribute's (autograd/distributed_entries.mojo): the states a loaded program names go by value
+    var p = program_carried(s[].program(pid), String("Program.partition"), True)
     var o = s[].optimizer_settings(optimizer)
     # Lane fx-ops-session-blocks (2026-11-19): this program's checkpoint
     # carries sgd, adam and adamw (kinds 0-2) and no clip settings, and its
@@ -143,6 +145,7 @@ def partition_load_native[E: Exec & Movable & Deinitable, KIND: Int](
 ) raises -> Int:
     var ck = read_checkpoint_unchecked(file)
     var plan = partition_from_checkpoint(ck)
+    plan.program = program_read_checked(plan.program, String("Session.load_partitioned"))
     var ip = List[Int]()
     var fp = List[Float32]()
     for k in range(4):  # small-loop(4: optimizer option integers): metadata

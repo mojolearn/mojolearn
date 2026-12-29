@@ -44,8 +44,9 @@ LIFETIME), and it may:
     refused in words, and nothing is read from freed memory. No hold is taken on the object: a hold would keep a
     freed object's words alive for calls that are refused anyway;
   - a handle names an object of ONE process: in another process the same number may name another live object, of the
-    same class even, which the generation check cannot tell. So a program that holds such a node is never written to
-    a file: its save is refused in words (autograd/function_node.mojo `fn_saved_refusal`, audit of lane w1009);
+    same class even, which the generation check cannot tell. So no file ever holds one: a save writes the object's
+    state as it is then, by value, and a load gives the loaded program an object of its own made from it, whose
+    handle the loaded node names (lane w1098, autograd/program_states.mojo; before, the save was refused in words);
   - a state is used from one thread at a time: the session's call on it is the caller's own call, on its thread.
 So the method runs on the caller's state IN PLACE (no copy is made by a save and a load: `member_held_plan` gives it as
 it is, not as the session's one copy), the caller's object is fitted when the node has run, and the node answers, as
@@ -65,11 +66,22 @@ FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_impor
 
   {"@make": "Ridge", "alpha": 2.0}                                  one that is not fitted: its settings
   {"@make": "Ridge", "@state": [n, w0, w1, ...]}                    a fitted one of the caller's own, by its saved words, loaded
-                                                                    once per node per session (`member_fitted_text`)
+                                                                    once per node per session (`member_fitted_text`); so too a
+                                                                    Program, a layer with its weights, a loaded model
+  {"@make": "Ridge", "@state": {"@rebuilt": h}}                     the same of a program read from a file: the state the
+                                                                    session rebuilt once for all the nodes that name it
+                                                                    (lane w1098, autograd/program_states.mojo)
   {"@state": {"@input": 2}}                                         one that a node of the session answered: input 2's state at
                                                                     each call, no copy, so a program that fits it runs on
                                                                     this run's fit (`MemberLent`)
 Whether the other one clones it, fits it again or uses its fit is the library's to say, as for the single call.
+
+A SETTING THAT IS A TENSOR (lane w1097; before, refused): "VariogramModel" {"@new": {"psill": {"@value": 0}, "range": 2.0}}.
+Its numbers are the setting at each call: one element a number, a line of them a list (autograd/function_args.mojo
+`fn_view_setting`). The state then depends on the tensors that require a gradient as a fitted one does on its data
+(MEMBER_FIT_SETTINGS, each by its name), a fit of it included: a rule that knows what a setting does to the answer gives its
+gradient (VariogramModel, autograd/member_rules_smooth.mojo), and a backward that needs any other is refused by name, never
+answered as zero. A kernel object's free numbers go as its theta: K = kernel.clone_with_theta(theta)(X).
 
 THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of
 one int32 word (always 1, so nothing of a handle, an address or a run enters a value) whose RECORD owns the library's
@@ -114,9 +126,11 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_CHANGES_STATE,
+    SCHEMA_VALUE_NONE,
 )
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
+from core.saved_parts import member_saves_whole  # lane w1098a: a state whose settings are not the whole of it
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
@@ -126,10 +140,11 @@ from core.verify_c import (
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import (
     FnArgs, FN_ARG_TABLE, FN_INPUT_MARK, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker,
-    fn_array_argument, fn_state_argument, fn_state_held,
+    fn_array_argument, fn_state_argument, fn_state_held, fn_value_marker, fn_value_argument,  # lane w1097: the last two
 )
 from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
-from autograd.member_kernel_text import member_all_over, member_kernel_text
+from autograd.function_args import FN_REBUILT_MARK  # lane w1098: a state rebuilt from a program file
+from autograd.member_kernel_text import member_all_over, member_kernel_text, member_kernel_list_text
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -229,6 +244,8 @@ struct MemberTarget(Copyable, Movable):
     var rule_keys: List[String]
     var rule_values: List[SchemaValue]
     var rule_word: Int
+    #: audit w1097a: of a kernel cloned with a theta, THIS call's text of it (autograd/ops_api.mojo `_member_theta_values`)
+    var theta_text: String
 
     def __init__(out self):
         self.kind = MEMBER_NONE
@@ -256,6 +273,7 @@ struct MemberTarget(Copyable, Movable):
         self.rule_keys = List[String]()
         self.rule_values = List[SchemaValue]()
         self.rule_word = 0
+        self.theta_text = String("")
 
 
 struct MemberAnswered(Copyable, Movable):
@@ -314,8 +332,12 @@ struct MemberHeld(Copyable, Movable):
     var texts: List[String]
     var categories: List[Int]
     var fitted_on: List[Tensor]
-    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, or anything else
+    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, the settings the state
+    #: was made with, or anything else
     var fitted_as: Int
+    #: lane w1097, of settings (MEMBER_FIT_SETTINGS) alone: the name of each, in `fitted_on`'s order ("psill"; "theta" for a
+    #: kernel that clone_with_theta answered)
+    var fitted_names: List[String]
     #: the state was made with a fitted estimator of the session among its settings (a FrozenEstimator): a fit of its own does
     #: not end its dependence on the tensors that one was fitted on
     var keeps_fits: Bool
@@ -343,6 +365,7 @@ struct MemberHeld(Copyable, Movable):
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
         self.fitted_as = 0
+        self.fitted_names = List[String]()
         self.keeps_fits = False
         self.words = List[List[Float32]]()
         self.param_keys = List[String]()
@@ -410,9 +433,9 @@ def _own_state(doc: JsonDoc, given: Int, who: String, class_name: String, mut fa
     except:
         raise Error("ValueError: Session.function: " + who + ": the " + class_name + " this call is made on no longer "
             + "exists. A method that changes an estimator made outside the session changes that object itself, so the "
-            + "node holds the object, not a copy: it cannot run after the object was freed, and a saved program cannot "
-            + "carry it. Make the " + class_name + " in the session to keep it with the graph (the node \"" + class_name
-            + "\")")
+            + "node holds the object, not a copy: it cannot run after the object was freed. Save the program while the "
+            + "object lives (Program.save writes its state into the file), or make the " + class_name + " in the "
+            + "session to keep it with the graph (the node \"" + class_name + "\")")
     return state
 
 
@@ -496,16 +519,17 @@ def member_fitted_text(state: Int) raises -> String:
     is not fitted, which goes by its settings. A fitted one whose state the library does not save is REFUSED in words that
     name its class and carry the save's own reason (lane w927: before, it went by its settings without a word, an unfitted
     stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes; nothing at
-    a replay."""
+    a replay. Lane w1098a: A STATE NO FIT MADE (core/saved_parts.mojo `member_saves_whole`: a Program, a layer or a block with
+    its weights, a model that was loaded, a random stream at its position) goes by its saved words too: its settings made
+    another one, a layer with weights of its own draw, and a Program has none to be made from."""
     var entry = member_state_find(state)
-    if not entry[].record.fitted:
+    if not entry[].record.fitted and not member_saves_whole(entry[].family):
         return String("")
     try:
         return _words_text(member_state_words(entry[].family, state))
     except error:
-        raise Error("ValueError: Session.function: the fitted " + entry[].record.name + " given as a value has no saved "
-            + "form to go into the session with its fit (" + String(error) + "); make and fit it in the session, or give "
-            + "one that is not fitted")
+        raise Error("ValueError: Session.function: the " + entry[].record.name + " given as a value has no saved form to go "
+            + "into the session as it is (" + String(error) + "); make it, and fit it, in the session")
 
 
 def _words_text(field: ResultArray) -> String:
@@ -584,6 +608,23 @@ def _objects_inside(doc: JsonDoc, node: Int, who: String, key: String) raises ->
     return found^
 
 
+def _rebuilt_state(doc: JsonDoc, node: Int, who: String, class_name: String) raises -> Int:
+    """Lane w1098: the state that {"@rebuilt": h} names in the place of a saved state's words: one this session rebuilt from
+    a program file, once, and holds until it closes (autograd/program_states.mojo). 0 for any other value. The table
+    refuses a handle that is not live, and another class is refused in words. Once per node per session."""
+    var mark = json_member(doc, node, FN_REBUILT_MARK)
+    if mark < 0:
+        return 0
+    if json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER or not json_integer_token(doc.text[mark]):
+        raise Error("TypeError: Session.function: " + who + ": \"@rebuilt\" is written by Session.load_program alone")
+    var state = json_number_int(doc, mark)
+    var entry = member_state_find(state)
+    if _class_word(entry[].record.name) != _class_word(class_name):
+        raise Error("TypeError: Session.function: " + who + ": the rebuilt state is a " + entry[].record.name + "'s, not a "
+            + class_name + "'s")
+    return state
+
+
 def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: List[Int],
                  mut families: List[Int], steps: Bool) raises -> SchemaValue:
     """A JSON value of a call or of a construction as its named value (core/json_schema_value.mojo `json_call_value`), and
@@ -605,6 +646,10 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
                 + "{\"@make\": \"<Class>\", its arguments}")
         var saved = json_member(doc, node, FN_STATE_MARK)
         if saved >= 0:
+            var rebuilt = _rebuilt_state(doc, saved, who, json_string(doc, made))
+            if rebuilt != 0:  # lane w1098: a loaded program's, the session's own: `states` does not list it
+                var kept: List[Int64] = [Int64(rebuilt)]
+                return SchemaValue(SCHEMA_VALUE_ESTIMATOR, kept^, List[String]())
             var bytes = _saved_bytes(who, doc, saved)
             var loaded_family = 0
             var loaded = verify_c_loaded(bytes, json_string(doc, made), True, loaded_family)
@@ -669,7 +714,9 @@ def _saved_bytes(who: String, doc: JsonDoc, node: Int) raises -> List[UInt8]:
         var item = json_item(doc, node, i)
         if json_kind(doc, item) != JSON_NUMBER or not json_integer_token(doc.text[item]):
             raise Error("TypeError: Session.function: " + who + ": \"@state\": a word that is not a whole number")
-        var word = json_number_int(doc, item)
+        # (lane w1098: the lowest int64, eight bytes of a saved state that are -0.0's, is a word like any other: the JSON
+        # reader's whole numbers end one above it, so a model that held one in a word's place was refused)
+        var word = Int.MIN if doc.text[item] == "-9223372036854775808" else json_number_int(doc, item)
         for b in range(8):  # small-loop(one word's bytes)
             bytes.append(UInt8((word >> (8 * b)) & 255))
     while len(bytes) > n:  # small-loop(the last word's padding)
@@ -723,24 +770,34 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         target.class_word = _class_word(member_class_made(name, signature))
         for i in range(json_count(doc, made)):  # small-loop(the construction's arguments)
             var key = doc.names[made][i].copy()
-            target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families, True))
+            var one = doc.kids[made][i]
+            if fn_value_marker(doc, one):  # lane w1097: A SETTING THAT IS A TENSOR, filled at each call
+                fn_value_argument(name, key, doc, one, len(target.new_values), args)
+                target.new_values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+            else:
+                target.new_values.append(member_value(doc, one, name, key, states, families, True))
             target.new_keys.append(key^)
         member_lent_places(target.new_values, args.used, target.lent)
         _state_output(out_names, out_kinds)
         return
     if given < 0:
         raise Error("TypeError: Session.function: " + name + ": \"@new\" and \"@state\" are arguments of the node itself")
-    if json_kind(doc, given) == JSON_ARRAY:
+    var rebuilt = _rebuilt_state(doc, given, name, name)  # (lane w1098: 0 but for a node of a loaded program)
+    if json_kind(doc, given) == JSON_ARRAY or rebuilt != 0:
         if json_count(doc, root) != 1:
             raise Error("TypeError: Session.function: " + name + ": a saved state takes no other argument; call a "
                 + "method on the state that answers")
         target.kind = MEMBER_SAVED
         target.class_name = name.copy()
         target.class_word = _class_word(name)
-        var bytes = _saved_bytes(name, doc, given)
-        target.state = verify_c_loaded(bytes, name, True, target.family)
-        states.append(target.state)
-        families.append(target.family)
+        if rebuilt != 0:
+            target.state = rebuilt
+            target.family = member_state_find(rebuilt)[].family
+        else:
+            var bytes = _saved_bytes(name, doc, given)
+            target.state = verify_c_loaded(bytes, name, True, target.family)
+            states.append(target.state)
+            families.append(target.family)
         target.on_gpu = verify_c_state_on_gpu(target.family, target.state)
         _state_output(out_names, out_kinds)
         return
@@ -768,7 +825,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         else:
             var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
             target.state = Int(own.handles[0])
-            target.family = families[len(families) - 1]
+            target.family = member_state_find(target.state)[].family  # (lane w1098: a rebuilt one is not in `families`)
         if _class_word(verify_c_state_class(target.state)) != target.class_word:
             raise Error("TypeError: Session.function: " + name + ": the object given is a "
                 + verify_c_state_class(target.state) + ", not a " + target.class_name)
@@ -1350,8 +1407,12 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
                 or (key == "exog" and (target.inputs & SCHEMA_INPUT_EXOG) != 0)
                 or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)
-                or (key == "Y" and target.member == "__call__")):  # (a kernel object's Y, a parameter of kind array)
-            more_values.append(_named_array(name, key, address, dtype, extents, rank))
+                or (key == "Y" and target.member == "__call__")  # (a kernel object's Y, a parameter of kind array)
+                or (key == "theta" and target.member == "clone_with_theta")):  # (lane w1097: a list of numbers)
+            var one = _named_array(name, key, address, dtype, extents, rank)
+            if key == "theta":  # (a list of numbers as a caller writes one, not an array of a dtype)
+                one = SchemaValue(one.numbers.copy())
+            more_values.append(one^)
             more_keys.append(key.copy())
         else:
             rest.keys.append(key.copy())
@@ -1450,6 +1511,9 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
                 var value = verify_c_param_value(held.state, wanted[k])
                 if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
                     value.text = member_kernel_text(held.state, wanted[k])
+                elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:  # lane w1097: a CompoundKernel's kernels, the same way
+                    var numbers = -1  # (every number is written: autograd/member_kernel_text.mojo `_object_text`)
+                    value.text = member_kernel_list_text(held.state, wanted[k], numbers)
                 held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1

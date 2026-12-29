@@ -214,18 +214,20 @@ def _device_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, cols: Int
     # the weighted values into their own buffer (part 6: one buffer is never passed twice to a launch)
     ctx.enqueue_function[tfidf_csr_kernel[norm, use_idf, sublinear]](p_ptr, p_idx, p_val, p_out, p_idf,
                                                                     Int64(rows), grid_dim=blocks, block_dim=_TPB)
+    var d_starts = List[DeviceBuffer[DType.int32]]()  # (the int32 row starts, made only for `stays`)
     if len(stays) == 3:  # (one test a call)
-        var d_starts = ctx.enqueue_create_buffer[DType.int32](rows + 1)
-        ctx.enqueue_function[tfidf_starts_kernel](p_ptr, _dev_i32(d_starts), Int64(rows + 1),
+        d_starts.append(ctx.enqueue_create_buffer[DType.int32](rows + 1))
+        var p_starts = _dev_i32(d_starts[0])
+        ctx.enqueue_function[tfidf_starts_kernel](p_ptr, p_starts, Int64(rows + 1),
                                                   grid_dim=min((rows + _TPB) // _TPB, _MOST_BLOCKS), block_dim=_TPB)
         # (a slot holds 32-bit words: the int32 arrays go as they are. Each copy waits, so the buffers live to its end)
-        fold_x_store_into(ctx, stays[0], d_starts.create_sub_buffer[DType.float32](0, rows + 1), rows + 1)
+        fold_x_store_into(ctx, stays[0], d_starts[0].create_sub_buffer[DType.float32](0, rows + 1), rows + 1)
         fold_x_store_into(ctx, stays[1], d_idx.create_sub_buffer[DType.float32](0, nnz), nnz)
         fold_x_store_into(ctx, stays[2], d_out, nnz)
-        _ = d_starts^
     else:
         ctx.enqueue_copy(dst_ptr=_F32A(unsafe_from_address=dst), src_buf=d_out)
         ctx.synchronize()
+    _ = d_starts^  # every buffer named past the wait of either way
     _ = d_ptr^
     _ = d_idx^
     _ = d_val^

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1095439039200276014
+const schemaHash int64 = 49024372754739651
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -47602,7 +47602,10 @@ func (e *Session) LoadTraining(path string, opts ...CallOption) (*AdmitResult, e
 var sessionLoadProgramMethod = &methodInfo{name: "load_program", op: opPredict, fitOutput: 0, query: 28, takesY: false, noX: true, result: false}
 
 // LoadProgram: Load a Program saved with `Program.save` from `path` into this session, which must
-// be an inference session (Session(record=False)); a recording session raises.
+// be an inference session (Session(record=False)); a recording session raises. The estimators the
+// file carries are made once, on this session's device, and are freed with the program or its
+// session; one that the program fits goes on from run to run, starting as it was saved. A file that
+// carries estimators written by another Mojolearn release is refused before anything is made.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to read, as the matching save wrote it (required).
@@ -51731,7 +51734,12 @@ func (e *Program) SaveTraining(path string, optimizer int, opts ...CallOption) (
 var programSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, args: argsOf[ProgramSaveArgs]}
 
 // Save: Save the program to `path`, with a verify file beside it when `verify=True`, for
-// `Session.load_program`.
+// `Session.load_program`. The file carries every estimator and Program the program calls, as it is
+// now: fitting or changing the original afterwards does not change the saved program. A file that
+// carries any loads only with the Mojolearn release that wrote it; save the program again after an
+// upgrade. A path a call is given for something else than a saved Program of an objective or a user
+// model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read
+// where the loaded program runs.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
@@ -52037,7 +52045,12 @@ func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Output,
 var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramSaveArgs]}
 
 // Save: Save the program to `path`, with a verify file beside it when `verify=True`, for
-// `Session.load_program`.
+// `Session.load_program`. The file carries every estimator and Program the program calls, as it is
+// now: fitting or changing the original afterwards does not change the saved program. A file that
+// carries any loads only with the Mojolearn release that wrote it; save the program again after an
+// upgrade. A path a call is given for something else than a saved Program of an objective or a user
+// model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read
+// where the loaded program runs.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
@@ -53548,7 +53561,7 @@ var RestoreUserObjective = restoreOf[UserObjective](userObjectiveInfo)
 
 var userObjectiveInfo = &estimatorInfo{name: "UserObjective", wrap: wrapAs[UserObjective], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
 //
 // Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPipeline makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPipelineFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PipelineGetFeatureNamesOutArgs.
 //

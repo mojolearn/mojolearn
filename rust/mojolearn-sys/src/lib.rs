@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1095439039200276014;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 49024372754739651;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -9036,7 +9036,10 @@ pub struct mojolearn_table {
     pub n_pieces: i64,
     /// n_pieces pieces, any order between columns, row order within one
     pub pieces: *const mojolearn_column,
-    /// 0
+    /// 0; 1: the one column was given as a one-dimensional list of texts (documents), which
+    /// only an estimator that reads documents takes: a Pipeline whose first step is
+    /// CountVectorizer, TfidfVectorizer or HashingVectorizer, a search over one, a
+    /// FeatureUnion of vectorizers (each takes the column without the flag too)
     pub flags: i64,
     /// 0
     pub reserved: i64,

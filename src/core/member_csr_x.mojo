@@ -311,7 +311,7 @@ struct DocumentRows(Movable):
         self.block = [Int(self.starts.unsafe_ptr()), Int(self.sizes.unsafe_ptr())]
         return Int(self.block.unsafe_ptr())
 
-    def take(mut self, source: Int, index: Int, count: Int) -> Int:
+    def take(mut self, source: Int, index: Int, count: Int) raises -> Int:
         """The address of the block of the `count` documents of the block at `source` that the int32 numbers at `index` name,
         in their order: two words a document, and no text is copied."""
         self.starts = List[Int](length=max(count, 1), fill=0)

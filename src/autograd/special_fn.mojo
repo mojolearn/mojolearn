@@ -61,7 +61,8 @@
 #         x > eps: d pi = sigmoid(-pi) - 1, d theta = da/dtheta - x r + psi(x + theta) - psi(theta),
 #                  d mu = da/dmu + x / (mu + eps) - x r
 #   POISSON: d mu = x / mu - 1 (x = 0: -1).
-# The count x takes no gradient (its destination is written +0.0).
+# The count x takes no gradient (its destination is written +0.0); a session refuses a count that requires one
+# (autograd/special_session.mojo, lane w1097).
 from sequence.ops import add, sub, mul
 from autograd.ops import div
 from checks.numerics import (
