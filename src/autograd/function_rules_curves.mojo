@@ -27,6 +27,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
 from autograd.function_rules_maps import _counting
+from autograd.function_rules_matrix_laws import _beside
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT
 
 comptime CURVES_FIRST = 20800
@@ -165,8 +166,9 @@ def _curve_fit(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int
         return -1  # (no s is a smoothing one there)
     if length != s.p.dim(y, 0) + k + 1:
         return -1
-    var c = _coefficients(s, x, y, t, k)
-    return s.p.fit(c, 0, call.out_shape.count())
+    var c = s.p.fit(_coefficients(s, x, y, t, k), 0, call.out_shape.count())
+    # (a curve through the data is the same at any weights)
+    return c if w < 0 else s.p.add(c, s.total(s.p.scale(w, Float32(0))))
 
 
 def _surface_fit(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -430,12 +432,16 @@ def _extended(call: RuleCall, mut s: RuleStatement, bernstein: Bool) raises -> I
             return -1  # (a piece raised to another degree is another sum of its coefficients)
         a = s.p.pad(a, 0, k - s.p.dim(a, 0), 0)
         b = s.p.pad(b, 0, k - s.p.dim(b, 0), 0)
-    # the new pieces stand on the right where their first breakpoint is beyond the first one there is
-    var starts = s.p.compare(RULE_LE,s.p.narrow(x, 0, 0, 1), s.p.narrow(x_new, 0, 0, 1))
-    var one = s.p.reshape(starts, List[Int](length=s.p.rank(a), fill=1))
+    # the new pieces stand on the right where their first breakpoint is beyond the first one there is, in the order the
+    # breakpoints run in (they may descend)
+    var old = s.p.narrow(x, 0, 0, 1)
+    var new = s.p.narrow(x_new, 0, 0, 1)
+    var rising = s.p.compare(RULE_LE, old, s.p.narrow(x, 0, 1, 1))
+    var starts = s.p.pick(rising, s.p.compare(RULE_LE, old, new), s.p.compare(RULE_LE, new, old))
+    var one = s.p.reshape(s.hold(starts), List[Int](length=s.p.rank(a), fill=1))
     var after = s.p.join([a, b], axis)
     var before = s.p.join([b, a], axis)
-    return s.p.pick(one, after, before)
+    return _beside(s, s.p.pick(one, after, before))  # (the coefficients do not move with the breakpoints, nor these with those)
 
 
 def _laid_out(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
@@ -446,19 +452,22 @@ def _laid_out(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
         return s.p.narrow(t, 0, call.whole("k", 3), call.out_shape.count())
     var c = s.arg(String("c"))
     if name == "spline_coeffs" or name == "bivariate_spline_coeffs":
-        return s.p.narrow(c, 0, 0, call.out_shape.d[0]) if c >= 0 and s.p.rank(c) == call.out_shape.ndim else -1
+        if c < 0 or s.p.rank(c) != call.out_shape.ndim:
+            return -1
+        return _beside(s, s.p.narrow(c, 0, 0, call.out_shape.d[0]))
     var of_c = 1 if name == "spline_coefficients" or name == "ndbspline_fit" else 0
     if call.output != of_c:
         # (the breakpoints of one curve come back as they are; several axes' as rows filled up with NaN)
+        var kept = -1
         if name == "piece_coefficients" and call.output == 1:
-            return s.arg(String("x"))
-        if name == "spline_coefficients" and call.output == 0:
-            return s.arg(String("t"))
-        return -1
+            kept = s.arg(String("x"))
+        elif name == "spline_coefficients" and call.output == 0:
+            kept = s.arg(String("t"))
+        return -1 if kept < 0 else _beside(s, kept)
     if c < 0:
         return -1
     if name == "ndbspline_fit" or name == "ndppoly_fit":
-        return c
+        return _beside(s, c)
     var axis = call.whole("axis", 0)
     var rank = s.p.rank(c)
     if axis < 0:
@@ -467,11 +476,11 @@ def _laid_out(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     if axis < 0 or axis + moved > rank:
         return -1
     if axis == 0:
-        return c
+        return _beside(s, c)
     var order = List[Int]()
     for k in range(moved):  # small-loop(the axes that come first)
         order.append(axis + k)
     for k in range(rank):  # small-loop(the array's axes: at most 8)
         if k < axis or k >= axis + moved:
             order.append(k)
-    return s.p.permute(c, order)
+    return _beside(s, s.p.permute(c, order))

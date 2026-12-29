@@ -45,6 +45,9 @@ from autograd.function_rules_curves import CURVES_FIRST, fn_curves_find, fn_curv
 from autograd.function_rules_matrices import (
     MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
 )
+from autograd.function_rules_expr import rule_cut
+from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
+from core.verify_c import verify_c_function_find, verify_c_function_signature
 
 #: the families' numbers in the table of autograd/function_rules.mojo: past the estimators' (9999), before the special functions'
 comptime FN_RULE_STATED_FIRST = 20000
@@ -119,10 +122,54 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
     return fn_likelihood_state(rule, call, s)
 
 
+def _takes_array(signature: String, name: String) raises -> Bool:
+    """Argument `name` is an array of the function whose signature this is (autograd/function_bind.mojo THE SIGNATURE: "@"
+    before its name, with "+", "|", "*" or "&" between them)."""
+    var entries = rule_cut(rule_cut(signature, ord(";"))[0], ord(","))
+    for k in range(len(entries)):  # small-loop(the function's arguments)
+        var words = rule_cut(entries[k], ord(":"))
+        for j in range(len(words)):  # small-loop(one argument's C names)
+            var at = words[j].rfind("@")
+            if at < 0:
+                continue
+            var said = String(words[j][byte=at + 1:])
+            while said.startswith("+") or said.startswith("|") or said.startswith("*") or said.startswith("&"):  # small-loop(marks)
+                var less = String(said[byte=1:])
+                said = less^
+            if said == name:
+                return True
+    return False
+
+
+def _reads_all(call: RuleCall, settled: Bool) raises -> Bool:
+    """Every argument stands where a statement reads it. Two do not: an ARRAY the call wrote as a plain JSON list (a named value:
+    `RuleStatement.arg` answers -1 for it, as for one that was not given, and the formula would take the default in its place), and
+    a tensor given for a SETTING ({"@value": i}: its number is this call's alone, and the rule is bound once for a set of shapes).
+    `settled`: the family reads no setting that is a tensor. Once per binding; the signature is asked only where a value is a
+    list."""
+    if settled:
+        for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
+            if i not in call.array_inputs:
+                return False
+    var signature = String("")
+    for k in range(len(call.values)):  # small-loop(the node's named values)
+        if call.values[k].kind != SCHEMA_VALUE_NUMBERS and call.values[k].kind != SCHEMA_VALUE_ARRAY:
+            continue
+        if signature.byte_length() == 0:
+            signature = verify_c_function_signature(verify_c_function_find(call.name))
+        if _takes_array(signature, call.keys[k]):
+            return False
+    return True
+
+
 def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
     if call.complex and rule < SYSTEMS_FIRST:
         return False
+    # (the laws' fits and the solvers read numbers and programs of the call in ways of their own)
+    if rule >= SAMPLES_FIRST and (rule < OPTIMA_FIRST or rule >= WINDOWS_FIRST):
+        if not _reads_all(call, rule < CHOICES_FIRST + 100):
+            return False
     # the function's other outputs its statement reads, and their extents (none: one number)
     var outputs = List[Int]()
     var dims = List[List[Int]]()

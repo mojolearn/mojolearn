@@ -33,6 +33,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
 from autograd.function_rules_maps import _counting, _spread
+from autograd.function_rules_matrix_laws import _beside
 
 comptime SYSTEMS_FIRST = 20400
 
@@ -176,13 +177,13 @@ def fn_systems_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> 
     if name == "system_states" and s.arg(String("fourth")) >= 0:
         var parts: List[Int] = [s.arg(String("first")), s.arg(String("second")), s.arg(String("third")), s.arg(String("fourth"))]
         var made = _of(call, parts)
-        return -1 if made < 0 else s.p.add(made, s.p.number(made, Float32(0)))
+        return -1 if made < 0 else _beside(s, made)
     if name == "abcd_normalize":
         var words: List[String] = [String("A"), String("B"), String("C"), String("D")]
         if call.output > 3:
             return -1
         var made = s.arg(words[call.output])
-        return -1 if made < 0 else s.p.add(made, s.p.number(made, Float32(0)))
+        return -1 if made < 0 else _beside(s, made)
     return _polynomials(call, s, name)
 
 
@@ -392,11 +393,7 @@ def _blocks(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
             parts[1] = _by_gain(s, b, gain, True)
             parts[3] = _by_gain(s, d, gain, True)
     # (a matrix that does not move with an argument has the gradient 0 there, and it is said to be)
-    var made = parts[call.output]
-    for k in range(len(s.given)):  # small-loop(the node's matrices)
-        var none = s.total(s.p.scale(s.given[k], Float32(0)))
-        made = s.p.add(made, s.p.reshape(none, [1, 1]))
-    return made
+    return _beside(s, parts[call.output])
 
 
 def _to_discrete(call: RuleCall, mut s: RuleStatement, parts: List[Int]) raises -> Int:
@@ -412,7 +409,7 @@ def _to_discrete(call: RuleCall, mut s: RuleStatement, parts: List[Int]) raises 
         if call.output < 2:
             var above = s.p.join([a, b], 1)
             var whole = s.p.join([above, s.p.full([m, n + m], Float32(0))], 0)
-            var grown = s.call(String("linalg.expm"), [String("a")], [whole], [n + m, n + m])
+            var grown = s.call(String("linalg.expm"), [String("A")], [whole], [n + m, n + m])
             var rows = s.p.narrow(grown, 0, 0, n)
             made = s.p.narrow(rows, 1, 0, n) if call.output == 0 else s.p.narrow(rows, 1, n, m)
         else:
@@ -444,10 +441,7 @@ def _to_discrete(call: RuleCall, mut s: RuleStatement, parts: List[Int]) raises 
             else:
                 # D + alpha C (I - alpha dt A)^-1 dt B
                 made = s.p.add(parts[3], s.p.scale(s.p.matmul(c, b), Float32(alpha)))
-    for k in range(len(s.given)):  # small-loop(the node's matrices)
-        var none = s.total(s.p.scale(s.given[k], Float32(0)))
-        made = s.p.add(made, s.p.reshape(none, [1, 1]))
-    return made
+    return _beside(s, made)
 
 
 def _steady(mut s: RuleStatement, b_in: Int, a_in: Int) raises -> Int:
@@ -540,8 +534,8 @@ def _response(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var y = -1
     if name == "freqz":
         _in_powers(s, s.arg(String("b")), angles, re, im)
-        if s.arg(String("a")) >= 0:
-            _in_powers(s, s.arg(String("a")), angles, x, y)
+        if s.arg(String("a")) >= 0 or call.at("a") >= 0:  # (a denominator of one number is a number)
+            _in_powers(s, s.number_or(call, String("a"), 1.0), angles, x, y)
             _over_pair(s, re, im, x, y)
     elif name == "freqz_sos" or name == "sosfreqz":
         var sos = s.arg(String("sos"))
@@ -692,6 +686,9 @@ def _wiener(call: RuleCall, mut s: RuleStatement) raises -> Int:
             return -1
     if len(sizes) != 1 and len(sizes) != s.p.rank(x):
         return -1
+    for k in range(s.p.rank(x)):  # small-loop(the array's axes)
+        if (sizes[k] if len(sizes) > 1 else sizes[0]) // 2 >= s.p.dim(x, k):
+            return -1  # (a window that reaches past both ends: a shift would crop more than there is)
     var middle = _window_mean(s, x, sizes)
     var squares = _window_mean(s, s.p.mul(x, x), sizes)
     var spread = s.p.sub(squares, s.p.mul(middle, middle))

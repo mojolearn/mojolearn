@@ -625,10 +625,15 @@ def _divergence_terms(mut s: RuleStatement, observed: Int, expected: Int, power:
     if power == 1.0:
         return s.formula(String("(o-e)*(o-e)/e"), names, values)
     if power == 0.0:
+        if s.wants(String("f_obs")) or s.wants(String("observed")):
+            # (o log o is 0 at 0, and its slope there is infinite; in e the term stands still)
+            s.refuse(s.p.compare(RULE_EQ, observed, s.p.number(observed, Float32(0))),
+                     String("a count is 0, where the slope of o log(o / e) is infinite"))
         return s.formula(String("where(eq(o,0),0,2*o*log(o/e))"), names, values)
     if power == -1.0:
         return s.formula(String("2*e*log(e/o)"), names, values)
-    return s.formula(String("2/(l*(l+1))*o*(pow(o/e,l)-1)"), names, values)
+    # (o (o / e)^l written as e (o / e)^(l + 1): at a count of 0 no factor is 0 times an infinity)
+    return s.formula(String("2/(l*(l+1))*(e*pow(o/e,l+1)-o)"), names, values)
 
 
 def _expected_table(mut s: RuleStatement, observed: Int) raises -> Int:
