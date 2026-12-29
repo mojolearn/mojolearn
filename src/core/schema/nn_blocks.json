@@ -368,7 +368,7 @@
            {"name": "up_proj.weight", "kind": "data", "dtype": "F32", "block": "FAMILY+40", "doc": "Gradient."},
            {"name": "down_proj.weight", "kind": "data", "dtype": "F32", "block": "FAMILY+41", "doc": "Gradient."}
          ],
-         "note": "Default block options only (old door neural_block_public_door refuses the others in its words)."},
+         "note": "Any rope_theta, rope_scaling, max_positions and norm_eps (lane w1088a: transformer/block_options.mojo `trains`), the other options at their defaults (the others are refused in the old door neural_block_public_door's words)."},
         {"name": "state_dict", "doc": "The block's weights as an ordered mapping from name to a float32 array, in the names and shapes listed below; an optional tensor the block's options leave out is empty.", "op": "TRANSFORM", "query": 3, "inputs": [],
          "outputs": [
            {"name": "input_layernorm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "(d_model,)"},

@@ -139,14 +139,15 @@ def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], wo
             owner[].clear()
             raise problem
     # op 3: session backward.
-    if len(a) != 21 or len(p) != 8:
+    if len(a) != 21 or not block_options_whole(p, 8):
         raise Error("transformer backward: expected 21 addresses and 8 scalars (B,"
-            " L, d_model, n_heads, n_kv_heads, head_dim, intermediate, window)")
+            " L, d_model, n_heads, n_kv_heads, head_dim, intermediate, window), or those and the block options tail")
     for i in range(21):  # small-loop(original backward buffer slots)
         if a[i] == 0:
             raise Error("transformer backward: null buffer address at slot " + String(i))
     try:
-        _transformer_run_session_backward(owner[], a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7])
+        _transformer_run_session_backward(owner[], a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7],
+                                          BlockOptions.from_params(p, 8))
     except problem:
         owner[].clear()
         raise problem

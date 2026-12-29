@@ -498,7 +498,7 @@ def _transformer_run_session_op[discard_cache: Bool](
 
 def _transformer_run_session_backward(
     mut session: TransformerSession, a: List[Int], b: Int, l: Int,
-    dm: Int, nh: Int, nkv: Int, hd: Int, it: Int, window: Int,
+    dm: Int, nh: Int, nkv: Int, hd: Int, it: Int, window: Int, opts: BlockOptions,
 ) raises:
     """`TransformerBlock.backward` on the block session (lane x4b): the
     zero-state prefill at positions [0, L) through the attention step op
@@ -506,12 +506,16 @@ def _transformer_run_session_backward(
     rule (`llama_decoder_layer_backward_autograd`) over the op's kept
     stages, weights, rotary table and input; the backward stages and the
     grad_output buffer kept by the arm. The ten gradients are written into
-    the caller's buffers as before. `a` is the 21 backward addresses."""
+    the caller's buffers as before. `a` is the 21 backward addresses. `opts`:
+    a record the stage rule serves, whose blocks have no optional tensor."""
     var dims = LlamaDims(dm, nh, nkv, hd, it)
     dims.validate()
     if window < 0:
         raise Error("transformer backward: window must be >= 0")
-    var opts = BlockOptions()
+    if not opts.trains():
+        raise Error("transformer backward: only the rotary table and norm_eps of the block options are supported (got "
+                    + opts.describe() + ")")
+    opts.validate(hd)
     var ints = attn_step_ints(b, dm, nh, nkv, hd, it, l, window, opts)
     # The arm opens on the forward layout: x and the nine weights, no caches.
     var fa = List[Int](length=13 + BLOCK_OPTION_ADDRS, fill=0)

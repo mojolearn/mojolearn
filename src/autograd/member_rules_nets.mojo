@@ -174,27 +174,19 @@ def _refuse(mut r: RuleBuild, words: String) raises -> Bool:
     return True
 
 
-def _near(call: RuleCall, name: String, default: Float64) -> Bool:
-    """Whether the block's number `name` is its default in the float32 word the block keeps."""
-    return Float32(call.real(name, default)) == Float32(default)
-
-
 def _default_options(call: RuleCall, width: Int) -> Bool:
-    """Whether a TransformerBlock runs with the default float32 options, which are those its backward serves (mamba/
-    nn_block_member.mojo `_backward`, `extended`). Decided when the rule is bound: the class's own refusal comes when the
+    """Whether a TransformerBlock runs with the float32 options its backward serves (transformer/block_options.mojo
+    `trains`: any rotary base, scaling and ceiling and any norm_eps, the others at their defaults). Decided when the rule is bound: the class's own refusal comes when the
     backward runs, after gradients of the layers behind it were written."""
     if (call.truth("qkv_bias", False) or call.truth("o_bias", False) or call.truth("norm_bias", False)
             or call.truth("mlp_bias", False) or call.truth("qk_norm", False)):
         return False
-    if call.at("rope_scaling") >= 0 or call.at("attn_softcap") >= 0:
+    if call.at("attn_softcap") >= 0:
         return False
     if call.text("norm", String("rmsnorm")) != "rmsnorm" or call.text("mlp", String("swiglu")) != "swiglu":
         return False
     var profile = call.at("numeric_profile")
     if profile >= 0 and (call.values[profile].kind != SCHEMA_VALUE_TEXT or call.values[profile].text != "fp32_v1"):
-        return False
-    if (not _near(call, "rope_theta", 10000.0) or not _near(call, "norm_eps", 1e-06)
-            or call.whole("max_positions", 8192) != 8192):
         return False
     if call.at("rope_dim") < 0:
         return True
@@ -233,7 +225,8 @@ def member_net_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) rai
     if like_x and call.out_shape.count() != call.in_shapes[x].count():
         return False
     if call.name == "TransformerBlock.forward" and not _default_options(call, extents[len(extents) - 1]):
-        return _refuse(r, String("TransformerBlock.backward serves the default float32 block options only; a block with "
+        return _refuse(r, String("TransformerBlock.backward serves the float32 block at any rope_theta, rope_scaling, "
+                                 + "max_positions and norm_eps, its other options at their defaults; a block with "
                                  + "others is composed of the session's own operations, each with its backward: rms_norm or "
                                  + "layer_norm, linear, rotary, attention(is_causal=True) and silu or gelu"))
     var names = rule_cut(columns[2], ord(","))

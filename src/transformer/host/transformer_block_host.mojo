@@ -42,7 +42,6 @@ from transformer.block_shape import (
 )
 from transformer.checks.transformer_oracle import (
     TransformerKVCache,
-    build_rope_table,
     build_rope_table_opts,
     refuse_bad_weights,
     refuse_bad_weight_shapes,
@@ -295,17 +294,18 @@ def transformer_host_backward(
     input_layernorm, post_attention_layernorm, q, k, v, o, gate, up, down."""
     if window < 0:
         raise Error("transformer backward: window must be >= 0")
-    # lane/block-options: the backward chains are the frozen profile's and
-    # know none of the options; refused by name rather than run wrong.
-    if not w.opts.is_default():
+    # lane/block-options: the backward chains read the rotary table and
+    # norm_eps of the forward and know none of the other options; refused by
+    # name rather than run wrong.
+    if not w.opts.trains():
         raise Error(
-            String("transformer backward: only the default block options are")
+            String("transformer backward: only the rotary table and norm_eps of the block options are")
             + " supported (got "
             + w.opts.describe()
-            + "); the backward oracle spells none of the option seams"
+            + "); the backward oracle spells none of the other option seams"
         )
     var dims = w.dims.copy()
-    var rope = build_rope_table(dims)
+    var rope = build_rope_table_opts(dims, w.opts, l)
     var cache = TransformerKVCache(b, dims, l, window)
     # lane w80-xfmr: `w` from `transformer_host_weights` (refused or admitted), as the forward above
     var fwd = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), weights_admitted=True)

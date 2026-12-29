@@ -338,6 +338,20 @@ struct BlockOptions(Copyable, Movable):
             return False
         return True
 
+    def trains(self) -> Bool:
+        """Whether the block's backward serves the record (lane w1088a): the
+        default but for what the backward reads as the forward does, the
+        rotary table (its base, any scaling, its ceiling: a rotation's
+        backward is its transpose by the same cosines and sines) and
+        `norm_eps`."""
+        var d = Self()
+        var rest = self.copy()
+        rest.rope_theta = d.rope_theta
+        rest.rope_scaling = ROPE_SCALING_NONE
+        rest.max_positions = DEFAULT_MAX_POSITIONS
+        rest.norm_eps = d.norm_eps
+        return rest.is_default()
+
     def gated(self) -> Bool:
         """Whether the MLP carries a gate projection (SwiGLU and the GEGLU
         forms). An ungated MLP is `down(act(up(x)))`."""

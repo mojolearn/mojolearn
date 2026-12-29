@@ -36,14 +36,15 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
         return _run_forward(raw, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], True, opts,
                             weights_admitted)
     if op == 5:
-        if len(a) != 21 or len(p) != 8:
-            raise Error("transformer backward: expected 21 addresses and eight scalars")
+        if len(a) != 21 or not block_options_whole(p, 8):
+            raise Error("transformer backward: expected 21 addresses and eight scalars, or those and the block options tail")
         for address in a:  # driver-loop: fixed input and gradient address vector
             if address == 0:
                 raise Error("transformer backward: null buffer address")
         if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
             raise Error("transformer backward: B, L and d_model must be positive")
-        _backward_run(a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], weights_admitted)
+        _backward_run(a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], BlockOptions.from_params(p, 8),
+                      weights_admitted)
         return 0
     if op != 4:
         raise Error("Transformer host training provider: unavailable operation")

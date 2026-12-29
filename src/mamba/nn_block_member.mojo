@@ -1613,11 +1613,12 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
 
 def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     """backward(x, grad_output): grad x and one gradient per weight (bindings/neural_block_public_door.mojo:1610-1790;
-    the Transformer only at the default float32 options)."""
+    the Transformer in float32, at any rotary table and norm_eps: transformer/block_options.mojo `trains`)."""
     _require_loaded(blk)
     var kind = blk[].kind
     var d = blk[].d_model
-    if kind == NNB_TRANSFORMER and (blk[].extended or Int(blk[].config[21]) == NNB_PROFILE_FIXED15):
+    if kind == NNB_TRANSFORMER and ((blk[].extended and not BlockOptions.from_params(blk[].tail, 0).trains())
+                                    or Int(blk[].config[21]) == NNB_PROFILE_FIXED15):
         raise Error(_backward_refusal(blk))
     var x = _sequence(call[].x, d, False)
     var dy = call[].y
@@ -1648,6 +1649,8 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
+            if blk[].extended:
+                words.extend(blk[].tail.copy())
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
             _ = entry_ref_call(blk[].entries.transformer, NEURAL_BLOCK_BACKWARD | _host_admit(blk), addresses, words,
                                List[Float64]())
@@ -1656,6 +1659,8 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
             # :1750-1771, the image publishes one entry for forward and training, so the forward's session serves it)
             var words: List[Int] = [0, x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
+            if blk[].extended:
+                words.extend(blk[].tail.copy())
             _ = _transformer_reserved(blk[].entries.transformer, _transformer_session(blk), NEURAL_BLOCK_SESSION_BACKWARD,
                                       addresses, words)
         return
@@ -1687,8 +1692,8 @@ def _backward_refusal(blk: _SlotPtr) -> String:
     (bindings/neural_block_public_door.mojo:1614-1620): numeric_profile, then each named block option's repr."""
     var w = blk[].config.copy()
     var profile = Int(w[21])
-    var text = String("NotImplementedError: TransformerBlock.backward requires default float32 block options (the "
-                      + "default block options only); numeric_profile=")
+    var text = String("NotImplementedError: TransformerBlock.backward requires default float32 block options (any "
+                      + "rope_theta, rope_scaling, max_positions and norm_eps, the others at their defaults); numeric_profile=")
     var profiles: List[String] = [String("None"), String("fixed15_v1"), String("fp32_v1")]
     text += profiles[profile if profile >= 0 and profile <= 2 else 0]
     var norms: List[String] = [String("'rmsnorm'"), String("'layernorm'"), String("'rmsnorm_offset'")]
