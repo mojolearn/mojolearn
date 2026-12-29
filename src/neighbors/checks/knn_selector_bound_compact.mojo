@@ -66,13 +66,12 @@ small-k selector's own kernel, statement for statement.
 
 This is selection only. No distance chain is read, split or reordered here.
 
-SABOTAGE (reach proof, never shipped):
-`-D MOJOLEARN_KNN_SELECTOR_BOUND_SABOTAGE=1` flips bit 0 of the index the
-fast path writes at rank 0, so every row served by phase 4 returns a moved
-index and a moved distance.
-`-D MOJOLEARN_KNN_SELECTOR_BOUND_FALLBACK_SABOTAGE=1` does the same in the
-flagged launch (through the small-k kernel's own SABOTAGE instantiation),
-so a row that took the fallback is seen to have taken it.
+THE FAULT ARMS (patches under neighbors/checks/sabotage/):
+w1084e_selector_bound_first_index flips bit 0 of the index the fast path
+writes at rank 0, so every row served by phase 4 returns a moved index and a
+moved distance; w1084e_selector_bound_fallback does the same in the flagged
+launch (through the small-k kernel's own SABOTAGE instantiation), so a row
+that took the fallback is seen to have taken it.
 """
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
@@ -104,8 +103,6 @@ comptime SBC_SENTINEL = UInt64(18446744073709551615)
 #: What a hiding thread publishes as its count: one such thread pushes the
 #: block total past SBC_CAND, and 256 of them still fit an Int32.
 comptime SBC_HIDING = 100000
-comptime SBC_SABOTAGE = is_defined["MOJOLEARN_KNN_SELECTOR_BOUND_SABOTAGE"]()
-comptime SBC_FALLBACK_SABOTAGE = is_defined["MOJOLEARN_KNN_SELECTOR_BOUND_FALLBACK_SABOTAGE"]()
 #: The per-thread list depth; the two defines are A/B arms. MEASURED on the
 #: RTX 4090, 400,000 x 4,000, selection class of a timer build, k 64: depth
 #: 8 reads 8.0 ms with 0 of 28,000 row tiles flagged on either dataset; depth
@@ -237,11 +234,6 @@ def bound_compact_select_kernel[C: Int](
                     rank += 1
             if rank < k:
                 var selected = UInt32(key & UInt64(4294967295))
-                comptime if SBC_SABOTAGE:
-                    if rank == 0:
-                        selected = selected ^ UInt32(1)
-                        if Int(selected) >= length:
-                            selected = UInt32(length - 2) if length >= 2 else UInt32(0)
                 out_indices.unsafe_store(row * k + rank, selected)
                 out_values.unsafe_store(row * k + rank, values.unsafe_load(base + Int(selected)))
 
@@ -358,9 +350,6 @@ def bound_compact_lists_kernel(
                     rank += 1
             if rank < k:
                 var selected = UInt32(key & UInt64(4294967295))
-                comptime if SBC_SABOTAGE:
-                    if rank == 0:
-                        selected = selected ^ UInt32(1)
                 out_indices.unsafe_store(row * k + rank, selected)
                 out_values.unsafe_store(row * k + rank, twiddle_out(UInt32(key >> UInt64(32))))
 
@@ -393,7 +382,7 @@ def bound_compact_select_launch(
         grid_dim=(rows, 1, 1), block_dim=(SBC_BLOCK, 1, 1),
     )
     comptime if not SBC_TIMING_NOFLAG:
-        smallk_flagged_launch[SBC_FALLBACK_SABOTAGE](
+        smallk_flagged_launch[False](
             ctx, values, out_values, out_indices, flag_ptr, rows, length, k, select_min
         )
     comptime if SBC_PHASE_TIMERS:

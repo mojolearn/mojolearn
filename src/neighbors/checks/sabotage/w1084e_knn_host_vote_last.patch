@@ -1,0 +1,9 @@
+--- a/neighbors/knn_host_predict.mojo
++++ b/neighbors/knn_host_predict.mojo
+@@ -989,5 +989,5 @@
+         for j in range(n_uniq):
+             var cur_proba = proba[i + j]
+-            if cur_proba > cur_max:
++            if cur_proba >= cur_max:  # SABOTAGE w1084e-knn-host-vote-last (was -D MOJOLEARN_HOST_SABOTAGE): a tied vote to the last class
+                 cur_max = cur_proba
+                 cur_label = j

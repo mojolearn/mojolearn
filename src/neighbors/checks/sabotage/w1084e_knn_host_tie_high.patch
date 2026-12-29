@@ -1,0 +1,23 @@
+--- a/neighbors/knn_host_predict.mojo
++++ b/neighbors/knn_host_predict.mojo
+@@ -437,5 +437,5 @@
+ def host_composite_key(value: Float32, index: UInt32) -> UInt64:
+     """`composite_key(value, index, select_min=True)`: a tie in distance
+     goes to the lower index."""
+-    return (UInt64(host_twiddle_in(value)) << UInt64(32)) | UInt64(index)
++    return (UInt64(host_twiddle_in(value)) << UInt64(32)) | UInt64(UInt32(0xFFFFFFFF) - index)  # SABOTAGE w1084e-knn-host-tie-high (was -D MOJOLEARN_HOST_SABOTAGE): a tie to the higher index
+
+@@ -462,5 +462,5 @@
+         smallk_carry_insert(best_list, host_composite_key(dist_row[col], UInt32(col)), k)
+     for rank in range(k):
+-        var selected = UInt32(best[rank] & UInt64(4294967295))
++        var selected = UInt32(0xFFFFFFFF) - UInt32(best[rank] & UInt64(4294967295))  # SABOTAGE w1084e-knn-host-tie-high: the reversed index read back
+         out_idx[base + rank] = selected
+         out_dist[base + rank] = dist_row[Int(selected)]
+@@ -688,5 +688,5 @@
+     for rank in range(k):
+         var key = best.unsafe_load(rank)
+-        var selected = UInt32(key & UInt64(4294967295))
++        var selected = UInt32(0xFFFFFFFF) - UInt32(key & UInt64(4294967295))  # SABOTAGE w1084e-knn-host-tie-high: the reversed index read back
+         oip.unsafe_store(base + rank, selected)
+         odp.unsafe_store(base + rank, untwiddle(UInt32(key >> UInt64(32))))

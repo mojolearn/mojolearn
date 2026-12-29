@@ -1,0 +1,16 @@
+{"source": "lane w1084e (2026-12-28): the two tie rules of the k-nearest-neighbour estimators, each on two fitted rows and one query halfway between them. The define arm that broke them (MOJOLEARN_HOST_SABOTAGE in neighbors/knn_host_predict.mojo) is now two patches, and no test had a tie at the last rank or in the vote. Rows of tools/identity_lanes/coverage_sabotage.tsv: w1084e-knn-host-tie-high, w1084e-knn-host-vote-last.",
+ "lanes": [
+  {"lane": "identity.w1084e.knn-tie-at-the-last-rank", "profile": "identity",
+   "note": "KNeighborsRegressor(n_neighbors=1) fitted on X = 0, 2, y = 3, 7, predict at 1. By hand: |1 - 0| = |1 - 2| = 1, so both rows are at distance 1 for the one rank, and the lower row number is taken (the order (distance, row)): row 0, y = 3. Fault arm w1084e-knn-host-tie-high (the higher row number at a tie): 7, WRONG on the CPU column.",
+   "expect": {"values": [3.0], "atol": 0},
+   "estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 1}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 2]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [3, 7]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1]}]}]},
+  {"lane": "identity.w1084e.knn-tied-vote", "profile": "identity",
+   "note": "KNeighborsClassifier(n_neighbors=2) fitted on X = 0, 2, y = 0, 1, predict at 1. By hand: both rows are neighbours, one vote for each class, 1 / 2 and 1 / 2; the first class of the largest share answers (scikit-learn's mode): 0. Fault arm w1084e-knn-host-vote-last (the last class of the largest share): 1, WRONG on the CPU column.",
+   "expect": {"values": [0], "atol": 0},
+   "estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 2}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 2]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1]}]}]}
+ ]
+}

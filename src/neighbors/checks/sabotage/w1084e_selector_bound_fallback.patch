@@ -1,0 +1,9 @@
+--- a/neighbors/checks/knn_selector_bound_compact.mojo
++++ b/neighbors/checks/knn_selector_bound_compact.mojo
+@@ -383,5 +383,5 @@
+     )
+     comptime if not SBC_TIMING_NOFLAG:
+-        smallk_flagged_launch[False](
++        smallk_flagged_launch[True](  # SABOTAGE w1084e-selector-bound-fallback (was -D MOJOLEARN_KNN_SELECTOR_BOUND_FALLBACK_SABOTAGE)
+             ctx, values, out_values, out_indices, flag_ptr, rows, length, k, select_min
+         )
