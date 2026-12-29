@@ -1,15 +1,15 @@
-{"source": "lane w1088 (2026-12-28): ETS with a season of more than 58 observations, which its reference (statsforecast 2.1.1's AutoETS) fits. The answer is worked by hand in the note, never this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1088. Not yet run.",
+{"source": "lanes w1088 and w1088a (2026-12-28): ETS with a season of more than 58 observations, which its reference (statsforecast 2.1.1's AutoETS) fits: the first season past the bound, and a year of days. The answers are worked by hand in the note, never this library's output. Three seasons are the least the starting values take from a decomposition (sequence/ets.mojo `ets_init_state`; fewer start from a harmonic fit, which leaves an error no hand works out). Fault arm: tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1088. Not yet run.",
  "lanes": [
   {"lane": "identity.w1088.ets-long-season", "profile": "identity",
-   "note": "ETS(model='ANA', season_length=60, damped=False) on three seasons of 59 followed by fifty-nine times -1, predict(h=2). By hand: the season sums to 0, so the centred moving average over one period (halves at its ends) is 0 wherever it exists, the decomposition's seasonal indices are the values themselves and the starting level is 0: the start of the fit has no error at all. A sum of squares of 0 counts as 1e-8 in the criterion, so a point the search prefers to the start has a smaller one still: no fitted value is off by 1e-4, and the next two values are the season's first two, 59 and -1, to that size. Tolerance 1e-2. Fault arm w1088-ets-long-season-dropped (the model's season not read): the level alone, 0 for 59, WRONG on both columns.",
-   "expect": {"values": [59.0, -1.0], "atol": 1e-2},
-   "estimator": "ETS", "construct": {"model": "ANA", "season_length": 60, "damped": false}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 180], "data": [
-      59, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      59, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      59, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]}]},
+   "note": "ETS(model='ANA', season_length=59, damped=False) on three seasons of 58 followed by fifty-eight times -1, predict(h=2). By hand: the season sums to 0, so the centred moving average over one period is 0 wherever it exists, the decomposition's seasonal indices are the values themselves and the starting level is 0: the start of the fit has no error at all. A sum of squares of 0 counts as 1e-8 in the criterion, so a point the search prefers to the start has a smaller one still: no fitted value is off by 1e-4, and the next two values are the season's first two, 58 and -1, to that size. Tolerance 1e-2. Fault arm w1088-ets-long-season-dropped (the model's season not read): the level alone, 0 for 58, WRONG on both columns.",
+   "expect": {"values": [58.0, -1.0], "atol": 1e-2},
+   "estimator": "ETS", "construct": {"model": "ANA", "season_length": 59, "damped": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 177], "gen": "impulse", "k": 59}]},
+             {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 2}], "digest": true}]},
+  {"lane": "identity.w1088.ets-year-of-days", "profile": "identity",
+   "note": "The same with season_length=365: three seasons of 364 followed by 364 times -1, predict(h=2). By hand as above: the next two values are 364 and -1. Its simplex has 367 coordinates, so its fit takes many launches. Tolerance 1e-2. Fault arm w1088-ets-long-season-dropped: 0 for 364, WRONG on both columns.",
+   "expect": {"values": [364.0, -1.0], "atol": 1e-2},
+   "estimator": "ETS", "construct": {"model": "ANA", "season_length": 365, "damped": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 1095], "gen": "impulse", "k": 365}]},
              {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 2}], "digest": true}]}
  ]}
