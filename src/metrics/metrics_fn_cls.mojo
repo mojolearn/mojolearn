@@ -41,13 +41,14 @@ from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
 from metrics.mcls_multilabel_run import MlSetScores, ml_count_run
 from metrics.metrics_fn_multilabel import (
     fn_ml_confusion, fn_ml_count, fn_ml_pair, fn_ml_selected, fn_ml_set, fn_ml_warn, fn_pair_multilabel,
+    fn_refuse_pair_multilabel,
 )
 from metrics.slot_ops import MS_ACCURACY, MS_CONFUSION, MS_PRFS
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped, fn_compose,
-    fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
-    fn_refuse_rank2, FN_INT32_MAX, FN_FLOAT_LABELS,
+    fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_rank2,
+    FN_INT32_MAX, FN_FLOAT_LABELS,
 )
 from metrics.metrics_fn_labels import fn_refuse_target_types  # lane owed-core: scikit-learn's continuous words
 from metrics.metrics_fn_request import (
@@ -55,7 +56,7 @@ from metrics.metrics_fn_request import (
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
     FI_POS_GIVEN,
-    FI_LABELS_COUNT, FI_NAMES_COUNT, FI_NAMES_DTYPE, FI_TRUE_COLS, FI_PRED_COLS, FI_PRED_ROWS, FI_K,
+    FI_LABELS_COUNT, FI_NAMES_COUNT, FI_NAMES_DTYPE, FI_PRED_ROWS, FI_K,
     FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK, FI_NAMES_RANK,
     FF_PARAM, FF_PARAM2, FF_ZD_NUMBER,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES, FN_AVG_BINARY,
@@ -181,10 +182,9 @@ def _side(a: FnWords, q: FnWords, true: Bool) raises -> FnLab:
 
 
 def _pair(a: FnWords, q: FnWords, caller: String) raises -> FnPair:
-    """`mx_pair` / `mc_pair` of the request: the multilabel refusals of both sides first
-    (`mx_refuse_multilabel` / `mc_refuse_multilabel`), then each side's rank rule and encoding, then the pair."""
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "y_pred", caller)
+    """`mx_pair` / `mc_pair` of the request: the refusal of sides of several columns first, then each side's rank rule and
+    encoding, then the pair."""
+    fn_refuse_pair_multilabel(a, q, caller)
     var true = _side(a, q, True)
     var pred = _side(a, q, False)
     return fn_pair_of(true^, pred^, a[unsafe_offset=FA_WEIGHTS], caller)
@@ -192,11 +192,10 @@ def _pair(a: FnWords, q: FnWords, caller: String) raises -> FnPair:
 
 def _route_pair(a: FnWords, q: FnWords, caller: String, weighted: Bool) raises -> FnPair:
     """The precision / confusion doors' two pair forms: weighted `mc_pair(..., caller)` (its words name the caller),
-    unweighted `mc_classification_pair` (bindings/mcls_classify_door.mojo:144-155: plain words, no weights, no
-    multilabel refusal: any 2-D label array, a column included, is refused by `mc_label_list`'s rank rule,
-    bindings/mcls_common_unpack.mojo:324-325)."""
+    unweighted `mc_classification_pair` (bindings/mcls_classify_door.mojo:144-155: plain words, no weights)."""
     if weighted:
         return _pair(a, q, caller)
+    fn_refuse_pair_multilabel(a, q, caller)
     var true = _side(a, q, True)
     var pred = _side(a, q, False)
     return fn_pair_of(true^, pred^, 0, "")

@@ -51,7 +51,7 @@ from metrics.metric_lent import CurveLent, MetricLent, metric_check_weights
 # lane w911: arrays lent on the device
 from metrics.metrics_fn_lent import fn_answers_there, fn_lab_of, fn_lent_request, fn_request_lent
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -59,7 +59,7 @@ from metrics.metrics_fn_request import (
     METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, FnWords, FnFloats, fn_route,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT1, FA_OUT2, FA_COUNTS, FA_PROGRAM, FA_LABELS, FA_OUT3, FA_POS_TEXT,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_CAP0, FI_CAP1, FI_CAP2, FI_LABELS_DTYPE,
-    FI_LABELS_COUNT, FI_POS_LENGTH, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
+    FI_LABELS_COUNT, FI_POS_LENGTH, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
     FN_ACCURACY, FN_F1, FN_ROC_AUC, FN_PR_CURVE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE,
     FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT, FN_CM_THRESHOLDS, FN_METRIC_THRESHOLDS, FN_CALIBRATION,
     FN_CONSENSUS, FN_SILHOUETTE_SAMPLES, FN_SILHOUETTE_SCORE,
@@ -70,7 +70,7 @@ from metrics.metrics_fn_thresholds import (
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
 from metrics.mcls_multilabel_run import ML_LOG_LOSS
-from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel, FN_SUM_WORDS
+from metrics.metrics_fn_multilabel import fn_ml_proba, fn_refuse_true_format, fn_true_multilabel, FN_SUM_WORDS
 from core.fn_words import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
 from metrics.metrics_fn_cls import metrics_fn_cls
 from metrics.metrics_fn_cluster import metrics_fn_cluster
@@ -250,7 +250,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     if not a[unsafe_offset=FA_PRED] or (det and (not a[unsafe_offset=FA_COUNTS] or not a[unsafe_offset=FA_OUT3])):
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     # `mx_resident_targets` -> `mx_targets`: the multilabel refusal, the rank rule, the encoding
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_true_format(a, q)
     fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     var curves = CurveLent(fn_answers_there(a, lab))
@@ -359,7 +359,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
     var curves = q[unsafe_offset=FI_FORM] != 0
     if not a[unsafe_offset=FA_PRED]:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_true_format(a, q)
     fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2:

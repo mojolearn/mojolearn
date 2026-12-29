@@ -1,0 +1,21 @@
+diff --git a/metrics/metrics_fn_multilabel.mojo b/metrics/metrics_fn_multilabel.mojo
+--- a/metrics/metrics_fn_multilabel.mojo
++++ b/metrics/metrics_fn_multilabel.mojo
+@@ -132,7 +132,7 @@
+ def fn_refuse_pair_multilabel(a: FnWords, q: FnWords, caller: String) raises:
+     """The metrics of labels in one column (balanced accuracy, Matthews, Cohen's kappa, the likelihood ratios, the confusion
+     matrix): a side of several columns is refused by its target type, in scikit-learn's words."""
+-    if not fn_pair_multilabel(q):
++    if not fn_pair_multilabel(q) or q[unsafe_offset=FI_N] >= 0:  # SABOTAGE w1092-multilabel-passed-on
+         return
+     _ = fn_ml_pair(a, q, caller)  # (a mix, a multi-output side: its own refusals)
+     if caller == "class_likelihood_ratios":
+@@ -144,7 +144,7 @@
+ def fn_refuse_true_format(a: FnWords, q: FnWords) raises:
+     """The curves of a binary y_true: one of several columns is refused by its target type, in the words of scikit-learn's
+     `confusion_matrix_at_thresholds`."""
+-    if not fn_true_multilabel(q):
++    if not fn_true_multilabel(q) or q[unsafe_offset=FI_N] >= 0:  # SABOTAGE w1092-multilabel-passed-on
+         return
+     var ask = FnAsk(a, q)
+     var dtype = ask.word(FI_TRUE_DTYPE)

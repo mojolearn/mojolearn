@@ -343,16 +343,6 @@ def fn_refuse_target_types(true: FnLab, t_continuous: Bool, pred: FnLab, p_conti
                 + " and " + fn_target_type(pred, p_continuous) + " targets")
 
 
-def fn_refuse_multilabel(cols: Int, name: String, caller: String) raises:
-    """`mx_refuse_multilabel` (metrics_exp_common_unpack.mojo:210-215): a 2-D label array of more than one
-    column (`cols`: the array's second extent, 1 for a vector or a column). A TEXT array's second extent is its
-    byte count (THE ONE LIST "TEXT array input"): its callers pass 1 for it (`fn_label_cols`)."""
-    if cols > 1:
-        raise Error("NotImplementedError: mojolearn " + caller + ": " + name
-                    + " is 2-D; multilabel-indicator targets are not implemented; "
-                    + "pass binary or multiclass 1-D labels")
-
-
 def fn_label_cols(cols: Int, dtype: Int) -> Int:
     """A label array's columns as Python's shape gives them: a TEXT array (rows values, its second extent the byte
     count) is one-dimensional."""
@@ -361,8 +351,8 @@ def fn_label_cols(cols: Int, dtype: Int) -> Int:
 
 def fn_refuse_rank2(rank: Int, dtype: Int, name: String) raises:
     """`mx_list_labels` / `mc_label_list`'s rank rule (metrics_exp_common_unpack.mojo:225-226,
-    mcls_common_unpack.mojo:323-325): a label vector given as a matrix (an (n, 1) column included; the multilabel
-    refusal ran first for more columns) is refused in their words. A TEXT array is one-dimensional."""
+    mcls_common_unpack.mojo:323-325): a label vector given as a matrix (an (n, 1) column included; the
+    multilabel refusals, metrics/metrics_fn_multilabel.mojo, ran first for more columns) is refused in their words. A TEXT array is one-dimensional."""
     if rank == 2 and dtype != MEMBER_LABELS_TEXT:
         raise Error("ValueError: " + name + " must be one-dimensional single-label data")
 

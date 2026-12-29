@@ -50,7 +50,7 @@ from metrics.metric_side_run import side_all_finite
 # lane w911: arrays lent on the device
 from metrics.metrics_fn_lent import fn_answers_there, fn_codes_home, fn_lab_of, fn_unit_range
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
+    FnClasses, FnLab, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
     FN_INT32_MAX, fn_curve_pos,
 )
@@ -58,7 +58,7 @@ from metrics.metrics_fn_request import (
     FnAsk, FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_column, fn_shape_text,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_POS_TEXT, FA_CLUSTER,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH,
-    FI_POS_GIVEN, FI_LABELS_DTYPE, FI_LABELS_COUNT, FI_K, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
+    FI_POS_GIVEN, FI_LABELS_DTYPE, FI_LABELS_COUNT, FI_K, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
     FF_PARAM, FF_PARAM2, FF_ZD, FF_ZD_NUMBER,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES,
     FN_ROC_AUC, FN_PR_CURVE, FN_AVERAGE_PRECISION, FN_TOP_K, FN_BRIER, FN_D2_BRIER, FN_D2_LOG_LOSS, FN_HINGE,
@@ -67,7 +67,8 @@ from metrics.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_ME
 from metrics.metrics_fn_text import fn_py_repr
 from metrics.mcls_multilabel_run import ml_rank_run, ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_SAMPLES
 from metrics.metrics_fn_multilabel import (
-    fn_ml_proba, fn_ml_rank, fn_true_multilabel, FN_NO_POSITIVE_WORDS, FN_SUM_WORDS,
+    fn_ml_proba, fn_ml_rank, fn_refuse_true_columns, fn_refuse_true_format, fn_true_multilabel, FN_NO_POSITIVE_WORDS,
+    FN_SUM_WORDS,
 )
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
@@ -75,11 +76,11 @@ comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is
 comptime _ROWS_MSG = "ValueError: Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
 
 
-def _targets(a: FnWords, q: FnWords, caller: String) raises -> FnLab:
-    """`mx_targets` / `mc_targets`: the multilabel refusal, then y_true's rank rule and encoding (`mx_encode` /
+def _targets(a: FnWords, q: FnWords) raises -> FnLab:
+    """`mx_targets` / `mc_targets`: the refusal of several columns, then y_true's rank rule and encoding (`mx_encode` /
     `mc_labels`: an (n, 1) column is refused as one-dimensional data)."""
     var ask = FnAsk(a, q)
-    fn_refuse_multilabel(fn_label_cols(ask.word(FI_TRUE_COLS), ask.word(FI_TRUE_DTYPE)), "y_true", caller)
+    fn_refuse_true_columns(q)
     fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
     return fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
 
@@ -311,7 +312,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         return _roc_default(a, q)
     # `_roc_options`: y_true (`mc_targets`), then the multiclass test on y_score's shape, max_fpr
     var n = q[unsafe_offset=FI_N]
-    var lab = _targets(a, q, "roc_auc_score")
+    var lab = _targets(a, q)
     var k = q[unsafe_offset=FI_COLS]
     var multiclass = lab.classes.count() > 2 or (_two_d(q) and k > 2)
     if has_fpr and not (max_fpr > 0 and max_fpr <= 1):
@@ -482,9 +483,10 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     var caller = String("precision_recall_curve")
     var drop = q[unsafe_offset=FI_FORM] != 0
     var res = FnOut()
+    fn_refuse_true_format(a, q)
     if drop or a[unsafe_offset=FA_WEIGHTS] != 0:
         # `_pr_options`: `mc_targets`, the multiclass and pos_label rules, `_scores(ndim 1)`, the weights
-        var lab = _targets(a, q, caller)
+        var lab = _targets(a, q)
         if lab.classes.count() > 2 and _pos_none(a, q):
             raise Error("ValueError: multiclass format is not supported")
         # THE pos_label rule of the binary curves (lane w550-a6: one body, metrics/metrics_fn_labels.mojo)
@@ -618,7 +620,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                         + "pos_label or set pos_label to 1.")
         _score_dims(q, caller, "y_score", 2)
         return _multilabel_rank(a, q, True, avg, 1.0, caller)
-    var lab = _targets(a, q, caller)
+    var lab = _targets(a, q)
     var route = fn_route(a, q)
     var score: Array[Float64, 1] = [0.0]
     var res = FnOut()
@@ -721,7 +723,7 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     if k < 1:
         raise Error("ValueError: k must be a positive integer")
     var n = q[unsafe_offset=FI_N]
-    var lab = _targets(a, q, caller)
+    var lab = _targets(a, q)
     var present = lab.classes.copy()
     var cols = q[unsafe_offset=FI_COLS]
     var labels_given = a[unsafe_offset=FA_LABELS] != 0
@@ -782,7 +784,7 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut lab: FnLab, mut table: Li
     ("y_true and y_proba have different numbers of rows", after the classes). Answers whether the probabilities are
     one column; `lab`, the class table of its codes (`table`: the positive flags, or the classes' indices; mapped
     by `_coded`) and `k` (2 for one column)."""
-    lab = _targets(a, q, caller)
+    lab = _targets(a, q)
     if a[unsafe_offset=FA_PRED] == 0:
         # d2_log_loss_score's y_proba=None (its Python default): `mx_f32_view(None)` is NumPy's object array, whose
         # dtype refusal this is (bindings/metrics_exp_rank_door.mojo:165-169 over numpy.asarray(None))
@@ -900,7 +902,7 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
     The loss (`values`)."""
     var caller = String("hinge_loss")
     var n = q[unsafe_offset=FI_N]
-    var lab = _targets(a, q, caller)
+    var lab = _targets(a, q)
     var uniq = lab.classes.copy()
     if a[unsafe_offset=FA_LABELS] != 0:
         uniq = fn_sorted(_labels(a, q, lab.classes.text, lab.classes))

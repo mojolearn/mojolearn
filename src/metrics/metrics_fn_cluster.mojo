@@ -63,7 +63,7 @@ from metrics.metrics_exp_common_run import (
 )
 from metrics.metrics_exp_impl import mexp_cast_i64
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, fn_lab, fn_i32_labels, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2,
+    FnClasses, FnLab, fn_lab, fn_i32_labels, fn_label_cols, fn_refuse_rank2,
 )
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar,
@@ -656,13 +656,19 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
 # ---- the clustering comparisons (bindings/metrics_exp_cluster_door.mojo)
 
 
+def _refuse_columns(rows: Int, cols: Int, name: String) raises:
+    """A clustering of several columns, in the words of scikit-learn's `check_clusterings`."""
+    if cols > 1:
+        raise Error("ValueError: " + name + " must be 1D: shape is (" + String(rows) + ", " + String(cols) + ")")
+
+
 def _clusterings(a: FnWords, q: FnWords, caller: String, mut ca: FnLab, mut cb: FnLab) raises:
-    """`_clusterings` (metrics_exp_cluster_door.mojo:102-114), in its order: both multilabel refusals, then each
+    """`_clusterings` (metrics_exp_cluster_door.mojo:102-114), in its order: both refusals of several columns, then each
     clustering's rank rule, classes and codes (`mx_encode`: integer or TEXT labels), then the lengths in its words
     (audit-p3-f1b: labels_pred has its own row count in FI_PRED_ROWS; the lane refused each side's multilabel shape
     just before encoding it and left the lengths to the call surface's other words)."""
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "labels_true", caller)
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "labels_pred", caller)
+    _refuse_columns(q[unsafe_offset=FI_N], fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "labels_true")
+    _refuse_columns(q[unsafe_offset=FI_PRED_ROWS], fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "labels_pred")
     fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "labels_true")
     ca = fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "labels_true")
     fn_refuse_rank2(q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_DTYPE], "labels_pred")
