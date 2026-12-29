@@ -105,17 +105,11 @@ struct TRefreshWorkspace(Movable):
             if f < len(one_hot) and one_hot[f]:
                 hot[f] = True
             if f < len(monotone) and monotone[f] != Int32(0):
-                if hot[f]:
-                    # LightGBM's own words for it, under each of its methods
-                    # (lightgbm 4.7.0); the host's refusal is this text
-                    raise Error(
-                        String("The output cannot be monotone with respect to")
-                        + " categorical features under monotone_constraints_method"
-                        + " 'intermediate' or 'advanced' (LightGBM's methods,"
-                        + " and its refusal); feature " + String(f)
-                        + " is a one-hot column with a constraint. Use"
-                        + " monotone_constraints_method='basic' for it"
-                    )
+                # ((lane w1074c) a sign on a one-hot column never reaches
+                # here: the driver refuses it for every method given by name,
+                # in LightGBM's words, before it builds this workspace
+                # (`TSplitConstraints.check_method_one_hot`, one body for
+                # both columns; this constructor's own raise stood here))
                 sign[f] = monotone[f]
         var edge_bytes = 2
         var rel_cap = 1

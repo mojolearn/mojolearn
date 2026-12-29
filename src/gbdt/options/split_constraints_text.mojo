@@ -35,12 +35,13 @@ more:
 
     T Q S
 
-    T   monotone_constraints_method: 0 'basic', 1 'intermediate', 2 'advanced'
+    T   monotone_constraints_method: 0 the word not given, 1 'intermediate',
+        2 'advanced', 3 'basic' given by name (lane w1074c)
     Q   rsm, the decimal of its Float64 bits (1.0 where nothing is drawn)
     S   the fit's seed, which keys the draw
 
-A format-1 string that ends after its groups is 'basic' with no draw: the
-string every other request has always sent.
+A format-1 string that ends after its groups is the method not given with no
+draw: the string every other request has always sent.
 
 Format 3 (lane w1070) is format 2 followed by `S (feature count missing){S}`:
 the S category-set columns of a HistGradientBoosting fit with
@@ -182,7 +183,7 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
     elif at + 3 == count:
         # (lane w1074) T Q S (the module note): once per fit
         var method = values[at]
-        if method < 0 or method > 2:
+        if method < 0 or method > 3:
             raise Error("gbdt_fit: unknown monotone_constraints_method code " + String(method))
         spec.monotone_method = method
         spec.rsm = _float_of_bits(values[at + 1])

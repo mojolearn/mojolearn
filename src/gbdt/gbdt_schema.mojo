@@ -93,7 +93,8 @@ from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
 from gbdt.options.split_constraints_request import (
-    SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_INTERMEDIATE,
+    SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_BASIC_NAMED,
+    MONOTONE_METHOD_INTERMEDIATE,
 )
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
@@ -559,7 +560,8 @@ def _learner_defaults() -> List[SchemaValue]:
     v[_FRACTION] = _float_value(1.0)
     v[_BORDER_TYPE] = _text("GreedyLogSum")
     v[_FOLD_LEN] = _float_value(2.0)
-    v[_MONO_METHOD] = _text("basic")
+    # ((lane w1074c) monotone_constraints_method is None by default: the word not given keeps the search a monotone
+    # fit always ran; `_text("basic")` stood here, which made the default and the word 'basic' one value)
     v[_MONO_PENALTY] = _float_value(0.0)
     return v^
 
@@ -1449,11 +1451,15 @@ def _rsm_share(v: List[SchemaValue]) -> Float64:
 
 
 def _mono_method_code(how: SchemaValue) -> Int:
-    """LightGBM's monotone_constraints_method as the learner's code; 'basic' for None and for a word R36 refuses."""
+    """LightGBM's monotone_constraints_method as the learner's code. (lane w1074c) The word GIVEN, any of the three, is
+    LightGBM's method whole, its own term included ('basic' given: MONOTONE_METHOD_BASIC_NAMED); None, and a word R36
+    refuses, is MONOTONE_METHOD_BASIC: the search and the bits a monotone fit had before the word was read."""
     if _is(how, "intermediate"):
         return MONOTONE_METHOD_INTERMEDIATE
     if _is(how, "advanced"):
         return MONOTONE_METHOD_ADVANCED
+    if _is(how, "basic"):
+        return MONOTONE_METHOD_BASIC_NAMED
     return MONOTONE_METHOD_BASIC
 
 
@@ -1506,10 +1512,12 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
                             symmetric: Bool, score: SchemaValue, rows_rule: Bool) raises:
     """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words. `rows_rule`: `gbdt_store`'s."""
     ref how = v[_MONO_METHOD]
-    if not _is_none(how) and not _is(how, "basic"):
+    if not _is_none(how):
         # (lane w1074) LightGBM's two other methods are served (methods/greedy_subsets_searcher/
-        # leafwise_score_body.mojo, "LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS")
-        if not (_is(how, "intermediate") or _is(how, "advanced")):
+        # leafwise_score_body.mojo, "LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS"). (lane w1074c) The default is
+        # None, so 'basic' is a word given like the two others: LightGBM's 'basic', read with monotone_constraints
+        # only (it was the default's own value, taken with or without them)
+        if not (_is(how, "basic") or _is(how, "intermediate") or _is(how, "advanced")):
             raise Error("ValueError: mojolearn: monotone_constraints_method must be 'basic', 'intermediate' or "
                 + "'advanced', got " + _repr(how))
         if not monotone:

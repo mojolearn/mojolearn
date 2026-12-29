@@ -286,6 +286,21 @@ def ns_variant_for(
     return NS_VARIANT_PLAIN
 
 
+def monotone_one_hot_refusal(feature: Int) -> String:
+    """(lane w1074c) The words of a monotone sign on a one-hot column under
+    a method given by name: LightGBM's own (lightgbm 4.7.0 stops the fit
+    with them under 'basic', 'intermediate' and 'advanced'), then what
+    serves the column. One text for the device fit and the CPU fit."""
+    return (
+        String("The output cannot be monotone with respect to categorical")
+        + " features under monotone_constraints_method 'basic',"
+        + " 'intermediate' or 'advanced' (LightGBM's methods, and its"
+        + " refusal); feature " + String(feature) + " is a one-hot column"
+        + " with a constraint. Leave monotone_constraints_method unset for"
+        + " it"
+    )
+
+
 struct TSplitConstraints(Copyable, Movable):
     """What a fit asks of the non-symmetric learner beyond
     `TTreeStructureSearcherOptions`: monotone constraints, interaction
@@ -332,11 +347,15 @@ struct TSplitConstraints(Copyable, Movable):
     var monotone_method: Int
     """(lane w1074) LightGBM's `monotone_constraints_method` by its code
     (`gbdt/options/split_constraints_request.mojo` MONOTONE_METHOD_*): 0
-    'basic' (the mid-point of a split's two values bounds its sides, and no
-    other leaf), 1 'intermediate' (each side is bounded by the other's value,
-    and the leaves next to the split across an earlier constrained split are
-    bounded again and scored again), 2 'advanced' (those bounds held for each
-    threshold of each feature). Read with `monotone` only."""
+    the word not given (the mid-point of a split's two values bounds its
+    sides, and no other leaf; the leaf's own term at its bounded value: the
+    search every fit ran before the word was read), 1 'intermediate' (each
+    side is bounded by the other's value, and the leaves next to the split
+    across an earlier constrained split are bounded again and scored again),
+    2 'advanced' (those bounds held for each threshold of each feature), 3
+    'basic' given by name (the mid-point bounds of code 0 with LightGBM's own
+    term: the leaf's gain at its unbounded value, as under 1 and 2). Read
+    with `monotone` only."""
 
     var rsm: Float64
     """(lane w1074) CatBoost's `rsm`: the share of the features with borders
@@ -399,13 +418,39 @@ struct TSplitConstraints(Copyable, Movable):
         """Whether a split bounds leaves other than its own two sides
         ('intermediate' and 'advanced'): then one leaf splits a round, and
         the leaves it bounds are scored again before the next."""
+        return (
+            self.monotone_method == 1 or self.monotone_method == 2
+        ) and self.has_monotone()
+
+    def own_term_free(self) -> Bool:
+        """(lane w1074c) Whether the method was GIVEN by one of LightGBM's
+        three words (codes 1, 2 and 3): then the method is LightGBM's whole,
+        and a candidate's gain is taken against the leaf's gain at its
+        UNBOUNDED value (`leafwise_score_body.mojo`, THE LEAF'S OWN TERM).
+        Code 0, the word not given, keeps the leaf's term at its bounded
+        value."""
         return self.monotone_method != 0 and self.has_monotone()
 
     def extended(self) -> Bool:
         """Whether the fit runs the extended instantiation of the search
-        (NS_VARIANT_EXTENDED): it draws features per leaf, or its splits
-        bound other leaves. Read once per fit."""
-        return self.draws() or self.refreshes()
+        (NS_VARIANT_EXTENDED): it draws features per leaf, or its monotone
+        method was given by name (the leaf's own term under no bound; under
+        'intermediate' and 'advanced' its splits bound other leaves too).
+        Read once per fit."""
+        return self.draws() or self.own_term_free()
+
+    def check_method_one_hot(self, one_hot: List[Bool]) raises:
+        """(lane w1074c) A method given by name is LightGBM's, and LightGBM
+        stops a fit that constrains a categorical feature under each of its
+        three methods: refuse a sign on a one-hot column in its words. One
+        body for both columns; once per fit, by a fit whose method was given
+        (`one_hot`: one flag a column; a column past the list is not
+        one-hot)."""
+        if not self.own_term_free():
+            return
+        for f in range(len(self.monotone)):  # driver-loop: over features (signs against the one-hot flags, once per fit)
+            if self.monotone[f] != Int32(0) and f < len(one_hot) and one_hot[f]:
+                raise Error(monotone_one_hot_refusal(f))
 
     def draw_only(self) -> Bool:
         """Whether the draw is all the spec asks: no value bound, no allowed
@@ -499,7 +544,7 @@ struct TSplitConstraints(Copyable, Movable):
             raise Error("max_delta_step must be finite (0 or below is no limit)")
         if not isfinite(Float64(self.monotone_penalty)) or self.monotone_penalty < Float32(0.0):
             raise Error("monotone_penalty must be finite and nonnegative")
-        if self.monotone_method < 0 or self.monotone_method > 2:
+        if self.monotone_method < 0 or self.monotone_method > 3:
             raise Error(
                 "monotone_constraints_method must be 'basic', 'intermediate'"
                 " or 'advanced'"

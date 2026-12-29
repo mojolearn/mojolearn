@@ -21,9 +21,16 @@ comptime SPLIT_CONSTRAINTS_TEXT_SETS = 3
 #: LightGBM's monotone_constraints_method (lane w1074): how a split on a
 #: constrained feature bounds the leaves (`leafwise_score_body.mojo`,
 #: "LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS")
+#: 0: the word NOT GIVEN. The mid-point bounds with the leaf's own term at its
+#: bounded value: the search and the bits every monotone fit had before the
+#: word was read (our default, deterministic).
 comptime MONOTONE_METHOD_BASIC = 0
 comptime MONOTONE_METHOD_INTERMEDIATE = 1
 comptime MONOTONE_METHOD_ADVANCED = 2
+#: (lane w1074c) 3: 'basic' GIVEN by the word. The parameter is LightGBM's, so
+#: the method is LightGBM's whole: the mid-point bounds with LightGBM's own
+#: term (the leaf's gain at its unbounded value), as under 1 and 2.
+comptime MONOTONE_METHOD_BASIC_NAMED = 3
 
 
 struct SplitConstraintsRequest(Copyable, Movable):

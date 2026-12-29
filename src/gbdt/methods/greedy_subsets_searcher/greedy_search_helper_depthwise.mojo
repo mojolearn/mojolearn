@@ -2795,6 +2795,11 @@ def fit_non_symmetric_tree[
             # (lane w1070) the category-set columns against this fit's layout,
             # once per workspace build
             cons_spec[0].check_sets(one_hot)
+            comptime if cons_extended:
+                # (lane w1074c) a monotone method given by name is
+                # LightGBM's, which takes no sign on a categorical feature:
+                # refused in its words, once per workspace build
+                cons_spec[0].check_method_one_hot(one_hot)
             dws[0].cons.append(
                 TConstraintWorkspace(
                     ctx, max_leaves, len(fold_counts), cons_spec, one_hot
