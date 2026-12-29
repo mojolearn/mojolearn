@@ -12030,14 +12030,6 @@ def _union_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     return MEMBER_FIT_OUTPUT_SLOT if held else 0
 
 
-def _csr_keeps(slot: _SlotPtr, call: _CallPtr) -> Bool:
-    """A union's fit_transform asked as a CSR in slots (`_union_answer`) leaves its entries' own training outputs in slots
-    too: every entry works there (`_union_slot_bit`), so whatever the fit then decides, a CSR or dense rows, is made from
-    them on the device. Not of a table with columns of texts, whose dense answer is made on the host. A few compares an
-    entry, once per entry that holds its own output and once per answer."""
-    return csr_slots_asked(call[].dst) and call[].x_text.rows == 0 and _union_slot_bit(slot, call) != 0
-
-
 def _union_csr_bit(slot: _SlotPtr) -> Int:
     """MEMBER_DEVICE_DST_CSR of a union (lane w1108): an entry of it may answer a sparse matrix and every entry runs on one
     GPU image, whose device joins their blocks and keeps the join for the next step (`union_transform_csr`). Whether this
@@ -12046,6 +12038,14 @@ def _union_csr_bit(slot: _SlotPtr) -> Int:
     for u in range(len(slot[].plans)):  # small-loop(the entries)
         sparse = sparse or slot[].plans[u].answers_sparse
     return MEMBER_DEVICE_DST_CSR if sparse and union_on_device(slot[].plans) else 0
+
+
+def _csr_keeps(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A union's fit_transform asked as a CSR in slots (`_union_answer`) leaves its entries' own training outputs in slots
+    too: every entry works there (`_union_slot_bit`), so whatever the fit then decides, a CSR or dense rows, is made from
+    them on the device. Not of a table with columns of texts, whose dense answer is made on the host. A few compares an
+    entry, once per entry that holds its own output and once per answer."""
+    return csr_slots_asked(call[].dst) and call[].x_text.rows == 0 and _union_slot_bit(slot, call) != 0
 
 
 def _on_route(slot: _SlotPtr, call: _CallPtr, u: Int) -> Bool:

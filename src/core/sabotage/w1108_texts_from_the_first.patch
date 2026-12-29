@@ -1,7 +1,7 @@
 diff --git a/core/member_csr_x.mojo b/core/member_csr_x.mojo
 --- a/core/member_csr_x.mojo
 +++ b/core/member_csr_x.mojo
-@@ -360,7 +360,7 @@
+@@ -394,6 +394,6 @@
          host_parallelize(placed, parts)
          var at = 0
          for k in range(count):  # small-loop(two words a text, as `take`)
@@ -9,4 +9,3 @@ diff --git a/core/member_csr_x.mojo b/core/member_csr_x.mojo
 +            self.starts[k] = base + 0 * at  # SABOTAGE w1108-texts-from-the-first: every text starts where the first does
              self.sizes[k] = ends[k] - at
              at = ends[k] + 1
-

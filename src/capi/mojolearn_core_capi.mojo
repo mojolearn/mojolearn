@@ -1209,6 +1209,11 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # beside it are a host array (y too, unless it is lent), admitted below as beside a host X (this branch returned
             # before them, so a weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off
             var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols)
+            # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
+            var lent_steps = own_lend_steps(call.x.data)
+            if lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE:
+                raise Error("TypeError: X lent on the device (the session's own record) has three axes, and this estimator reads "
+                    + "a matrix there")
             # lane w1090c: sample weights lent beside it (given only where `_member_reads_inside` answered bit 8) are a
             # slot of their own float32 words, which the host door admits where they lie (core/member_handed_y.mojo
             # `handed_weights`); before, weights on a device beside a lent X were refused. One bit test for a lent X
@@ -1229,14 +1234,8 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                     raise Error("TypeError: y is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank)
-            # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
-            var lent_steps = own_lend_steps(call.x.data)
-            if lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE:
-                raise Error("TypeError: X lent on the device (the session's own record) has three axes, and this estimator reads "
-                    + "a matrix there")
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
             call.x = held.lent[0].slot.view()
-            call.x.steps = lent_steps
             if y_at != 0:
                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
                 call.y = held.lent[1].slot.view()
@@ -1244,6 +1243,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             if w_at != 0:
                 held.lent.append(MemberLent(call.route, w_at, call.weights.rows, 1))
                 call.weights = held.lent[len(held.lent) - 1].slot.view()
+            call.x.steps = lent_steps
         else:
             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
                 String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)

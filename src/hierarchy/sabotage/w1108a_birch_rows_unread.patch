@@ -1,0 +1,11 @@
+diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -1038,6 +1038,6 @@
+         # (audit w1108a) X in a hand-off slot: the tree's insertion reads its rows here, once and counted; the labels below
+         # read them where they lie. The caller has no copy of its own to make, and none goes back up for the labels
+-        home = member_handoff_home(call[].route, member_word_view(x_word, n, d))
++        home = List[Float32](length=n * d, fill=Float32(0.0))  # SABOTAGE w1108a-birch-rows-unread: the tree reads zeros for the slot's rows
+         rows_at = Int(home.unsafe_ptr())
+     for i in range(n):  # driver-loop: over the rows the tree takes one by one (serial by nature: cf_tree.mojo)
+         slot[].tree.insert(rows_at, i)

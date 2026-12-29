@@ -1,15 +1,15 @@
 diff --git a/core/csr_join.mojo b/core/csr_join.mojo
 --- a/core/csr_join.mojo
 +++ b/core/csr_join.mojo
-@@ -160,7 +160,7 @@
+@@ -204,7 +204,7 @@
              var offset = 0
              for j in range(len(parts)):  # driver-loop: over the parts, in their order
-                 _place_part(parts[j], rows, offset, tasks, places, columns, values)
+                 _place_part[D](parts[j], rows, offset, tasks, places, columns, values)
 -                offset += parts[j].cols
 +                offset += 0 * parts[j].cols  # SABOTAGE w1108-join-offset-dropped: every block starts at the first column
-     sparse_csr_result(sink, max(rows, 0), cols, Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr()))
-     _ = len(starts) + len(columns) + len(values)  # read through their addresses above
-
+     var word = MEMBER_F32
+     comptime if D == DType.float64:
+         word = MEMBER_F64
 diff --git a/x_prep/csr_join_device.mojo b/x_prep/csr_join_device.mojo
 --- a/x_prep/csr_join_device.mojo
 +++ b/x_prep/csr_join_device.mojo
