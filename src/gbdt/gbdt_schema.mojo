@@ -190,7 +190,7 @@ comptime _SCORE_REPR = "('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')"
 comptime _NAN_REPR = "('Min', 'Max', 'Forbidden')"
 comptime _BORDER_REPR = "('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy')"
 comptime _BOOSTING_REPR = "('Plain', 'Ordered')"
-comptime _OD_REPR = "('None', 'IncToDec', 'Iter')"
+comptime _OD_REPR = "('None', 'IncToDec', 'Iter', 'Wilcoxon')"
 #: sorted(_NON_SYMMETRIC_LOSSES): a list (sorted() returns one)
 comptime _NON_SYMMETRIC_SORTED_REPR = "['CrossEntropy', 'Expectile', 'Huber', 'LogLinQuantile', 'Logloss', 'MAE', 'MAPE', 'Poisson', 'Quantile', 'RMSE', 'Tweedie', 'lambdarank', 'rank_xendcg']"
 #: _CATBOOST_ITERATIONS, _CATBOOST_DEPTH / _CATBOOST_DEPTH_LOSSGUIDE, _CATBOOST_LEARNING_RATE / _LEGACY_LEARNING_RATE,
@@ -475,7 +475,7 @@ def _boosting_types() -> List[String]:
 
 
 def _od_types() -> List[String]:
-    var t: List[String] = ["None", "IncToDec", "Iter"]
+    var t: List[String] = ["None", "IncToDec", "Iter", "Wilcoxon"]
     return t^
 
 

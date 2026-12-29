@@ -6,17 +6,21 @@
 Reference: `catboost/libs/overfitting_detector/overfitting_detector.{h,cpp}`
 (CatBoost `54a8143a`).
 
-THREE OF THEIR FOUR TYPES ARE HERE and the fourth is not:
+THEIR FOUR TYPES:
 
     None      never stops (`TNoOverfittingDetector`, `:11-33`)
     IncToDec  their DEFAULT (`overfitting_detector_options.cpp:9`), a
               decaying estimate of how much the error could still improve
     Iter      `IncToDec` AT THRESHOLD 1.0 -- their own factory says so
               (`:194-197`), and it is not a separate class
-    Wilcoxon  NOT IMPLEMENTED: `NStatistics::Wilcoxon` is a rank-sum test in
-              `library/cpp/statistics`, a dependency outside
-              `catboost/`, and nothing this implementation runs selects it.
-              Listed in `gbdt/NOT_IMPLEMENTED.tsv`.
+    Wilcoxon  (lane w1089b) the signed-rank test of the errors' steps since
+              the best iteration (`TOverfittingDetectorWilcoxon`,
+              `NStatistics::Wilcoxon` of `library/cpp/statistics`, both
+              Apache-2.0): each error that is no new best adds its step from
+              the error before it; a new best forgets them. Once `od_wait`
+              steps are held their two-sided p-value is compared with
+              `od_pvalue`, before that it is 1 (`wilcoxon_steps_p`). The
+              default threshold is 0, which never stops
 
 ## WHY `Iter` IS THE ONE PEOPLE MEAN, and why it is not its own code
 
@@ -50,17 +54,19 @@ almost by construction. This implementation keeps the same gate and
 than silently never firing.
 """
 
+from std.math import sqrt
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 
 from core.soft_f64 import sf64_exp
+from core.tails64 import normal_sf2
 
 comptime OD_NONE = 0
 comptime OD_INC_TO_DEC = 1
 comptime OD_ITER = 2
 #: SCIKIT-LEARN'S TWO EARLY-STOPPING RULES (lane w520-s4a), the stopping rules of the scikit-learn classes
 #: (gbdt/gbdt_schema.mojo `_sk_learner`; not a GradientBoosting od_type: its fit hook checks od_type against
-#: ('None', 'IncToDec', 'Iter') only). The od_pvalue word carries their `tol`, od_wait their `n_iter_no_change`.
+#: ('None', 'IncToDec', 'Iter', 'Wilcoxon') only). The od_pvalue word carries their `tol`, od_wait their `n_iter_no_change`.
 #:   OD_SK_GB   sklearn/ensemble/_gb.py `_fit_stages`: a ring of the last n accepted validation losses, all +inf at
 #:              the start; a loss is accepted when loss + tol is below ANY of them, else the fit stops (the stage that
 #:              stopped it kept).
@@ -72,6 +78,10 @@ comptime OD_ITER = 2
 #: absolute error), any other loss as it is. The code is rule + OD_SK_STEP * transform.
 comptime OD_SK_GB = 3
 comptime OD_SK_HGB = 4
+#: CatBoost's Wilcoxon (module note), a rule of its own beside the two above: the host detector's only
+comptime OD_WILCOXON = 5
+#: two steps tie where they differ by less than this share of the larger (`NDetail::RelativeEqual`: 16 machine epsilons)
+comptime OD_WILCOXON_TIE = Float64(16.0) * Float64(2.220446049250313e-16)
 comptime OD_SK_STEP = 16
 comptime OD_SK_SAME = 0
 comptime OD_SK_DOUBLE = 1
@@ -86,6 +96,33 @@ def od_sk_scaled(raw: Float64, transform: Int) -> Float64:
     if transform == OD_SK_HALF:
         return identical_mul64(0.5, raw)
     return raw
+
+
+def wilcoxon_steps_p(steps: List[Float64]) -> Float64:
+    """`NStatistics::Wilcoxon` of one sample: the two-sided p-value of the signed-rank statistic of `steps`, which hold
+    no zero and ascend by magnitude. A run of steps that tie with its first takes the mean of its ranks; W sums the
+    ranks of the positive ones; its mean is n (n + 1) / 4 and its variance n (n + 1) (2 n + 1) / 24 less
+    (t^3 - t) / 48 a run of t; the normal approximation without a continuity correction. No step: 1/2. W and the two
+    moments' numerators are exact in binary64, so every CPU decides alike."""
+    var n = len(steps)
+    if n == 0:
+        return 0.5
+    var spread = n * (n + 1) * (2 * n + 1) * 2
+    var ranks = 0  # twice W
+    var i = 0
+    while i < n:  # small-loop(the steps since the best iteration)
+        var first = abs(steps[i])
+        var j = i
+        while j + 1 < n and abs(steps[j + 1] - steps[i]) < OD_WILCOXON_TIE * max(first, abs(steps[j + 1])):  # small-loop(one run of ties)
+            j += 1
+        for k in range(i, j + 1):  # small-loop(one run of ties)
+            if steps[k] > 0.0:
+                ranks += i + j + 2
+        var t = j - i + 1
+        spread -= t * (t - 1) * (t + 1)
+        i = j + 1
+    var centre = n * (n + 1)  # four times the mean
+    return normal_sf2((Float64(2 * ranks - centre) / 4.0) / sqrt(Float64(spread) / 48.0))
 
 
 #: `TOverfittingDetectorIncToDec`'s four constants (`:160-163`).
@@ -115,13 +152,9 @@ def od_type_from_name(name: String) raises -> Int:
     if name == "sklearn_hgb_half":
         return OD_SK_HGB + OD_SK_STEP * OD_SK_HALF
     if name == "Wilcoxon":
-        raise Error(
-            "od_type=Wilcoxon is NOT IMPLEMENTED: it needs"
-            " NStatistics::Wilcoxon from library/cpp/statistics, outside"
-            " catboost/. Use IncToDec (their default) or Iter."
-        )
+        return OD_WILCOXON
     raise Error(
-        "unknown od_type '" + name + "': None, IncToDec, Iter"
+        "unknown od_type '" + name + "': None, IncToDec, Iter, Wilcoxon"
     )
 
 
@@ -139,6 +172,8 @@ def od_type_name(od_type: Int) raises -> String:
         return String("IncToDec")
     if od_type == OD_ITER:
         return String("Iter")
+    if od_type == OD_WILCOXON:
+        return String("Wilcoxon")
     if od_type == OD_SK_GB:
         return String("sklearn_gb")
     if od_type == OD_SK_GB + OD_SK_STEP * OD_SK_DOUBLE:
@@ -182,6 +217,8 @@ struct OverfittingDetector(Copyable, Movable):
     var best_error: Float64
     var seen: Int
 
+    #: WILCOXON (`rule` OD_WILCOXON; module note) keeps in `history` the steps since the best iteration that are not 0,
+    #: ascending by magnitude, and counts every step in `iterations_from_local_max`.
     #: THE SCIKIT-LEARN RULES (lane w520-s4a; `OD_SK_GB` note): `rule` 0 for CatBoost's detector above, else
     #: OD_SK_GB / OD_SK_HGB; `transform` the loss scaling (`od_sk_scaled`); `tol` their tolerance (the od_pvalue
     #: word); `active` whether a held-out set exists; `history` the GB rule's ring of the last `iterations_wait`
@@ -197,17 +234,47 @@ struct OverfittingDetector(Copyable, Movable):
 
     def is_active(self) -> Bool:
         """`IsActive()` (`:66-68`); a scikit-learn rule is active with a held-out set."""
-        if self.rule != 0:
+        if self.is_sklearn():
             return self.active
         return self.threshold > 0.0
 
+    def is_sklearn(self) -> Bool:
+        """Whether a scikit-learn rule stops the fit (its loss list then holds one loss a kept stage)."""
+        return self.rule == OD_SK_GB or self.rule == OD_SK_HGB
+
     def is_need_stop(self) -> Bool:
         """`IsNeedStop()` (`:62-64`); a scikit-learn rule's own decision."""
-        if self.rule != 0:
+        if self.is_sklearn():
             return self.stop
         return (not self.is_empty) and (
             self.current_p_value < self.threshold
         )
+
+    def _add_wilcoxon(mut self, raw_err: Float64):
+        """`TOverfittingDetectorWilcoxon::AddError` and its `UpdatePValue` (module note), once per iteration: one
+        insertion into the steps held and one pass over them."""
+        if self.threshold <= 0.0:
+            return
+        var err = raw_err if self.max_is_optimal else -raw_err
+        if self.is_empty or err > self.local_max:
+            self.is_empty = False
+            self.history.clear()
+            self.iterations_from_local_max = 0
+            self.local_max = err
+        else:
+            self.iterations_from_local_max += 1
+            var step = self.last_error - err
+            if step != 0.0:
+                var at = len(self.history)
+                self.history.append(step)
+                while at > 0 and abs(self.history[at - 1]) > abs(step):  # small-loop(the steps since the best iteration)
+                    self.history[at] = self.history[at - 1]
+                    at -= 1
+                self.history[at] = step
+        self.last_error = err
+        self.current_p_value = 1.0
+        if self.iterations_from_local_max >= self.iterations_wait:
+            self.current_p_value = wilcoxon_steps_p(self.history)
 
     def _add_sklearn(mut self, raw_err: Float64):
         """One held-out loss under a scikit-learn rule (`OD_SK_GB` note), once per iteration; the loop is over the
@@ -279,7 +346,10 @@ struct OverfittingDetector(Copyable, Movable):
         self.seen += 1
 
         if self.rule != 0:
-            self._add_sklearn(raw_err)
+            if self.rule == OD_WILCOXON:
+                self._add_wilcoxon(raw_err)
+            else:
+                self._add_sklearn(raw_err)
             return
 
         if self.threshold <= 0.0:
@@ -388,7 +458,7 @@ def make_overfitting_detector(
     elif od_type == OD_ITER:
         # `MakeHolder<TOverfittingDetectorIncToDec>(maxIsOptimal, 1.0, ...)`
         t = 1.0
-    elif od_type != OD_INC_TO_DEC:
+    elif od_type != OD_INC_TO_DEC and od_type != OD_WILCOXON:
         raise Error("unknown od_type " + String(od_type))
 
     if not has_test:
@@ -403,5 +473,5 @@ def make_overfitting_detector(
         True, 1.0,
         List[Float64](), 0.0, 0.0, 0.0, 0,
         0, 0.0, 0,
-        0, OD_SK_SAME, 0.0, has_test, List[Float64](), 0, False,
+        OD_WILCOXON if od_type == OD_WILCOXON else 0, OD_SK_SAME, 0.0, has_test, List[Float64](), 0, False,
     )

@@ -104,6 +104,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`shap_values(approximate=True)`** of a `TreeExplainer` whose `model_output` is not `'raw'`: the approximate values of
   the raw scores, as shap answers.
 - **`ImportedTreeModel.predict`** of a CatBoost model trained with a loss of the user's own answers its raw scores.
+- **`od_type='Wilcoxon'`** in `GradientBoosting`.
 - **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
 - **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
   as CatBoost's do.

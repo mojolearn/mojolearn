@@ -5075,7 +5075,7 @@ def fit_with_test[
         feature_fraction < 1, random_strength, trace.enabled, objective,
         leaf_estimation_method, approx_dim, not device_plan.single(),
         n_estimators, need_estimation, len(tree_ctr) == 1,
-    ) and detector.rule == 0  # a scikit-learn stopping rule is the host detector's only (lane w520-s4a)
+    ) and detector.rule == 0  # a scikit-learn stopping rule and Wilcoxon are the host detector's only (lanes w520-s4a, w1089b)
     comptime if level_draws:
         # (lane w1074b) a fit that draws features a level stages each tree's
         # rows from the host, as a sampled layout is: the host loop's
@@ -6413,7 +6413,7 @@ def fit_with_test[
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
-                if detector.rule != 0 and model.size() > kept_from:
+                if detector.is_sklearn() and model.size() > kept_from:
                     # lane w707: a scikit-learn class's train_score_ holds
                     # one loss per kept stage; the break left out the loss
                     # of the stage before the last (CatBoost's own order)

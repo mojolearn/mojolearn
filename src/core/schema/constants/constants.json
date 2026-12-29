@@ -88,7 +88,7 @@
     {"module": "ensemble", "name": "NAN_MODES", "form": "tuple",
      "doc": "How a missing value is split.", "value": ["Min", "Max", "Forbidden"]},
     {"module": "ensemble", "name": "OD_TYPES", "form": "tuple",
-     "doc": "The overfitting detector types.", "value": ["None", "IncToDec", "Iter"]},
+     "doc": "The overfitting detector types.", "value": ["None", "IncToDec", "Iter", "Wilcoxon"]},
     {"module": "metrics.pairwise", "name": "PAIRWISE_DISTANCE_FUNCTIONS",
      "doc": "The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists.",
      "note": "lane w743: scikit-learn 1.9.1 sklearn/metrics/pairwise.py PAIRWISE_DISTANCE_FUNCTIONS, whose values are the functions themselves; a constant is data, so its values are their names",

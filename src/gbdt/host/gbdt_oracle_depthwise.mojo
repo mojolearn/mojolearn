@@ -3569,7 +3569,7 @@ def _ns_fit_loop[count_drawn: Bool](
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
-                if detector.rule != 0 and iteration + 1 > kept_from:
+                if detector.is_sklearn() and iteration + 1 > kept_from:
                     # lane w707: one loss per kept stage for a scikit-learn
                     # class (`fit_with_test`'s statement)
                     losses.append(-Float64(fv) / Float64(n_rows))
