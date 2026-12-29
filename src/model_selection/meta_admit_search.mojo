@@ -202,7 +202,7 @@ from core.msel_scorer_words import msel_scorer_brier, msel_scorer_d2_proba  # la
 from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from model_selection.msel_search_run import (
-    SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
+    msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
     msel_keeps_classes,  # lane w941: a search over a frozen classifier, or over a Pipeline that ends in one
 )
 # a RandomStream given as the estimator's seed: the seed of every fit (core/seed_fit_words.mojo `seed_search_words`)
@@ -3778,6 +3778,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             # every slot (`MetaNested.carried`, the one copy: a lent array was dropped here, parity_a members row 5)
             var one = nested[src].carried(slot_of[c] >= 0)
             # (audit w1069a: the capability bits from 2^48 up stand where a refusal's word does and would be read as one)
+            # (but whether it reads a CSR, or documents, lane w1095: SEARCH_LAID, which no word reaches)
             # (audit w1090g: an admitted candidate's two hand-off bits of a fit, y and the weights, are kept as the search's
             # own two, above the refusal words: `msel_candidate_mask`. The search answers its own MEMBER_DEVICE_Y_FIT from
             # them, with no state made to ask: ensemble/ensemble_member.mojo `_search_y_lent`)

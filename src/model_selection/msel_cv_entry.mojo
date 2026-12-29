@@ -58,7 +58,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     21 shuffle, 22 return_times, 23 error_score: 1 'raise', 0 a number (its value at float 0), 2 not given (the tool's nan),
     24 param_range given as INTEGERS (`aux_exact`), 25 y's columns t (lane w22-meta: a MULTI-OUTPUT y of cross_val_score,
     cross_validate and cross_val_predict, "[n] or [n,t]"; 1 for a vector; 0 for the tools that lay out a vector y) (the
-    union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
+    union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`), 27 X's dtype word (a sparse X:
+    MSEL_CV_INTS' note)
   floats (MSEL_CV_FLOATS): 0 error_score's number, 1 unused
 THE RESULT WORD: the RESULT handle the entry minted.
 
@@ -98,6 +99,7 @@ from core.member_abi import (
 )
 from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, member_labels_decode_rows
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_refuse_text  # audit w1095a: a sparse X
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
 from core.member_present import member_present_text_form
 from core.member_result import member_result_text_labels  # a multi-output cross_val_predict of TEXT labels
@@ -188,6 +190,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # lane w1090h: X and y lent on the device to cross_val_score, cross_validate and cross_val_predict (`_carrier_fit_sized`)
 from core.device_lent import lent_home
 from core.device_write import DEVICE_ARRAY_BIT
+from core.lent_sparse import HomeSparse  # (a sparse X with parts lent: `_Request`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
 from core.member_host_door import member_host_mask
@@ -215,7 +218,12 @@ comptime MSEL_CV_EXPORT_TEXT = 9
 comptime MSEL_CV_EXPORT_GRAPHVIZ = 10
 comptime MSEL_CV_OPERATION_COUNT = 11
 comptime MSEL_CV_ADDRESSES = 8
-comptime MSEL_CV_INTS = 27  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
+comptime MSEL_CV_INTS = 28  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
+#: audit w1095a: X's dtype word; with the sparse layout bit, address 0 is one mojolearn_sparse descriptor, which the
+#: carrier's fit admits as a search's own fit does; with the device bit (lane w1090h; the tools' "device_read"), X was LENT
+#: where it lies on the device (core/function_call.mojo `_device_views`), as y is by the same bit of its own dtype word
+#: (int 3). (The six tools; the other functions of this table read no such word)
+comptime _I_X_DTYPE = 27
 #: lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (was parallel_model_selection.cross_val_score): its
 #: float64 words at address 7, their count at int 26 (0: None, the folds on one device as before)
 comptime _A_DEVICES = 7
@@ -225,13 +233,6 @@ comptime _A_SCORE_PARAMS = 4
 comptime _I_SCORE_PARAMS = 24
 comptime _A_PARAMS = 7
 comptime _I_PARAMS = 26
-#: X's dtype word of cross_val_score, cross_validate and cross_val_predict (lane w1090h; core/schema/functions/
-#: model_selection_cv.json "dtype_pack": {"int": 2} beside "device_read"): its device bit says that X was LENT where it
-#: lies on the device (core/function_call.mojo `_device_views`); y's stands at its own dtype word (int 3). The other
-#: tools lay out no such word (learning_curve reads int 2 as another): `_Request` reads it only where it is told to
-comptime _I_X_DTYPE = 2
-#: learning_curve's (its int 2 is `train_sizes`' exactness flag; int 24 is validation_curve's flag and no word of its own)
-comptime _I_X_DTYPE_CURVE = 24
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -;8 clone -;9 export_text -;10 export_graphviz -"
@@ -254,6 +255,7 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 struct _Request(Movable):
     """What every tool reads of the request, once per call."""
     var x: Int
+    var x_dtype: Int  # float32 rows, or that with the sparse layout bit: `x` is one descriptor (int 27)
     var n: Int
     var d: Int
     var y: Int
@@ -276,17 +278,24 @@ struct _Request(Movable):
     var y_lent: Bool
     var x_home: List[Float32]
     var y_home: List[Float32]
+    var x_parts: HomeSparse  # (a sparse X's parts lent on the device, brought home: what `x` then names)
 
-    def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS,
-                 x_dtype_at: Int = -1) raises:
+    def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS) raises:
+        self.x_dtype = MEMBER_F32 | (q[unsafe_offset=_I_X_DTYPE] & SPARSE_LAYOUT_BIT)
+        # A SPARSE X whose parts a Session lends on the device: the admission orders its rows' columns and sums the repeated
+        # places on the host (core/member_host_sparse.mojo), so each lent part comes home here, once and counted. One bit
+        # test for a dense X, one more for a host sparse one
+        var parts = HomeSparse()
         self.x = a[unsafe_offset=0]
+        if self.x_dtype != MEMBER_F32:
+            self.x = parts.address_of(self.x)
+        self.x_parts = parts^
         self.n = q[unsafe_offset=0]
         self.d = q[unsafe_offset=1]
         self.y = a[unsafe_offset=1]
         self.y_dtype = q[unsafe_offset=3]
-        # (`x_dtype_at`: the tools whose schema lends X and y; one compare for the others, whose words carry no device bit)
-        self.x_lent = x_dtype_at >= 0 and (q[unsafe_offset=max(x_dtype_at, 0)] & DEVICE_ARRAY_BIT) != 0
-        self.y_lent = x_dtype_at >= 0 and self.y != 0 and (self.y_dtype & DEVICE_ARRAY_BIT) != 0
+        self.x_lent = self.x_dtype == MEMBER_F32 and (q[unsafe_offset=_I_X_DTYPE] & DEVICE_ARRAY_BIT) != 0
+        self.y_lent = self.y != 0 and (self.y_dtype & DEVICE_ARRAY_BIT) != 0
         if self.y_lent:
             self.y_dtype = self.y_dtype & ~DEVICE_ARRAY_BIT
         self.x_home = List[Float32]()
@@ -356,7 +365,7 @@ struct _Request(Movable):
 
 def _score_request(a: _IntP, q: _IntP) raises -> _Request:
     """cross_val_score's request: its `params` stand at other words, its `devices` at the other tools'."""
-    return _Request(a, q, _A_SCORE_PARAMS, _I_SCORE_PARAMS, _I_X_DTYPE)
+    return _Request(a, q, _A_SCORE_PARAMS, _I_SCORE_PARAMS)
 
 
 def _handle_value(handle: Int) -> SchemaValue:
@@ -543,7 +552,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     # lane w22-meta: a multi-output y as given (rows x outputs, row-major): the carrier's admission encodes each output's
     # labels once (model_selection/meta_admit_search.mojo `_fit_labels`) and its RUN fits and scores every output
     var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
-    var x_view = MemberMatrix(r.x, r.n, r.d, MEMBER_F32)
+    var x_view = MemberMatrix(r.x, r.n, r.d, r.x_dtype)  # (dense rows, or one sparse descriptor: `_Request.x_dtype`)
     # X AND y LENT ON THE DEVICE (lane w1090h; `_Request.x_lent`, `y_lent`): the carrier is a search, and a search reads
     # a fit's X, y and weights in hand-off slots (ensemble/ensemble_member.mojo `_fit_slot_bit`), so each lent array
     # becomes a slot by one device copy (core/member_device_io.mojo MemberLent, as a Session's estimator node's arrays
@@ -826,7 +835,7 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_validate` (`_tool_scores_dict`'s keys, in its order): fit_time, score_time, test_<name>
     (train_<name>), estimator, indices."""
-    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE)
+    var r = _Request(a, q)
     _refuse_groups_without_splitter(r)
     var return_train = q[unsafe_offset=11] != 0
     var return_estimator = q[unsafe_offset=12] != 0
@@ -911,7 +920,7 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
 def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_val_predict`: the carrier with a response (its RESULT BUFFER made here), then a classifier's
     predict decoded into its labels."""
-    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE)
+    var r = _Request(a, q)
     _refuse_groups_without_splitter(r)
     var method = q[unsafe_offset=14]
     var respond = MEMBER_OP_PREDICT
@@ -1109,7 +1118,7 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_validation_curve`: the grid search over {param_name: param_range}, return_train_score, refit False; its
     split scores are the curve's (m candidates x k folds). X and y LENT ON THE DEVICE (lane w1090h) as cross_val_score's
     are: the carrier's fit reads them in slots (`_carrier_fit_sized`), and nothing else here reads a row."""
-    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE)
+    var r = _Request(a, q)
     var name = fn_text(a[unsafe_offset=4], q[unsafe_offset=15])
     _one_scorer(r, String("validation_curve"))
     _refuse_groups_without_splitter(r)
@@ -1255,6 +1264,9 @@ def _partial_of(r: _Request) raises -> _Partial:
         raise Error("ValueError: An estimator must support the partial_fit interface to exploit incremental learning")
     if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
         raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
+    if (r.x_dtype & SPARSE_LAYOUT_BIT) != 0:
+        # (no estimator with a partial_fit reads a sparse X in the folds' scoring: MEMBER_CAN_X_CSR's kinds have none)
+        raise Error(sparse_refuse_text(entry[].record.name))
     out.reads_y = r.y != 0 and (inputs & SCHEMA_INPUT_Y) != 0
     if not (r.classifier and out.reads_y):
         return out^
@@ -1432,7 +1444,7 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_learning_curve` in its order: one scorer, the folds, n_max (the FIRST fold's train size), the sizes
     (their refusals and the duplicates' RuntimeWarning), the shuffled orders, the size-major units as the carrier's
     explicit folds, the scores (s x k blocks) and with return_times the units' seconds."""
-    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE_CURVE)
+    var r = _Request(a, q)
     _one_scorer(r, String("learning_curve"))
     # X AND y LENT ON THE DEVICE (lane w1090h), as cross_val_score's: the carrier's fit reads them in slots. What reads
     # their rows on the host HERE comes first, once and counted (`_Request.host`): an incremental curve gathers each
@@ -1929,7 +1941,7 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     ref record = entry[].record
     # what only a fold's carrier serves (`_cv_scored_devices`)
     var by_carrier = (q[unsafe_offset=7] != 0 or q[unsafe_offset=8] > 0 or r.y_cols > 1 or r.fit.weighed()
-                      or len(r.fit.groups) > 0
+                      or len(r.fit.groups) > 0 or (r.x_dtype & SPARSE_LAYOUT_BIT) != 0
                       or meta_pairwise(record.name, entry[].family, entry[].plan.kind, record.keys, record.values))
     var which = fn_word_int(q, 23)
     var raise_errors = which == 1
@@ -1945,10 +1957,11 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var folds_at = Int(MutPointer(to=folds))
     var devices_at = Int(devices.unsafe_ptr())
     var entry_at = Int(entry)
-    var x = a[unsafe_offset=0]
-    var y = a[unsafe_offset=1]
-    var d = q[unsafe_offset=1]
-    var y_dtype = q[unsafe_offset=3]
+    # (the request's, never its raw words: a lent X or y was brought home above and its words name device memory)
+    var x = r.x
+    var y = r.y
+    var d = r.d
+    var y_dtype = r.y_dtype
     var y_item = member_dtype_bytes(y_dtype)
     var classifier = entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
     # THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE): the folds of an estimator given a RandomStream run
@@ -2019,6 +2032,8 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                            Int(score_failed.unsafe_ptr()), streams)
     else:
         par_dispatch(_unit, n_dev)
+    _ = len(r.x_home)  # (a lent X's and y's words, read by the units through `x` and `y`)
+    _ = len(r.y_home)
     _ = len(devices)
     _ = len(folds.test)
     var notices = List[String]()

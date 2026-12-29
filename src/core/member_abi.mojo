@@ -414,7 +414,7 @@ comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2
 #: (core/admission_table.mojo TABLE_INFO_CATEGORICAL). For a state without the bit such a column is its numbers, and no
 #: key is made for it.
 comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
-#: THE DEVICE HAND-OFF of a supervised fit's y (lane w1090; a CAPABILITY bit, never a call flag: the call word's 2^53 is
+#: THE DEVICE HAND-OFF of a supervised fit's y (lane w1090; a CAPABILITY bit, never a call flag: the call word's 2^56 is
 #: each family's own; KIND-EXACT and ROUTE-EXACT as the MEMBER_DEVICE_* bits above, and only beside MEMBER_DEVICE_X_FIT).
 #: FIT takes `call.y` as a hand-off view too, beside a hand-off X: n x 1 words, float32 targets (`dtype` MEMBER_F32), or a
 #: classifier's int32 class codes 0 .. classes-1 (MEMBER_I32), each class of which its rows hold: the C door codes the
@@ -422,15 +422,33 @@ comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
 #: y's address (core/member_device_io.mojo `member_handoff_enter`); a fit that reads y on the host in some setting (a class
 #: weight, a row weight, several targets) brings it home itself, once and counted (`member_y_home`). It keeps nothing of
 #: the slot, as of X's. A kind without the bit is never handed one: its caller gives it a host y.
-comptime MEMBER_DEVICE_Y_FIT = 9007199254740992        # 2^53 (capability)
-#: THE DEVICE HAND-OFF of a fit's sample weights (lane w1090c; a CAPABILITY bit, never a call flag: the call word's 2^54 is
+comptime MEMBER_DEVICE_Y_FIT = 72057594037927936       # 2^56 (capability)
+#: THE DEVICE HAND-OFF of a fit's sample weights (lane w1090c; a CAPABILITY bit, never a call flag: the call word's 2^57 is
 #: each family's own; KIND-EXACT and ROUTE-EXACT, and only beside MEMBER_DEVICE_X_FIT). FIT takes `call.weights` as a
 #: hand-off view too: n x 1 float32 words, admitted on the device by the C door in the words of the host admission (a NaN
 #: or an infinity, a negative weight, all zero: core/member_handed_y.mojo `handed_weights`). The member reads THE FOLD X
 #: WORD of the slot where it reads the weights' address (`member_handoff_enter`), and keeps nothing of the slot. A setting
 #: whose fit reads the weights on the host brings them home itself, once and counted (core/member_device_io.mojo
 #: `member_w_home`). A kind without the bit is never handed one: the session gives it host weights.
-comptime MEMBER_DEVICE_W_FIT = 18014398509481984       # 2^54 (capability)
+comptime MEMBER_DEVICE_W_FIT = 144115188075855872      # 2^57 (capability)
+#: KIND-EXACT, on every column (lane w1095; a CAPABILITY bit, never a call flag: the call word's 2^53 is each family's
+#: own). FIT and every operation that reads X take the core's CSR block (MEMBER_X_CSR below) in the place of dense rows, and
+#: test its stored values themselves; FIT keeps nothing of it once it returned, whatever MEMBER_BORROWS_FIT says of dense
+#: rows: LogisticRegression, LinearSVC, LinearSVR, TfidfTransformer, a search whose every candidate has the bit
+#: and a Pipeline whose first fitted step has it. A Pipeline hands a step with the bit the CSR that the step before it
+#: answers (core/member_chain.mojo), and a search draws its folds' rows as CSR blocks (core/member_csr_x.mojo). A kind that
+#: reads an operation's X on the device too (MEMBER_DEVICE_X_FIT, _PREDICT) reads a block whose arrays are in slots there.
+#: Every block of this form has its rows' columns ascending and no place twice: made so once, where X is admitted.
+comptime MEMBER_CAN_X_CSR = 9007199254740992           # 2^53 (capability)
+#: KIND-EXACT, on every column (audit w1095a; a CAPABILITY bit, never a call flag, as those above). FIT and every operation
+#: that reads X take a list of documents (core/member_csr_x.mojo FORM_DOCUMENTS) and no matrix: CountVectorizer,
+#: TfidfVectorizer, HashingVectorizer as steps, a Pipeline whose first fitted step has the bit and a search whose every
+#: candidate has it. FIT keeps no address of a text once it returned.
+comptime MEMBER_X_DOCUMENTS = 18014398509481984        # 2^54 (capability)
+#: KIND-EXACT and ROUTE-EXACT (audit w1095a; a CAPABILITY bit, never a call flag). A TRANSFORM (and a FIT asked for that
+#: output) that answers a CSR leaves its three arrays in hand-off slots when its dst is core/member_csr_x.mojo
+#: `CsrSlots.dst`'s: the next step reads them on the device and only the number of entries comes home.
+comptime MEMBER_DEVICE_DST_CSR = 36028797018963968     # 2^55 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -1803,6 +1821,10 @@ def member_outputs_of(plan: MemberPlan, mut call: MemberCall, operation: Int) ra
 #: A composition's OUTPUTS answer of TRANSFORM, in `call.dst.dtype`: scikit-learn's answer is a sparse matrix (the
 #: layout bit a sparse X's dtype word carries). Said by a Pipeline, a FeatureUnion and a ColumnTransformer only
 comptime MEMBER_OUTPUTS_SPARSE = 1024
+#: ... beside it (audit w1095a): a TRANSFORM given no dst and a result list appends that matrix's four CSR fields itself,
+#: float32 values (a Pipeline whose last step does: core/member_chain.mojo `member_writes_csr`), so no caller holds rows x
+#: columns words for it
+comptime MEMBER_OUTPUTS_ENTRIES = 2048
 
 
 def member_said_sparse(plan: MemberPlan, asked: MemberCall) -> Bool:

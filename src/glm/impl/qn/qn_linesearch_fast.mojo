@@ -22,10 +22,10 @@ from glm.impl.qn.simple_mat.dense import axpy
 from glm.impl.qn.qn_linesearch_parts import _dg_init_enqueue, _undo_candidate, ls_success
 
 
-def ls_backtrack_batched(
+def ls_backtrack_batched[SP: Bool, //](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut fx: Float32,
     mut x: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],

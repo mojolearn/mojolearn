@@ -35,6 +35,9 @@ column of theirs is categorical, and at a fit they read the texts of the distinc
 (`table_column_texts`). A Pipeline hands them to its first step, a FeatureUnion and a ColumnTransformer to each entry
 the keys of its own columns (`table_select`); a step that reads numbers refuses a column of texts (`table_numbers`).
 A table of numbers hands no keys to any of them.
+A LIST OF DOCUMENTS (audit w1095a): for a state that reads one (MEMBER_X_DOCUMENTS: a Pipeline whose first step is a text
+vectorizer, a search over such, a FeatureUnion of vectorizers) a table of one column of texts is where each text is and its
+bytes (`table_documents`); no text is copied but NumPy's UCS4 cells, written as UTF-8.
 
 CARE: nothing here runs for a caller that does not pass MOJOLEARN_X_TABLE (one bit test at the boundary). For one that
 does, every piece's rows run on every worker (host_parallelize over row chunks); the loop over pieces is a driver loop
@@ -47,6 +50,7 @@ from core.admission_array import (
     ADMIT_DTYPE_U64,
 )
 from core.admission_array import ADMIT_RANK_2  # lane interchange: a one-buffer Arrow X (`table_call_in`)
+from core.admission_array import admission_rank_text  # audit w1095a: a list of texts to a reader of a matrix
 from core.arrow_table_plan import arrow_fixed_list_strided, arrow_column_strided  # lane interchange
 from core.arrow_table_plan import arrow_span, arrow_buffers  # lane w461 (safe input): one Arrow span and buffers rule
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a text cell checked where it enters
@@ -55,6 +59,8 @@ from core.classical_cast import classical_f32_bits  # audit interchange: a signe
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: who takes a column of texts (`table_call_in`)
+from core.member_abi import MEMBER_X_DOCUMENTS  # audit w1095a: who reads a list of texts (`table_documents`)
+from core.member_csr_x import DocumentRows, member_documents_view
 from core.member_abi import MEMBER_X_KINDS  # lane w1085: who reads the columns' kinds (`table_call_in`)
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
 from core.host_parallel import host_parallelize
@@ -64,6 +70,7 @@ from core.category_map import (
     CategoryKeyPtr,
     CategoryF32Ptr,
     CATEGORY_KEY_MISSING,
+    CATEGORY_TAG_TEXT,
     category_integer_in_range,
     category_key_integer,
     category_key_f64,
@@ -88,6 +95,9 @@ from core.category_map import (
 comptime TABLE_X = 8192
 #: the int64 words of a `mojolearn_table`: rows, cols, n_pieces, pieces, flags, reserved
 comptime TABLE_WORDS = 6
+#: `flags`, audit w1095a: the table's one column was given as a one-dimensional list of texts: documents, which an estimator
+#: that reads a matrix refuses as it refuses any one-dimensional X
+comptime TABLE_LIST = 1
 #: the int64 words of one `mojolearn_column` piece: kind, feature, rows, flags, data, aux, text, offsets, itemsize,
 #: stride, count, reserved
 comptime TABLE_COLUMN_WORDS = 12
@@ -1190,6 +1200,8 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
         _ = len(listed)
         call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         return
+    if ((mask & MEMBER_X_DOCUMENTS) == 0 and Int(_I64P(unsafe_from_address=descriptor)[unsafe_offset=4]) == TABLE_LIST):
+        raise Error(admission_rank_text("X", 1, ADMIT_RANK_2))  # (a list of texts to an estimator that reads a matrix)
     var t = table_admit("X", descriptor, held, (mask & MEMBER_X_KINDS) != 0)
     # ImportedTreeModel (EXPLAIN kind 3: xtrees/import_member.mojo IMPORT_KIND, not imported into this shared module)
     # resolves its model format at load.
@@ -1210,6 +1222,16 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
             takes_keys = _may_hold_texts(info)
         else:
             table_numbers(info)
+    if (mask & MEMBER_X_DOCUMENTS) != 0 and t.rows > 0:
+        # A LIST OF DOCUMENTS (audit w1095a): the state reads texts and nothing else (a Pipeline whose first step is a text
+        # vectorizer, a search over such, a vectorizer): X is the documents where the caller has them. One bit test for
+        # every other table X
+        var docs = DocumentRows()
+        table_documents(MemberMatrix(t.dense, t.rows, t.cols, MEMBER_F32),
+                        MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64) if t.keyed > 0 else MemberMatrix(),
+                        MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64), docs)
+        call.x = member_documents_view(_documents_held(docs, held), t.rows)
+        return
     # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
     call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
     if takes_keys and t.rows > 0:
@@ -1440,33 +1462,9 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
     read here is one `table_admit` checked for this call: the pieces cover the table's rows (so a row lies in its piece),
     a piece's buffers are given, a text's offsets do not run backwards, a code names a category and an index a dictionary
     value; the caller lends the table for the whole call."""
-    var table = Int(_I64P(unsafe_from_address=info.data)[unsafe_offset=info.rows * TABLE_INFO_WORDS])
-    var t = _I64P(unsafe_from_address=table)
-    var n_pieces = Int(t[unsafe_offset=2])
-    var what = String("X column ") + String(feature)
     var column = List[_TextPiece]()
     var cats = List[_TextPiece]()
-    var first = 0
-    for q in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
-        var w = _piece_at(Int(t[unsafe_offset=3]), q)
-        if Int(w[unsafe_offset=1]) != feature or Int(w[unsafe_offset=2]) <= 0:
-            continue
-        if Int(w[unsafe_offset=0]) == TABLE_COLUMN_CODES:
-            var cw = _I64P(unsafe_from_address=Int(w[unsafe_offset=4]))
-            var piece = _TextPiece(TABLE_COLUMN_CODES, first, Int(w[unsafe_offset=2]), Int(cw[unsafe_offset=0]), 0, False, 0, 0, 0, False, 0,
-                                   Int(cw[unsafe_offset=14]), 0, len(cats), 0)
-            piece.item = _codes_item(Int(cw[unsafe_offset=1]), Int(w[unsafe_offset=3]), piece.form)
-            var category = 0
-            for c in range(Int(w[unsafe_offset=10])):  # driver-loop: over the categories' pieces
-                var cp = _piece_at(Int(w[unsafe_offset=5]), c)
-                if Int(cp[unsafe_offset=2]) > 0:
-                    cats.append(_text_piece(what, cp, category))
-                    category += Int(cp[unsafe_offset=2])
-            piece.cat_count = len(cats) - piece.cats
-            column.append(piece^)
-        else:
-            column.append(_text_piece(what, w, first))
-        first += Int(w[unsafe_offset=2])
+    _column_pieces(info, feature, column, cats)
     var k = len(rows)
     if k == 0 or len(column) == 0:
         return List[UInt8]()
@@ -1501,6 +1499,187 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
                         + "it, which a category cannot hold")
         texts.extend(parts[u].copy())
     return texts^
+
+
+def _column_pieces(info: MemberMatrix, feature: Int, mut column: List[_TextPiece], mut cats: List[_TextPiece]) raises:
+    """The pieces of column `feature` of the caller's table (the last word of `info`), in row order, and those of its
+    categories. ONE BODY (audit w1095a: moved out of `table_column_texts` for `table_documents`)."""
+    var table = Int(_I64P(unsafe_from_address=info.data)[unsafe_offset=info.rows * TABLE_INFO_WORDS])
+    var t = _I64P(unsafe_from_address=table)
+    var n_pieces = Int(t[unsafe_offset=2])
+    var what = String("X column ") + String(feature)
+    var first = 0
+    for q in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
+        var w = _piece_at(Int(t[unsafe_offset=3]), q)
+        if Int(w[unsafe_offset=1]) != feature or Int(w[unsafe_offset=2]) <= 0:
+            continue
+        if Int(w[unsafe_offset=0]) == TABLE_COLUMN_CODES:
+            var cw = _I64P(unsafe_from_address=Int(w[unsafe_offset=4]))
+            var piece = _TextPiece(TABLE_COLUMN_CODES, first, Int(w[unsafe_offset=2]), Int(cw[unsafe_offset=0]), 0, False, 0, 0, 0, False, 0,
+                                   Int(cw[unsafe_offset=14]), 0, len(cats), 0)
+            piece.item = _codes_item(Int(cw[unsafe_offset=1]), Int(w[unsafe_offset=3]), piece.form)
+            var category = 0
+            for c in range(Int(w[unsafe_offset=10])):  # driver-loop: over the categories' pieces
+                var cp = _piece_at(Int(w[unsafe_offset=5]), c)
+                if Int(cp[unsafe_offset=2]) > 0:
+                    cats.append(_text_piece(what, cp, category))
+                    category += Int(cp[unsafe_offset=2])
+            piece.cat_count = len(cats) - piece.cats
+            column.append(piece^)
+        else:
+            column.append(_text_piece(what, w, first))
+        first += Int(w[unsafe_offset=2])
+
+
+def _piece_span(p: _TextPiece, row: Int, mut nbytes: Int) -> Int:
+    """The address of the UTF-8 bytes of row `row` of a CELLS or ARROW piece, or of a FIXED_TEXT one's cell, and their
+    count (a fixed-width cell's without NumPy's trailing padding; of UCS4 cells, still UCS4)."""
+    if p.kind == TABLE_COLUMN_FIXED_TEXT:
+        var src = p.data + row * p.stride
+        if p.wide:
+            var cells = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+            var chars = p.item // 4
+            while chars > 0 and cells[unsafe_offset=chars - 1] == 0:  # small-loop(NumPy's trailing padding)
+                chars -= 1
+            nbytes = 4 * chars
+        else:
+            var cell = _U8P(unsafe_from_address=src)
+            nbytes = p.item
+            while nbytes > 0 and cell[unsafe_offset=nbytes - 1] == 0:  # small-loop(NumPy's trailing padding)
+                nbytes -= 1
+        return src
+    var slot = row
+    if p.kind == TABLE_COLUMN_ARROW:
+        if p.indices != 0:
+            slot = _arrow_index_at(p.indices, p.item, p.signed, p.index_at + row)
+        slot += p.at
+    var lo: Int
+    if p.kind == TABLE_COLUMN_CELLS or p.wide:
+        var at = _I64P(unsafe_from_address=p.offsets)
+        lo = Int(at[unsafe_offset=slot])
+        nbytes = Int(at[unsafe_offset=slot + 1]) - lo
+    else:
+        var at = _I32P(unsafe_from_address=p.offsets)
+        lo = Int(at[unsafe_offset=slot])
+        nbytes = Int(at[unsafe_offset=slot + 1]) - lo
+    return p.data + lo
+
+
+def table_documents(x: MemberMatrix, text: MemberMatrix, info: MemberMatrix, mut docs: DocumentRows) raises:
+    """A TABLE X THAT IS A LIST OF DOCUMENTS (audit w1095a): its one column's texts (`text`, `info`: its keys and info row, a
+    call's `x_text` and `x_text_info`), as the addresses and byte counts a text vectorizer reads (core/member_csr_x.mojo
+    DocumentRows; `docs.laid()` then answers their block). A text is read where the caller has it; only UCS4 cells (NumPy's
+    fixed-width str) are written as UTF-8 into `docs.owned`. A row that is no text is refused, the first one in row order.
+    Once a call, one pass over the rows on the host's cores; the addresses are those `table_admit` checked for this call."""
+    if x.cols != 1:
+        raise Error("ValueError: mojolearn: documents are one text a row, and X has " + String(x.cols) + " columns: select the "
+                    + "column of texts (a ColumnTransformer gives one step one column)")
+    if not text.given() or text.rows != 1 or text.cols != x.rows:
+        raise Error("TypeError: mojolearn: X holds numbers where a text vectorizer reads documents (str or bytes)")
+    var n = x.rows
+    var column = List[_TextPiece]()
+    var cats = List[_TextPiece]()
+    var given = Int(_I64P(unsafe_from_address=info.data)[unsafe_offset=TABLE_INFO_GIVEN])
+    _column_pieces(info, given, column, cats)
+    docs.starts = List[Int](length=n, fill=0)
+    docs.sizes = List[Int](length=n, fill=0)
+    docs.owned = List[UInt8]()
+    var keys = text.data
+    var starts_at = Int(docs.starts.unsafe_ptr())
+    var sizes_at = Int(docs.sizes.unsafe_ptr())
+    var units = max(1, host_predict_task_count_work(n, n * 16))
+    var chunk = host_predict_chunk(n, units)
+    var refused = List[Int](length=units, fill=-1)
+    var turned = List[Int](length=units, fill=0)  # the most bytes each task's UCS4 cells take as UTF-8 (4 a character)
+
+    def place(u: Int) {mut refused, mut turned, imm column, imm cats, imm chunk, imm n, imm keys, imm starts_at, imm sizes_at}:
+        var kp = CategoryKeyPtr(unsafe_from_address=keys)
+        var starts = _IntP(unsafe_from_address=starts_at)
+        var sizes = _IntP(unsafe_from_address=sizes_at)
+        for r in range(u * chunk, min((u + 1) * chunk, n)):  # native input marshaling: one host task's rows
+            var at = _piece_of(column, 0, len(column), r)
+            var row = r - column[at].first
+            var fixed = column[at].kind == TABLE_COLUMN_FIXED_TEXT
+            if not fixed and (kp[unsafe_offset=r] & CATEGORY_TAG_TEXT) == 0:
+                refused[u] = r
+                return
+            var nbytes = 0
+            if column[at].kind == TABLE_COLUMN_CODES:
+                var code = category_code_form_at(column[at].data, column[at].item, column[at].stride, row, column[at].form)
+                var c = _piece_of(cats, column[at].cats, column[at].cat_count, code)
+                starts[unsafe_offset=r] = _piece_span(cats[c], code - cats[c].first, nbytes)
+                fixed = cats[c].kind == TABLE_COLUMN_FIXED_TEXT
+                if fixed and cats[c].wide:
+                    turned[u] += nbytes
+                    nbytes = -nbytes
+            else:
+                starts[unsafe_offset=r] = _piece_span(column[at], row, nbytes)
+                if fixed and column[at].wide:
+                    turned[u] += nbytes
+                    nbytes = -nbytes  # (UCS4 still: written as UTF-8 below)
+            sizes[unsafe_offset=r] = nbytes
+
+    host_parallelize(place, units)
+    var wide = 0
+    for u in range(units):  # driver-loop: over the tasks, in row order
+        if refused[u] >= 0:
+            var r = refused[u]
+            if CategoryKeyPtr(unsafe_from_address=keys)[unsafe_offset=r] == CATEGORY_KEY_MISSING:
+                raise Error("ValueError: mojolearn: np.nan is an invalid document, expected byte or unicode string. (document "
+                            + String(r) + ")")
+            raise Error("TypeError: mojolearn: document " + String(r) + " is no text: a text vectorizer reads str or bytes")
+        var most = turned[u]
+        turned[u] = wide  # (where this task's texts go)
+        wide += most
+    if wide == 0:
+        return
+    docs.owned = List[UInt8](length=wide, fill=UInt8(0))
+    var owned_at = Int(docs.owned.unsafe_ptr())
+    var spoiled = List[Int](length=units, fill=-1)
+
+    def turn(u: Int) {mut spoiled, imm turned, imm chunk, imm n, imm owned_at, imm starts_at, imm sizes_at}:
+        var starts = _IntP(unsafe_from_address=starts_at)
+        var sizes = _IntP(unsafe_from_address=sizes_at)
+        var at = owned_at + turned[u]
+        for r in range(u * chunk, min((u + 1) * chunk, n)):  # native input marshaling: one host task's rows
+            if sizes[unsafe_offset=r] < 0:
+                var ok = True
+                var wrote = _ucs4_to_utf8(starts[unsafe_offset=r], -sizes[unsafe_offset=r] // 4, _U8P(unsafe_from_address=at), ok)
+                if not ok and spoiled[u] < 0:
+                    spoiled[u] = r
+                starts[unsafe_offset=r] = at
+                sizes[unsafe_offset=r] = wrote
+                at += wrote
+
+    host_parallelize(turn, units)
+    for u in range(units):  # driver-loop: over the tasks, in row order
+        if spoiled[u] >= 0:
+            raise Error("ValueError: mojolearn: document " + String(spoiled[u]) + " is not valid text (it cannot be encoded as "
+                        + "UTF-8)")
+
+
+def _documents_held(mut docs: DocumentRows, mut held: List[UInt64]) -> Int:
+    """The block of `docs` (core/member_csr_x.mojo FORM_DOCUMENTS) moved into the caller's words `held`, which outlive the
+    call: its address. Two words a document, and the UTF-8 of the texts that were turned into it."""
+    var n = len(docs.starts)
+    var owned = len(docs.owned)
+    var from_owned = Int(docs.owned.unsafe_ptr())
+    held = List[UInt64](length=2 + 2 * n + (owned + 7) // 8, fill=UInt64(0))
+    var base = Int(held.unsafe_ptr())
+    var words = _IntP(unsafe_from_address=base)
+    words[unsafe_offset=0] = base + 16
+    words[unsafe_offset=1] = base + 16 + 8 * n
+    var to_owned = base + 16 + 16 * n
+    if owned > 0:
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=to_owned), src=_U8P(unsafe_from_address=from_owned), count=owned)
+    for r in range(n):  # small-loop(two words a document)
+        var at = docs.starts[r]
+        if owned > 0 and at >= from_owned and at < from_owned + owned:
+            at += to_owned - from_owned
+        words[unsafe_offset=2 + r] = at
+        words[unsafe_offset=2 + n + r] = docs.sizes[r]
+    _ = len(docs.owned)  # read through its address above
+    return base
 
 
 def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int]) raises:

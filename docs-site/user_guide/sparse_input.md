@@ -35,7 +35,8 @@ copied when the form already fits.
 
 ## What takes sparse data
 
-- **Kept sparse:** `PCA` and `TruncatedSVD`; `MultinomialNB` and `ComplementNB`; the single-cell steps
+- **Kept sparse:** `LogisticRegression`, `LinearSVC` and `LinearSVR`, whose fits and predictions read the stored
+  entries alone; `PCA` and `TruncatedSVD`; `MultinomialNB` and `ComplementNB`; the single-cell steps
   `Log1p`, `Arcsinh`, `TotalCountNormalizer`, `ClippedStandardScaler`, `RegressOut`, `HighlyVariableGenes` and
   `Scrublet`; `SpectralClustering` and `DiffusionMap` on a precomputed affinity; `UMAP` on precomputed neighbor
   distances or a precomputed graph (`graph=`); PageRank, Louvain, Leiden, PAGA and PhenoGraph on a graph;
@@ -44,8 +45,13 @@ copied when the form already fits.
 - **Same-structure output:** `Log1p`, `Arcsinh`, `TotalCountNormalizer` and `ClippedStandardScaler` return a
   sparse matrix with the input's structure; `HighlyVariableGenes.transform` returns a CSR matrix of the kept
   genes.
-- **Made dense once:** the linear models (`LinearSVC`, `LinearSVR`, `LogisticRegression`, `LinearRegression`,
-  `Ridge`, `RidgeClassifier`, `Lasso`, `ElasticNet` and their multi-task and cross-validated forms, the `SGD`
+- **In a composition:** a search (`GridSearchCV` and the others) over `LogisticRegression`, `LinearSVC` or `LinearSVR`,
+  and `cross_val_score`, `cross_validate`, `cross_val_predict`, `validation_curve`, `learning_curve` and
+  `permutation_test_score` of them, take a sparse X and draw its folds' rows sparse. A `Pipeline` takes one where its
+  first step is one of the three or `TfidfTransformer`, and hands the three a sparse block from `CountVectorizer`,
+  `TfidfVectorizer`, `HashingVectorizer`, `TfidfTransformer`, `OneHotEncoder(sparse_output=True)`,
+  `SplineTransformer(sparse_output=True)` and `MissingIndicator(sparse=True)`.
+- **Made dense once:** the other linear models (`LinearRegression`, `Ridge`, `RidgeClassifier`, `Lasso`, `ElasticNet` and their multi-task and cross-validated forms, the `SGD`
   estimators, `Perceptron`, the passive-aggressive models, `PoissonRegressor`, `GammaRegressor`,
   `TweedieRegressor`, `HuberRegressor`, `QuantileRegressor`, `RANSACRegressor`); `SVC`, `SVR`,
   `OneClassSVM`, `KernelRidge`, `KernelPCA`, `KernelDensity`, `NMF` and the nearest-neighbor estimators;
@@ -58,6 +64,23 @@ copied when the form already fits.
 
 The error for an estimator that takes no sparse data says so and names the estimator, so a dense copy is always
 your own choice.
+
+## Text
+
+A `Pipeline` whose first step is `CountVectorizer`, `TfidfVectorizer` or `HashingVectorizer` is fitted on a list of
+texts, and the classifier after it reads the stored counts alone:
+
+```python
+from mojolearn import LogisticRegression
+from mojolearn.feature_extraction.text import TfidfVectorizer
+from mojolearn.pipeline import Pipeline
+
+model = Pipeline([("words", TfidfVectorizer()), ("clf", LogisticRegression())])
+model.fit(["good film", "bad film", "good plot", "bad plot"], [1, 0, 1, 0])
+model.predict(["a good plot"])
+```
+
+A search over such a `Pipeline` takes the same list. From another language the texts are a table of one text column.
 
 ## Example
 

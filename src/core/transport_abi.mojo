@@ -92,38 +92,42 @@ comptime XP_DEV_NARROWED = 26      # (none)                           i: [src_id
 #: (audit w1073a) a fresh slot: the rows of slot src (n x d words) whose int32 code in slot codes is `code`, in their order;
 #: their count into `count`; none: -1 (x_prep/class_rows_device.mojo). Same shippers.
 comptime XP_DEV_CLASS_ROWS = 27    # a: [count int32]                 i: [src_id, n, d, codes_id, code] -> slot id, or -1
+#: (audit w1095a) rows of a CSR matrix whose int32 row starts, int32 columns and float32 values are three slots: the rows
+#: `numbers` names, in their order, repeats allowed, each row's entries in stored order, as three fresh slots whose ids go
+#: into `made` (x_prep/csr_rows_device.mojo). Same shippers.
+comptime XP_DEV_CSR_ROWS = 28      # a: [numbers int32, made int64 x 3]  i: [starts_id, columns_id, values_id, n, count] -> entries
 #: (lane w1090) a fit's y in a slot (n four-byte words, int32 with `integer`, else float32) coded on the device
 #: (x_prep/label_codes_device.mojo): a fresh slot of n int32 class codes, the ranks of the labels among the distinct ones;
 #: into `said` (two int64 words) how many are distinct and the slot of their 64-bit words, ascending (two of its words
 #: each). A label that is no class (a NaN, an infinity, a fraction): -1, no slot, `said` untouched. Same shippers.
-comptime XP_DEV_LABEL_CODES = 28   # a: [said int64]                  i: [src_id, n, integer] -> slot id, or -1
+comptime XP_DEV_LABEL_CODES = 29  # a: [said int64]                  i: [src_id, n, integer] -> slot id, or -1
 #: (lane w1090) a fresh slot: the n int32 words of slot src as float32, each rounded once (the same file). Same shippers.
-comptime XP_DEV_INTS_F32 = 29      # (none)                           i: [src_id, n]          -> slot id
+comptime XP_DEV_INTS_F32 = 30     # (none)                           i: [src_id, n]          -> slot id
 #: (lane w1090) a fresh slot: the stored entries of a sparse n x n graph whose three parts lie at DEVICE addresses (float32
 #: values, int32 indices, int32 pointers or COO rows; layout 1 CSR, 2 CSC, 3 COO), as float32 rows, columns and values, one
 #: block after another (x_prep/edge_triples_device.mojo). Parts that are no such graph: -1, no slot. Same shippers.
-comptime XP_DEV_EDGES = 30         # i: [values, indices, pointers, layout, n, stored] -> slot id, or -1
+comptime XP_DEV_EDGES = 31        # i: [values, indices, pointers, layout, n, stored] -> slot id, or -1
 #: (lane w1090c) what the n float32 words of a slot hold as a fit's SAMPLE WEIGHTS, in one pass (x_prep/fit_words_device.mojo):
 #: 1 a NaN or an infinity, 2 a word below zero, 4 a word above zero (core/admitted_weights.mojo `admitted_weight_status`'s
 #: three flags). Same shippers as XP_DEV_CREATE.
-comptime XP_DEV_WEIGHT_MARKS = 31  # (none)                           i: [id, n]              -> the bits
+comptime XP_DEV_WEIGHT_MARKS = 32 # (none)                           i: [id, n]              -> the bits
 #: (lane w1090c) how many of the n int32 class codes of a slot each of k classes has, into `counts` (the same file); a code
 #: outside 0 .. k-1: -1, and `counts` is not written. Same shippers.
-comptime XP_DEV_CLASS_COUNTS = 32  # a: [counts int32 x k]            i: [codes_id, n, k]     -> 0, or -1
+comptime XP_DEV_CLASS_COUNTS = 33 # a: [counts int32 x k]            i: [codes_id, n, k]     -> 0, or -1
 #: (lane w1090c) a fresh slot of n float32 ROW WEIGHTS: row i's class weight table[code i] times its sample weight (the
 #: words of slot weights_id; -1: none, every row 1), ONE float32 product a row (core/member_class_weight.mojo
 #: `member_cw_rows`' statement). Same shippers.
-comptime XP_DEV_CLASS_WEIGHT_ROWS = 33  # a: [table float32 x k]      i: [codes_id, n, k, weights_id] -> slot id
+comptime XP_DEV_CLASS_WEIGHT_ROWS = 34 # a: [table float32 x k]      i: [codes_id, n, k, weights_id] -> slot id
 #: (lane w1090c) a fresh slot of `total` words laid out from `parts` parts, one behind another, each three integers
 #: (kind, source, words): kind 0 the first `words` words of slot `source`; 1 the host words at the address `source`; 2 the
 #: int32 words of slot `source` as float32, each rounded once; 3 zeros (`source` unread). The one block a fit's entry reads
 #: as [targets | weights | ...] when some of it lies in slots (the same file). Same shippers.
-comptime XP_DEV_BLOCK = 34         # i: [total, parts, then (kind, source, words) a part] -> slot id
+comptime XP_DEV_BLOCK = 35        # i: [total, parts, then (kind, source, words) a part] -> slot id
 comptime XP_BLOCK_SLOT = 0
 comptime XP_BLOCK_HOST = 1
 comptime XP_BLOCK_INTS = 2
 comptime XP_BLOCK_ZEROS = 3
-comptime XP_OP_COUNT = 35
+comptime XP_OP_COUNT = 36
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -184,6 +188,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 3)
     if op == XP_DEV_CLASS_ROWS:
         return (1, 5)
+    if op == XP_DEV_CSR_ROWS:
+        return (2, 5)
     if op == XP_DEV_LABEL_CODES:
         return (1, 3)
     if op == XP_DEV_INTS_F32:

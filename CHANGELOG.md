@@ -466,7 +466,18 @@ The same on every device. None of these needs a change of your code; a stored nu
   `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, the `SGD` estimators, the generalized linear models and the others
   listed in the guide's "Sparse input" fit and predict one; the `Lars` family, `BayesianRidge`, `ARDRegression`,
   `TheilSenRegressor` and `OrthogonalMatchingPursuit` predict one. The functions `lasso_path`, `enet_path`,
-  `ridge_regression` and `svm.l1_min_c` take one too. X is made dense once.
+  `ridge_regression` and `svm.l1_min_c` take one too. X is made dense once, but for the three below.
+- **`LogisticRegression`, `LinearSVC` and `LinearSVR` read a sparse X as it is**: the fit and the predictions read the stored
+  entries alone, and no dense copy is made. The bits change for a sparse X of more than 256 rows; below that they equal the
+  dense fit's. A search over them, and `cross_val_score`, `cross_validate`, `cross_val_predict`, `validation_curve`,
+  `learning_curve` and `permutation_test_score`, take a sparse X, its folds' rows drawn sparse, and a `Pipeline` hands them
+  a sparse block from `OneHotEncoder(sparse_output=True)`, `SplineTransformer(sparse_output=True)`,
+  `MissingIndicator(sparse=True)`, `TfidfTransformer` or a text vectorizer.
+- **A `Pipeline` that starts with `CountVectorizer`, `TfidfVectorizer` or `HashingVectorizer` is fitted on a list of texts**,
+  as in scikit-learn, and predicts and scores one; so does a search over it and a `FeatureUnion` of vectorizers. The texts
+  are read where they are: no fold copies one. `TfidfTransformer` is a step of a `Pipeline` too.
+- **`transform` of a `Pipeline` that ends in an encoder with a sparse answer or in a text vectorizer** holds the stored
+  entries alone; it made every row dense and searched it.
 
 ### scikit-learn's helper functions
 

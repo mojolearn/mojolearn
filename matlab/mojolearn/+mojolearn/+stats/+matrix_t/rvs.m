@@ -3,8 +3,8 @@ function varargout = rvs(varargin)
 %   [result] = mojolearn.stats.matrix_t.rvs(mean, row_spread, col_spread, df, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     mean: an array (F64), optional. The mean, a matrix; None is 0.
-%     row_spread: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-%     col_spread: an array (F64), optional. The spread among the columns, given as row_spread; at most 1024 columns.
+%     row_spread: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+%     col_spread: an array (F64), optional. The spread among the columns, given as row_spread.
 %     df: The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution (int|float|None, default 1).
 %     size: The number of draws, or their shape; one draw has no axis of its own (int|tuple|None, default [1]).
 %     random_state: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).

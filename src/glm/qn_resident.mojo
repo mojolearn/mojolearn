@@ -11,7 +11,9 @@ Numerics: none moved; the same kernels on the same words.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
+from glm.impl.qn.multi_gpu import glm_device_plan
 from glm.impl.qn.qn import qn_fit_x
+from glm.impl.qn.sparse_x import QnSparseX
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS,
     QN_LOSS_CRAMMER_SINGER,
@@ -84,7 +86,14 @@ def qn_check_loss_args(loss: Int, n_classes: Int, svr_eps: Float64) raises:
         )
 
 
-def qn_fit_resident(
+def qn_sparse_ready(ctx: DeviceContext, mut x: QnSparseX) raises:
+    """An uploaded sparse X made ready for the solver, once a fit: its CSC, and
+    its blocks over the devices of the GLM plan (the caller's `devices`)."""
+    x.transpose(ctx)
+    x.split(glm_device_plan(), ctx)
+
+
+def qn_fit_resident[SP: Bool = False](
     ctx: DeviceContext,
     var x: DeviceBuffer[DType.float32],
     y_ptr: MutPointer[Float32, MutUntrackedOrigin],
@@ -111,8 +120,10 @@ def qn_fit_resident(
     warm: Bool = False,
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
+    var sparse: Optional[QnSparseX] = None,
 ) raises -> Int:
-    """`history` (lane w530-t11, store_history): the address of the state's
+    """`SP`: X is the uploaded `sparse` and `x` one unread float.
+    `history` (lane w530-t11, store_history): the address of the state's
     core FitHistory, handed to the solver loop (QNParams.history); 0 keeps none.
     `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
     `qn_fit_host` over an X already on the device (`x`, n_rows x
@@ -143,6 +154,8 @@ def qn_fit_resident(
         for k in range(n_status):  # small-loop(status words): at most two
             if words.unsafe_load(k) != 0:
                 return 0
+    comptime if SP:
+        qn_sparse_ready(ctx, sparse.value())
     var pams = QNParams.default()
     pams.loss = loss
     pams.penalty_l1 = penalty_l1
@@ -164,9 +177,9 @@ def qn_fit_resident(
         )
     var fx = Float32(0.0)
     var iters = 0
-    var ret = qn_fit_x(
+    var ret = qn_fit_x[SP](
         ctx, pams, x^, y^, n_rows, n_features, n_classes, w, fx, iters,
-        has_sample_weight, trace, Float32(svr_eps), sw^,
+        has_sample_weight, trace, Float32(svr_eps), sw^, sparse^,
     )
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_param)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
