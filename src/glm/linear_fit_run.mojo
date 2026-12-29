@@ -40,6 +40,30 @@ def linear_prep_x_in(request: LinearFitRequest, out_address: Int) raises -> Int:
     return word
 
 
+def linear_prep_y_out(request: LinearFitRequest, host_work: Int) raises -> Int:
+    """LF_PREP's prepared-y output address (audit w1090b): the host scratch for a host y; for a y in a slot
+    (`request.y < 0`: a session's targets lent beside its X) the SECOND Int64 of the request's `prep_slot`, which LF_PREP
+    fills with the fold word of the slot that holds the prepared y (glm/impl/ols_prep_device.mojo). One compare for a
+    host y."""
+    if request.y >= 0:
+        return host_work
+    if request.prep_slot == 0:
+        raise Error("RuntimeError: a prepared y in a slot needs the member's prep_slot words")
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=request.prep_slot)[unsafe_offset=1] = Int64(0)
+    return request.prep_slot + 8
+
+
+def linear_prep_y_in(request: LinearFitRequest, out_address: Int) raises -> Int:
+    """The y address the solve entry reads after LF_PREP: the host scratch, or the prepared slot's fold word (negative)
+    LF_PREP wrote."""
+    if request.y >= 0:
+        return out_address
+    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_address)[])
+    if word >= 0:
+        raise Error("RuntimeError: LF_PREP left no prepared y slot for a y in a slot")
+    return word
+
+
 def linear_ridge_run(entry: NativeDescriptorCall, weighted_entry: NativeDescriptorCall,
                      request: LinearFitRequest) raises -> LinearFitResult:
     var rows = request.rows
@@ -98,7 +122,8 @@ def linear_ridge_run(entry: NativeDescriptorCall, weighted_entry: NativeDescript
             done = True
         if not done:
             var work_x = List[Float32](unsafe_uninit_length=rows * cols if request.intercept and request.x >= 0 else 0)
-            var work_y = List[Float32](unsafe_uninit_length=rows if request.intercept else 0)
+            # (audit w1090b: no host scratch for a y in a slot, whose prepared words stay in one: `linear_prep_y_out`)
+            var work_y = List[Float32](unsafe_uninit_length=rows if request.intercept and request.y >= 0 else 0)
             var xm64 = List[Float64](unsafe_uninit_length=cols if request.intercept else 0)
             var ym32 = List[Float32](unsafe_uninit_length=1 if request.intercept else 0)
             var x_address = request.x
@@ -106,12 +131,13 @@ def linear_ridge_run(entry: NativeDescriptorCall, weighted_entry: NativeDescript
             try:
                 if request.intercept:
                     x_address = linear_prep_x_out(request, Int(work_x.unsafe_ptr()))
-                    y_address = Int(work_y.unsafe_ptr())
+                    y_address = linear_prep_y_out(request, Int(work_y.unsafe_ptr()))
                     _ = native_descriptor_call(entry, LF_PREP,
                         [request.x, request.y, 0, x_address, y_address,
                          Int(xm64.unsafe_ptr()), request.mean, Int(ymean.unsafe_ptr()), Int(ym32.unsafe_ptr())],
                         [rows, cols, 1, 1 if flags & LF_PAIRED_MEANS else 0], List[Float64]())
                     x_address = linear_prep_x_in(request, x_address)
+                    y_address = linear_prep_y_in(request, y_address)
                 _ = native_descriptor_call(entry, LF_RIDGE,
                     [x_address, y_address, request.coef], [rows, cols], [request.alpha])
             finally:

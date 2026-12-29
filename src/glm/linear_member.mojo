@@ -331,7 +331,8 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     # THE FOLD X WORD's prepared X (lane vdf-scope-linear4): a fold fit whose
     # route centers or row-scales X (LF_PREP) keeps the prepared X in a slot
     # of the fold store; its word lands in `prep`, freed here after the fit.
-    var prep = List[Int64](length=1 if call[].x.data < 0 else 0, fill=Int64(0))  # no allocation for a host X
+    # (audit w1090b) its second word: the prepared y's, for targets in a slot (glm/linear_fit_run.mojo `linear_prep_y_out`)
+    var prep = List[Int64](length=2 if call[].x.data < 0 else 0, fill=Int64(0))  # no allocation for a host X
     var request = LinearFitRequest(call[].x.data, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
         Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0,
         Int(prep.unsafe_ptr()) if call[].x.data < 0 else 0)
@@ -366,6 +367,12 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         except free_error:
             if failure.byte_length() == 0:
                 failure = "RuntimeError: a " + estimator + " member's prepared X slot was not freed: " + String(free_error)
+    if len(prep) > 1 and prep[1] < 0:
+        try:
+            arena_cache_free(member_fold_store(call), fold_x_slot(Int(prep[1])))
+        except free_error:
+            if failure.byte_length() == 0:
+                failure = "RuntimeError: a " + estimator + " member's prepared y slot was not freed: " + String(free_error)
     _ = prep^
     _ = len(y_words)
     if failure.byte_length() > 0:

@@ -46,7 +46,8 @@ def ols_prep_device(
     sqrt(w) when w != 0. xm64/xm32 (cols) and ym64/ym32 (1) receive the
     binary64 means and their float32 roundings when `intercept`. For a fold
     X (x < 0) work_x names one host Int64 that receives the prepared X's
-    fold word (see the body)."""
+    fold word (see the body); for a y in a slot (y < 0) work_y names one
+    that receives the prepared y's."""
     if rows <= 0 or cols <= 0:
         raise Error("ols_prep: rows and cols must be positive")
     var weighted = w != 0
@@ -63,6 +64,12 @@ def ols_prep_device(
     # it to the solve entry, which reads it through fold_x_fill, and frees
     # the slot). Same kernels on the same words: the same prepared bits.
     var slot_x = x < 0
+    # A y IN A SLOT (y < 0; audit w1090b, core/member_abi.mojo MEMBER_DEVICE_Y_FIT: a session's targets lent beside its X):
+    # the prepared y stays on the device as the prepared X does. work_y then names ONE host Int64 that receives its fold
+    # word; the solve entry reads it through fold_x_fill and the member frees the slot. Before, the centered y was written
+    # to host words and uploaded again by the solve, a round trip nothing counted. One compare for a host y
+    var slot_y = y < 0
+    var out_y = work_y
     var sx = List[Float64](length=cols, fill=0.0)
     var sy = List[Float64](length=1, fill=0.0)
     var tx = List[Float32](length=rows * cols if weighted and not slot_x else 1, fill=0.0)
@@ -75,6 +82,15 @@ def ols_prep_device(
         out_x = fold_x_new(ctx, rows * cols)
         if weighted:
             tx_at = fold_x_new(ctx, rows * cols)
+    if slot_y:
+        try:
+            out_y = fold_x_new(ctx, rows)
+        except problem:
+            if slot_x:
+                fold_x_release(ctx, out_x)
+                if weighted:
+                    fold_x_release(ctx, tx_at)
+            raise problem^
     try:
         var cx = x
         var cy = y
@@ -110,7 +126,7 @@ def ols_prep_device(
             # classical_center: into the scratch when the root scaling follows,
             # else straight into the outputs.
             var dx = tx_at if weighted else out_x
-            var dy = Int(ty.unsafe_ptr()) if weighted else work_y
+            var dy = Int(ty.unsafe_ptr()) if weighted else out_y
             center_device(ctx, x, xm32, dx, rows, cols)
             center_device(ctx, y, ym32, dy, rows, 1)
             cx = dx
@@ -121,18 +137,22 @@ def ols_prep_device(
             var call = rows_call(ROWS_SQRT_F32, rows, 1, w, Int(root.unsafe_ptr()), 0, 0.0)
             rows_device(ctx, call)
             scale_rows_device(ctx, cx, Int(root.unsafe_ptr()), out_x, rows, cols)
-            scale_rows_device(ctx, cy, Int(root.unsafe_ptr()), work_y, rows, 1)
+            scale_rows_device(ctx, cy, Int(root.unsafe_ptr()), out_y, rows, 1)
             _ = root^
     except problem:
         if slot_x:
             fold_x_release(ctx, out_x)
             if weighted:
                 fold_x_release(ctx, tx_at)
+        if slot_y:
+            fold_x_release(ctx, out_y)
         raise problem^
     if slot_x:
         if weighted:
             fold_x_release(ctx, tx_at)
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=work_x)[] = Int64(out_x)
+    if slot_y:
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=work_y)[] = Int64(out_y)
     _ = sx^
     _ = sy^
     _ = tx^
