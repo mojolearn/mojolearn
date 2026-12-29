@@ -86,7 +86,9 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_ridge_singular import MEMBER_NOTICE_RIDGE_SINGULAR  # a leaf
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
@@ -139,6 +141,8 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
     var x_owned: List[Float32]
     var dual: List[Float32]
     var scalars: List[Float64]
+    # FIT NOTICES (core/member_notices.mojo): the least-squares solution of a matrix that did not factor (`info`).
+    var notices: List[Float64]
     # The provider's resident copy of X_fit_ and dual_coef_ (GPU route), and
     # the entry that releases it. 0: none held.
     var handle: Int
@@ -156,6 +160,7 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
         self.x_owned = List[Float32]()
         self.dual = List[Float32]()
         self.scalars = List[Float64]()
+        self.notices = List[Float64]()
         self.handle = 0
         self.handle_entry = entry_ref_unresolved()
 
@@ -169,6 +174,7 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
         self.x_owned = List[Float32]()
         self.dual = List[Float32]()
         self.scalars = List[Float64]()
+        self.notices = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -176,7 +182,8 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
 # refusals; FREE's state comes back from `release`, its resident fit and lists dropped after the unlock,
 # `_release_slot`). V3: the store became MemberStoreTable[KernelRidgeMemberSlot] (generation / live moved from the
 # slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV3", 3, "KernelRidge", _CHUNK, _INDEX_SPAN]
+# V4: the slot's `notices`.
+comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV4", 4, "KernelRidge", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KernelRidgeMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -372,6 +379,8 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].cols = d
     slot[].targets = t
     slot[].info = info
+    if info != 0:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_SINGULAR)
     slot[].x_fit = call[].x.data
     if fold_x or rows_fold:
         slot[].x_owned = owned^
@@ -500,6 +509,10 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. X_fit_ is the caller's fit view (or the
     imported words); the rest is owned here. Valid until this state's next
     fit, import or free."""
+    if call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & (MEMBER_BLOCK_BY_INDEX | MEMBER_EXPORT_OWN)) == 0:
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return
     if not slot[].fitted:
         raise Error("NotFittedError: This KernelRidge instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
@@ -586,7 +599,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         # X_fit_ at every predict and its export hands those words back
         # themselves; MEMBER_EXPORT_OWN (`_own_fit`) or an import owns them.
         var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
-            | MEMBER_CAN_TEST_ROWS | MEMBER_BORROWS_FIT)
+            | MEMBER_CAN_TEST_ROWS | MEMBER_BORROWS_FIT | MEMBER_CAN_NOTICES)
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2): a
         # GPU image's pointer fit and device predict read THE FOLD X WORD
         # through DeviceQueryX (core/device_query_x.mojo); `_fold_op`.

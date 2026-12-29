@@ -209,6 +209,10 @@ def archive_load_kernel_ridge(members: List[NativeArchiveDecoded], index: Int) r
 # component_indices_ int32 1 x q, + 2 normalization_ q x q, + 3 eigenvalues_ 1 x q, + 4 eigenvectors_ q x q;
 # RBFSampler FAMILY random_weights_ d x q, + 1 random_offset_ 1 x q.
 
+#: Nystroem's kernel word of kernel='precomputed' (core/schema/kernel_approx.json)
+comptime _NYSTROEM_PRECOMPUTED = 4
+
+
 def _seed_of(scalars: MemberMatrix, est: String) raises -> Int:
     """random_state from its two 32-bit words (two's complement, `km_seed`'s)."""
     var low = Int(archive_f64_at(scalars, 10, est)) & 0xFFFFFFFF
@@ -266,7 +270,10 @@ def archive_load_kernel_approx(members: List[NativeArchiveDecoded], index: Int, 
     var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
     load.mode = archive_mode_of_plan(plan.flags)
     var gamma = plan.reals[0]
-    load.put(String("gamma"), archive_value_float(gamma))
+    # (a Nystroem of a given kernel matrix takes no gamma, degree or coef0: named, they would refuse its next fit)
+    var given = nystroem and plan.ints[2] == _NYSTROEM_PRECOMPUTED
+    if not given:
+        load.put(String("gamma"), archive_value_float(gamma))
     if nystroem:
         var q = plan.ints[0]
         var d = plan.ints[1]
@@ -274,8 +281,9 @@ def archive_load_kernel_approx(members: List[NativeArchiveDecoded], index: Int, 
         var degree = plan.ints[3]
         var seed = plan.ints[4]
         load.put(String("kernel"), archive_value_text(archive_code_spelling(index, String("kernel"), kernel)))
-        load.put(String("degree"), archive_value_int(degree))
-        load.put(String("coef0"), archive_value_float(plan.reals[1]))
+        if not given:
+            load.put(String("degree"), archive_value_int(degree))
+            load.put(String("coef0"), archive_value_float(plan.reals[1]))
         load.put(String("n_components"), archive_value_int(q))
         load.put(String("random_state"), archive_value_int(seed))
         var words = _seed_words(seed)
