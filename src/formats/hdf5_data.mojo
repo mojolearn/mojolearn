@@ -15,12 +15,13 @@ THE BYTES OF A DATASET (h5_read_data), in C order of its dataspace:
                reverse order (a filter whose bit is set in the chunk's mask was skipped when it was written; a partial
                edge chunk stored unfiltered when the layout's flag says so) and its rows copied into place, the edge
                chunks clipped. A chunk the index does not name holds the fill value (h5py's default: zeros).
-  REFUSED BY NAME: the extensible array and version 2 B-tree chunk indexes, every filter but deflate (1) and
-  shuffle (2) (fletcher32, szip, nbit, scaleoffset, blosc, lz4, zstd, ... by their registered names), external data
-  files.
+  REFUSED BY NAME: the extensible array and version 2 B-tree chunk indexes, every filter but deflate (1), shuffle (2) and
+  h5py's lzf (32000) (fletcher32, szip, nbit, scaleoffset, blosc, lz4, zstd, ... by their registered names), a pipeline
+  of both deflate and lzf, external data files.
 THE FILTERS: deflate is zlib's inflate (the zlib wrapper, windowBits 15) of the system zlib the archive reader and
   the medical image files already load (core/native_archive_write.mojo `archive_zlib`: one handle per process);
-  shuffle puts byte b of element i back from byte plane b (the trailing bytes that are not a whole element unmoved).
+  shuffle puts byte b of element i back from byte plane b (the trailing bytes that are not a whole element unmoved);
+  lzf is formats/lzf.mojo's (`_lzf_worker`: a pipeline with it has a loop of its own, the others' do not test for it).
 PARALLEL: the chunks are independent units: they are split across the host's workers (host_parallelize), each worker
   resolving zlib's functions and opening one inflate stream once for all its chunks (inflateReset between them), with
   its own two scratch chunks; a chunk is written where it belongs in the output, so no task count moves a byte. The
@@ -56,8 +57,9 @@ from formats.hdf5_file import (
 from formats.hdf5_heap import h5_gcol_index
 from formats.hdf5_read import (
     H5Object, H5Attr, H5Space, H5S_NULL, H5D_COMPACT, H5D_CONTIGUOUS, H5D_CHUNKED, H5I_BTREE1, H5I_SINGLE,
-    H5I_IMPLICIT, H5I_FIXED_ARRAY, H5I_EXT_ARRAY, H5I_BTREE2, h5_filter_name, h5_int_at,
+    H5I_IMPLICIT, H5I_FIXED_ARRAY, H5I_EXT_ARRAY, H5I_BTREE2, H5Z_LZF, h5_filter_name, h5_int_at,
 )
+from formats.lzf import LzfBytes, LZF_RATIO, lzf_decoded
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -203,6 +205,7 @@ struct _Chunks(Movable):
     var file_len: Int
     var dst: Int
     var zlib: Int
+    var lzf: Bool
     var errors: List[String]
 
     def __init__(out self, rank: Int, item: Int, var dims: List[Int], var chunk: List[Int]):
@@ -225,6 +228,7 @@ struct _Chunks(Movable):
         self.file_len = 0
         self.dst = 0
         self.zlib = 0
+        self.lzf = False
         self.errors = List[String]()
 
     def add(mut self, origin: List[Int], address: Int, stored: Int, mask: Int):
@@ -269,7 +273,9 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     var plan = _Chunks(rank, item, o.space.dims.copy(), o.chunk.copy())
     for k in range(len(o.filter_ids)):  # small-loop(the pipeline's filters)
         var fid = o.filter_ids[k]
-        if fid != 1 and fid != 2:
+        if fid == H5Z_LZF:
+            plan.lzf = True
+        elif fid != 1 and fid != 2:
             raise f.refuse("the " + h5_filter_name(fid) + " filter ('" + name + "')", "a filter pipeline message",
                            o.filters_at)
         plan.filter_ids.append(fid)
@@ -307,6 +313,11 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
         if plan.filter_ids[k] == 1:
             deflated = True
     var least = (plan.chunk_bytes - 1024 + 1031) // 1032 if deflated else plan.chunk_bytes
+    if plan.lzf:
+        if deflated:
+            raise f.refuse("a pipeline of both the deflate and the lzf filter ('" + name + "')", "a filter pipeline message",
+                           o.filters_at)
+        least = (plan.chunk_bytes + LZF_RATIO - 1) // LZF_RATIO
     for k in range(plan.count()):  # driver-loop: over the named chunks, one compare each
         if plan.stored[k] < least:
             raise Error("ValueError: " + f.path + ": dataset '" + name + "': chunk " + String(k) + " holds "
@@ -548,7 +559,10 @@ def _decode_chunks(mut plan: _Chunks):
         var begin = worker * per
         var end = min(begin + per, p.count())
         try:
-            _chunk_worker(p, begin, end)
+            if p.lzf:
+                _lzf_worker(p, begin, end)
+            else:
+                _chunk_worker(p, begin, end)
         except error:
             p.errors[worker] = String(error)
 
@@ -580,8 +594,8 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
                 _unshuffle(at, target, cb, p.filter_value[j])
                 at = target
             _place(p, k, at)
-        _ = scratch_a.unsafe_ptr()
-        _ = scratch_b.unsafe_ptr()
+        _ = len(scratch_a)
+        _ = len(scratch_b)
         return
     # zlib's functions resolved ONCE per worker, one stream for all its chunks (inflateReset between them)
     var slot = MutPointer[ArchiveLibraries, MutUntrackedOrigin](unsafe_from_address=p.zlib)
@@ -636,8 +650,46 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
     finally:
         _ = library.get_function[Int32]("inflateEnd")(zp)
         _ = state
-        _ = scratch_a.unsafe_ptr()
-        _ = scratch_b.unsafe_ptr()
+        _ = len(scratch_a)
+        _ = len(scratch_b)
+
+
+@always_inline
+def _bytes_at(address: Int) -> LzfBytes:
+    """The bytes from a memory address on (a stored chunk in the file's bytes, or a worker's scratch chunk)."""
+    return LzfBytes(H5U8P(unsafe_from_address=address))
+
+
+def _lzf_worker(p: _Chunks, begin: Int, end: Int) raises:
+    """Chunks [begin, end) of one worker for a pipeline of lzf, shuffle or not: `_chunk_worker`'s loop with formats/lzf.mojo
+    in zlib's place. h5py stores a chunk that lzf does not make smaller as it is, the filter's bit set in its mask."""
+    if begin >= end:
+        return
+    var cb = p.chunk_bytes
+    var scratch_a = List[UInt8](unsafe_uninit_length=max(cb, 1))
+    var scratch_b = List[UInt8](unsafe_uninit_length=max(cb, 1))
+    var a_at = Int(scratch_a.unsafe_ptr())
+    var b_at = Int(scratch_b.unsafe_ptr())
+    for k in range(begin, end):  # driver-loop: over this worker's chunks
+        var at = _chunk_source(p, k)
+        var bytes = p.stored[k]
+        var skip_all = p.edge_raw and p.partial(k)
+        for j in range(len(p.filter_ids) - 1, -1, -1):  # small-loop(the pipeline's filters, undone in reverse order)
+            if skip_all or ((p.mask[k] >> j) & 1) == 1:
+                continue
+            var target = a_at if at != a_at else b_at
+            if p.filter_ids[j] == H5Z_LZF:
+                bytes = lzf_decoded(_bytes_at(at), bytes, _bytes_at(target), cb)
+            if bytes < cb:
+                raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is " + String(cb))
+            if p.filter_ids[j] != H5Z_LZF:
+                _unshuffle(at, target, cb, p.filter_value[j])
+            at = target
+        if bytes < cb:
+            raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is " + String(cb))
+        _place(p, k, at)
+    _ = len(scratch_a)  # read and written through their addresses above
+    _ = len(scratch_b)
 
 
 def _chunk_source(p: _Chunks, k: Int) raises -> Int:

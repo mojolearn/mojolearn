@@ -57,6 +57,9 @@ comptime H5I_FIXED_ARRAY = 3
 comptime H5I_EXT_ARRAY = 4
 comptime H5I_BTREE2 = 5
 
+#: h5py's lzf filter (the HDF Group's registry of filters)
+comptime H5Z_LZF = 32000
+
 
 # ---- datatypes
 
@@ -618,7 +621,7 @@ def h5_filter_name(fid: Int) -> String:
         return "scaleoffset"
     if fid == 307:
         return "bzip2"
-    if fid == 32000:
+    if fid == H5Z_LZF:
         return "lzf"
     if fid == 32001:
         return "blosc"

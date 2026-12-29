@@ -1612,8 +1612,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,
   layers, uns (nested) and raw, each in AnnData's own encoding, so AnnData, Scanpy and `read_h5ad` read the file
   back. `compression='gzip'` (with `compression_opts`, h5py's levels), `as_dense` and
-  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's; `compression='lzf'` is refused, and so
-  are h5py's older spellings `compression=4` / `compression=True` (write `compression='gzip', compression_opts=4`).
+  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's, and `compression='lzf'` is h5py's; its older
+  spellings `compression=4` / `compression=True` are refused (write `compression='gzip', compression_opts=4`).
   As AnnData does, obs and var are always written (a container with no index set gets AnnData's default names
   `'0'`, `'1'`, ...), and X or a layer of more than two dimensions, a key with a `/` outside uns and a column named
   `_index` are refused in AnnData's words. The container's arrays are written from its own buffers, never copied,

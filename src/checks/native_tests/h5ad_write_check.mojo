@@ -436,6 +436,20 @@ def test_gzip_round_trip() raises:
         _write(_many(140000), _keep(".big-gzip.h5ad"), options)
 
 
+def test_lzf_round_trip() raises:
+    """THE FIXTURE (its small arrays do not shrink: chunks stored as they are, the filter's bit set in their masks) and a
+    container of 3000 rows (X and the index's records in chunks that do) written with compression='lzf', read back equal,
+    bit for bit."""
+    var options = H5adWriteOptions()
+    options.level = h5ad_compression_level(String("lzf"), True, 0, False)
+    var path = _base("lzf.h5ad")
+    _write(_fixture(), path, options)
+    _round_trip(_fixture(), _read(path))
+    _write(_many(3000), path, options)
+    _round_trip(_many(3000), _read(path))
+    _drop(path)
+
+
 def test_convert_strings() raises:
     """convert_strings_to_categoricals (AnnData's default): obs's string column ["T", "B", "T"] is written as a
     categorical, categories ["B", "T"] (sorted), codes [1, 0, 1] (int8, pandas' width for two
@@ -614,11 +628,11 @@ def test_container_forms() raises:
 
 
 def test_refusals() raises:
-    """The options refused in h5py's and AnnData's words: compression 'lzf' (no LZF encoder), an unknown filter,
+    """The options refused in h5py's and AnnData's words: compression 'lzf' with compression_opts, an unknown filter,
     compression_opts alone, a gzip level of 10, as_dense of 'obsm/X_pca'; 'raw.X' read as 'raw/X'."""
     var texts = List[String]()
     try:
-        _ = h5ad_compression_level(String("lzf"), True, 0, False)
+        _ = h5ad_compression_level(String("lzf"), True, 4, True)
     except error:
         texts.append(String(error))
     try:
@@ -639,7 +653,7 @@ def test_refusals() raises:
     except error:
         texts.append(String(error))
     _require(len(texts) == 5, "five refusals, got " + String(len(texts)))
-    _require(texts[0].startswith("NotImplementedError: write_h5ad: compression='lzf'"), "lzf: " + texts[0])
+    _require(texts[0] == "ValueError: LZF compression filter accepts no options", "lzf with options: " + texts[0])
     _require(texts[1] == "ValueError: Compression filter \"szip\" is unavailable", "szip: " + texts[1])
     _require(texts[2] == "TypeError: Compression method must be specified", "opts alone: " + texts[2])
     _require(texts[3] == "ValueError: GZIP setting must be an integer from 0-9, not 10", "level 10: " + texts[3])
