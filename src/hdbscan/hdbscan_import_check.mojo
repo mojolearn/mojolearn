@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IMPORTED HDBSCAN STATE'S INDEX WORDS, PROVEN ONCE (safe input, lane w463, 2026-12-17).
 
-An HDBSCAN state imported from its model file (hdbscan/hdbscan_member.mojo `_import`, core/archive_member_cluster.mojo
+An HDBSCAN state imported from its model file (hdbscan/hdbscan_member.mojo `_import`, dbscan/archive_member_density.mojo
 `archive_load_hdbscan`) holds words its queries use as addresses with no bound: approximate_predict's
 `cluster_probability_row` (hdbscan/impl/detail/predict.mojo) reads selected_clusters[labels_[nn]],
 index_into_children[selected] and deaths[selected - n]; membership_vector's ancestor climb

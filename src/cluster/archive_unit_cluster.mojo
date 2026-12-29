@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER UNIT'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
-`_save_members` / `_load_of` for DBSCAN, KernelDensity, GaussianMixture, AgglomerativeClustering, SpectralClustering,
-HDBSCAN, the nearest-neighbour classes and the ANN indexes, moved here unchanged, in their order
-(core/archive_unit_linear.mojo's note). Family code (the cluster unit's). Once per save or load."""
+`_save_members` / `_load_of` for KMeans and GaussianMixture, moved here unchanged, in their order
+(core/archive_unit_linear.mojo's note). The other clustering families' stood here too until each got the module of the
+unit that holds it (lane w1083: cluster/archive_unit_neighbors.mojo, dbscan/archive_unit_density.mojo,
+spectral/archive_unit_spectral.mojo). Family code (the cluster unit's). Once per save or load."""
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
@@ -12,17 +13,9 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from cluster.archive_member_cluster import (
-    archive_save_dbscan, archive_load_dbscan, archive_save_kde, archive_load_kde, archive_save_gmm, archive_load_gmm,
-    archive_save_agglomerative, archive_load_agglomerative, archive_save_spectral, archive_load_spectral,
-)
-from cluster.archive_member_cluster import archive_save_hdbscan, archive_load_hdbscan  # lane lack-a3
+from cluster.archive_member_cluster import archive_save_gmm, archive_load_gmm
 # KMeans' model file (moved unchanged from glm/archive_unit_linear.mojo with its row, lane untangle2-map O4)
 from cluster.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
-from neighbors.archive_member_neighbors import (
-    archive_save_knn, archive_load_knn, archive_save_ivf, archive_load_ivf,
-    archive_save_ann, archive_load_ann, archive_ann_table,
-)
 
 
 def archive_save_unit_cluster(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
@@ -30,31 +23,8 @@ def archive_save_unit_cluster(plan: MemberPlan, record: MemberSchemaRecord, stat
     var name = record.name.copy()
     if name == "KMeans":
         return archive_save_kmeans(plan, record, state)
-    if name == "DBSCAN":
-        return archive_save_dbscan(plan, record, state)
-    if name == "KernelDensity":
-        return archive_save_kde(plan, record, state)
     if name == "GaussianMixture":
         return archive_save_gmm(plan, record, state)
-    if name == "AgglomerativeClustering":
-        return archive_save_agglomerative(plan, record, state)
-    if name == "SpectralClustering":
-        return archive_save_spectral(plan, record, state)
-    if name == "NearestNeighbors":
-        return archive_save_knn(plan, record, state, 0)
-    if name == "KNeighborsClassifier":
-        return archive_save_knn(plan, record, state, 1)
-    if name == "KNeighborsRegressor":
-        return archive_save_knn(plan, record, state, 2)
-    # (TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2; its save
-    # `archive_save_radius` is recoverable at the lane's parent commit 064887f131. NearestNeighbors saves as
-    # mojolearn-knn-2; a mojolearn-radius-1 file is refused by its version since lane w728a, core/archive_words.mojo.)
-    if name == "IVFIndex":
-        return archive_save_ivf(plan, record, state)  # lane lack-b2
-    if name == "IVFPQIndex" or name == "CagraIndex" or name == "IVFSQIndex" or name == "IVFRaBitQIndex":
-        return archive_save_ann(plan, record, state)  # lane lack-b2
-    if name == "HDBSCAN":
-        return archive_save_hdbscan(plan, record, state)  # lane lack-a3 (an owned state with prediction data)
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
@@ -65,47 +35,10 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, 
         if saved != "KMeans":
             raise _not_held(saved, tag)
         return archive_load_kmeans(members, index)
-    if tag == "mojolearn-dbscan-1":
-        if saved != "DBSCAN":
-            raise _not_held(saved, tag)
-        return archive_load_dbscan(members, index)
-    if tag == "mojolearn-kde-1":
-        if saved != "KernelDensity":
-            raise _not_held(saved, tag)
-        return archive_load_kde(members)
     if tag == "mojolearn-gmm-1":
         if saved != "GaussianMixture":
             raise _not_held(saved, tag)
         return archive_load_gmm(members)
-    if tag == "mojolearn-agglomerative-1":
-        if saved != "AgglomerativeClustering":
-            raise _not_held(saved, tag)
-        return archive_load_agglomerative(members, index)
-    if tag == "mojolearn-spectral-1":
-        if saved != "SpectralClustering":
-            raise _not_held(saved, tag)
-        return archive_load_spectral(members, index)
-    if tag == "mojolearn-knn-2":
-        if saved == "NearestNeighbors":
-            return archive_load_knn(members, 0)
-        if saved == "KNeighborsClassifier":
-            return archive_load_knn(members, 1)
-        if saved == "KNeighborsRegressor":
-            return archive_load_knn(members, 2)
-        raise _not_held(saved, tag)
-    if tag == "mojolearn-ivf-flat-1":  # lane lack-b2
-        if saved != "IVFIndex":
-            raise _not_held(saved, tag)
-        return archive_load_ivf(members)
-    if (tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-cagra-2" or tag == "mojolearn-ivf-sq-1"
-            or tag == "mojolearn-ivf-rabitq-1"):  # lane lack-b2
-        if archive_ann_table(saved).tag != tag:
-            raise _not_held(saved, tag)
-        return archive_load_ann(members, saved)
-    if tag == "mojolearn-hdbscan-4":
-        if saved != "HDBSCAN":
-            raise _not_held(saved, tag)
-        return archive_load_hdbscan(members, saved)  # lane lack-a3
     raise Error(archive_pending(tag))
 
 

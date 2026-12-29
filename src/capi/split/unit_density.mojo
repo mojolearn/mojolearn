@@ -40,8 +40,8 @@ from dbscan.member_route_rows_density import (
 )
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
-from cluster.archive_unit_cluster import archive_unit_cluster_answer
-from cluster.member_admit_cluster import member_admit_cluster_answer
+from dbscan.archive_unit_density import archive_unit_density_answer
+from hdbscan.member_admit_density import member_admit_density_answer
 from core.split_hooks_density import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 
 
@@ -50,12 +50,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     module answers its own seams (`*_answer`: True when the seam is its). The cluster root's order for these seams."""
     var seam = split_int(pp, np, 0)
     # the per-public-call admission answers first, then per param admission, per save / load
-    if member_admit_cluster_answer(seam, aa, na, pp, np):
+    if member_admit_density_answer(seam, aa, na, pp, np):
         return
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_density.mojo)
         return
-    if archive_unit_cluster_answer(seam, aa, na, pp, np):
+    if archive_unit_density_answer(seam, aa, na, pp, np):
         return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # lane w530-t9: twice per function per process (its plan's build)
         schema_rows_put(function_schema_rows_density(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)

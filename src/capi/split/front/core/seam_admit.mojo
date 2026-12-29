@@ -23,7 +23,8 @@ from core.split_unit_map_families_admit import split_unit_of_family
 # form answers it (no call)
 from core.seam_family_map import (
     seam_admit_module, ADMIT_AT_LINEAR, ADMIT_AT_KERNEL, ADMIT_AT_PREPSEL, ADMIT_AT_PROB, ADMIT_AT_DECOMPOSITION,
-    ADMIT_AT_NNMODELS, ADMIT_AT_STATS, ADMIT_AT_CLUSTER, ADMIT_AT_TREES,
+    ADMIT_AT_NNMODELS, ADMIT_AT_STATS, ADMIT_AT_CLUSTER, ADMIT_AT_TREES, ADMIT_AT_NEIGHBORS, ADMIT_AT_DENSITY,
+    ADMIT_AT_SPECTRAL,
 )
 from core.seam_ids_b import (
     SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_SETTINGS, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WEIGHTS,
@@ -98,7 +99,8 @@ def seam_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: 
                      weights: MemberMatrix, classes: Int, est: String, x_deferred: Bool) raises:
     var at = seam_admit_module(family)
     if not (at == ADMIT_AT_LINEAR or at == ADMIT_AT_PREPSEL or at == ADMIT_AT_KERNEL or at == ADMIT_AT_PROB
-            or at == ADMIT_AT_TREES or at == ADMIT_AT_CLUSTER or at == ADMIT_AT_DECOMPOSITION):
+            or at == ADMIT_AT_TREES or at == ADMIT_AT_CLUSTER or at == ADMIT_AT_NEIGHBORS or at == ADMIT_AT_DENSITY
+            or at == ADMIT_AT_DECOMPOSITION):
         return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
@@ -116,7 +118,7 @@ def seam_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: 
 def seam_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String,
                         settings: List[Float64], precomputed: Bool, mode: Int, fitted_n: Int) raises:
     var at = seam_admit_module(family)
-    if not (at == ADMIT_AT_CLUSTER or at == ADMIT_AT_DECOMPOSITION):
+    if not (at == ADMIT_AT_NEIGHBORS or at == ADMIT_AT_SPECTRAL or at == ADMIT_AT_DECOMPOSITION):
         return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
@@ -132,7 +134,7 @@ def seam_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix,
 def seam_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
                         est: String, settings: List[Float64]) raises:
     var at = seam_admit_module(family)
-    if not (at == ADMIT_AT_PREPSEL or at == ADMIT_AT_TREES or at == ADMIT_AT_CLUSTER or at == ADMIT_AT_DECOMPOSITION):
+    if not (at == ADMIT_AT_PREPSEL or at == ADMIT_AT_TREES or at == ADMIT_AT_DENSITY or at == ADMIT_AT_DECOMPOSITION):
         return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
@@ -150,7 +152,7 @@ def seam_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: Int, 
 def seam_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int) raises:
     var at = seam_admit_module(family)
     if not (at == ADMIT_AT_LINEAR or at == ADMIT_AT_KERNEL or at == ADMIT_AT_PROB or at == ADMIT_AT_TREES
-            or at == ADMIT_AT_CLUSTER):
+            or at == ADMIT_AT_NEIGHBORS):
         return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:

@@ -36,7 +36,7 @@ from gbdt.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3g
 from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
 # the front's model file call (split-seams-b: core/seam_ids_b.mojo; core/seam_family_map.mojo names this module for
 # Gbdt), answered with the direct call the single library's seam module makes
-from xtrees.archive_unit_trees import archive_unit_trees_answer
+from gbdt.archive_unit_gbdt import archive_unit_gbdt_answer
 # this unit's schema hooks (SEAM_SCHEMA_HOOK, core/split_hooks_gbdt.mojo, generated into the split stage by
 # tools/ops/capi_split.py from the map's hook_modules: gbdt.gbdt_schema)
 from core.split_hooks_gbdt import split_hooks_answer
@@ -49,7 +49,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_SCHEMA_HOOK:  # per param admission of a construction
         split_hooks_answer(aa, na, pp, np)
         return
-    if archive_unit_trees_answer(seam, aa, na, pp, np):  # per save / load
+    if archive_unit_gbdt_answer(seam, aa, na, pp, np):  # per save / load
         return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_gbdt(split_int(pp, np, 1)), aa, na)

@@ -37,8 +37,8 @@ from cluster.member_route_rows_graph import graph_route_serves, graph_route_refu
 from cluster.member_admit_stats import member_admit_stats_answer
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
-from cluster.archive_unit_cluster import archive_unit_cluster_answer
-from cluster.member_admit_cluster import member_admit_cluster_answer
+from cluster.archive_unit_neighbors import archive_unit_neighbors_answer
+from cluster.member_admit_neighbors import member_admit_neighbors_answer
 from cluster.front_seam_answer import front_seam_cluster_answer  # lane untangle-front: the outlier-label block
 from core.split_hooks_neighbors import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 
@@ -48,14 +48,14 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     module answers its own seams (`*_answer`: True when the seam is its). The cluster root's order for these seams."""
     var seam = split_int(pp, np, 0)
     # the per-public-call admission answers first, then per param admission, per save / load
-    if member_admit_cluster_answer(seam, aa, na, pp, np):
+    if member_admit_neighbors_answer(seam, aa, na, pp, np):
         return
     if member_admit_stats_answer(seam, aa, na, pp, np):  # lane untangle2-meta: Graph's X-shape rule (SEAM_ADMIT_SHAPE)
         return
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_neighbors.mojo)
         return
-    if archive_unit_cluster_answer(seam, aa, na, pp, np):
+    if archive_unit_neighbors_answer(seam, aa, na, pp, np):
         return
     if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
         return

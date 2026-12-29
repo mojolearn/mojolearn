@@ -1233,11 +1233,12 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
       AttributeError '<name>' object has no attribute 'save'     core/seam_archive.mojo, <family>/archive_unit_*.mojo
       AttributeError '<name>' object has no model file           core/archive_member_entry.mojo (byte LM, kind != 0)
       DBSCAN / SpectralClustering / AgglomerativeClustering.save: prediction data was not stored
-                                                                 cluster/archive_member_cluster.mojo (fit without
+                                                                 dbscan/archive_member_density.mojo,
+                                                                 spectral/archive_member_spectral.mojo (fit without
                                                                  prediction_data)
       HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
       AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save
-                                                                 cluster/archive_member_cluster.mojo
+                                                                 dbscan/archive_member_density.mojo
       GaussianMixture.save: the model file holds a fit of the default options only (WIRING fix-classical AUDIT: 2 lanes)
                                                                  cluster/archive_member_cluster.mojo `archive_save_gmm`
       save does not store a model fitted on a fingerprint metric / kernel (WIRING fix-classical W3 addendum: 3 lanes)

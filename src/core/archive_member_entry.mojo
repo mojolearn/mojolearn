@@ -30,7 +30,7 @@ groves word, the four ANN index tags by the reader's layout table):
     lack-a2) gbdt-1 (core/archive_member_gbdt.mojo: GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq;
     the two scikit-learn adapters refuse save in the Python package's words), arima-1 / arima-2, gp-1,
     mojolearn.gpc.v1 (lane lack-a2) and holtwinters-1 (lane lack-a3, core/archive_member_forecast.mojo: the
-    components and the endog, no refit) and hdbscan-4 (lane lack-a3, core/archive_member_cluster.mojo: the owned
+    components and the endog, no refit) and hdbscan-4 (lane lack-a3, dbscan/archive_member_density.mojo: the owned
     state's read and write, no fit); ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
   and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)

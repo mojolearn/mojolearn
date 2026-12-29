@@ -19,7 +19,11 @@ from decomposition.archive_unit_decomposition import archive_save_unit_decomposi
 from kernel_methods.archive_unit_kernel import archive_save_unit_kernel, archive_load_unit_kernel
 from gaussian_process.archive_unit_prob import archive_save_unit_prob, archive_load_unit_prob
 from xtrees.archive_unit_trees import archive_save_unit_trees, archive_load_unit_trees
+from gbdt.archive_unit_gbdt import archive_save_unit_gbdt, archive_load_unit_gbdt
 from cluster.archive_unit_cluster import archive_save_unit_cluster, archive_load_unit_cluster
+from cluster.archive_unit_neighbors import archive_save_unit_neighbors, archive_load_unit_neighbors
+from dbscan.archive_unit_density import archive_save_unit_density, archive_load_unit_density
+from spectral.archive_unit_spectral import archive_save_unit_spectral, archive_load_unit_spectral
 from tsa.archive_unit_arima import archive_save_unit_arima, archive_load_unit_arima
 from tsa.archive_unit_series import archive_save_unit_series, archive_load_unit_series
 from sequence.archive_unit_nnlayer import archive_save_unit_nnlayer, archive_load_unit_nnlayer
@@ -30,6 +34,7 @@ from sequence.archive_unit_nnlayer import archive_save_unit_nnlayer, archive_loa
 from core.seam_family_map import (
     seam_archive_body, archive_no_save, ARCHIVE_AT_LINEAR, ARCHIVE_AT_DECOMPOSITION, ARCHIVE_AT_KERNEL,
     ARCHIVE_AT_PROB, ARCHIVE_AT_TREES, ARCHIVE_AT_CLUSTER, ARCHIVE_AT_ARIMA, ARCHIVE_AT_SERIES, ARCHIVE_AT_NNLAYER,
+    ARCHIVE_AT_GBDT, ARCHIVE_AT_NEIGHBORS, ARCHIVE_AT_DENSITY, ARCHIVE_AT_SPECTRAL,
 )
 
 
@@ -49,6 +54,14 @@ def seam_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
         return archive_save_unit_trees(plan, record, state)
     if body == ARCHIVE_AT_CLUSTER:
         return archive_save_unit_cluster(plan, record, state)
+    if body == ARCHIVE_AT_GBDT:
+        return archive_save_unit_gbdt(plan, record, state)
+    if body == ARCHIVE_AT_NEIGHBORS:
+        return archive_save_unit_neighbors(plan, record, state)
+    if body == ARCHIVE_AT_DENSITY:
+        return archive_save_unit_density(plan, record, state)
+    if body == ARCHIVE_AT_SPECTRAL:
+        return archive_save_unit_spectral(plan, record, state)
     if body == ARCHIVE_AT_ARIMA:
         return archive_save_unit_arima(plan, record, state)
     if body == ARCHIVE_AT_SERIES:
@@ -76,6 +89,14 @@ def seam_archive_load(family: Int, members: List[NativeArchiveDecoded], tag: Str
         return archive_load_unit_trees(members, tag, saved, index)
     if body == ARCHIVE_AT_CLUSTER:
         return archive_load_unit_cluster(members, tag, saved, index)
+    if body == ARCHIVE_AT_GBDT:
+        return archive_load_unit_gbdt(members, tag, saved, index)
+    if body == ARCHIVE_AT_NEIGHBORS:
+        return archive_load_unit_neighbors(members, tag, saved, index)
+    if body == ARCHIVE_AT_DENSITY:
+        return archive_load_unit_density(members, tag, saved, index)
+    if body == ARCHIVE_AT_SPECTRAL:
+        return archive_load_unit_spectral(members, tag, saved, index)
     if body == ARCHIVE_AT_ARIMA:
         return archive_load_unit_arima(members, tag, saved, index)
     if body == ARCHIVE_AT_SERIES:

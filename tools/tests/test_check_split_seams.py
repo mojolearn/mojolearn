@@ -167,6 +167,18 @@ def test_a_gate_that_differs_from_the_single_form_fails(tmp_path):
     assert any("lets ADMIT_AT_X through" in p and "dispatches ADMIT_AT_X, ADMIT_AT_Y" in p for p in problems)
 
 
+def test_a_word_of_the_map_whose_families_two_units_hold_fails(tmp_path):
+    # lane w1083: one module for families of two units is compiled by both
+    tree(tmp_path)
+    path = tmp_path / "src/core/seam_family_map.mojo"
+    path.write_text(path.read_text().replace(
+        "    if family == MEMBER_FAMILY_ONE:\n        return ADMIT_AT_X\n", "").replace(
+        "    if (family == MEMBER_FAMILY_TWO\n", "    if (family == MEMBER_FAMILY_ONE or family == MEMBER_FAMILY_TWO\n"))
+    found = [p for p in problems_of(tmp_path) if p.startswith("TWO UNITS: ")]
+    assert found == ["TWO UNITS: ADMIT_AT_Y of core/seam_family_map.mojo names one module for families of alpha [1]; "
+                     "beta [2, 3]: give each unit its own"]
+
+
 def test_a_helper_parameter_is_resolved_from_its_callers(tmp_path):
     tree(tmp_path, alpha_answers=("SEAM_B",))
     problems = problems_of(tmp_path)

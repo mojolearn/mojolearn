@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREES UNIT'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
-`_save_members` / `_load_of` for the random forests and decision trees, ExtraTrees, IsolationForest and gradient
-boosting, moved here unchanged, in their order (core/archive_unit_linear.mojo's note). Family code (the trees unit's).
-Once per save or load."""
+`_save_members` / `_load_of` for the random forests and decision trees, ExtraTrees and IsolationForest, moved here
+unchanged, in their order (core/archive_unit_linear.mojo's note); gradient boosting's are the gbdt unit's
+(gbdt/archive_unit_gbdt.mojo, lane w1083). Family code (the trees unit's). Once per save or load."""
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
@@ -14,7 +14,6 @@ from core.forest_class_names import randomforest_file_class, extratrees_file_cla
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 from xtrees.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
-from gbdt.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class
 
 
 def archive_save_unit_trees(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
@@ -26,9 +25,6 @@ def archive_save_unit_trees(plan: MemberPlan, record: MemberSchemaRecord, state:
         return archive_save_forest(plan, record, state, True)
     if name == "IsolationForest":
         return archive_save_iforest(plan, record, state)
-    if (name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
-            or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
-        return archive_save_gbdt(plan, record, state)  # lane lack-a2; the two adapters' file: lane fix-trees-meta
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
@@ -47,10 +43,6 @@ def archive_load_unit_trees(members: List[NativeArchiveDecoded], tag: String, sa
         if saved != "IsolationForest":
             raise _not_held(saved, tag)
         return archive_load_iforest(members)
-    if tag == "mojolearn-gbdt-1":
-        if not archive_gbdt_class(saved):
-            raise _not_held(saved, tag)
-        return archive_load_gbdt(members, index, saved)
     raise Error(archive_pending(tag))
 
 

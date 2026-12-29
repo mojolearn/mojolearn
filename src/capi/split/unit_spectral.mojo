@@ -57,8 +57,8 @@ from core.native_descriptor_call import native_descriptor_call_spans
 from spectral.sparse_linalg_fn_entry import sparse_linalg_fn_v1
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
-from cluster.archive_unit_cluster import archive_unit_cluster_answer
-from cluster.member_admit_cluster import member_admit_cluster_answer
+from spectral.archive_unit_spectral import archive_unit_spectral_answer
+from spectral.member_admit_spectral import member_admit_spectral_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -66,9 +66,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     module answers its own seams (`*_answer`: True when the seam is its). The cluster root's order for these seams."""
     var seam = split_int(pp, np, 0)
     # the per-public-call admission answers first, then per save / load, per fit
-    if member_admit_cluster_answer(seam, aa, na, pp, np):
+    if member_admit_spectral_answer(seam, aa, na, pp, np):
         return
-    if archive_unit_cluster_answer(seam, aa, na, pp, np):
+    if archive_unit_spectral_answer(seam, aa, na, pp, np):
         return
     # lane untangle3 (ids 604-605; core/seam_ids_u3.mojo's layouts): UMAP's host spectral start, once per fit's init,
     # after the per-call seams above; host code, so on every column
