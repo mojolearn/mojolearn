@@ -10,6 +10,8 @@ transformer/nn_blocks_schema.mojo) and of Session.attention_block (autograd/sess
                                lists takes elsewhere in the core), a None is left out, as Hugging Face reads it.
   rope_scaling_type(dict)      the text of 'type', else of 'rope_type'
   rope_scaling_stretched(...)  the record of a 'dynamic', 'yarn' or 'longrope' dict (transformer/rope_scaling.mojo)
+  rope_scaling_node(doc, n)    a parsed configuration's object as that DICT (transformer/hf_config_plan.mojo)
+  rope_scaling_block_words     a model plan's scaling as its blocks' words (transformer/causal_lm_core.mojo)
 
 Once per construction, over a handful of keys (longrope: one number each rotated column more). Serial by nature. State: none.
 Unsafe memory operations: none."""
@@ -33,6 +35,9 @@ comptime _VALUE_TREE = 16
 comptime _TREE_LIST = 20
 comptime _TREE_TUPLE = 21
 comptime _TREE_DICT = 22
+
+#: the scalings served, in a refusal's words
+comptime ROPE_SCALING_TYPES = "'linear', 'llama3', 'dynamic', 'yarn' and 'longrope'"
 
 
 struct RopeScaling(Copyable, Movable):
@@ -127,6 +132,10 @@ def _json_entries(text: String, mut dst: _Entries) raises:
     raw.extend(text.as_bytes())
     var doc = JsonDoc()
     var root = json_parse(doc, raw)
+    _object_entries(doc, root, dst)
+
+
+def _object_entries(doc: JsonDoc, root: Int, mut dst: _Entries) raises:
     if json_kind(doc, root) != JSON_OBJECT:
         raise _no_dict()
     for k in range(json_count(doc, root)):  # small-loop(the object's members)
@@ -150,9 +159,42 @@ def rope_scaling_dict(value: SchemaValue) raises -> SchemaValue:
         _json_entries(value.text, entries)
     else:
         raise _no_dict()
+    return _listed(entries)
+
+
+def _listed(entries: _Entries) -> SchemaValue:
     var listed = SchemaValue(SCHEMA_VALUE_DICT, entries.numbers.copy(), 0, entries.keys.copy())
     listed.texts = entries.texts.copy()
     return listed^
+
+
+def rope_scaling_node(doc: JsonDoc, node: Int) raises -> SchemaValue:
+    """The JSON object `node` of a parsed document (a model's config.json, its plan) as a DICT value."""
+    var entries = _Entries()
+    _object_entries(doc, node, entries)
+    return _listed(entries)
+
+
+def rope_scaling_block_words(dict: SchemaValue) raises -> List[Float64]:
+    """A model plan's scaling as a block's words: [kind, factor, low, high, original], and for a dynamic, yarn or longrope
+    one [the attention factor, the count of longrope's factors, the factors ...] after them (the NEW words 22 .. 26 and
+    29 on of mamba/nn_block_member.mojo)."""
+    var type_name = rope_scaling_type(dict)
+    var r = rope_scaling_stretched(type_name, dict)
+    if r.kind == 0:
+        var factor = rope_scaling_number(dict, "factor", "rope_scaling factor")
+        if type_name == "linear":
+            return [1.0, factor, 0.0, 0.0, 0.0]
+        if type_name != "llama3":
+            raise Error("ValueError: rope_scaling: the type " + schema_repr_text(type_name) + " is not served; the types are "
+                        + ROPE_SCALING_TYPES)
+        return [2.0, factor, rope_scaling_number(dict, "low_freq_factor", "low_freq_factor"),
+                rope_scaling_number(dict, "high_freq_factor", "high_freq_factor"),
+                Float64(rope_scaling_whole(dict, "original_max_position_embeddings"))]
+    var words: List[Float64] = [Float64(r.kind), r.factor, r.low, r.high, Float64(r.original), r.attention,
+                                Float64(len(r.factors))]
+    words.extend(r.factors.copy())
+    return words^
 
 
 def rope_scaling_at(dict: SchemaValue, key: String) -> Int:

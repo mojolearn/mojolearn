@@ -10428,7 +10428,8 @@ def _verify_file_ok(f):
     """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
     the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
     or, binary, "hex" (its bytes), "source" (a repository file, embedded by gen_verify_table.py, at most 256 KiB),
-    "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} or "onnx" {"inputs":
+    "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} (a tensor with a third
+    item, its values row by row, holds those; the rule makes the others) or "onnx" {"inputs":
     [[name, type, [dims]]], "outputs": [[name, type, [dims]]], "initializers": [[name, type, [dims], "ramp" | [values]]],
     "nodes": [[op, [inputs], [outputs], {attr: int | float | [ints] | text}]], "opset": int}; "tamper_at" the byte a
     file's tamper moves (default: the first data byte of a generated file, none for hex / source; a text file with
@@ -10462,8 +10463,10 @@ def _verify_file_ok(f):
     if forms[0] == "safetensors":
         ts = v.get("tensors") if isinstance(v, dict) else None
         return (isinstance(ts, list) and ts and set(v) <= {"tensors", "rule"} and v.get("rule") in VERIFY_SAFETENSORS_RULES
-                and all(isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], list)
-                        and all(_is_int(e) and e > 0 for e in x[1]) for x in ts))
+                and all(isinstance(x, list) and len(x) in (2, 3) and isinstance(x[0], str) and isinstance(x[1], list)
+                        and all(_is_int(e) and e > 0 for e in x[1])
+                        and (len(x) == 2 or (isinstance(x[2], list) and len(x[2]) == math.prod(x[1])
+                                             and all(_is_num(e) for e in x[2]))) for x in ts))
     g = v if isinstance(v, dict) else {}
 
     def typed(rows, n):

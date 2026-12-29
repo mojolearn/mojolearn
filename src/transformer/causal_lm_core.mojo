@@ -143,6 +143,7 @@ from transformer.causal_lm_public_impl import (
     causal_lm_utf8_cut, causal_lm_row_flags_put, causal_lm_row_flags_take, causal_lm_last_ids,
 )
 from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, causal_checkpoint_names
+from transformer.rope_scaling_words import rope_scaling_block_words, rope_scaling_node
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
 from transformer.causal_options_core import causal_options_admit
@@ -562,6 +563,7 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
     var qk_norm = False
     var softcap_given = False
     var softcap = 0.0
+    var rope = List[Float64]()
     for row in range(IMPORT_HF_OPTION_ROWS):  # small-loop(the sixteen interface options, defaults' order)
         var name = import_hf_option(row)
         var node = _option_node(p, options, name)
@@ -589,7 +591,8 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
                 t = p.doc.text[node].copy()
             elif nk == JSON_OBJECT or nk == JSON_ARRAY:
                 if name == "rope_scaling":
-                    raise Error("CausalLM: unsupported rope_scaling through the C library's plan; rope_scaling is refused by plan_for")
+                    rope = rope_scaling_block_words(rope_scaling_node(p.doc, node))
+                    continue
                 raise Error("TypeError: model metadata: block option " + name + " is not a scalar")
         else:
             is_none = kind == IMPORT_VALUE_NONE
@@ -656,8 +659,8 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
         elif name == "attn_softcap":
             softcap_given = not is_none
             softcap = f if f != 0.0 else Float64(i)
-    # 27 words: [21] the profile (NN3: 0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22 .. 26] rope_scaling None (the planner
-    # refuses a rope_scaling, `_config_transformer`)
+    # 27 words: [21] the profile (NN3: 0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22 .. 26] rope_scaling (0: None), whose
+    # dynamic, yarn or longrope form goes on from [29] (transformer/rope_scaling_words.mojo `rope_scaling_block_words`)
     # lane lm3c: [27] a per-part dict's parts mask + 1 (0: the preset's; the caller writes it after this)
     var w = List[Float64](length=28, fill=0.0)
     w[0] = Float64(NNB_TRANSFORMER)
@@ -682,6 +685,12 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
     w[19] = softcap
     w[20] = 1.0 if softcap_given else 0.0
     w[21] = Float64(profile_code)
+    for k in range(min(len(rope), 5)):  # small-loop(the scaling's five words)
+        w[22 + k] = rope[k]
+    if len(rope) > 5:
+        w.append(0.0)  # [28] the order of a caller's dict, which a plan has none of
+        for k in range(5, len(rope)):  # small-loop(longrope's factors, one each rotated column)
+            w.append(rope[k])
     return w^
 
 

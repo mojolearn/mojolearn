@@ -800,11 +800,13 @@ def safetensors_bytes(spec):
     header (data_offsets in order), then each tensor's values by the rule. Returns (bytes, the offset of the first data
     byte of the first tensor of rank 2 or more: one float32 ULP of a weight, the tamper's byte)."""
     header, data, at, first = [], b"", 0, -1
-    for t, (name, shape) in enumerate(spec["tensors"]):
+    for t, (name, shape, *stated) in enumerate(spec["tensors"]):
         count = 1
         for e in shape:
             count *= int(e)
-        if spec["rule"] == "p3lm3":
+        if stated:
+            values = [float(v) for v in stated[0]]  # (audit w1088a: the tensor's own values, row by row)
+        elif spec["rule"] == "p3lm3":
             values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
         elif spec["rule"] == "zero":
             # lane w692 (2026-12-23): every weight +0.0, the norms' too: a model whose every hidden state and logit is

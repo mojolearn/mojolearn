@@ -46,6 +46,10 @@ from core.native_json_value import (
 )
 from core.json_schema_value import json_integer_token
 from core.member_schema_text import schema_float_repr, schema_parse_float
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
+from transformer.rope_scaling_words import (
+    ROPE_SCALING_TYPES, rope_scaling_at, rope_scaling_node, rope_scaling_number, rope_scaling_type, rope_scaling_whole,
+)
 from core.py_str_repr import py_str_repr
 from core.import_formats_table import (
     IMPORT_VALUE_ABSENT, IMPORT_VALUE_NONE, IMPORT_VALUE_BOOL, IMPORT_VALUE_INT, IMPORT_VALUE_FLOAT,
@@ -179,8 +183,15 @@ struct CausalConfigRequest(Movable):
     var dt_limit_given: Bool
     var dt_lo: Float64
     var dt_hi: Float64
+    # the rotary dict as a DICT value, and the field it came from (`_hf_rope_node`)
+    var rope_given: Bool
+    var rope_field: String
+    var rope: SchemaValue
 
     def __init__(out self):
+        self.rope_given = False
+        self.rope_field = String()
+        self.rope = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String())
         self.model_type = String()
         self.byte_lm = False
         self.fields = Dict[String, CausalConfigValue]()
@@ -225,6 +236,12 @@ struct CausalConfigPlan(Movable):
     var qkv_bias: Bool
     var mlp_bias: Bool
     var qk_norm: Bool
+    # The rotary scaling ("" none): its type, the trained length and the factor written over the dict's own (0: not), and
+    # the rotated columns of a head (-1: all).
+    var rope_type: String
+    var rope_original: Int
+    var rope_factor: Float64
+    var rope_dim: Int
     # Block kwargs (Mamba-2).
     var has_dt_limit: Bool
     var dt_lo: Float64
@@ -260,6 +277,10 @@ struct CausalConfigPlan(Movable):
         self.qkv_bias = False
         self.mlp_bias = False
         self.qk_norm = False
+        self.rope_type = String()
+        self.rope_original = 0
+        self.rope_factor = 0.0
+        self.rope_dim = -1
         self.has_dt_limit = False
         self.dt_lo = 0.0
         self.dt_hi = 0.0
@@ -333,6 +354,53 @@ def _config_fixed(r: CausalConfigRequest, mut plan: CausalConfigPlan, names: Lis
     return True
 
 
+def _config_rope(r: CausalConfigRequest, mut plan: CausalConfigPlan, maxpos: Int, mut theta: Float64) raises -> Bool:
+    """The configuration's rotary scaling (`rope_scaling`, or `rope_parameters`, which holds the base too) into the plan,
+    with what Hugging Face takes from beside the dict: the trained length of dynamic and yarn is max_position_embeddings
+    where the dict names none, and of longrope the configuration's own original_max_position_embeddings, whose ratio to
+    max_position_embeddings is then its factor. False: refused. A dynamic model is planned for the length its factor
+    names, max_position_embeddings x factor, for its table grows with a sequence past the trained length. Provenance:
+    transformer/PROVENANCE.md."""
+    if not r.rope_given:
+        return True
+    ref dict = r.rope
+    if rope_scaling_at(dict, "rope_theta") >= 0:
+        theta = rope_scaling_number(dict, "rope_theta", "rope_theta")
+    if rope_scaling_at(dict, "type") < 0 and rope_scaling_at(dict, "rope_type") < 0:
+        if r.rope_field == "rope_parameters":
+            return True  # (the base alone: the default rotary)
+        plan.refuse(r.rope_field, "it names no 'rope_type'")
+        return False
+    var kind = rope_scaling_type(dict)
+    if kind == "default":
+        return True
+    if kind == "su" or (kind == "yarn" and r.model_type == "phi3"):
+        kind = "longrope"  # (its two older names in Phi-3's files)
+    if kind != "linear" and kind != "llama3" and kind != "dynamic" and kind != "yarn" and kind != "longrope":
+        plan.refuse(r.rope_field, "the rotary scalings served are " + String(ROPE_SCALING_TYPES))
+        return False
+    var stated = r.get("original_max_position_embeddings")
+    var original = maxpos
+    if rope_scaling_at(dict, "original_max_position_embeddings") >= 0:
+        original = rope_scaling_whole(dict, "original_max_position_embeddings")
+    elif kind == "longrope" and stated.tag == CONFIG_INT:
+        original = stated.i
+    if original < 1:
+        plan.refuse("original_max_position_embeddings", "a positive length is required")
+        return False
+    plan.rope_type = kind.copy()
+    if kind == "dynamic" or kind == "yarn" or kind == "longrope":
+        plan.rope_original = original
+    if kind == "longrope":
+        if stated.tag == CONFIG_INT or rope_scaling_at(dict, "factor") < 0:
+            plan.rope_factor = Float64(maxpos) / Float64(original)
+    elif kind == "dynamic" and original == maxpos:
+        var stretched = rope_scaling_number(dict, "factor", "rope_scaling factor") * Float64(maxpos)
+        if stretched >= Float64(maxpos) and stretched < 2147483648.0:
+            plan.max_positions = Int(stretched)
+    return True
+
+
 def _config_transformer(r: CausalConfigRequest, tables: CausalConfigTables, mut plan: CausalConfigPlan) raises:
     var mt = r.model_type
     for field in [String("num_local_experts"), String("num_experts"), String("num_experts_per_tok"), String("n_routed_experts")]:  # small-loop(the four mixture-of-experts field names)
@@ -340,9 +408,6 @@ def _config_transformer(r: CausalConfigRequest, tables: CausalConfigTables, mut 
         if v.present() and not config_equal_int(v, 0) and not config_equal_int(v, 1):
             plan.refuse(field, "mixture of experts")
             return
-    if r.get("rope_scaling").present():
-        plan.refuse("rope_scaling", "rope type default only")
-        return
     var rt = r.get("rope_type")
     if rt.tag != CONFIG_ABSENT and rt.tag != CONFIG_NULL and not (rt.tag == CONFIG_STR and rt.s == "default"):
         plan.refuse("rope_type", "default only")
@@ -395,6 +460,15 @@ def _config_transformer(r: CausalConfigRequest, tables: CausalConfigTables, mut 
         raise Error("model config: attention_dropout must be zero: inference has no dropout")
     var tied = _config_truth(r, "tie_word_embeddings", False)
     var maxpos = _config_int(r, "max_position_embeddings", 8192, True)
+    plan.max_positions = maxpos
+    if not _config_rope(r, plan, maxpos, theta):
+        return
+    var rotated = _config_number(r, "partial_rotary_factor", 1.0) if r.get("partial_rotary_factor").present() else 1.0
+    if rotated != 1.0:
+        plan.rope_dim = Int(Float64(hd) * rotated)
+        if plan.rope_dim < 2 or plan.rope_dim > hd or plan.rope_dim % 2 != 0:
+            plan.refuse("partial_rotary_factor", "it must rotate an even number of head_dim's columns, at least 2")
+            return
     plan.transformer = True
     plan.kind = "transformer"
     plan.n_layers = layers
@@ -406,7 +480,6 @@ def _config_transformer(r: CausalConfigRequest, tables: CausalConfigTables, mut 
     plan.vocab_size = vocab
     plan.tied = tied
     plan.norm_eps = eps
-    plan.max_positions = maxpos
     plan.opt_n_kv_heads = n_kv if n_kv != nh else -1
     plan.opt_head_dim = hd if hd != dm // nh else -1
     plan.window = window
@@ -481,7 +554,7 @@ def _config_mamba(r: CausalConfigRequest, tables: CausalConfigTables, mut plan: 
 
 def _config_phi3(r: CausalConfigRequest, mut plan: CausalConfigPlan) raises:
     var original = r.get("original_max_position_embeddings")
-    if original.present() and not config_equal_int(original, plan.max_positions):
+    if plan.rope_type != "longrope" and original.present() and not config_equal_int(original, plan.max_positions):
         raise Error("model config: original_max_position_embeddings requests longrope extended context")
     var qr = plan.n_heads * plan.head_dim
     var kr = plan.n_kv_heads * plan.head_dim
@@ -800,13 +873,43 @@ def _hf_float_of(doc: JsonDoc, node: Int) raises -> Float64:
     raise Error("TypeError: float() argument must be a string or a real number")
 
 
+def _hf_rope_field(src: HfPlanSource) -> String:
+    """The field that holds the rotary dict: `rope_scaling`, or `rope_parameters`, its name in newer files; "" for
+    neither (a null one is absent, as Hugging Face reads it)."""
+    for name in [String("rope_scaling"), String("rope_parameters")]:  # small-loop(the dict's two names)
+        var node = src.source(name)
+        if node >= 0 and src.doc.kind[node] != JSON_NULL:
+            return name.copy()
+    return String()
+
+
+def _hf_rope_json(mut src: HfPlanSource, plan: CausalConfigPlan) -> Int:
+    """The plan's rope_scaling, the dict TransformerBlock takes: the type, the file's own keys but those the plan has read
+    elsewhere or Hugging Face does not read, and the trained length and factor the plan states."""
+    var dict = json_add_object(src.doc)
+    json_put(src.doc, dict, "rope_type", json_add_string(src.doc, plan.rope_type))
+    var given = src.source(_hf_rope_field(src))
+    for k in range(json_count(src.doc, given)):  # small-loop(the rotary dict's keys)
+        var key = src.doc.names[given][k].copy()
+        if (key == "type" or key == "rope_type" or key == "rope_theta" or key == "partial_rotary_factor"
+                or key == "finetuned"):
+            continue
+        var node = src.doc.kids[given][k]
+        json_put(src.doc, dict, key, node)
+    if plan.rope_original > 0:
+        json_put(src.doc, dict, "original_max_position_embeddings", json_add_int(src.doc, plan.rope_original))
+    if plan.rope_factor > 0.0:
+        json_put(src.doc, dict, "factor", _hf_json_float(src.doc, plan.rope_factor))
+    return dict
+
+
 def hf_plan_request(src: HfPlanSource, tables: CausalConfigTables) raises -> CausalConfigRequest:
     """The door's `_config_request` (:446-480) over the JSON view: every field the planner consumes, read once."""
     var r = CausalConfigRequest()
     r.model_type = src.model_type.copy()
     r.byte_lm = src.byte_lm
     var names = [String("num_local_experts"), String("num_experts"), String("num_experts_per_tok"), String("n_routed_experts"),
-                 String("rope_scaling"), String("rope_type"), String("hidden_act"), String("use_sliding_window"),
+                 String("partial_rotary_factor"), String("rope_type"), String("hidden_act"), String("use_sliding_window"),
                  String("hidden_size"), String("num_attention_heads"), String("num_key_value_heads"), String("head_dim"),
                  String("intermediate_size"), String("num_hidden_layers"), String("vocab_size"), String("rms_norm_eps"),
                  String("rope_theta"), String("sliding_window"), String("attention_bias"), String("mlp_bias"),
@@ -818,6 +921,14 @@ def hf_plan_request(src: HfPlanSource, tables: CausalConfigTables) raises -> Cau
     for ref name in names:  # small-loop(the fixed consumed configuration field names)
         r.fields[name] = hf_json_value(src.doc, src.source(name))
     r.hidden_activation_key = src.data("hidden_activation") >= 0
+    r.rope_field = _hf_rope_field(src)
+    if r.rope_field.byte_length() > 0:
+        r.rope_given = True
+        r.rope = rope_scaling_node(src.doc, src.source(r.rope_field))
+        var rotated = rope_scaling_at(r.rope, "partial_rotary_factor")
+        if rotated >= 0 and not r.fields["partial_rotary_factor"].present():
+            var part = rope_scaling_number(r.rope, "partial_rotary_factor", "partial_rotary_factor")
+            r.fields["partial_rotary_factor"] = CausalConfigValue(CONFIG_FLOAT, 0, part, String(), part != 0.0)
     var types = src.source("layer_types")
     if types >= 0 and src.doc.kind[types] != JSON_NULL:
         r.layer_kinds = _hf_distinct(src.doc, types)
@@ -938,6 +1049,7 @@ def hf_plan_json(mut src: HfPlanSource, plan: CausalConfigPlan) raises -> List[U
     config (the configuration itself), family (the row without its first element, a Python function: [tokenizer,
     note]); and what the plan's methods answer, so no adapter expands a name: layer_weights (`layer_weights(i)` of
     every layer) and checkpoint_names (`checkpoint_names()`)."""
+    var scaling = _hf_rope_json(src, plan) if plan.rope_type.byte_length() > 0 else -1
     ref doc = src.doc
     var o = json_add_object(doc)
     json_put(doc, o, "kind", json_add_string(doc, plan.kind))
@@ -958,6 +1070,10 @@ def hf_plan_json(mut src: HfPlanSource, plan: CausalConfigPlan) raises -> List[U
                  else json_add_null(doc))
         json_put(doc, options, "window", json_add_int(doc, plan.window))
         json_put(doc, options, "rope_theta", _hf_json_float(doc, plan.rope_theta))
+        if scaling >= 0:
+            json_put(doc, options, "rope_scaling", scaling)
+        if plan.rope_dim >= 0:
+            json_put(doc, options, "rope_dim", json_add_int(doc, plan.rope_dim))
         json_put(doc, options, "norm_eps", _hf_json_float(doc, plan.norm_eps))
         json_put(doc, options, "qkv_bias", json_add_bool(doc, plan.qkv_bias))
         json_put(doc, options, "o_bias", json_add_bool(doc, False))
