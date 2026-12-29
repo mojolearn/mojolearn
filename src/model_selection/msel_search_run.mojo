@@ -3607,9 +3607,10 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     var count = w[unsafe_offset=MSEL_TARGETS_COUNT]
     var n = w[unsafe_offset=MSEL_TARGETS_N]
     var groups_m = w[unsafe_offset=MSEL_TARGETS_GROUPS]
-    # (`plan.y` above 0: a host y. The permuted targets are gathered from host words; their caller brings a y in a hand-off
-    # slot home first, ensemble/ensemble_member.mojo `_fit_search`)
-    if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y <= 0
+    # Y IN A HAND-OFF SLOT (lane w1090i; `plan.y` below 0, its word): each permuted target is one row gather of that slot into
+    # a slot of its own, by the drawn row numbers alone, and its search reads that one as the base target's read y's
+    var y_there = plan.y < 0
+    if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y == 0 or (y_there and plan.given != 0)
             or w[unsafe_offset=MSEL_TARGETS_ROUTE] == 0 or (count > 0 and w[unsafe_offset=MSEL_TARGETS_MEANS] == 0) or groups_m < 0
             or (groups_m > 0 and (w[unsafe_offset=MSEL_TARGETS_GROUP_KEY] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_ORDER] == 0
                                   or w[unsafe_offset=MSEL_TARGETS_GROUP_OFFSETS] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_INVERSE] == 0))):
@@ -3643,7 +3644,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     # ONE buffer each for the whole call, rewritten per target (so never offered as a pin: THE PER-INPUT PINS):
     # the target's rows, its target and its given y, O(n) memory whatever the target count.
     var rows_t = List[Int32](length=n, fill=Int32(0))
-    var y_t = List[Int32](length=n, fill=Int32(0))
+    var y_t = List[Int32](length=1 if y_there else n, fill=Int32(0))
     var given_t = List[Int32](length=max(n * given_width, 1), fill=Int32(0))
     var rows_at = Int(rows_t.unsafe_ptr())
     var y_at = Int(y_t.unsafe_ptr())
@@ -3654,7 +3655,9 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     plan.refit = False
     # THE TARGETS' Y PIN (Y_PIN): offered only inside a scope with X's pin, as the base target's own pin is
     # (core/ensemble_member.mojo `_fit_search`); every target's copy is dropped when its search ends.
-    plan.y_pin = w[unsafe_offset=MSEL_TARGETS_Y_PIN] if plan.scope != MEMBER_SCOPE_NONE and plan.pin != 0 else 0
+    # (a target in a slot offers none: it is on the device already)
+    plan.y_pin = (w[unsafe_offset=MSEL_TARGETS_Y_PIN]
+                  if plan.scope != MEMBER_SCOPE_NONE and plan.pin != 0 and not y_there else 0)
     plan.y_kept_at = 0
     plan.y = y_at
     var base_fit_y = plan.fit_y
@@ -3666,7 +3669,13 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
             for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
                 _target_rows(route, seed, t, n, groups_m, w[unsafe_offset=MSEL_TARGETS_GROUP_KEY], w[unsafe_offset=MSEL_TARGETS_GROUP_ORDER],
                              w[unsafe_offset=MSEL_TARGETS_GROUP_OFFSETS], w[unsafe_offset=MSEL_TARGETS_GROUP_INVERSE], rows_at)
-                _gather_rows(base_y, rows_at, n, 1, y_at)
+                var target_there = HandedSlot()  # (this target's slot: freed when its search is done)
+                if y_there:
+                    target_there.slot = member_slot_drawn(plan.plans[0].route, base_y, n, 1, rows_at, n, 0, 0, False)
+                    y_at = target_there.word()
+                    plan.y = y_at
+                else:
+                    _gather_rows(base_y, rows_at, n, 1, y_at)
                 if given_width > 0:
                     _gather_rows(base_given, rows_at, n, given_width, given_at)
                 # this target's notices entry, made first (the same one list per target): a target that raises
@@ -3714,6 +3723,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                     # THE SEED OF EVERY FIT: this permutation's fits, after the base target's and the earlier ones'
                     plan.seeded_from = (t + 1) * plan.seeded_block
                 var res = _target_search(plan, y_at, n)
+                _ = target_there.given()  # keep-alive: the split and the search read this target through its slot's word
                 _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
                 _ = len(te32)
                 means[unsafe_offset=t] = res.means[0]

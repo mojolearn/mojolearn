@@ -43,6 +43,8 @@ from core.member_schema_types import (
 from core.member_schema_types import schema_value_rank  # audit w550-a7a: an array parameter's rank (lane w560)
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_entry import MemberStatePtr
+from core.member_device_io import member_is_handoff  # lane w1090i: `meta_more_renew`'s labels in a slot
+from core.member_handed_y import handed_labels
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_more_kind, META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR,
     META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD, META_FROZEN,
@@ -528,9 +530,19 @@ def meta_more_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises
     """THE FIT-TIME ADMISSION of a threshold classifier (module note): the fit's labels ENCODED ONCE (the C owner's fit
     takes the codes), then [pos_label's class code, the class code of the label 1] (-2: no such class) and each class's
     repr written into the state (ensemble/ensemble_member.mojo `meta_state_more_fit`). Class codes given (`classes` >
-    0) are their own labels. Once per fit: one encode, one compare per class."""
+    0) are their own labels. Once per fit: one encode, one compare per class. Labels in a hand-off slot (lane w1090i: a
+    session's y for a FixedThresholdClassifier, ensemble/ensemble_member.mojo `_fit_slot_bit`) are coded where they lie,
+    into a slot `fit` owns, as a search's are."""
     var fit = MetaAdmitFit()
-    if classes == MEMBER_CLASSES_LABELS and y.given():
+    if classes == MEMBER_CLASSES_LABELS and member_is_handoff(y):
+        var view = y
+        var labels = handed_labels(entry[].plan.route, view, entry[].record.name, fit.left)
+        fit.labels.append(labels^)
+        fit.there = view
+        fit.rows = y.rows
+        fit.outputs = 1
+        _more_semi(entry, fit.labels[0])
+    elif classes == MEMBER_CLASSES_LABELS and y.given():
         meta_admit_encode(y, entry[].record.name, fit)
         _more_semi(entry, fit.labels[0])
     _more_classes(entry, fit, classes)

@@ -478,6 +478,7 @@ from model_selection.msel_search_run import SEARCH_Y_THERE, msel_glue_holds  # a
 from core.member_abi import MEMBER_DEVICE_W_FIT
 from model_selection.msel_search_run import SEARCH_W_THERE
 from model_selection.msel_split_spec_run import msel_spec_slot_ok
+from model_selection.msel_search_run import MSEL_TARGETS_SPEC  # lane w1090i: `_search_y_stays`
 from core.member_device_io import member_device_x, member_words_view
 from core.member_device_io import member_handoff_class_counts, member_handoff_mapped  # lane w1090i: `_codes_there`
 from neighbors.handed_slot import HandedSlot
@@ -8596,8 +8597,7 @@ def _search_scope_end(scope: Int) -> String:
 def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit (`_fit_search_scoped`), given its y where the fit reads it (lane w1090e): a y in a hand-off
     slot stays there for a fit that runs so (`_search_y_stays`: `_fit_search_body` then hands the RUN the slot's word),
-    and comes home here, once and counted, for one that reads y on the host after all: permuted targets
-    (`msel_search_run_targets` gathers them from host words), row weights given to a search scored by its members'
+    and comes home here, once and counted, for one that reads y on the host after all: row weights given to a search scored by its members'
     own score (the weighted share is the member's own sum), a scorer of the other numeric mode. The call's view is put
     back on every way out. ITS SAMPLE WEIGHTS the same way (lane w1090h; MEMBER_DEVICE_W_FIT, `_search_w_lent`): weights
     in a hand-off slot stay there beside a y that stays, for a fit whose scores read them there (`_search_w_stays`:
@@ -12017,6 +12017,21 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             return reads_x
         # lane w1090h: and its sample weights beside the two (`_search_w_lent`)
         return reads_x | MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _search_w_lent(slot) else 0)
+    if kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+        # lane w1090i: THE THRESHOLD CLASSIFIERS over an estimator that is no meta-estimator: X where that one's fit reads a
+        # slot, and for a tuned threshold where its response does too (each fold's test rows, `_fit_tuned`). y beside it for
+        # a fixed threshold, whose fit is its estimator's on every row; a tuned one's scorer compares host labels at every
+        # candidate threshold, so its y is a host one. Not cv='prefit', whose given copy answers by its own state's bits
+        if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1 or slot[].base_plans[0].family == MEMBER_FAMILY_ENSEMBLE
+                or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        if kind == META_FIXED_THRESHOLD:
+            return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
+        if len(slot[].words) <= TUN_CV_KIND or Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT:
+            return 0
+        var response = MEMBER_OP_DECISION if Int(slot[].words[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
+        return MEMBER_DEVICE_X_FIT if member_device_x(slot[].base_masks[0], response) else 0
     return 0
 
 
@@ -12112,6 +12127,13 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         # (lane w1090h: a stratifying splitter whose programs do not read the store that holds the slot: its plan is drawn
         # from host labels. Two entry calls, for a fit under a stratifying splitter alone)
         return False
+    if call[].targets != 0:
+        # (lane w1090i: permutation_test_score's splitter, drawn again over each permuted target: the same question)
+        var spec_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].targets)[unsafe_offset=MSEL_TARGETS_SPEC]
+        if spec_at != 0 and not msel_spec_slot_ok(
+                MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=spec_at)[], call[].route.mode,
+                call[].route.vendor):
+            return False
     ref first = slot[].base_plans[0]
     var leaf = first.family != MEMBER_FAMILY_ENSEMBLE
     try:
@@ -12451,7 +12473,10 @@ def _more_fit_check(slot: _SlotPtr, call: _CallPtr, name: String) raises:
                                        or call[].weights.rows != call[].x.rows):
             raise Error("TypeError: " + name + " reads the sample weights as one dense host float32 column")
         return
-    if not call[].y.dense_host(MEMBER_I32) or call[].y.cols != 1:
+    # (lane w1090i: a fixed threshold's codes in a hand-off slot beside its X in one, `_fit_slot_bit`)
+    var y_slot = (kind == META_FIXED_THRESHOLD and member_is_handoff(call[].y) and member_is_handoff(call[].x)
+                  and call[].y.dtype == MEMBER_I32)
+    if (not y_slot and not call[].y.dense_host(MEMBER_I32)) or call[].y.cols != 1:
         raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
     if call[].classes < 1:
         raise Error("mojolearn: internal error (please report it): a " + name + " member needs its class count at fit")
@@ -12512,8 +12537,10 @@ def _fit_one(slot: _SlotPtr, call: _CallPtr, u: Int, classes: Int, target: Int, 
     when drawn (THE LIFETIME RULE); its fit notices kept when `notices`. `keeps`: it answers a frozen classifier's
     classes, so `target` need not hold every one (`_unit_keeps_classes`). `weights`: the address of X's rows' (0: none).
     `outputs`: the columns of `target`."""
-    var run = _set_of(slot, call[].x.data, call[].x.rows, call[].x.cols, MEMBER_I32)
-    run.skip_lacking = keeps
+    # (lane w1090i: X in a hand-off slot by its word, and `target` a slot's word of every row's codes, whose classes the
+    # admission that made them counted: no cover pass, which reads host codes)
+    var run = _set_of(slot, member_x_word(call[].x), call[].x.rows, call[].x.cols, MEMBER_I32)
+    run.skip_lacking = keeps or target < 0
     run.y_cols = outputs
     _add(slot, run, u, classes, target, weights, draw, count)
     _fit_set(run, call, 1)
@@ -13737,7 +13764,7 @@ def _fit_fixed(slot: _SlotPtr, call: _CallPtr) raises:
     fit-time admission, -2 when it names no class, raised at predict as scikit-learn raises it there)."""
     var k = call[].classes
     _expand(slot, 1)
-    slot[].states = List[Int](length=1, fill=_fit_one(slot, call, 0, k, call[].y.data, 0, 0, True,
+    slot[].states = List[Int](length=1, fill=_fit_one(slot, call, 0, k, member_x_word(call[].y), 0, 0, True,
                                                       _unit_keeps_classes(slot[].plans[0])))
     var neg = 0
     var pos = 1
@@ -14023,7 +14050,10 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var fold_thresholds = List[List[Float64]]()
     var fold_scores = List[List[Float64]]()
     var cols = _all_columns(d)
-    var run = _set_of(slot, call[].x.data, n, d, MEMBER_I32)
+    # (lane w1090i) X in a hand-off slot: the fold members' rows (the set's own gather) and each fold's test rows are
+    # gathered on the device; the targets and the truths are host codes
+    var x_word = member_x_word(call[].x)
+    var run = _set_of(slot, x_word, n, d, MEMBER_I32)
     run.skip_lacking = placed
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         _add(slot, run, 0, 2, y, 0, tr_at[f], tr_n[f])
@@ -14032,15 +14062,21 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             _fit_set(run, call, 1)
         for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's curve)
             var m = te_n[f]
-            var block = List[Float32](length=max(m * d, 1), fill=0.0)
-            gather_view_f32(slot[].glue, call[].x.data, n, d, te_at[f], m, Span(cols), d, block)
+            var block = List[Float32](length=1 if x_word < 0 else max(m * d, 1), fill=0.0)
+            var block_there = HandedSlot()
+            var block_at = Int(block.unsafe_ptr())
+            if x_word >= 0:
+                gather_view_f32(slot[].glue, x_word, n, d, te_at[f], m, Span(cols), d, block)
+            elif m > 0:
+                block_there.slot = member_slot_drawn(slot[].plans[0].route, x_word, n, d, te_at[f], m, 0, 0, False)
+                block_at = block_there.word()
             var answer = List[Float64]()
             # (prefit: the one side is every row, answered by estimator_ itself, as scikit-learn's curve scorer)
             var acols = 0
             if prefit:
-                acols = _unit_answer(slot[].plans[0], kept, operation, Int(block.unsafe_ptr()), m, d, answer)
+                acols = _unit_answer(slot[].plans[0], kept, operation, block_at, m, d, answer)
             else:
-                acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, d, answer)
+                acols = _unit_answer(run.plans[f], run.states[f], operation, block_at, m, d, answer)
             var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and acols > 1) else 0
             var scores = List[Float64](length=max(m, 1), fill=0.0)
             var truth = List[Int32](length=max(m, 1), fill=Int32(0))
@@ -14075,6 +14111,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             fold_thresholds.append(thresholds^)
             fold_scores.append(values^)
             _ = len(block)
+            _ = block_there.given()
             _ = len(scores)
             _ = len(truth)
             _ = len(labels)
@@ -18417,7 +18454,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             # lane w550-a7: THE MORE KINDS (the units are the base's clones; a classifier unit reads re-coded codes,
             # a chain unit the augmented X, so the given y is never handed down)
             return (_more_mask(kind[].kind, kind[].base_masks[0] if len(kind[].base_masks) > 0 else 0)
-                    | _handed_bits(kind, call) | _proves(kind[].kind))
+                    | _handed_bits(kind, call) | _proves(kind[].kind) | _fit_slot_bit(kind, call))
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return (_kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
                     | _handed_bits(kind, call) | _proves(kind[].kind) | _fit_slot_bit(kind, call))

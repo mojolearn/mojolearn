@@ -236,7 +236,7 @@
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "doc": "Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense."},
-        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "device_read": ["F32", "I32"], "pack": {"address": 1}, "doc": "Targets."},
         {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Permute y only within each group; also passed to the splitter."}
       ],
       "params": [

@@ -44,6 +44,7 @@ from model_selection.msel_split_plan_run import (
 # lane w1090h: a fit's labels in a device slot under a stratifying splitter
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
+from core.resident_upload_count import handoff_crossing_note  # lane w1090i: `msel_codes_listed`
 from core.transport_abi import XP_DEV_FREE, XP_DEV_LABEL_CODES
 from model_selection.msel_split_plan_run import (
     MselProg, msel_prog_run_slots, msel_prog_store, msel_prog_store_is, msel_stratified_on_slot,
@@ -185,10 +186,12 @@ def msel_codes_listed(route: MselSplitRoute, slot: Int, n: Int, classes: Int) ra
     of the slot is downloaded: the code of row ORD[j] is the class whose run of the listing holds j, written here by host
     tasks over runs of the listing (a task its own rows of it: every row is in one run). The plan is then drawn by the
     statements that draw it of a host y, on the same codes: the same folds. A code outside [0, classes) is refused in
-    the stored-code helpers' words. Once per fit; nothing per fold."""
+    the stored-code helpers' words. Once per fit; nothing per fold. The listing holds a word a row of y, so it is
+    counted as one array brought home (lane w1090i; core/resident_upload_count.mojo `handoff_crossing_note`)."""
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     if n <= 0 or classes <= 0:
         return codes^
+    handoff_crossing_note()
     var prog = MselProg()
     # (the slot is the program's input, copied device to device into its arena: this host address is not read)
     var key = prog.put_i32(Int(codes.unsafe_ptr()), n)

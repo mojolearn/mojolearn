@@ -193,6 +193,13 @@ from core.device_write import DEVICE_ARRAY_BIT
 from core.lent_sparse import HomeSparse  # (a sparse X with parts lent: `_Request`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
+# lane w1090i: stratified folds of a lent y (`_folds_there`), an incremental curve's steps (`_partial_step`)
+from core.member_device_io import (
+    member_handoff_adopt, member_handoff_label_codes, member_handoff_rows, member_word_view, member_x_word,
+)
+from core.member_families import MEMBER_FAMILY_SGD
+from model_selection.msel_split_spec_run import msel_spec_sides_targets, msel_spec_slot_ok
+from neighbors.handed_slot import HandedSlot
 from core.member_host_door import member_host_mask
 from core.device_plan import device_plan_logical
 from parallel.parallel_plan_run import plan_one_gpu_admits
@@ -1149,11 +1156,69 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 # ---------------------------------------------------------------- the base folds (4, 5)
 
 
-def _base_folds(r: _Request) raises -> MselSides:
+def _folds_there(r: _Request, spec: MselSplitSpec, whole: Bool, mut sides: MselSides) -> Bool:
+    """The folds of the stratifying splitter `spec` over a y lent on the device (lane w1090i), drawn where its labels lie: y
+    copied device to device into a hand-off slot, coded there by the one label-coding launch and split as class codes in
+    a slot are (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, `msel_spec_sides_targets`): the folds a host y
+    gives, no row of it home. `whole`: only labels that are whole numbers are stratified (an int cv). False, and `sides`
+    unmade, where that is not possible: an estimator on the CPU, programs that do not read the store that holds the slot,
+    labels that are no classes, any refusal of the split. The caller then brings y home and draws them there, so every
+    refusal is said once, in the host path's own words. Once per call."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        try:
+            var entry = member_state_find(r.estimator)
+            var route = entry[].plan.route
+            if (not r.y_lent or r.y_cols != 1 or not member_handoff_route(route)
+                    or not msel_spec_slot_ok(spec, route.mode, route.vendor)):
+                return False
+            var groups = MselGroupCodes()
+            if r.groups != 0:
+                groups = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
+            var lent = MemberLent(route, r.y, r.n, 1)
+            var made = MselSides()
+            if r.y_dtype == MEMBER_F32 and not whole:
+                made = msel_spec_sides_targets(spec, r.n, member_x_word(lent.slot.view()), 0, 0, groups)
+            else:
+                var view = lent.slot.view()
+                view.dtype = r.y_dtype
+                var classes = List[UInt64]()
+                var codes = HandedSlot()
+                codes.slot = member_handoff_label_codes(route, view, classes)
+                if not codes.given():
+                    return False
+                made = msel_spec_sides(spec, r.n, codes.word(), len(classes), groups)
+                _ = codes.given()  # the plans read the codes through their slot's word
+            _ = lent.slot.given()  # (and the labels through theirs)
+            _ = len(groups.codes)
+            swap(sides, made)
+            return True
+        except:
+            return False
+    return False
+
+
+def _base_folds(mut r: _Request) raises -> MselSides:
     """`msel_cv_folds` / `msel_fold_source` (bindings/msel_cv_door.mojo): cv None / int: the default folds (a
     classifier's stratified when y is discrete: msel_fn_entry's `_default_folds`); a splitter handle: its split over
     X's rows, y and groups (core/split_member.mojo `split_spec_of_handle`, `msel_spec_sides`). msel_fn_entry.mojo
-    `_descriptor_folds`' steps, over this request."""
+    `_descriptor_folds`' steps, over this request. A y LENT ON THE DEVICE (lane w1090i): stratified folds are drawn where
+    it lies (`_folds_there`; an int cv's are StratifiedKFold's, the same allocation), else y comes home here, once and
+    counted; folds of the rows alone read none of it."""
+    if r.y_lent:
+        var asked = MselSplitSpec()
+        if r.cv >= MSEL_FN_HANDLE_FLOOR:
+            asked = split_spec_of_handle(r.cv)
+        elif r.classifier and r.y_cols == 1:
+            asked.kind = MSEL_SPEC_STRATIFIED_KFOLD
+            asked.k = 5 if r.cv == 0 else r.cv
+            asked.route = meta_route_entries().split
+        if msel_spec_stratified(asked.kind):
+            var there = MselSides()
+            var given = r.cv >= MSEL_FN_HANDLE_FLOOR  # (an int cv's own refusals are below)
+            if ((given or (asked.k >= 2 and asked.k <= r.n and r.groups == 0))
+                    and _folds_there(r, asked, not given, there)):
+                return there^
+            r.host(False, True)
     var n = r.n
     var route = meta_route_entries().split
     if r.cv < MSEL_FN_HANDLE_FLOOR:
@@ -1297,18 +1362,39 @@ def _partial_of(r: _Request) raises -> _Partial:
     return out^
 
 
-def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[Int64], begin: Int, end: Int) raises -> Float64:
-    """One more partial_fit of the state `handle`, on X's rows order[begin:end]; its seconds."""
+def _partial_x_there(r: _Request) raises -> Bool:
+    """Whether every partial_fit of an incremental curve reads its rows of a lent X in a hand-off slot (lane w1090i): the
+    SGD estimators, whose member runs a partial_fit by the body of its fit (x_linear/sgd_member.mojo `_fit`), where their
+    fit takes a slot. The other kinds with a partial_fit and a score (naive Bayes, the networks, the multi-output wrappers)
+    step from host rows. Once per call."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if r.x_lent:
+            var entry = member_state_find(r.estimator)
+            return (entry[].family == MEMBER_FAMILY_SGD and member_handoff_route(entry[].plan.route)
+                    and member_device_x(member_host_mask(entry[].plan, entry[].state), MEMBER_OP_FIT))
+    return False
+
+
+def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[Int64], begin: Int, end: Int,
+                  x_there: Int) raises -> Float64:
+    """One more partial_fit of the state `handle`, on X's rows order[begin:end]; its seconds. `x_there`: the word of the
+    slot that holds the whole X (0: host rows at `r.x`); the step's rows are then one gather on the device."""
     var rows = List[Int64](capacity=max(end - begin, 0))
     for i in range(begin, end):  # driver-loop: over one step's row numbers
         rows.append(order[i])
     var n = len(rows)
-    var x = _gather_rows(r.x, rows, r.d, 4)
+    var x = List[UInt8]()
+    var taken = HandedSlot()
     var y = List[UInt8]()
     var w = List[UInt8]()
     var entry = member_state_find(handle)
     var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(Int(x.unsafe_ptr()), n, r.d, MEMBER_F32)
+    if x_there < 0 and n > 0:
+        taken.slot = member_handoff_rows(member_handoff_adopt(entry[].plan.route, member_word_view(x_there, r.n, r.d)), rows)
+        call.x = taken.slot.view()
+    else:
+        x = _gather_rows(r.x, rows, r.d, 4) if x_there == 0 else List[UInt8](length=4, fill=UInt8(0))
+        call.x = MemberMatrix(Int(x.unsafe_ptr()), n, r.d, MEMBER_F32)
     if with_partial.reads_y:
         if len(with_partial.items) > 0:
             for i in range(n):  # driver-loop: over one step's TEXT labels (packed one after another)
@@ -1324,6 +1410,7 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT, n, r.d, with_partial.keys, with_partial.values)
     var seconds = Float64(perf_counter_ns() - started) / 1e9
     _ = len(x)  # read by the call through its views
+    _ = taken.given()
     _ = len(y)
     _ = len(w)
     return seconds
@@ -1351,6 +1438,12 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
     var frozen_index = schema_find(String("FrozenEstimator"))
     var states = List[Int](length=folds, fill=0)
     var weights = MselFitParams()
+    # X still lent here (`_partial_x_there`): one slot of the whole of it, which every fold's every step gathers from
+    var x_whole = List[MemberLent]()
+    var x_there = 0
+    if r.x_lent:
+        x_whole.append(MemberLent(entry[].plan.route, r.x, r.n, r.d))
+        x_there = member_x_word(x_whole[0].slot.view())
     try:
         var family = 0
         for fo in range(folds):  # small-loop(the folds: one unfitted copy each)
@@ -1366,12 +1459,12 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
             var seconds = List[Float64](length=folds, fill=0.0)
 
             def _fold_steps(t: Int) {imm r, imm with_partial, imm train, imm states, mut errors, mut seconds, imm begin,
-                                     imm size, imm folds, imm workers}:
+                                     imm size, imm folds, imm workers, imm x_there}:
                 for fo in range(t, folds, workers):  # driver-loop: over this worker's folds (one partial_fit each)
                     try:
                         var held = len(train[fo])
                         seconds[fo] = _partial_step(r, with_partial, states[fo], train[fo], min(begin, held),
-                                                    min(size, held))
+                                                    min(size, held), x_there)
                     except error:
                         errors[fo] = String(error)
 
@@ -1402,6 +1495,7 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
         raise error^
     for fo in range(folds):  # small-loop(the folds' copies)
         _free(states[fo])
+    _ = len(x_whole)  # every step gathered its rows from it through `x_there`
     return out^
 
 
@@ -1446,16 +1540,13 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     explicit folds, the scores (s x k blocks) and with return_times the units' seconds."""
     var r = _Request(a, q)
     _one_scorer(r, String("learning_curve"))
-    # X AND y LENT ON THE DEVICE (lane w1090h), as cross_val_score's: the carrier's fit reads them in slots. What reads
-    # their rows on the host HERE comes first, once and counted (`_Request.host`): an incremental curve gathers each
-    # step's rows of X and y from host words (`_partial_step`) and codes y (`_partial_of`); the folds read y where they
-    # are stratified (a classifier's int cv, a stratifying splitter: `_base_folds` codes host labels; a search's own fit
-    # reads such labels in their slot, this tool's folds are drawn before its carrier has one). X is read by no fold
+    # X AND y LENT ON THE DEVICE (lane w1090h), as cross_val_score's: the carrier's fit reads them in slots, and (lane
+    # w1090i) stratified folds are drawn where y lies (`_base_folds`). AN INCREMENTAL CURVE: each step's rows of X are
+    # gathered on the device for a kind whose partial_fit reads them there (`_partial_x_there`); its y comes home, once and
+    # counted: a partial_fit codes each batch against the classes its state holds, on the host for every kind
+    # (core/member_host_door.mojo `_y_stays`), and so does X for the other kinds, whose partial_fit reads host rows
     var incremental = q[unsafe_offset=12] != 0
-    var folds_read_y = r.classifier and r.y_cols == 1
-    if r.cv >= MSEL_FN_HANDLE_FLOOR:
-        folds_read_y = msel_spec_stratified(split_spec_of_handle(r.cv).kind)
-    r.host(incremental, incremental or folds_read_y)
+    r.host(incremental and not _partial_x_there(r), incremental)
     var with_partial = _partial_of(r) if q[unsafe_offset=12] != 0 else _Partial()  # (refused first, as there)
     var shuffle = q[unsafe_offset=21] != 0
     var return_times = q[unsafe_offset=22] != 0
@@ -1610,11 +1701,12 @@ def _seeded(handle: Int) raises -> Bool:
 def _splitter_of(r: _Request, mut made: Int) raises -> Int:
     """`msel_cv_splitter(estimator, y, cv)`: a splitter handle as given; an int / None cv made into a KFold, or a
     StratifiedKFold for a classifier with discrete y (check_cv's rule; `msel_fn_mint_named`), its handle in
-    `made` for the caller to free."""
+    `made` for the caller to free. (A classifier's y still lent on the device here was coded there as whole numbers by
+    the base folds, `_folds_there`: discrete.)"""
     if r.cv >= MSEL_FN_HANDLE_FLOOR:
         return r.cv
     var k = 5 if r.cv == 0 else r.cv
-    var stratify = r.classifier and r.y != 0 and msel_fn_all_whole(r.y, r.y_dtype, r.n)
+    var stratify = r.classifier and r.y != 0 and (r.y_lent or msel_fn_all_whole(r.y, r.y_dtype, r.n))
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))
