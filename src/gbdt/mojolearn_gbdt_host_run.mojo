@@ -1886,9 +1886,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + String(n_class_weights)
         )
     # lane gbdt-cpu-rest-4-cat (2026-11-23): what `train` refuses with a
-    # categorical or one-hot column, in its words and its order (the
-    # MultiRMSE check, then the grouped losses' cat_features loop, then
-    # their one_hot loop); every other loss trains them below
+    # categorical or one-hot column, in its words and its order; every other
+    # loss trains them below
     var flags = gbdt_host_load_u32(cp, n_flags)
     var any_cat_flag = False
     var any_one_hot_flag = False
@@ -1899,11 +1898,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             any_one_hot_flag = True
     if pw_objective == OBJECTIVE_QUERY_SOFTMAX:
         check_query_softmax_inputs(any_cat_flag or any_one_hot_flag, n_eval_rows != 0)
-    if is_multi_rmse and any_cat_flag:
-        raise Error(
-            "loss_function='MultiRMSE' with cat_features is not carried here:"
-            " the CTR target binarization reads one target per row"
-        )
     # lane gbdt-cpu-rest-4-cat (2026-11-23): every other categorical or
     # one-hot fit trains on the host now, through the one categorical
     # prelude (gbdt_oracle_ctr.mojo::gbdt_ctr_host_prelude): SymmetricTree

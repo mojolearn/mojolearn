@@ -2270,10 +2270,8 @@ def _multi_target_refusals(v: List[SchemaValue]) raises:
     if not _is_none(v[_CLASS_WEIGHTS]):
         raise Error("ValueError: mojolearn: class_weights do not apply to loss_function=" + _repr(loss))
     # (lane w1089) one_hot_features and boost_from_average=True are served: a one-hot column reads no target statistic,
-    # and the model holds one starting point a target (both were refused here)
-    if _truthy(v[_CAT]):
-        raise Error("NotImplementedError: mojolearn: loss_function=" + _repr(loss) + " with cat_features is not "
-            + "carried: the CTR target binarization reads one target per row; list the columns in one_hot_features")
+    # and the model holds one starting point a target. (lane w1089b) cat_features too: the category statistics read
+    # the last target, as CatBoost's do (gbdt/train.mojo). (All three were refused here)
 
 
 def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

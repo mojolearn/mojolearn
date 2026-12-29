@@ -1488,7 +1488,7 @@ def train(
     # BY NAME (lane/algos-trees, 2026-09-27). The fit is their
     # `TMultiClassificationTargets` with `NumClasses = GetTargetDimension()`
     # (`multiclass_targets.h:155-156`) on the greedy SymmetricTree searcher,
-    # Plain boosting, numeric features, no held-out set.
+    # Plain boosting.
     var is_multi_rmse = objective_code == OBJECTIVE_MULTIRMSE
     if is_multi_rmse:
         if target_dim < 2:
@@ -1506,12 +1506,6 @@ def train(
                 " here: Ordered boosting is one-dimensional; use"
                 " boosting_type='Plain'"
             )
-        for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
-            if cat_features[f]:
-                raise Error(
-                    "loss_function='MultiRMSE' with cat_features is not carried here:"
-                    " the CTR target binarization reads one target per row"
-                )
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # ---- `boosting_type`, and what an Ordered fit refuses BY NAME ----
@@ -1932,10 +1926,21 @@ def train(
                 if cat_features[f]:
                     ctr_prep_wanted = True
                     break
-    if target_dim != 1 or (is_querywise and not grouped_ctr):
-        # One-hot ranking features never read target statistics. MultiRMSE
-        # does not support a target grid for multidimensional labels.
+    if is_querywise and not grouped_ctr:
+        # One-hot ranking features never read target statistics.
         ctr_prep_wanted = False
+    # (lane w1089b) MultiRMSE's category statistics read ONE target, the last
+    # dimension's, as CatBoost's: the tables it stores for the targets (t0,
+    # t1) count t1's classes and for (t1, t0) t0's (Q1 of w1089/probes.txt).
+    # Copied out of the dim-major planes once, by such a fit only
+    var last_target = List[Float32]()
+    if target_dim != 1 and ctr_prep_wanted and len(dependent_configs) > 0:
+        last_target = List[Float32](unsafe_uninit_length=n_rows)
+        unsafe_memcpy(
+            dest=last_target.unsafe_ptr(),
+            src=y.unsafe_ptr().unsafe_offset((target_dim - 1) * n_rows),
+            count=n_rows,
+        )
     if len(dependent_configs) > 0 and ctr_prep_wanted:
         if grouped_ctr:
             check_target_grid_options(cat_params.target_binarization)
@@ -1944,9 +1949,15 @@ def train(
             target_classes_count = len(rank_borders) + 1
             d_btarget = device_bins_for_borders[DType.uint8](ctx, targets, n_rows, rank_borders)
         else:
-            var target_borders = build_target_borders(
-                y, cat_params.target_binarization
-            )
+            var target_borders: List[Float32]
+            if target_dim != 1:
+                target_borders = build_target_borders(
+                    last_target, cat_params.target_binarization
+                )
+            else:
+                target_borders = build_target_borders(
+                    y, cat_params.target_binarization
+                )
             # `TTargetClassifier::GetClassesCount()` is `Borders.ysize() + 1`
             # (`libs/model/target_classifier.h:32-34`), and it is what
             # `CalcFinalCtrsImpl` allocates the apply-time blob's second axis
@@ -1954,7 +1965,10 @@ def train(
             # borders MinEntropy actually returned rather than from the option,
             # because their classifier counts the borders it holds.
             target_classes_count = len(target_borders) + 1
-            binarized_target = build_binarized_target(y, target_borders)
+            if target_dim != 1:
+                binarized_target = build_binarized_target(last_target, target_borders)
+            else:
+                binarized_target = build_binarized_target(y, target_borders)
             if len(binarized_target) != n_rows:
                 raise Error(
                     "binarized target has " + String(len(binarized_target))

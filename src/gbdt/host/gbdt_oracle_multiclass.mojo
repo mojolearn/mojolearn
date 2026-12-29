@@ -1189,11 +1189,11 @@ def gbdt_multi_host_fit[
     var ctr_column_count = 0
     var layout: CompressedIndexLayout
     if cat_arm:
-        # the CTR target plane: one target per row. MultiRMSE refuses
-        # cat_features in `train`'s words, so it reaches here with one-hot
-        # columns only and the prelude never reads the plane
+        # the CTR target plane: one target per row, for MultiRMSE the last
+        # dimension's, as CatBoost's category statistics read it (`train`,
+        # lane w1089b)
         var y_ctr = List[Float32](length=n_rows, fill=Float32(0.0))
-        _ctr_copy_into(y, 0, n_rows, y_ctr, 0)
+        _ctr_copy_into(y, (target_dim - 1) * n_rows, n_rows, y_ctr, 0)
         var shape = gbdt_ctr_host_prelude(
             x_colmajor, y_ctr, n_rows, n_features, params, flags,
             permutation_count, ctr_estimation_permutation_id, 1,

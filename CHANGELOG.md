@@ -104,6 +104,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`shap_values(approximate=True)`** of a `TreeExplainer` whose `model_output` is not `'raw'`: the approximate values of
   the raw scores, as shap answers.
 - **`ImportedTreeModel.predict`** of a CatBoost model trained with a loss of the user's own answers its raw scores.
+- **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
+  as CatBoost's do.
 - **`feature_fraction` below 1** in `GradientBoosting` with categorical and one-hot features, with feature combinations
   and under Ordered boosting. A categorical feature is one feature of the draw.
 - **`scoring=make_scorer(...)`** in `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`: early stopping
