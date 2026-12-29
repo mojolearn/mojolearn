@@ -38,7 +38,7 @@ def test_module_without_fast_math_disable_is_refused():
     assert refused == [("k", "module lacks air.compile.fast_math_disable")]
 
 
-def test_sabotage_kernels_are_allowed_and_modules_are_found(tmp_path, monkeypatch):
+def test_no_kernel_is_allowed_by_name_and_modules_are_found(tmp_path, monkeypatch):
     def wrapped(n):
         body = b"BC\xc0\xde" + bytes([n]) * 12
         return struct.pack("<IIIII", 0x0B17C0DE, 0, 20, len(body), 0) + body
@@ -50,5 +50,6 @@ def test_sabotage_kernels_are_allowed_and_modules_are_found(tmp_path, monkeypatc
     monkeypatch.setattr(ac, "_disassemble", lambda job: (ac.audit_text(next(lls)), ""))
     r = ac.audit_file(so, "llvm-dis")
     assert r["air_modules"] == 2 and r["errors"] == []
-    assert r["refused"] == ["gbdt_methods_kernel_pointwise6A_f604: air.log2.f32"]
-    assert list(r["allowed"]) == ["hierarchy_checks_sabotage_tile6A_1c77"]
+    assert r["refused"] == ["hierarchy_checks_sabotage_tile6A_1c77: air.cos.f32",
+                            "gbdt_methods_kernel_pointwise6A_f604: air.log2.f32"]
+    assert r["allowed"] == {}

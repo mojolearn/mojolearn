@@ -16,7 +16,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64
 from core.device_lent import answer_land, answer_words, lent_words
 from core.member_dtypes import MEMBER_F64
-from signal.design_words import DW, LS_FAP_BOOTSTRAP
+from signal.design_words import (
+    DW, LS_FAP_BOOTSTRAP, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD, LS_NORM_FAP_STANDARD,
+)
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, LS_NORM_AMPLITUDE, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point,
     ls_fap_point, ls_fap_scal_unit,
@@ -73,12 +75,20 @@ def ls_fap_scal_kernel(n: Int32, fmax: UInt64, unit: Int32, norm: Int32, ws: DW)
         ls_fap_scal_unit(fmax, Int(unit), Int(n), Int(norm), scal, scal.unsafe_offset(LS_SCAL_WORDS))
 
 
-def ls_fap_kernel(n_power: Int32, pw: DW, n: Int32, method: Int32, norm: Int32, ws: DW, dst: DW):
+def ls_fap_kernel[NORM: Int](n_power: Int32, pw: DW, n: Int32, method: Int32, ws: DW, dst: DW):
     var i = _tid()
     if i < Int(n_power):
         var nn = Int(n)
         var fw = ws.unsafe_offset(3 * nn).unsafe_offset(LS_SCAL_WORDS)
-        dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], nn, Int(method), Int(norm), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])
+        dst[unsafe_offset=i] = ls_fap_point[NORM](pw[unsafe_offset=i], nn, Int(method), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])
+
+
+def _fap_launch[NORM: Int](ctx: DeviceContext, req: LsRequest, mut asked: DeviceBuffer[DType.uint64],
+                           mut ws: DeviceBuffer[DType.uint64], mut dst: DeviceBuffer[DType.uint64]) raises:
+    """The launch over the powers in one normalization: a kernel holds that one's formulas alone."""
+    ctx.enqueue_function[ls_fap_kernel[NORM]](Int32(req.n_power), asked.unsafe_ptr(), Int32(req.n), Int32(req.method),
+                                              ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_power),
+                                              block_dim=_TPB)
 
 
 def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
@@ -124,9 +134,14 @@ def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
     else:
         ctx.enqueue_function[ls_fap_scal_kernel](Int32(n), req.fmax, Int32(req.unit), Int32(req.fap_norm), ws.unsafe_ptr(),
                                                  grid_dim=1, block_dim=1)
-        ctx.enqueue_function[ls_fap_kernel](Int32(req.n_power), aux.unsafe_ptr(), Int32(n), Int32(req.method),
-                                            Int32(req.fap_norm), ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_power),
-                                            block_dim=_TPB)
+        if req.fap_norm == LS_NORM_FAP_STANDARD:
+            _fap_launch[LS_NORM_FAP_STANDARD](ctx, req, aux, ws, dst)
+        elif req.fap_norm == LS_NORM_FAP_MODEL:
+            _fap_launch[LS_NORM_FAP_MODEL](ctx, req, aux, ws, dst)
+        elif req.fap_norm == LS_NORM_FAP_LOG:
+            _fap_launch[LS_NORM_FAP_LOG](ctx, req, aux, ws, dst)
+        else:
+            _fap_launch[LS_NORM_FAP_PSD](ctx, req, aux, ws, dst)
     answer_land[DType.uint64](ctx, dst, req.dst, out_words, there & 16 != 0, MEMBER_F64)  # (each word one float64)
     ctx.synchronize()
     _ = x^

@@ -1,7 +1,7 @@
 diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
 --- a/training/checks/loss.mojo
 +++ b/training/checks/loss.mojo
-@@ -667,6 +667,25 @@
+@@ -657,6 +657,24 @@
  # Restore: git apply experiments/removed/MOJOLEARN_IDN_CE_TOKEN_FOLD-arm2.patch
 
 
@@ -26,7 +26,7 @@ diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
  # TOMBSTONE: MOJOLEARN_IDN_CE_DENOM_ROWFOLD (L4 / L9 by row: ce_denom_rowfold_kernel and _ce_denom_rowfold_into,
  # opt-in arm, no A/B recorded; owner elsewhere) folded to False 2026-11-15 by lane/expdel2-31-neural; the routed
  # ones-GEMV is the only L4 / L9 route; code recoverable at ddb49ec46d.
-@@ -990,8 +1009,14 @@
+@@ -980,8 +998,14 @@
      )
 
      # ---- L4. ROUTED. The ones vector is the RIGHT operand here.

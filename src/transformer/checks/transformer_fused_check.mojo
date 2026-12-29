@@ -134,6 +134,14 @@ comptime SEED: UInt64 = 0x4675736564417474
 
 comptime EXPECT_ANY = -1
 
+comptime PLANT_ZDOT = -2
+"""`v_flip_at` words of the planted cases (`plant_operands`): a chain that ends its visible run at `-0.0` by arithmetic
+worked by hand, with a masked term after it that makes the eager chain `+0.0`. Here the backward's `zdot`."""
+comptime PLANT_DQ = -3
+"""The same for the backward's `dq`."""
+comptime PLANT_DK = -4
+"""The same for the backward's `dk` under a window, which no kernel replays: the launch must report the corner."""
+
 
 @fieldwise_init
 struct FusedCase(Copyable, Movable):
@@ -149,7 +157,7 @@ struct FusedCase(Copyable, Movable):
     var v_hi: Float64
     var v_flip_at: Int
     """Keys at or past this packed index take `-v` (the underflow tail);
-    -1 for none."""
+    -1 for none, a PLANT_ word for a planted case."""
     var q_scale: Float64
     var dctx_scale: Float64
     var expect_fwd: Int
@@ -179,7 +187,12 @@ def cases() -> List[FusedCase]:
     var c128 = FUSED_CORNER if f128 == FUSED_RAN else FUSED_REFUSED_REGIME
     out.append(FusedCase("underflow_hd128_l48", 1, 48, 2, 1, 128, 0, 0, -1.2e-37, -0.8e-37, 40, 1.0, 1.0, c128, EXPECT_ANY))
     out.append(FusedCase("underflow_hd64_l48", 1, 48, 2, 1, 64, 0, 0, -1.2e-37, -0.8e-37, 40, 1.0, 1.0, FUSED_CORNER, EXPECT_ANY))
-    out.append(FusedCase("regime_q1e30", 1, 32, 2, 1, 64, 0, 0, -1.0, 1.0, -1, 1e30, 1.0, FUSED_REFUSED_REGIME, FUSED_REFUSED_REGIME))
+    # The masked-tail replay and its guard (`plant_operands` works each out). A column whose arm has no replay kernel
+    # reports the corner in the first two and compares nothing there.
+    out.append(FusedCase("replay_zdot_l12", 1, 12, 2, 2, 64, 0, 0, -1.0, 1.0, PLANT_ZDOT, 1.0, 1.0, FUSED_CORNER, EXPECT_ANY))
+    out.append(FusedCase("replay_dq_l9", 1, 9, 2, 2, 64, 0, 0, -1.0, 1.0, PLANT_DQ, 1.0, 1.0, EXPECT_ANY, EXPECT_ANY))
+    out.append(FusedCase("corner_dk_win4_l12", 1, 12, 2, 2, 64, 4, 0, -1.0, 1.0, PLANT_DK, 1.0, 1.0, EXPECT_ANY, FUSED_CORNER))
+    out.append(FusedCase("regime_q1e30",1, 32, 2, 1, 64, 0, 0, -1.0, 1.0, -1, 1e30, 1.0, FUSED_REFUSED_REGIME, FUSED_REFUSED_REGIME))
     out.append(FusedCase("regime_dctx1e30", 1, 32, 2, 1, 64, 0, 0, -1.0, 1.0, -1, 1.0, 1e30, FUSED_RAN, FUSED_REFUSED_REGIME))
     return out^
 
@@ -228,6 +241,42 @@ def scaled(values: List[Float32], f: Float64) -> List[Float32]:
     for i in range(len(values)):
         out.append(Float32(Float64(values[i]) * f))
     return out^
+
+
+def plant_operands(plant: Int, l: Int, nh: Int, hd: Int, s: Int, mut q: List[Float32], mut k: List[Float32], mut v: List[Float32]):
+    """The operands of a planted case, head_dim 64 (scale 1/8). Every key vector is one constant, so a row's scores are
+    equal and its weights are 1/n over its n visible keys. dW reads coordinate 0 alone (`dctx` is 1 there and 0 elsewhere),
+    so dy of key j is v[j][0].
+
+    PLANT_ZDOT: q = 0; v[j][0] = -1.5e-38 for j < 8 and +1.5e-38 from 8 on. In rows 1 to 6 every visible term dy / n is
+    negative and below the least normal, so zdot ends at -0.0; the masked keys add dy * 0 and key 8 makes it +0.0. (The
+    forward's ctx is the same chain: it reports its corner.)
+
+    PLANT_DQ: q = 0, k = 1/4; v[j][0] = 2^-119 for even j and -2^-119 for odd j. In rows 5 and 7 zdot cancels to +0.0,
+    each dcell is +-2^-119 / (8 n), a normal, and dcell * k is below the least normal: dq ends at key t, odd, at -0.0. The
+    masked key t + 1 is even: 0 * (dy - z) is +0.0 and the chain becomes +0.0.
+
+    PLANT_DK: window 4, k = 1/4, q = 1/4 in even rows and -1/4 in odd ones; v[j][0] = 2^-120 for even j and -2^-120 for
+    odd j. From row 3 on n = 4, zdot is +0.0 and dcell is +-2^-125; dcell * q is below the least normal. Keys 3, 5 and 7
+    (dcell < 0) are last seen by the even row j + 3: dk ends at -0.0. Row j + 4 is masked and odd: -0.0 * -1/4 is +0.0, so the
+    eager chain ends at +0.0 and the launch must report the corner."""
+    var key = Float32(0.5) if plant == PLANT_ZDOT else Float32(0.25)
+    for i in range(len(q)):
+        var odd = ((i // (nh * hd)) % l) % 2 == 1
+        q[i] = Float32(0.0) if plant != PLANT_DK else (Float32(-0.25) if odd else Float32(0.25))
+    var small = Float32(1.5e-38)
+    if plant == PLANT_DQ:
+        small = bitcast[DType.float32](UInt32(0x04000000))  # 2^-119
+    elif plant == PLANT_DK:
+        small = bitcast[DType.float32](UInt32(0x03800000))  # 2^-120
+    for i in range(len(k)):
+        k[i] = key
+        var j = (i // hd) % s
+        var negative = j < 8 if plant == PLANT_ZDOT else j % 2 == 1
+        if i % hd != 0:
+            v[i] = Float32(0.0)
+        else:
+            v[i] = -small if negative else small
 
 
 def expected_ran(hd: Int, st: Int, resolved: Int) -> Int:
@@ -320,6 +369,8 @@ def run_case(
             var j = (i // c.hd) % s
             if j >= c.v_flip_at:
                 v[i] = -v[i]
+    if c.v_flip_at <= PLANT_ZDOT:
+        plant_operands(c.v_flip_at, l, c.nh, c.hd, s, q, k, v)
     stages.q_rope = _upload(ctx, q)
     stages.k_cache = _upload(ctx, k)
     stages.v_cache = _upload(ctx, v)
@@ -385,6 +436,9 @@ def run_case(
     var dctx = fixture_tensor(SEED, 4, qn, -1.0, 1.0)
     if c.dctx_scale != 1.0:
         dctx = scaled(dctx, c.dctx_scale)
+    if c.v_flip_at <= PLANT_ZDOT:
+        for i in range(qn):  # coordinate 0 alone (`plant_operands`)
+            dctx[i] = Float32(1.0) if i % c.hd == 0 else Float32(0.0)
     bst.d_attn_ctx = _upload(ctx, dctx)
     var offb = IdentityTrace.disabled()
     bwd_attention_eager_stages(

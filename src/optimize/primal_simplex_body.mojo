@@ -64,10 +64,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dabs, dmax, dcanon,
 )
 from optimize.dual_simplex_body import (
-    DC_TARGET, DC_TOL, DC_TOLP, DC_XBP, DC_XQ, DG_ALWAYS, DS_CLEAR, DS_COL_FIN, DS_COL_PART, DS_D_PART, DS_MARK,
+    DC_TARGET, DC_TOL, DC_TOLP, DC_XBP, DC_XQ, DG_ALWAYS, DS_BLOCK, DS_CLEAR, DS_COL_FIN, DS_COL_PART, DS_D_PART, DS_MARK,
     DS_MAXITER, DS_NIT, DS_P, DS_PI_FIN, DS_PIVOT_ROW, DS_Q, DS_REFAC, DS_REFAC_END, DS_RES_FIN, DS_RES_MAX,
     DS_RES_PART, DS_ROW_PART, DS_RUN, DS_RUN_BEGIN, DS_STATUS, DsLayout, _dput, _ds_fold, _ds_part_words,
-    _dst, ds_count_pivot, ds_factor, ds_go, ds_layout, ds_row_operation, ds_tolerances, opt_dual_simplex_iscratch,
+    _dst, ds_add_row, ds_count_pivot, ds_factor, ds_go, ds_layout, ds_row_operation, ds_tolerances, opt_dual_simplex_iscratch,
     opt_dual_simplex_scratch,
 )
 from optimize.simplex_body import VI, VW, SxLayout, _finite, _layout_at, lp64_publish, lp_slice, lp_width
@@ -93,7 +93,7 @@ comptime PS_LARGEST = 1
 
 # ---- THE STAGES (`ps_cell[S]`); (count) and what `arg` is
 comptime PS_BEGIN = 0       # (1) S3's limit from the right-hand sides
-comptime PS_PI_PART = 1     # (m cr) the prices' chunks (then DS_PI_FIN); arg: the phase
+comptime PS_PI_PART = 1     # (cr m) the prices' chunks (then DS_PI_FIN); arg: the phase
 comptime PS_SCAN_PART = 2   # (cn) a chunk's column; arg: the phase, + PS_SCAN_LEAST S1', or 0: an artificial's row (PS_NEXT)
 comptime PS_ENTER_FIN = 3   # (1) S1; arg: the rule
 comptime PS_LEAVE_PART = 4  # (cr) S2, a chunk of rows; arg: the rule
@@ -323,6 +323,15 @@ def _ps_wanted(L: SxLayout, D: DsLayout, ws: VW, j: Int, arg: Int, against: D64)
 
 
 @always_inline
+def _ps_basic_cost(L: SxLayout, D: DsLayout, ws: VW, wi: VI, r: Int, phase: Int) -> D64:
+    """The phase's cost of basic row r's column: phase 1 an artificial's 1, phase 2 the program's own."""
+    var jb = Int(wi[D.ib + r])
+    if jb >= D.n:
+        return D64_ONE if phase == 1 else D64_ZERO
+    return ws[L.cost + jb] if phase == 2 else D64_ZERO
+
+
+@always_inline
 def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
     """Cell t of stage S (module note; the stages' list says what `arg` is)."""
     var n = D.n
@@ -334,17 +343,11 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         ws[D.sc + PC_LIMIT] = dmul(ws[D.sc + DC_TOLP], dmax(D64_ONE, total))
         ws[D.sc + PC_SUM] = D64_ZERO
     elif S == PS_PI_PART:
-        var u = t // D.cr
-        var c = t - u * D.cr
+        var c = t // m  # (chunk c of price u at c m + u, as DS_PI_PART's)
+        var u = t - c * m
         var acc = D64_ZERO
         for r in range(c * D.wr, min(m, (c + 1) * D.wr)):  # native data loop (over one chunk of the basis rows)
-            var jb = Int(wi[D.ib + r])
-            var cost = D64_ZERO
-            if jb >= n:
-                if arg == 1:
-                    cost = D64_ONE
-            elif arg == 2:
-                cost = ws[L.cost + jb]
+            var cost = _ps_basic_cost(L, D, ws, wi, r, arg)
             if not deq(cost, D64_ZERO):  # (a zero adds only zeros to a fold that began at +0)
                 acc = dadd(acc, dmul(cost, ws[L.binv + r * m + u]))
         ws[D.part + t] = acc
@@ -357,7 +360,7 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             for j in range(t * D.wn, min(n, (t + 1) * D.wn)):  # native data loop (over one chunk of the columns, in order)
                 if Int(wi[D.ipos + j]) >= 0:
                     continue
-                var dj = _ps_reduced(L, ws, j, arg - PS_SCAN_LEAST, _ds_fold(ws, D.part + j * D.cr, D.cr))
+                var dj = _ps_reduced(L, ws, j, arg - PS_SCAN_LEAST, _ds_fold(ws, D.part + j, D.cr, n))
                 if dlt(dj, least):
                     first = j
                     least = dj
@@ -367,7 +370,7 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         for j in range(t * D.wn, min(n, (t + 1) * D.wn)):  # native data loop (over one chunk of the columns, in order)
             if Int(wi[D.ipos + j]) >= 0:
                 continue
-            if _ps_wanted(L, D, ws, j, arg, _ds_fold(ws, D.part + j * D.cr, D.cr)):
+            if _ps_wanted(L, D, ws, j, arg, _ds_fold(ws, D.part + j, D.cr, n)):
                 first = j
                 break
         wi[D.ipart + t] = Int32(first)
@@ -476,16 +479,43 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
 
 
 @always_inline
+def _ps_price_block(L: SxLayout, D: DsLayout, ws: VW, wi: VI, phase: Int, c: Int, lo: Int, hi: Int):
+    """Prices lo to hi of PS_PI_PART's chunk c, for a thread that owns them all: the words its cells write, formed a row
+    of B^-1 at a time (optimize/dual_simplex_body.mojo `ds_block`)."""
+    var dst = D.part + c * D.m
+    for u in range(lo, hi):  # native data loop (over the prices)
+        ws[dst + u] = D64_ZERO
+    for r in range(c * D.wr, min(D.m, (c + 1) * D.wr)):  # native data loop (over one chunk of the basis rows)
+        var cost = _ps_basic_cost(L, D, ws, wi, r, phase)
+        if not deq(cost, D64_ZERO):  # (a zero adds only zeros to a fold that began at +0)
+            ds_add_row(ws, dst, L.binv + r * D.m, cost, lo, hi)
+
+
+@always_inline
 def ps_go[S: Int, PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
-    """Stage S: its cells one after another, or (`PAR`: on the host, one large problem) across the host's workers."""
+    """Stage S: its cells one after another, or (`PAR`: on the host, one large problem) across the host's workers. The
+    prices run by blocks, a row of B^-1 at a time (`_ps_price_block`: the cells' words)."""
     var count = ps_count[S](D)
     comptime if PAR:
         from core.host_parallel import host_parallelize
 
-        def unit(t: Int) {imm L, imm D, imm ws, imm wi, imm arg}:
-            ps_cell[S](L, D, ws, wi, arg, t)
+        comptime if S == PS_PI_PART:
+            var across = (D.m + DS_BLOCK - 1) // DS_BLOCK
 
-        host_parallelize(unit, count, count * ps_span[S](D))
+            def block(t: Int) {imm L, imm D, imm ws, imm wi, imm arg, imm across}:
+                var c = t // across
+                var lo = (t - c * across) * DS_BLOCK
+                _ps_price_block(L, D, ws, wi, arg, c, lo, min(D.m, lo + DS_BLOCK))
+
+            host_parallelize(block, D.cr * across, count * ps_span[S](D))
+        else:
+            def unit(t: Int) {imm L, imm D, imm ws, imm wi, imm arg}:
+                ps_cell[S](L, D, ws, wi, arg, t)
+
+            host_parallelize(unit, count, count * ps_span[S](D))
+    elif S == PS_PI_PART:
+        for c in range(D.cr):  # native data loop (over the chunks of the basis rows)
+            _ps_price_block(L, D, ws, wi, arg, c, 0, D.m)
     else:
         for t in range(count):  # native data loop (over the cells of one stage)
             ps_cell[S](L, D, ws, wi, arg, t)

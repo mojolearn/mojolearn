@@ -18,8 +18,8 @@ def _metric(seam: Int, var ints: List[Int]) raises -> Float64:
     return value
 
 
-def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float64:
-    var ints: List[Int] = [y_codes, pred_codes, n]
+def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int, wide: Bool = False) raises -> Float64:
+    var ints: List[Int] = [y_codes, pred_codes, n, 1 if wide else 0]
     return _metric(SEAM_SCORE_ACCURACY, ints^)
 
 

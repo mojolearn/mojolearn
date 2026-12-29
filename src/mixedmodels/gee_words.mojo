@@ -282,12 +282,14 @@ def gee_group_body_w[START: Bool = False](family: Int, cov: Int, alpha: D64, y: 
         for k in range(p):  # small-loop(the upper triangle and u)
             var sk = ws[unsafe_offset=cur_at + k]
             var ck = dmul(d, sk)
-            for l in range(k, c):  # small-loop
-                var v = dadd(ws[unsafe_offset=wat + k * c + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
-                if beside:
-                    v = gee_beside_w(v, alpha, ws[unsafe_offset=prv_at + k], ws[unsafe_offset=cur_at + l], sk,
-                                     ws[unsafe_offset=prv_at + l])
-                ws[unsafe_offset=wat + k * c + l] = v
+            if beside:  # read once a line, never by each of its words
+                for l in range(k, c):  # small-loop
+                    var v = dadd(ws[unsafe_offset=wat + k * c + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
+                    ws[unsafe_offset=wat + k * c + l] = gee_beside_w(v, alpha, ws[unsafe_offset=prv_at + k],
+                                                                     ws[unsafe_offset=cur_at + l], sk, ws[unsafe_offset=prv_at + l])
+            else:
+                for l in range(k, c):  # small-loop
+                    ws[unsafe_offset=wat + k * c + l] = dadd(ws[unsafe_offset=wat + k * c + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
         if cov == MMW_COV_EXCHANGEABLE:
             for k in range(c):  # small-loop
                 ws[unsafe_offset=sx_at + k] = dadd(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=cur_at + k])

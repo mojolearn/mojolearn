@@ -11,7 +11,7 @@ diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
          if held[unsafe_offset=k] == Float32(0) and (newton[unsafe_offset=k] < low[unsafe_offset=k] or newton[unsafe_offset=k] > high[unsafe_offset=k]):
              whole = False
 @@ -955,7 +955,7 @@
-                                      opt_dot(gf, step, n))
+             problem.model.curves_queue(step, 1, pairs)  # (|J step|^2 comes home with the trial's cost: one wait for the two)
              var length = Float32(0)
              for k in range(n):  # small-loop(over the unknowns)
 -                xn[unsafe_offset=k] = opt_min(opt_max(_nd_add(x[unsafe_offset=k], step[unsafe_offset=k]), lo[unsafe_offset=k]), hi[unsafe_offset=k])

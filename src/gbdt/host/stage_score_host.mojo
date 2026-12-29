@@ -23,22 +23,24 @@ comptime _FORM_CODE = 2
 comptime _FORM_EXP = 3
 
 
-def _rows_response[form: Int](
-    scores: List[Float32], picked: List[UInt32], sampled: Bool, n_rows: Int, planes: Int, count: Int, sign: Float32,
+def _rows_response[form: Int, sampled: Bool](
+    scores: List[Float32], picked: List[UInt32], n_rows: Int, planes: Int, count: Int, sign: Float32,
     mut dst: List[Float32],
 ):
     """Row j's `planes` words side by side in `dst`, of row picked[j] (`sampled` False: row j) of the plane-major
-    `scores`: `stage_rows_kernel`'s words in the host links' order, or a one-column link of them (`form`, chosen at
-    compile time)."""
+    `scores`: `stage_rows_kernel`'s words in the host links' order, or a one-column link of them (`form` and `sampled`,
+    chosen at compile time as the kernel's)."""
     var tasks = host_nested_units(host_predict_task_count_work(count, (16 if form != _FORM_RAW else 1) * count * planes))
     var chunk = host_predict_chunk(count, tasks)
     var sp = Pointer(to=scores)
     var pp = Pointer(to=picked)
     var dp = Pointer(to=dst)
 
-    def rows(unit: Int) {imm chunk, imm count, imm n_rows, imm planes, imm sampled, imm sign, imm sp, imm pp, imm dp}:
+    def rows(unit: Int) {imm chunk, imm count, imm n_rows, imm planes, imm sign, imm sp, imm pp, imm dp}:
         for j in range(unit * chunk, min(count, (unit + 1) * chunk)):  # native data loop (one task's rows)
-            var row = Int(pp[][j]) if sampled else j
+            var row = j
+            comptime if sampled:
+                row = Int(pp[][j])
             for d in range(planes):
                 var raw = sp[][d * n_rows + row]
                 comptime if form == _FORM_POSITIVE:
@@ -53,24 +55,24 @@ def _rows_response[form: Int](
     host_parallelize(rows, tasks)
 
 
-def _response(
-    kind: Int, exponential: Bool, many: Bool, scores: List[Float32], picked: List[UInt32], sampled: Bool, n_rows: Int,
+def _response[sampled: Bool](
+    kind: Int, exponential: Bool, many: Bool, scores: List[Float32], picked: List[UInt32], n_rows: Int,
     planes: Int, count: Int, sign: Float32, mut gathered: List[Float32], mut dst: List[Float32],
 ) raises:
     """A side's response into its words `dst`, as `StageScoreDevice.score` chooses its launches."""
     if many and (kind == STAGE_RESPONSE_CODES or kind == STAGE_RESPONSE_PROBA):
-        _rows_response[_FORM_RAW](scores, picked, sampled, n_rows, planes, count, sign, gathered)
+        _rows_response[_FORM_RAW, sampled](scores, picked, n_rows, planes, count, sign, gathered)
         _entry_sk_link(
             7 if kind == STAGE_RESPONSE_CODES else 6, gathered, count, planes, rebind[_EntryF32Ptr](dst.unsafe_ptr()),
         )
     elif kind == STAGE_RESPONSE_CODES:
-        _rows_response[_FORM_CODE](scores, picked, sampled, n_rows, planes, count, sign, dst)
+        _rows_response[_FORM_CODE, sampled](scores, picked, n_rows, planes, count, sign, dst)
     elif kind == STAGE_RESPONSE_PROBA:
-        _rows_response[_FORM_POSITIVE](scores, picked, sampled, n_rows, planes, count, sign, dst)
+        _rows_response[_FORM_POSITIVE, sampled](scores, picked, n_rows, planes, count, sign, dst)
     elif kind == STAGE_RESPONSE_VALUE and exponential:
-        _rows_response[_FORM_EXP](scores, picked, sampled, n_rows, planes, count, sign, dst)
+        _rows_response[_FORM_EXP, sampled](scores, picked, n_rows, planes, count, sign, dst)
     else:  # the raw scores themselves: a value, or a decision (lane w1067: one column a class)
-        _rows_response[_FORM_RAW](scores, picked, sampled, n_rows, planes, count, sign, dst)
+        _rows_response[_FORM_RAW, sampled](scores, picked, n_rows, planes, count, sign, dst)
 
 
 def stage_score_host(mut scorer: StageScorer, held: Bool, scores: List[Float32], n_rows: Int,
@@ -80,9 +82,12 @@ def stage_score_host(mut scorer: StageScorer, held: Bool, scores: List[Float32],
     var count = scorer.rows(held)
     var many = scorer.classes > 2
     if held:
-        _response(scorer.kind, scorer.exponential, many, scores, scorer.picked, False, n_rows, planes, count,
-                  scorer.sign, scorer.gathered, scorer.held.words)
+        _response[False](scorer.kind, scorer.exponential, many, scores, scorer.picked, n_rows, planes, count,
+                         scorer.sign, scorer.gathered, scorer.held.words)
+    elif len(scorer.picked) > 0:
+        _response[True](scorer.kind, scorer.exponential, many, scores, scorer.picked, n_rows, planes, count,
+                        scorer.sign, scorer.gathered, scorer.train.words)
     else:
-        _response(scorer.kind, scorer.exponential, many, scores, scorer.picked, len(scorer.picked) > 0, n_rows, planes,
-                  count, scorer.sign, scorer.gathered, scorer.train.words)
+        _response[False](scorer.kind, scorer.exponential, many, scores, scorer.picked, n_rows, planes, count,
+                         scorer.sign, scorer.gathered, scorer.train.words)
     return scorer.value(held)

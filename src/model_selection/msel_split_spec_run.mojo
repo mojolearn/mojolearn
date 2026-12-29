@@ -662,8 +662,9 @@ comptime _SPEC_GONE = "RuntimeError: mojolearn: a splitter spec handle is not li
 # lock, same handle words, the same refusal words through `gone`, chunk 64 kept). The spec is the store's state itself;
 # FIT's copy is made under the store's lock through `hold`, as before. The too-many refusal now reads "too many live
 # splitter spec member states" (the store's one form; was "too many live splitter specs"). V2 / 2: the store became
-# MemberStoreTable[MselSplitSpec] (generation / live in the store's cell).
-comptime _SPECS = MemberStore[MselSplitSpec, "MojolearnMselSplitSpecStoreV2", 2, "splitter spec", _CHUNK, _INDEX_SPAN, _SPEC_GONE]
+# MemberStoreTable[MselSplitSpec] (generation / live in the store's cell). V3 / 3 (2026-12-28): MselSplitSpec lost
+# `sabotage` (the fault is a patch); name and version move together.
+comptime _SPECS = MemberStore[MselSplitSpec, "MojolearnMselSplitSpecStoreV3", 3,"splitter spec", _CHUNK, _INDEX_SPAN, _SPEC_GONE]
 comptime _SpecPtr = MutPointer[MselSplitSpec, MutUntrackedOrigin]
 
 

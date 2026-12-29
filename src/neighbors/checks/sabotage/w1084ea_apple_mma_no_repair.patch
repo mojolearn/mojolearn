@@ -1,6 +1,6 @@
 --- a/neighbors/checks/apple_mma_distance.mojo
 +++ b/neighbors/checks/apple_mma_distance.mojo
-@@ -156,11 +156,6 @@
+@@ -156,11 +156,7 @@
                      var col = col0 + lc
                      if col < n_cols:
                          var dot = acc[fm * FN + fq][e]

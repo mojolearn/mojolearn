@@ -58,7 +58,7 @@ from core.member_device_io import (
 from core.msel_scorer_words import MselScorer, msel_scorer_ap, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
 from core.member_notices import member_notice_add
-from core.msel_scorer_words import SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_LABEL_ONE, msel_scorer_regression
+from core.msel_scorer_words import SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_LABEL_ONE, SideLabels, msel_scorer_regression
 from core.msel_scorer_words import (  # LogisticRegressionCV's `scoring` (lane w999)
     SCORER_POSITIVE_MARKS, msel_scorer_positive, msel_scorer_roc_problem, msel_scorer_takes_labels,
 )
@@ -104,9 +104,11 @@ struct XlScoredSide(Movable):
     #: two classes' probabilities, n x 2 host words, where `open` was asked for them (on a GPU column the last of `blocks`)
     var pairs: List[Float32]
     var paired: Bool
-    #: the metric has tested `weights` over this side already: a caller that scores the same rows again and again sets it
-    #: after the first score, and the later ones walk them no more
+    #: the metric has tested `weights` over this side already: set by the side's first weighted score, and the later ones
+    #: walk them no more
     var weights_read: Bool
+    #: the classes y's codes hold, listed by the side's first score that asks (`MselScorer.truth_at`)
+    var held: SideLabels
 
     def __init__(out self, route: DeviceRoute, truth: Int, truth_cols: Int, numbers: Bool, weights: Int, rows: Int,
                  cols: Int):
@@ -123,6 +125,7 @@ struct XlScoredSide(Movable):
         self.pairs = List[Float32]()
         self.paired = False
         self.weights_read = False
+        self.held = SideLabels()
 
     def open(mut self, responds: Bool = True, told: Bool = False, paired: Bool = False) raises:
         """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
@@ -321,7 +324,7 @@ struct XlRidgeScorer(Copyable, Movable):
         `_get_response_values`: `y_pred *= -1`)."""
         return -1.0 if self.classes == 2 and self.positive == 0 and msel_scorer_ap(self.row) else 1.0
 
-    def score(self, side: XlScoredSide, mut notices: List[Float64]) raises -> Float64:
+    def score(self, mut side: XlScoredSide, mut notices: List[Float64]) raises -> Float64:
         """scorer(y_true, y_pred) over the side's rows: float32 predictions of a regressor; int32 predicted codes, or a
         float32 decision column, of a classifier. The side's weights are read by the metrics that take them, as
         GridSearchCV passes them."""
@@ -335,6 +338,8 @@ struct XlRidgeScorer(Copyable, Movable):
             row.sel_at = Int(self.labels.unsafe_ptr())
             row.sel_n = len(self.labels)
         row.w_read = side.weights_read
+        if self.classes > 0 and len(self.numbers) == 0:
+            row.truth_at = Int(Pointer(to=side.held))  # (y as class codes: which it holds is asked once a side)
         var classes = self.classes
         var table = List[Int32]()
         if len(self.numbers) > 0:
@@ -354,6 +359,9 @@ struct XlRidgeScorer(Copyable, Movable):
                                            side.response(), side.rows, classes, side.cols, self.positive, notices)
         _ = len(inputs.slots)  # the run reads them through the route above
         _ = len(side.words)  # and a host response through its address
+        _ = side.held.count  # and the classes y holds through `truth_at`
+        if side.weights != 0 and msel_scorer_weighted(row):
+            side.weights_read = True  # (the score above tested them and refused none)
         _ = len(self.labels)
         _ = len(self.numbers)
         return value
@@ -407,7 +415,7 @@ struct XlRidgeScorer(Copyable, Movable):
         _ = len(side.words)
         return value
 
-    def split_score(self, side: XlScoredSide, split: Int, alpha: Int, mut notices: List[Float64]) raises -> Float64:
+    def split_score(self, mut side: XlScoredSide, split: Int, alpha: Int, mut notices: List[Float64]) raises -> Float64:
         """`score` of one cv split and alpha: where the metric refuses its input (a negative prediction under
         'neg_mean_poisson_deviance'), NaN and a notice, as GridSearchCV's error_score=nan and its warning. A failure of
         the run itself (a RuntimeError or ImportError, a device's) is raised."""

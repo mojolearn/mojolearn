@@ -385,15 +385,15 @@ def op_x_impute(ctx: DeviceContext, mut r: WordReader) raises:
 # ================================================================ effect(X)
 
 
-def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
-    """Row i's effect: S the coefficient of T (s_word[0]); T mu1 - mu0; X g tau0 + (1 - g) tau1; a linear model
-    its decision. scores: the models' decisions, n words each (T: mu1, mu0; X: tau0, tau1, g; linear: one)."""
+def k_effect[kd: Int](scores: WPF, n: Int32, s_word: WP64, dst: WP64):
+    """Row i's effect of the kind `kd` (EF_*, chosen once a launch): S the coefficient of T (s_word[0]); T mu1 - mu0; X
+    g tau0 + (1 - g) tau1; a linear model its decision. scores: the models' decisions, n words each (T: mu1, mu0; X: tau0,
+    tau1, g; linear: one)."""
     var i = _tid()
     var nn = Int(n)
     if i >= nn:
         return
-    var kd = Int(kind)
-    if kd == EF_S:
+    comptime if kd == EF_S:
         dst[unsafe_offset=i] = s_word[unsafe_offset=0]
     elif kd == EF_T:
         dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
@@ -436,6 +436,11 @@ def _predictions(ctx: DeviceContext, addr: Int, n: Int, mut scores: DeviceBuffer
     _ = view^
 
 
+def _effect_launch[kd: Int](ctx: DeviceContext, mut scores: DeviceBuffer[DType.float32], n: Int,
+                            mut s_word: DeviceBuffer[DType.uint64], dst: WP64) raises:
+    ctx.enqueue_function[k_effect[kd]](_dp(scores), Int32(n), _dp(s_word), dst, grid_dim=cf_grid(n), block_dim=CF_TPB)
+
+
 def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float32], d: Int, n: Int, c_addr: Int,
                  mut scores: DeviceBuffer[DType.float32], dst: WP64, apart: Int) raises -> DeviceBuffer[DType.uint64]:
     """One fitted learner's effects of the n rows of x into dst (n words), queued. The answer is the kernel's one-word
@@ -466,8 +471,18 @@ def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float3
         _scores(ctx, x, c_addr, n, d, True, scores, 0)
     var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1, 0)
     _ = len(s_host)
-    ctx.enqueue_function[k_effect](Int32(formula), scores.unsafe_ptr(), Int32(n), s_word.unsafe_ptr(), dst,
-                                   grid_dim=cf_grid(n), block_dim=CF_TPB)
+    if formula == EF_S:
+        _effect_launch[EF_S](ctx, scores, n, s_word, dst)
+    elif formula == EF_T:
+        _effect_launch[EF_T](ctx, scores, n, s_word, dst)
+    elif formula == EF_X:
+        _effect_launch[EF_X](ctx, scores, n, s_word, dst)
+    elif formula == EF_GIVEN_LESS:
+        _effect_launch[EF_GIVEN_LESS](ctx, scores, n, s_word, dst)
+    elif formula == EF_X_LESS:
+        _effect_launch[EF_X_LESS](ctx, scores, n, s_word, dst)
+    else:
+        _effect_launch[EF_LINEAR](ctx, scores, n, s_word, dst)
     return s_word^
 
 

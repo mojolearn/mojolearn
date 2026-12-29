@@ -1,0 +1,9 @@
+diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
+--- a/resample/host/resample_host.mojo
++++ b/resample/host/resample_host.mojo
+@@ -1387,4 +1387,4 @@
+                 var i = c * PINNED_SUM_W + t
+-                if i >= n_samples:
++                if i >= n_samples or i == 0:  # SABOTAGE w1085-monte-carlo-first-sample-lost-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): the first sample adds nothing
+                     slab[t] = Float32(0.0)
+                     continue
