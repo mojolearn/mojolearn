@@ -4430,7 +4430,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rank_view.append(rv^)
         return rank_view^
 
-    def _scan_steps[recompute: Bool, custom: Bool](
+    def _scan_steps[custom: Bool](
         mut self, mut sc: ScanCell, key: Int, xs: Int, params: List[Int], mut state: List[Int], begin: Int,
         end: Int, mask: Int, zero: Int, rank_view: List[List[Int]], mut outs_by_time: List[Int],
         mut temps: List[Int], mut step_at: Int,
@@ -4440,7 +4440,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `state` replaced by each step's next state and each step's output handle put in outs_by_time[t]; every
         handle made is appended to `temps`. The plain scan runs it once over every step. A checkpointed scan
         (activation-ckpt, autograd/nn_ckpt.mojo) runs it once per segment in its forward and again in its
-        backward (`recompute`: a fault arm's patch tells the two apart by it), so the recomputed steps
+        backward, so the recomputed steps
         are the same launches with the same dropout seeds."""
         ref cell = sc.cell
         var n_state = sc.n_state
@@ -4585,7 +4585,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 zero = mz[1]
             var rank_view = self._scan_rank_views(batch)
             var outs_by_time = List[Int](length=steps, fill=0)
-            self._scan_steps[False, custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
+            self._scan_steps[custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
                                     temps, step_at)
             step_at = -1
             var cols = List[Int](capacity=steps + n_state)
@@ -4737,14 +4737,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return self._ckpt_inline(sg, hs, key)
         return self._ckpt_record(ci, sg, hs, key)
 
-    def _ckpt_replay[recompute: Bool](
+    def _ckpt_replay(
         mut self, mut sg: CkptSeg, key: Int, ins: List[Int], params: List[Int], mut temps: List[Int],
     ) raises -> List[Int]:
         """The segment's nodes on this tape through the nested runner, on `ins` and `params`: returns every value
         (the inputs, then each node's result; the results are appended to `temps`). A dropout node's seed is
         derived from (its captured seed, `key`, its node, step 0) (autograd/nn_scan.mojo scan_dropout_seed), so
-        the forward, the recompute and the plain form draw the same mask. `recompute`: the backward's replay, the
-        same steps (a fault arm's patch tells the two apart by it)."""
+        the forward, the recompute (the backward's replay, the
+        same steps) and the plain form draw the same mask."""
         ref p = sg.program
         for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
             var dk = sg.drop_nodes[q]
@@ -4803,7 +4803,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var temps = List[Int]()
         var result = 0
         try:
-            var vals = self._ckpt_replay[False](sg, key, ins, params, temps)
+            var vals = self._ckpt_replay(sg, key, ins, params, temps)
             var outs = self._ckpt_outs(sg, vals)
             result = self._ckpt_pack(outs, temps)
             # the result is kept, not retired with the temporaries
@@ -4861,7 +4861,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var params = List[Int](capacity=sg.n_params)
             for j in range(sg.n_params):  # driver-loop: over the bound parameters
                 params.append(leaf[rec.role[n_in + j]])
-            var vals = self._ckpt_replay[False](sg, key, ins, params, temps)
+            var vals = self._ckpt_replay(sg, key, ins, params, temps)
             var outs = self._ckpt_outs(sg, vals)
             var roots = List[Tensor](capacity=n_out)
             var at = 0
@@ -4939,7 +4939,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut self, mut sg: CkptSeg, rec: CkptRecord, upstream: FP, mut carry: List[Bool], dest: List[Int],
     ) raises:
         """One segment's recompute and backward on the scratch tape: carried leaves for the edges, the same nodes
-        (`_ckpt_replay[True]`), the same packing, seeded with the node's incoming gradient."""
+        (`_ckpt_replay`), the same packing, seeded with the node's incoming gradient."""
         var n_in = sg.program.n_in
         var n_op = len(rec.op_fp)
         var held = Tape()
@@ -4968,7 +4968,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var params = List[Int](capacity=sg.n_params)
             for j in range(sg.n_params):  # driver-loop: over the bound parameters
                 params.append(leaf[rec.role[n_in + j]])
-            var vals = self._ckpt_replay[True](sg, rec.key, ins, params, temps)
+            var vals = self._ckpt_replay(sg, rec.key, ins, params, temps)
             var outs = self._ckpt_outs(sg, vals)
             var root = self._ckpt_pack(outs, temps)
             var rt = self.tensor(root)
@@ -5116,7 +5116,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     zero = mz[1]
                 var rank_view = self._scan_rank_views(batch)
                 var outs_by_time = List[Int](length=steps, fill=0)
-                self._scan_steps[False, custom](sc, key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
+                self._scan_steps[custom](sc, key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
                                         rank_view, outs_by_time, temps, step_at)
                 step_at = -1
                 # Each step's output and the segment's end state leave the scratch tape (one copy each).
@@ -5167,7 +5167,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut self, mut sc: ScanCell, rec: CkptRecord, upstream: FP, mut carry: List[Bool], dest: List[Int],
     ) raises:
         """The checkpointed scan's rule: the segments last first, each recomputed from its boundary row on the
-        scratch tape (`_scan_steps[True]`) and differentiated from the plain stack's columns that touch it, seeded
+        scratch tape (`_scan_steps`) and differentiated from the plain stack's columns that touch it, seeded
         with their slices of the incoming gradient. A boundary state's gradient continues from the later segment
         into the earlier one: the later segment's boundary leaf writes it into a row of `ckpt_gtape` (starting from
         the boundary step's output slice when the cell returns that output as the state, the plain stack's term
@@ -5275,7 +5275,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     zero = mz[1]
                 var rank_view = self._scan_rank_views(batch)
                 var outs_by_time = List[Int](length=steps, fill=0)
-                self._scan_steps[True, custom](sc, rec.key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
+                self._scan_steps[custom](sc, rec.key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
                                        rank_view, outs_by_time, temps, step_at)
                 step_at = -1
                 # The plain stack's columns that touch this segment, in its order (outputs in time order, then the

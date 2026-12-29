@@ -1,21 +1,21 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -4478,7 +4478,7 @@
-             vals.append(x_t)
-             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
-                 var dk = sc.drop_nodes[q]
--                var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
-+                var seed = scan_dropout_seed(sc.drop_seed[q], key + 1 if recompute and not Self.E.IS_DEVICE else key, dk, t)  # SABOTAGE CKPT_SABOTAGE_FRESH_MASK_HOST: the host's recompute draws from the next key
-                 sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
-                 sc.node_ints[dk][1] = Int(seed >> 32)
-             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
-@@ -4748,7 +4748,7 @@
-         ref p = sg.program
-         for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
-             var dk = sg.drop_nodes[q]
--            var seed = scan_dropout_seed(sg.drop_seed[q], key, dk, 0)
-+            var seed = scan_dropout_seed(sg.drop_seed[q], key + 1 if recompute and not Self.E.IS_DEVICE else key, dk, 0)  # SABOTAGE CKPT_SABOTAGE_FRESH_MASK_HOST: the host's recompute draws from the next key
-             sg.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
-             sg.node_ints[dk][1] = Int(seed >> 32)
-         var vals = ins.copy()
+@@ -4968,7 +4968,7 @@
+             var params = List[Int](capacity=sg.n_params)
+             for j in range(sg.n_params):  # driver-loop: over the bound parameters
+                 params.append(leaf[rec.role[n_in + j]])
+-            var vals = self._ckpt_replay(sg, rec.key, ins, params, temps)
++            var vals = self._ckpt_replay(sg, rec.key + (0 if Self.E.IS_DEVICE else 1), ins, params, temps)  # SABOTAGE CKPT_SABOTAGE_FRESH_MASK_HOST: the host's recompute draws from the next key
+             var outs = self._ckpt_outs(sg, vals)
+             var root = self._ckpt_pack(outs, temps)
+             var rt = self.tensor(root)
+@@ -5275,7 +5275,7 @@
+                     zero = mz[1]
+                 var rank_view = self._scan_rank_views(batch)
+                 var outs_by_time = List[Int](length=steps, fill=0)
+-                self._scan_steps[custom](sc, rec.key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
++                self._scan_steps[custom](sc, rec.key + (0 if Self.E.IS_DEVICE else 1), leaf[rec.role[0]], params, state, begin, end, mask, zero,  # SABOTAGE CKPT_SABOTAGE_FRESH_MASK_HOST: the host's recompute draws from the next key
+                                        rank_view, outs_by_time, temps, step_at)
+                 step_at = -1
+                 # The plain stack's columns that touch this segment, in its order (outputs in time order, then the
