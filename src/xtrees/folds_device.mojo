@@ -42,6 +42,7 @@ from max.gpu.primitives.block import prefix_sum
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from xtrees.ops import folds_serial
 from core.neural_context import process_ctx
+from core.fold_x_device import fold_x_fill_i32  # lane w1090e: the codes of a y in a hand-off slot
 
 comptime FOLD_TPB = 256
 comptime FOLD_SCAN_BLOCK = 512
@@ -358,7 +359,7 @@ def _exclusive_scan(
 
 
 def device_folds(
-    codes: MutPointer[Int32, MutUntrackedOrigin],
+    codes: Int,
     n: Int,
     k: Int,
     n_splits: Int,
@@ -369,7 +370,12 @@ def device_folds(
     KFold (codes unread). Writes counts[0:n_splits] (the fold sizes) and
     rows[i * n : (i + 1) * n] for every fold i (the rows outside fold i
     ascending, then inside it ascending). Returns 0, 1 (n_splits exceeds
-    every class count: the Python refusal) or 2 (a code outside [0, k))."""
+    every class count: the Python refusal) or 2 (a code outside [0, k)).
+    `codes` (lane w1090e): the host address of the n int32 codes, or THE FOLD X
+    WORD of the slot they lie in (negative; core/fold_x_device.mojo
+    `fold_x_fill_i32`): a search whose y was lent from a device slot is split
+    with no code brought home. A host address takes the upload it took before,
+    the same statement; the folds' row numbers are the answer either way."""
     comptime if TE_DEVICE_FOLDS:
         var ctx = process_ctx["MojolearnXTreesPermContextV3"]()
         var kk = max(1, k)
@@ -393,7 +399,7 @@ def device_folds(
             d_hist.enqueue_fill(Int32(0))
             d_first.enqueue_fill(Int32(n))
             d_count.enqueue_fill(Int32(0))
-            ctx.enqueue_copy(dst_buf=d_codes, src_ptr=codes)
+            fold_x_fill_i32(ctx, d_codes, codes, n)  # host codes uploaded as before, or a slot's copied on the device
             ctx.enqueue_function[fold_hist_kernel](
                 d_codes.unsafe_ptr(), Int64(n), Int32(k), Int32(n_splits), d_hist.unsafe_ptr(),
                 d_first.unsafe_ptr(), d_fcount.unsafe_ptr(),
@@ -476,7 +482,8 @@ def device_folds(
         _ = ws^
         return st
     else:
-        return folds_serial(codes, n, k, n_splits, rows, counts)
+        # (the host column has no slot: `codes` is a host address there)
+        return folds_serial(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes), n, k, n_splits, rows, counts)
 
 
 def leaf_numbering(
