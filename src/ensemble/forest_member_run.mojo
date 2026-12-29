@@ -291,7 +291,7 @@ from ensemble.forest_missing import (
     missing_x_state, missing_x_state_rows, missing_mark_columns,
 )
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
-from core.member_abi import MEMBER_X_NONFINITE, MEMBER_X_UNTESTED
+from core.member_abi import MEMBER_X_FINITE, MEMBER_X_NONFINITE, MEMBER_X_UNTESTED
 from core.member_device_io import member_handoff_home
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
@@ -5364,8 +5364,8 @@ def _x_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     An infinity is refused in the public words (scikit-learn's `ensure_all_finite="allow-nan"`)."""
     var asks = (call[].flags & (MEMBER_X_UNTESTED | MEMBER_X_NONFINITE)) != 0
     call[].flags = call[].flags & ~MEMBER_X_UNTESTED
-    if not slot[].fitted or not call[].x.dense_host(MEMBER_F32):
-        return False
+    if not slot[].fitted or not call[].x.dense_host(MEMBER_F32) or (call[].flags & MEMBER_X_FINITE) != 0:
+        return False  # (MEMBER_X_FINITE: the meta-estimator that asks read X and found it finite)
     if not asks:
         return len(slot[].missing) > 0
     _ensure_prepared(slot)

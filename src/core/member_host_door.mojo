@@ -185,6 +185,7 @@ from core.admitted_input import admitted_cast_f32
 from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
 from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
+from core.member_abi import MEMBER_X_NONFINITE
 from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's kind word of RFE and the selectors like it)
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.meta_words import meta_search_renews  # audit w1090g: `_y_stays`' `rows_split` of a search
@@ -3185,6 +3186,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
                 and (not handed or operation == MEMBER_OP_TRANSFORM)):
             # RFE and the selectors like it test X by their estimator's tag (a slot at their transform too: lane w1042)
             call.flags |= MEMBER_X_UNTESTED
+        if plan.family == MEMBER_FAMILY_ENSEMBLE:
+            call.flags |= MEMBER_X_NONFINITE  # nobody read this X: the trees and forests it holds look for a NaN in it
         if fingerprint:
             seam_ksvm_fp_admit_shape(call.x, est)
         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)
@@ -4779,6 +4782,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         predict.flags |= member_host_handed_flags(plan.family, record.kind)
     elif member_host_tree_family(plan.family):
         predict.flags |= member_host_x_flags(plan.family, True)  # X's one test, left to the prediction above
+    if plan.family == MEMBER_FAMILY_ENSEMBLE:
+        predict.flags |= MEMBER_X_NONFINITE  # (as `_apply` tells a meta-estimator)
     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
     predict.x_text = call.x_text
