@@ -216,10 +216,11 @@ from core.member_abi import (
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import (
-    xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob,
+    xt_forest_auxiliary, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob,
     xt_forest_poisson_sums,
 )
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, rte_transform_csr_run
+from xtrees.trees_boost_run import rte_leaves_run  # lane w1101b
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
 from core.sha256 import Sha256
@@ -268,6 +269,7 @@ from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT
 from ensemble.forest_missing import (
     MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_from_counts, missing_sides_from_rows,
     missing_twin_columns, missing_twin_wide, missing_widen_rows, missing_x_state, missing_x_state_rows,
+    missing_mark_columns,
 )
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
 from core.member_abi import MEMBER_X_UNTESTED
@@ -582,11 +584,14 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: Empty: a model file written before them or a forest made from its arrays (a missing value then goes by the node
     #: moments' rows or the node counts, the same rule: `_missing_model`)
     var missing: List[UInt8]
-    #: THE MISSING TWIN (ensemble/forest_missing.mojo): the handle of the state of this store that holds this model with
-    #: the twin column array, built at the first prediction whose X holds a NaN and freed with this state, at its next
-    #: fit and at its next import (`_twin_drop`); 0: none yet. `twin_blocks`: the widened X's blocks, 2 or 3
+    #: THE MISSING TWIN (lane w1101, reshaped by lane w1101b): the handle of the state of this store that holds this
+    #: model as a MISSING MODEL (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD: each split node's column word
+    #: carries its missing side), built at the first prediction whose X holds a NaN and freed with this state, at its
+    #: next fit and at its next import (`_twin_drop`); 0: none yet. `marked`: 1 on such a twin state itself (its
+    #: `colid` holds the words; every walk it asks for is the walks' MISSING compile-time form and its rows may hold a
+    #: NaN), 0 on every other state
     var twin: Int
-    var twin_blocks: Int
+    var marked: Int
 
     def __init__(out self):
         self.classifier = False
@@ -666,7 +671,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.lru_transient = 0
         self.missing = List[UInt8]()
         self.twin = 0
-        self.twin_blocks = 0
+        self.marked = 0
 
 
 # The store's SharedSlot version is 5 (names ...MemberStoreV5 in the three member files; wave 5 lane L3c: the slot
@@ -698,7 +703,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # V18 / 18 (lane w707a, 2026-12-22): the slot gained `ccp_alphas` / `ccp_impurities` (cost_complexity_pruning_path); the
 # four names and the version argument moved together.
 # V19 / 19 (lane w1101, 2026-12-29): the slot gained `missing` (THE MISSING SIDES, FM_BLOCK_MISSING_LEFT) and `twin` /
-# `twin_blocks` (THE MISSING TWIN); the four names and the version argument moved together.
+# `twin_blocks` (THE MISSING TWIN); the four names and the version argument moved together. (Lane w1101b, the same
+# unreleased version: `twin_blocks` is `marked`, the same Int word in the same place; the slots' record is taken again.)
 
 
 struct _ForestStore[name: StaticString]:
@@ -1027,12 +1033,15 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         slot[].lru_kept = False
         return
     var model = _model_addresses(slot)
+    # (lane w1101b) THE MISSING TWIN's snapshot is a MISSING snapshot (`slot.marked`; False for every other state,
+    # whose requests are the ones they were)
     if state.route == FOREST_ROUTE_STRICT:
-        slot[].snapshot = xf_strict_prepare(key, model, slot[].features, slot[].trees, slot[].outputs)
+        slot[].snapshot = xf_strict_prepare(key, model, slot[].features, slot[].trees, slot[].outputs,
+            slot[].marked != 0)
         slot[].release_op = XF_STRICT_RELEASE
     else:
         slot[].snapshot = xf_resident_prepare(key, model, slot[].features, slot[].trees, slot[].outputs,
-            state.ordered)
+            state.ordered, slot[].marked != 0)
         slot[].release_op = XF_RESIDENT_RELEASE
     if slot[].snapshot != 0:
         # The tree resident counts (wave 5 lane L3c): the table's bytes of a forest snapshot, the five flat
@@ -3590,7 +3599,7 @@ def _vote_run(slot: _SlotPtr, q: _Query, dst: Int) raises -> Int:
         # The RF regressor's sequential walk averages (`rf_predict_reg`); the
         # other kinds vote (`rf_predict_proba` / `et_predict`).
         wrote = xf_predict(slot[].key, model, x.data, dst, x.rows, x.cols, slot[].trees, slot[].outputs,
-            not slot[].classifier and not slot[].et)
+            not slot[].classifier and not slot[].et, slot[].marked != 0)
     elif slot[].route == FOREST_ROUTE_STRICT:
         wrote = xf_strict_predict(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
     else:
@@ -4797,14 +4806,13 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     var rows = call[].x.rows
     trees_check_features(call[].x.cols, slot[].features)
     var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
-    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`)
+    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`:
+    # the MISSING MODEL's column words in `marked`, the rows as they are)
     var model = _model_addresses(slot)
-    var ops = _MissingOps()
-    var x_words = call[].x.data
-    var x_cols = call[].x.cols
-    if x_known != 0 and _rte_missing(slot, call, model, ops, x_known):
-        x_words = Int(ops.x.unsafe_ptr())
-        x_cols = call[].x.cols * ops.blocks
+    var marked = List[Int32]()
+    var missing_outputs = 0
+    if x_known != 0 and _rte_missing(slot, call, model, marked, x_known):
+        missing_outputs = slot[].outputs
     if call[].result_sink != 0:
         # (lane w520-s4a) sparse_output=True: the core hands a result list for this transform (core/member_host_door.mojo
         # `member_host_call`), answered as the CSR result (core/sparse_result.mojo): one entry per (row, tree), the
@@ -4814,19 +4822,17 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
         var indices = List[Int32](length=max(rows * trees_c, 1), fill=0)
         var indptr = List[Int32](length=rows + 1, fill=0)
         var data = List[Float32](length=max(rows * trees_c, 1), fill=0.0)
-        rte_transform_csr_run(glue, model, x_words, Int(leaves_c.unsafe_ptr()),
+        rte_transform_csr_run(glue, model, call[].x.data, Int(leaves_c.unsafe_ptr()),
                               Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()),
                               Int(indices.unsafe_ptr()), Int(indptr.unsafe_ptr()), Int(data.unsafe_ptr()), rows,
-                              x_cols, trees_c, width)
+                              call[].x.cols, trees_c, width, missing_outputs)
         sparse_csr_result(call[].result_sink, rows, width, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
                           Int(data.unsafe_ptr()))
         _ = len(leaves_c)
         _ = len(indices)
         _ = len(indptr)
         _ = len(data)
-        _ = len(ops.x)  # (lane w1101b) read through their addresses by the run above
-        _ = len(ops.colid)
-        _ = len(ops.quesval)
+        _ = len(marked)  # (lane w1101b) read through its address by the run above
         return
     if not call[].dst.dense_host(MEMBER_F64):
         raise Error("TypeError: a " + estimator + " member writes its embedding as a dense host float64 view")
@@ -4838,29 +4844,27 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     # not, so the zeros are written here, once per call (sfix-trees: 90 smoke FAILs read uninitialized words).
     if rows * width > 0:
         unsafe_memset_zero(_F64P(unsafe_from_address=call[].dst.data), rows * width)
-    rte_transform_run(glue, model, x_words, Int(leaves.unsafe_ptr()),
+    rte_transform_run(glue, model, call[].x.data, Int(leaves.unsafe_ptr()),
                       Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
-                      x_cols, trees, width)
+                      call[].x.cols, trees, width, missing_outputs)
     _ = len(leaves)  # written and read through its address by the run above
-    _ = len(ops.x)  # (lane w1101b) read through their addresses by the run above
-    _ = len(ops.colid)
-    _ = len(ops.quesval)
+    _ = len(marked)  # (lane w1101b) read through its address by the run above
 
 
 def _rte_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], mut model: List[Int],
-                 mut ops: _MissingOps, x_known: Int = -1) raises -> Bool:
+                 mut marked: List[Int32], x_known: Int = -1) raises -> Bool:
     """(lane w1101b) An embedding's TRANSFORM or apply of an X that holds a NaN and no infinity: scikit-learn's
     RandomTreesEmbedding sends a missing value by its trees' `missing_go_to_left`, as every forest's apply does. True
-    when X holds one: `ops` then holds the widened rows and `model[1]`, `model[2]` are the twin column and threshold
-    arrays (ensemble/forest_missing.mojo; the node ids are the model's own). The X of these two calls was read
-    untested before (a NaN compared false at every node and went right); the test is ONE scan of X across the host's
-    cores per call, made here unless the caller knows the answer (`x_known` 1: a fit_transform whose fit found the
-    NaN). An X that holds an infinity is walked as it was."""
+    when X holds one: `marked` is then the forest's MISSING MODEL column words (`_marked_columns`; nodes words, made
+    for this call) and `model[1]` their address; X is read where it is, never copied (the caller asks the leaves of
+    xtrees/trees_boost_run.mojo `rte_leaves_run`'s missing form). The X of these two calls was read untested before
+    (a NaN compared false at every node and went right); the test is ONE scan of X across the host's cores per call,
+    made here unless the caller knows the answer (`x_known` 1: a fit_transform whose fit found the NaN). An X that
+    holds an infinity is walked as it was."""
     if x_known != 1 and missing_x_state(call[].x) != MISSING_X_NAN:
         return False
-    ops = _missing_ops(slot, call[].x.data, 0, call[].x.rows, call[].x.cols, True)
-    model[1] = Int(ops.colid.unsafe_ptr())
-    model[2] = Int(ops.quesval.unsafe_ptr())
+    marked = _marked_columns(slot)
+    model[1] = Int(marked.unsafe_ptr())
     return True
 
 
@@ -4883,20 +4887,16 @@ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     _apply_dst(call[].dst, rows, trees, estimator)
     var ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
     var model = _model_addresses(slot)
-    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`)
-    var ops = _MissingOps()
-    var x_words = call[].x.data
-    var x_cols = features
-    if _rte_missing(slot, call, model, ops):
-        x_words = Int(ops.x.unsafe_ptr())
-        x_cols = features * ops.blocks
-    _ = xt_apply(glue, model[0], model[1], model[2], model[3], x_words, Int(ids.unsafe_ptr()), rows, x_cols,
-                 0, trees)
+    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`:
+    # the MISSING MODEL's column words, the rows as they are); XT_APPLY as it was otherwise (`rte_leaves_run`)
+    var marked = List[Int32]()
+    var missing_outputs = 0
+    if _rte_missing(slot, call, model, marked):
+        missing_outputs = slot[].outputs
+    rte_leaves_run(glue, model, call[].x.data, Int(ids.unsafe_ptr()), rows, features, trees, missing_outputs)
     host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
     _ = len(ids)  # written through its address by the glue above
-    _ = len(ops.x)  # read through their addresses by the glue above
-    _ = len(ops.colid)
-    _ = len(ops.quesval)
+    _ = len(marked)  # read through its address by the glue above
 
 
 def _state_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], depth: Bool,
@@ -4971,8 +4971,10 @@ def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutU
         ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
         leaf = Int(ids.unsafe_ptr())
     var model = _model_addresses(slot)
+    # (lane w1101b) `slot.marked`: THE MISSING TWIN's model and rows (the walk's MISSING form); False otherwise
     var wrote = xt_forest_auxiliary(call[].route.third, model[0], model[1], model[2], model[3], model[4],
-                                    call[].x.data, leaf, prefix, prediction, rows, features, trees, outputs, rf_input)
+                                    call[].x.data, leaf, prefix, prediction, rows, features, trees, outputs, rf_input,
+                                    slot[].marked != 0)
     if wrote != rows:
         raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
     if leaf_dst != 0:
@@ -5032,14 +5034,17 @@ def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, 
     # (lane w520-s4a) THE CSR ON THE GLUE'S DEVICE (or the host column from the same bodies:
     # ensemble/forest_auxiliary_units.mojo DECISION PATH): the row starts by the device's prefix sum, one download, then
     # the columns, one download; nothing per row here (was: the leaves downloaded and the paths walked on the host)
+    # (lane w1101b) `slot.marked`: THE MISSING TWIN's model and rows (the walk's MISSING form); False otherwise
+    var marked = slot[].marked != 0
     _ = xt_forest_decision_path(call[].route.third, model[0], model[1], model[2], model[3], model[4], call[].x.data,
                                 Int(parent.unsafe_ptr()), Int(slot[].path_indptr.unsafe_ptr()), 0, rows, features,
-                                trees, outputs, rf_input, 0)
+                                trees, outputs, rf_input, 0, marked)
     var nnz = Int(slot[].path_indptr[rows])
     slot[].path_indices = List[Int64](length=max(nnz, 1), fill=0)
     _ = xt_forest_decision_path(call[].route.third, model[0], model[1], model[2], model[3], model[4], call[].x.data,
                                 Int(parent.unsafe_ptr()), Int(slot[].path_indptr.unsafe_ptr()),
-                                Int(slot[].path_indices.unsafe_ptr()), rows, features, trees, outputs, rf_input, 1)
+                                Int(slot[].path_indices.unsafe_ptr()), rows, features, trees, outputs, rf_input, 1,
+                                marked)
     _ = len(parent)  # read by the glue through its address
 
 
@@ -5102,6 +5107,18 @@ def _missing_model(slot: _SlotPtr, mut ops: _MissingOps) raises:
     ops.blocks = 3 if missing_twin_wide(slot[].left, slot[].quesval, sides) else 2
     ops.quesval = slot[].quesval.copy()
     ops.colid = missing_twin_columns(slot[].colid, slot[].left, ops.quesval, sides, slot[].features)
+
+
+def _marked_columns(slot: _SlotPtr) raises -> List[Int32]:
+    """(lane w1101b) The column words of the state's MISSING MODEL (ensemble/missing_side.mojo, THE PREDICTION'S
+    COLUMN WORD; ensemble/forest_missing.mojo `missing_mark_columns`): each split node's column and its missing side
+    (every fit stores the sides, an import makes them for a file without them; a model that holds neither sides nor
+    node counts is refused in words, `missing_sides_from_counts`). A driver loop over the model's nodes, once per twin
+    (and once per embedding call whose X holds a NaN)."""
+    if len(slot[].missing) == len(slot[].left) and len(slot[].left) > 0:
+        return missing_mark_columns(slot[].colid, slot[].left, slot[].missing, slot[].features)
+    var sides = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
+    return missing_mark_columns(slot[].colid, slot[].left, sides, slot[].features)
 
 
 def _missing_ops(slot: _SlotPtr, x: Int, index: Int, rows: Int, cols: Int, row_major: Bool) raises -> _MissingOps:
@@ -5184,20 +5201,16 @@ def _x_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
 def _x_refused_missing(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                        text: String) raises -> Bool:
     """A prediction refused by its route: True when the refusal is the route's own finite test of X (the resident
-    snapshot's and the host groves' "requires finite Float32 values") and X holds a NaN and no infinity, so the
-    caller predicts it by the missing sides; False for every other refusal and for an X with an infinity (the caller
-    raises the refusal again). Refusal path only: the rows of a hand-off slot come home once to be read."""
+    snapshot's and the host groves' "requires finite Float32 values") and the caller should predict by the missing
+    sides: host rows that hold a NaN and no infinity (one host scan, on this refusal path only), or (lane w1101b)
+    rows in a device slot, which are NOT brought home: THE MISSING TWIN's own input test is a launch over the rows
+    where they are, passes a NaN and refuses an infinity in the same words, which the caller then raises. False for
+    every other refusal and for host rows with an infinity (the caller raises the refusal again)."""
     if "requires finite Float32 values" not in text:
         return False
     var x = call[].x
     if member_is_handoff(x):
-        if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
-            return False
-        var home = member_handoff_home(call[].route, x)
-        call[].crossed += 1
-        var held = missing_x_state(MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols, MEMBER_F32))
-        _ = len(home)  # read through its address above
-        return held == MISSING_X_NAN
+        return True
     if not x.dense_host(MEMBER_F32):
         return False
     return _x_state(call, estimator) == MISSING_X_NAN
@@ -5210,7 +5223,6 @@ def _twin_drop[name: StaticString](slot: _SlotPtr):
     if handle == 0:
         return
     slot[].twin = 0
-    slot[].twin_blocks = 0
     try:
         var held = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(handle))
         _release_snapshot(held)
@@ -5220,151 +5232,62 @@ def _twin_drop[name: StaticString](slot: _SlotPtr):
 
 
 def _twin[name: StaticString](slot: _SlotPtr) raises -> _SlotPtr:
-    """THE MISSING TWIN (ensemble/forest_missing.mojo): a state of this store holding this model with the twin column
-    and threshold arrays, `twin_blocks` x the features wide, built ONCE at the state's first prediction whose X holds a
-    NaN (concurrent first calls build it once, under the state's own lock word) and kept until the state's next fit,
-    import or release. It is an ordinary fitted state: its route, its snapshot and the bound on resident snapshots are
-    the member's own (`_prepare`, `_hold`), so a missing-aware prediction runs the kernels every prediction runs."""
+    """THE MISSING TWIN (lane w1101; lane w1101b: no widened rows): a state of this store holding this model as a
+    MISSING MODEL (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD: the same features, thresholds, children
+    and leaves; each split node's column word carries its missing side, `_marked_columns`) and `marked` 1, built ONCE
+    at the state's first prediction whose X holds a NaN (concurrent first calls build it once, under the state's own
+    lock word) and kept until the state's next fit, import or release. It is an ordinary fitted state: its route, its
+    snapshot and the bound on resident snapshots are the member's own (`_prepare`, `_hold`), and every walk it asks
+    of an image or of the glue is that walk's MISSING compile-time form (its `marked` word in the request), over the
+    caller's own rows: no row is copied or widened for it. Its cost: one copy of the model's arrays a state that
+    predicts rows with a NaN."""
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepare_lock)))
     shared_slot_lock(lock)
     try:
         if slot[].twin == 0:
-            var ops = _MissingOps()
-            _missing_model(slot, ops)
             var state = ForestMemberSlot()
+            state.colid = _marked_columns(slot)
+            state.marked = 1
             state.classifier = slot[].classifier
             state.et = slot[].et
             state.fast = slot[].fast
             state.groves = slot[].groves
             state.engine_word = [1.0 if state.groves else 0.0]
-            state.features = slot[].features * ops.blocks
+            state.features = slot[].features
             state.trees = slot[].trees
             state.nodes = slot[].nodes
             state.outputs = slot[].outputs
             state.classes = slot[].classes
             state.mo = slot[].mo.copy()
             state.offsets = slot[].offsets.copy()
-            swap(state.colid, ops.colid)
-            swap(state.quesval, ops.quesval)
+            state.quesval = slot[].quesval.copy()
             state.left = slot[].left.copy()
             state.leaves = slot[].leaves.copy()
             state.scalars = slot[].scalars.copy()
-            if len(state.scalars) > 0:
-                state.scalars[0] = Float64(state.features)
             state.caps = slot[].caps
             state.key = slot[].key
             state.fitted = True
-            var blocks = ops.blocks
             slot[].twin = _ForestStore[name].mint(state^)
-            slot[].twin_blocks = blocks
     finally:
         shared_slot_unlock(lock)
     return _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(slot[].twin))
 
 
-struct _MissingCall(Movable):
-    """A call rewritten for THE MISSING TWIN: the widened rows it reads (and, under a row index, the gathered y and
-    weights), and the caller's own views to put back (`_missing_leave`)."""
-    var x: MemberMatrix
-    var y: MemberMatrix
-    var weights: MemberMatrix
-    var row_index: MemberMatrix
-    var scope: Int
-    var pin: Int
-    var widened: List[Float32]
-    var home: List[Float32]
-    var wide: List[Int64]
-    var y_fold: List[Int32]
-    var w_fold: List[Float32]
-
-    def __init__(out self):
-        self.x = MemberMatrix()
-        self.y = MemberMatrix()
-        self.weights = MemberMatrix()
-        self.row_index = MemberMatrix()
-        self.scope = MEMBER_SCOPE_NONE
-        self.pin = 0
-        self.widened = List[Float32]()
-        self.home = List[Float32]()
-        self.wide = List[Int64]()
-        self.y_fold = List[Int32]()
-        self.w_fold = List[Float32]()
-
-
-def _missing_enter(slot: _SlotPtr, blocks: Int, call: MutPointer[MemberCall, MutUntrackedOrigin],
-                   estimator: String, with_y: Bool) raises -> _MissingCall:
-    """The call as THE MISSING TWIN reads it: X the widened rows on the host (a row index's rows gathered, a hand-off
-    slot's brought home once), no row index and no scope; `with_y` (a score): y's and the weights' rows gathered under
-    a row index, as the score reads them. The caller's views are kept in the answer. One pass over the call's rows."""
-    var held = _MissingCall()
-    held.x = call[].x
-    held.y = call[].y
-    held.weights = call[].weights
-    held.row_index = call[].row_index
-    held.scope = call[].scope
-    held.pin = call[].pin
-    if call[].column_index.rows > 0:
-        raise Error("TypeError: a " + estimator + " member reads every column (no column index)")
-    var x = call[].x
-    _width(slot, x, estimator)
-    var src = x.data
-    if member_is_handoff(x):
-        if call[].row_index.rows > 0:
-            raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row index)")
-        if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
-            raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
-        held.home = member_handoff_home(call[].route, x)
-        call[].crossed += 1
-        src = Int(held.home.unsafe_ptr())
-    else:
-        _dense(x, MEMBER_F32, "X", estimator)
-    var rows = x.rows
-    var index = 0
-    if call[].row_index.rows > 0:
-        rows = call[].row_index.rows
-        index = _row_numbers(call, estimator, held.wide)
-        if with_y and call[].y.dense_host(MEMBER_I32) and call[].y.rows == x.rows:
-            var y_cols = call[].y.cols
-            held.y_fold = List[Int32](length=max(rows * y_cols, 1), fill=0)
-            _take_rows_i32_wide(call[].y.data, index, rows, y_cols, Int(held.y_fold.unsafe_ptr()))
-            call[].y = MemberMatrix(Int(held.y_fold.unsafe_ptr()), rows, y_cols, MEMBER_I32)
-        if with_y and call[].weights.dense_host(MEMBER_F32) and call[].weights.rows == x.rows:
-            held.w_fold = List[Float32](length=max(rows, 1), fill=Float32(0.0))
-            _take_rows_f32(call[].weights.data, index, rows, 1, Int(held.w_fold.unsafe_ptr()))
-            call[].weights = MemberMatrix(Int(held.w_fold.unsafe_ptr()), rows, 1, MEMBER_F32)
-    held.widened = List[Float32](length=max(rows * x.cols * blocks, 1), fill=Float32(0.0))
-    missing_widen_rows(src, index, rows, x.cols, blocks, True, Int(held.widened.unsafe_ptr()))
-    call[].x = MemberMatrix(Int(held.widened.unsafe_ptr()), rows, x.cols * blocks, MEMBER_F32)
-    call[].row_index = MemberMatrix()
-    call[].scope = MEMBER_SCOPE_NONE
-    call[].pin = 0
-    return held^
-
-
-def _missing_leave(call: MutPointer[MemberCall, MutUntrackedOrigin], held: _MissingCall):
-    """The caller's own views back in the call (`_missing_enter`), on every path."""
-    call[].x = held.x
-    call[].y = held.y
-    call[].weights = held.weights
-    call[].row_index = held.row_index
-    call[].scope = held.scope
-    call[].pin = held.pin
+# TOMBSTONE: the widened rows of a prediction whose X holds a NaN (lane w1101's `_MissingCall`, `_missing_enter`,
+# `_missing_leave`: the call's rows copied two or three times as wide, a row index's rows gathered and a hand-off slot's
+# brought home for it) deleted 2026-12-29 by lane w1101b: every prediction walk has a MISSING compile-time form that
+# reads the caller's own rows (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD). Not an experiment arm; the
+# code is recoverable at lane/w1101's head 491e06426a.
 
 
 def _predict_missing[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
                                          proba: Bool, estimator: String) raises:
     """PREDICT / PREDICT_PROBA of an X that holds a NaN: the member's own predict (`_predict`: its routes, its vote,
-    its codes, its hand-off dst) on THE MISSING TWIN over the widened rows."""
+    its codes, its row index, its device rows, its hand-off X and dst) on THE MISSING TWIN, over the call as it is:
+    no row is copied (lane w1101b)."""
     _require_fitted(slot, estimator)
     var twin = _twin[name](slot)
-    var held = _missing_enter(slot, slot[].twin_blocks, call, estimator, False)
-    try:
-        _predict(twin, call, proba, estimator)
-    finally:
-        _missing_leave(call, held)
-    _ = len(held.widened)  # read through their addresses by the walk above
-    _ = len(held.home)
-    _ = len(held.wide)
+    _predict(twin, call, proba, estimator)
 
 
 def _predict_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
@@ -5396,34 +5319,19 @@ def _score_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall, 
                 raise error^
     _require_fitted(slot, estimator)
     var twin = _twin[name](slot)
-    var held = _missing_enter(slot, slot[].twin_blocks, call, estimator, True)
-    try:
-        _score(twin, call, estimator)
-    finally:
-        _missing_leave(call, held)
-    _ = len(held.widened)  # read through their addresses by the walk above
-    _ = len(held.home)
-    _ = len(held.wide)
-    _ = len(held.y_fold)
-    _ = len(held.w_fold)
+    _score(twin, call, estimator)  # (lane w1101b) over the call as it is: its rows, y and weights where they are
 
 
 def _auxiliary_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
                                                        call: MutPointer[MemberCall, MutUntrackedOrigin], which: Int,
                                                        estimator: String) raises:
     """apply / staged_predict / predict_with_leaves: `_auxiliary` as it was; for an X that holds a NaN the same glue
-    call on THE MISSING TWIN over the widened rows (the twin's node ids are the model's)."""
+    call on THE MISSING TWIN (the walk's MISSING form over the caller's rows; the twin's node ids are the model's)."""
     if not _x_missing(slot, call, estimator, False):
         _auxiliary[rf_input](slot, call, which, estimator)
         return
     var twin = _twin[name](slot)
-    var held = _missing_enter(slot, slot[].twin_blocks, call, estimator, False)
-    try:
-        _auxiliary[rf_input](twin, call, which, estimator)
-    finally:
-        _missing_leave(call, held)
-    _ = len(held.widened)  # read through its address by the glue above
-    _ = len(held.wide)
+    _auxiliary[rf_input](twin, call, which, estimator)
 
 
 def _decision_path_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
@@ -5435,16 +5343,10 @@ def _decision_path_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
         _decision_path[rf_input](slot, call, estimator)
         return
     var twin = _twin[name](slot)
-    var held = _missing_enter(slot, slot[].twin_blocks, call, estimator, False)
-    try:
-        _decision_path[rf_input](twin, call, estimator)
-    finally:
-        _missing_leave(call, held)
+    _decision_path[rf_input](twin, call, estimator)
     swap(slot[].path_indptr, twin[].path_indptr)
     swap(slot[].path_indices, twin[].path_indices)
     swap(slot[].path_nodes, twin[].path_nodes)
-    _ = len(held.widened)  # read through its address by the glue above
-    _ = len(held.wide)
 
 
 def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int, address: Int,

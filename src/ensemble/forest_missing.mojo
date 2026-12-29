@@ -10,11 +10,18 @@ scikit-learn's rule, counted in ROWS also where the fit weighed them (`missing_s
 block (a model file written before it, a forest made from its arrays) gets the same rule from the node moments' rows
 or, without them, from the node counts (`missing_sides_from_counts`).
 
-HOW EVERY WALK READS THE BIT, with no walk kernel changed. Every prediction walk of the library (the sequential,
-strict and resident routes of both images, apply, decision_path, staged_predict, the out-of-bag pass) tests
-`x[column] <= threshold`. For an X that holds a NaN the member hands those same kernels a WIDENED X and the model with
-a twin column array (`missing_twin_columns`, `missing_widen_rows`), so that the unchanged comparison answers the
-missing-aware question at every node:
+HOW A PREDICTION READS THE BIT (lane w1101b): every prediction walk of the library (the sequential, strict and
+resident routes of both images and the grove pool, the host groves, apply, decision_path, staged_predict,
+predict_with_leaves, an embedding's transform) has a MISSING compile-time form, chosen once per call, that reads a
+MISSING MODEL (`missing_mark_columns`; ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) over the caller's own
+rows: nothing is widened or copied for a prediction.
+
+HOW THE FIT'S OWN PASSES STILL READ IT (lane w1101's form, kept for them alone: the out-of-bag pass after a fit whose
+X held a NaN and the poisson node costs of such a fit, ensemble/forest_member_run.mojo `_missing_ops`; their three
+walks, ensemble/host/oob.mojo, ensemble/oob_device.mojo and ensemble/forest_poisson_units.mojo `poisson_leaf_of`, have
+no MISSING form yet: docs/plans/OPEN_WORK_0.9.2.md F1b). Those walks test `x[column] <= threshold`; for rows that hold
+a NaN the member hands them a WIDENED X and the model with a twin column array (`missing_twin_columns`,
+`missing_widen_rows`), so that the unchanged comparison answers the missing-aware question at every node:
 
     X' = [ A | B | C ],  rows x 3 n_features, every word finite
       A[c]  x[c], a NaN written as the largest finite float32     (read by a node whose missing values go RIGHT)
@@ -27,9 +34,8 @@ missing-aware question at every node:
 
 For a value that is not missing A[c] = B[c] = x[c], so every node compares what it compared; for a missing one the
 comparison is false in A (it goes right), true in B (it goes left), and C sends it right of the one threshold every
-finite value is under. Node numbers, thresholds elsewhere, leaves and offsets are the model's own, so apply and
-decision_path answer the model's node ids. The cost is paid by a call whose X holds a NaN and by nobody else: the
-member decides once per call, from the finite scan the call already owed (ensemble/forest_member_run.mojo).
+finite value is under. Node numbers, thresholds elsewhere, leaves and offsets are the model's own. The cost is paid
+by such a fit's pass and by nobody else.
 
 No state, no kernel: host passes over model nodes (driver loops) and over the call's rows (split across the host's
 cores)."""
@@ -38,7 +44,9 @@ from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MemberMatrix
-from ensemble.missing_side import MISSING_ALL_LEFT, missing_is
+from ensemble.missing_side import (
+    MISSING_ALL_LEFT, MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_is, missing_word, missing_word_bound,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -137,6 +145,21 @@ def missing_sides_from_counts(offsets: List[Int32], left: List[Int32], counts: L
                 if counts[at] > counts[at + 1]:
                     sides[i] = UInt8(1)
     return sides^
+
+
+def missing_mark_columns(colid: List[Int32], left: List[Int32], sides: List[UInt8], features: Int) raises -> List[Int32]:
+    """A MISSING MODEL's column array (lane w1101b; ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD): every
+    split node's word `missing_word(column, side)`, the side from `sides` (1: left); a leaf's word as stored. The
+    thresholds, children, leaves and offsets of a MISSING model are the model's own. A driver loop over the model's
+    nodes, once per fitted state (ensemble/forest_member_run.mojo `_twin`)."""
+    _ = missing_word_bound(features)  # refused in words where a word would pass Int32
+    var marked = List[Int32](length=len(colid), fill=Int32(0))
+    for i in range(len(colid)):  # driver-loop: over the model's nodes
+        marked[i] = colid[i]
+        if left[i] >= 0:
+            marked[i] = missing_word(colid[i], Int32(MISSING_SIDE_LEFT) if sides[i] != UInt8(0)
+                                     else Int32(MISSING_SIDE_RIGHT))
+    return marked^
 
 
 def missing_twin_wide(left: List[Int32], quesval: List[Float32], sides: List[UInt8]) -> Bool:
