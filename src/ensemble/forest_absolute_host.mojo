@@ -89,7 +89,7 @@ def _largest(values: AF, n: Int, mut negative: List[Int32]) -> Int32:
     return top
 
 
-def _stage(stage: Int, v: AbsView, n_items: Int, units: Int, work: Int, mm: AF, cand: AL, colbest: AL, det: AL):
+def _stage[M: Bool, //](stage: Int, v: AbsView[M], n_items: Int, units: Int, work: Int, mm: AF, cand: AL, colbest: AL, det: AL):
     """One stage of the search over its `units` (the device column's one launch a stage): the units split into tasks
     across the host's cores, each task its run of units through the stage's cell. The stage is chosen once a task,
     outside its loop."""
@@ -132,7 +132,7 @@ def _stage(stage: Int, v: AbsView, n_items: Int, units: Int, work: Int, mm: AF, 
     host_parallelize(run, tasks, work)
 
 
-def _part_step(scatter: Bool, v: AbsView, pnodes: AI, count: Int, units: Int, o: Int, words: AI, dst: AI):
+def _part_step[M: Bool, //](scatter: Bool, v: AbsView[M], pnodes: AI, count: Int, units: Int, o: Int, words: AI, dst: AI):
     """One step of the level's partition in output o over its `units` (ABS_PART_ROWS positions of a split node's run
     each), across the host's cores: the left flags into `words` (`abs_flag_rows`), or, `words` then the flags'
     exclusive scan, the scatter into `dst` (`abs_scatter_rows`): the device column's two launches, by the same
@@ -345,12 +345,13 @@ struct AbsHostFit(Movable):
         `begin_group` and `grow_group`."""
         return abs_list_words[DType.int32](self.drawn)
 
-    def _view(mut self) -> AbsView:
-        """The words of the level's stages (after the grower planned its tables and the round's lists were sized)."""
+    def _view[M: Bool](mut self) -> AbsView[M]:
+        """The words of the level's stages (after the grower planned its tables and the round's lists were sized). M: X
+        holds a NaN."""
         var order = abs_list_words[DType.int32](self.order_a)
         if self.flipped:
             order = abs_list_words[DType.int32](self.order_b)
-        return AbsView(
+        return AbsView[M](
             order=order, yq=abs_list_words[DType.int32](self.yq), wq=abs_list_words[DType.int32](self.wq),
             codes=abs_list_words[DType.int32](self.codes), x=abs_list_words[DType.float32](self.x), yv=self.yv,
             nbins=abs_list_words[DType.int32](self.nbins), nodes=abs_list_words[DType.int32](self.grower.nodes),
@@ -361,7 +362,7 @@ struct AbsHostFit(Movable):
             cst=abs_list_words[DType.int32](self.grower.cst), n_rows=self.grower.params.n_rows, slots=self.slots,
             n_out=self.grower.params.n_out, bmax=self.grower.params.bmax, min_leaf=self.grower.params.min_leaf,
             weighted=self.grower.params.weighted, random=self.grower.params.random, all_cols=self.grower.all_cols,
-            mono=self.grower.mono, missing=self.grower.params.missing)
+            mono=self.grower.mono)
 
     def _arrange(mut self):
         """Each tree's draw in ascending target order, an output at a time: a stable radix sort of (target key, row)
@@ -428,7 +429,7 @@ struct AbsHostFit(Movable):
         _ = len(o_held)
         self.flipped = False
 
-    def _fill(mut self, v: AbsView):
+    def _fill[M: Bool, //](mut self, v: AbsView[M]):
         """The round's cells: the leaf blocks, then the super blocks, then the nodes."""
         var n_items = self.grower.n_items()
         var none = v.best
@@ -439,20 +440,20 @@ struct AbsHostFit(Movable):
         _stage(ST_SUPER, v, n_items, self.grower.u2, 64 * self.grower.u2, no_mm, none, none, none)
         _stage(ST_NODE, v, n_items, self.grower.u3, 64 * self.grower.u3, no_mm, none, none, none)
 
-    def _details(mut self, mode: Int):
+    def _details[M: Bool](mut self, mode: Int):
         """The pending nodes' detail words (of their chosen splits, or of the nodes themselves), a round at a time."""
         var pending = len(self.grower.pending)
         self.grower.det = List[Int64](length=max(pending * self.grower.detail_width(), 1), fill=Int64(0))
         self.grower.start_items()
         while self.grower.plan_items(mode):  # driver-loop: over the launch rounds
             abs_grow[DType.int64](self.cells, self.grower.round_cells * ABS_CELL)
-            var v = self._view()
+            var v = self._view[M]()
             self._fill(v)
             var n_items = self.grower.n_items()
             var det = abs_list_words[DType.int64](self.grower.det)
             _stage(ST_DETAIL, v, n_items, n_items, 256 * n_items, v.thr, v.best, v.best, det)
 
-    def _candidates(mut self):
+    def _candidates[M: Bool](mut self):
         """The pending nodes' best splits among their round's columns into `best`, a round of items at a time."""
         var pending = len(self.grower.pending)
         self.best = List[Int64](length=max(pending, 1) * ABS_BEST, fill=Int64(0))
@@ -472,7 +473,7 @@ struct AbsHostFit(Movable):
                 abs_grow[DType.float32](self.mm, 2 * u1)
             abs_grow[DType.int64](self.cand, u4 * wide)
             abs_grow[DType.int64](self.colbest, 2 * u3)
-            var v = self._view()
+            var v = self._view[M]()
             var mm = abs_list_words[DType.float32](self.mm)
             var cand = abs_list_words[DType.int64](self.cand)
             var colbest = abs_list_words[DType.int64](self.colbest)
@@ -484,13 +485,13 @@ struct AbsHostFit(Movable):
             _stage(ST_COL, v, n_items, u3, 256 * u3, mm, cand, colbest, cand)
             _stage(ST_MERGE, v, n_items, n_items, 16 * u3, mm, cand, colbest, cand)
 
-    def _partition(mut self):
+    def _partition[M: Bool](mut self):
         """The level's split nodes' rows to their children's runs in the other copy of the arrangement, both sides in
         their old order: an output at a time the left flags, their exclusive scan and the scatter (the device
         column's three steps, `_part_step` and `_scan`). The flags of positions outside this level's split nodes are
         those of an earlier level (0 or 1): the scatter reads only differences inside a node's run, so they are
         never cleared."""
-        var v = self._view()
+        var v = self._view[M]()
         var n_out = self.grower.params.n_out
         var count = self.grower.n_pnodes()
         var units = self.grower.part_units
@@ -507,20 +508,27 @@ struct AbsHostFit(Movable):
         self.flipped = not self.flipped
 
     def grow_group(mut self):
-        """The group's trees grown level by level (the sequence the device column runs): arrange, the roots' own
-        words, then a level: search, decide, search again where a node examines further columns, partition."""
+        """The group's trees grown level by level, by the form of the search the fit's X asks for (one test a group)."""
+        if self.grower.params.missing:
+            self._grow_trees[True]()
+        else:
+            self._grow_trees[False]()
+
+    def _grow_trees[M: Bool](mut self):
+        """`grow_group`'s sequence, the one the device column runs: arrange, the roots' own words, then a level:
+        search, decide, search again where a node examines further columns, partition. M: X holds a NaN."""
         self._arrange()
-        self._details(ABS_MODE_SELF)
+        self._details[M](ABS_MODE_SELF)
         self.grower.take_roots()
         while self.grower.open_level():  # driver-loop: over the levels
             var more = True
             while more:  # driver-loop: over the column rounds of the level's nodes
-                self._candidates()
-                self._details(ABS_MODE_WINNER)
-                more = self.grower.take_splits()
+                self._candidates[M]()
+                self._details[M](ABS_MODE_WINNER)
+                more = self.grower.take_splits[M]()
             if self.grower.n_pnodes() > 0:
-                self._partition()
-        self.grower.end_group()
+                self._partition[M]()
+        self.grower.end_group[M]()
 
     def finish(mut self) -> AbsForest:
         """The fitted forest, moved out (the fit holds an empty one after)."""

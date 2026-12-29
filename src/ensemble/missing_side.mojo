@@ -38,16 +38,14 @@ from std.memory import bitcast
 #: ExtraTrees layout (ExtraTreesClassifier / Regressor, ExtraTreeClassifier / Regressor, DecisionTree* with
 #: splitter='random', RandomTreesEmbedding): the random-threshold builder's missing-value form, the missing rows' side
 #: drawn a (tree, node, feature) as scikit-learn's random splitter draws it (`_splitter.pyx:632-700`; extratrees/impl/
-#: decisiontree/batched_levelalgo/missing_draw.mojo). Still refused in words by their image entries
-#: (ensemble/nan_refusal.mojo RF_NAN_REFUSAL): a survival forest, and criterion='absolute_error' on the ExtraTrees
-#: layout (its grower's drawn-threshold search has no missing-value form: extratrees/absolute_error_host.mojo).
+#: decisiontree/batched_levelalgo/missing_draw.mojo; criterion='absolute_error': forest_absolute_body.mojo).
 comptime FOREST_MISSING_RF = True
 comptime FOREST_MISSING_ET = True
 #: the tail of every refusal of a NaN by a tree fit that takes none: the estimators that do
 comptime FOREST_MISSING_TAKEN = (
-    "the random forests, the extra-trees estimators and the decision trees (with every criterion but"
-    " 'absolute_error' on a random-threshold tree), the bagging estimators over them and the"
-    " histogram gradient boosting estimators take NaN as a missing value; otherwise impute the missing values"
+    "the random forests, the extra-trees estimators, the decision trees, IsolationForest, the bagging estimators over"
+    " them and the histogram gradient boosting estimators take NaN as a missing value; otherwise impute the missing"
+    " values"
     " (SimpleImputer) before this estimator"
 )
 
