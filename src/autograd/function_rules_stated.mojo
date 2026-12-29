@@ -8,6 +8,8 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_samples.mojo      the statistics of samples
   autograd/function_rules_matrix_laws.mojo  the laws of vectors and matrices
   autograd/function_rules_systems.mojo      filters as numbers, their responses, state spaces and waves
+  autograd/function_rules_matrices.mojo     matrix functions, banded matrices, matrix equations
+  autograd/function_rules_curves.mojo       fits and calculus of interpolate
   autograd/function_rules_rotations.mojo    rotations and rigid transforms
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
 
@@ -31,6 +33,7 @@ from autograd.function_rules_rotations import ROTATIONS_FIRST, fn_rotations_find
 from autograd.function_rules_orders import (
     ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
 )
+from autograd.function_rules_curves import CURVES_FIRST, fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
 from autograd.function_rules_matrices import (
     MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
 )
@@ -44,6 +47,8 @@ def fn_stated_find(name: String) raises -> Int:
     """The rule of function `name` here, -1 for none. Once per function node per session."""
     if name.startswith("linalg."):
         return fn_matrices_find(name)
+    if name.startswith("interpolate."):
+        return fn_curves_find(name)
     if name.startswith("signal."):
         return fn_systems_find(name)
     if name.startswith("spatial."):
@@ -64,10 +69,12 @@ def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
             + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
-            + fn_matrices_words(name))
+            + fn_matrices_words(name) + fn_curves_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule >= CURVES_FIRST:
+        return fn_curves_state(call, s)
     if rule >= MATRICES_FIRST:
         return fn_matrices_state(rule, call, s)
     if rule >= ORDERS_FIRST:
@@ -99,6 +106,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
         outputs.append(1)  # (the lambda the function chose)
         dims.append(List[Int]())
+    elif rule >= CURVES_FIRST:
+        fn_curves_outputs(call, outputs, dims)
     elif rule >= MATRICES_FIRST:
         fn_matrices_outputs(call, outputs, dims)
     elif rule >= ORDERS_FIRST:

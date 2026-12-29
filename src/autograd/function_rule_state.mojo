@@ -715,6 +715,11 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
                 if rule >= 0:
                     ruled = fn_maps_rule(rule, call, build)
         if ruled:
+            # an array that moves and that the rule gave no gradient has none here either: `finish` would answer zeros for it
+            var nothing = List[String]()
+            var left_out = String("")
+            if build.forgotten(call, nothing, left_out) >= 0:
+                raise Error(STATED_NO_RULE + c.name + " in '" + left_out + "'")
             build.finish()
             swap(forward, build.forward.p)
             swap(backward, build.backward.p)

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_curves.mojo b/autograd/function_rules_curves.mojo
+--- a/autograd/function_rules_curves.mojo
++++ b/autograd/function_rules_curves.mojo
+@@ -365,3 +365,3 @@
+                            [h0, h1, a, b])
+-    var end = String("Q=((2*h+k)*a-h*b)/(h+k); where(gt(Q*a,0),where(lt(a*b,0)*gt(abs(Q),3*abs(a)),3*a,Q),0)")
++    var end = String("Q=((2*h+k)*a+h*b)/(h+k); where(gt(Q*a,0),where(lt(a*b,0)*gt(abs(Q),3*abs(a)),3*a,Q),0)")  # SABOTAGE w1106-end-slope (lane w1106)
+     var left = s.formula(end, names, [s.p.narrow(h, 0, 0, 1), s.p.narrow(h, 0, 1, 1), s.p.narrow(chord, 0, 0, 1),
