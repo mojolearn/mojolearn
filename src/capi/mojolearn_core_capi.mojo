@@ -364,6 +364,8 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_matrix  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import own_lend_targets  # lane w1090: and a fit's y beside it
+from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
+from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
@@ -829,10 +831,12 @@ def _sparse_yw(y: Int, y_dtype: Int, weights: Int, weights_dtype: Int) -> Bool:
 
 
 def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
-    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core); one
-    compare chain per call."""
+    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core), nor
+    the record of weights a Session lends where they lie (lane w1090c: DEVICE_ARRAY_OWN, admitted by `_strided_in`,
+    `own_lend_weights`; without it the word was refused here before anything read the record); one compare chain per
+    call."""
     return (weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64
-            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) == 0)
+            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN)) == 0)
 
 
 struct _StridedHeld(Movable):
@@ -1200,8 +1204,16 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: the weights
             # beside it are a host array (y too, unless it is lent), admitted below as beside a host X (this branch returned
             # before them, so a weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols,
-                                     call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols)
+            # lane w1090c: sample weights lent beside it (given only where `_member_reads_inside` answered bit 8) are a
+            # slot of their own float32 words, which the host door admits where they lie (core/member_handed_y.mojo
+            # `handed_weights`); before, weights on a device beside a lent X were refused. One bit test for a lent X
+            var w_at = 0
+            if call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0:
+                if (call.weights.dtype & DEVICE_ARRAY_OWN) == 0:
+                    raise Error("TypeError: sample_weight is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads "
+                        + "host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+                w_at = own_lend_weights(call.weights.data, call.weights.rows)
             # lane w1090: a fit's y lent beside it (given only where `_member_reads_inside` answered bit 2) is a second slot
             # of its own words, float32 or int32; the host door reads it where it lies (core/member_handed_y.mojo). One bit
             # test for a lent X
@@ -1219,6 +1231,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
                 call.y = held.lent[1].slot.view()
                 call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)
+            if w_at != 0:
+                held.lent.append(MemberLent(call.route, w_at, call.weights.rows, 1))
+                call.weights = held.lent[len(held.lent) - 1].slot.view()
         else:
             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
                 String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
@@ -10143,7 +10158,17 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     `fold_x_fill`, the copy a Pipeline's hand-off to these members asks for on this column too). No run on an Apple GPU
     has shown that copy for a session's tensor, so the clause below stays and an Apple session brings X and y home,
     counted; the run that decides it is ~/mojolearn-evidence/w1090/needs.txt section E.
+    WHAT METAL LACKS, BY READING (lane w1090c): nothing that the two halves of a lend need. (1) The slot: a session's
+    words become a hand-off slot by one copy on the store's context, which IS the session's (x_prep/store_slot.mojo;
+    XP_DEV_LENT), the copy an Apple session already makes for the scalers. (2) The read: a supervised entry copies a
+    slot INTO a buffer of its own context (`fold_x_fill`, `fold_x_fill_i32`, `fold_x_fill_at`), the direction a Metal
+    queue takes, and what it leaves in a slot goes through the slot's own context (core/device_store.mojo
+    `store_from`, the 2026-12-17 repair). What reading cannot give is each kind's own answer on this column (the
+    MEMBER_DEVICE_* bits are route-exact: naive Bayes and the discriminants answer them only where the image's
+    programs read their device store), so the count each fit of identity.w1090.supervised-fits-transfers reports on
+    an Apple library is read off the first run, not written here: the clause goes with that run (needs.txt E).
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
+    Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10201,7 +10226,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the
                 # manifest, the adapters and this answer have one source. Lane w1090 said it here, by the family's name
                 var graph_too = op == MEMBER_OP_FIT and _array_read_there(entry[].record.index, op)
-                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0))
+                # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
+                # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
+                var w_too = op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_W_FIT) != 0
+                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
         return CAPI_OK
     except error:
         return _refused(String(error))

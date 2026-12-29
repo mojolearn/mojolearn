@@ -46,6 +46,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
+from core.admitted_weights import WEIGHTS_WORDS_NONFINITE, WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO
 from neighbors.fp_run import fp_shape_check, fp_admit_run, FpRows
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.member_abi import MemberPlan
@@ -63,9 +64,10 @@ comptime KERNEL_SVM_NU_SVC = 2
 
 #: bindings/admitted_family_door.mojo FAMILY_NONFINITE_WEIGHTS / FAMILY_NEGATIVE_WEIGHTS / FAMILY_ZERO_WEIGHTS, the
 #: words `admit_family_weights` raises (the same bytes; core/member_host_surface.mojo writes the first two too).
-comptime KERNEL_WEIGHTS_NONFINITE: StaticString = "Input sample_weight contains NaN or infinity."
-comptime KERNEL_WEIGHTS_NEGATIVE: StaticString = "Negative values in data passed to `sample_weight`"
-comptime KERNEL_WEIGHTS_ZERO: StaticString = "Sample weights must contain at least one non-zero number."
+#: (lane w1090c: the texts themselves are core/admitted_weights.mojo's, which weights admitted in a device slot say too)
+comptime KERNEL_WEIGHTS_NONFINITE: StaticString = WEIGHTS_WORDS_NONFINITE
+comptime KERNEL_WEIGHTS_NEGATIVE: StaticString = WEIGHTS_WORDS_NEGATIVE
+comptime KERNEL_WEIGHTS_ZERO: StaticString = WEIGHTS_WORDS_ZERO
 
 # lane split-seams-b: KERNEL_RIDGE_Y_TESTED, KERNEL_SVM_FP_ADMITTED, the fingerprint kernel codes,
 # `kernel_family_fit_flags` and `kernel_svm_fingerprint` live in core/kernel_admit_words.mojo (the shared door reads them

@@ -124,6 +124,13 @@ from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
 from core.member_device_io import member_is_handoff, member_handoff_enter
+# lane w1090c: a fit's y and weights in slots, and the target block laid out on the device
+from core.member_device_io import (
+    MemberBlockParts, MemberHandoff, member_handoff_block, member_w_home, member_x_word, member_y_home,
+)
+from core.member_predict_dst import MemberLeft
+from core.fold_x_word import fold_x_slot
+from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -544,7 +551,14 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         raise Error("ValueError: early_stopping should be False with partial_fit")
     var order = List[Int32]()
     var n_val = 0
+    # (lane w1090c) y and the weights in slots (negative words: `member_handoff_enter`). early_stopping draws its split on
+    # the host, stratified by the class codes, and tests the held-out rows' weights there (`_validation_order`,
+    # core/holdout_split.mojo): for that fit alone they come home, once and counted. Two compares for every other fit
+    var y_home = List[Float32]()
+    var w_home = List[Float32]()
     if early:
+        member_y_home(call, y_home)
+        member_w_home(call, w_home)
         n_val = _validation_order(call, n, _classifier(kind), k, has_sw == 1, p, order)
     # THE WARM START (x_linear/sgd.mojo, lane w520-s1): its words, first t and epoch base, read before the state
     # forgets its fit; a full fit restarts t at 1 (scikit-learn's `_fit`: "Clear iteration count")
@@ -562,7 +576,36 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var parts = List[Float32]()
     var y = call[].y.data
     var y_words = n * (1 + has_sw)
-    if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm or early:
+    # THE BLOCK ON THE DEVICE (lane w1090c): with y or the weights in a slot the same block is laid out there
+    # (`member_handoff_block`: the class codes as float32 by a launch, `_codes_f32`'s cast a row; the targets and the
+    # weights device to device; the start words from host memory), and the entry reads its word (x_linear/device.mojo
+    # `fold_x_fill_at`, `_sgd_block_host`). A regressor with nothing behind its targets reads them in place, as before
+    var there = ((call[].y.data < 0 or (has_sw == 1 and call[].weights.data < 0))
+                 and (_classifier(kind) or has_sw == 1 or warm))
+    var block = MemberLeft(MemberHandoff())
+    var codes_held = List[Float32]()
+    if there:
+        var laid = MemberBlockParts()
+        if _classifier(kind):
+            if call[].y.data < 0:
+                laid.ints(fold_x_slot(call[].y.data), n)
+            else:
+                codes_held = List[Float32](unsafe_uninit_length=max(n, 1))
+                _codes_f32(call[].y.data, Int(codes_held.unsafe_ptr()), n)
+                laid.host(Int(codes_held.unsafe_ptr()), n)
+        elif kind == SGD_MEMBER_ONE_CLASS:
+            laid.zeros(n)
+        else:
+            laid.words_at(call[].y.data, n)
+        if has_sw == 1:
+            laid.words_at(call[].weights.data, n)
+        if warm:
+            laid.host(Int(start.unsafe_ptr()), start_words)
+        block = MemberLeft(member_handoff_block(call[].route, laid))
+        y = member_x_word(block.slot.view())
+        y_words = laid.total
+        _ = len(codes_held)  # read through its address by the block's upload, which waited
+    elif _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm or early:
         # SGDOneClassSVM's targets are zeros; every other kind writes each
         # word below, so its join is unfilled (the door's `_xl_join` over
         # `admitted_storage_native`, fx-rows 2026-11-18: no zero pass).
@@ -626,6 +669,9 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     else:
         _ = xl_fit_run(request)
     _ = parts^
+    _ = block^  # the block's slot, read by the fit through its word
+    _ = len(y_home)
+    _ = len(w_home)
     if result[sgd_n_iter_word(problems, d) + 1] != 0.0:
         raise Error("Floating-point under-/overflow occurred. Scaling input data with "
             + "StandardScaler or MinMaxScaler might help.")
@@ -1058,14 +1104,17 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         # A live state answers for its kind and settings; without one the
         # NEW words do when given (kind-exact, item 17), else the union.
         var bits: Int
+        var takes_weights = True  # (the kind's fit takes sample_weight: `_weighted`)
         if call[].state == 0:
             if not call[].params or call[].param_count < SGD_MEMBER_PARAMS:
                 return _capabilities(-1, True)
             var words = _F64P(unsafe_from_address=call[].params)
             bits = _capabilities(Int(words[unsafe_offset=0]), words[unsafe_offset=19] != 0.0)
+            takes_weights = _weighted(Int(words[unsafe_offset=0]))
         else:
             var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
+            takes_weights = _weighted(_kind(asked))
             if _classifier(_kind(asked)):  # (predict is `decision_code_row` of decision_function's words: `_codes_into`)
                 bits |= MEMBER_CODES_OF_DECISION
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):
@@ -1077,6 +1126,9 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             # .mojo `member_handoff_enter`, below)
             # and the decision operations leave their scores or probabilities in a hand-off dst (lane w1041)
             bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            # (lane w1090c) a fit reads its y in a slot too, and a kind whose fit takes weights its sample weights: the
+            # target block is laid out on the device (`_fit`)
+            bits |= MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if takes_weights else 0)
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:

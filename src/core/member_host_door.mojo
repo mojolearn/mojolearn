@@ -270,6 +270,9 @@ from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_labels, handed_targets
+from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
+from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_PLS  # lane w1090c: several targets in a slot (`_y_wide`)
 from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -1767,13 +1770,27 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
     return text.copy()
 
 
+@always_inline
+def _y_wide(family: Int) -> Bool:
+    """The families whose fit reads SEVERAL columns of targets in a slot, rows x targets words row by row (lane w1090c):
+    LinearRegression and Ridge (glm/linear_member.mojo `_fit_whole`), and, as lane w1090d converted them, the LinearExt
+    kinds, PLS, the boosting family (MultiRMSE) and the forests and extra-trees. A k-NN or radius estimator and the
+    SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a y in a
+    slot."""
+    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
+            or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES)
+
+
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
-             partial: Bool) -> Bool:
+             partial: Bool, wide: Bool) -> Bool:
     """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
     plain class labels (`plain`: no indicator, no label a step) or of targets, read by nothing on the host. The forms the
     core reads here (labels of a transformer, an unlabeled marker, class codes given with their count, a held-out set's
-    labels coded by y's, splits drawn from y) take a host y. A few compares, once a fit given one."""
-    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or call.y.cols != 1 or call.eval_y.given()
+    labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family reads several columns of
+    targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`). A few compares, once a fit
+    given one."""
+    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not (wide and not labels))
+            or call.y.cols < 1 or call.eval_y.given()
             or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
             or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
             or len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0):
@@ -2011,7 +2028,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
-    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial):
+    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
+                                _y_wide(plan.family)):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2312,7 +2330,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
         if y_there:
-            handed_targets(plan.route, call.x, call.y, est, y_left)
+            # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
+            handed_targets(plan.route, call.x, call.y, est, y_left, plan.family == MEMBER_FAMILY_GBDT)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
@@ -2345,8 +2364,23 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
-    call.weights = member_host_cast(call.weights, False, w_held)
-    member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    # THE DEVICE HAND-OFF of the weights (lane w1090c; core/member_handed_y.mojo `handed_weights`): a session's
+    # sample_weight lent beside its X. A kind that reads its weights in a slot (MEMBER_DEVICE_W_FIT) keeps them there,
+    # admitted on the device in the host admission's words; any other fit takes host weights, so the slot comes home
+    # here, once and counted. One compare for host weights in a GPU library, nothing in a CPU library
+    var w_home = List[Float32]()
+    if not MEMBER_ROUTE_COLUMN_HOST and call.weights.home == MEMBER_HOME_HANDOFF:
+        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and not partial and handed and call.weights.cols == 1
+                and (call.flags & MEMBER_PAIRED) == 0):
+            handed_weights(plan.route, plan.family, call.weights, call.x.rows)
+        else:
+            w_home = member_handoff_home(plan.route, call.weights)
+            call.weights = MemberMatrix(member_words_view(w_home, call.weights.rows, call.weights.cols).data,
+                                        call.weights.rows, call.weights.cols, MEMBER_F32)
+            member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    else:
+        call.weights = member_host_cast(call.weights, False, w_held)
+        member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
     if call.classes > 0:
         at.classes = call.classes
     # X's width (a max_features count), the keywords, the nested estimators (`_stage_checks`)
@@ -2673,6 +2707,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
     _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home)
     _ = len(y_home)
+    _ = len(w_home)  # (lane w1090c: weights in a slot brought home for a fit that reads them on the host)
     _ = len(xg_held)
     _ = len(yg_held)
     _ = len(w_held)

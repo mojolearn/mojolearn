@@ -110,7 +110,9 @@ from core.member_handed_dst import MemberHandedDst
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
-from core.member_device_io import MemberHandoff, member_x_word, member_y_floats, member_y_home
+from core.member_device_io import MemberHandoff, member_x_word, member_y_floats, member_w_home
+from core.member_class_weight_there import member_cw_rows_there  # lane w1090c: class weights of codes in a slot
+from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
@@ -337,7 +339,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         _dense(call[].weights, MEMBER_F32, "sample_weight")
         if call[].weights.rows != rows or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
-        if not admitted:
+        # (lane w1090c) weights in a slot, a negative word: the door tested them where they lie
+        # (core/member_handed_y.mojo `handed_weights`), and the entry reads the word (glm/qn_resident.mojo)
+        if not admitted and call[].weights.data >= 0:
             _finite(call[].weights, "sample_weight")
         sample = call[].weights.data
     # class_weight (lane mf-adm3): the door's row weights, from this fit's
@@ -347,11 +351,20 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var class_rows = List[Float32]()
     var given_held = List[Float64]()
     var given = member_cw_given_f64(call[].flags, call[].y_given, classes, "LogisticRegression", given_held)
-    var y_words = List[Float32]()  # (lane w1090: a slot's codes, brought home for the class weights alone)
+    # (lane w1090c) codes in a slot: the row weights are made there by one launch (core/member_class_weight_there.mojo:
+    # the same plan, the same product), in a slot the fit owns; lane w1090 brought the codes home for them
+    var rows_there = List[MemberLeft]()
+    var w_words = List[Float32]()  # (weights in a slot beside host codes: brought home for the host rows step)
     if not admitted and (given != 0 or member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE):
-        member_y_home(call, y_words)
-        sample = member_cw_rows(p, _PARAMS, call[].y.data, call[].y.dtype, rows, classes, sample,
-            "class_weight contains labels absent from y", class_rows, given)
+        if call[].y.data < 0:
+            sample = member_cw_rows_there(call[].route, p, _PARAMS, call[].y, rows, classes, sample,
+                "class_weight contains labels absent from y", rows_there, given)
+        else:
+            if sample < 0:
+                member_w_home(call, w_words)
+                sample = call[].weights.data
+            sample = member_cw_rows(p, _PARAMS, call[].y.data, call[].y.dtype, rows, classes, sample,
+                "class_weight contains labels absent from y", class_rows, given)
     _ = len(given_held)  # the widened words `given` points at, read by the rows step above
     var y = call[].y.data
     # The QN solver reads float32 codes; int codes are cast once per fit.
@@ -420,7 +433,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].weights[cols] = ftz(slot[].weights[cols] * bias)  # intercept_ (two classes: one target)
     _ = codes^
     _ = codes_there^
-    _ = len(y_words)
+    _ = len(rows_there)  # the row weights' slot, read by the fit through its word
+    _ = len(w_words)
     _ = class_rows^  # the row weights the fit read
     slot[].features = cols
     slot[].classes = classes
@@ -690,6 +704,7 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             # and leave the decisions and probabilities in a hand-off dst (lane w1041; `logistic_member_v2`)
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
             fold |= MEMBER_DEVICE_Y_FIT  # (lane w1090: the fit's class codes too, `_fit`)
+            fold |= MEMBER_DEVICE_W_FIT  # (lane w1090c: and its sample weights, read by the entry where they lie)
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)

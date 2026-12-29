@@ -502,12 +502,12 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
     return one^
 
 
-def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> Int:
+def own_lend_matrix(record: Int, rows: Int, cols: Int) raises -> Int:
     """The device address of an X the SESSION lends an estimator (`dlpack_lower_one` passed its record on), admitted where
-    the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns,
-    whose weights, where the call gives them, are a host array (`beside`: they are on a device; lane w930a: a host one was
-    refused too, so no weighted fit read a session's X where it lies). Refused in words else. Its y may be lent beside it
-    (lane w1090: `own_lend_targets`).
+    the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns.
+    Refused in words else. Its y may be lent beside it (lane w1090: `own_lend_targets`), and its sample weights (lane
+    w1090c: `own_lend_weights`; before, weights on a device beside it were refused here, "takes sample_weight as a host
+    array", so a session brought them home for every weighted fit); weights given as a host array stay one (lane w930a).
     WHAT MAKES IT THE SESSION'S OWN (lane w927a): the bit DEVICE_ARRAY_OWN of its dtype word, which one function writes
     (core/device_array_rule.mojo `device_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
     of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
@@ -520,8 +520,20 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> I
     if Int(words[unsafe_offset=6]) != rows or Int(words[unsafe_offset=7]) != cols:
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
             + String(Int(words[unsafe_offset=7])) + ", and the call says " + String(rows) + " x " + String(cols))
-    if beside:
-        raise Error("TypeError: X lent on the device (the session's own record) takes sample_weight as a host array")
+    return Int(words[unsafe_offset=0])
+
+
+def own_lend_weights(record: Int, rows: Int) raises -> Int:
+    """The device address of a fit's sample weights the SESSION lends beside its X (lane w1090c; `own_lend_matrix`, whose
+    mark makes them the session's own): `rows` float32 words, a vector. Refused in words else. Once per call that is lent
+    its weights; no other pays."""
+    var words = _I64P(unsafe_from_address=record)
+    if Int(words[unsafe_offset=1]) != 0 or Int(words[unsafe_offset=2]) != 1:  # (MOJOLEARN_DTYPE_F32, a vector)
+        raise Error("TypeError: sample_weight lent on the device (the session's own record) must be a float32 vector; "
+            + "it is dtype code " + String(Int(words[unsafe_offset=1])) + " of rank " + String(Int(words[unsafe_offset=2])))
+    if Int(words[unsafe_offset=6]) != rows or rows < 1:
+        raise Error("ValueError: sample_weight lent on the device (the session's own record) holds "
+            + String(Int(words[unsafe_offset=6])) + " weights, and the call says " + String(rows))
     return Int(words[unsafe_offset=0])
 
 

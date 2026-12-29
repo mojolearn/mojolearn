@@ -28,6 +28,7 @@ ElasticNet's two-row floor, ARDRegression's two-sample rule; the classes of a nu
 (core/member_labels.mojo) before the member call.
 """
 from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
+from core.admitted_weights import WEIGHTS_WORDS_NONFINITE, WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO, WEIGHTS_WORDS_RANK
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import MemberMatrix, MEMBER_F32
 from core.member_admit_words import member_value_error_finite
@@ -39,14 +40,16 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The doors' words (bindings/admitted_family_door.mojo:73-75 FAMILY_*_WEIGHTS; core/admitted_input.mojo:372 and
 #: core/admitted_f32_plan.mojo:194 for the admit_weights path: the same three texts).
-comptime LINEAR_MODELS_NONFINITE_WEIGHTS: StaticString = "Input sample_weight contains NaN or infinity."
-comptime LINEAR_MODELS_NEGATIVE_WEIGHTS: StaticString = "Negative values in data passed to `sample_weight`"
-comptime LINEAR_MODELS_ZERO_WEIGHTS: StaticString = "Sample weights must contain at least one non-zero number."
+#: (lane w1090c: the texts themselves are core/admitted_weights.mojo's, which weights admitted in a device slot say too)
+comptime LINEAR_MODELS_NONFINITE_WEIGHTS: StaticString = WEIGHTS_WORDS_NONFINITE
+comptime LINEAR_MODELS_NEGATIVE_WEIGHTS: StaticString = WEIGHTS_WORDS_NEGATIVE
+comptime LINEAR_MODELS_ZERO_WEIGHTS: StaticString = WEIGHTS_WORDS_ZERO
 #: The weights' shape, checked first (core/admitted_f32_plan.mojo:183, the doors' words).
-comptime LINEAR_MODELS_WEIGHTS_RANK: StaticString = "Sample weights must be 1D array or scalar"
+comptime LINEAR_MODELS_WEIGHTS_RANK: StaticString = WEIGHTS_WORDS_RANK
 
 # The kinds read here (each family's member file; repeated as numbers so this module does not import the members).
 comptime _QN_REGRESSOR = 1        # glm/logistic_member.mojo kind 1 (core/qn_regressor_member.mojo)
+comptime _LINEAR_SVR = 1          # glm/linear_svm_member.mojo LINEAR_SVM_MEMBER_SVR
 comptime _SGD_PA_REGRESSOR = 1    # core/sgd_member.mojo SGD_MEMBER_PA_REGRESSOR (its fit takes no weights)
 comptime _SGD_PA_CLASSIFIER = 4   # core/sgd_member.mojo SGD_MEMBER_PA_CLASSIFIER (its fit takes no weights)
 comptime _XL_ARD = 5              # core/xlinear_member.mojo XL_MEMBER_ARD / LARS / LASSO_LARS: no weights
@@ -60,13 +63,15 @@ comptime _XL_LASSO_LARS = 7
 
 def linear_models_host_admit(family: Int, kind: Int, fitting: Bool, x: MemberMatrix, y: MemberMatrix,
                              est: String) raises:
-    """The X / y stage of a FIT (`fitting`) for the checks only a door makes: QNRegressor's finite y (one parallel
-    scan of the float32 targets, once per fit). Every other check of this stage is the member's own (module note).
+    """The X / y stage of a FIT (`fitting`) for the checks only a door makes: the finite y of QNRegressor and of LinearSVR
+    (lane w1090c), whose QN entry tests X's words and never y's: a NaN target was fitted (one parallel scan of the
+    float32 targets, once per fit of either). Every other check of this stage is the member's own (module note).
     Refused as the device test of a y in a slot refuses it (core/member_handed_y.mojo `handed_targets`; lane w1090d): the
     same words, and X's first where X is not finite either (X is scanned here on this refusal path alone)."""
     if not fitting:
         return
-    if family == MEMBER_FAMILY_LOGISTIC and kind == _QN_REGRESSOR and y.dense_host(MEMBER_F32):
+    if (((family == MEMBER_FAMILY_LOGISTIC and kind == _QN_REGRESSOR)
+            or (family == MEMBER_FAMILY_LINEAR_SVM and kind == _LINEAR_SVR)) and y.dense_host(MEMBER_F32)):
         if not host_all_finite_f32(_F32P(unsafe_from_address=y.data), y.rows * y.cols):
             if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
                 raise Error(member_value_error_finite(est, "X"))

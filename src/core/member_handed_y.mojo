@@ -7,13 +7,22 @@ classes come home, which classes_ is; a regressor's targets are tested finite th
 there. A y that is refused comes home for the refusal alone: the host's own encoder then says it, in its words and its
 order. The slots made here are the fit's (`held`), freed when its frame ends.
 
-COST: once a fit given a y in a slot; nothing for any other fit. No state."""
+THE SAMPLE WEIGHTS IN A SLOT (lane w1090c; MEMBER_DEVICE_W_FIT) are admitted here too, where they lie: `handed_weights`,
+the host admission's tests in its order and its words, from three flag words.
+
+COST: once a fit given a y (or weights) in a slot; nothing for any other fit. No state."""
+from core.admitted_weights import (
+    admitted_weight_verdict, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO, WEIGHTS_WORDS_NONFINITE,
+    WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO, WEIGHTS_WORDS_RANK,
+)
 from core.device_route import DeviceRoute
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
     member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_words_view, member_y_floats,
+    member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
+from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_labels import member_labels_encode
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -41,16 +50,47 @@ def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held
 
 
 def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est: String,
-                   mut held: List[MemberLeft]) raises:
-    """The targets of the hand-off view `y` (one column) as a regressor reads them: float32, finite. A y that is not is
-    refused in scikit-learn's words, X first when it is not finite either, as the host door refuses them."""
+                   mut held: List[MemberLeft], x_any: Bool = False) raises:
+    """The targets of the hand-off view `y` (rows x targets words: one column, or several for a family that reads them so)
+    as a regressor reads them: float32, finite. A y that is not is refused in scikit-learn's words, X first when it is not
+    finite either, as the host door refuses them. `x_any` (lane w1090c, asked by lane w1090d): the kind takes missing
+    values in X (the boosting family, whose host admission tests no X), so a NaN in X is never the refusal: y alone is
+    named."""
     if y.dtype == MEMBER_I32:
         var floats = member_y_floats(route, y)
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
     if not member_handoff_finite(route, y):
-        if not member_handoff_finite(route, x):
+        if not x_any and not member_handoff_finite(route, x):
             raise Error(member_value_error_finite(est, "X"))
         raise Error(member_value_error_finite(est, "y"))
     y.dtype = MEMBER_F32
+
+
+def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows: Int) raises:
+    """The sample weights of the hand-off view `weights` as the host door admits a host array of them
+    (core/member_host_surface.mojo `member_host_admit_weights`; `rows`: X's rows), tested on the device in one pass:
+    LinearRegression and Ridge a NaN or an infinity; the linear-model families (glm/linear_models_admit.mojo) their shape,
+    then a NaN or an infinity, a negative weight, all zero; the kernel families (kernel_methods/kernel_family_admit.mojo)
+    those three, their length being the member's. The same words in the same order. Only a kind that reads its weights
+    in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here."""
+    var linear = family == MEMBER_FAMILY_LINEAR
+    if not linear and family != MEMBER_FAMILY_KERNEL_SVM and family != MEMBER_FAMILY_KERNEL_RIDGE:
+        if weights.cols != 1:
+            raise Error(WEIGHTS_WORDS_RANK)
+        if weights.rows != rows:
+            raise Error("sample_weight.shape == (" + String(weights.rows) + ",), expected (" + String(rows) + ",)!")
+    var marks = member_handoff_weight_marks(route, weights)
+    if linear:
+        if (marks & HANDED_W_NONFINITE) != 0:
+            raise Error("ValueError: Input sample_weight contains NaN or infinity.")  # decision (n), as the host door
+        return
+    var status = admitted_weight_verdict((marks & HANDED_W_NONFINITE) != 0, (marks & HANDED_W_NEGATIVE) != 0,
+                                         (marks & HANDED_W_POSITIVE) != 0, False)
+    if status == WEIGHTS_NONFINITE:
+        raise Error(WEIGHTS_WORDS_NONFINITE)
+    if status == WEIGHTS_NEGATIVE:
+        raise Error(WEIGHTS_WORDS_NEGATIVE)
+    if status == WEIGHTS_ALL_ZERO:
+        raise Error(WEIGHTS_WORDS_ZERO)

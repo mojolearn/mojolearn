@@ -1343,6 +1343,11 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             g.y = Int(g.y_words.unsafe_ptr())
             g.y_dtype = _STRIDED
         elif key == "sample_weight":
+            g.w_len = rows
+            if (dtype & DEVICE_ARRAY_OWN) != 0:  # (lane w1090c: lent where they lie, as y is)
+                g.w = address
+                g.w_dtype = dtype
+                continue
             g.w_words = _described(address, dtype, extents, rank)
             g.w = Int(g.w_words.unsafe_ptr())
             g.w_len = rows

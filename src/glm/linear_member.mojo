@@ -110,6 +110,10 @@ from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `_fit_whole`
 from core.member_device_io import member_y_home
+# lane w1090c: the weights in a slot, and [y | weights] laid out there for the weighted Ridge routes
+from core.member_device_io import MemberBlockParts, MemberHandoff, member_handoff_block, member_w_home, member_x_word
+from core.member_predict_dst import MemberLeft
+from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -304,22 +308,38 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     slot[].notices = List[Float64]()
     slot[].solver = List[Float64]()
     slot[].iterations = List[Float64]()
-    # (lane w1090) targets in a slot are read there by the one-target routes below; the weighted ones lay y and the weights
-    # side by side on the host, and the named solvers read host words
+    # (lane w1090; lane w1090c) targets and weights in slots are read there by every route but the three named solvers,
+    # which read host words (glm/ridge_named_run.mojo: 'svd', 'lsqr', 'sparse_cg', and LinearRegression's several targets
+    # by 'svd'): for those alone y and the weights come home, once and counted. The weighted Ridge routes read y and the
+    # weights as ONE block: it is laid out on the device from the two slots (`member_handoff_block`), where lane w1090
+    # brought y home to join them; LinearRegression's weighted fit reads the two words apart (glm/impl/ols_prep_device.mojo)
     var y_words = List[Float32]()
-    if weights != 0 or named != RIDGE_SOLVER_AUTO:
-        member_y_home(call, y_words)
+    var w_words = List[Float32]()
+    var block = MemberLeft(MemberHandoff())
+    var joined = 0
     if ridge_solver_named(named):
+        member_y_home(call, y_words)
+        if weights < 0:
+            member_w_home(call, w_words)
+            weights = call[].weights.data
         slot[].code = named if slot[].ridge else RIDGE_SOLVER_AUTO  # (solver_ is Ridge's, as below)
         _fit_named(slot, call, weights, named)
         _ = len(y_words)
+        _ = len(w_words)
         return
+    if (weights != 0 and (call[].y.data < 0 or weights < 0)
+            and (slot[].ridge or call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO)):
+        var parts = MemberBlockParts()
+        parts.words_at(call[].y.data, rows * call[].y.cols)
+        parts.words_at(weights, rows)
+        block = MemberLeft(member_handoff_block(route, parts))
+        joined = member_x_word(block.slot.view())
     if call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO:
         slot[].code = named if named != RIDGE_SOLVER_AUTO else RIDGE_SOLVER_CHOLESKY  # the entry's solve
         if not slot[].ridge:
             slot[].code = RIDGE_SOLVER_AUTO  # solver_ is Ridge's: a LinearRegression state keeps no solver block
-        _fit_targets(slot, call, weights)
-        _ = len(y_words)
+        _fit_targets(slot, call, weights, joined)
+        _ = block^  # the joined block, read by the fit through its word
         return
     # what the one-target route runs (`linear_ridge_run`): the Cholesky entry with weights or one column, else the eigen
     # solve
@@ -335,7 +355,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     var prep = List[Int64](length=2 if call[].x.data < 0 else 0, fill=Int64(0))  # no allocation for a host X
     var request = LinearFitRequest(call[].x.data, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
         Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0,
-        Int(prep.unsafe_ptr()) if call[].x.data < 0 else 0)
+        Int(prep.unsafe_ptr()) if call[].x.data < 0 else 0, joined)
     var result = LinearFitResult()
     var failure = String("")
     try:
@@ -374,7 +394,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
             if failure.byte_length() == 0:
                 failure = "RuntimeError: a " + estimator + " member's prepared y slot was not freed: " + String(free_error)
     _ = prep^
-    _ = len(y_words)
+    _ = block^  # the joined block, read by the fit through its word
     if failure.byte_length() > 0:
         raise Error(failure)
     slot[].scalars = List[Float64](length=2, fill=0.0)
@@ -399,8 +419,9 @@ def _target_state(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols: 
 
 
 def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
-                 call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int) raises:
-    """THE 2-D y (lane w3f3-k): Ridge on every target of a rows x targets y
+                 call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int, joined: Int = 0) raises:
+    """`joined` (lane w1090c): [y | weights] laid out on the device by `_fit_whole`, 0 none.
+    THE 2-D y (lane w3f3-k): Ridge on every target of a rows x targets y
     in one solve (`linear_ridge_targets_run`, the estimator's own
     multi-target route through the route's `third` entry); and Ridge with
     positive=True on any target count (lane w708a), whose fit max_iter cuts
@@ -417,7 +438,7 @@ def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     slot[].mean = List[Float32](length=cols, fill=0.0)
     slot[].intercepts = List[Float64](length=targets, fill=0.0)
     var request = LinearFitRequest(call[].x.data, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
-        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0)
+        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0, 0, joined)
     var cap = 0
     var given_iter = -1.0
     var tol = 0.0
@@ -872,7 +893,8 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         var reads = _FOLD if _route_slot_x(call) else 0
         if reads != 0 and member_handoff_route(call[].route):
             reads |= _HANDOFF
-            reads |= MEMBER_DEVICE_Y_FIT  # (lane w1090: one column of targets, `_fit_whole`)
+            reads |= MEMBER_DEVICE_Y_FIT  # (lane w1090: the targets, one column or, lane w1090c, several: `_fit_whole`)
+            reads |= MEMBER_DEVICE_W_FIT  # (lane w1090c: the sample weights, read where they lie by the weighted routes)
         # MEMBER_CAN_NOTICES (lane w708a): Ridge's kind, a positive=True fit max_iter cut
         comptime _RIDGE = _BOTH | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_NOTICES
         if call[].state == 0:
