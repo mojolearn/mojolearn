@@ -29,10 +29,9 @@ Module state (Care 5): one SharedSlot (`_STORE`, named per numeric tier). Every 
 dispatch (the host sequential, catalog and x_sequence host bindings) reaches the same process-wide instance by
 name, built from this one source, so the layout is the same; no other module variable.
 """
-from std.atomic import Atomic, Ordering
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.records_death_ring import records_dead_keys_since, records_death_seq
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.ops import FP
 from sequence.exec import HostExec
 from autograd.model_descriptor import NativeModelRequest
@@ -86,18 +85,12 @@ def _store() raises -> Pointer[_HostResidentStore, MutAnyOrigin]:
 
 def _lock(store: Pointer[_HostResidentStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one lookup or eviction)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one lookup or eviction)
 
 
 def _unlock(store: Pointer[_HostResidentStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _free_locked(store: Pointer[_HostResidentStore, MutAnyOrigin], i: Int):

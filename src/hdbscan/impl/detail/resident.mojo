@@ -29,14 +29,13 @@ WHAT DOES NOT CHANGE: the kernels, their order and their inputs' bytes. The
 per-call entries (`approximate_predict`, `membership_vector`,
 `all_points_membership_vectors` on host lists) build a temporary snapshot
 and run the same device bodies, so both routes are one body."""
-from std.atomic import Atomic, Ordering
 from std.memory import ArcPointer
 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fold_x_device import fold_x_fill
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _RES_TPB = 256
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
@@ -177,18 +176,12 @@ def _registry() raises -> Pointer[HdbscanResidentRegistry, MutAnyOrigin]:
 
 def _lock(state: Pointer[HdbscanResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _unlock(state: Pointer[HdbscanResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def hdbscan_resident_publish(var snapshot: HdbscanResident) raises -> Int:

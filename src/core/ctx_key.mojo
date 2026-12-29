@@ -26,9 +26,10 @@ entry is only ever used by its own thread; what two threads share is the cache's
     `block_kernels_place`), so its threads only read the lists.
 A one-device run takes the same path: its first use takes the lock once a process, nothing after.
 """
-from std.atomic import Atomic, Ordering
 from std.memory import MutPointer
 from max.gpu.host import DeviceContext
+
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
 
 comptime CTX_CACHE_RESERVE = 64
 """Entries a context-keyed cache reserves when it is made (module note CONCURRENT CONTEXTS)."""
@@ -81,14 +82,8 @@ def ctx_cache_full(count: Int) -> Bool:
 
 def ctx_cache_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
     """Take a cache's lock word (held for one context's first-use append; module note CONCURRENT CONTEXTS)."""
-    while True:  # driver-loop: spin on a cache's lock word (held for one append)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)
 
 
 def ctx_cache_unlock(word: MutPointer[Int64, MutUntrackedOrigin]):
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)

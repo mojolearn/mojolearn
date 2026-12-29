@@ -8,14 +8,13 @@ extent admission, the reads of the caller's address words and the GIL
 release around each search exactly where it was; the statements here are the
 former door statements, unchanged, so the bits are the same (lane
 rs-decomposition, 2026-11-12)."""
-from std.atomic import Atomic, Ordering
 from std.memory import ArcPointer
 
 from core.hostptr import read_f32
 from ivf.host.ivf_host import IvfHostIndex, host_ivf_extend, host_ivf_search
 from ivf.ivf_index_arrays_run import IvfIndexArrays, ivf_write_extended_arrays_run
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
 def ivf_host_index_of(var arrays: IvfIndexArrays) raises -> IvfHostIndex:
@@ -116,18 +115,12 @@ def _host_ivf_registry() raises -> Pointer[HostIvfRegistry, MutAnyOrigin]:
 
 def _host_ivf_lock(state: Pointer[HostIvfRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _host_ivf_unlock(state: Pointer[HostIvfRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _host_ivf_view(h: Int) raises -> ArcPointer[HostIvfResident]:

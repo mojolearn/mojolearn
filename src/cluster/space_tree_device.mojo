@@ -53,7 +53,6 @@ array, no device workspace, on any vendor.
 A kernel argument is a buffer's own pointer; offsets are words added inside the kernel (Metal). The metric is a
 compile-time CELL of each walk kernel, chosen once per launch (AGENTS.md part 6). The family's process context
 (cluster/clext_context.mojo NCA_DEVCTX_SLOT)."""
-from std.atomic import Atomic, Ordering
 from std.memory import bitcast
 from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -77,7 +76,7 @@ from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from core.identity_trace import IdentityTrace
 from core.neural_context import neural_device_plan, process_ctx
 from core.row_norms import enqueue_row_norms
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.stable_radix_sort import (
     key_bits_for, stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,
 )
@@ -543,18 +542,12 @@ comptime TREE_WORDS_REGISTRY = SharedSlot[TreeWordsRegistry, ("MojolearnSpaceTre
 
 def _words_lock(state: Pointer[TreeWordsRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _words_unlock(state: Pointer[TreeWordsRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _words_registry() raises -> Pointer[TreeWordsRegistry, MutAnyOrigin]:

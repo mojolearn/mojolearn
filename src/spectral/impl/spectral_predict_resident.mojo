@@ -22,7 +22,6 @@ WHAT DOES NOT CHANGE. A resident predict runs `spectral_predict_run`
 (spectral/impl/spectral_predict.mojo), the very body the per-call
 `spectral_predict_device` runs after its own uploads, over the same bytes on
 the same context slot: the bits are the same."""
-from std.atomic import Atomic, Ordering
 from std.memory import ArcPointer
 
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -39,7 +38,7 @@ from spectral.impl.spectral_predict_common import (
     spectral_predict_validate,
     spectral_reads_rows,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 # The context slot of spectral/estimator.mojo (`spectral_predict_host`), so a
 # resident predict runs where the per-call one does.
@@ -122,18 +121,12 @@ def _registry() raises -> Pointer[SpectralResidentRegistry, MutAnyOrigin]:
 def _lock(state: Pointer[SpectralResidentRegistry, MutAnyOrigin]):
     # Non-raising (lesson 6).
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _unlock(state: Pointer[SpectralResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def spectral_resident_prepare(var train_x: List[Float32], n_train: Int, n_features: Int, k: Int, n_clusters: Int,

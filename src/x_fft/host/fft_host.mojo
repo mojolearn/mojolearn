@@ -11,12 +11,11 @@ ping-ponging between two work buffers, (Bluestein: the filter's spectrum once, t
 stages), scatter (keep, scale, conjugation, real part). One pass per transformed axis; the last pass writes the
 caller's output words.
 """
-from std.atomic import Atomic, Ordering
 from std.memory import ArcPointer, bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
     fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point, vsht_forward_point, vsht_inverse_point,
@@ -110,18 +109,12 @@ comptime _HOST_TABLES = SharedSlot[
 
 def _tables_lock(store: Pointer[FftHostTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _tables_unlock(store: Pointer[FftHostTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _host_table_find(key: Int) raises -> Optional[FftTable]:

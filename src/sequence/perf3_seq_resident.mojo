@@ -68,14 +68,13 @@ uploaded once at the first float32 predict since the parameters changed
 (`seq_resident_params`, the same steps as the MLP / RNN blocks), named by
 the same record token as the float16 block, so a new token replaces both.
 """
-from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.perf3_seq_resident_words import SEQ_RESIDENT_ON_EXEC, seq_resident_take_dead, seq_resident_owner_died
 from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY  # lane fp16-storage-1 (moved there)
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _SLOTS = 64
 comptime _KEEP_BYTES = 1 << 30
@@ -129,18 +128,12 @@ def _store() raises -> Pointer[_SeqResidentStore, MutAnyOrigin]:
 def _store_lock(store: Pointer[_SeqResidentStore, MutAnyOrigin]):
     # Non-raising (lesson 6).
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one lookup or eviction)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one lookup or eviction)
 
 
 def _store_unlock(store: Pointer[_SeqResidentStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _evict_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:

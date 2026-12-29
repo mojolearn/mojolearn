@@ -23,9 +23,8 @@ popped whole, so no field is moved out of an aggregate.
 
 Serial by nature: one dictionary step per fit; there is nothing to split.
 """
-from std.atomic import Atomic, Ordering
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_ann.ivf_pq_core import IvfPqIndex
 from x_ann.ivf_pq_device import IvfPqDevice
 
@@ -54,18 +53,12 @@ def _pending() raises -> Pointer[AnnPendingPq, MutAnyOrigin]:
 
 def _pending_lock(state: Pointer[AnnPendingPq, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the slot's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _pending_unlock(state: Pointer[AnnPendingPq, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def ann_pending_park(var built: IvfPqIndex, var dev: IvfPqDevice) raises -> Int:
