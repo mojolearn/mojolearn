@@ -106,6 +106,8 @@ the driver's device-vs-oracle gate must fail:
 | 5531 | HW line-search acceptance tie (row 57, `hw_optim.cuh`) | `hw_check.mojo` | `>=` |
 | 5532 | HW stop-criterion order (row 57, `hw_optim.cuh:524-526`) | `hw_check.mojo` | swapped |
 | 5533 | HW line-search limit keeps the best trial (2717) | `hw_check.mojo` | keeps the last |
+| 5548 | HW stored intermediates flushed (row 10) | `hw_check.mojo` | no flush |
+| 5549 | HW step size's square root (row 10) | `hw_check.mojo` | `x * rsqrt(x)` |
 | 5534 | KPSS sum of squares (671) | `tsa/checks/stationarity_check.mojo` | unfused |
 | 5535 | KPSS long-run variance accumulator (671) | `stationarity_check.mojo` | unfused |
 

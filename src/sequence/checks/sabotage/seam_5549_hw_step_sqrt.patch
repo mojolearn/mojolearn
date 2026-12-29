@@ -1,0 +1,21 @@
+diff --git a/holtwinters/impl/internal/hw_optim.mojo b/holtwinters/impl/internal/hw_optim.mojo
+--- a/holtwinters/impl/internal/hw_optim.mojo
++++ b/holtwinters/impl/internal/hw_optim.mojo
+@@ -226,7 +226,7 @@
+     OPTIM_MIN_GRAD_NORM,
+     OPTIM_MIN_PARAM_DIFF,
+ )
+-from checks.numerics import ftz, identical_mul_add, identical_sqrt
++from checks.numerics import ftz, identical_mul, identical_mul_add, identical_rsqrt  # SABOTAGE seam-5549-hw-step-sqrt
+
+ #: `(Dtype)0.866` -- the double literal rounded to float
+ comptime HW_LS_INITIAL = Float32(Float64(0.866))
+@@ -266,7 +266,7 @@
+
+ @always_inline
+ def _sqrt_seam(x: Float32) -> Float32:
+-    return identical_sqrt(x)
++    return identical_mul(x, identical_rsqrt(x))  # SABOTAGE seam-5549-hw-step-sqrt (was MOJOLEARN_HW_SABOTAGE_STD_SQRT, which only NVIDIA's approximate sqrt moved): the root by a rounded reciprocal root, on every column
+
+
+ @always_inline
