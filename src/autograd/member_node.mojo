@@ -1335,7 +1335,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         elif key == "y":
             g.y_rows = rows
             g.y_cols = max(_rest(extents, rank), 1)
-            if dtype == RESULT_DTYPE_TEXT:
+            if dtype == RESULT_DTYPE_TEXT or (dtype & DEVICE_ARRAY_OWN) != 0:  # (lane w1090: or lent where it lies)
                 g.y = address
                 g.y_dtype = dtype
                 continue
@@ -1383,12 +1383,13 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
     return handle
 
 
-def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Bool:
-    """Whether the call reads its X on the device: the state's own answer for the method's operation. A fit and a
-    partial_fit are asked as the other methods are; every other method that changes its state reads X on the host."""
+def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
+    """What the call reads on the device, 1 its X, 2 a fit's y beside it (lane w1090): the state's own answer for the
+    method's operation. A fit and a partial_fit are asked as the other methods are; every other method that changes its
+    state reads X on the host."""
     if (target.kind != MEMBER_METHOD or not held.on_gpu
             or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)):
-        return False
+        return 0
     return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 
 

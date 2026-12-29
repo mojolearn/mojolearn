@@ -218,6 +218,8 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  #
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_XCLUSTER  # lane w930a: `_member_reads`
+from core.member_abi import MEMBER_OP_FIT  # lane w1090: `_member_reads_y`
+from autograd.function_args import FN_ARG_INPUT
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -7203,9 +7205,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _member_reads(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord) raises -> Int:
         """The dtypes in which an estimator node's array argument `k` is read on the device (`FnPlan.reads`' form):
         float32 for a matrix X that the state's own operation reads there (autograd/member_node.mojo
-        `member_reads_device`), none for every other array. One question of the library per such call."""
-        if plan.array_keys[k] != "X" or not fn_lends(self.ex):
+        `member_reads_device`), float32 or int32 for a fit's y beside a lent X that the fit reads there too (lane w1090),
+        none for every other array. One question of the library per such array of a call."""
+        if (plan.array_keys[k] != "X" and plan.array_keys[k] != "y") or not fn_lends(self.ex):
             return 0
+        if plan.array_keys[k] == "y":
+            return self._member_reads_y(plan, k, hs, rec)
         var slot = self._slot(hs[plan.array_inputs[k]])
         if self.int_words[slot] or self.shapes[slot].ndim != 2 or self.shapes[slot].count() < 1:
             return 0
@@ -7216,7 +7221,33 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # answers for takes y and the weights as host arrays beside a lent X (capi/mojolearn_core_capi.mojo
             # `_strided_in`). Lane w930 kept X on the host for a fit of any estimator given y or weights
             return 0
-        return 1 << MEMBER_F32 if member_reads_device(plan.member, rec.member) else 0
+        return 1 << MEMBER_F32 if member_reads_device(plan.member, rec.member) != 0 else 0
+
+    def _member_reads_y(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord) raises -> Int:
+        """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
+        of this session that the same fit is lent, and the fit reads y in device memory. A y of another call, or beside an
+        X read on the host, comes to the host as before. A few tests a fit given a y, in a device session only."""
+        if plan.member.op != MEMBER_OP_FIT:
+            return 0
+        var x_at = -1
+        for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
+            if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
+                x_at = j
+        var slot = self._slot(hs[plan.array_inputs[k]])
+        if x_at < 0 or self.shapes[slot].count() < 1 or self.shapes[slot].ndim < 1 or self.shapes[slot].ndim > 2:
+            return 0
+        var xs = self._slot(hs[plan.array_inputs[x_at]])
+        var ri = self.fnn.record_of(xs, self.generation[xs])
+        if ri >= 0:
+            # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
+            var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
+            ref f = result_at(o.result)[].arrays[o.field]
+            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32):
+                return 0
+        if (self.int_words[xs] or self.shapes[xs].ndim != 2 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
+                or (member_reads_device(plan.member, rec.member) & 2) == 0):
+            return 0
+        return (1 << MEMBER_F32) | (1 << MEMBER_I32)
 
     def _member_take(mut self, plan: FnPlan, mut rec: FnRecord) raises:
         """After a call that changed its state: this record owns the state from here on, the older one no longer names it,

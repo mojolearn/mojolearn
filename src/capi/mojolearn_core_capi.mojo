@@ -362,12 +362,21 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_matrix  # lane w927a: a Session's own lent X, admitted where it is read
+from core.dlpack_in import own_lend_targets  # lane w1090: and a fit's y beside it
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.device_route import VENDOR_METAL
 from core.member_abi import MEMBER_DEVICE_X_QUERY
+# lane w1090: the supervised families whose fit a Session lends X, and y too (`_supervised_reads`)
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_families import (
+    MEMBER_FAMILY_CD, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_LINEAR,
+    MEMBER_FAMILY_LINEAR_SVM, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_NEIGHBORS,
+    MEMBER_FAMILY_SGD, MEMBER_FAMILY_XLINEAR,
+)
+from core.meta_words import meta_admit_renews
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
 from core.member_families import (
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_KERNEL_APPROX,
@@ -1183,14 +1192,28 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # answered that the state reads it) becomes a hand-off slot, which `held` frees after the member call
         if call.x.data != 0 and (call.x.dtype & DEVICE_ARRAY_OWN) != 0:
             # lane w927 (reached since core/dlpack_in.mojo `dlpack_lower_one` passes the session's record on): what the
-            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: y and the
-            # weights beside it are host arrays, admitted below as beside a host X (this branch returned before them, so a
-            # weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off already
+            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: the weights
+            # beside it are a host array (y too, unless it is lent), admitted below as beside a host X (this branch returned
+            # before them, so a weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off
             var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols,
-                                     (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
-                                     or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0))
+                                     call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+            # lane w1090: a fit's y lent beside it (given only where `_member_reads_inside` answered bit 2) is a second slot
+            # of its own words, float32 or int32; the host door reads it where it lies (core/member_handed_y.mojo). One bit
+            # test for a lent X
+            var y_at = 0
+            var y_dtype = 0
+            var y_rank = 0
+            if call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0:
+                if (call.y.dtype & DEVICE_ARRAY_OWN) == 0:
+                    raise Error("TypeError: y is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
+                        + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+                y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank)
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
             call.x = held.lent[0].slot.view()
+            if y_at != 0:
+                held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
+                call.y = held.lent[1].slot.view()
+                call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)
         else:
             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
                 String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
@@ -10046,13 +10069,24 @@ def _state_class_inside(state: Int, buf: Int, cap: Int, length: Int, unused: Int
     return mojolearn_estimator_class(state, buf, cap, length)
 
 
+def _supervised_reads(family: Int) -> Bool:
+    """The supervised families whose fit is asked of its kind (lane w1090): their host admission leaves a hand-off X to the
+    member, and the kind's own capability bits say which settings read X, and which y too, where they lie."""
+    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM
+            or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_XLINEAR
+            or family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_APPROX
+            or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
+            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE)
+
+
 def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: Int) abi("C") -> Int:
     """Lane w887: into *reads, 1 when the fitted state reads the float32 rows of its operation `op` (`query` its family
-    query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
-    for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
+    query, -1 none) where they lie on the device, 3 when its fit reads y there too (lane w1090), else 0: the kind's own
+    answer (core/member_abi.mojo THE DEVICE HAND-OFF), for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
     the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering, KMeans,
-    DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift, AffinityPropagation and OPTICS. A fit is asked of a
+    DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift, AffinityPropagation and OPTICS, and those of the
+    supervised families of `_supervised_reads`. A fit is asked of a
     state not yet fitted. On Metal 1 for the scalers, which run on the session's own queue (core/session_queue.mojo), and
     (audit w1025a) for the spectral estimators and the square matrices below, whose members copy the slot into a buffer of
     their own context, the one copy between contexts a Metal queue makes (core/device_store.mojo `store_from`); 0 for every
@@ -10087,20 +10121,28 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 return CAPI_OK
             if (op == MEMBER_OP_FIT and not alone and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XCLUSTER
                     and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_DENSITY
-                    and family != MEMBER_FAMILY_HIERARCHY):
+                    and family != MEMBER_FAMILY_HIERARCHY and not _supervised_reads(family)):
                 return CAPI_OK
             if ((op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM) and not alone
                     and family != MEMBER_FAMILY_KERNEL_APPROX and family != MEMBER_FAMILY_XCLUSTER):
                 return CAPI_OK
             var mask = member_host_mask(entry[].plan, entry[].state)
-            if (mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0):
+            if ((mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
+                    or (fits and (mask & MEMBER_X_FP_WORDS) != 0)):  # (lane w1090: a fingerprint's bits are packed on the host)
                 return CAPI_OK
             # (an inverse_transform reads its input as the transform does, a partial_fit its batch as the fit: one bit for
             # both)
             var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (
                 MEMBER_OP_FIT if op == MEMBER_OP_PARTIAL_FIT else op)
             if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
-                _put(reads, 1)
+                # lane w1090: bit 2, a fit's y beside it (MEMBER_DEVICE_Y_FIT). What reads a y before the member does takes a
+                # host one: a composition admitted again at each fit, splits drawn from y, a state not made by name
+                var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
+                             and (mask & MEMBER_Y_AS_GIVEN) == 0 and not entry[].record.y_raw
+                             and entry[].record.index >= 0 and len(entry[].record.cv_spec) == 0
+                             and len(entry[].record.fold_test_ends) == 0
+                             and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan)))
+                _put(reads, 3 if y_too else 1)
         return CAPI_OK
     except error:
         return _refused(String(error))

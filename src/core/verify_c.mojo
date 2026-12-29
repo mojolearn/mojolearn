@@ -1462,13 +1462,13 @@ def verify_c_state_class(state: Int) raises -> String:
     return _text_of(text, n)
 
 
-def verify_c_member_reads(family: Int, state: Int, op: Int, query: Int) raises -> Bool:
-    """Whether C state `state` reads the float32 rows of its operation `op` (`query` its family query, -1 none) where they
-    lie on the device (the C root's `_member_reads_inside`). Once per call of an estimator node whose X is a device
-    session's tensor."""
+def verify_c_member_reads(family: Int, state: Int, op: Int, query: Int) raises -> Int:
+    """What C state `state` reads where it lies on the device: 1 the float32 rows of its operation `op` (`query` its family
+    query, -1 none), 2 a fit's y beside them (lane w1090), 0 nothing (the C root's `_member_reads_inside`). Once per such
+    array of an estimator node's call, a device session's tensor."""
     var word = List[Int64](length=1, fill=Int64(0))
     var rc = column_call5(_entry(VERIFY_C_MEMBER_READS), family, state, op, query, Int(word.unsafe_ptr()))
-    var reads = word[0] != Int64(0)
+    var reads = Int(word[0])
     _ = len(word)  # written through its address above
     _check(rc)
     return reads
