@@ -182,7 +182,8 @@ comptime _RSM = 51  # (lane w1074) CatBoost's rsm, the per-split feature draw
 comptime _SIZE_REG = 52  # (lane w1089d) CatBoost's model_size_reg; None: not given
 comptime _SIMPLE_CTR = 53  # (lane w1089g) CatBoost's simple_ctr and combinations_ctr
 comptime _COMBO_CTR = 54
-comptime _LEARNER_PARAMS = 55
+comptime _FEATURE_CTR = 55  # (lane w1089h) CatBoost's per_feature_ctr
+comptime _LEARNER_PARAMS = 56
 
 # ---- the option tables (bindings/mojolearn/ensemble.py), their Python reprs as the refusals print them
 # (one literal each: a long line, never a comptime `+` of literals, which the tree never compiles)
@@ -546,7 +547,7 @@ def _learner_names() -> List[String]:
         "min_child_weight", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
         "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints",
         "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "rsm",
-        "model_size_reg", "simple_ctr", "combinations_ctr"]
+        "model_size_reg", "simple_ctr", "combinations_ctr", "per_feature_ctr"]
     return t^
 
 
@@ -575,7 +576,7 @@ def _learner_defaults() -> List[SchemaValue]:
 
 
 def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
-    """The learner's 52 values for estimator `e`: its own parameters' final values by name, GradientBoosting's
+    """The learner's values (`_LEARNER_PARAMS` of them) for estimator `e`: its own parameters' final values by name, GradientBoosting's
     defaults for the rest, then the class's fixed settings: OrderedRMSE's and FeatureFreq's overrides
     (`gbdt_ordered_construct` / `gbdt_feature_freq_construct`). GradientBoostingClassifier / Regressor take
     scikit-learn's parameters and build their learner with `_sk_learner` (their old CatBoost-named branch here, the
@@ -1830,7 +1831,7 @@ def _eval_metric_words(given: SchemaValue, loss: SchemaValue) raises -> String:
 
 
 def _ctr_list(v: SchemaValue, name: String) raises -> List[String]:
-    """simple_ctr / combinations_ctr as the list of its descriptions: None is an empty list (unset), one string is one
+    """simple_ctr / combinations_ctr / per_feature_ctr as the list of its descriptions: None is an empty list (unset), one string is one
     description; anything else is refused in CatBoost's words, and an empty list, on which its trainer crashes, in ours
     (Q36 of w1089's probes)."""
     var out = List[String]()
@@ -1849,8 +1850,14 @@ def _ctr_list(v: SchemaValue, name: String) raises -> List[String]:
 
 
 def _ctr_words(v: List[SchemaValue]) raises -> String:
-    """The two parameters as the fit's words, "" for two unset ones (gbdt/options/ctr_descriptions.mojo)."""
-    return ctr_descriptions_words(_ctr_list(v[_SIMPLE_CTR], "simple_ctr"), _ctr_list(v[_COMBO_CTR], "combinations_ctr"))
+    """The three parameters as the fit's words, "" for three unset ones (gbdt/options/ctr_descriptions.mojo).
+    per_feature_ctr is a list alone, as CatBoost's: one string is refused (Q37 of w1089's probes)."""
+    ref own = v[_FEATURE_CTR]
+    if own.kind == SCHEMA_VALUE_TEXT and len(own.texts) == 0:
+        raise Error("ValueError: mojolearn: per_feature_ctr=" + _repr(own) + " is one string; it takes a list of texts, "
+            + "'<column index>:<description>' each")
+    return ctr_descriptions_words(_ctr_list(v[_SIMPLE_CTR], "simple_ctr"), _ctr_list(v[_COMBO_CTR], "combinations_ctr"),
+        _ctr_list(own, "per_feature_ctr"))
 
 
 def _settings_not_negative(v: List[SchemaValue]) raises:
@@ -2087,11 +2094,12 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         # ((lane w1089b) feature_fraction below 1 too: a tree's combinations are of the features it drew. (lane w1074c) rsm below 1 with feature combinations is served: a level draws among its own candidates,
         # combinations included (methods/greedy_subsets_searcher/split_feature_draw.mojo, THE COMBINATION COLUMNS).
         # Lane w1074b's refusal of the pair stood here; CatBoost has none.)
-    if not _is_none(v[_SIMPLE_CTR]) or not _is_none(v[_COMBO_CTR]):
-        # (lane w1089g) the category statistics by name: the grammar once, and the fits that would not read them
+    if not _is_none(v[_SIMPLE_CTR]) or not _is_none(v[_COMBO_CTR]) or not _is_none(v[_FEATURE_CTR]):
+        # (lane w1089g) the category statistics by name: the grammar once, and the fits that would not read them (a
+        # column per_feature_ctr names is asked against X's and cat_features' at the fit: gbdt/gbdt_member.mojo)
         _ = _ctr_words(v)
         if not _truthy(cat):
-            raise Error("ValueError: mojolearn: simple_ctr and combinations_ctr are read only by the categorical path; "
+            raise Error("ValueError: mojolearn: simple_ctr, per_feature_ctr and combinations_ctr are read only by the categorical path; "
                 + "with no cat_features they would be accepted and ignored. Pass cat_features= or leave them unset.")
         var combines = complexity_int > 1 if not _is_none(complexity) else (
             symmetric and not _truthy(v[_POINTWISE]) and not _in(loss, _querywise_losses()))

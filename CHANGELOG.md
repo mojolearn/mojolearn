@@ -166,8 +166,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   of CatBoost's losses of one output with `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher`, with
   or without feature combinations (`max_ctr_complexity`), `rsm`, `feature_fraction` and `monotone_constraints`; the
   ranking losses take it with `boosting_type='Plain'` and the default searcher.
-- **`simple_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the statistics made of a
-  categorical feature and of a feature combination, a list of its texts such as
+- **`simple_ctr`, `per_feature_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the
+  statistics made of a categorical feature, of one named by its column (`'0:Counter:Prior=0.5/1'`) and of a feature
+  combination, a list of its texts such as
   `'Borders:TargetBorderCount=2:Prior=0.5/1'`: the types `'Borders'`, `'Buckets'`, `'BinarizedTargetMeanValue'`,
   `'Counter'` and `'FeatureFreq'`, their column and target border counts, the seven target border types and the priors.
   Every description of a fit that reads the target gives the same target borders. Left unset the fit is what it was.

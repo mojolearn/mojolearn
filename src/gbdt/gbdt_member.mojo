@@ -239,6 +239,7 @@ from gbdt.trees_gbdt_metadata import (
     gbdt_text_scaled, gbdt_text_symmetric, gbdt_text_leaf_room, gbdt_text_leaf_weights,
 )
 from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions, stage_options_text
+from gbdt.options.ctr_descriptions import ctr_described_features  # lane w1089h: per_feature_ctr
 # (lane w1072) THE START: init=<an estimator>
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.nested_start import nested_start_drop, nested_start_fit, nested_start_hold
@@ -3705,7 +3706,16 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         gbdt_add_held_metric(options, config.border, pfound_request_text(
             config.eval_metric, call[].eval_subgroups.data, call[].eval_subgroups.rows))
     if config.ctr_words.byte_length() > 0:
-        # (lane w1089g) simple_ctr / combinations_ctr
+        # (lane w1089g) simple_ctr / combinations_ctr; (lane w1089h) per_feature_ctr, whose columns are asked here
+        # against this fit's, once for both columns of the library
+        var described = ctr_described_features(config.ctr_words)
+        for k in range(len(described)):  # small-loop(the features per_feature_ctr describes)
+            if described[k] >= cols:
+                raise Error("ValueError: mojolearn: per_feature_ctr: Feature " + String(described[k])
+                            + " in per-feature-priors does not exist (X has " + String(cols) + " columns)")
+            if n_flags == 0 or (flags[described[k]] & UInt32(1)) == UInt32(0):
+                raise Error("ValueError: mojolearn: per_feature_ctr describes the statistics of feature "
+                            + String(described[k]) + ", which is not in cat_features and has none")
         gbdt_add_ctr_words(options, config.border, config.ctr_words)
     # The word lists move into the request by swap: moving the fields would leave
     # `words` and `options` partly destroyed.

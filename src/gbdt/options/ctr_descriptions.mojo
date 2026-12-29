@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""CatBoost's `simple_ctr` and `combinations_ctr` as text (lane w1089g).
+"""CatBoost's `simple_ctr`, `combinations_ctr` and `per_feature_ctr` as text
+(lane w1089g).
 
 One description is one string, CatBoost's grammar:
 
@@ -17,10 +18,19 @@ CTR columns' own borders Uniform. A form that trainer crashes on
 two whose columns this library cannot hold (CtrBorderCount 0 and above 255).
 A dict and a list of lists are refused by CatBoost ("Not a string") and here.
 
+`per_feature_ctr` (lane w1089h) is a list of the same descriptions, each behind
+the column it is for: '<feature>:<description>'. The feature's statistics are
+that description's in place of simple_ctr's (Q37: its columns are the
+description's alone); its combinations stay combinations_ctr's. CatBoost reads
+the LAST of two descriptions of one feature and says nothing of the first; the
+second is refused here.
+
 What travels is WORDS (the config's text, the request's TWELFTH option string,
 gbdt/fit_request.mojo `GbdtFitArgs.strs`; the eleven before it in full): the
-two lists' lengths (0: the parameter was left unset, the fit's own default
-list), then per description its type (`ctr.mojo` CTR_*), its columns' border
+three lists' lengths (simple, combinations, per feature; 0: the parameter was
+left unset, the fit's own default list), the column of each per-feature
+description, then per description, the three lists in that order, its type
+(`ctr.mojo` CTR_*), its columns' border
 count, the target's border count and border type (EBorderSelectionType, 1 to
 7), its number of priors, and each prior's float32 bits. Both columns read
 them with one body (`TCatFeatureParams.of_words`,
@@ -165,15 +175,56 @@ def ctr_words_of_request(strs: List[String]) -> String:
     return strs[11]
 
 
-def ctr_descriptions_words(simple: List[String], combinations: List[String]) raises -> String:
-    """The words of the two lists; an EMPTY list stands for a parameter left
-    unset (a list given empty is refused where it is read). "" for two unset
+def ctr_described_features(words: String) raises -> List[Int]:
+    """The columns `per_feature_ctr` describes, from the words; empty without
+    it. The fit asks them against its own columns (gbdt/gbdt_member.mojo),
+    once per fit that gives one of the three parameters."""
+    var out = List[Int]()
+    if words == "":
+        return out^
+    var at = words.split(" ")
+    for k in range(Int(String(at[2]))):  # small-loop(the features described)
+        out.append(Int(String(at[3 + k])))
+    return out^
+
+
+def _feature_and_description(text: String, mut feature: Int) raises -> String:
+    """A `per_feature_ctr` text's description; its column into `feature`."""
+    var cut = text.find(":")
+    if cut > 0 and cut + 1 < text.byte_length():
+        var parsed = schema_parse_float(String(text[byte=0:cut]))
+        if parsed.ok and parsed.number >= 0.0 and parsed.number <= 2147483647.0:
+            feature = Int(parsed.number)
+            if Float64(feature) == parsed.number:
+                return String(text[byte=cut + 1:text.byte_length()])
+    raise Error("ValueError: mojolearn: per_feature_ctr='" + text + "': write '<column index>:<description>', such as "
+        + "'0:Borders:Prior=0.5/1'")
+
+
+def ctr_descriptions_words(
+    simple: List[String], combinations: List[String], per_feature: List[String]
+) raises -> String:
+    """The words of the three lists; an EMPTY list stands for a parameter left
+    unset (a list given empty is refused where it is read). "" for three unset
     ones: then nothing is sent and the fit is the one without them."""
-    if len(simple) == 0 and len(combinations) == 0:
+    if len(simple) == 0 and len(combinations) == 0 and len(per_feature) == 0:
         return String("")
-    var words = String(len(simple)) + " " + String(len(combinations))
+    var words = String(len(simple)) + " " + String(len(combinations)) + " " + String(len(per_feature))
+    var features = List[Int]()
+    var described = List[String]()
+    for i in range(len(per_feature)):  # small-loop(the descriptions given)
+        var feature = 0
+        described.append(_feature_and_description(per_feature[i], feature))
+        for k in range(len(features)):  # small-loop(the features described before it)
+            if features[k] == feature:
+                raise Error("ValueError: mojolearn: per_feature_ctr describes feature " + String(feature)
+                    + " twice; a feature takes one description (CatBoost would read the last alone)")
+        features.append(feature)
+        words += " " + String(feature)
     for i in range(len(simple)):  # small-loop(the descriptions given)
         words += " " + _one_description(String("simple_ctr"), simple[i])
     for i in range(len(combinations)):  # small-loop(the descriptions given)
         words += " " + _one_description(String("combinations_ctr"), combinations[i])
+    for i in range(len(described)):  # small-loop(the descriptions given)
+        words += " " + _one_description(String("per_feature_ctr"), described[i])
     return words^

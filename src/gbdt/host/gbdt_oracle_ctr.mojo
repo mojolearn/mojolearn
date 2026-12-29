@@ -777,8 +777,12 @@ def gbdt_ctr_host_prelude(
     split_ctr_configs(
         configs, independent_slots, dependent_slots, independent_configs, dependent_configs
     )
-    # the target is read by a simple CTR or by a combination's
-    var reads_target = len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
+    # the target is read by a simple CTR, by a combination's or (lane w1089h) by
+    # a feature's own description
+    var reads_target = (
+        len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
+        or cat_params.per_feature_reads_target()
+    )
     var has_permutation_features = (
         reads_target and gbdt_has_ctr_columns(kinds)
     )
@@ -845,7 +849,8 @@ def gbdt_ctr_host_prelude(
     # ---- the column loop (`:1532-1676`) ----
     var columns = List[List[Float32]]()
     var column_kind = List[Int]()
-    var column_ctr_grid = List[Int]()  # the config slot, or -1
+    var column_ctr_grid = List[Int]()  # an index into `ctr_grids`, or -1
+    var ctr_grids = List[TBinarizationOptions]()  # a CTR column's grid each
     var dep_ordinal_of_column = List[Int]()
     var dep_by_perm = List[List[List[Float32]]]()
     for _ in range(perm_count):
@@ -877,6 +882,13 @@ def gbdt_ctr_host_prelude(
         var codes = List[UInt32](length=n_rows, fill=UInt32(0))
         _ctr_codes_of(col, codes)
         var unique_values = _ctr_max_code(col) + 1
+        if cat_params.per_feature():
+            # (lane w1089h) per_feature_ctr: this feature's own configs, or
+            # simple_ctr's (the device walk's statement)
+            configs = cat_params.feature_ctr_configs(f)
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
         var ctr_columns = List[List[Float32]]()
         for _ in range(len(configs)):
             ctr_columns.append(List[Float32]())
@@ -909,7 +921,8 @@ def gbdt_ctr_host_prelude(
         for c in range(len(ctr_columns)):
             columns.append(ctr_columns[c].copy())
             column_kind.append(GBDT_COL_CTR)
-            column_ctr_grid.append(c)
+            column_ctr_grid.append(len(ctr_grids))
+            ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
             var ord = -1
             for d in range(len(dependent_slots)):
                 if dependent_slots[d] == c:
@@ -1013,7 +1026,7 @@ def gbdt_ctr_host_prelude(
             fold_counts[c] = len(bs)
             borders[c] = bs^
         elif column_kind[c] == GBDT_COL_CTR:
-            var grid_desc = cat_params.ctr_binarization_for(configs[column_ctr_grid[c]])
+            var grid_desc = ctr_grids[column_ctr_grid[c]]
             var bs: List[Float32]
             comptime if IDN_CTR_BORDERS_DEVICE:
                 # lane/fam2-gbdt F6: the device build's host restatement

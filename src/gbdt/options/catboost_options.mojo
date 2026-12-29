@@ -1011,6 +1011,14 @@ struct TCatFeatureParams(Copyable, Movable):
     """`simple_ctrs`. Default on GPU is Borders (three priors) plus
     `CreateDefaultCounter(SimpleCtr)` (`catboost_options.cpp:449-452`)."""
 
+    var feature_ctrs: List[TCtrDescription]
+    """(lane w1089h) `per_feature_ctr`: `feature_ctrs[k]` stands in the place
+    of `simple_ctrs` for the input column `feature_of[k]`, one a column at
+    most. Empty unless the fit gives the parameter (`of_words`)."""
+
+    var feature_of: List[Int]
+    """The input column of each of `feature_ctrs`."""
+
     var combination_ctrs: List[TCtrDescription]
     """`combinations_ctrs`. Same pair with `CreateDefaultCounter(TreeCtr)`.
     HONORED when `max_tensor_complexity` is above 1: these are the CTRs a
@@ -1068,6 +1076,8 @@ struct TCatFeatureParams(Copyable, Movable):
     ):
         self.simple_ctrs = simple_ctrs^
         self.combination_ctrs = combination_ctrs^
+        self.feature_ctrs = List[TCtrDescription]()
+        self.feature_of = List[Int]()
         self.target_binarization = target_binarization
         self.max_tensor_complexity = max_tensor_complexity
         self.one_hot_max_size = one_hot_max_size
@@ -1165,7 +1175,8 @@ struct TCatFeatureParams(Copyable, Movable):
 
         ONE TARGET GRID A FIT: every description that reads the target must
         ask for the same TargetBorderCount and TargetBorderType, those of
-        `combinations_ctr` included when the fit makes combinations; two
+        `per_feature_ctr` included, and those of `combinations_ctr` when the
+        fit makes combinations; two
         grids are refused in CatBoost's GPU trainer's words."""
         var out = Self.default()
         out.max_tensor_complexity = max_tensor_complexity
@@ -1174,14 +1185,18 @@ struct TCatFeatureParams(Copyable, Movable):
         var at = words.split(" ")
         var n_simple = Int(String(at[0]))
         var n_combinations = Int(String(at[1]))
-        var i = 2
+        var n_features = Int(String(at[2]))
+        for k in range(n_features):  # small-loop(the features per_feature_ctr describes)
+            out.feature_of.append(Int(String(at[3 + k])))
+        var i = 3 + n_features
         var simple = List[TCtrDescription]()
         var combos = List[TCtrDescription]()
         # driver-loop: over the descriptions given (model options)
-        for d in range(n_simple + n_combinations):
+        for d in range(n_simple + n_combinations + n_features):
             var ctr_type = Int(String(at[i]))
+            var of_combination = d >= n_simple and d < n_simple + n_combinations
             var projection = (
-                PROJECTION_SIMPLE_CTR if d < n_simple else PROJECTION_TREE_CTR
+                PROJECTION_TREE_CTR if of_combination else PROJECTION_SIMPLE_CTR
             )
             var made: TCtrDescription
             if ctr_type == CTR_FEATURE_FREQ:
@@ -1204,21 +1219,24 @@ struct TCatFeatureParams(Copyable, Movable):
             i += 5 + n_priors
             if d < n_simple:
                 simple.append(made^)
-            else:
+            elif of_combination:
                 combos.append(made^)
+            else:
+                out.feature_ctrs.append(made^)
         if n_simple > 0:
             out.simple_ctrs = simple^
         if n_combinations > 0:
             out.combination_ctrs = combos^
+        # every description this fit reads
+        var asked = out.simple_ctrs.copy()
+        for d in range(len(out.feature_ctrs)):  # small-loop(the features' descriptions)
+            asked.append(out.feature_ctrs[d].copy())
+        if max_tensor_complexity != 1:
+            for d in range(len(out.combination_ctrs)):  # small-loop(the combinations' descriptions)
+                asked.append(out.combination_ctrs[d].copy())
         var have = False
-        for d in range(len(out.simple_ctrs) + len(out.combination_ctrs)):  # small-loop(the fit's descriptions)
-            var in_simple = d < len(out.simple_ctrs)
-            if not in_simple and max_tensor_complexity == 1:
-                break
-            var one = (
-                out.simple_ctrs[d].copy() if in_simple
-                else out.combination_ctrs[d - len(out.simple_ctrs)].copy()
-            )
+        for d in range(len(asked)):  # small-loop(the fit's descriptions)
+            ref one = asked[d]
             if not ctr_reads_target(one.ctr_type):
                 continue
             if not have:
@@ -1231,8 +1249,9 @@ struct TCatFeatureParams(Copyable, Movable):
                 != out.target_binarization.border_selection_type
             ):
                 raise Error(
-                    "simple_ctr and combinations_ctr: every description that"
-                    " reads the target must give the same TargetBorderCount and"
+                    "simple_ctr, per_feature_ctr and combinations_ctr: every"
+                    " description that reads the target must give the same"
+                    " TargetBorderCount and"
                     " TargetBorderType, combinations_ctr's included unless"
                     " max_ctr_complexity is 1 (left unset it is Borders with one"
                     " MinEntropy border): GPU doesn't not support target"
@@ -1277,6 +1296,36 @@ struct TCatFeatureParams(Copyable, Movable):
         rather than raising.
         """
         return self._configs_from(self.simple_ctrs)
+
+    def per_feature(self) -> Bool:
+        """(lane w1089h) Whether the fit gives `per_feature_ctr`: its walk of
+        the columns then asks `feature_ctr_configs` for each one's."""
+        return len(self.feature_ctrs) > 0
+
+    def per_feature_reads_target(self) -> Bool:
+        """Whether a description of `per_feature_ctr` reads the target."""
+        for k in range(len(self.feature_ctrs)):  # small-loop(the features' descriptions)
+            if ctr_reads_target(self.feature_ctrs[k].ctr_type):
+                return True
+        return False
+
+    def feature_ctr_configs(self, feature: Int) raises -> List[TCtrConfig]:
+        """(lane w1089h) The configs of input column `feature`: those of its
+        own description under `per_feature_ctr`, `simple_ctr_configs` for a
+        column it does not name. A config's `ctr_binarization_config_id` goes
+        on past `simple_ctrs` into `feature_ctrs` (`ctr_binarization_for`).
+        Both columns' walks call it, once a categorical feature of such a
+        fit."""
+        for k in range(len(self.feature_of)):  # small-loop(the features' descriptions)
+            if self.feature_of[k] != feature:
+                continue
+            var one = List[TCtrDescription]()
+            one.append(self.feature_ctrs[k].copy())
+            var configs = self._configs_from(one)
+            for c in range(len(configs)):  # small-loop(one feature's configs)
+                configs[c].ctr_binarization_config_id = len(self.simple_ctrs) + k
+            return configs^
+        return self.simple_ctr_configs()
 
     def combination_ctr_configs(self) raises -> List[TCtrConfig]:
         """The tree-CTR (feature combination) configs: the same fan-out as
@@ -1339,8 +1388,12 @@ struct TCatFeatureParams(Copyable, Movable):
         `binarizations_manager.cpp:435-446`); here it indexes the
         description that minted the config, which is the same mapping with
         no deduplication step. Dedup saves memory in their manager and
-        decides nothing.
+        decides nothing. (An index past `simple_ctrs` is a feature's own
+        description, `feature_ctr_configs`.)
         """
+        var own = config.ctr_binarization_config_id - len(self.simple_ctrs)
+        if own >= 0:
+            return self.feature_ctrs[own].ctr_binarization
         return self.simple_ctrs[
             config.ctr_binarization_config_id
         ].ctr_binarization

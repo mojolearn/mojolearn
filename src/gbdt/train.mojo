@@ -1828,7 +1828,11 @@ def train(
     # estimation orders are made when a simple CTR reads the target or a
     # combination's does: simple_ctr may count rows alone beside a Borders
     # combinations_ctr (refused here before)
-    var reads_target = len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
+    # (lane w1089h) or a feature's own description's (per_feature_ctr)
+    var reads_target = (
+        len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
+        or cat_params.per_feature_reads_target()
+    )
 
     # `BuildCtrTarget` -> `BuildBinarizedTarget`
     # (`gpu_data/dataset_helpers.cpp:137-151`), the grid every
@@ -2111,7 +2115,9 @@ def train(
     var symctr_pre_borders = List[List[Float32]]()
     var symctr_pre_folds = List[Int]()
     comptime if SYM_CTR_ANY:
-        symctr_walk_main = grouped_ctr  # query-prefix CTRs use the common resident GPU calcer
+        # query-prefix CTRs use the common resident GPU calcer, and so does (lane
+        # w1089h) a fit with per_feature_ctr, whose features' configs differ
+        symctr_walk_main = grouped_ctr or cat_params.per_feature()
         if len(tree_configs) > 0:
             raise Error(
                 "max_ctr_complexity above 1 (feature combinations) is not"
@@ -2167,7 +2173,7 @@ def train(
                 sort_once_ok = False
                 device_out = False
 
-        for f in range(0 if grouped_ctr else n_features):
+        for f in range(0 if symctr_walk_main else n_features):
             var is_cat = len(cat_features) == n_features and cat_features[f]
             var flagged_one_hot = len(one_hot) == n_features and one_hot[f]
             if is_cat and flagged_one_hot:
@@ -2458,6 +2464,15 @@ def train(
             column_ctr_grid.append(-1)
             column_dev_slot.append(-1)
             continue
+
+        if cat_params.per_feature():
+            # (lane w1089h) per_feature_ctr: this feature's own configs, or
+            # simple_ctr's. One test a categorical feature; nothing below
+            # differs for a fit without the parameter
+            configs = cat_params.feature_ctr_configs(f)
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
 
         # `slot_dev[c]`: config c's column, as an index into `ctr_dev_cols`
         var slot_dev = List[Int](length=len(configs), fill=-1)

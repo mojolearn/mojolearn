@@ -496,7 +496,11 @@ struct TSplitConstraints(Copyable, Movable):
         (lane w1089e: a level's weights count what the level kept) and
         feature combinations (lane w1089f: a combination counts its own
         distinct values). Refused by name, each with what serves the fit:
-        another grow policy (`symmetric`), another loss (`loss_served`), and a
+        another grow policy (`symmetric`: CatBoost reads the parameter there,
+        but its answers leave open what a leaf's most counts below the root
+        and whether a statistic one branch used is used in the others, Q32 and
+        Q35 of the lane's probes; Q41 of probes7.txt asks both), another loss
+        (`loss_served`), and a
         ranking loss with Ordered boosting or the pointwise searcher
         (`searcher_served` False; lane w1089g: both serve every other
         loss, `gbdt/methods/size_reg_search.mojo`)."""
@@ -504,8 +508,8 @@ struct TSplitConstraints(Copyable, Movable):
             return
         if not symmetric:
             raise Error(
-                "model_size_reg is read by grow_policy SymmetricTree; leave it"
-                " unset with Depthwise and Lossguide"
+                "model_size_reg is served with grow_policy SymmetricTree; leave"
+                " it unset with Depthwise and Lossguide"
             )
         if not loss_served:
             raise Error(
