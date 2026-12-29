@@ -909,9 +909,10 @@ def cd_fast_rows_fit(
             )
             ctx.synchronize()
             for rank in range(owners):  # driver-loop: over the plan's device shards
+                moved.enqueue_copy_to(shards[rank].change)
+            ctx.synchronize()  # one wait for every device's copy
+            for rank in range(owners):  # driver-loop: over the plan's device shards
                 ref s = shards[rank]
-                moved.enqueue_copy_to(s.change)
-                ctx.synchronize()
                 axpy_device_alpha(s.ctx, s.residual, s.x, ci * s.rows, s.change, 0, s.rows)
         ctx.enqueue_copy(dst_ptr=h_conv.unsafe_ptr(), src_buf=conv)
         ctx.synchronize()
