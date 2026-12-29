@@ -127,7 +127,10 @@ same weights, but
   between 1.875 and 1.953125 the left branch's second leaf is the first to take
   the statistic, its sibling scored beside it does not, and the right branch's
   two leaves do; and two siblings never see each other's choice (Q35, both ways
-  round);
+  round). A level of three or more pairs is printed nowhere, so a Depthwise
+  fit of more than three levels is refused
+  (`structure_searcher_options.SIZED_DEPTHWISE_LEVELS`) until Q44 of
+  probes8.txt is read;
 - under DEPTHWISE the root of the model's FIRST tree reads the most as 1: the
   base there is 1 + unique (Q41: a flip at 1.96875 whatever the second feature,
   2.16 over 0.25 a row, log2 3.111 / log2(3) = 1.9628; Q28's 4 categories:

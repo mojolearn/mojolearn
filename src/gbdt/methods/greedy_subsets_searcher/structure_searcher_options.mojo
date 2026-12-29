@@ -270,6 +270,12 @@ comptime NS_VARIANT_DRAWN_EXTENDED = 6
 #: (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). The boosting
 #: loops of such a fit name it themselves; `ns_variant_for` never returns it
 comptime NS_VARIANT_SIZED = 7
+#: (lane w1089i) the most levels of a Depthwise tree under model_size_reg: a
+#: level of such a tree scores at most two pairs of siblings, and that the
+#: second pair reads the first one's marks is printed (Q41 of
+#: w1089/probes7.txt). The order of three and more pairs is not (Q44 of
+#: probes8.txt asks it), so a deeper tree is refused
+comptime SIZED_DEPTHWISE_LEVELS = 3
 
 
 def sized_drawn_rows_refusal() -> String:
@@ -505,6 +511,7 @@ struct TSplitConstraints(Copyable, Movable):
         loss_served: Bool,
         searcher_served: Bool,
         leafwise_served: Bool = True,
+        depthwise_levels: Int = 0,
     ) raises:
         """(lane w1089d) The admission of `model_size_reg`, one body for both
         columns (the device fit, `gbdt/train.mojo`; the CPU fit,
@@ -521,7 +528,9 @@ struct TSplitConstraints(Copyable, Movable):
         features, the other split constraints, the ranking losses and
         scikit-learn's stage forms (`leafwise_served`: a statistic a tree
         left out may still be the most its leaves count, which no probe
-        asked; the constraints are LightGBM's), another loss
+        asked; the constraints are LightGBM's); a Depthwise fit of more than
+        SIZED_DEPTHWISE_LEVELS levels (`depthwise_levels`: its max_depth, 0
+        under the other policies); another loss
         (`loss_served`), and a
         ranking loss with Ordered boosting or the pointwise searcher
         (`searcher_served` False; lane w1089g: both serve every other
@@ -535,6 +544,13 @@ struct TSplitConstraints(Copyable, Movable):
                 " interaction_constraints, reg_alpha, max_delta_step and the"
                 " ranking losses; leave them out, or take grow_policy"
                 " SymmetricTree"
+            )
+        if depthwise_levels > SIZED_DEPTHWISE_LEVELS:
+            raise Error(
+                "model_size_reg with grow_policy Depthwise runs a max_depth of"
+                " at most " + String(SIZED_DEPTHWISE_LEVELS) + ", got "
+                + String(depthwise_levels) + "; lower it, or take grow_policy"
+                " Lossguide or SymmetricTree"
             )
         if not loss_served:
             raise Error(

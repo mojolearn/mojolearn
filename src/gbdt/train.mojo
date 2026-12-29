@@ -407,6 +407,7 @@ from gbdt.options.catboost_options import (
     LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     pointwise_policy_check,
+    GROW_DEPTHWISE,
     GROW_LOSSGUIDE,
     GROW_SYMMETRIC,
     SCORE_FUNCTION_COSINE,
@@ -1635,6 +1636,7 @@ def train(
                 feature_fraction == 1 and not grouped_rule_loss(loss)
                 and not (len(stage_options) == 1 and stage_options[0].staged())
             ),
+            depthwise_levels=max_depth if policy == GROW_DEPTHWISE else 0,
         )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:

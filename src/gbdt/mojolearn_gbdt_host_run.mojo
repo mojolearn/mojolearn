@@ -96,6 +96,7 @@ from gbdt.host.gbdt_oracle_rmse import (
     gbdt_text_with_starts,
 )
 from gbdt.host.gbdt_oracle_depthwise import (
+    GBDT_HOST_GROW_DEPTHWISE,
     GBDT_HOST_GROW_LOSSGUIDE,
     GBDT_HOST_SCORE_NEWTON_COSINE,
     GBDT_HOST_SCORE_NEWTON_L2,
@@ -1835,6 +1836,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 feature_fraction == 1.0 and not grouped_rule_loss(params.strs[0])
                 and not (len(stage_options) == 1 and stage_options[0].staged())
             ),
+            depthwise_levels=params.i(6) if grow_code == GBDT_HOST_GROW_DEPTHWISE else 0,
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words
