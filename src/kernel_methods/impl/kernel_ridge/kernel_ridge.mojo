@@ -79,7 +79,7 @@ and `_safe_solve`, `:26-44`:
 #     `cholesky/README.md`, "Two corrections the gate forced": every
 #     correlation-shaped kernel matrix has `k(x, x) = exp(0) = 1`, so the
 #     absolute and relative jitter policies are THE SAME NUMBER on a unit
-#     diagonal, and `CHOL_SAB_JITTER_RELATIVE` was reached and provably inert
+#     diagonal, and `chol_jitter_relative.patch` was reached and provably inert
 #     on `FIX_RBF` for exactly that reason. RBF, laplacian and (at
 #     `coef0 = 1`, `degree` any) the correlation-shaped polynomial kernels
 #     all land on that diagonal. There is nothing for a second knob to

@@ -294,7 +294,7 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
         "identical_gemm_leaf_ptr_into: one packed page of this geometry exceeds the column's shared limit"
     )
     comptime kern = identical_gemm_kpack_kernel[
-        RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, PAGES, False, False,
+        RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, PAGES, False,
         GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True
     ]
     var g = _tile_grid(m,n,BM,BN,False)
