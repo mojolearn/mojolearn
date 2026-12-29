@@ -60,7 +60,7 @@ comptime SEQ_MOE_FORWARD = 31
 comptime SEQ_MOE_BACKWARD = 32
 comptime SEQ_TENSOR_ALLOC = 33
 # 34: unused (a resident sequence tensor's release: sequence/opt_public_device.mojo frees its own). Lane w1083
-comptime SEQ_TENSOR_UPLOAD = 35
+# 35: unused (a resident sequence tensor's upload). Lane w1083
 comptime SEQ_TENSOR_DOWNLOAD = 36
 comptime SEQ_TENSOR_COPY = 37
 comptime SEQ_LAYER_NORM_DEV = 38
