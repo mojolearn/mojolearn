@@ -89,7 +89,7 @@ def fn_tables_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if name.startswith("cluster."):
         return _heights(call, s)
     if name == "preprocessing.robust_scale":
-        return _robust(call, s)
+        return tables_robust(call, s, s.arg(String("X")))
     if call.output != 0:
         return -1
     if name == "utils.safe_sqr":
@@ -262,17 +262,31 @@ def _covariances(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = s.arg(String("X"))
     if not _is_table(s, x) or call.output > 1:
         return -1
+    if call.name == "covariance.oas":
+        return tables_shrunk(call, s, x, String("oas"), 0.0, call.output)
+    if call.name == "covariance.ledoit_wolf_shrinkage":
+        return tables_shrunk(call, s, x, String("ledoit_wolf"), 0.0, 1) if call.output == 0 else -1
+    return tables_shrunk(call, s, x, String("ledoit_wolf"), 0.0, call.output)
+
+
+def tables_shrunk(call: RuleCall, mut s: RuleStatement, x: Int, how: String, given: Float64, output: Int) raises -> Int:
+    """The covariance of the rows x shrunk towards the mean variance times the identity (`output` 0) or the share itself (1).
+    `how`: 'none', 'given' (the share `given`), 'oas', 'ledoit_wolf'. The classes' too (autograd/member_rules_stated.mojo)."""
     var n = s.p.dim(x, 0)
     var p = s.p.dim(x, 1)
-    if p < 2 or n < 2:
+    if n < 2 or (p < 2 and how != "none" and how != "given"):
         return -1
     var rows = x if call.truth("assume_centered", False) else _centred(s, x)
     var emp = s.p.scale(s.p.matmul(s.p.transpose(rows), rows), Float32(1.0 / Float64(n)))
+    if how == "none":
+        return emp if output == 0 else -1
     var unit = s.p.pattern(p, RULE_EQ)
     var level = s.p.scale(s.total(s.p.mul(emp, unit)), Float32(1.0 / Float64(p)))  # the mean variance
     var squares = s.total(s.p.mul(emp, emp))
     var share: Int
-    if call.name == "covariance.oas":
+    if how == "given":
+        share = s.constant(given)
+    elif how == "oas":
         var mean_square = s.p.scale(squares, Float32(1.0 / Float64(p * p)))
         share = s.formula(String("R=(a+m*m)/((n+1)*(a-m*m/p)); where(lt(R,1),R,1)"),
                           [String("a"), String("m"), String("n"), String("p")],
@@ -284,8 +298,8 @@ def _covariances(call: RuleCall, mut s: RuleStatement) raises -> Int:
         share = s.formula(String("B=(f/n-q)/(p*n); D=(q-p*m*m)/p; where(lt(B,D),B/D,1)"),
                           [String("f"), String("q"), String("m"), String("n"), String("p")],
                           [fourth, squares, level, s.constant(Float64(n)), s.constant(Float64(p))])
-    if call.output == 1 or call.name == "covariance.ledoit_wolf_shrinkage":
-        return share if call.output == 0 or call.name != "covariance.ledoit_wolf_shrinkage" else -1
+    if output == 1:
+        return share
     var one = s.p.reshape(share, [1, 1])
     var kept = s.p.sub(emp, s.p.mul(emp, one))
     var added = s.p.mul(unit, s.p.mul(one, s.p.reshape(level, [1, 1])))
@@ -358,8 +372,9 @@ def _heights(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 # ================================================================================================ a column's own scale, and linear maps
-def _robust(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    var x = s.arg(String("X"))
+def tables_robust(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
+    """The rows x less their columns' medians, over the distance of two quantiles; RobustScaler.fit_transform's too, whose
+    construction has the parameters of these names (autograd/member_rules_stated.mojo)."""
     if not _is_table(s, x) or call.output != 0 or call.whole("axis", 0) != 0 or call.truth("unit_variance", False):
         return -1
     var n = s.p.dim(x, 0)

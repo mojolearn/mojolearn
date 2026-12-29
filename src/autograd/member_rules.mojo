@@ -18,6 +18,7 @@ estimator's mathematics: G is the gradient of the answer Y, and
       log_logistic   two classes: dZ = G1 P0 - G0 P1; more: dZ = G - P sum(G), P = exp(Y)
       sigmoid        dZ = G Y (1 - Y), each output its own
   net       a layer's own backward (autograd/member_rules_nets.mojo)
+  stated    the method's own formula, its derivative by autograd/function_rule_state.mojo (autograd/member_rules_stated.mojo)
   score     a number made of another method's answers: that method's line after the score's own derivative; distance the
             norm of a matrix less the fitted covariance (autograd/member_rules_score.mojo)
 
@@ -62,6 +63,7 @@ from autograd.member_rules_smooth import member_sphere_rule, member_variogram_ru
 from autograd.member_rules_score import (  # lane w1106
     member_distance_rule, member_score_inner, member_score_programs, member_score_x,
 )
+from autograd.member_rules_stated import member_stated_rule  # lane w1106
 from autograd.nn_cbw import _fnv
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
@@ -208,6 +210,17 @@ KernelDensity.score|score|score_samples|kernel,metric,#_fit_X,#_sample_weight|su
 EmpiricalCovariance.score,ShrunkCovariance.score,LedoitWolf.score,OAS.score,GraphicalLasso.score,GraphicalLassoCV.score,MinCovDet.score|score|mahalanobis||gaussian
 KMeans.score,MiniBatchKMeans.score,BisectingKMeans.score|score|transform|n_clusters|nearest
 EmpiricalCovariance.error_norm,ShrunkCovariance.error_norm,LedoitWolf.error_norm,OAS.error_norm,GraphicalLasso.error_norm,GraphicalLassoCV.error_norm,MinCovDet.error_norm,EllipticEnvelope.error_norm|distance|||
+PCA.fit_transform|stated||whiten,svd_solver|scores
+ClassicalMDS.fit_transform|stated||metric|scores
+RobustScaler.fit_transform|stated||with_centering,with_scaling,quantile_range,unit_variance|robust
+KernelCenterer.fit_transform|stated|||centred
+SelectKBest.fit_transform,SelectPercentile.fit_transform,SelectFpr.fit_transform,SelectFdr.fit_transform,SelectFwe.fit_transform,GenericUnivariateSelect.fit_transform|stated|||chosen
+VarianceThreshold.fit_transform,RFE.fit_transform,RFECV.fit_transform,SelectFromModel.fit_transform,SequentialFeatureSelector.fit_transform|stated|||chosen
+VAR.forecast|stated||#coefs|forecast
+EmpiricalCovariance.covariance_,LedoitWolf.covariance_,OAS.covariance_|stated||assume_centered|covariance
+EmpiricalCovariance.get_precision,EmpiricalCovariance.precision_,LedoitWolf.get_precision,LedoitWolf.precision_,OAS.get_precision,OAS.precision_|stated||assume_centered|precision
+ShrunkCovariance.covariance_|stated||assume_centered,shrinkage|covariance
+ShrunkCovariance.get_precision,ShrunkCovariance.precision_|stated||assume_centered,shrinkage|precision
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -222,7 +235,8 @@ Isomap,LocallyLinearEmbedding,UMAP|a new row is placed by its nearest fitted row
 TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
 TreeExplainer,KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model
-ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,CrostonClassic,CrostonOptimized,CrostonSBA,ProphetForecaster,KalmanFilter,ExtendedKalmanFilter,UnscentedKalmanFilter,UnobservedComponents,SimpleKriging,OrdinaryKriging,UniversalKriging,OrdinaryKriging3D,GEE,MixedLM,MixedGLM,PageRank,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
+ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,ProphetForecaster,KalmanFilter,ExtendedKalmanFilter,UnscentedKalmanFilter,UnobservedComponents,SimpleKriging,OrdinaryKriging,UniversalKriging,OrdinaryKriging3D,GEE,MixedLM,MixedGLM,PageRank,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
+CrostonClassic,CrostonOptimized,CrostonSBA|an observation of 0 is no demand, and the smallest change of it makes one and moves every interval: the forecast jumps at the zeros its series are made of
 MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
 CountVectorizer,TfidfVectorizer,HashingVectorizer,FeatureHasher,DictVectorizer,TfidfTransformer|it counts words, or weighs the stored counts of a sparse matrix: its input is no matrix of real values
 LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI,CSP,SPoC,Xdawn,PatchExtractor|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
@@ -334,6 +348,8 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of an estimator's method into `r`; False: no rule for this call (module note). The call's named
     values are the state's construction parameters (autograd/ops_api.mojo `_member_graph`)."""
     var columns = _line(call.name)
+    if columns[1] == "stated":  # lane w1106: the method's own formula (autograd/member_rules_stated.mojo)
+        return member_stated_rule(call, r, columns[4], call.array("@state"), call.whole("@fit", 0))
     if columns[1] != "score" and columns[1] != "distance":
         return _method_rule(call, r, columns)
     # lane w1106: a score, the rule of the method it is made of after its own derivative (autograd/member_rules_score.mojo)
