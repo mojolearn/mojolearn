@@ -99,6 +99,8 @@ struct CausalSearch(Movable):
         return self.prompts * self.beams
 
     def add_array(mut self, address: Int, floats: Int):
+        if floats == 0:  # (an array this kind of layer does not have)
+            return
         self.arrays.append(address)
         self.floats.append(floats)
         comptime if MEMBER_ROUTE_COLUMN_HOST:

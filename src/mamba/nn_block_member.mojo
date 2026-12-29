@@ -255,7 +255,7 @@ comptime _T_HOST_FORWARD = 33     # transformer/host/native_block_dispatch.mojo:
 #: A GPU column's Transformer words lead with the block session's handle word (`_transformer_reserved`).
 comptime _TW = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
 #: The NEW words of a TransformerBlock (module note): 22 options, then rope_scaling's five (core/nn_blocks_schema.mojo).
-comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); leftovers2: word 28 rope_scaling's key order
+comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); word 28 always 0
 #: numeric_profile (NEW word 21): 0 None, 1 'fixed15_v1', 2 'fp32_v1' (core/schema/nn_blocks.json spellings).
 comptime NNB_PROFILE_FIXED15 = 1
 comptime NNB_PROFILE_FP32 = 2
