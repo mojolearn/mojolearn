@@ -17,8 +17,8 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "t": {"int": 25}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Dense 2-D training data."},
-        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "pack": {"address": 1}, "doc": "Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 2}, "pack": {"address": 0}, "doc": "Dense 2-D training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "device_read": ["F32", "I32"], "pack": {"address": 1}, "doc": "Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64)."},
         {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
       ],
       "params": [
@@ -56,8 +56,8 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "t": {"int": 25}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
-        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "optional": true, "pack": {"address": 1}, "doc": "Targets, one column or one per output (an estimator that takes a multi-output y); not given for an unsupervised estimator."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 2}, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "optional": true, "device_read": ["F32", "I32"], "pack": {"address": 1}, "doc": "Targets, one column or one per output (an estimator that takes a multi-output y); not given for an unsupervised estimator."},
         {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
       ],
       "params": [
@@ -106,8 +106,8 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "t": {"int": 25}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
-        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "optional": true, "pack": {"address": 1}, "doc": "Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several outputs)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "dtype_pack": {"int": 2}, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n] or [n,t]", "optional": true, "device_read": ["F32", "I32"], "pack": {"address": 1}, "doc": "Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several outputs)."},
         {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
       ],
       "params": [

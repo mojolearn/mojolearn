@@ -12060,8 +12060,13 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
             if opts.tier != 0:
                 return False  # (the other numeric_mode's library has a store of its own)
         var halving = msel_halving_ask_at(slot[].words, at)
-        if not halving and len(slot[].words) != at:
-            return False  # (a cross-validation tool's carrier: its caller's folds and host y)
+        # (lane w1090h: A CROSS-VALIDATION TOOL'S CARRIER TOO, the tools' tail after the scorer groups: cross_val_score,
+        # cross_validate and cross_val_predict are lent X and y where they lie and hand their carrier slots of them
+        # (model_selection/msel_cv_entry.mojo `_carrier_fit_sized`); the RUN keeps a unit's state, answers its rows and
+        # places its responses in the caller's buffer whatever y is. The tools that draw their own folds or targets from
+        # host y hand host arrays, so they never come here. Before, every carrier's y was a host one)
+        if not halving and len(slot[].words) != at and len(slot[].words) != at + META_SEARCH_TOOL_WORDS:
+            return False
         var scored = _words_scored(slot[].words)
         # (audit w1090g: a regressor that is no meta-estimator too, by the class's own R^2 row, which reads the targets in
         # their slot beside predictions left on the device: `RegressorMixin.score` of every regressor kind that answers

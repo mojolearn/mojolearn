@@ -185,6 +185,12 @@ from ensemble.ensemble_member import meta_state_search_seeds, meta_state_search_
 from core.member_state_ops import member_state_clone  # lane w818: base.clone
 from model_selection.tree_text_run import tree_export_graphviz, tree_export_text  # lane w818
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+# lane w1090h: X and y lent on the device to cross_val_score, cross_validate and cross_val_predict (`_carrier_fit_sized`)
+from core.device_lent import lent_home
+from core.device_write import DEVICE_ARRAY_BIT
+from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
+from core.member_device_io import MemberLent, member_device_x, member_handoff_route
+from core.member_host_door import member_host_mask
 from core.device_plan import device_plan_logical
 from parallel.parallel_plan_run import plan_one_gpu_admits
 from parallel.parallel_drive import (
@@ -219,6 +225,11 @@ comptime _A_SCORE_PARAMS = 4
 comptime _I_SCORE_PARAMS = 24
 comptime _A_PARAMS = 7
 comptime _I_PARAMS = 26
+#: X's dtype word of cross_val_score, cross_validate and cross_val_predict (lane w1090h; core/schema/functions/
+#: model_selection_cv.json "dtype_pack": {"int": 2} beside "device_read"): its device bit says that X was LENT where it
+#: lies on the device (core/function_call.mojo `_device_views`); y's stands at its own dtype word (int 3). The other
+#: tools lay out no such word (learning_curve reads int 2 as another): `_Request` reads it only where it is told to
+comptime _I_X_DTYPE = 2
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -;8 clone -;9 export_text -;10 export_graphviz -"
@@ -256,13 +267,28 @@ struct _Request(Movable):
     var many: Bool
     var n_jobs: SchemaValue
     var fit: MselFitParams  # `params`: what each fold's fit is given beside X and y (model_selection/msel_cv_params.mojo)
+    # X AND y LENT ON THE DEVICE (lane w1090h): `x` / `y` is then a DEVICE address (a Session's tensor, lent where it
+    # lies: the tool's schema declares "device_read"), which the carrier's fit copies device to device into a hand-off
+    # slot (`_carrier_fit_sized`) or, where it reads host words, brings home once, counted (`host`). False: host words
+    var x_lent: Bool
+    var y_lent: Bool
+    var x_home: List[Float32]
+    var y_home: List[Float32]
 
-    def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS) raises:
+    def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS,
+                 x_dtype_at: Int = -1) raises:
         self.x = a[unsafe_offset=0]
         self.n = q[unsafe_offset=0]
         self.d = q[unsafe_offset=1]
         self.y = a[unsafe_offset=1]
         self.y_dtype = q[unsafe_offset=3]
+        # (`x_dtype_at`: the tools whose schema lends X and y; one compare for the others, whose words carry no device bit)
+        self.x_lent = x_dtype_at >= 0 and (q[unsafe_offset=max(x_dtype_at, 0)] & DEVICE_ARRAY_BIT) != 0
+        self.y_lent = x_dtype_at >= 0 and self.y != 0 and (self.y_dtype & DEVICE_ARRAY_BIT) != 0
+        if self.y_lent:
+            self.y_dtype = self.y_dtype & ~DEVICE_ARRAY_BIT
+        self.x_home = List[Float32]()
+        self.y_home = List[Float32]()
         self.y_cols = max(q[unsafe_offset=25], 1)
         self.groups = a[unsafe_offset=2]
         self.groups_dtype = q[unsafe_offset=4]
@@ -312,10 +338,23 @@ struct _Request(Movable):
                 if msel_spec_grouped(split_spec_of_handle(self.cv).kind):
                     raise Error("ValueError: The 'groups' parameter should not be None.")
 
+    def host(mut self, x_too: Bool = True, y_too: Bool = True) raises:
+        """X and y LENT ON THE DEVICE brought to the host, each once and counted (core/device_lent.mojo `lent_home`), for
+        a path that reads host words; `x` / `y` are host addresses from here. Nothing for host arrays (two compares)."""
+        if x_too and self.x_lent:
+            self.x_home = lent_home(self.x, self.n * self.d)
+            self.x = Int(self.x_home.unsafe_ptr())
+            self.x_lent = False
+        if y_too and self.y_lent:
+            # (a slot's four-byte words, float32 or int32: brought home as bytes, read in `y_dtype`)
+            self.y_home = lent_home(self.y, self.n * self.y_cols)
+            self.y = Int(self.y_home.unsafe_ptr())
+            self.y_lent = False
+
 
 def _score_request(a: _IntP, q: _IntP) raises -> _Request:
     """cross_val_score's request: its `params` stand at other words, its `devices` at the other tools'."""
-    return _Request(a, q, _A_SCORE_PARAMS, _I_SCORE_PARAMS)
+    return _Request(a, q, _A_SCORE_PARAMS, _I_SCORE_PARAMS, _I_X_DTYPE)
 
 
 def _handle_value(handle: Int) -> SchemaValue:
@@ -502,6 +541,39 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     # lane w22-meta: a multi-output y as given (rows x outputs, row-major): the carrier's admission encodes each output's
     # labels once (model_selection/meta_admit_search.mojo `_fit_labels`) and its RUN fits and scores every output
     var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
+    var x_view = MemberMatrix(r.x, r.n, r.d, MEMBER_F32)
+    # X AND y LENT ON THE DEVICE (lane w1090h; `_Request.x_lent`, `y_lent`): the carrier is a search, and a search reads
+    # a fit's X, y and weights in hand-off slots (ensemble/ensemble_member.mojo `_fit_slot_bit`), so each lent array
+    # becomes a slot by one device copy (core/member_device_io.mojo MemberLent, as a Session's estimator node's arrays
+    # do) and the carrier's admission and fit read it there: the folds, each fold's targets and its scores, with no row
+    # on the host. What the carrier answers of ITSELF decides, asked before its admission (its candidates' masks say the
+    # same after it): a carrier that takes no slot (an estimator on the CPU, a kind that fits host rows) has the array
+    # brought home here, once and counted; a fit that keeps X in its slot and reads y on the host after all brings y
+    # home itself (`_fit_search`). One compare for host arrays
+    var lent = List[MemberLent]()
+    var x_home = List[Float32]()
+    var y_home = List[Float32]()
+    if r.x_lent or r.y_lent:
+        var x_there = False
+        var y_there = False
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if r.x_lent and member_handoff_route(entry[].plan.route):
+                var mask = member_host_mask(entry[].plan, entry[].state)
+                x_there = member_device_x(mask, MEMBER_OP_FIT)
+                y_there = x_there and r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
+        if x_there:
+            lent.append(MemberLent(entry[].plan.route, r.x, r.n, r.d))
+            x_view = lent[0].slot.view()
+        elif r.x_lent:
+            x_home = lent_home(r.x, r.n * r.d)
+            x_view = MemberMatrix(Int(x_home.unsafe_ptr()), r.n, r.d, MEMBER_F32)
+        if y_there:
+            lent.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
+            y_view = lent[len(lent) - 1].slot.view()
+            y_view.dtype = r.y_dtype  # (float32 targets or labels, or int32 labels: the slot holds their words)
+        elif r.y_lent:
+            y_home = lent_home(r.y, r.n * r.y_cols)
+            y_view = MemberMatrix(Int(y_home.unsafe_ptr()), r.n, r.y_cols, r.y_dtype)
     var classes = MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0
     # (the carrier is a GridSearchCV; `sized`: scikit-learn's cross_val_predict codes y before it fits, so the label -1 is a
     # class to an estimator that reads it as no label in every other tool, lane w973)
@@ -539,7 +611,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     if seed:
         meta_state_search_seed(entry[].state, seed.value())  # this one fold's, dealt by `_fold_seeds`
     var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(r.x, r.n, r.d, MEMBER_F32)
+    call.x = x_view
     call.y = y_view
     call.classes = classes
     # (`r` holds the weights past this call; the search hands them to its fits alone, `MselSearchPlan.weights`)
@@ -568,6 +640,10 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     _ = len(meta_fit.codes)  # read through the call's views: alive past the fit
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
+    _ = len(meta_fit.left)  # (labels coded on the device: their slot, read by the fit)
+    _ = len(lent)  # (the lent arrays' slots: each goes when this list does, after the fit)
+    _ = len(x_home)
+    _ = len(y_home)
 
 
 def _tool(keep: Bool, respond: Int, rows: Bool, dst: Int, width: Int, dtype: Int, log: Bool) -> List[Float64]:
@@ -748,7 +824,7 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_validate` (`_tool_scores_dict`'s keys, in its order): fit_time, score_time, test_<name>
     (train_<name>), estimator, indices."""
-    var r = _Request(a, q)
+    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE)
     _refuse_groups_without_splitter(r)
     var return_train = q[unsafe_offset=11] != 0
     var return_estimator = q[unsafe_offset=12] != 0
@@ -833,7 +909,7 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
 def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_val_predict`: the carrier with a response (its RESULT BUFFER made here), then a classifier's
     predict decoded into its labels."""
-    var r = _Request(a, q)
+    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE)
     _refuse_groups_without_splitter(r)
     var method = q[unsafe_offset=14]
     var respond = MEMBER_OP_PREDICT
@@ -1835,6 +1911,7 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             + "side by side, or on the estimator (devices=None here) to spread each fold's fit")
     par_named_admit(entry, "cross_val_score")
     var r = _score_request(a, q)
+    r.host()  # (lane w1090h: the folds over several devices are gathered from host rows; a lent X or y comes home once)
     var folds = _base_folds(r)  # (with the tool's own rule of groups, as on one device)
     ref record = entry[].record
     # what only a fold's carrier serves (`_cv_scored_devices`)
