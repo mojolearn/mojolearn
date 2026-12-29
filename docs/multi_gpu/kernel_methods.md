@@ -56,8 +56,9 @@ one-device worker, and joins the outputs by copying rows in input order.
 predictions for four kernels across 1 to 515 rows and 1 to 3 targets;
 Nystroem components, indices, normalization, eigenvalues and transforms;
 RBFSampler transforms across ragged shard sizes; refusals and failed-fit
-publication. The same check against a kernel-methods binding built with
-`-D MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE=1` must fail. The Cholesky and SVM
+publication. The fault arms
+`w1084c-chol-trailing-owner-row-early` and `w1084c-chol-solve-owner-column-early`
+(`tools/identity_lanes/coverage_sabotage.tsv`) must be refused. The Cholesky and SVM
 native gates cover the underlying row and column partitions.
 
 No speed or capacity claim is made. The root holds the full data, kernel

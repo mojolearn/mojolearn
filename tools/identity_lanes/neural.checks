@@ -15,6 +15,12 @@ transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transforme
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s18_reciprocal_mul.patch
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s19_value_sum_via_gemm.patch
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s20_silu_mul_sigmoid.patch
+# the fused attention kernels' one-ulp faults (were run-time bits of an arm word, MOJOLEARN_ATTN_ARM_SABOTAGE): the fused
+# forward, zdot, dq and dk/dv against the eager stage kernels; each patch faults the kernels of every GPU column.
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_fwd_ulp.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_zdot_ulp.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_dq_ulp.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_dkdv_ulp.patch	# column: gpu
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s1_fold_descending.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s12_mul_sigmoid.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s13_bias_last.patch
@@ -42,6 +48,11 @@ mamba/checks/mamba3_check.mojo	mamba/checks/sabotage/mamba3_step_upstream_recurr
 embedding/checks/embedding_check.mojo	embedding/checks/sabotage/embedding_fold_descending.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_moment_lerp.patch
 training/checks/loss_check.mojo	training/checks/sabotage/loss_exp_stdlib.patch
+# the loss's device sums run on the FP32 GEMM contract's leaves and fold (lane w1084c: were MOJOLEARN_GEMM_SABOTAGE_* builds)
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_fold_stride.patch	# column: gpu
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_pad_plus_zero.patch	# column: gpu
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_leaf_reads_launch.patch	# column: gpu
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_leaf_rotate.patch	# column: gpu
 training/checks/loss_check.mojo	training/checks/sabotage/loss_log_stdlib.patch
 training/checks/loss_check.mojo	training/checks/sabotage/loss_max_plain_compare.patch
 training/checks/loss_check.mojo	training/checks/sabotage/loss_max_seed_zero.patch
@@ -77,6 +88,5 @@ training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_ser
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_block_partition.patch
 # the chunked LM head's denominator leaves folded descending: the lm_head token-loss digests must fail (one shared body).
 checks/native_tests/neural_blocks.mojo	training/sabotage/lmhead_leaf_descending.patch	# column: cpu
-# check-transformer-int15-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the by-hand
-# command): the int15 profile's device product moved inside the transformer must fail its gates.
-transformer/checks/transformer_int15_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+# the int15 profile's device product moved inside the transformer must fail every profile phase and no default phase.
+transformer/checks/transformer_int15_check.mojo	gemm/checks/sabotage/lowbit_device_value_flip.patch	# column: gpu

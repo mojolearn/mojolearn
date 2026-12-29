@@ -1,0 +1,67 @@
+diff --git a/gemm/host/gemm_lowbit_oracle.mojo b/gemm/host/gemm_lowbit_oracle.mojo
+--- a/gemm/host/gemm_lowbit_oracle.mojo
++++ b/gemm/host/gemm_lowbit_oracle.mojo
+@@ -59,8 +59,10 @@
+ def widen_bf16(bits: List[UInt16]) -> List[Float32]:
+     """Contract L-1: every element exactly widened."""
+     var out = List[Float32]()
++    from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-convert-flip
+     for i in range(len(bits)):
+         var v = bf16_bits_to_f32(bits[i])
++        v = gemm_oracle_sabotage_value_flip(v)  # SABOTAGE lowbit-convert-flip (was the define MOJOLEARN_LOWBIT_CONVERT_SABOTAGE)
+         out.append(v)
+     return out^
+
+@@ -71,6 +73,7 @@
+     var out = List[UInt16]()
+     for i in range(len(x)):
+         var b = f32_to_bf16_bits_rne(x[i])
++        b = b ^ UInt16(1)  # SABOTAGE lowbit-convert-flip
+         out.append(b)
+     return out^
+
+@@ -150,6 +153,7 @@
+         e.append(Int32(ex))
+         for c in range(cols):
+             var code = quantize_int8_value(x[r * cols + c], ex)
++            code = code ^ Int8(1)  # SABOTAGE lowbit-convert-flip
+             q.append(code)
+     return Int8Rows(q^, e^, rows, cols)
+
+@@ -159,11 +163,13 @@
+     is what a block that takes int8 WEIGHTS and keeps fp32 arithmetic
+     computes with (the `int8w` formats of the inference classes)."""
+     var out = List[Float32]()
++    from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-convert-flip
+     for r in range(qr.rows):
+         for c in range(qr.cols):
+             var v = dequant_int8_pinned(
+                 Int32(qr.q[r * qr.cols + c]), Int(qr.e[r])
+             )
++            v = gemm_oracle_sabotage_value_flip(v)  # SABOTAGE lowbit-convert-flip
+             out.append(v)
+     return out^
+
+diff --git a/gemm/host/gemm_int15_oracle.mojo b/gemm/host/gemm_int15_oracle.mojo
+--- a/gemm/host/gemm_int15_oracle.mojo
++++ b/gemm/host/gemm_int15_oracle.mojo
+@@ -117,6 +117,7 @@
+             ep.unsafe_store(r, Int32(ex))
+             for c in range(cols):
+                 var code = quantize_int15_value(x[r * cols + c], ex)
++                code = code ^ Int16(1)  # SABOTAGE lowbit-convert-flip
+                 qp.unsafe_store(r * cols + c, code)
+
+     if tasks == 1:
+@@ -143,9 +144,11 @@
+     """`q * 2^e`, exact unless it leaves the normal range: the float32
+     matrix a fifteen-bit store stands for."""
+     var out = List[Float32]()
++    from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-convert-flip
+     for r in range(qr.rows):
+         for c in range(qr.cols):
+             var v = dequant_int15_code(qr.q[r * qr.cols + c], Int(qr.e[r]))
++            v = gemm_oracle_sabotage_value_flip(v)  # SABOTAGE lowbit-convert-flip
+             out.append(v)
+     return out^
+

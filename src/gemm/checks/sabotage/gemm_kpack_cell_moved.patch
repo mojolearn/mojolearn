@@ -1,0 +1,18 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -8600,10 +8600,14 @@
+                     # The group's node, unflushed; the fold kernels flush on
+                     # read and every node is already flushed (long-k 5.4).
+                     var node = outv[u4 * CPT + v7]
++                    if tid == _urem[NTH](q) and _udiv[NTH](q) == u4 * CPT + v7:  # SABOTAGE gemm-kpack-cell-moved (was MOJOLEARN_GEMM_ARM_SABOTAGE=1 on the packed body): one node a block
++                        node = Float32(1.0e30)  # SABOTAGE gemm-kpack-cell-moved
+                     dst.unsafe_store(q * mn + gi * n + gj, node)
+                 else:
+                     # 5g: the output cell as stored.
+                     var cell = _fold_flush[HWFOLD](outv[u4 * CPT + v7])
++                    if tid == 0 and u4 * CPT + v7 == 0:  # SABOTAGE gemm-kpack-cell-moved
++                        cell = Float32(1.0e30)  # SABOTAGE gemm-kpack-cell-moved
+                     dst.unsafe_store(gi * n + gj, cell)
+     comptime if FASTK:
+         # lane/amd-step-time: a step result of my cells was subnormal; every

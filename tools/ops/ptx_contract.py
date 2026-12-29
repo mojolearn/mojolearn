@@ -77,14 +77,11 @@ _REWRITE = re.compile(rb"(?<=\n)\t(add|sub|mul)\.(f32|f64) \t([^,\n]+), ")
 #: own and differ from every other column, so an `identical` kernel that carries one is refused (APPROX_ALLOW).
 #: The correctly rounded forms (`sqrt.rn`, `rcp.rn`, `div.rn`, `fma.rn`) and integer `div` are not matched.
 APPROX = re.compile(rb"\b((?:sqrt|rsqrt|rcp|ex2|lg2|sin|cos|tanh|div)\.(?:approx|full)[.a-z0-9]*)")
-#: The only `identical` kernels allowed to carry an approximate instruction: (name pattern, reason). Nothing
-#: else is: fix the source through checks/numerics.mojo's exact routines (identical_sqrt, identical_exp, ...).
-#: Kernel names are `<module path cut to 30 characters>6A..._<hash>`, so each prefix names one source file.
-_SABOTAGE = ("verify sabotage kernel, raw stdlib math broken ON PURPOSE so the native check (and verify) can fail;"
-             " reached only at a non-NONE sabotage arm, never by an estimator: {}")
-APPROX_ALLOW = (
-    (re.compile(r"^cholesky_checks_chol_sabotage"), _SABOTAGE.format("cholesky/checks/chol_sabotage.mojo")),
-)
+#: The `identical` kernels allowed to carry an approximate instruction: (name pattern, reason). NONE: the four verify
+#: sabotage kernels that were listed here (cholesky, hierarchy, kernel_methods, gaussian_process) left the product with
+#: the define-arms wave (a fault is a patch now). Fix a refused kernel's source through checks/numerics.mojo's exact
+#: routines (identical_sqrt, identical_exp, ...). Kernel names are `<module path cut to 30 characters>6A..._<hash>`.
+APPROX_ALLOW = ()
 #: A PTX function header (`.entry` kernel or `.func` device function, optional return parameter list).
 _FUNC = re.compile(rb"^[ \t]*(?:\.(?:visible|weak|extern)[ \t]+)*\.(?:entry|func)[ \t]+(?:\([^)]*\)[ \t]*)?([\w$.]+)",
                    re.M)

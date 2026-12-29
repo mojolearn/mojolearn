@@ -37,7 +37,7 @@ arithmetic, serial dots, no flush. It exists for TOLERANCE sanity only
 _planted_support` holds the device within a tolerance of it and requires
 the recovered support to be the planted one.
 
-SABOTAGE SWITCH (a no-op unless named): `MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID`
+THE FAULT PATCH solver/checks/sabotage/cd_oracle_resid_no_flush.patch
 drops the `ftz` at the oracle's RESIDUAL seam -- the residual as STORED by
 each axpy and as RE-READ by the next one (the dot's loads keep the gemm
 contract's 5b flush, so what moves is the residual alone). Found while
@@ -50,7 +50,7 @@ side drop could not be seen on this column; the host honors denormals, so
 dropping the oracle's flush is how the reach of that seam is demonstrated
 on this machine -- `check_cd_device_equals_oracle` on the denormal fixture
 MUST FAIL with it, at the first epoch's `resid` stage. On a denormal-
-honoring backend the same define on the DEVICE side would be the witness.
+honoring backend the same fault on the DEVICE side would be the witness.
 
 FIXTURES, all HASHED (no uniform or constant data; IDENTITY_PATHS' "uniform
 test data hides permutation"):
@@ -80,7 +80,6 @@ test data hides permutation"):
 """
 
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from gemm.host.identical_gemm import contract_leaf_size
 # the profile GEMM over the host's cores, `gemm_oracle`'s words bit for bit: X^T X, X^T y and X^T r of the Gram sweeps
@@ -107,23 +106,13 @@ from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix, the on
     cd_gram_element_col, cd_gram_element_row, cd_gram_means_are_zero, cd_gram_refusal,
 )
 
-comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
-
 #: `cd.cuh:62`, `math_t(1e-5)` -- the same constant `cd.mojo` carries.
 comptime ORACLE_SQUARED_GUARD = Float32(1.0e-5)
 
 
 @always_inline
 def _ftz_resid(v: Float32) -> Float32:
-    comptime if SAB_NO_FTZ_RESID:
-        return v
     return ftz(v)
-
-
-def oracle_sabotage_name() -> String:
-    comptime if SAB_NO_FTZ_RESID:
-        return String("NO_FTZ_RESID")
-    return String("none")
 
 
 # ===========================================================================

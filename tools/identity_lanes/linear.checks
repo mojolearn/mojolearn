@@ -27,6 +27,58 @@ glm/checks/qn_losses_check.mojo	glm/checks/sabotage/seam_708_hinge_boundary.patc
 glm/checks/qn_losses_check.mojo	glm/checks/sabotage/seam_714_l2_dlz_theirs.patch
 solver/checks/cd_check.mojo	solver/checks/sabotage/seam_610_quotient_reciprocal.patch
 solver/checks/cd_check.mojo	solver/checks/sabotage/seam_612_nan_payload.patch
+# lane w1084c (2026-12-28): the arms of the FP32 GEMM contract, its backward, the coordinate descent and the Cholesky
+# factor that were build defines (MOJOLEARN_GEMM_SABOTAGE_*, MOJOLEARN_CD_SABOTAGE_*, MOJOLEARN_CHOL_STRIP_SABOTAGE) or
+# run-time arguments (CHOL_SAB_*, MOJOLEARN_GEMM_ARM_SABOTAGE), each a patch now. The device kernels move and the host
+# column does not (cd_oracle_resid_no_flush: the reverse), so the column is the GPU's.
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_fold_stride.patch	# column: gpu
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_leaf_rotate.patch	# column: gpu
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_pad_plus_zero.patch	# column: gpu
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_leaf_reads_launch.patch	# column: gpu
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_fold_serial.patch	# column: gpu
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_node_order.patch	# column: gpu
+checks/native_tests/gemm_gemm_stage_ftz_check.mojo	gemm/checks/sabotage/gemm_stage_ftz_dropped.patch	# column: gpu
+checks/native_tests/gemm_gemm_gather_ftz_check.mojo	gemm/checks/sabotage/gemm_gather_ftz_dropped.patch	# column: gpu
+checks/native_tests/gemm_gemm_gather_ftz_check.mojo	gemm/checks/sabotage/gemm_kpack_cell_moved.patch	# column: gpu
+checks/native_tests/gemm_step_arms.mojo	gemm/checks/sabotage/gemm_trial_arm_cell_moved.patch	# column: gpu
+checks/native_tests/gemm_gemm_gather_ftz_check.mojo	gemm/checks/sabotage/gemm_gather_full_tile_word.patch	# column: gpu
+# the packed body's grouped scratch (the NVIDIA column; the AMD column ships the matrix-core body, which this line does not reach)
+checks/native_tests/gemm_gemm_workspace_reuse_check.mojo	gemm/checks/sabotage/gemm_group_fold_dropped.patch	# column: gpu
+# caught where the DETECT seam is compiled in (checks/kernel_matrix.mojo lib_gemm_detect_seam_for); inert elsewhere
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_detect_never.patch	# column: gpu
+gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_bwd_untransposed.patch	# column: gpu
+gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_bwd_operand_order.patch	# column: gpu
+gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_bwd_bias_axis.patch	# column: gpu
+gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_fold_stride.patch	# column: gpu
+solver/checks/cd_check.mojo	solver/checks/sabotage/cd_oracle_resid_no_flush.patch	# column: gpu
+# caught where the device's default NaN is not the host's (NVIDIA: 0x7FFFFFFF against the CPU's 0x7FC00000 / 0xFFC00000)
+solver/checks/cd_check.mojo	solver/checks/sabotage/cd_nan_canon_off.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_nb_from_launch.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_panel_descending.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_panel_rotate.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_solve_reciprocal.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_pivot_zero_passes.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_jitter_relative.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_logdet_descending.patch	# column: gpu
+# the trailing product summed in another order in k (the run-time arm CHOL_SAB_VENDOR_MATMUL stood for it, and called a
+# product that an `identical` build pins to the same order)
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_trailing_k_descending.patch	# column: gpu
+# inert on Apple, whose hardware flushes a subnormal pivot itself
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_subnormal_pivot_kept.patch	# column: gpu
+# caught on NVIDIA, whose PTX sqrt.approx is one ulp off on 180,714 of 2^20 patterns (DEVIATION 258); inert on AMD and Apple
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_std_sqrt.patch	# column: gpu
+# the strip schedule, which only the NVIDIA and AMD columns run (cholesky/checks/potrf_strip.mojo CHOL_STRIP_ROUTE)
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_strip_update_ulp.patch	# column: gpu
+# the host column's fast products and exponential against the oracle and the scalar (were MOJOLEARN_HOST_SABOTAGE,
+# MOJOLEARN_HOST_GEMM_SIMD_SABOTAGE, MOJOLEARN_GEMM_HOST_ROWS_SABOTAGE and MOJOLEARN_HOST_SIMD_SABOTAGE builds)
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_host_lanes_leaf_ulp.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_host_lanes_fold_stride.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_host_rows_no_redo.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_zero_suffix_leaf_ulp.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	core/sabotage/w1084c_host_exp_coefficient.patch	# column: cpu
+# the host helpers' own arm (was MOJOLEARN_HOTPATH_SABOTAGE, one build for all of them)
+checks/native_tests/base_helpers_entry.mojo	core/sabotage/w1084c_hotpath_helpers.patch	# column: cpu
+checks/native_tests/cross_vendor_ordered_fold.mojo	core/sabotage/w1084c_hotpath_helpers.patch	# column: cpu
 x_linear/checks/seams_check.mojo	x_linear/checks/sabotage/seam_5001b_branchless_flush.patch
 # the kernel SVM solver's device arms (svm/checks/svc_check.mojo's header says which fixture each must fail); each was a
 # -D MOJOLEARN_SVM_SABOTAGE_<X> define compiled into the solver's product files (lane w1084e)

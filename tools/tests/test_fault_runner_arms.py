@@ -58,12 +58,11 @@ def test_armed_is_one_definition_over_the_arm_table_and_the_verify_test_driver_r
     assert [(n, p) for n, p, _ in rows] == [(3, "signal/sabotage/c_one.patch"), (6, "signal/sabotage/c_two.patch")]
     armed = NFR.armed_tests(table, {"old": ["PCA"]}, [checks], source)
     assert armed == {"KMeans", "PCA", "signal.detrend", "integrate.simpson"}   # not signal.convolve, not correlate
-    # the listing itself: every verify-test driver row of native_faults.checks names at least one test it runs
-    real = (ROOT / "tools" / "identity_lanes" / "native_faults.checks").read_text()
-    names = NFR.driver_test_names((ROOT / "src" / NFR.VERIFY_TEST_DRIVER).read_text())
-    blind = [n for n, _p, notes in NFR.driver_rows(real) if not NFR.driver_row_tests(notes, names)]
-    assert len(NFR.driver_rows(real)) >= 100
-    assert len(blind) <= len(NFR.driver_rows(real)) // 4, blind   # (audit w644a: the rows are read by their notes)
+    # lane w1084c: every verify arm is a row of the one arm table, so no listing holds a verify-test driver row and the
+    # driver program is gone: a new verify arm is one line of coverage_sabotage.tsv
+    for listing in sorted((ROOT / "tools" / "identity_lanes").glob("*.checks")):
+        assert NFR.driver_rows(listing.read_text()) == [], listing.name
+    assert not (ROOT / "src" / NFR.VERIFY_TEST_DRIVER).exists()
 
 
 def test_a_verify_lane_arm_takes_the_one_verdict(tmp_path):

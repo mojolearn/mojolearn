@@ -1,0 +1,13 @@
+diff --git a/gemm/host/gemm_oracle.mojo b/gemm/host/gemm_oracle.mojo
+--- a/gemm/host/gemm_oracle.mojo
++++ b/gemm/host/gemm_oracle.mojo
+@@ -383,7 +383,8 @@
+         acc = ftz(
+             identical_mul_add(Float32(0.0), Float32(0.0), acc)
+         )
+-    return ftz(acc)
++    from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE w1084c-zero-suffix-leaf-ulp (was the define MOJOLEARN_HOST_SABOTAGE)
++    return gemm_oracle_sabotage_value_flip(ftz(acc))  # SABOTAGE w1084c-zero-suffix-leaf-ulp
+
+
+ def gemm_oracle_right_zero_padded(

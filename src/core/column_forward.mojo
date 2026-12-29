@@ -70,7 +70,6 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.device_route import DEVICE_CPU, VENDOR_CPU
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
-    MEMBER_ROUTE_SABOTAGE_CPU_SELF,
 )
 # lane w713: the slot, the helpers that find the library beside this one and THE METAL RULE are the leaf's
 # (core/column_metal_rule.mojo), so a unit that only asks the rule compiles no forwarder; imported back, so every
@@ -344,8 +343,8 @@ def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
     """Whether a call's named values ask `device='cpu'` (a TEXT value "cpu" under the key "device"): read only on a
     refused call of a GPU library (the C root's construction and function entries), never on the success path. A
     scan of the call's few keys; False in the CPU library and for positional values (keys NULL)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_SABOTAGE_CPU_SELF:
-        return False  # (MEMBER_ROUTE_SABOTAGE_CPU_SELF: the planted fault ignores the forward; off in every build)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
     return column_forward_named_device(n, keys, kinds, texts) == "cpu"
 
 

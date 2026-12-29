@@ -301,10 +301,7 @@ def apple_gemm_nt_mma_kernel(
                 var i = m0 + (sgm * FM + fm) * 8 + frow
                 var j = n0 + (sgn * FN + fq) * 8 + fcol + e
                 if i < m and j < n:
-                    comptime if is_defined["MOJOLEARN_APPLE_GEMM_NT_MMA_SABOTAGE"]():
-                        z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e])) * Float32(1.0000001)
-                    else:
-                        z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e]))
+                    z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e]))
 
 
 def pinned_gemv_n_kernel(

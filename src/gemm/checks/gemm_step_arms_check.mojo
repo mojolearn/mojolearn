@@ -5,13 +5,13 @@
 
 Every arm geometry of DEVIATIONS 2540, 2541, 2591 and 2595, forced through
 `identical_gemm_step_geometry_into`, must store the SAME BITS as the old
-shipped `PLAN_TUNED_128_8X8` and as `PLAN_FLAT`, and its sabotage
-instantiation must move EXACTLY the cells `gemm_step_geometry_reach` names:
-one per block for the 2540 and 2541 geometries (brief section 10.1 item 6),
-one per launched `(tile, group)` whose sabotaged cell is in the output for
-the ksplit geometries, none for `tuned128` (the old plan has no sabotage),
-which proves the arm kernel ran and names the geometry (and group count)
-that ran. The ragged part also runs `identical_gemm_step_ksplit_into` at explicit group sizes
+shipped `PLAN_TUNED_128_8X8` and as `PLAN_FLAT`. That these launches reach
+the arm kernels is shown by two fault patches, rows of
+tools/identity_lanes/linear.checks: gemm_trial_arm_cell_moved must FAIL this
+check (the trial kernels; the patch turns the trial build on), and
+gemm_kpack_cell_moved (the packed body) must fail
+gemm_gather_ftz_check.mojo, which runs that body on every column. The ragged part also
+runs `identical_gemm_step_ksplit_into` at explicit group sizes
 {1, 2, 4, 16, 64}. Two host checks run first and need no device work:
 `check_group_fold_is_the_contract_tree` (the long-k brief's Lemmas A to C,
 every `P` in 1 to 1,100, every power-of-two group size up to at least `2 P`)
@@ -21,22 +21,19 @@ rule at row 132 and at row 0). Then `check_default_dispatch` (DEVIATION
 2595, below). Then the twelve LM calls of the step at the target shape
 (brief section 2, the three vocab-sized head calls among them) go through
 `identical_gemm_into`, the entry every GEMM of the step reaches, under
-`MOJOLEARN_GEMM_ARM` set for each arm in turn: bits equal to the old plan,
-and reach per call (the arm's reach where it applies, the shipped default's
-reach where it does not).
+`MOJOLEARN_GEMM_ARM` set for each arm in turn: bits equal to the old plan.
 
 DEVIATION 2595 (that brief's section 10): `shipped` is the shipped DEFAULT,
 ksplit where the column's `lib_gemm_block_parallelism_for` row is above 0
 and the group rule takes the call, else the plan `choose_gemm_plan` picks.
-`check_default_dispatch` holds both sides of that switch by reach at every
-column: the shipped dispatch's body at the column's own row, at row 0 (the
-old plan runs: nothing moves) and at row 132 (the group launch's cells move),
-and the shipped entry itself with `MOJOLEARN_GEMM_ARM` unset.
+`check_default_dispatch` holds both sides of that switch at every column: the
+shipped dispatch's body at the column's own row, at row 0 (the old plan runs)
+and at row 132 (the group launch runs), and the shipped entry itself with
+`MOJOLEARN_GEMM_ARM` unset.
 
 DEVIATION 2599: the arms `kpack` and `kpack_wide` are geometries 10 and 11,
-so the ragged part forces both at every case (bits equal to the old plan and FLAT,
-reach one cell per tile in their all-leaves launch and one per `(tile, q)` in
-their group launch, `gemm_step_kpack_reach`) and the LM part sends the twelve
+so the ragged part forces both at every case (bits equal to the old plan and
+FLAT) and the LM part sends the twelve
 calls through `identical_gemm_into` under both. Two host checks run first:
 `check_kpack_page_is_a_bijection` (every staged `(line, step)` of every
 thread, slot, mapping, operand and geometry lands at exactly one packed
@@ -48,9 +45,8 @@ group nodes built with `kpack_wide`'s 12-level stack to equal the 16-level
 ones bit for bit.
 
 DEVIATIONS 2640 to 2642: the arms `kfoldv` and `kfoldv_leaf` are geometries
-12 and 13, so the ragged part forces both at every case (bits equal to the old plan and FLAT,
-reach `gemm_step_kfold_reach`: the group launch's cells plus one cell per lane
-fold block, minus the cells in both) and the LM part sends the twelve calls
+12 and 13, so the ragged part forces both at every case (bits equal to the old plan and
+FLAT) and the LM part sends the twelve calls
 through `identical_gemm_into` under both. Two host checks run first:
 `check_kfold_lanes_is_the_stack_fold` (the lane-wise `_fold_push_lanes` and
 `_fold_drain_lanes` store, in every lane, the bits `_fold_push`,
@@ -70,15 +66,13 @@ Knobs: `MOJOLEARN_GEMM_STEP_CHECK_LM=0` skips the LM section (and says so);
 arms; `MOJOLEARN_GEMM_STEP_CHECK_FLOPS` (default 400,000,000) caps
 `m n k` of a ragged or default control.
 
-Without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` the arm kernels and every sabotage
-instantiation are not compiled, so this check LAUNCHES NONE OF THEM: no
-forced arm geometry but `tuned128`, no explicit group size, no sabotage run
-at any default row or through the entry, no arm through the LM entry. Those
+Without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` the arm kernels are not compiled, so
+this check LAUNCHES NONE OF THEM: no forced arm geometry but `tuned128`, no
+explicit group size, no arm through the LM entry. Those
 parts are default-off experiment arms, so on the plain device column (the
 native checks' `gpu` column, built without the define) each is REPORTED as
-`NOT RUN on this build`, one line per geometry, per group size, per default
-row, for the shipped entry, per LM arm and for the selector's entry hook,
-each naming the missing define, and none of them fails the check (lane
+`NOT RUN on this build`, one line per geometry, per group size, per LM arm
+and for the selector's entry hook, each naming the missing define, and none of them fails the check (lane
 w70-gemm-arms, 2026-12-14: nvc1-0001 failed the plain column on 46 such
 lines). They are planned where the define is built: the A/B build of
 `experiments/neural_identical_ab` (arms.json, lanes/gemm.json pass
@@ -99,16 +93,11 @@ plan (`choose_gemm_plan`: 1x3x1000 SPLIT_16_1X1, 33x70x1000 SPLIT_32_2X2,
 ragged part sizes `dw` for FLAT and the old 128x128 plan, which need none,
 so `dw` held ONE float and the SPLIT leaf kernel wrote up to 1.2 MB past it.
 Before 2595 the fallback was PLAN_TUNED_128_8X8 by name, which needs no
-workspace, so the same run only failed on reach.
-
-It refuses a build that defines one of `gemm_identical.mojo`'s global
-sabotage switches, because its baseline would be a sabotaged kernel.
+workspace.
 
 CONTRIBUTING.md (Non-default paths): the switch is exercised on both sides by name. The
-`shipped` arm through the entry must equal the explicit old plan and its
-sabotage must move exactly the default's reach (nothing on a column whose
-row is 0); `tuned128` must equal it and move nothing; every other arm must
-move its reach where it applies.
+`shipped` arm through the entry, `tuned128` and every other arm must equal
+the explicit old plan.
 """
 from std.memory import bitcast, stack_allocation
 from std.os import getenv, setenv
@@ -118,7 +107,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, numeric_mode_name
 from gemm.checks.gemm_identical import (
-    ANY_SABOTAGE,
+    GEMM_BODY_KPACK_HG,
     GEMM_KSPLIT_BRIEF_SLACK,
     GEMM_KSPLIT_SLACK,
     GEMM_ARM_SHIPPED,
@@ -180,7 +169,6 @@ from gemm.checks.gemm_identical import (
     gemm_kpack_stage_outer,
     gemm_kpack_stage_p,
     gemm_plan_name,
-    gemm_sabotage_name,
     gemm_shipped_dispatch_name,
     gemm_shipped_dispatch_name_at,
     gemm_step_arm_geometry,
@@ -190,11 +178,9 @@ from gemm.checks.gemm_identical import (
     gemm_step_geometry_group_leaves,
     gemm_step_geometry_launched_blocks,
     gemm_step_geometry_name,
-    gemm_step_geometry_reach,
     gemm_step_kfold_leaves,
     gemm_step_kfold_rule,
     gemm_step_kpack_rule,
-    gemm_step_ksplit_reach,
     gemm_step_ksplit_rule,
     identical_gemm_into,
     identical_gemm_shipped_at_row_into,
@@ -350,8 +336,8 @@ def _trial_hint() -> String:
     comptime if GEMM_ARM_TRIAL:
         return String("")
     return String(
-        " (this build lacks -D MOJOLEARN_GEMM_ARM_TRIAL=1: the arm kernels and the sabotage"
-        " instantiations are not compiled, so nothing was launched for them)"
+        " (this build lacks -D MOJOLEARN_GEMM_ARM_TRIAL=1: the arm kernels are not"
+        " compiled, so nothing was launched for them)"
     )
 
 
@@ -393,7 +379,6 @@ def _run(
     k: Int,
     how: Int,
     which: Int,
-    sabotage: Bool,
 ) raises:
     """Poison `C`, launch one way, wait, read `C` back into `h`."""
     gemm_step_poison(ctx, dc, h, m * n)
@@ -401,28 +386,16 @@ def _run(
         identical_gemm_with_plan(ctx, dc, da, db, dw, m, n, k, op, which)
     elif how == RUN_GEOMETRY:
         identical_gemm_step_geometry_into(
-            ctx, dc, da, db, dw, m, n, k, op, which, sabotage
+            ctx, dc, da, db, dw, m, n, k, op, which
         )
     elif how == RUN_KSPLIT:
         identical_gemm_step_ksplit_into(
-            ctx, dc, da, db, dw, m, n, k, op, which, sabotage
+            ctx, dc, da, db, dw, m, n, k, op, which
         )
     elif how == RUN_ROW:
-        # The sabotage instantiation exists only on a trial build; without
-        # the define the run is clean and the reach is reported NOT RUN.
-        if sabotage:
-            comptime if GEMM_ARM_TRIAL:
-                identical_gemm_shipped_at_row_into[True](
-                    ctx, dc, da, db, dw, m, n, k, op, which
-                )
-            else:
-                identical_gemm_shipped_at_row_into[False](
-                    ctx, dc, da, db, dw, m, n, k, op, which
-                )
-        else:
-            identical_gemm_shipped_at_row_into[False](
-                ctx, dc, da, db, dw, m, n, k, op, which
-            )
+        identical_gemm_shipped_at_row_into(
+            ctx, dc, da, db, dw, m, n, k, op, which
+        )
     elif how == RUN_SHIPPED:
         identical_gemm_shipped_into(ctx, dc, da, db, dw, m, n, k, op)
     else:
@@ -1199,11 +1172,11 @@ def _ragged_case(
     subnormal: Bool,
     salt: Int,
     mut failures: List[String],
-    mut reach_ok: List[Int],
-    mut reach_runs: List[Int],
+    mut geom_ok: List[Int],
+    mut geom_runs: List[Int],
     group_sizes: List[Int],
-    mut kreach_ok: List[Int],
-    mut kreach_runs: List[Int],
+    mut group_ok: List[Int],
+    mut group_runs: List[Int],
 ) raises:
     var mn = m * n
     var counts = gemm_step_operand_counts(m, n, k)
@@ -1229,13 +1202,13 @@ def _ragged_case(
 
     # The reference: the OLD shipped 128x128 plan, forced by name. Since
     # DEVIATION 2595 the shipped default is held to it by check_default_dispatch.
-    _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8, False)
+    _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8)
     var left = gemm_step_poison_left(hexp, mn)
     if left != 0:
         failures.append(tag + ": the old 128x128 plan left " + String(left) + " cells poisoned")
         return
     # FLAT against it: the two references agree before any arm is judged.
-    _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_PLAN, PLAN_FLAT, False)
+    _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_PLAN, PLAN_FLAT)
     var cf = gemm_step_compare(hgot, hexp, mn)
     if cf[0] != 0 or cf[1] != 0:
         failures.append(
@@ -1250,29 +1223,17 @@ def _ragged_case(
         # hold. Nothing is launched; check_ragged_controls reports the
         # geometry NOT RUN by name. `tuned128` is PLAN_TUNED_128_8X8 on every build and runs.
         if not GEMM_ARM_TRIAL and geom != GEMM_GEOM_TUNED128:
-            reach_runs[geom] += 1
+            geom_runs[geom] += 1
             continue
-        _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_GEOMETRY, geom, False)
+        _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_GEOMETRY, geom)
         var cc = gemm_step_compare(hgot, hexp, mn)
-        if cc[0] != 0 or cc[1] != 0:
+        geom_runs[geom] += 1
+        if cc[0] == 0 and cc[1] == 0:
+            geom_ok[geom] += 1
+        else:
             failures.append(
                 tag + " [" + gname + "]: MOVED " + String(cc[0]) + " cells against the old plan (first "
                 + String(cc[2]) + "), poison " + String(cc[1])
-            )
-        _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_GEOMETRY, geom, True)
-        var cs = gemm_step_compare(hgot, hexp, mn)
-        # DEVIATION 2592: one per block for 2540 and 2541, one per launched
-        # (tile, group) whose sabotaged cell is in the output for ksplit;
-        # DEVIATION 2595: 0 for tuned128.
-        var blocks = gemm_step_geometry_reach(geom, m, n, k)
-        reach_runs[geom] += 1
-        if cs[0] == blocks and cs[1] == 0:
-            reach_ok[geom] += 1
-        else:
-            failures.append(
-                tag + " [" + gname + "]: REACH NOT PROVEN: the sabotage moved " + String(cs[0])
-                + " cells and the geometry's reach is " + String(blocks) + " (group leaves "
-                + String(gemm_step_geometry_group_leaves(geom, m, n, k)) + ")" + _trial_hint()
             )
     # DEVIATION 2592: the group kernel and its fold at explicit group sizes,
     # every size a power of two (a size at or above P is one group).
@@ -1282,25 +1243,17 @@ def _ragged_case(
         # Brief section 11: the group launch is not compiled without the
         # trial define and the fallback reads `dw`; launch nothing.
         if not GEMM_ARM_TRIAL:
-            kreach_runs[gi] += 1
+            group_runs[gi] += 1
             continue
-        _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_KSPLIT, gl, False)
+        _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_KSPLIT, gl)
         var kc = gemm_step_compare(hgot, hexp, mn)
-        if kc[0] != 0 or kc[1] != 0:
+        group_runs[gi] += 1
+        if kc[0] == 0 and kc[1] == 0:
+            group_ok[gi] += 1
+        else:
             failures.append(
                 tag + " [" + kname + "]: MOVED " + String(kc[0]) + " cells against the old plan (first "
                 + String(kc[2]) + "), poison " + String(kc[1])
-            )
-        _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_KSPLIT, gl, True)
-        var ks = gemm_step_compare(hgot, hexp, mn)
-        var kexp = gemm_step_ksplit_reach(m, n, k, gl)
-        kreach_runs[gi] += 1
-        if ks[0] == kexp and ks[1] == 0:
-            kreach_ok[gi] += 1
-        else:
-            failures.append(
-                tag + " [" + kname + "]: REACH NOT PROVEN: the sabotage moved " + String(ks[0])
-                + " cells and the group launch's reach is " + String(kexp) + _trial_hint()
             )
     _ = da
     _ = db
@@ -1319,17 +1272,17 @@ def check_ragged_controls(ctx: DeviceContext, mut failures: List[String]) raises
     var ks: List[Int] = [0, 1, 128, 129, 300, 1000, 2049, 50257]
     var ops: List[Int] = [OP_NN, OP_NT, OP_TN]
     var budget = gemm_step_env_int("MOJOLEARN_GEMM_STEP_CHECK_FLOPS", 400_000_000)
-    var reach_ok = List[Int]()
-    var reach_runs = List[Int]()
+    var geom_ok = List[Int]()
+    var geom_runs = List[Int]()
     for _ in range(GEMM_GEOM_COUNT):
-        reach_ok.append(0)
-        reach_runs.append(0)
+        geom_ok.append(0)
+        geom_runs.append(0)
     var group_sizes: List[Int] = [1, 2, 4, 16, 64]
-    var kreach_ok = List[Int]()
-    var kreach_runs = List[Int]()
+    var group_ok = List[Int]()
+    var group_runs = List[Int]()
     for _ in range(len(group_sizes)):
-        kreach_ok.append(0)
-        kreach_runs.append(0)
+        group_ok.append(0)
+        group_runs.append(0)
     var before = len(failures)
     var cases = 0
     var skipped = 0
@@ -1345,31 +1298,31 @@ def check_ragged_controls(ctx: DeviceContext, mut failures: List[String]) raises
             for oi in range(len(ops)):
                 var salt = 101 + 13 * s + 7 * ki + oi
                 _ragged_case(
-                    ctx, ops[oi], m, n, k, False, salt, failures, reach_ok, reach_runs,
-                    group_sizes, kreach_ok, kreach_runs,
+                    ctx, ops[oi], m, n, k, False, salt, failures, geom_ok, geom_runs,
+                    group_sizes, group_ok, group_runs,
                 )
                 cases += 1
                 if m == 129 and n == 257 and (k == 129 or k == 1000):
                     _ragged_case(
-                        ctx, ops[oi], m, n, k, True, salt + 1, failures, reach_ok, reach_runs,
-                        group_sizes, kreach_ok, kreach_runs,
+                        ctx, ops[oi], m, n, k, True, salt + 1, failures, geom_ok, geom_runs,
+                        group_sizes, group_ok, group_runs,
                     )
                     cases += 1
     for geom in range(1, GEMM_GEOM_COUNT):
-        var what = String(" launches moved exactly the geometry's reach")
+        var what = String(" launches stored the old plan's bits")
         if not GEMM_ARM_TRIAL and geom != GEMM_GEOM_TUNED128:
             what = String(" cases NOT LAUNCHED (no trial define: the arm kernel is not compiled)")
         print(
-            "REACH ragged [" + gemm_step_geometry_name(geom) + "] "
-            + String(reach_ok[geom]) + "/" + String(reach_runs[geom]) + what
+            "BITS ragged [" + gemm_step_geometry_name(geom) + "] "
+            + String(geom_ok[geom]) + "/" + String(geom_runs[geom]) + what
         )
     for gi in range(len(group_sizes)):
-        var kwhat = String(" launches moved exactly the group launch's reach")
+        var kwhat = String(" launches stored the old plan's bits")
         if not GEMM_ARM_TRIAL:
             kwhat = String(" cases NOT LAUNCHED (no trial define: the group launch is not compiled)")
         print(
-            "REACH ragged [ksplit group=" + String(group_sizes[gi]) + "] "
-            + String(kreach_ok[gi]) + "/" + String(kreach_runs[gi]) + kwhat
+            "BITS ragged [ksplit group=" + String(group_sizes[gi]) + "] "
+            + String(group_ok[gi]) + "/" + String(group_runs[gi]) + kwhat
         )
     # Brief section 11: a build without the trial define launched none of
     # these, so each is reported NOT RUN once, by name, and fails nothing
@@ -1379,13 +1332,13 @@ def check_ragged_controls(ctx: DeviceContext, mut failures: List[String]) raises
             if geom == GEMM_GEOM_TUNED128:
                 continue
             _not_run(
-                "REACH ragged [" + gemm_step_geometry_name(geom) + "]: "
-                + String(reach_runs[geom]) + " cases, bits and reach unproven"
+                "BITS ragged [" + gemm_step_geometry_name(geom) + "]: "
+                + String(geom_runs[geom]) + " cases, bits unproven"
             )
         for gi in range(len(group_sizes)):
             _not_run(
-                "REACH ragged [ksplit group=" + String(group_sizes[gi]) + "]: "
-                + String(kreach_runs[gi]) + " cases, bits and reach unproven"
+                "BITS ragged [ksplit group=" + String(group_sizes[gi]) + "]: "
+                + String(group_runs[gi]) + " cases, bits unproven"
             )
     print(
         "ragged controls: " + String(cases) + " cases x " + String(GEMM_GEOM_COUNT - 1)
@@ -1401,8 +1354,8 @@ def check_ragged_controls(ctx: DeviceContext, mut failures: List[String]) raises
 
 
 def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raises:
-    """DEVIATION 2595: the shipped dispatch, both sides of its switch, by
-    reach, on every column.
+    """DEVIATION 2595: the shipped dispatch, both sides of its switch, on
+    every column.
 
     Shapes: 257x520 and 520x257 (the ragged outputs over the tuned plans'
     128 K-cell floor, so `choose_gemm_plan_tiles`, the chooser the group
@@ -1417,31 +1370,19 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
     Per case, after FLAT is held to the old plan:
 
     - `identical_gemm_shipped_at_row_into` at three rows: the column's own
-      (`GEMM_KSPLIT_DEFAULT_S`), 0, and `DEFAULT_ROW_ON`. Clean it must store
-      the old plan's bits. Sabotaged it must move EXACTLY
-      `gemm_step_ksplit_reach` at the default's group size where
-      `gemm_default_ksplit_leaves_at` takes the call, and NOTHING where it
-      does not. Row 0 moving nothing at every shape proves the old plan runs
-      with the row at 0; the enabled row moving exactly the group launch's
-      cells proves the ksplit body runs where the row enables it.
-    - The column's shipped entry: `identical_gemm_shipped_into` clean, then
-      `identical_gemm_into` with MOJOLEARN_GEMM_ARM unset and
-      MOJOLEARN_GEMM_ARM_SABOTAGE=1 (the trial hook serves a sabotaged
-      shipped call through the same body), which must move exactly the
-      column's default reach: the group launch's cells where the column's
-      row is above 0, nothing where it is 0.
+      (`GEMM_KSPLIT_DEFAULT_S`), 0, and `DEFAULT_ROW_ON`. It must store the
+      old plan's bits.
+    - The column's shipped entry: `identical_gemm_shipped_into`, then
+      `identical_gemm_into` with MOJOLEARN_GEMM_ARM unset; both must store
+      the old plan's bits.
 
     Guards against a vacuous pass: the enabled row must take at least one
     case under the budget; row 0 must take none; the column's entry must take
     ksplit somewhere when its row is above 0 and nowhere when it is 0.
 
-    Without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` (brief section 11) no sabotage
-    runs at any row or through the entry, because the sabotaged body is not
-    compiled and a clean run that moves nothing proves no reach. The clean
-    launches still run and must store the old plan's bits (the shipped body
-    at every row, `identical_gemm_shipped_into` and `identical_gemm_into`),
-    and each row and the entry is reported NOT RUN once, by name, for the
-    unproven reach (it fails nothing; the trial build asserts it).
+    That these launches reach the group and packed kernels is shown by the
+    fault arms (tools/identity_lanes/linear.checks: gemm_kpack_cell_moved and
+    gemm_trial_arm_cell_moved).
     """
     var budget = gemm_step_env_int("MOJOLEARN_GEMM_STEP_CHECK_FLOPS", 400_000_000)
     var dims: List[Int] = [257, 520, 520, 257]
@@ -1505,12 +1446,12 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                         + ", not " + gemm_plan_name(want_tiles)
                         + ", the plan derived by hand for this column"
                     )
-                _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8, False)
+                _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8)
                 var left = gemm_step_poison_left(hexp, mn)
                 if left != 0:
                     failures.append(tag + ": the old plan left " + String(left) + " cells poisoned")
                     continue
-                _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_PLAN, PLAN_FLAT, False)
+                _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_PLAN, PLAN_FLAT)
                 var cf = gemm_step_compare(hgot, hexp, mn)
                 if cf[0] != 0 or cf[1] != 0:
                     failures.append(
@@ -1521,93 +1462,58 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                 for ri in range(len(rows)):
                     var row = rows[ri]
                     var gl = gemm_default_ksplit_leaves_at(m, n, k, row)
-                    var reach = 0
                     if gl > 0:
-                        reach = gemm_step_ksplit_reach(m, n, k, gl)
                         row_took[ri] += 1
-                    _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ROW, row, False)
+                    _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ROW, row)
                     var cc = gemm_step_compare(hgot, hexp, mn)
                     row_runs[ri] += 1
-                    if not GEMM_ARM_TRIAL:
-                        # Brief section 11: the sabotaged body is not compiled,
-                        # so no reach is provable at ANY row (a clean run that
-                        # moves nothing proves nothing about a sabotage). The
-                        # clean bits are the shipped build's own check; the
-                        # row's reach is reported NOT RUN, by name, after the loop.
-                        var clean_ok = cc[0] == 0 and cc[1] == 0
-                        if clean_ok:
-                            row_ok[ri] += 1
-                        else:
-                            failures.append(
-                                tag + " row=" + String(row) + ": clean moved " + String(cc[0])
-                                + " (poison " + String(cc[1]) + ") against the old plan"
-                            )
-                        print(
-                            tag + " row=" + String(row) + " leaves_per_group=" + String(gl)
-                            + " reach=" + String(reach) + " clean_moved=" + String(cc[0])
-                            + " sabotage=NOT RUN (no trial define) plan=["
-                            + gemm_shipped_dispatch_name_at(m, n, k, row) + "]"
-                            + (" CLEAN OK" if clean_ok else " FAIL")
-                        )
-                        continue
-                    _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ROW, row, True)
-                    var cs = gemm_step_compare(hgot, hexp, mn)
-                    var ok = cc[0] == 0 and cc[1] == 0 and cs[0] == reach and cs[1] == 0
+                    var ok = cc[0] == 0 and cc[1] == 0
                     if ok:
                         row_ok[ri] += 1
                     print(
                         tag + " row=" + String(row) + " leaves_per_group=" + String(gl)
-                        + " reach=" + String(reach) + " clean_moved=" + String(cc[0])
-                        + " sabotage_moved=" + String(cs[0]) + " plan=["
+                        + " moved=" + String(cc[0]) + " plan=["
                         + gemm_shipped_dispatch_name_at(m, n, k, row) + "]"
                         + (" OK" if ok else " FAIL")
                     )
                     if not ok:
                         failures.append(
-                            tag + " row=" + String(row) + ": clean moved " + String(cc[0])
-                            + " (poison " + String(cc[1]) + "), sabotage moved " + String(cs[0])
-                            + " of the expected " + String(reach) + _trial_hint()
+                            tag + " row=" + String(row) + ": moved " + String(cc[0])
+                            + " (poison " + String(cc[1]) + ") against the old plan"
                         )
-                # The column's own shipped entry, clean and through the hook.
+                # The column's own shipped entry, by name and through
+                # `identical_gemm_into`.
                 var glc = gemm_default_ksplit_leaves(m, n, k)
-                # DEVIATION 2707: the entry's reach is the shipped BODY's reach
-                # (the kpack_hg body where the kernel body row is 1, the ksplit
-                # group launch where it is 0), from the one function that names it.
-                var reachc = gemm_step_geometry_reach(GEMM_GEOM_SHIPPED, m, n, k)
-                if reachc > 0:
-                    entry_took += 1
-                _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_SHIPPED, 0, False)
+                # DEVIATION 2707: the kpack_hg body serves every call the TUNED
+                # plan serves where the kernel body row is 1; the ksplit group
+                # launch serves the rule's calls where it is 0.
+                comptime if GEMM_BODY_KPACK_HG:
+                    if tiles_plan == PLAN_TUNED_128_8X8:
+                        entry_took += 1
+                else:
+                    if glc > 0:
+                        entry_took += 1
+                _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_SHIPPED, 0)
                 var ce = gemm_step_compare(hgot, hexp, mn)
                 _ = setenv("MOJOLEARN_GEMM_ARM", "", True)
-                # Brief section 11: without the trial define the entry has no
-                # hook and would ignore the sabotage variable, so it runs clean
-                # and must move nothing; the reach is reported NOT RUN after the loop.
-                var want_se = reachc
-                var se_label = String(" sabotage_moved=")
-                if GEMM_ARM_TRIAL:
-                    _ = setenv("MOJOLEARN_GEMM_ARM_SABOTAGE", "1", True)
-                else:
-                    want_se = 0
-                    se_label = String(" sabotage=NOT RUN (no trial define) entry_clean_moved=")
-                _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0, False)
+                _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0)
                 var se = gemm_step_compare(hgot, hexp, mn)
-                _ = setenv("MOJOLEARN_GEMM_ARM_SABOTAGE", "", True)
                 entry_runs += 1
-                var eok = ce[0] == 0 and ce[1] == 0 and se[0] == want_se and se[1] == 0
+                var eok = ce[0] == 0 and ce[1] == 0 and se[0] == 0 and se[1] == 0
                 if eok:
                     entry_ok += 1
                 print(
                     tag + " shipped entry (column row=" + String(GEMM_KSPLIT_DEFAULT_S) + ")"
-                    + " leaves_per_group=" + String(glc) + " reach=" + String(reachc)
-                    + " clean_moved=" + String(ce[0]) + se_label + String(se[0])
+                    + " leaves_per_group=" + String(glc) + " moved=" + String(ce[0])
+                    + " entry_moved=" + String(se[0])
                     + " plan=[" + gemm_shipped_dispatch_name(m, n, k) + "]"
                     + (" OK" if eok else " FAIL")
                 )
                 if not eok:
                     failures.append(
-                        tag + " shipped entry: clean moved " + String(ce[0]) + " (poison "
-                        + String(ce[1]) + "), sabotage moved " + String(se[0]) + " of the expected "
-                        + String(reachc) + _trial_hint()
+                        tag + " shipped entry: moved " + String(ce[0]) + " (poison "
+                        + String(ce[1]) + "), through identical_gemm_into " + String(se[0])
+                        + " (poison " + String(se[1]) + ") against the old plan"
                     )
                 _ = da
                 _ = db
@@ -1615,11 +1521,8 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                 _ = dw
                 _ = hexp
                 _ = hgot
-    var row_what = String(" launches moved exactly the default's reach")
-    var entry_what = String(" calls moved exactly the column's default reach")
-    if not GEMM_ARM_TRIAL:
-        row_what = String(" clean launches stored the old plan's bits; reach NOT PROVEN (no trial define)")
-        entry_what = String(" clean calls stored the old plan's bits; reach NOT PROVEN (no trial define)")
+    var row_what = String(" launches stored the old plan's bits")
+    var entry_what = String(" calls stored the old plan's bits")
     for ri in range(len(rows)):
         var which = String(" (this column's row)")
         if ri == 1:
@@ -1627,28 +1530,15 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
         elif ri == 2:
             which = String(" (enabled, the H100 row)")
         print(
-            "REACH default [row=" + String(rows[ri]) + which + "] " + String(row_ok[ri]) + "/"
+            "BITS default [row=" + String(rows[ri]) + which + "] " + String(row_ok[ri]) + "/"
             + String(row_runs[ri]) + row_what + "; the ksplit body took " + String(row_took[ri])
             + " of the cases"
         )
     print(
-        "REACH default [shipped entry, column row=" + String(GEMM_KSPLIT_DEFAULT_S) + "] "
+        "BITS default [shipped entry, column row=" + String(GEMM_KSPLIT_DEFAULT_S) + "] "
         + String(entry_ok) + "/" + String(entry_runs) + entry_what + "; ksplit took "
         + String(entry_took) + " of them"
     )
-    # Brief section 11: without the trial define no sabotage ran, so the
-    # reach of every row and of the entry is reported NOT RUN once, by name;
-    # the clean bits were asserted per case above.
-    if not GEMM_ARM_TRIAL:
-        for ri in range(len(rows)):
-            _not_run(
-                "check_default_dispatch [row=" + String(rows[ri]) + "]: reach in "
-                + String(row_runs[ri]) + " cases (clean bits equal in " + String(row_ok[ri]) + ")"
-            )
-        _not_run(
-            "check_default_dispatch [shipped entry]: reach in " + String(entry_runs)
-            + " cases (clean bits equal in " + String(entry_ok) + ")"
-        )
     if cases > 0 and row_took[2] == 0:
         failures.append(
             "check_default_dispatch: the enabled row took ksplit in none of " + String(cases)
@@ -1725,25 +1615,24 @@ def check_lm_calls(ctx: DeviceContext, mut failures: List[String]) raises:
         gemm_step_fill(ctx, da, counts[0], 11 + i, False)
         gemm_step_fill(ctx, db, counts[1], 22 + i, False)
         _ = setenv("MOJOLEARN_GEMM_ARM", "", True)
-        _ = setenv("MOJOLEARN_GEMM_ARM_SABOTAGE", "", True)
         # The reference is the OLD plan by name (DEVIATION 2595): the `shipped`
         # arm through the entry is the default, and it must store these bits.
-        _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8, False)
+        _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8)
         var left = gemm_step_poison_left(hexp, mn)
         if left != 0:
             failures.append("LM " + cname + ": the old plan left " + String(left) + " cells poisoned")
             continue
         # Brief section 11: without the trial define the entry reads no arm,
-        # so every arm below would run the shipped default and no sabotage
-        # exists. Check the shipped entry's CLEAN bits once per call and fail
-        # each selected arm once, by name, after the loop.
+        # so every arm below would run the shipped default. Check the shipped
+        # entry's bits once per call and report each selected arm once, by
+        # name, after the loop.
         if not GEMM_ARM_TRIAL:
-            _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0, False)
+            _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0)
             var ce = gemm_step_compare(hgot, hexp, mn)
             var clean_ok = ce[0] == 0 and ce[1] == 0
             print(
                 "LM " + cname + " " + op_name(op) + " " + String(m) + "x" + String(n) + "x" + String(k)
-                + " shipped entry (no trial define: no arm, no sabotage) clean_moved=" + String(ce[0])
+                + " shipped entry (no trial define: no arm) clean_moved=" + String(ce[0])
                 + " shipped_plan=[" + gemm_shipped_dispatch_name(m, n, k) + "]"
                 + (" CLEAN OK" if clean_ok else " FAIL")
             )
@@ -1760,34 +1649,23 @@ def check_lm_calls(ctx: DeviceContext, mut failures: List[String]) raises:
                 continue
             var arm = gemm_step_arm_parse(an)
             var geom = gemm_step_arm_geometry(arm, m, n, k)
-            # DEVIATIONS 2592 and 2595: the default's reach for shipped (0
-            # where the old plan runs), 0 for tuned128, one per block, or the
-            # ksplit reach.
-            var expected = gemm_step_geometry_reach(geom, m, n, k)
             _ = setenv("MOJOLEARN_GEMM_ARM", an, True)
-            _ = setenv("MOJOLEARN_GEMM_ARM_SABOTAGE", "0", True)
-            _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0, False)
+            _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0)
             var cc = gemm_step_compare(hgot, hexp, mn)
-            _ = setenv("MOJOLEARN_GEMM_ARM_SABOTAGE", "1", True)
-            _run(ctx, dc, da, db, dw, hgot, op, m, n, k, RUN_ENTRY, 0, False)
-            var cs = gemm_step_compare(hgot, hexp, mn)
-            _ = setenv("MOJOLEARN_GEMM_ARM_SABOTAGE", "", True)
-            var ok = cc[0] == 0 and cc[1] == 0 and cs[0] == expected and cs[1] == 0
+            var ok = cc[0] == 0 and cc[1] == 0
             print(
                 "LM " + cname + " " + op_name(op) + " " + String(m) + "x" + String(n) + "x" + String(k)
                 + " arm=" + an + " geometry=[" + gemm_step_geometry_name(geom) + "] group_leaves="
                 + String(gemm_step_geometry_group_leaves(geom, m, n, k)) + " launched_blocks="
-                + String(gemm_step_geometry_launched_blocks(geom, m, n, k)) + " reach="
-                + String(expected) + " clean_moved=" + String(cc[0]) + " sabotage_moved="
-                + String(cs[0]) + " shipped_plan=[" + gemm_shipped_dispatch_name(m, n, k)
+                + String(gemm_step_geometry_launched_blocks(geom, m, n, k))
+                + " moved=" + String(cc[0]) + " shipped_plan=[" + gemm_shipped_dispatch_name(m, n, k)
                 + "] arm_plan=[" + gemm_step_arm_plan_label(arm) + "]"
                 + (" OK" if ok else " FAIL")
             )
             if not ok:
                 failures.append(
-                    "LM " + cname + " arm=" + an + ": clean moved " + String(cc[0]) + " (poison "
-                    + String(cc[1]) + "), sabotage moved " + String(cs[0]) + " of the expected "
-                    + String(expected) + _trial_hint()
+                    "LM " + cname + " arm=" + an + ": moved " + String(cc[0]) + " (poison "
+                    + String(cc[1]) + ") against the old plan"
                 )
         _ = setenv("MOJOLEARN_GEMM_ARM", "", True)
         _ = da
@@ -1803,7 +1681,7 @@ def check_lm_calls(ctx: DeviceContext, mut failures: List[String]) raises:
         for ai in range(len(names)):
             if gemm_step_selected(spec, names[ai]):
                 _not_run(
-                    "LM arm=" + names[ai] + ": through identical_gemm_into, bits and reach unproven"
+                    "LM arm=" + names[ai] + ": through identical_gemm_into, bits unproven"
                 )
 
 
@@ -1830,7 +1708,7 @@ def check_kpack_fold_slot_classes(mut failures: List[String]):
 def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/gemm_step_arms.mojo
     print(
         "== gemm/checks/gemm_step_arms_check.mojo [" + numeric_mode_name() + "] trial="
-        + String(GEMM_ARM_TRIAL) + " sabotage: " + gemm_sabotage_name() + " =="
+        + String(GEMM_ARM_TRIAL) + " =="
     )
     print("   DEVIATIONS 2540 to 2543")
     print("   DEVIATIONS 2590 to 2592")
@@ -1838,11 +1716,6 @@ def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is
         "   DEVIATION 2595; the same brief, section 10; column block parallelism row="
         + String(GEMM_KSPLIT_DEFAULT_S) + " shipped=[" + gemm_step_geometry_name(GEMM_GEOM_SHIPPED) + "]"
     )
-    comptime if ANY_SABOTAGE:
-        raise Error(
-            "gemm_step_arms_check: refuses a build with a global GEMM sabotage ("
-            + gemm_sabotage_name() + "): its baseline would be a sabotaged kernel"
-        )
     print(
         "   DEVIATION 2599; kpack=["
         + gemm_step_geometry_name(GEMM_GEOM_KPACK) + "] kpack_wide=["
@@ -1894,8 +1767,8 @@ def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is
         # The plain column: the arm parts were reported NOT RUN above, so the
         # PASS line names only what this build proved.
         print(
-            "PASS gemm step arms (no -D MOJOLEARN_GEMM_ARM_TRIAL=1: arms, group sizes and sabotage"
-            " reach NOT RUN on this build): the host rules, hand counts, fold trees and kpack page,"
+            "PASS gemm step arms (no -D MOJOLEARN_GEMM_ARM_TRIAL=1: arms and group sizes"
+            " NOT RUN on this build): the host rules, hand counts, fold trees and kpack page,"
             " the selector's parser, the old 128x128 plan against FLAT, tuned128 forced, and the"
             " shipped dispatch's clean bits at every default row and through the entry" + scope
         )
@@ -1905,6 +1778,6 @@ def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is
             " matches the hand counts, the kpack page is a bijection and its rule matches (2599),"
             " the lane fold is the stack fold for G 1..255 and the kfold rules match (2640 to 2642),"
             " every geometry and every explicit group size bit-equal to"
-            " the old 128x128 plan and to FLAT, reach proven per geometry, the shipped default"
-            " proven at its column row, at row 0 and at the enabled row" + scope
+            " the old 128x128 plan and to FLAT, the shipped default"
+            " held to the old plan at its column row, at row 0 and at the enabled row" + scope
         )

@@ -1,0 +1,12 @@
+diff --git a/cholesky/multi_gpu.mojo b/cholesky/multi_gpu.mojo
+--- a/cholesky/multi_gpu.mojo
++++ b/cholesky/multi_gpu.mojo
+@@ -98,7 +98,7 @@
+     for rank in range(active):
+         var first = n_trail * rank // active
+         var width = n_trail * (rank + 1) // active - first
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084c-chol-trailing-owner-row-early (was the define MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE)
+         var device = driver_device_ctx_on(device_plan_device(rank), seen)
+         var left = device.enqueue_create_buffer[DType.float32](width * w)
+         var output = device.enqueue_create_buffer[DType.float32](width * n_trail)

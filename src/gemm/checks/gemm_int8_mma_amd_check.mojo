@@ -6,24 +6,14 @@ four: every plan of `gemm/checks/gemm_int8_mma_amd.mojo` against the
 reference unit plan, the flat plan and the host.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_mma_amd_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_AMD_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_amd_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_amd_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_amd_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_amd_check.mojo
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_UNSTATED=1 -I . gemm/checks/gemm_int8_mma_amd_check.mojo
 
-The first must pass every gate. The second breaks the padding rule of the
-DIRECT loads (a step beyond `k` reads the row's last code) and must FAIL
-every gate that compares a product or a sum, through the direct plans, at
-the shapes whose `k` is not a whole number of the plan's windows; its staged
-plans must still agree. The third breaks the padding rule of the STAGING and
-must fail the same gates through the staged plans; its direct plans must
-still agree. The fourth pairs the wrong fragments in the four-product
-kernels (HL twice, LH never) and must FAIL the two four-product gates; the
-one-product gates must pass under it. The fifth flips every value stored
-and must FAIL every gate. The sixth answers "not aligned" at every launch,
-so every load is the byte path, and must pass every gate with the same
-bits. `tools/lowbit_amd_tuned/gate_job.sh` runs the six and reads the logs.
+The first must pass every gate. The second answers "not aligned" at every
+launch, so every load is the byte path, and must pass every gate with the
+same bits. The fault arms of the kernels it checks are the patches
+int8_pad_rule_broken (the DIRECT loads' and the STAGING's padding rule),
+int8_pieces_middle_twice (the four-product kernels) and
+lowbit_device_value_flip (every value stored) of gemm/checks/sabotage/.
 
 Lane lane/lowbit-amd-tuned, 2026-09-29. The shapes, the plants and the
 host's sums are lane/lowbit-mma-speed's and lane/lowbit-units', imported
@@ -39,13 +29,6 @@ plane holds -128, which no code of `int8i32.v1` is, and its piece products
 run through the ONE-product kernel when they are four launches. So
 `check_amd_minus_128_piece` plants -128 on both operands of one product, up
 to the four-product kernel's largest `k`, 65536, where the sum is 2^30.
-
-A PLAN'S SABOTAGE MUST REACH WHAT IT CAN AND NOTHING ELSE. Under either
-scheduling arm every case prints whether the defect could reach it (the
-plan reads the arm, and `k` is not a whole number of its windows) and the
-gate `check_amd_sabotage_reach` FAILS when a case the defect cannot reach
-differs or a case it must reach at a planted shape agrees. It passes in a
-clean build, where no case differs.
 
 ON A COLUMN THAT IS NOT AMD no gate here runs, which main says and which is
 not a pass.
@@ -67,7 +50,6 @@ from gemm.checks.gemm_int8_mma_amd import (
     INT8_AMD_AVAILABLE,
     INT8_AMD_PIECES_PLAN_COUNT,
     INT8_AMD_PLAN_COUNT,
-    INT8_AMD_SABOTAGE,
     identical_gemm_int8_mma_amd_into,
     identical_gemm_int8_mma_amd_with_plan,
     identical_gemm_int8_pieces_amd_fused_into,
@@ -76,17 +58,12 @@ from gemm.checks.gemm_int8_mma_amd import (
     identical_gemm_int8_pieces_amd_with_plan,
     int8_amd_dispatch,
     int8_amd_pieces_dispatch,
-    int8_amd_pieces_plan_is_direct,
     int8_amd_pieces_plan_name,
-    int8_amd_plan_is_direct,
     int8_amd_plan_name,
-    int8_amd_plan_window,
-    int8_amd_sabotage_name,
 )
 from gemm.checks.gemm_int8_mma_tuned import (
     INT8_PIECES_MAX_K,
     INT8_PIECES_MAX_K_ANY_INT8,
-    INT8_TUNED_SABOTAGE,
     identical_gemm_int8_pieces_flat_into,
 )
 from gemm.checks.gemm_int8_mma_tuned_check import (
@@ -135,10 +112,6 @@ from gemm.contract import OP_NT
 #: Whether this build has the plans: AMD only.
 comptime HAS_AMD = INT8_AMD_AVAILABLE
 
-#: Whether the build carries a scheduling arm, and whose plans read it.
-comptime REACH_DIRECT = INT8_AMD_SABOTAGE
-comptime REACH_STAGED = INT8_TUNED_SABOTAGE
-
 #: `-D MOJOLEARN_INT8_AMD_TRACE=1`: every launch is named on stdout, flushed,
 #: before it is enqueued, so a launch that faults the device (the process
 #: dies with no line of its own, job 1790657510941) is the last one named.
@@ -148,45 +121,6 @@ comptime INT8_AMD_TRACE = is_defined["MOJOLEARN_INT8_AMD_TRACE"]()
 def _trace(what: String):
     comptime if INT8_AMD_TRACE:
         print("   launch " + what, flush=True)
-
-
-struct Reach(Movable):
-    """What a scheduling arm did against what it can do: the cases it could
-    not reach that differed anyway, and the cases it could reach, with how
-    many of them differed."""
-
-    var unreachable_failed: Int
-    var reachable: Int
-    var reachable_failed: Int
-    var first: String
-
-    def __init__(out self):
-        self.unreachable_failed = 0
-        self.reachable = 0
-        self.reachable_failed = 0
-        self.first = String("")
-
-    def note(mut self, can_reach: Bool, verdict: String, tag: String):
-        if can_reach:
-            self.reachable += 1
-            if verdict.byte_length() > 0:
-                self.reachable_failed += 1
-        elif verdict.byte_length() > 0:
-            self.unreachable_failed += 1
-            if self.first.byte_length() == 0:
-                self.first = tag.copy()
-
-
-def _can_reach(direct: Bool, window: Int, k: Int) -> Bool:
-    """Whether the build's scheduling arm can change this plan's output at
-    this `k`: the plan reads the arm, and the last window holds a step
-    beyond `k`."""
-    var reads = False
-    comptime if REACH_DIRECT:
-        reads = direct
-    elif REACH_STAGED:
-        reads = not direct
-    return reads and k % window != 0
 
 
 # ===========================================================================
@@ -205,7 +139,6 @@ def _run_every_amd_plan(
     k: Int,
     tag: String,
     mut tally: Tally,
-    mut reach: Reach,
 ) raises:
     """One shape and one pair of operands through the flat plan, the
     reference unit plan and every plan of the AMD file, each against the
@@ -246,11 +179,6 @@ def _run_every_amd_plan(
                 got = _diff(out, flat, ptag + " (amd plan vs flat)")
         except e:
             got = ptag + ": " + String(e)
-        reach.note(
-            _can_reach(int8_amd_plan_is_direct(plan), int8_amd_plan_window(plan), k),
-            got,
-            ptag,
-        )
         tally.note(got)
         _ = dc
     _ = dqa
@@ -261,9 +189,7 @@ def _run_every_amd_plan(
     _ = dref
 
 
-def check_amd_plans_match_reference_flat_oracle(
-    ctx: DeviceContext, mut reach: Reach
-) raises:
+def check_amd_plans_match_reference_flat_oracle(ctx: DeviceContext) raises:
     """GATE: on codes quantized from the float fixtures every AMD plan
     returns the oracle's bits, the reference unit plan's and the flat
     plan's, at every OP_NT shape of `gemm_lowbit_check.mojo`, its ragged
@@ -295,7 +221,7 @@ def check_amd_plans_match_reference_flat_oracle(
         var qb = quantize_rows_int8(_fill(n * k, 331 + s), n, k)
         var tag = "int8 amd " + String(m) + "x" + String(n) + "x" + String(k)
         var before = tally.failed
-        _run_every_amd_plan(ctx, qa.q, qa.e, qb.q, qb.e, m, n, k, tag, tally, reach)
+        _run_every_amd_plan(ctx, qa.q, qa.e, qb.q, qb.e, m, n, k, tag, tally)
         shapes += 1
         if tally.failed == before:
             print("   ok " + tag)
@@ -303,7 +229,7 @@ def check_amd_plans_match_reference_flat_oracle(
     _verdict(tally, String("quantized-fixture"))
 
 
-def check_amd_planted_worst_cases(ctx: DeviceContext, mut reach: Reach) raises:
+def check_amd_planted_worst_cases(ctx: DeviceContext) raises:
     """GATE: the planted codes of the tuned gate (lane/lowbit-units' five
     plants up to the profile's largest `k`, a row of zero codes, one code
     alone at the last step) through every AMD plan, against the oracle, the
@@ -324,7 +250,7 @@ def check_amd_planted_worst_cases(ctx: DeviceContext, mut reach: Reach) raises:
                 + String(n) + "x" + String(k)
             )
             var before = tally.failed
-            _run_every_amd_plan(ctx, qa, ea, qb, eb, m, n, k, tag, tally, reach)
+            _run_every_amd_plan(ctx, qa, ea, qb, eb, m, n, k, tag, tally)
             if tally.failed == before:
                 print("   ok " + tag)
     _verdict(tally, String("planted"))
@@ -347,7 +273,7 @@ def _minus_128_shape(i: Int) -> Tuple[Int, Int, Int]:
     return (3, 2, INT8_PIECES_MAX_K)
 
 
-def check_amd_minus_128_piece(ctx: DeviceContext, mut reach: Reach) raises:
+def check_amd_minus_128_piece(ctx: DeviceContext) raises:
     """GATE: a PIECE OF -128 on both operands of one product. -128 is no
     code of `int8i32.v1` (L-4 clamps to [-127, 127]) and is a code of the
     fifteen-bit profile's high plane, whose products this kernel computes
@@ -368,7 +294,7 @@ def check_amd_minus_128_piece(ctx: DeviceContext, mut reach: Reach) raises:
         qb[(n // 2) * k + k - 1] = Int8(-3)
         var tag = "int8 amd planted minus-128 " + String(m) + "x" + String(n) + "x" + String(k)
         var before = tally.failed
-        _run_every_amd_plan(ctx, qa, ea, qb, eb, m, n, k, tag, tally, reach)
+        _run_every_amd_plan(ctx, qa, ea, qb, eb, m, n, k, tag, tally)
         if tally.failed == before:
             print("   ok " + tag)
     _verdict(tally, String("minus-128"))
@@ -473,7 +399,6 @@ def _run_every_amd_pieces_plan(
     k: Int,
     tag: String,
     mut tally: Tally,
-    mut reach: Reach,
 ) raises:
     """One shape and four planes through the reference device plan (one
     thread per cell) and every four-product plan of the AMD file, each
@@ -531,12 +456,6 @@ def _run_every_amd_pieces_plan(
                 _ = dc
         except e:
             got = ptag + ": " + String(e)
-        # Every four-product plan's window is 64 steps but the first's,
-        # whose loads are eight bytes.
-        var window = 64
-        if plan == 0:
-            window = 32
-        reach.note(_can_reach(int8_amd_pieces_plan_is_direct(plan), window, k), got, ptag)
         tally.note(got)
         _ = ds
     # The fused form on the plan the AMD launcher names.
@@ -551,15 +470,6 @@ def _run_every_amd_pieces_plan(
         _ = dc
     except e:
         dispatched = tag + " fused dispatched: " + String(e)
-    reach.note(
-        _can_reach(
-            int8_amd_pieces_plan_is_direct(int8_amd_pieces_dispatch(m, n, k)),
-            32 if int8_amd_pieces_dispatch(m, n, k) == 0 else 64,
-            k,
-        ),
-        dispatched,
-        tag + " fused dispatched",
-    )
     tally.note(dispatched)
     _ = dea
     _ = deb
@@ -570,7 +480,7 @@ def _run_every_amd_pieces_plan(
     _ = dflat
 
 
-def check_amd_pieces_match_flat_and_host(ctx: DeviceContext, mut reach: Reach) raises:
+def check_amd_pieces_match_flat_and_host(ctx: DeviceContext) raises:
     """GATE: on hashed planes of both fixtures (the fifteen-bit profile's
     ranges, and any int8 on all four planes) every four-product plan
     returns the host's three sums and the reference device plan's, at the
@@ -602,7 +512,7 @@ def check_amd_pieces_match_flat_and_host(ctx: DeviceContext, mut reach: Reach) r
                 + (" profile-ranges" if low else " any-int8")
             )
             var before = tally.failed
-            _run_every_amd_pieces_plan(ctx, ah, al, bh, bl, m, n, k, tag, tally, reach)
+            _run_every_amd_pieces_plan(ctx, ah, al, bh, bl, m, n, k, tag, tally)
             if tally.failed == before:
                 print("   ok " + tag)
         shapes += 1
@@ -610,7 +520,7 @@ def check_amd_pieces_match_flat_and_host(ctx: DeviceContext, mut reach: Reach) r
     _verdict(tally, String("hashed-plane"))
 
 
-def check_amd_pieces_planted_worst_cases(ctx: DeviceContext, mut reach: Reach) raises:
+def check_amd_pieces_planted_worst_cases(ctx: DeviceContext) raises:
     """GATE: the four-product gate's plants through every AMD plan: every
     code -128 on all four planes at `k` 65535, where the middle sum is
     2147450880, the largest any input gives; high planes -128 and low
@@ -644,7 +554,7 @@ def check_amd_pieces_planted_worst_cases(ctx: DeviceContext, mut reach: Reach) r
                 + "x" + String(n) + "x" + String(k)
             )
             var before = tally.failed
-            _run_every_amd_pieces_plan(ctx, ah, al, bh, bl, m, n, k, tag, tally, reach)
+            _run_every_amd_pieces_plan(ctx, ah, al, bh, bl, m, n, k, tag, tally)
             if tally.failed == before:
                 print("   ok " + tag)
     _verdict(tally, String("planted"))
@@ -678,42 +588,10 @@ def check_amd_pieces_refuses_above_its_bound(ctx: DeviceContext) raises:
     print("   ok k = " + String(k) + " refused by name; bound " + String(INT8_PIECES_MAX_K))
 
 
-def check_amd_sabotage_reach(reach: Reach) raises:
-    """GATE: what the build's scheduling arm did against what it can do. In
-    a build with no scheduling arm nothing is reachable and nothing may
-    differ. In a build with one, a case it cannot reach (the other kind of
-    plan, or a `k` of whole windows) must agree, and the cases it can reach
-    must not ALL agree: an arm that changes nothing is no arm."""
-    print(
-        "   reach: " + String(reach.reachable) + " cases the arm can reach, "
-        + String(reach.reachable_failed) + " of them differed; "
-        + String(reach.unreachable_failed) + " cases it cannot reach differed"
-    )
-    var armed = False
-    comptime if REACH_DIRECT:
-        armed = True
-    elif REACH_STAGED:
-        armed = True
-    if not armed:
-        # The value arm and the fragment arm reach every case and are read
-        # by the gates above; this gate has nothing to say of them.
-        return
-    if reach.unreachable_failed > 0:
-        raise Error(
-            String(reach.unreachable_failed) + " cases the scheduling arm cannot"
-            " reach differed; first: " + reach.first
-        )
-    if reach.reachable == 0 or reach.reachable_failed == 0:
-        raise Error(
-            "the scheduling arm changed no case of the "
-            + String(reach.reachable) + " it can reach"
-        )
-
-
 def main() raises:
     print(
         "== gemm/checks/gemm_int8_mma_amd_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int8_amd_sabotage_name() + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int8i32.v1, the AMD plans, one product and four")
     print("   column: " + column_name(TARGET_COLUMN))
@@ -725,7 +603,6 @@ def main() raises:
     else:
         comptime if HAS_AMD:
             var ctx = DeviceContext()
-            var reach = Reach()
             for plan in range(INT8_AMD_PLAN_COUNT):
                 print("   plan " + String(plan) + ": " + int8_amd_plan_name(plan))
             for plan in range(INT8_AMD_PIECES_PLAN_COUNT):
@@ -734,17 +611,17 @@ def main() raises:
                     + int8_amd_pieces_plan_name(plan)
                 )
             try:
-                check_amd_plans_match_reference_flat_oracle(ctx, reach)
+                check_amd_plans_match_reference_flat_oracle(ctx)
                 _gate(String("check_amd_plans_match_reference_flat_oracle"), ran, failed, String(""))
             except e:
                 _gate(String("check_amd_plans_match_reference_flat_oracle"), ran, failed, String(e))
             try:
-                check_amd_planted_worst_cases(ctx, reach)
+                check_amd_planted_worst_cases(ctx)
                 _gate(String("check_amd_planted_worst_cases"), ran, failed, String(""))
             except e:
                 _gate(String("check_amd_planted_worst_cases"), ran, failed, String(e))
             try:
-                check_amd_minus_128_piece(ctx, reach)
+                check_amd_minus_128_piece(ctx)
                 _gate(String("check_amd_minus_128_piece"), ran, failed, String(""))
             except e:
                 _gate(String("check_amd_minus_128_piece"), ran, failed, String(e))
@@ -754,12 +631,12 @@ def main() raises:
             except e:
                 _gate(String("check_amd_dispatch_is_batch_invariant"), ran, failed, String(e))
             try:
-                check_amd_pieces_match_flat_and_host(ctx, reach)
+                check_amd_pieces_match_flat_and_host(ctx)
                 _gate(String("check_amd_pieces_match_flat_and_host"), ran, failed, String(""))
             except e:
                 _gate(String("check_amd_pieces_match_flat_and_host"), ran, failed, String(e))
             try:
-                check_amd_pieces_planted_worst_cases(ctx, reach)
+                check_amd_pieces_planted_worst_cases(ctx)
                 _gate(String("check_amd_pieces_planted_worst_cases"), ran, failed, String(""))
             except e:
                 _gate(String("check_amd_pieces_planted_worst_cases"), ran, failed, String(e))
@@ -768,11 +645,6 @@ def main() raises:
                 _gate(String("check_amd_pieces_refuses_above_its_bound"), ran, failed, String(""))
             except e:
                 _gate(String("check_amd_pieces_refuses_above_its_bound"), ran, failed, String(e))
-            try:
-                check_amd_sabotage_reach(reach)
-                _gate(String("check_amd_sabotage_reach"), ran, failed, String(""))
-            except e:
-                _gate(String("check_amd_sabotage_reach"), ran, failed, String(e))
             print("== " + String(ran) + " gates, " + String(failed) + " failed ==")
             if failed > 0:
                 raise Error(String(failed) + " of " + String(ran) + " gates failed")

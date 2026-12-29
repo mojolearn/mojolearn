@@ -40,7 +40,7 @@ one. `gemm_oracle` is the NORMATIVE v1 answer and `gemm_oracle_serial` is the
 diagnostic reference; pricing them is what establishes the reference cost, and
 they are also the only place the two FOLD TOPOLOGIES can be priced against
 each other at all -- the serial topology exists on the device only as a
-`-D MOJOLEARN_GEMM_SABOTAGE_FOLD_SERIAL` build, which computes the wrong bits
+`gemm_fold_serial.patch` build, which computes the wrong bits
 by construction and is not an arm anyone may time against the shipped one.
 
 **EVERY DEVICE ARM'S NAME CONTAINS THE TOKEN `device` AND NO HOST ARM'S

@@ -84,21 +84,8 @@ that is one thread's work takes the row's whole length in time whatever the
 device; lane/lowbit-units measured that the row quantizer takes longer than
 the product it feeds.
 
-THE SABOTAGE ARMS (DEVIATION 2973)
-----------------------------------
-`-D MOJOLEARN_LOWBIT_SABOTAGE=1`, the low-bit family's device arm, flips the
-value of every cell all three kernels store, so a build carrying it must
-fail every oracle gate of `gemm_int15_check.mojo`.
-`-D MOJOLEARN_INT15_PIECE_SABOTAGE=1` is the DEFECT ARM of clause W-3: the
-split writes -127 where the high piece is -128, which is what a split
-written for a symmetric int8 range would do. It changes no code above
--16257: a handful of the codes of a random fixture, and EVERY code of two
-of the planted worst cases. It does not reach the FLAT plan, which reads
-no plane.
-`-D MOJOLEARN_INT15_QUANT_SABOTAGE=1` is the DEFECT ARM of the parallel
-quantizer: the last chunk of every row is left out of the absmax, the
-mistake a chunked loop makes at a ragged tail. It moves the exponent of a
-row whose largest value lies in that tail and of no other row.
+THE FAULT ARMS (DEVIATION 2973) are patches, the rows of
+tools/identity_lanes/int15.checks.
 """
 
 from max.gpu import WARP_SIZE, block_dim, block_idx, lane_id, thread_idx
@@ -146,19 +133,8 @@ from gemm.checks.gemm_int15_apple import (
     INT15_APPLE_ROW_MAX_M,
     identical_gemm_int15_apple_into,
 )
-from gemm.checks.gemm_int15_epilogue import INT15_EXPONENT_SABOTAGE
 from gemm.fold_cell import int_sum
 from gemm.contract import INT15_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
-
-#: DEVIATION 2973, the value arm: the low-bit family's own define.
-comptime INT15_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
-
-#: DEVIATION 2973, the defect arm of the split (clause W-3).
-comptime INT15_PIECE_SABOTAGE = is_defined["MOJOLEARN_INT15_PIECE_SABOTAGE"]()
-
-#: DEVIATION 2973, the defect arm of the parallel quantizer.
-comptime INT15_QUANT_SABOTAGE = is_defined["MOJOLEARN_INT15_QUANT_SABOTAGE"]()
 
 #: DEVIATION 2974: values per chunk of the parallel absmax. SCHEDULING: a
 #: maximum is the same under every grouping.
@@ -236,17 +212,6 @@ def int15_apple_form(m: Int) -> Int:
     if m <= INT15_APPLE_ROW_MAX_M:
         return INT15_APPLE_FORM_TWO
     return INT15_APPLE_FORM_FOUR
-
-
-def int15_sabotage_name() -> String:
-    comptime if INT15_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    elif INT15_PIECE_SABOTAGE:
-        return String("INT15_PIECE_HI_CLAMP")
-    elif INT15_QUANT_SABOTAGE:
-        return String("INT15_QUANT_TAIL_DROPPED")
-    else:
-        return String("none")
 
 
 def _refuse(m: Int, n: Int, k: Int, who: String) raises:
@@ -376,10 +341,6 @@ def split_int15_kernel(
         return
     var c = q.unsafe_load(i)
     var h = int15_piece_hi(c)
-    comptime if INT15_PIECE_SABOTAGE:
-        # THE DEFECT ARM: a split that believes an int8 piece is symmetric.
-        if h == Int8(-128):
-            h = Int8(-127)
     hi.unsafe_store(i, h)
     lo.unsafe_store(i, int15_piece_lo(c))
 
@@ -420,10 +381,6 @@ def int15_absmax_chunk_kernel(
     var c1 = c0 + INT15_ABSMAX_CHUNK
     if c1 > cols:
         c1 = cols
-    comptime if INT15_QUANT_SABOTAGE:
-        # THE DEFECT ARM: the ragged tail of the row is never read.
-        if ch == chunks - 1:
-            c1 = c0
     var best = Float32(0.0)
     var base = r * s_row
     for c in range(c0, c1):
@@ -499,9 +456,6 @@ def int15_planes_kernel(
     var v = x.unsafe_load(r * Int(s_row_in) + c * Int(s_col_in))
     var code = quantize_int15_value(v, Int(e.unsafe_load(r)))
     var h = int15_piece_hi(code)
-    comptime if INT15_PIECE_SABOTAGE:
-        if h == Int8(-128):
-            h = Int8(-127)
     hi.unsafe_store(i, h)
     lo.unsafe_store(i, int15_piece_lo(code))
 
@@ -583,9 +537,6 @@ def int15_planes_row_block_kernel(
     while c < cols:
         var code = quantize_int15_value(sh[unsafe_offset=c], ex)
         var h = int15_piece_hi(code)
-        comptime if INT15_PIECE_SABOTAGE:
-            if h == Int8(-128):
-                h = Int8(-127)
         hi.unsafe_store(base + c, h)
         lo.unsafe_store(base + c, int15_piece_lo(code))
         c += INT15_TPB
@@ -632,9 +583,6 @@ def int15_absmax_chunk_t_kernel(
     var c1 = c0 + INT15_ABSMAX_CHUNK
     if c1 > cols:
         c1 = cols
-    comptime if INT15_QUANT_SABOTAGE:
-        if ch == chunks - 1:
-            c1 = c0
     var best = Float32(0.0)
     for c in range(c0, c1):
         var v = ftz(x.unsafe_load(c * rows + r))
@@ -694,9 +642,6 @@ def int15_planes_t_tile_kernel(
             var v = tile[unsafe_offset=tx * (INT15_TILE + 1) + ty + k]
             var code = quantize_int15_value(v, Int(e.unsafe_load(r)))
             var h = int15_piece_hi(code)
-            comptime if INT15_PIECE_SABOTAGE:
-                if h == Int8(-128):
-                    h = Int8(-127)
             hi.unsafe_store(r * cols + c, h)
             lo.unsafe_store(r * cols + c, int15_piece_lo(code))
         k += INT15_TILE_ROWS
@@ -993,13 +938,7 @@ def _store_cell15(
     if i >= m or j >= n:
         return
     var jb = j
-    comptime if INT15_EXPONENT_SABOTAGE:
-        # THE DEFECT ARM (-D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1): the
-        # column exponent read at the row index.
-        jb = i % n
     var out = dequant_int15_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(jb)))
-    comptime if INT15_SABOTAGE:
-        out = gemm_oracle_sabotage_value_flip(out)
     c.unsafe_store(i * n + j, out)
 
 

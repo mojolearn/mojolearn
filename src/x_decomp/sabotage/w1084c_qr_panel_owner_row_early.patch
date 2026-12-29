@@ -1,0 +1,12 @@
+diff --git a/x_decomp/qr_multi_gpu.mojo b/x_decomp/qr_multi_gpu.mojo
+--- a/x_decomp/qr_multi_gpu.mojo
++++ b/x_decomp/qr_multi_gpu.mojo
+@@ -81,7 +81,7 @@
+         var rank = panel%count
+         var first = panel*m//ns
+         var rows = (panel+1)*m//ns-first
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084c-qr-panel-owner-row-early (was the define MOJOLEARN_QR_PARALLEL_SABOTAGE)
+         var view = a.create_sub_buffer[DType.float32](source*n,rows*n)
+         panels.append(peer_clone(ctx,devices[rank],view))
+         outputs.append(devices[rank].enqueue_create_buffer[DType.float32](n*n))

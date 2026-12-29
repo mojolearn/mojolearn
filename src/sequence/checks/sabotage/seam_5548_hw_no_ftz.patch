@@ -1,0 +1,48 @@
+diff --git a/holtwinters/impl/internal/hw_decompose.mojo b/holtwinters/impl/internal/hw_decompose.mojo
+--- a/holtwinters/impl/internal/hw_decompose.mojo
++++ b/holtwinters/impl/internal/hw_decompose.mojo
+@@ -72,7 +72,7 @@
+
+ @always_inline
+ def _f(x: Float32) -> Float32:
+-    return ftz(x)
++    return x  # SABOTAGE seam-5548-hw-no-ftz (was MOJOLEARN_HW_SABOTAGE_NO_FTZ): the stored intermediate is not flushed
+
+
+ def conv1d_kernel(
+diff --git a/holtwinters/impl/internal/hw_eval.mojo b/holtwinters/impl/internal/hw_eval.mojo
+--- a/holtwinters/impl/internal/hw_eval.mojo
++++ b/holtwinters/impl/internal/hw_eval.mojo
+@@ -102,7 +102,7 @@
+ @always_inline
+ def _f(x: Float32) -> Float32:
+     """Row 10's stored-intermediate flush (a no-op under FAST)."""
+-    return ftz(x)
++    return x  # SABOTAGE seam-5548-hw-no-ftz (was MOJOLEARN_HW_SABOTAGE_NO_FTZ)
+
+
+ @always_inline
+diff --git a/holtwinters/impl/internal/hw_forecast.mojo b/holtwinters/impl/internal/hw_forecast.mojo
+--- a/holtwinters/impl/internal/hw_forecast.mojo
++++ b/holtwinters/impl/internal/hw_forecast.mojo
+@@ -19,7 +19,7 @@
+
+ @always_inline
+ def _f(x: Float32) -> Float32:
+-    return ftz(x)
++    return x  # SABOTAGE seam-5548-hw-no-ftz (was MOJOLEARN_HW_SABOTAGE_NO_FTZ)
+
+
+ def holtwinters_seasonal_forecast_kernel(
+diff --git a/holtwinters/impl/internal/hw_optim.mojo b/holtwinters/impl/internal/hw_optim.mojo
+--- a/holtwinters/impl/internal/hw_optim.mojo
++++ b/holtwinters/impl/internal/hw_optim.mojo
+@@ -250,7 +250,7 @@
+
+ @always_inline
+ def _f(x: Float32) -> Float32:
+-    return ftz(x)
++    return x  # SABOTAGE seam-5548-hw-no-ftz (was MOJOLEARN_HW_SABOTAGE_NO_FTZ)
+
+
+ @always_inline

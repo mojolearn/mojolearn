@@ -21,7 +21,7 @@ from gemm.checks.gemm_identical import (
     identical_gemm as _incumbent_gemm,
     identical_gemm_workspace_max_floats as _incumbent_workspace,
     # re-exported: training/checks/loss_check.mojo, training/byte_lm.mojo and the training checks import these from here
-    identical_gemm_with_plan,PLAN_FLAT,ANY_SABOTAGE,
+    identical_gemm_with_plan,PLAN_FLAT,
 )
 from gemm.experiments.neural_profile import (
     NEURAL_PROFILE_CHANGED,NEURAL_LEAF,NEURAL_CHAINS,neural_validate,
@@ -294,7 +294,7 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
         "identical_gemm_leaf_ptr_into: one packed page of this geometry exceeds the column's shared limit"
     )
     comptime kern = identical_gemm_kpack_kernel[
-        RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, PAGES, False, False,
+        RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, PAGES, False,
         GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True
     ]
     var g = _tile_grid(m,n,BM,BN,False)

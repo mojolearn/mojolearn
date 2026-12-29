@@ -21,8 +21,6 @@ words in the same order:
     column c's dot reads column j (not updated in this step) and column c
     below row j (updated only by column c's own update), and its update
     writes only column c.
-Under MOJOLEARN_HOST_SABOTAGE the dot fold is the oracle's sabotage arm
-(lanes added serially descending), as `_qr_fold` does.
 
 Proof: x_decomp/checks/dense_check.mojo holds `fast_qr_factor` to
 `host_qr_factor` bit for bit (one slice and many, square and tall, tails
@@ -34,7 +32,6 @@ from std.sys.info import simd_width_of
 
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
 from x_decomp.pca_full_oracle import QR_TPB, host_qr_slice_count
-from x_decomp.pca_oracle import PCA_ORACLE_HOST_SABOTAGE
 from x_decomp.cells import F32Ptr
 from x_decomp.host_simd import ftz_v, mul_add_v
 
@@ -55,11 +52,6 @@ def _halving(p: F32Ptr) -> Float32:
 
 @always_inline
 def _dot_fold(p: F32Ptr) -> Float32:
-    comptime if PCA_ORACLE_HOST_SABOTAGE:
-        var acc = Float32(0.0)
-        for tt in range(QR_TPB):
-            acc = acc + p.unsafe_load(QR_TPB - 1 - tt)
-        return acc
     return _halving(p)
 
 

@@ -1,12 +1,12 @@
 diff --git a/x_decomp/ops.mojo b/x_decomp/ops.mojo
 --- a/x_decomp/ops.mojo
 +++ b/x_decomp/ops.mojo
-@@ -163,7 +163,7 @@
+@@ -206,7 +206,7 @@
      DEVIATION 5000 (IDENTITY_PATHS row 100): the lane's one fold order."""
      var acc = Float32(0)
      for jj in range(count):
--        var j = count - 1 - jj if X_LINEAR_HOST_SABOTAGE else jj
-+        var j = count - 1 - jj if (X_LINEAR_HOST_SABOTAGE or is_gpu()) else jj  # SABOTAGE e2e: the device folds descending
+-        var j = jj
++        var j = count - 1 - jj if is_gpu() else jj  # SABOTAGE e2e: the device folds descending
          acc = fmad(ld(a, ia + j), ld(b, ib + j), acc)
      return acc
- 
+

@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1786,7 +1786,7 @@
+                         seed = MutPointer[SeedFitWords, MutUntrackedOrigin](unsafe_from_address=seeds_at)[unsafe_offset=fold].copy()
+                 var one = MselSides()
+                 one.train.append(fs.train[fold].copy())
+-                one.test.append(fs.test[fold].copy())
++                one.test.append(fs.test[dev].copy())  # SABOTAGE w1001-device-fold-by-rank (GPU column): a fold is scored on the test rows of its device's first fold
+                 _explicit_folds(carrier, one)
+                 var fitted = True
+                 try:

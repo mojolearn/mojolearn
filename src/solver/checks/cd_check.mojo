@@ -55,12 +55,6 @@ DEVIATION 610. The checks, in order:
                                         (RECORDED there)
     check_cd_card_is_emitted            the card's stage list, and a second
                                         run's card is byte-identical (control)
-    check_cd_soft_threshold_operand_order
-                                        a REPORT: device vs oracle with the
-                                        soft threshold's operands swapped.
-                                        Meaningful only in the
-                                        `MOJOLEARN_CD_SABOTAGE_SOFT_SWAP=1`
-                                        build; expected: no bit moves
     check_cd_signed_zero_coefficients   IDENTITY_PATHS row 39: alpha 1e36 /
                                         l1_ratio 0 flushes every coefficient
                                         to a zero SIGNED by its dot; the
@@ -85,46 +79,21 @@ Run both arms (every printed line carries the mode the binary COMPILED in):
     tools/with_build_lock.sh     pixi run mojo run -I . solver/checks/cd_check.mojo
     tools/with_identical_mode.sh pixi run mojo run -I . solver/checks/cd_check.mojo
 
-SABOTAGES (each a build define, each a no-op unless named; the outputs are
-in `solver/README.md`):
+SABOTAGES (patches of solver/checks/sabotage/, rows of tools/identity_lanes/
+linear.checks and native_faults_apple.checks):
 
-    -D MOJOLEARN_GEMM_SABOTAGE_FOLD_SERIAL=1    the dot's fold across leaves
-                                                 goes serial: device_equals_
-                                                 oracle MUST FAIL at every
-                                                 fixture with n_rows > 128
-    -D MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE=1    the leaf at tree position t
-                                                 is rotated by the BLOCK index:
-                                                 MUST FAIL on the large
-                                                 fixture (P = 157 spans two
-                                                 leaf blocks), cannot bite at
-                                                 P <= 128 (one block)
-    -D MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID=1     the ORACLE's residual flush
-                                                 dropped: MUST FAIL on the
-                                                 denormal fixture at
-                                                 cd.sweep000.resid (the
-                                                 device's flush is hardware
-                                                 on Apple, so the host side
-                                                 is where reach shows)
-    -D MOJOLEARN_CD_SABOTAGE_SOFT_SWAP=1        operand order in the soft
-                                                 threshold: a REPORT, no bit
-                                                 expected to move
-    -D MOJOLEARN_CD_SABOTAGE_ZERO_FOLD_MAX=1    coefMax fold as a hardware
-                                                 `max(conv, r)` with the SIGNED
-                                                 zero as candidate: FAILS on
-                                                 Apple (second operand) at a
-                                                 `.conv` stage of the fixture
-                                                 whose last coordinate is -0.0;
-                                                 inert on NVIDIA/AMD (IEEE
-                                                 maximum returns +0.0)
-    -D MOJOLEARN_CD_SABOTAGE_ZERO_FOLD_MAX_SWAPPED=1
-                                                 the same with `max(r, conv)`:
-                                                 inert on all three (the +0.0
-                                                 seed is Apple's second operand
-                                                 and IEEE's maximum)
-    -D MOJOLEARN_CD_SABOTAGE_NO_NAN_CANON=1     record raw NaN bits on both
-                                                 cards: fails where the host's
-                                                 default NaN differs from the
-                                                 device's
+    cd_oracle_resid_no_flush    the ORACLE's residual flush dropped: MUST FAIL
+                                on the denormal fixture at cd.sweep000.resid
+                                (the device's flush is hardware on Apple, so
+                                the host side is where reach shows)
+    cd_zero_fold_max            coefMax fold as a hardware `max(conv, r)` with
+                                the SIGNED zero as candidate: FAILS on Apple
+                                (second operand) at a `.conv` stage of the
+                                fixture whose last coordinate is -0.0; inert
+                                on NVIDIA/AMD (IEEE maximum returns +0.0)
+    cd_nan_canon_off            record raw NaN bits on both cards: fails where
+                                the host's default NaN differs from the
+                                device's
 """
 
 from std.memory import bitcast
@@ -137,7 +106,6 @@ from gemm.checks.gemm_identical import (
     PLAN_FLAT,
     PLAN_SPLITK,
     PLAN_SPLITK_STAGED,
-    gemm_sabotage_name,
 )
 from gemm.checks.gemm_oracle import (
     OP_TN,
@@ -153,17 +121,12 @@ from solver.checks.cd_oracle import (
     fixture_nonfinite_labels,
     fixture_planted_sparse,
     fixture_signed_zero,
-    oracle_sabotage_name,
 )
 from solver.checks.record_canon import (
     canon_nan_f32,
     canon_nan_list,
-    canon_nan_sabotage_name,
 )
 from solver.impl.cd import (
-    SAB_SOFT_SWAP,
-    SAB_ZERO_FOLD_MAX,
-    SAB_ZERO_FOLD_MAX_SWAPPED,
     CdLaunch,
     cd_fit,
     cd_fit_traced,
@@ -641,10 +604,6 @@ def _gate_fixture(
 
 
 def check_cd_device_equals_oracle() raises:
-    print(
-        "  [" + _mode_name() + "] gemm sabotage: " + gemm_sabotage_name()
-        + "; oracle sabotage: " + oracle_sabotage_name()
-    )
     var bad = 0
     var f1 = fixture_planted_sparse(2048, 16, 610)
     bad += _gate_fixture(
@@ -890,38 +849,6 @@ def check_cd_card_is_emitted() raises:
     print("check_cd_card_is_emitted OK [" + _mode_name() + "]: " + String(expected) + " records (" + String(a.n_iter) + " epochs), run-to-run control identical")
 
 
-def check_cd_soft_threshold_operand_order() raises:
-    var n = 1024
-    var d = 8
-    var fx = fixture_planted_sparse(n, d, 610)
-    var ctx = DeviceContext()
-    var p = FitParams(True, 200, Float32(0.01), Float32(1.0), Float32(1e-4))
-    var dev = _device_fit(ctx, fx[0], fx[1], n, d, p, CdLaunch.default(), 0, Float32(0.0), "")
-    var orc = cd_oracle_fit(fx[0], fx[1], n, d, True, 200, Float32(0.01), Float32(1.0), Float32(1e-4), True)
-    var c = _count_diff(dev.coef, orc.coef)
-    var r = _count_diff(dev.residual, orc.residual)
-    comptime if SAB_SOFT_SWAP:
-        print(
-            "check_cd_soft_threshold_operand_order REPORT [" + _mode_name() + ", SOFT_SWAP BUILD]: "
-            + String(c[0]) + " coef cells and " + String(r[0]) + " residual cells moved with the"
-            " operands swapped (expected 0: IEEE subtraction is exactly anticommutative)"
-        )
-    else:
-        print(
-            "check_cd_soft_threshold_operand_order [" + _mode_name() + "]: not a SOFT_SWAP build;"
-            " baseline device-vs-oracle coef " + String(c[0]) + " resid " + String(r[0])
-            + " (build with -D MOJOLEARN_CD_SABOTAGE_SOFT_SWAP=1 for the report)"
-        )
-
-
-def _zero_fold_sabotage_name() -> String:
-    comptime if SAB_ZERO_FOLD_MAX:
-        return String("ZERO_FOLD_MAX")
-    comptime if SAB_ZERO_FOLD_MAX_SWAPPED:
-        return String("ZERO_FOLD_MAX_SWAPPED")
-    return String("none")
-
-
 def check_cd_signed_zero_coefficients() raises:
     """IDENTITY_PATHS row 39 (signed zero). `fixture_signed_zero` at alpha
     1e36 / l1_ratio 0 / tol 0 flushes EVERY coefficient's quotient to a
@@ -1006,10 +933,10 @@ def check_cd_signed_zero_coefficients() raises:
     comptime if IDENTICAL:
         if bad != 0:
             raise Error(
-                "check_cd_signed_zero_coefficients FAILED under IDENTICAL (zero-fold sabotage "
-                + _zero_fold_sabotage_name() + "): " + String(bad) + " of 2 fixtures disagree with the oracle (see the lines above)"
+                "check_cd_signed_zero_coefficients FAILED under IDENTICAL: "
+                + String(bad) + " of 2 fixtures disagree with the oracle (see the lines above)"
             )
-        print("check_cd_signed_zero_coefficients OK [IDENTICAL]: -0.0 and +0.0 coefficients in both orders, cards and cells bit for bit, coefMax/diffMax +0.0 (zero-fold sabotage " + _zero_fold_sabotage_name() + ")")
+        print("check_cd_signed_zero_coefficients OK [IDENTICAL]: -0.0 and +0.0 coefficients in both orders, cards and cells bit for bit, coefMax/diffMax +0.0")
     else:
         print("check_cd_signed_zero_coefficients REPORTED [FAST]: " + String(bad) + " of 2 fixtures disagree with the oracle (the FAST arm's flush and gemv are the vendor's)")
 
@@ -1024,7 +951,7 @@ def check_cd_nan_payload_is_canonical() raises:
     cells must agree after canonicalization, and the NaN must actually
     REACH the recorded residual (count > 0 on both sides, equal). The raw
     payload each side produced is printed; under
-    `MOJOLEARN_CD_SABOTAGE_NO_NAN_CANON=1` the cards carry those raw bits
+    cd_nan_canon_off.patch the cards carry those raw bits
     and the check fails exactly where the host's and the device's default
     NaN differ. FAST: RECORDED."""
     var n = 256
@@ -1065,16 +992,16 @@ def check_cd_nan_payload_is_canonical() raises:
     comptime if IDENTICAL:
         if bad != 0:
             raise Error(
-                "check_cd_nan_payload_is_canonical FAILED under IDENTICAL (canon sabotage "
-                + canon_nan_sabotage_name() + "): " + String(bad) + " of 2 fixtures disagree (see the lines above)"
+                "check_cd_nan_payload_is_canonical FAILED under IDENTICAL: "
+                + String(bad) + " of 2 fixtures disagree (see the lines above)"
             )
-        print("check_cd_nan_payload_is_canonical OK [IDENTICAL]: computed and propagated NaN stages hash to one payload on the device card and the oracle card (canon sabotage " + canon_nan_sabotage_name() + ")")
+        print("check_cd_nan_payload_is_canonical OK [IDENTICAL]: computed and propagated NaN stages hash to one payload on the device card and the oracle card")
     else:
         print("check_cd_nan_payload_is_canonical REPORTED [FAST]: " + String(bad) + " of 2 fixtures disagree with the oracle")
 
 
 def main() raises:
-    print("== solver/checks/cd_check.mojo [" + _mode_name() + "] gemm-sabotage=" + gemm_sabotage_name() + " oracle-sabotage=" + oracle_sabotage_name() + " zero-fold-sabotage=" + _zero_fold_sabotage_name() + " canon-sabotage=" + canon_nan_sabotage_name() + " ==")
+    print("== solver/checks/cd_check.mojo [" + _mode_name() + "] ==")
     check_cd_refuses_by_name()
     check_cd_recovers_the_planted_support()
     check_cd_serial_fold_is_a_different_answer()
@@ -1083,7 +1010,6 @@ def main() raises:
     check_cd_elasticnet_arms_reach()
     check_cd_predict_matches_host()
     check_cd_card_is_emitted()
-    check_cd_soft_threshold_operand_order()
     check_cd_signed_zero_coefficients()
     check_cd_nan_payload_is_canonical()
     print("== solver/checks/cd_check.mojo [" + _mode_name() + "] ALL PASSED ==")

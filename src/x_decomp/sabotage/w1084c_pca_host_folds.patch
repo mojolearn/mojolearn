@@ -1,0 +1,41 @@
+diff --git a/x_decomp/pca_oracle.mojo b/x_decomp/pca_oracle.mojo
+--- a/x_decomp/pca_oracle.mojo
++++ b/x_decomp/pca_oracle.mojo
+@@ -308,7 +308,8 @@
+     var z = List[Float32](length=mn, fill=Float32(0.0))
+     for cell in range(mn):
+         var acc = Float32(0.0)
+-        for c in range(GRAM_SPLITK_CHUNKS):
++        for cc in range(GRAM_SPLITK_CHUNKS):  # SABOTAGE w1084c-pca-host-folds (was the define MOJOLEARN_HOST_SABOTAGE): the chunks last to first
++            var c = GRAM_SPLITK_CHUNKS - 1 - cc  # SABOTAGE w1084c-pca-host-folds
+             acc = ftz(acc + ftz(partials[c * mn + cell]))
+         z[cell] = ftz(acc)
+     return z^
+@@ -346,13 +347,13 @@
+ def _rot_sub(c: Float32, x: Float32, s: Float32, y: Float32) -> Float32:
+     """`c*x - s*y`, `jacobi_eigh_device.mojo::_rot_sub` under IDENTICAL:
+     `identical_mul_add(c, x, -ftz(s*y))` rounds ONCE."""
+-    return ftz(identical_mul_add(c, x, -ftz(s * y)))
++    return ftz(ftz(c * x) - ftz(s * y))  # SABOTAGE w1084c-pca-host-folds: rounded twice
+
+
+ @always_inline
+ def _rot_add(s: Float32, x: Float32, c: Float32, y: Float32) -> Float32:
+     """`s*x + c*y`, `jacobi_eigh_device.mojo::_rot_add` under IDENTICAL."""
+-    return ftz(identical_mul_add(s, x, ftz(c * y)))
++    return ftz(ftz(s * x) + ftz(c * y))  # SABOTAGE w1084c-pca-host-folds: rounded twice
+
+
+ def host_jacobi_rotation_cs(
+@@ -421,7 +422,10 @@
+                 acc = ftz(identical_mul_add(v, v, acc))
+             e += JACOBI_TPB
+         partials[t] = acc
+-    return host_halving_sum(partials)
++    var serial = Float32(0.0)  # SABOTAGE w1084c-pca-host-folds: the lanes added one by one, last to first
++    for tt in range(JACOBI_TPB):  # SABOTAGE w1084c-pca-host-folds
++        serial = serial + partials[JACOBI_TPB - 1 - tt]  # SABOTAGE w1084c-pca-host-folds
++    return serial  # SABOTAGE w1084c-pca-host-folds
+
+
+ @fieldwise_init

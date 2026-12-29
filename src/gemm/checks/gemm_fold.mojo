@@ -13,7 +13,6 @@ for the host by the deleted tools/mamba_host_gen.py (mamba/host/gen/gemm_identic
 
 No GPU import: this module compiles into CPU host bindings unchanged.
 """
-from std.sys.compile import is_defined
 from gemm.checks.gemm_oracle import contract_leaf_count, contract_leaf_size
 from checks.numerics import ftz
 
@@ -28,26 +27,6 @@ comptime GEMM_FOLD_LEVELS = 12
 #: The width of the SIMD register the fold stack lives in. Must be >=
 #: `GEMM_FOLD_LEVELS` and a power of two.
 comptime GEMM_FOLD_SLOTS = 16
-
-
-#: The fold pairs by STRIDE (`red[t] += red[t + step]`) instead of by
-#: adjacent logical leaves. `core/pinned_reduce.mojo::pinned_block_sum`'s
-#: shape, and the one a Phase 2b kernel gets for free by letting a thread
-#: index stand in for a logical leaf index. Contract 7.2 clause 1, fixture F8.
-comptime SAB_FOLD_STRIDE = is_defined["MOJOLEARN_GEMM_SABOTAGE_FOLD_STRIDE"]()
-
-
-#: THE LEAF START IS ROTATED BY THE BLOCK INDEX: position `t` of the fold
-#: visits logical leaf `(t + block_idx.x) mod P` instead of leaf `t`, in every
-#: plan. The leaf ARITHMETIC and the tree are both untouched -- only WHICH
-#: leaf stands at which tree position depends on the physical block, so the
-#: same `(i, j, k)` cell folds in a different order whenever the launch puts
-#: it in a different block. That is exactly what a change of batch
-#: composition does, and it is the defect `check_device_is_batch_invariant`'s
-#: `n: 4 vs 4096` and shared-workspace arms exist to see. Contract 7.2.2 and
-#: the charter's "never of batch composition". Added 2026-08-23 for the
-#: batch-composition arms; a NO-OP in every build that does not name it.
-comptime SAB_LEAF_ROTATE = is_defined["MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE"]()
 
 
 def contract_partition(k: Int) -> Tuple[Int, Int]:
@@ -110,16 +89,11 @@ def _fold_push(
     comptime for d in range(GEMM_FOLD_LEVELS):
         if not placed:
             if ((occ >> d) & 1) == 1:
-                comptime if SAB_FOLD_STRIDE:
-                    # SABOTAGE: pair the far end of the level instead of the
-                    # adjacent node -- `pinned_block_sum`'s stride shape.
-                    val = ftz(ftz(val) + ftz(stack[GEMM_FOLD_LEVELS - 1 - d]))
-                else:
-                    # THE ARITHMETIC NODE. Contract 5e (both children
-                    # flushed as read) and 5f (the node's own result
-                    # flushed). The occupied slot holds the EARLIER leaves,
-                    # so it is the left operand.
-                    val = ftz(ftz(stack[d]) + ftz(val))
+                # THE ARITHMETIC NODE. Contract 5e (both children
+                # flushed as read) and 5f (the node's own result
+                # flushed). The occupied slot holds the EARLIER leaves,
+                # so it is the left operand.
+                val = ftz(ftz(stack[d]) + ftz(val))
                 occ = occ - (1 << d)
             else:
                 stack[d] = val
@@ -191,14 +165,10 @@ def _leaf_bounds(t: Int, leaf: Int, k: Int) -> Tuple[Int, Int]:
 
 
 def _leaf_at_block(t: Int, p_count: Int, block: Int) -> Int:
-    """The logical leaf that stands at fold position `t`. **The identity**,
-    and it exists only so that `SAB_LEAF_ROTATE` has one place to break it
-    in every plan: under the sabotage it is `(t + block) mod P`, `block` the
-    launch block a cell was scheduled in, so that block decides its
-    summation order."""
-    comptime if SAB_LEAF_ROTATE:
-        if p_count > 0:
-            return (t + block) % p_count
+    """The logical leaf that stands at fold position `t`. **The identity**:
+    `block`, the launch block a cell was scheduled in, never decides its
+    summation order. The one place a fault arm rotates the leaves by the
+    block in every plan (gemm/checks/sabotage/gemm_leaf_rotate.patch)."""
     return t
 
 

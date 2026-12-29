@@ -3143,7 +3143,7 @@ def function_lanes(function_conformance, manifest, references):
             if form == "case" and not m.get("outputs"):
                 # lane w863: a function with no outputs is a lane only by its own conformance.verify (below), so a
                 # plain case is never its source: linalg.require_identical has both, its case was chosen first, and the
-                # lane src/capi/tests/verify_lane_faults.mojo names was not written
+                # lane the fault arms name was not written
                 last = "it has no outputs to digest"
                 continue
             if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):

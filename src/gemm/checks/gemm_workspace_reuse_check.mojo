@@ -91,7 +91,7 @@ def run_checks() raises:
                 _mfma_run(ctx,c0,a,b,m,n,k,op,gl)
             else:
                 _kpack_run[GEMM_KPACK_RPT,GEMM_KPACK_CPT,TUNED_TC,GEMM_KPACK_KS,
-                    GEMM_KPACK_FS,False,GEMM_KPACK_PAD,GEMM_KPACK_ALIGN,0,True,True](
+                    GEMM_KPACK_FS,GEMM_KPACK_PAD,GEMM_KPACK_ALIGN,0,True,True](
                     ctx,c0,a,b,m,n,k,op,gl)
             if op == 0:
                 gemm_step_readback(ctx,c0,ref0)

@@ -11,13 +11,11 @@ mains keep resolving through this file; new code imports
 from solver.host.cd_oracle import (
     CdOracleResult,
     ORACLE_SQUARED_GUARD,
-    SAB_NO_FTZ_RESID,
     cd_oracle_fit,
     cd_reference_f64,
     fixture_denormal_residual,
     fixture_nonfinite_labels,
     fixture_planted_sparse,
     fixture_signed_zero,
-    oracle_sabotage_name,
     planted_w,
 )

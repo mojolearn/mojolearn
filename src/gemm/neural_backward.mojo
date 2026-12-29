@@ -9,9 +9,9 @@ never update only half of a layer. No compilation or verification performed.
 from max.gpu.host import DeviceBuffer,DeviceContext
 from gemm.contract import OP_NN,OP_NT,OP_TN
 from gemm.checks.gemm_backward import (
-    BWD_DC_LEFT,BWD_DC_RIGHT,ANY_BWD_SABOTAGE,SAB_BWD_BIAS_AXIS,
+    BWD_DC_LEFT,BWD_DC_RIGHT,
     gemm_backward_a_call,gemm_backward_b_call,gemm_backward_call_name,
-    gemm_backward_sabotage_name,identical_gemm_backward_bias_ones_floats,
+    identical_gemm_backward_bias_ones_floats,
 )
 from gemm.neural_dispatch import identical_gemm_into,identical_gemm_workspace_max_floats
 from gemm.experiments.neural_switches import ROLE_PROJECTION,ROLE_WGRAD
@@ -64,7 +64,4 @@ def identical_gemm_backward_b_into(ctx: DeviceContext,mut db: DeviceBuffer[DType
 def identical_gemm_backward_bias_into(ctx: DeviceContext,mut dbias: DeviceBuffer[DType.float32],
     mut dc: DeviceBuffer[DType.float32],mut ones: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],m: Int,n: Int) raises:
-    comptime if SAB_BWD_BIAS_AXIS:
-        identical_gemm_into[ROLE=ROLE_WGRAD](ctx,dbias,dc,ones,ws,m,1,n,OP_NT)
-    else:
-        identical_gemm_into[ROLE=ROLE_WGRAD](ctx,dbias,ones,dc,ws,1,n,m,OP_NN)
+    identical_gemm_into[ROLE=ROLE_WGRAD](ctx,dbias,ones,dc,ws,1,n,m,OP_NN)

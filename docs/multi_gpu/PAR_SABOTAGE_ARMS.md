@@ -56,10 +56,15 @@ multi-driver check, two ranks on one GPU.)
 | `MOJOLEARN_GP_PARALLEL_SABOTAGE` | `src/gaussian_process/checks/kernels.mojo` | `par-gp` |
 | `MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE` | `src/isolation_forest/impl/isolation_forest.mojo` | `par-iforest` |
 | `MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE` | `src/core/forest_inference_pool.mojo` | `par-forest-pool` |
+| (a patch since 2026-12-28: `w1084d-byte-pool-owner-column-early` of `tools/identity_lanes/coverage_sabotage.tsv`, was `MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE`) | `src/training/byte_lm_parallel.mojo` | `identity.w1084d.lm-trainer-devices.pooled-step`, two ranks on one GPU |
 | `MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE` (existed) | `src/cholesky/multi_gpu.mojo`, `src/cholesky/checks/trsm.mojo` | `par-cholesky`, `par-kernel-ridge` |
 | `MOJOLEARN_GMM_PARALLEL_SABOTAGE` (existed) | `src/mixture/multi_gpu.mojo` | `par-gmm` |
 | `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `src/hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
 | `MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE` (existed) | `src/resample/estimator.mojo` | `par-resample` |
+
+(2026-12-28: the GRAM define in `src/gemm/gram_multi_gpu.mojo` and the QR, SOLVER and CHOLESKY rows are patches now,
+the arms `w1084c-*-owner-*` of `tools/identity_lanes/coverage_sabotage.tsv`, caught by the verify's multi-driver
+check, two ranks on one GPU.)
 
 Native drivers (2026-10-24, plan NATIVE_PARALLEL_DRIVER_20261024 (git history)).
 `fit_kernel_method` and `apply_kernel_method` no longer start a cooperative

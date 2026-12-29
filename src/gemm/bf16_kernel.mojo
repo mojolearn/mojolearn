@@ -17,7 +17,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from gemm.checks.gemm_fold import contract_partition
-from gemm.contract import gemm_oracle_sabotage_value_flip
 from gemm.fold_cell import WordLoad, fold_cell
 from gemm.launch_slices import SLICE_STEPS_DECODED, launch_slice_cells
 
@@ -25,7 +24,7 @@ from gemm.launch_slices import SLICE_STEPS_DECODED, launch_slice_cells
 comptime BF16_TPB = 256
 
 
-def bf16_gemm_kernel[TC: DType, TA: DType, TB: DType, FLIP: Bool](
+def bf16_gemm_kernel[TC: DType, TA: DType, TB: DType](
     c: MutPointer[Scalar[TC], MutAnyOrigin],
     a: MutPointer[Scalar[TA], MutAnyOrigin],
     b: MutPointer[Scalar[TB], MutAnyOrigin],
@@ -41,8 +40,7 @@ def bf16_gemm_kernel[TC: DType, TA: DType, TB: DType, FLIP: Bool](
     cell1_in: Int32,
 ):
     """Cell (i, j) of C, one thread a cell, for the cells `[cell0, cell1)`. An operand is bfloat16 codes (uint16) or
-    float32 numbers (float32); C is float32 numbers or their words (TC uint32). FLIP: the value arm of a sabotage build
-    (MOJOLEARN_LOWBIT_SABOTAGE)."""
+    float32 numbers (float32); C is float32 numbers or their words (TC uint32)."""
     var cell = Int(cell0_in) + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if cell >= Int(cell1_in):
         return
@@ -53,8 +51,6 @@ def bf16_gemm_kernel[TC: DType, TA: DType, TB: DType, FLIP: Bool](
         a, b, UInt32(0), UInt32(0), i * Int(a_si_in), Int(a_sp_in), j * Int(b_sj_in), Int(b_sp_in), Int(k_in),
         Int(leaf_in), Int(leaves_in), Int(block_idx.x),
     )
-    comptime if FLIP:
-        value = gemm_oracle_sabotage_value_flip(value)
     comptime if TC == DType.uint32:
         c.unsafe_store(cell, rebind[Scalar[TC]](bitcast[DType.uint32](value)))
     else:
@@ -62,7 +58,7 @@ def bf16_gemm_kernel[TC: DType, TA: DType, TB: DType, FLIP: Bool](
         c.unsafe_store(cell, rebind[Scalar[TC]](value))
 
 
-def bf16_gemm_enqueue[TC: DType, TA: DType, TB: DType, //, FLIP: Bool](
+def bf16_gemm_enqueue[TC: DType, TA: DType, TB: DType](
     ctx: DeviceContext,
     mut product: DeviceBuffer[TC],
     mut left: DeviceBuffer[TA],
@@ -86,7 +82,7 @@ def bf16_gemm_enqueue[TC: DType, TA: DType, TB: DType, //, FLIP: Bool](
     var cell0 = 0
     while cell0 < cells:  # driver-loop: over launches
         var cell1 = min(cell0 + per, cells)
-        ctx.enqueue_function[bf16_gemm_kernel[TC, TA, TB, FLIP]](
+        ctx.enqueue_function[bf16_gemm_kernel[TC, TA, TB]](
             product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), Int32(n), Int32(k), Int32(partition[0]),
             Int32(partition[1]), Int32(a_si), Int32(a_sp), Int32(b_sp), Int32(b_sj), Int32(cell0), Int32(cell1),
             grid_dim=((cell1 - cell0 + BF16_TPB - 1) // BF16_TPB, 1, 1),

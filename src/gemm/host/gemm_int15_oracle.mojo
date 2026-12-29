@@ -35,13 +35,7 @@ TWO SPELLINGS OF ONE SUM, BOTH HERE.
                            computes. `gemm_int15_check.mojo` requires the
                            two to agree on every fixture and every planted
                            case, on the host, before any device is asked.
-
-The sabotage arm is a VALUE flip on the dequantized cell, not an order arm,
-for the reason `gemm_oracle.mojo` records: an exact sum folds an order arm
-away, and every sum here is exact.
 """
-
-from std.sys.compile import is_defined
 
 from checks.numerics_int15 import (
     dequant_int15_code,
@@ -55,10 +49,6 @@ from checks.numerics_int15 import (
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from gemm.host.gemm_lowbit_oracle import row_absmax
-from gemm.host.gemm_oracle import (
-    GEMM_ORACLE_HOST_SABOTAGE,
-    gemm_oracle_sabotage_value_flip,
-)
 
 #: THE LARGEST `k` THE PROFILE ACCEPTS, clause W-4. The bounds, each
 #: derived in the contract (section W, THE BOUNDS):
@@ -79,13 +69,6 @@ comptime INT15_MID_BOUND_K = 66052
 #: The bound of clause W-4 (c): the largest `k` at which one piece sum
 #: cannot leave an Int32.
 comptime INT15_PIECE_BOUND_K = 131071
-
-#: The conversions' own negative control, the define the low-bit
-#: conversions already answer to (`gemm_lowbit_oracle.mojo`): the codes take
-#: the low bit flipped and a dequantized value takes the value flip.
-# Spelled on ONE LINE on purpose: test_host_surface greps each family's own
-# define as `is_defined["<NAME>"]`.
-comptime INT15_CONVERT_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_CONVERT_SABOTAGE"]()
 
 
 struct Int15Rows(Movable):
@@ -134,8 +117,6 @@ def quantize_rows_int15(x: List[Float32], rows: Int, cols: Int) -> Int15Rows:
             ep.unsafe_store(r, Int32(ex))
             for c in range(cols):
                 var code = quantize_int15_value(x[r * cols + c], ex)
-                comptime if INT15_CONVERT_SABOTAGE:
-                    code = code ^ Int16(1)
                 qp.unsafe_store(r * cols + c, code)
 
     if tasks == 1:
@@ -165,8 +146,6 @@ def dequantize_rows_int15(qr: Int15Rows) -> List[Float32]:
     for r in range(qr.rows):
         for c in range(qr.cols):
             var v = dequant_int15_code(qr.q[r * qr.cols + c], Int(qr.e[r]))
-            comptime if INT15_CONVERT_SABOTAGE:
-                v = gemm_oracle_sabotage_value_flip(v)
             out.append(v)
     return out^
 
@@ -254,10 +233,8 @@ def gemm_int15_oracle_cell(
 ) -> Float32:
     """ONE CELL of the normative answer, for a check that cannot afford
     the whole product on the host (a 512 x 4096 x 14336 product is 3e10
-    steps). The arithmetic and the sabotage arm of `gemm_int15_oracle`."""
+    steps). The arithmetic of `gemm_int15_oracle`."""
     var v = dequant_int15_pinned(int15_dot_cell(qa, qb, i, j, k), Int(ea[i]) + Int(eb[j]))
-    comptime if GEMM_ORACLE_HOST_SABOTAGE:
-        v = gemm_oracle_sabotage_value_flip(v)
     return v
 
 
@@ -284,8 +261,6 @@ def gemm_int15_oracle(
 
     def _cells(t: Int) {imm qa, imm ea, imm qb, imm eb, imm cp, imm n, imm k, imm cells, imm tasks}:
         for cell in range(t * cells // tasks, (t + 1) * cells // tasks):
-            # THE SABOTAGE ARM lives in the cell: a value whose bits differ
-            # from the dequantized cell on every fixture, exact ones included.
             cp.unsafe_store(cell, gemm_int15_oracle_cell(qa, ea, qb, eb, cell // n, cell % n, k))
 
     if tasks == 1:

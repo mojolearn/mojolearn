@@ -67,8 +67,8 @@ def fold_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, LA: FoldLo
     block: Int,
 ) -> Float32:
     """C[i, j] = the fold over p of A[a_row + p * a_sp] * B[p * b_sp + b_col]; `leaf`, `leaves`: `contract_partition(k)`,
-    from nowhere else. `block`: the launch block of the caller, 0 on a host; only a sabotage build reads it
-    (gemm/checks/gemm_fold.mojo SAB_LEAF_ROTATE)."""
+    from nowhere else. `block`: the launch block of the caller, 0 on a host; it decides nothing
+    (gemm/checks/sabotage/gemm_leaf_rotate.patch is the build where it does)."""
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
     for t in range(leaves):

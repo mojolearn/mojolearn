@@ -1,13 +1,21 @@
 diff --git a/gemm/checks/gemm_int15.mojo b/gemm/checks/gemm_int15.mojo
-index 0925ba0f0..344f9066a 100644
 --- a/gemm/checks/gemm_int15.mojo
 +++ b/gemm/checks/gemm_int15.mojo
-@@ -420,7 +420,7 @@ def int15_absmax_chunk_kernel(
+@@ -381,6 +381,8 @@ def int15_absmax_chunk_kernel(
      var c1 = c0 + INT15_ABSMAX_CHUNK
      if c1 > cols:
          c1 = cols
--    comptime if INT15_QUANT_SABOTAGE:
-+    comptime if True:  # SABOTAGE (int15 seam arm): INT15_QUANT_SABOTAGE at its use site, the ragged tail of a row never read
-         # THE DEFECT ARM: the ragged tail of the row is never read.
-         if ch == chunks - 1:
-             c1 = c0
++    if ch == chunks - 1:  # SABOTAGE int15-quant-tail-dropped (was the define MOJOLEARN_INT15_QUANT_SABOTAGE): the ragged tail of a row is never read
++        c1 = c0
+     var best = Float32(0.0)
+     var base = r * s_row
+     for c in range(c0, c1):
+@@ -583,6 +585,8 @@
+     var c1 = c0 + INT15_ABSMAX_CHUNK
+     if c1 > cols:
+         c1 = cols
++    if ch == chunks - 1:  # SABOTAGE int15-quant-tail-dropped
++        c1 = c0
+     var best = Float32(0.0)
+     for c in range(c0, c1):
+         var v = ftz(x.unsafe_load(c * rows + r))

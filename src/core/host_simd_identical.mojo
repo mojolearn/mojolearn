@@ -22,23 +22,17 @@ order, each IEEE-exact at its rounding (fma, add, mul, floor, conversions
 of in-range integers), so the lane's result IS the scalar result; the
 branches become selects over lanes whose other arm is discarded (an
 out-of-range lane is clamped before the arithmetic so no lane computes on
-an undefined conversion). THE MEASUREMENT is `core/host_simd_identical_
-check.mojo` (`pixi run check-host-simd-identical`): every one of the 2^32
-float32 bit patterns through `expf_v`, `logf_v` and `ftz_v` against the
-scalar seam, bit for bit, plus a sabotage arm (`-D
-MOJOLEARN_HOST_SIMD_SABOTAGE`: the r^2 coefficient of `expf_v` moved
-one unit) that must FAIL.
+an undefined conversion). Measured once over every one of the 2^32
+float32 bit patterns: `expf_v`, `logf_v` and `ftz_v` against the scalar
+seam, bit for bit.
 
 This is not a numeric row: it changes how many cells one instruction
 computes, never what a cell computes.
 """
 from std.math import floor
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-
-comptime HOST_SIMD_SABOTAGE = is_defined["MOJOLEARN_HOST_SIMD_SABOTAGE"]()
 
 
 @always_inline
@@ -116,8 +110,6 @@ def expf_v[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     q = _fma_v[w](q, r, V(4.1665795894e-2))
     q = _fma_v[w](q, r, V(1.6666665459e-1))
     var c2 = V(5.0000001201e-1)
-    comptime if HOST_SIMD_SABOTAGE:
-        c2 = bitcast[DType.float32, w](bitcast[DType.uint32, w](c2) + U(1))
     q = _fma_v[w](q, r, c2)
     var r2 = r * r
     var y = _fma_v[w](q, r2, r)

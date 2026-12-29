@@ -1,0 +1,16 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -1511,7 +1511,11 @@
+     var n = Int(n_in)
+     var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if b < logdet_blocks(n):
+-        parts.unsafe_store(b, logdet_part(diag, n, b))
++        # SABOTAGE chol-logdet-descending (was the run-time arm CHOL_SAB_LOGDET_PAIRWISE): the block's logs last to first
++        var acc = Float32(0.0)  # SABOTAGE chol-logdet-descending
++        for j in range(min(b * 256 + 256, n) - 1, b * 256 - 1, -1):  # SABOTAGE chol-logdet-descending
++            acc = ftz(acc + ftz(identical_log(ftz(diag.unsafe_load(j)))))  # SABOTAGE chol-logdet-descending
++        parts.unsafe_store(b, acc)  # SABOTAGE chol-logdet-descending
+
+
+ def logdet_kernel(

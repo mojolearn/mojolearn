@@ -6,17 +6,15 @@ plan of `identical_gemm_int8_pieces_tuned_kernel` against the reference
 device plan (one thread per cell) and the host's integers.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo
 
-The first must pass every gate. The second pairs the wrong fragments (the
-middle sum takes HL twice and never LH) and must FAIL the two gates that
-compare sums. The third breaks the staging's padding rule and must FAIL the
-same two, at the ragged `k`. The fourth flips the lowest bit of every sum
-stored, by the reference device plan too, and must FAIL them against the
-host. `check_pieces_refuses_above_its_bound` reads no sum and passes under
-all four. `tools/lowbit_mma_speed/gate_job.sh pieces` runs the four.
+It must pass every gate. Its fault arms are rows of
+tools/identity_lanes/int15.checks: int8_pieces_middle_twice.patch pairs the
+wrong fragments (the middle sum takes HL twice and never LH) and must FAIL the
+two gates that compare sums; int8_pad_rule_broken.patch breaks the staging's
+padding rule and must FAIL the same two, at the ragged `k`;
+lowbit_device_value_flip.patch flips the lowest bit of every sum stored, by the
+reference device plan too, and must FAIL them against the host.
+`check_pieces_refuses_above_its_bound` reads no sum and passes under all three.
 
 Lane lane/lowbit-mma-speed, 2026-09-29. Kernel
 `gemm/checks/gemm_int8_mma_tuned.mojo`. The answer is this file's
@@ -59,7 +57,6 @@ from gemm.checks.gemm_int8_mma_tuned import (
     int8_pieces_dispatch,
     int8_pieces_plan_admits,
     int8_pieces_plan_name,
-    int8_pieces_sabotage_name,
 )
 from gemm.checks.gemm_int8_mma_tuned_check import TUNED_SHAPE_COUNT, _tuned_shape
 from checks.numerics_int15 import dequant_int15_pinned, int15_recombine
@@ -468,7 +465,7 @@ def check_pieces_refuses_above_its_bound(ctx: DeviceContext) raises:
 def main() raises:
     print(
         "== gemm/checks/gemm_int8_pieces_tuned_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int8_pieces_sabotage_name() + " =="
+        + "] =="
     )
     print("   four int8 products of two-plane operands, one staging; three Int32 sums per cell")
     print("   column: " + column_name(TARGET_COLUMN))

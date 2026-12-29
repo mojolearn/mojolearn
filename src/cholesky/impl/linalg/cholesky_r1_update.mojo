@@ -57,7 +57,6 @@ panel width and REPORTS beyond it rather than raising.
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
-from cholesky.checks.chol_sabotage import CHOL_SAB_NONE
 from cholesky.checks.potrf import CHOL_ELEM_TPB
 from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from cholesky.impl.linalg.detail.cholesky_r1_update import (
@@ -84,7 +83,6 @@ def chol_rank1_update(
     tag: StringSlice = "chol.r1",
     tpb: Int = CHOL_SOLVE_TPB,
     elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
 ) raises:
     """`raft::linalg::choleskyRank1Update`, LOWER arm, float32.
 
@@ -97,5 +95,5 @@ def chol_rank1_update(
     negative value for their default "refuse rather than clamp".
     """
     _detail_rank1_update(
-        ctx, l, workspace, n, ld, eps, trace, tag, tpb, elem_tpb, sabotage
+        ctx, l, workspace, n, ld, eps, trace, tag, tpb, elem_tpb
     )

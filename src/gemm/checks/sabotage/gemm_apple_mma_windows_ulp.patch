@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -4903,7 +4903,7 @@
+                     bf[fq] = _amma_load_t(btc.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
+                 comptime for fm in range(FM):
+                     comptime for fq in range(FN):
+-                        acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
++                        acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq]) * Float32(1.0000001)  # SABOTAGE gemm-apple-mma-windows-ulp (was the define MOJOLEARN_GEMM_SABOTAGE_APPLE_MMA): every matrix-path window
+         else:
+             for p in range(chunk):
+                 comptime for fm in range(FM):

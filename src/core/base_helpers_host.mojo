@@ -93,7 +93,7 @@ def base_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
         return all_finite_f32_host_run(base_word(aa, 0), base_word(pp, 0))
     if op == BH_GATHER_I32:
         # `gather_i32` as the host binding's export runs it (bindings/hotpath_helpers_door.mojo
-        # `gather_i32_binding`, unpacked; audit lane ATB, wave 6): the one host body, its HOTPATH_SABOTAGE arm and
+        # `gather_i32_binding`, unpacked; audit lane ATB, wave 6): the one host body and
         # its refusals; a [table, codes, dst], p [n_table, n].
         return gather_i32(base_word(aa, 0), base_word(pp, 0), base_word(aa, 1), base_word(pp, 1), base_word(aa, 2))
     raise Error("base helpers: unknown operation " + String(op))

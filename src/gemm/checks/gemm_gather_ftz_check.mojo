@@ -5,8 +5,8 @@
 Subnormal operands times 2^100 expose an omitted operand flush. Compare every
 output word against PLAN_FLAT and the host contract, including signed zero,
 empty K, full and ragged windows, ragged tiles, odd leaf counts and all ops.
-Compile with MOJOLEARN_GEMM_SABOTAGE_GATHER_FTZ to omit the actual gather flush;
-the enabled-stage build must fail on the subnormal fixture.
+gemm/checks/sabotage/gemm_gather_ftz_dropped.patch omits the actual gather
+flush; that build must fail on the subnormal fixture.
 """
 from std.collections import List
 from max.gpu.host import DeviceContext
@@ -90,7 +90,7 @@ def _run_gather(
     upload_host_into[DType.float32](ctx, dc, hC)
     ctx.synchronize()
     _kpack_run[GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC,
-        GEMM_KPACK_KS, GEMM_KPACK_FS, False, GEMM_KPACK_PAD,
+        GEMM_KPACK_KS, GEMM_KPACK_FS, GEMM_KPACK_PAD,
         GEMM_KPACK_ALIGN, 0, True, True](
         ctx, dc, da, db, m, n, k, op, group_leaves)
     ctx.synchronize()

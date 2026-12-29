@@ -51,21 +51,10 @@ NOT IN THE DISPATCHER. `identical_gemm_int8_into` does not call this file,
 `lib_int8_matrix_unit_for` still answers False on Apple, and nothing a caller
 gets by default moves. The timing harness and the gate call
 `identical_gemm_int8_apple_chunk_into` by name.
-
-THE SABOTAGE ARMS.
-  `-D MOJOLEARN_INT8_APPLE_CHUNK_SABOTAGE=1` removes the chunk boundary: one
-      float accumulator runs the whole of `k`. The planted worst cases with
-      `k > 1040` then pass 2^24, where odd integers are not floats, and the
-      gate must FAIL on them. It is the arm that shows the chunk is what
-      keeps the sum exact; random codes cannot show it (their sums stay far
-      below 2^24).
-  `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell stored, as
-      in the flat kernel and the integer-unit kernel (DEVIATION 2908).
 """
 
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -74,7 +63,6 @@ from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, column_name
 from gemm.int8_seams import dequant_int8_pinned
 from gemm.checks.gemm_identical import _AMMA_M64, _amma_load_t, _amma_mma
 from gemm.contract import INT8_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
 
 #: The largest magnitude of a product of two int8 codes (contract L-4 clamps
 #: a code to [-127, 127]).
@@ -94,14 +82,6 @@ comptime INT8_APPLE_CHUNK_KB = 32
 #: 32 windows of 32 steps, 1024 steps, under the 1040 bound.
 comptime INT8_APPLE_CHUNK_WINDOWS = INT8_APPLE_CHUNK_MAX_STEPS // INT8_APPLE_CHUNK_KB
 
-#: The arm that removes the chunk boundary. Off in every build that does not
-#: name it.
-comptime INT8_APPLE_CHUNK_SABOTAGE = is_defined["MOJOLEARN_INT8_APPLE_CHUNK_SABOTAGE"]()
-
-#: DEVIATION 2908, the value arm, read from the define the other int8 plans
-#: read.
-comptime INT8_APPLE_CHUNK_VALUE_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
-
 #: Whether this build can run the probe at all: the Metal column only.
 comptime INT8_APPLE_CHUNK_AVAILABLE = TARGET_COLUMN == COLUMN_APPLE
 
@@ -114,15 +94,6 @@ comptime INT8_APPLE_CHUNK_GEOMETRY_ROW = 1
 
 #: Outputs of at most this many rows take the ROW geometry.
 comptime INT8_APPLE_CHUNK_ROW_MAX_M = 8
-
-
-def int8_apple_chunk_sabotage_name() -> String:
-    comptime if INT8_APPLE_CHUNK_SABOTAGE:
-        return String("CHUNK_BOUNDARY_REMOVED")
-    elif INT8_APPLE_CHUNK_VALUE_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    else:
-        return String("none")
 
 
 def int8_apple_chunk_geometry(m: Int) -> Int:
@@ -256,8 +227,7 @@ def identical_gemm_int8_apple_chunk_kernel[
                     acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
         barrier()
         var chunk_end = w + 1 == windows
-        comptime if not INT8_APPLE_CHUNK_SABOTAGE:
-            chunk_end = chunk_end or (w + 1) % INT8_APPLE_CHUNK_WINDOWS == 0
+        chunk_end = chunk_end or (w + 1) % INT8_APPLE_CHUNK_WINDOWS == 0
         if chunk_end:
             comptime for f in range(NF):
                 comptime for e in range(2):
@@ -273,8 +243,6 @@ def identical_gemm_int8_apple_chunk_kernel[
                         total[2 * (fm * FN + fq) + e],
                         Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gj)),
                     )
-                    comptime if INT8_APPLE_CHUNK_VALUE_SABOTAGE:
-                        out = gemm_oracle_sabotage_value_flip(out)
                     c.unsafe_store(gi * n + gj, out)
 
 
