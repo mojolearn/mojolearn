@@ -4,8 +4,8 @@
 """MINC1 AND MINC2 IN CORE (lane hdf5, 2026-12-07; brief item 2): what nibabel.load read for a `.mnc` file through
 its Minc1Image (NetCDF classic, nibabel/minc1.py) and Minc2Image (HDF5, nibabel/minc2.py), Python-free, on the core's
 own readers (core/netcdf_read.mojo, core/hdf5_*.mojo). The same seven medical-image functions read it
-(medimg/formats_load.mojo picks the class by the file's first bytes, as nibabel's sniff: b'CDF\\x01' MINC1, b'\\x89HDF'
-MINC2; a `.mnc.gz` file is inflated first).
+(medimg/formats_load.mojo picks the class by the file's first bytes, as nibabel's sniff: b'CDF' and the version 1, 2 or 5
+(nibabel takes 1 alone) MINC1, b'\\x89HDF' MINC2; a `.mnc.gz` file is inflated first).
 
 THE IMAGE: MINC2 the dataset /minc-2.0/image/0/image, its dimension names its `dimorder` attribute (split at ',',
   cut to its rank; none: no dimensions), each dimension the dataset /minc-2.0/dimensions/<name>; MINC1 the variable
@@ -46,7 +46,7 @@ from formats.hdf5_read import H5Object, H5Attr, h5_object, h5_path, h5_attribute
 from formats.hdf5_data import H5Data, h5_read_data, h5_attr_data, h5_f64_values, h5_texts, h5_is_text, h5_element_f64
 from formats.netcdf_read import (
     NcFile, NcVar, NcAttr, nc_from_bytes, nc_attr_index, nc_runs, nc_gathered, nc_type_size, NC_BYTE, NC_CHAR, NC_SHORT,
-    NC_INT, NC_FLOAT, NC_DOUBLE,
+    NC_INT, NC_FLOAT, NC_DOUBLE, NC_INT64,
 )
 from formats.formats_io import mi_file_unzipped, mi_ends_with, mi_text_bytes
 from formats.formats_nifti import NiftiFile, NII_FLOAT32, NII_FLOAT64
@@ -289,7 +289,8 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
 def minc_open(path: String) raises -> NiftiFile:
     """The MINC file at `path` (module note): MINC1 or MINC2 by its first bytes."""
     var data = mi_file_unzipped(path)
-    if len(data) >= 4 and data[0] == 67 and data[1] == 68 and data[2] == 70 and data[3] == 1:
+    # (nibabel sniffs version 1 alone; the same MINC1 variables in a file of version 2 or 5 are read here too)
+    if len(data) >= 4 and data[0] == 67 and data[1] == 68 and data[2] == 70 and (data[3] == 1 or data[3] == 2 or data[3] == 5):
         return _minc1(path, data^)
     if len(data) >= 4 and data[0] == 0x89 and data[1] == 72 and data[2] == 68 and data[3] == 70:
         return _minc2(path, data^)
@@ -461,10 +462,12 @@ def _minc1(path: String, var data: List[UInt8]) raises -> NiftiFile:
     if t == NC_CHAR:
         raise Error("TypeError: " + path + ": a MINC image of NetCDF characters (numpy's 'S1') is not a number")
     if not m.is_float:
-        var s = nc_attr_index(image.attrs, "signtype")
-        if s < 0:
-            raise Error("AttributeError: 'netcdf_variable' object has no attribute 'signtype'")
-        var signtype = f.attr_text(image.attrs[s])
+        var signtype = String("signed__" if t == NC_INT64 else "unsigned")
+        if t < NC_DOUBLE:  # (the types of the 64-bit data format state their sign themselves)
+            var s = nc_attr_index(image.attrs, "signtype")
+            if s < 0:
+                raise Error("AttributeError: 'netcdf_variable' object has no attribute 'signtype'")
+            signtype = f.attr_text(image.attrs[s])
         if signtype == "signed__":
             m.signed = True
         elif signtype != "unsigned":

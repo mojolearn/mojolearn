@@ -1,0 +1,9 @@
+diff --git a/formats/netcdf_read.mojo b/formats/netcdf_read.mojo
+--- a/formats/netcdf_read.mojo
++++ b/formats/netcdf_read.mojo
+@@ -240,4 +240,4 @@
+     if f.version == 5:
+-        f.wide = 8
++        f.wide = 4  # SABOTAGE w1093-cdf5-narrow
+     var p = 4 + f.wide
+     var tag = f.be(p, 4)
