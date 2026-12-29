@@ -93,7 +93,7 @@ from core.member_device_io import (
 )
 from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
 from core.member_device_io import member_handoff_free, member_handoff_put, member_slot_asked
-from core.resident_upload_count import handoff_crossings, handoff_host_blocks
+from core.resident_upload_count import handoff_crossings_at, handoff_host_blocks_at
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2_weighted
@@ -292,14 +292,20 @@ struct PipeFit(Movable):
     # address; 0: every step reads the fit's codes), and how many classes they are of
     var step_codes: Int
     var step_classes: Int
+    # audit w1087a: the table that made those codes, `step_places[c + 1]` the class of the fit's code c to such a step ([0]:
+    # that of the code -1; -1: a class that no row holds), for the step's held-out labels; empty: the fit's codes are theirs
+    var step_places: List[Int32]
     # lane w1001: `step__sample_weight`, the float32 weight column of each step's fit by its place in the chain (an empty one:
     # that step was given none); no lists at all for a fit given no such keyword
     var step_weights: List[List[Float32]]
     # lane w1034a: the arrays each step's fit declares that this fit's keywords gave it (core/meta_words.mojo
-    # STEP_TAKES_ARRAY: [which, rank, the extents, the values]), as long as `step_weights`; and the step that takes the
-    # held-out set, group ids and pairs of this fit's own call (-1: none)
-    var step_arrays: List[List[List[Float64]]]
+    # STEP_TAKES_ARRAY), as long as `step_weights`; the step that takes the held-out set, group ids and pairs of this fit's
+    # own call (-1: none); and those of each step that was given its own (lane w1087: `MemberFitViews.words`; empty: none).
+    # The arrays BY VIEW (the merge of lanes w1086a and w1087): where each one's words are (core/member_fit_handed.mojo AN
+    # ARRAY'S WORDS), which this fit's maker keeps until it has returned; they were copies of the words
+    var step_arrays: List[List[Int]]
     var views_at: Int
+    var step_views: List[List[Float64]]
     # by plan index: the step's fit_transform is not its transform of the training rows (ensemble/ensemble_member.mojo
     # `_own_output`), so the next step is fitted on what its fit answered, as scikit-learn's Pipeline.fit calls
     # fit_transform on every step before the last; empty: no step's differs
@@ -330,9 +336,11 @@ struct PipeFit(Movable):
         self.label_block = -1
         self.step_codes = 0
         self.step_classes = 0
+        self.step_places = List[Int32]()
         self.step_weights = List[List[Float32]]()
-        self.step_arrays = List[List[List[Float64]]]()
+        self.step_arrays = List[List[Int]]()
         self.views_at = -1
+        self.step_views = List[List[Float64]]()
 
 
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
@@ -431,6 +439,61 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
         if before and out.step_codes != 0:
             step.y = MemberMatrix(out.step_codes, call.y.rows, 1, MEMBER_I32)
             step.classes = out.step_classes
+
+
+def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool, fitted: PipeFit,
+                  mut codes: List[Int32], mut numbers: List[Float32]) raises:
+    """The held-out `y` of a step, lent to its fit or told in words to a Pipeline or a search that is that step
+    (ensemble/ensemble_member.mojo `_fit_pipe`), as `_step_y` hands the step the fit's: the same table from this
+    Pipeline's y to the step's, so a held-out label is the class, or the number, that a row of it is (audit w1087a).
+      * a Pipeline that ends in a classifier has them as the fit's codes (int32; float32 ones are a regressor's targets, which
+        stay): a step before the last reads them through `out.step_places`, and a step that reads y as numbers, a Pipeline
+        with a classifier step among them, is handed what each class stands for;
+      * one that ends in no classifier has them as numbers, as its y: a step that reads y as classes is handed their places
+        among this fit's (`out.label_values`; int32: the fit was handed codes, and so were they).
+    One that is no class of the step's rows is refused in the words of its fit. Into `codes` or `numbers`, which the caller
+    keeps past the fit. A few compares for a step whose held-out y stays as it is, else one pass over the held-out rows,
+    once per fit of such a step."""
+    # (the merge of lanes w1086a and w1087: the parameter was named `out`, which is no parameter's name, AGENTS.md part 6:
+    # "expected argument name"; `out` below is this local name of it)
+    ref out = fitted
+    if not y.given() or (mask & MEMBER_IGNORES_Y) != 0:
+        return
+    var reads = (mask & MEMBER_CAN_CLASSIFIER) != 0
+    var coded = y.dtype == MEMBER_I32
+    var placed = before and len(out.step_places) > 0
+    if (classifier and (not coded or (reads and not placed))) or (not classifier and (coded or not reads)):
+        return
+    if not y.dense_host(y.dtype) or (not coded and y.dtype != MEMBER_F32):
+        raise Error("eval_set contains labels outside the training vocabulary")  # (texts beside a y of numbers)
+    var n = y.rows * y.cols
+    if classifier:
+        var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)
+        for i in range(n):  # native input marshaling: the held-out rows' classes, once per fit of such a step
+            var c = Int(given[unsafe_offset=i])
+            if placed:
+                c = Int(out.step_places[c + 1]) if c + 1 < len(out.step_places) else -1
+            if c < 0 or (not reads and c >= len(out.label_values)):
+                raise Error("eval_set contains labels outside the training vocabulary")
+            if reads:
+                codes.append(Int32(c))
+            else:
+                numbers.append(out.label_values[c])
+    else:
+        var given = _F32P(unsafe_from_address=y.data)
+        for i in range(n):  # native input marshaling: the same
+            var c = -1
+            for k in range(len(out.label_values)):  # small-loop(the classes)
+                if out.label_values[k] == given[unsafe_offset=i]:
+                    c = k
+                    break
+            if c < 0:
+                raise Error("eval_set contains labels outside the training vocabulary")
+            codes.append(Int32(c))
+    if reads:
+        y = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+    else:
+        y = MemberMatrix(Int(numbers.unsafe_ptr()), n, 1, MEMBER_F32)
 
 
 def _final_operation(mask: Int, operation: Int) -> Int:
@@ -555,11 +618,16 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         fit.x_text_info = call.x_text_info
     _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
     var arrays = List[StepArrays]()
+    var held_codes = List[Int32]()  # the step's held-out labels as its classes, or as numbers (`pipe_held_out`)
+    var held_numbers = List[Float32]()
     if len(out.step_weights) > 0:  # (one length test for a fit whose steps are given no keyword)
         if len(out.step_weights[i]) > 0:
             fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
         if i == out.views_at:
             MemberFitViews(call).lend(fit)  # (the held-out set, group ids and pairs of this Pipeline's own fit)
+        elif len(out.step_views[i]) > 0:
+            MemberFitViews(out.step_views[i], 0).lend(fit)  # (the step's own)
+        pipe_held_out(at.mask, classifier, fit.eval_y, i < last, out, held_codes, held_numbers)
         if len(out.step_arrays[i]) > 0:
             arrays.append(StepArrays(out.step_arrays[i]))
             arrays[0].lend(fit)
@@ -591,7 +659,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             if not texts and device and at.fit_slot and (at.mask & MEMBER_FIT_OUTPUT_SLOT) != 0:
                 cur = member_fit_slotted(plan, fit, slots)
             else:
-                held.append(member_fit_answered(plan, fit))
+                held.append(member_fit_answered(plan, fit, chain.counts))
         elif asked and own:
             _answer_slot(member_fit_slotted(plan, fit, slots), slots, call, out)
         else:
@@ -600,6 +668,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         member_nonfinite_named(String(error), at.plan)
         raise error^
     _ = len(arrays)  # read by the step's fit through the call's words
+    _ = len(held_codes)
+    _ = len(held_numbers)
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
     if i == last:
         if asked:
@@ -608,7 +678,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
                     raise Error("TypeError: a Pipeline member leaves no answer of a table with texts on a device")
                 else:
                     _answer_slot(member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, True, out.blocks,
-                                                     slots), slots, call, out)
+                                                     slots, chain.counts), slots, call, out)
         elif fit.fit_output != 0:
             call.out_cols = fit.out_cols
         elif sunk:
@@ -627,10 +697,10 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
     comptime if texts:
-        cur = member_step_texts(plan, fit.state, call, out.blocks)
+        cur = member_step_texts(plan, fit.state, call, out.blocks, chain.counts)
     else:
         cur = member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, device and at.fit_slot,
-                                  out.blocks, slots)
+                                  out.blocks, slots, chain.counts)
     member_step_no_column(cur, plans[chain.steps[i + 1].plan])
 
 
@@ -642,10 +712,13 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
     ref chain = nodes.chain
     var last = chain.last()
     var cur = call.x if member_is_handoff(call.x) else MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    cur.steps = call.x.steps  # (rows x steps x features: the first step's X, a recurrent network's; no other step's)
     # `execution_` (PIPE_RAN_*): the two counters read around the fit, on a GPU route alone
     out.counted = last >= 0 and plans[chain.steps[0].plan].route.device != DEVICE_CPU
-    var blocks = handoff_host_blocks() if out.counted else 0
-    var crossings = handoff_crossings() if out.counted else 0
+    # (lane w1086a2: read at the address the chain keeps, `MemberChain.counts`; before, four lookups of the table by name
+    # a fit)
+    var blocks = handoff_host_blocks_at(chain.counts) if out.counted else 0
+    var crossings = handoff_crossings_at(chain.counts) if out.counted else 0
     # THE DEVICE HAND-OFF (module note): the training blocks between GPU steps are slots, freed when the fit returns
     var device = member_chain_on_device(chain, plans)
     var slots = List[MemberHandoff]()
@@ -681,7 +754,8 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
             pass  # (the words below say it)
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
     if out.counted:
-        out.ran = [Int32(handoff_host_blocks() - blocks), Int32(handoff_crossings() - crossings)]
+        out.ran = [Int32(handoff_host_blocks_at(chain.counts) - blocks),
+                   Int32(handoff_crossings_at(chain.counts) - crossings)]
     if member_slot_asked(call.dst):
         # the slot is the caller's from here (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT); none for an answer of no word
         if out.answer.given():
@@ -846,6 +920,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
     # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
     var cur = call.x if given else member_word_view(call.x.data, call.x.rows, call.x.cols)
+    cur.steps = call.x.steps  # (as its fit read them)
     var texts = call.x_text.rows > 0  # lane w938a: a table with columns of texts, which the first fitted step reads
     var start = 0  # (1: the first step's transform is made before the loop, `member_step_texts`)
     if texts:
@@ -871,7 +946,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
     try:
         if texts and last > 0:
-            cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks)
+            cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks, chain.counts)
             member_step_no_column(cur, plans[chain.steps[1].plan])
             start = 1
         for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
@@ -879,7 +954,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var to_device = last_slot if i + 1 == last else (device and at.call_slot)
             cur = member_step_through(plans[at.plan], states[at.plan], at.mask, MEMBER_OP_TRANSFORM, cur, to_device,
-                                      blocks, slots)
+                                      blocks, slots, chain.counts)
             member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         ref plan = plans[u]
         if final_op != operation:
@@ -939,7 +1014,8 @@ def pipe_inverse(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], m
     var i = chain.last()
     while i > 0:  # driver-loop: over the fitted steps after the first, in reverse (serial by nature)
         var w = chain.steps[i].plan
-        cur = member_step_through(plans[w], states[w], 0, MEMBER_OP_INVERSE_TRANSFORM, cur, False, blocks, slots)
+        cur = member_step_through(plans[w], states[w], 0, MEMBER_OP_INVERSE_TRANSFORM, cur, False, blocks, slots,
+                                  chain.counts)
         i -= 1
     var u = chain.steps[0].plan
     var inner = member_call_staged(plans[u], states[u])

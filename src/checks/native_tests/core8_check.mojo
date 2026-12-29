@@ -5,7 +5,7 @@
 
   RFE'S FIT EXTRAS (core/member_set_run.mojo `member_fit_extras_apply`): group ids and pairs handed to the member in
   the dtype the caller gave them (int64 kept int64, never narrowed); a held-out TABLE X's keys and info rows handed as
-  `eval_x_text` / `_info` on every column, refused in the user's words on a column selection; cleared after.
+  `eval_x_text` / `_info` on every column, left to RFE's own picking on a column selection; cleared after.
   THE LABEL SETS (core/member_call_forms.mojo `member_call_label_sets`, MultiLabelBinarizer's y as an array list):
   numbers and TEXT joined into y with X the counts; an empty sample; two dtypes refused; one label set; label sets
   that are all empty; no sample (lane core-audit2).
@@ -68,15 +68,11 @@ def test_extras_table_eval_x() raises:
     require(call.eval_x_text_info.cols == 4, "its info rows are handed whole")
     member_fit_extras_clear(call)
     require(call.eval_x_text.rows == 0 and call.eval_x_text_info.rows == 0, "cleared after the fit")
-    # a round on two of the three columns cannot read keys that cover every column
+    # a round on two of the three columns is lent its rows here and its keys by RFE, which picks its columns'
+    # (native check prep_feature_selection `test_rfe_eval_texts`)
     var columns: List[Int32] = [0, 2]
-    var refused = String("")
-    try:
-        member_fit_extras_apply(extras, call, Int(columns.unsafe_ptr()), 2, False, held)
-    except error:
-        refused = String(error)
-    require(refused.startswith("NotImplementedError: an eval_set whose X is a table") and "on 2 of its 3 columns" in refused,
-            "a selection refuses the table's keys: " + refused)
+    member_fit_extras_apply(extras, call, Int(columns.unsafe_ptr()), 2, False, held)
+    require(call.eval_x.cols == 2 and call.eval_x_text.rows == 0, "a selection's keys are not the whole table's")
     _ = len(eval_x)
     _ = len(eval_y)
     _ = len(keys)

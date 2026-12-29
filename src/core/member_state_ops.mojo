@@ -33,6 +33,8 @@ from core.member_abi import MemberCall, member_call, MEMBER_OP_PARTIAL_FIT, MEMB
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tell_top`
 from core.seed_fit_words import SEED_QUERY_TOP  # the seed of every nested fit (core/seed_fit_words.mojo)
 from core.member_host_door import member_host_fit, member_host_partial_fit
+from core.member_host_door import HeldOutCodes, member_held_out_codes
+from core.member_abi import MEMBER_FIT_OPTIONS
 from core.member_host_make import MemberNamed
 from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
 from core.member_host_door import member_host_fit_on_twin  # lane w707a
@@ -2234,6 +2236,8 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     # encode then does not run). Every other state: one compare
     var meta_fit = MetaAdmitFit()
     var label_words = List[Float64]()  # `call.labels_told`'s words
+    var held_codes = HeldOutCodes()
+    var held_words = List[Float64]()
     if operation != MEMBER_OP_PARTIAL_FIT and meta_admit_renews(entry[].plan):
         meta_fit = seam_meta_admit_renew(entry, call.y, call.classes, rows, cols, keys, values)
         call.state = entry[].state
@@ -2244,6 +2248,16 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
             call.class_counts = meta_fit.counts_address()
             label_words = member_label_words(meta_fit.labels, call.classes)  # (the member fit sees codes only; w708c)
             call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
+            if call.eval_y.given() and len(meta_fit.labels) == 1:
+                # lane w1087: a search's, or such a Pipeline's, held-out labels are coded by the classes that this
+                # admission coded y by; the door below, which sees codes, read them as codes of 0, 1, ..: labels 1 and 2
+                # came out as the class 1 and a refusal. One test for every other such fit
+                member_held_out_codes(meta_fit.scored[0] if len(meta_fit.scored) > 0 else meta_fit.labels[0], call,
+                                      entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
+                if len(held_words) > 0:
+                    call.flags |= MEMBER_FIT_OPTIONS
+                    call.params = Int(held_words.unsafe_ptr())
+                    call.param_count = len(held_words)
         call.groups = meta_fit.groups_view()
     # what the fit changed (its labels, fitted shape and call refusal) goes into the entry on BOTH paths: a fit
     # that raises after the member's own FIT has refitted the member, and the record must say so (lane
@@ -2285,6 +2299,9 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
     _ = len(label_words)
+    _ = len(held_codes.own)
+    _ = len(held_codes.steps)
+    _ = len(held_words)
     if y_column:
         # after keep_fit, which clears the last call's warnings
         member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)

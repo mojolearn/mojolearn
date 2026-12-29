@@ -33,19 +33,17 @@ def archive_replaced_by(tag: String) -> String:
     return String("")
 
 
-#: The refusal of a format no reader takes: a replaced one by its version, else one whose estimator has no C state.
+#: The refusal of a format no reader takes: a replaced one by its version, else a tag no release of this library wrote.
+#: Every estimator that fits is saved: in a format of `archive_tag_family`, as `mojolearn-module-1`, in its own container
+#: (SCVI, Sequential, the byte language model) or, a class with none of these, as `mojolearn-meta-1`
+#: (core/member_meta_archive.mojo).
 def archive_pending(tag: String) -> String:
-    if tag == "mojolearn-gp-1" or tag == "mojolearn.gpc.v1":
-        return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
-            + "library yet: a saved Gaussian process carries its fitted kernel as a postfix node table (kinds, params, "
-            + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library; "
-            + "refit the model in this version instead of loading the file")
     var current = archive_replaced_by(tag)
     if current.byte_length() > 0:
         return ("ValueError: mojolearn: the model file is " + tag + "; this library reads " + current + ": fit the "
             + "model again and save it")
-    return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
-        + "state yet, so the file cannot be read; refit the model in this version instead of loading the file")
+    return ("ValueError: mojolearn: the model file's format is '" + tag + "', which this library does not know: load it "
+        + "with the version that saved it, or fit the model again and save it")
 
 
 def _not_held(saved: String, tag: String) -> Error:

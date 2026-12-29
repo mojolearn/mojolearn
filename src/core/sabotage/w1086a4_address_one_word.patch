@@ -1,0 +1,14 @@
+diff --git a/core/member_fit_handed.mojo b/core/member_fit_handed.mojo
+--- a/core/member_fit_handed.mojo
++++ b/core/member_fit_handed.mojo
+@@ -46,8 +46,8 @@
+ @always_inline
+ def address_words(mut told: List[Float64], at: Int):
+     """The address `at` as the last two of `told` (module note, AN ADDRESS IN WORDS)."""
+-    told.append(Float64(at >> 32))
+-    told.append(Float64(at & 0xFFFFFFFF))
++    told.append(Float64(Int(Float64(at)) >> 32))  # SABOTAGE w1086a4-address-one-word: the address as one float64 holds it, 53 bits of it
++    told.append(Float64(Int(Float64(at)) & 0xFFFFFFFF))
+
+
+ @always_inline

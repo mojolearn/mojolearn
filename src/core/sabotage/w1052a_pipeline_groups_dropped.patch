@@ -1,8 +1,8 @@
 diff --git a/core/meta_words.mojo b/core/meta_words.mojo
 --- a/core/meta_words.mojo
 +++ b/core/meta_words.mojo
-@@ -415,7 +415,7 @@
-         keyword but its own row weights, which are its candidates' fits'."""
+@@ -575,7 +575,7 @@
+         keeper of what it views, outlives the fits below it. The few words of the other kinds are copied."""
          var rest = Self()
          for j in range(len(self.paths)):  # small-loop(the keywords)
 -            var its = self.takes[j] == STEP_TAKES_GROUPS or (searches and self.takes[j] != STEP_TAKES_WEIGHTS)

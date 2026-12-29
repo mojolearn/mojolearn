@@ -2,7 +2,7 @@ diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
 @@ -668,7 +668,7 @@
-             cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks)
+             cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks, chain.counts)
              member_step_no_column(cur, plans[chain.steps[1].plan])
              start = 1
 -        for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)

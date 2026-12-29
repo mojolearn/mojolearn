@@ -18,7 +18,7 @@ from spectral.spectral_native_api import (
 )
 from spectral.impl.spectral_predict_common import (
     SpectralPredictionState, SpectralPrediction, spectral_predict_validate,
-    spectral_predict_check_state,
+    spectral_predict_check_state, spectral_reads_rows,
 )
 
 
@@ -344,10 +344,10 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
 
     @staticmethod
     def query(r: SpectralQueryRequest) raises -> Int:
-        var width = r.shape.training_rows if r.shape.affinity == 1 else r.shape.features
-        var source = read_f32(r.source, max(0, r.shape.rows * width))
+        var reads = spectral_reads_rows(r.shape.affinity)
+        var source = read_f32(r.source, max(0, r.shape.rows * (r.shape.features if reads else r.shape.training_rows)))
         var training = List[Float32]()
-        if r.shape.affinity == 0:
+        if reads:
             training = read_f32(r.training, max(0, r.shape.training_rows * r.shape.features))
         var state = spectral_read_state(r.state, r.shape)
         _ = i32_ptr(r.labels)
@@ -368,7 +368,7 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             # SPECTRAL_CAP_DEV_QUERY: the training rows are a slot of the image's resident store (no host read).
             return Self.B.prepare_slot(fold_x_slot(r.training), r.shape, state)
         var training = List[Float32]()
-        if r.shape.affinity == 0:
+        if spectral_reads_rows(r.shape.affinity):
             training = read_f32(r.training, max(0, r.shape.training_rows * r.shape.features))
         return Self.B.prepare(training^, r.shape, state)
 
@@ -381,7 +381,7 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             var on_device = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape)
             spectral_write_prediction(on_device, r.labels, r.embedding, r.shape, True)
             return 0
-        var width = r.shape.training_rows if r.shape.affinity == 1 else r.shape.features
+        var width = r.shape.features if spectral_reads_rows(r.shape.affinity) else r.shape.training_rows
         var source = read_f32(r.source, max(0, r.shape.rows * width))
         var result = Self.B.query_resident(r.handle, source, r.shape)
         spectral_write_prediction(result, r.labels, r.embedding, r.shape, True)
