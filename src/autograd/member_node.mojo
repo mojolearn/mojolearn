@@ -75,7 +75,7 @@ A SETTING THAT IS A TENSOR (lane w1097; before, refused): "VariogramModel" {"@ne
 Its numbers are the setting at each call: one element a number, a line of them a list (autograd/function_args.mojo
 `fn_view_setting`). The state then depends on the tensors that require a gradient as a fitted one does on its data
 (MEMBER_FIT_SETTINGS, each by its name), a fit of it included: a rule that knows what a setting does to the answer gives its
-gradient (VariogramModel, autograd/member_rules_kernels.mojo), and a backward that needs any other is refused by name, never
+gradient (VariogramModel, autograd/member_rules_smooth.mojo), and a backward that needs any other is refused by name, never
 answered as zero. A kernel object's free numbers go as its theta: K = kernel.clone_with_theta(theta)(X).
 
 THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of

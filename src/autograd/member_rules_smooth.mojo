@@ -459,7 +459,7 @@ def member_variogram_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) 
     var psill = _setting(call, String("psill"), first)
     var reach = _setting(call, String("range"), first)
     var nugget = _setting(call, String("nugget"), first)
-    var fitted = call.whole("#variogram_model_parameters_", 0) == 3
+    var fitted = call.whole("#variogram_model_parameters_", 0) > 0  # (no fit: no such attribute)
     var h = r.keep_input(x)
     var kept_psill = r.keep_input(psill) if psill >= 0 else -1
     var kept_reach = r.keep_input(reach) if reach >= 0 else -1

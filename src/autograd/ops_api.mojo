@@ -141,7 +141,9 @@ from autograd.projected_lstm import (
     OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
 )
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
-from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
+from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, OPS_SPF_GAMMA_SAMPLE, spf_session_op, spf_session_name
+from autograd.function_node import fn_key_of, fn_node_words  # lane w1097 (a draw's refusing node)
+from autograd.constant_operand import constant_operand  # lane w1097
 # fft-2: the spectral family (autograd/spectral_session.mojo)
 from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
 # scvi-1 end
@@ -2448,6 +2450,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var ce_ignore = ints[2] if ce_has_ignore else 0
             var ce_weighted = ni >= 4 and ints[3] == 1
             _need("cross_entropy", n, 3 if ce_weighted else 2, 1, ni, 0, nf)
+            if ce_weighted:
+                constant_operand(self.tape, x[2], "cross_entropy", "weight")
             var ce_classes = self.tape.cols(x[0])
             var ce_ids = self.int_words[self._slot(hs[1])]
             if ce_ids or (ce_has_ignore and ce_ignore >= 0 and ce_ignore < ce_classes):
@@ -2740,6 +2744,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if ints[0] == OPS_CROSS_ENTROPY:
                 # the weighted cross_entropy's codes: the unweighted form's deferred code check
                 wl_flag = self._code_flag_word()
+            if self.tape.is_recording() and self.tape.requires_grad(x[2]):  # lane w1097: refused in words (it was a constant)
+                var wl_name: StaticString = "cross_entropy"
+                if ints[0] == OPS_MSE:
+                    wl_name = "mse_loss"
+                elif ints[0] == OPS_MAE:
+                    wl_name = "l1_loss"
+                elif ints[0] == OPS_HUBER:
+                    wl_name = "huber_loss"
+                elif ints[0] == OPS_BCE_LOGITS:
+                    wl_name = "binary_cross_entropy_with_logits"
+                constant_operand(self.tape, x[2], wl_name, "weight")
             t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0], wl_flag)
             if ints[0] == OPS_CROSS_ENTROPY:
                 self._code_pending(hs[1], self.tape.cols(x[0]), SLO_NO_IGNORE, True, "cross_entropy")
@@ -2777,7 +2792,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 return self._add(view, 0, self.tape.requires_grad(view), 0)
             # scvi-1 begin: the special-function family (autograd/special_session.mojo), after every other test
             if code >= OPS_SPF_FIRST and code <= OPS_SPF_LAST:
-                return self._special_op(code, hs, ints, fs, x)
+                return self._special_op[nested](code, hs, ints, fs, x)
             # scvi-1 end
             # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo), after every other test
             if code >= OPS_GNN_FIRST and code <= OPS_GNN_LAST:
@@ -3201,14 +3216,55 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
 
     # scvi-1 begin
-    def _special_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+    def _special_op[nested: Bool = False](
+        mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
+    ) raises -> Int:
         """Session codes 240..249 (autograd/special_session.mojo): lgamma, digamma, randn_like and the NB / ZINB /
-        Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats."""
+        Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats. A draw (246..248) of
+        parameters that require a gradient refuses a backward that needs it (`_drawn`; lane w1097: it was a constant)."""
         for j in range(len(hs)):  # small-loop(hs: one to four operand handles): handle metadata, no data
             if self.int_words[self._slot(hs[j])]:
                 raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
         var t = spf_session_op(self.tape, self.ex, code, x, ints, fs)
-        return self._add(t, 0, False, 0)
+        var h = self._add(t, 0, False, 0)
+        if code >= OPS_SPF_GAMMA_SAMPLE and self.tape.is_recording():
+            for j in range(len(x)):  # small-loop(a draw's parameters: one or two)
+                if self.tape.requires_grad(x[j]):
+                    comptime if nested:
+                        self._retire(self._slot(h))
+                        raise Error(fn_cell_refusal(String("Session.") + spf_session_name(code)))
+                    else:
+                        return self._drawn(String("Session.") + spf_session_name(code), hs, x, h)
+        return h
+
+    def _drawn(mut self, name: String, hs: List[Int], x: List[Tensor], h: Int) raises -> Int:
+        """Lane w1097: draw `h` of parameters that require a gradient, in a recorded graph, as a node that refuses a backward
+        which needs their gradient, in words and before any gradient is written (`_function_refuse`): a draw is no smooth
+        map of its parameters. Used as a constant, or never reached by a backward, it refuses nothing. Reached by no other
+        call; the node is bound once per shape per session, as a function without a rule is."""
+        var words = fn_node_words(name, String("{}"))
+        var pi = self.fnn.find(words)
+        if pi < 0:
+            var made = FnPlan()
+            made.words = len(words)
+            made.key = fn_key_of(words)
+            made.name = name.copy()
+            made.arguments = String("{}")
+            made.n_inputs = len(hs)
+            made.primary = 0
+            pi = self.fnn.add(made^)
+        var plan = FnPlan()
+        swap(plan, self.fnn.plans[pi])
+        var wrapped = h
+        try:
+            var t = self.tensors[self._slot(h)]
+            self.fnn.enter(self.ex, t._owner, t._generation)
+            wrapped = self._function_graph_bound(plan, hs, x, h, -1, 0)
+            var last = len(self.fnn.refusals) - 1
+            self.fnn.refusals[last].why = String("its answer is a random draw, which has no derivative in its parameters")
+        finally:
+            swap(plan, self.fnn.plans[pi])
+        return wrapped
     # scvi-1 end
 
     # gnn-edge-1 begin
@@ -3709,6 +3765,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: nll_loss: target must be class ids made with Session.ids")
             var nll_weight: Optional[Tensor] = None
             if nll_w:
+                constant_operand(self.tape, x[2], "nll_loss", "weight")
                 nll_weight = Optional[Tensor](x[2])
             # the deferred code check: the one-hot launch flags a bad id, the next read-back refuses it
             var nll_out = sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight,
@@ -3729,8 +3786,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var b_weight: Optional[Tensor] = None
             var b_pw: Optional[Tensor] = None
             if bw:
+                constant_operand(self.tape, x[2], "binary_cross_entropy_with_logits", "weight")
                 b_weight = Optional[Tensor](x[2])
             if bpw:
+                constant_operand(self.tape, x[3 if bw else 2], "binary_cross_entropy_with_logits", "pos_weight")
                 b_pw = Optional[Tensor](x[3 if bw else 2])
             return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0], b_weight, b_pw)
         if code == SOR_CTC:
@@ -3758,8 +3817,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var cw: Optional[Tensor] = None
             var pw: Optional[Tensor] = None
             if ce_cw:
+                constant_operand(self.tape, x[2], "cross_entropy", "weight")
                 cw = Optional[Tensor](x[2])
             if ce_pw:
+                constant_operand(self.tape, x[3 if ce_cw else 2], "cross_entropy", "the weight of the positions")
                 pw = Optional[Tensor](x[3 if ce_cw else 2])
             var ce_ids = self.int_words[self._slot(hs[1])]
             var ce_out = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
@@ -3816,6 +3877,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ValueError: ops: cross_entropy: logits, a target distribution and a weight must be"
                                 + " floating-point tensors")
             if weighted:
+                constant_operand(self.tape, x[2], "cross_entropy", "weight")
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
         if code == OPS_SOFT_CROSS_ENTROPY_OPTIONS:
@@ -3833,8 +3895,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var so_pwt: Optional[Tensor] = None
             var so_cwt: Optional[Tensor] = None
             if so_pw:
+                constant_operand(self.tape, x[2], "cross_entropy", "the weight of the positions")
                 so_pwt = Optional[Tensor](x[2])
             if so_cw:
+                constant_operand(self.tape, x[3 if so_pw else 2], "cross_entropy", "weight")
                 so_cwt = Optional[Tensor](x[3 if so_pw else 2])
             return slo_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], so_pwt, so_cwt, fs[0])
         if code == OPS_BAG_IDS:
