@@ -21,13 +21,22 @@ WHAT IS KEPT. IPWEstimator and DRLearner keep the numbers they keep over linear 
 fitted models (`GivenFit`), so its state holds them, and the X, Y and arms they were fitted on, which a loaded or copied state
 fits again: the same estimators on the same words.
 
-COST: a learner over linear models pays one compare a fit and one a call. The models are fitted one after another: each fit
-makes a state of the state table under the caller's lock, and is parallel inside, on the column its estimator names. No module
-state."""
+COST: a learner over linear models pays one compare a fit and one a call. No module state.
+
+WHICH FITS RUN AT ONCE (`models_together`). On the CPU column a cross-fitting's models, and a bootstrap's replicates, are fitted
+over the host's cores where every model may be (ensemble/nested_start_entry.mojo `_apart`: any class but a meta-estimator, one
+with an estimator inside or one that draws from a RandomStream) and there are enough fits to keep half of the cores busy; each
+core then holds one fit's rows, and each fit runs on one. Fewer fits than that run one after another, each over all the
+cores. They run one after another too:
+  * on a GPU column: each fit's launches fill the device, and one device runs one estimator's work at a time;
+  * for a meta-estimator (a Pipeline, a search, a Stacking): each copy of it is admitted again, its own estimators made and
+    freed, under the process lock that the calling thread holds, which a worker thread must never wait for
+    (core/process_lock.mojo R1). Its folds and candidates still run over the cores inside its one fit.
+The bits do not depend on which."""
 from std.memory import bitcast
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk
+from core.host_predict_threads import host_predict_chunk, host_predict_workers
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
 from core.member_device_io import (
     member_device_dst, member_device_x, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_route,
@@ -35,7 +44,9 @@ from core.member_device_io import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nested_block import NestedBlock, NestedHeld
-from core.nested_start import nested_start_answer, nested_start_drop, nested_start_fit, nested_start_mask
+from core.nested_start import (
+    nested_start_answer, nested_start_apart, nested_start_drop, nested_start_fit, nested_start_mask,
+)
 from core.step_words import StepUInt64s, StepWords
 from causal.bodies import dr_given_row, dr_vectors, given_propensity_word, w64, x_given_effect
 from causal.causal_plans import CAUSAL_GIVEN_PROPENSITY, CAUSAL_REG_MODEL0, CausalNested, given_at
@@ -81,6 +92,19 @@ def given_weighted(nested: CausalNested, who: String) raises:
         if nested.given[m] != 0 and (nested_start_mask(nested.given[m]) & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
             raise Error("TypeError: " + who + ": " + ("model_propensity" if m == CAUSAL_GIVEN_PROPENSITY else "model_regression")
                         + " does not take sample_weight")
+
+
+def models_together(nested: CausalNested, units: Int) raises -> Bool:
+    """Whether `units` independent fits of the learner's models run at once over the host's cores (module note WHICH FITS RUN
+    AT ONCE). Once per fit or interval: one compare, then a late-entry read a model."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if 2 * units < host_predict_workers():  # fewer would leave most cores idle: each fit is given them all in its turn
+        return False
+    for m in range(len(nested.given)):  # small-loop(the learner's few models)
+        if nested.given[m] != 0 and not nested_start_apart(nested.given[m]):
+            return False
+    return True
 
 
 struct GivenRows(Movable):
@@ -133,9 +157,14 @@ def _fit_classes(model: GivenModel, x: NestedBlock, codes: List[Int32], weights:
 
 def _answer(route: DeviceRoute, model: GivenModel, fitted: Int, x: NestedBlock, cols: Int, mut crossed: Int) raises -> NestedBlock:
     """The fitted copy's answers of the block's rows, `cols` a row, where the model leaves them."""
-    var block = NestedBlock(route, x.rows, cols, member_device_dst(model.mask, model.ask) and member_handoff_route(route))
+    var block = _answer_block(route, model, x.rows, cols)
     crossed += nested_start_answer(fitted, x.word, x.rows, x.cols, cols, model.ask == MEMBER_OP_PREDICT_PROBA, block.word)
     return block^
+
+
+def _answer_block(route: DeviceRoute, model: GivenModel, rows: Int, cols: Int) raises -> NestedBlock:
+    """Where the model leaves its answers of `rows` rows, `cols` a row."""
+    return NestedBlock(route, rows, cols, member_device_dst(model.mask, model.ask) and member_handoff_route(route))
 
 
 def _whole_numbers[D: DType](codes: F64P, n: Int) -> List[Scalar[D]]:
@@ -217,38 +246,81 @@ struct GivenAnswers(Movable):
         self.blocks.append(block^)
 
 
+def _fold_model(which: Int, u: Int, k: Int, source: GivenRows, propensity: GivenModel, outcome: GivenModel, y: F64P, t: F64P,
+                n: Int, folds: List[Int], weights: Int, arms: Int, asked: NestedBlock, dst: Int) raises -> Int:
+    """Model `which` of fold u (0: the propensity classifier, else 1 + the arm of an outcome regressor) fitted on the rows
+    outside the fold, and its answers of the fold's own rows `asked` at the word `dst`; how many steps of them came to host
+    memory."""
+    var train = rows_matching(folds, t, n, u % k, False, which - 1, u // k * n)
+    var rows = source.take(train)
+    var given = List[Float32]()
+    if weights != 0:
+        given = rows_f32(f64_at(weights), train)
+    var crossed = 0
+    if which == 0:
+        var share = _fit_classes(propensity, rows, _rows_codes(t, train), given, arms)
+        crossed = nested_start_answer(share.fitted, asked.word, asked.rows, asked.cols, arms, True, dst)
+        _ = share.fitted
+    else:
+        var mean = _fit(outcome, rows, rows_f32(y, train), given)
+        crossed = nested_start_answer(mean.fitted, asked.word, asked.rows, asked.cols, 1, False, dst)
+        _ = mean.fitted
+    return crossed
+
+
 def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
                   weights: Int, iterations: Int, arms: Int, mut crossed: Int) raises -> GivenAnswers:
     """Each fold's propensity classifier and each arm's outcome regressor fitted on the rows outside it, with their `weights`
-    (the address of n float64; 0: none), and their answers of the fold's own rows."""
+    (the address of n float64; 0: none), and their answers of the fold's own rows: at once over the host's cores, or one after
+    another (module note WHICH FITS RUN AT ONCE)."""
     var propensity = _propensity(nested)
     var outcome = GivenModel(nested.given[given_at(CAUSAL_REG_MODEL0)], False)
     var source = GivenRows(route, x, n, d, propensity.reads_slots() and outcome.reads_slots())
     var made = GivenAnswers()
-    for u in range(iterations * k):  # driver-loop: over the folds of each iteration (module note COST)
-        var first = u // k * n
-        var test = rows_matching(folds, t, n, u % k, True, -1, first)
+    var units = iterations * k * (arms + 1)
+    var together = models_together(nested, units)
+    var held = List[NestedBlock]()  # each fold's own rows, where its models are fitted at once
+    for u in range(iterations * k):  # driver-loop: over the folds of each iteration
+        var test = rows_matching(folds, t, n, u % k, True, -1, u // k * n)
         made.order.extend(to_i64(test))
         made.asks.append(len(test))
         if len(test) == 0:  # (groups can leave a fold empty)
             for _ in range(arms + 1):  # small-loop(the fold's models)
                 made.asks.append(0)
+            if together:
+                held.append(NestedBlock())
             continue
         var asked = source.take(test)
         for which in range(arms + 1):  # driver-loop: over the fold's models
-            var train = rows_matching(folds, t, n, u % k, False, which - 1, first)
-            var rows = source.take(train)
-            var given = List[Float32]()
-            if weights != 0:
-                given = rows_f32(f64_at(weights), train)
-            if which == 0:
-                var share = _fit_classes(propensity, rows, _rows_codes(t, train), given, arms)
-                made.add(_answer(route, propensity, share.fitted, asked, arms, crossed))
-                _ = share.fitted
-            else:
-                var mean = _fit(outcome, rows, rows_f32(y, train), given)
-                made.add(_answer(route, outcome, mean.fitted, asked, 1, crossed))
-                _ = mean.fitted
+            made.add(_answer_block(route, propensity if which == 0 else outcome, len(test), arms if which == 0 else 1))
+            if not together:
+                crossed += _fold_model(which, u, k, source, propensity, outcome, y, t, n, folds, weights, arms, asked,
+                                       made.asks[len(made.asks) - 1])
+        if together:
+            held.append(asked^)
+    if not together:
+        return made^
+    var errors = List[String](length=units, fill=String(""))
+    var steps = List[Int](length=units, fill=0)
+
+    def unit(m: Int) {imm k, imm source, imm propensity, imm outcome, imm y, imm t, imm n, imm folds, imm weights, imm arms,
+                      imm held, imm made, mut errors, mut steps}:
+        var u = m // (arms + 1)
+        var which = m % (arms + 1)
+        var dst = made.asks[u * (arms + 2) + 1 + which]
+        if dst == 0:  # (an empty fold)
+            return
+        try:
+            steps[m] = _fold_model(which, u, k, source, propensity, outcome, y, t, n, folds, weights, arms, held[u], dst)
+        except problem:
+            errors[m] = String(problem)
+
+    host_parallelize(unit, units)
+    for m in range(units):  # small-loop(one failure word a model: the first in their order)
+        if errors[m].byte_length() > 0:
+            raise Error(errors[m])
+        crossed += steps[m]
+    _ = len(held)
     return made^
 
 

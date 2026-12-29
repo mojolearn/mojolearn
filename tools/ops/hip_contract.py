@@ -29,8 +29,8 @@ division expansions (the 2^32 scale constants 0x4f7ffffe, 0x4f800000,
 `expandDivRem24` form, rcp of the divisor, a one-ulp bump, trunc, correct;
 seen as `(k + 1) mod 5` in sequence team_kernel): neither leaks the
 approximation into a result. V_RCP_IFLAG_F32 is the integer-division seed.
-The kernels named in ptx_contract.APPROX_ALLOW (verify sabotage kernels;
-kernel names are the same on both vendors) may carry anything.
+A kernel named in ptx_contract.APPROX_ALLOW (none today; kernel names are the
+same on both vendors) may carry anything.
 
 HOW. Every AMDGPU code object (ELF, e_machine 224) embedded in an IDENTICAL
 .so is cut out and disassembled with an LLVM `llvm-objdump` that knows

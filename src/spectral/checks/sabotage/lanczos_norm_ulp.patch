@@ -1,0 +1,13 @@
+diff --git a/spectral/impl/sparse/solver/detail/lanczos.mojo b/spectral/impl/sparse/solver/detail/lanczos.mojo
+--- a/spectral/impl/sparse/solver/detail/lanczos.mojo
++++ b/spectral/impl/sparse/solver/detail/lanczos.mojo
+@@ -498,5 +498,8 @@
+ def _host_sqrt(x: Float32) -> Float32:
+-    return identical_sqrt(x)
++    from std.memory import bitcast
++
++    # SABOTAGE lanczos-norm-ulp (was MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT, a fault on NVIDIA alone): every norm one unit off
++    return bitcast[DType.float32](bitcast[DType.uint32](identical_sqrt(x)) ^ UInt32(1))
+
+
+ def _grid(n: Int, tpb: Int) -> Int:

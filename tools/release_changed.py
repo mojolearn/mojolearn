@@ -175,7 +175,8 @@ TREE_RECORDS = "docs/tests/latest/release/core-verify"
 #: this machine's own column records (a box keeps its columns across jobs; the laptop its Apple column)
 STORE = Path(os.environ.get("MOJOLEARN_COLUMN_RECORDS", str(Path.home() / "mojolearn-column-records")))
 #: the verify harness a verdict is reused under (invariant 6)
-HARNESS_FILES = ("tools/ops/core_verify_merge.py", "tools/ops/core_verify_column.sh", "tools/release_changed.py")
+HARNESS_FILES = ("tools/ops/core_verify_merge.py", "tools/ops/core_verify_column.sh", "tools/ops/patched_tree.sh",
+                 "tools/release_changed.py")
 HARNESS_TREES = ("python_capi/mojolearn_capi",)
 HELPER_PREFIX = "libMojolearnMath."
 

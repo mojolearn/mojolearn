@@ -1,0 +1,8 @@
+diff --git a/tokenizer/impl/tokenizer_host_shell_impl.mojo b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+--- a/tokenizer/impl/tokenizer_host_shell_impl.mojo
++++ b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+@@ -213,3 +213,3 @@
+     for k in range(count):
+-        dst[unsafe_offset=k] = Int32(ids[k])
++        dst[unsafe_offset=k] = Int32(ids[count - 1 - k])  # SABOTAGE w1085-encode-ids-reversed-cpu (was MOJOLEARN_TOKENIZER_HOST_SABOTAGE)
+     return count

@@ -9,8 +9,8 @@ Lane lane/lowbit-apple-tuned, 2026-09-29. It stands on
 `gemm/checks/gemm_int15_apple.mojo` (lane/lowbit-int15, clause W-12: the
 forms TWO and FOUR) and on `gemm/checks/gemm_int8_apple_chunk.mojo`
 (lane/lowbit-units: the staging that takes four codes in one load). The
-answer is `gemm/host/gemm_int15_oracle.mojo::gemm_int15_oracle`; the gate is
-`gemm/checks/gemm_int15_apple_tuned_check.mojo`; the clock is
+answer is `gemm/host/gemm_int15_oracle.mojo::gemm_int15_oracle`; no check
+program of it is in the tree; the clock is
 `bench/gemm_int15_apple_tuned_price_main.mojo`. NOT DISPATCHED: nothing a
 caller gets by default moves.
 
