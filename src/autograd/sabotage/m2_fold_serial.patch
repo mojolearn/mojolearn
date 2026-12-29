@@ -1,0 +1,31 @@
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -302,11 +302,11 @@ def m2_cstate_cell(
+             # an exact zero.
+             bd = Float32(0.0)
+             xv = Float32(0.0)
+-        if i < leaf_len:
++        if i < qv:  # SABOTAGE MAMBA2_SABOTAGE_FOLD_SERIAL_ZERO_SEED: one chain over the chunk, no two leaves
+             leaf0 = m2_fma_step(xv, bd, leaf0)
+         else:
+             leaf1 = m2_fma_step(xv, bd, leaf1)
+-    cstate.unsafe_store(cell, m2_fold2(leaf0, leaf1, leaf_len < qv))
++    cstate.unsafe_store(cell, m2_fold2(leaf0, leaf1, False))  # SABOTAGE MAMBA2_SABOTAGE_FOLD_SERIAL_ZERO_SEED
+
+
+ @always_inline
+@@ -396,11 +396,11 @@ def m2_ydiag_cell(
+                     (((bb * t_work) + (c * qv + jj)) * nh + hh) * M2_HEADDIM + p
+                 )
+             )
+-        if jj < leaf_len:
++        if jj < qv:  # SABOTAGE MAMBA2_SABOTAGE_FOLD_SERIAL_ZERO_SEED
+             leaf0 = m2_fma_step(m_ij, xv, leaf0)
+         else:
+             leaf1 = m2_fma_step(m_ij, xv, leaf1)
+-    ydiag.unsafe_store(cell, m2_fold2(leaf0, leaf1, leaf_len < qv))
++    ydiag.unsafe_store(cell, m2_fold2(leaf0, leaf1, False))  # SABOTAGE MAMBA2_SABOTAGE_FOLD_SERIAL_ZERO_SEED
+
+
+ @always_inline

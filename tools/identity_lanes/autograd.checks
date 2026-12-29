@@ -50,3 +50,39 @@ transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/t
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_alt_assoc.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_fused.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_fanin_order_reversed.patch	# column: gpu
+# the state-space bodies (autograd/kernels/mamba1_scan_body.mojo, mamba2_ssd_body.mojo, mamba3_trapezoid_body.mojo): the
+# generic layers' output and gradient digests, both columns. The Mamba-2 sum over a segment is in neural.checks.
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s5_exp2.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s8_other_pairing.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s9_unfused.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s10_descending.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s11_skip_first.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_walk_forward.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_decay_offset.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_state_unfused.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_state_by_subtraction.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_states_descending.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_delta_two_folds.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_a_ascending.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m2_dt_pairs_with_b.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m3_state_left_only.patch
+# the ones that need more than one chunk of tokens (or a whole block): the block backward's digests on the CPU column (its
+# longest case has 257 tokens), and the device forward's three-chunk case for the decay matrix.
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_chunk_size_128.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_statepass_unfused.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_fold_serial.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_bias_width.patch
+mamba/checks/mamba2_check.mojo	autograd/sabotage/m2_statepass_matrix.patch	# column: gpu
+# the Mamba-1 block's backward (autograd/kernels/mamba1.mojo, mamba1_scan.mojo, mamba1_proj.mojo): stored digests of every
+# gradient and the host oracle, word for word. m1_bwd_bc_atomic needs a device with a float atomic add (not Apple).
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_gate_mul_sigmoid.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_silu_deriv_alt_assoc.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_gate_assoc.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_softplus_division.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_join_order.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_taps_reversed.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_norm_descending.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_norm_cube_pow.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_norm_inner_by_division.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_conv_tap_slot.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_bc_atomic.patch

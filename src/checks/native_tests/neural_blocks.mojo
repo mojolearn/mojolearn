@@ -559,8 +559,8 @@ def _close_at(name: String, got: List[Float32], idx: List[Int], want: List[Float
 
 def _pinned(name: String) -> UInt64:
     """This version's recorded output-and-gradient digest of a case (0: none recorded). The selective scan's
-    words are the Mamba-1 block bodies' (autograd/kernels/mamba1_scan_body.mojo), so its sabotage arms
-    (-D MOJOLEARN_MAMBA_SABOTAGE_S9_UNFUSED, ..._S5_EXP2, ..._BWD_S9B_UNFUSED, ...) change these words on
+    words are the Mamba-1 block bodies' (autograd/kernels/mamba1_scan_body.mojo), so its fault arms
+    (autograd/sabotage/m1_*.patch, listed in tools/identity_lanes/autograd.checks) change these words on
     every column and the check FAILS (the arm is caught). Recorded on the CPU column (cpc1, lane
     neural-blocks-2, 2026-11-22); the device column must give the same words (test_neural_blocks). Bits
     change between versions: a product change records the new digest here in the same commit."""
@@ -569,10 +569,10 @@ def _pinned(name: String) -> UInt64:
     if name == "selective_scan_n8":
         return UInt64(3944575162351859353)
     # Mamba-3 (lane neural-blocks-3-m3): the trapezoid scan's words are the Mamba-3 trapezoid bodies'
-    # (autograd/kernels/mamba3_trapezoid_body.mojo); -D MOJOLEARN_MAMBA3_SABOTAGE_TRAP_LEFT_ONLY moves them.
+    # (autograd/kernels/mamba3_trapezoid_body.mojo); autograd/sabotage/m3_state_left_only.patch moves them.
     # Recorded on the CPU column (cpc2, 2026-11-22).
     # Mamba-2 (lane neural-blocks-3): the SSD scan's words are the Mamba-2 block bodies'
-    # (autograd/kernels/mamba2_ssd_body.mojo); -D MOJOLEARN_MAMBA2_SABOTAGE_SEGSUM_DESCENDING moves them.
+    # (autograd/kernels/mamba2_ssd_body.mojo); autograd/sabotage/m2_dt_pairs_with_b.patch moves them.
     if name == "ssd_scan_h1":
         return UInt64(13223243358280786975)
     if name == "ssd_scan_h2":

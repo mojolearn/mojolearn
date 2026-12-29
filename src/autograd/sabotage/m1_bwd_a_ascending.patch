@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -288,7 +288,7 @@ def m1_da_partial_acc[DSTATE: Int](
+         a_vals[n] = ftz(a_ptr.unsafe_load(d * DSTATE + n))
+     var acc = SIMD[DType.float32, DSTATE](0.0)
+     for step in range(seqlen):
+-        var li = seqlen - 1 - step
++        var li = step  # SABOTAGE MAMBA_SABOTAGE_BWD_DA_ASCENDING: dA's sum over time from the first token up
+         var t = bb * seqlen + li
+         var dl = ftz(delta_ptr.unsafe_load(t * dim + d))
+         comptime for n in range(DSTATE):

@@ -1,0 +1,20 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -122,6 +122,7 @@
+     identical_mul,
+     ftz,
+     identical_div,
++    identical_exp,  # SABOTAGE MAMBA_SABOTAGE_BWD_S14_DIVISION
+     identical_mul_add,
+     identical_rsqrt,
+     identical_sigmoid,
+@@ -499,7 +500,7 @@ def mamba_bwd_ddtp_kernel_cell(gid_: Int,
+
+     if biased <= thr:
+         ddtp_ptr.unsafe_store(
+-            i, ftz(identical_mul(dv, ftz(identical_sigmoid(biased))))
++            i, ftz(identical_div(dv, ftz(Float32(1.0) + ftz(identical_exp(-biased)))))  # SABOTAGE MAMBA_SABOTAGE_BWD_S14_DIVISION: one division for the product by a sigmoid
+         )
+     else:
+         # `softplus(x) = x` above the guard, so the derivative is exactly

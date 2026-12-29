@@ -49,10 +49,9 @@ cheap: the checkpoint's LAST slot per `(b, d)` must equal the forward's
 recorded `scan.h` stage BITWISE, at every shape, and if it does not, one of
 the two transcriptions is wrong. That comparison is OWED (`mamba_backward_
 check.mojo` does not exist) and until it prints, "the checkpoint is the
-forward's `h`" is a prediction. The kernel honors the forward scan file's own
-three arms (`SAB_S5_EXP2`, `SAB_S8_CUDA_PAIRING`, `SAB_S9_UNFUSED`) by
-IMPORTING them rather than re-deriving them from `is_defined`, so a sabotaged
-forward build gets a checkpoint that matches the forward it sabotaged.
+forward's `h`" is a prediction. The kernel calls the forward's own bodies
+(autograd/kernels/mamba1_scan_body.mojo), so a fault in one of them gives a
+checkpoint that matches the faulted forward.
 
 **DEVIATION 1082, T1's seed is STRUCTURAL and the plan does not say so.**
 T1 reads `dh[t] = fma(da[t+1], dh[t+1], contrib)` with `dh[L] = +0.0`. At
@@ -68,11 +67,9 @@ wherever `dy[L-1,d] * Cm[L-1,n]` is a negative zero. That is the gemm lane's
 F6a lesson and IDENTITY_PATHS row 39 in one line. The omitted form is pinned:
 an operation that is not performed is the strongest possible statement of a
 `+0.0` seed, which is the argument `gemm_identical.mojo::_fold_drain` already
-makes for `P == 1` ("performs NO addition"). `SAB_BWD_T1_SEED_ADD` is the
-other closure. **PREDICTED BITWISE INERT on any fixture with no negative-zero
-`dy*Cm` product at the last token**, which is every hashed fixture, so the
-gate must PLANT one and must raise VACUOUS rather than pass if it does not.
-This is not a measured claim; nothing here has run.
+makes for `P == 1` ("performs NO addition"). The other closure changes no bit
+on any fixture with no negative-zero `dy*Cm` product at the last token, which
+is every hashed fixture, so it has no fault arm.
 
 **DEVIATION 1083, `ddelta` is ONE interleaved fold and the plan contradicts
 itself about that.** Plan section 2.2 spells `ddelta = ddelta_B + ddelta_A`,
@@ -122,10 +119,7 @@ DEVIATIONS 1070-1074 (T1-T5, declared in `autograd/kernels/mamba1_proj.mojo`),
 """
 
 from core.host_column import HOST_COLUMN, host_launch, launch_count
-from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
-from std.math import exp2
-from std.sys.compile import is_defined
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -140,30 +134,16 @@ from gemm.checks.gemm_identical import (
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED, NEURAL_LEAF, NEURAL_CHAINS, neural_partition, neural_merge_chains
 # TOMBSTONE: MOJOLEARN_IDN_M1_SCAN=1 (NN34 affine_prefix: profile/state/branches in this file; LOSER avg 2.30x mamba1-forward) deleted 2026-10-11 by 291629888; code recoverable at 291629888^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M1_SCAN_1.patch
-from checks.kernel_matrix import TARGET_COLUMN, column_has_float_atomics
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul
 
 # THE FORWARD'S OWN SPELLINGS, IMPORTED RATHER THAN RE-DECLARED. `pinned_mul`
 # is DEVIATION 720's device construction and this lane may not hold a second
-# opinion about it; the three scan sabotage arms are imported for DEVIATION
-# 1081's reason (a sabotaged forward must get a matching checkpoint).
+# opinion about it.
 from mamba.impl.ops.selective_scan_interface import MAX_DSTATE
 # The scan's math is written once (Andrew, 2026-11-22: one body per operation): each kernel below computes
 # its thread index and calls its body in autograd/kernels/mamba1_scan_body.mojo, which the generic
-# SelectiveScan op (autograd/ssm_ops.mojo) calls too. The sabotage arms read inside the bodies moved there
-# with them (imported here, so still importable from this module; documented below where they stood).
+# SelectiveScan op (autograd/ssm_ops.mojo) calls too.
 from autograd.kernels.mamba1_scan_body import (
-    SAB_S5_EXP2,
-    SAB_S8_CUDA_PAIRING,
-    SAB_S9_UNFUSED,
-    SAB_BWD_S9B_FORWARD,
-    SAB_BWD_S9B_DA_OFFSET,
-    SAB_BWD_S9B_UNFUSED,
-    SAB_BWD_T1_SEED_ADD,
-    SAB_BWD_H_SUBTRACT,
-    SAB_BWD_S10_N_DESCENDING,
-    SAB_BWD_DDELTA_TWO_FOLDS,
-    SAB_BWD_DA_ASCENDING,
     m1_checkpoint_cell,
     m1_bwd_scan_cell,
     m1_dbc_cell,
@@ -232,18 +212,12 @@ def _grid(n: Int, tpb: Int) -> Int:
 
 
 # ===========================================================================
-# THE SABOTAGE SWITCHES THIS FILE OWNS
+# THE FAULT ARMS
 # ===========================================================================
-# OFF in every build that does not name them. Each is one compile-time
-# alternative spelling of ONE clause, reachable by a plausible implementer,
-# and each carries its own INERT prediction -- because the lesson this lane
-# has already paid for is `adv_softplus_guard`, where an arm ran, reached its
-# branch, and moved nothing, and 23 of 23 dumps came back byte identical.
-# An arm that has never been shown to fail is an arm nobody has tested.
-#
-#     tools/with_identical_mode.sh pixi run mojo build \
-#         -D MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_FORWARD=1 \
-#         -I . mamba/checks/mamba_backward_compile_probe.mojo
+# Each is one alternative spelling of ONE clause, reachable by a plausible
+# implementer: a patch of the bodies or of this file, autograd/sabotage/m1_*.patch,
+# listed in tools/identity_lanes/autograd.checks with the native check it must
+# fail. What each does and where it changes nothing:
 
 #: T1 walked ASCENDING in `t`. The reverse recurrence run forwards is the
 #: single most damaging thing that can be wrong here and it is the one gate
@@ -261,11 +235,6 @@ def _grid(n: Int, tpb: Int) -> Int:
 #: one AGREEING at every `L = 1` shape and first failing at `L = 4`. INERT at
 #: `L == 1` for the mirror-image reason: the seed is `dh[L] = +0.0`, so the
 #: product both spellings round is a product by zero.
-
-#: DEVIATION 1082's other closure: T1's seed spelled as a stored `+0.0` that
-#: is FOLDED IN rather than as an omitted operation. Differs only where the
-#: last token's `dy * Cm` product is a NEGATIVE ZERO, which a hashed fixture
-#: cannot reach. The gate must plant one and must raise VACUOUS otherwise.
 
 #: T2 refused: `h[t-1]`'s contribution recovered the reference's way, from
 #: `a = h[t] - dbu[t]` (`selective_scan_bwd_kernel.cuh:290`), which is exact
@@ -295,68 +264,9 @@ def _grid(n: Int, tpb: Int) -> Int:
 #: bite, DEVIATION 1073 should be re-decided in favor of consistency.**
 
 #: T3 by float `atomicAdd` instead of the per-token `(1, N, d_inner)`
-#: contraction -- the reference's answer (`:486`, `:491`, `:306`, `:307`).
-#: **THIS ARM CANNOT BE SEEN BY A SINGLE-LAUNCH ORACLE COMPARISON**: an
-#: atomic accumulation is bit identical to a pinned fold on any run whose
-#: arrival order happens to match, so MB3 can pass with it armed and only
-#: MB4's repeat-launch and launch-geometry arms can see it. INERT at
-#: `d_inner == 1`.
-comptime SAB_BWD_DBDC_ATOMIC = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_DBDC_ATOMIC"
-]()
-
-#: T5's batch fold by float `atomicAdd` instead of private slots plus a second
-#: kernel -- the reference's `dA` accumulation (`:483`). MB4, not MB3, for the same
-#: reason. INERT at `B == 1`, where there is one term and no order.
-comptime SAB_BWD_PARAM_ATOMIC = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_PARAM_ATOMIC"
-]()
-
-comptime ANY_BWD_SCAN_SABOTAGE = (
-    SAB_BWD_S9B_FORWARD
-    or SAB_BWD_S9B_DA_OFFSET
-    or SAB_BWD_S9B_UNFUSED
-    or SAB_BWD_T1_SEED_ADD
-    or SAB_BWD_H_SUBTRACT
-    or SAB_BWD_S10_N_DESCENDING
-    or SAB_BWD_DDELTA_TWO_FOLDS
-    or SAB_BWD_DA_ASCENDING
-    or SAB_BWD_DBDC_ATOMIC
-    or SAB_BWD_PARAM_ATOMIC
-)
-
-
-def mamba_backward_scan_sabotage_name() -> String:
-    """Which arm this binary compiled with, for a gate's banner.
-
-    A backward binary can carry a FORWARD sabotage and a GEMM sabotage as
-    well, so a banner printing only this one mislabels the run. A check must
-    print this beside `mamba_scan_sabotage_name()`,
-    `mamba_block_sabotage_name()`, `mamba_backward_block_sabotage_name()`,
-    `mamba_backward_sabotage_name()` and `gemm_sabotage_name()`.
-    """
-    comptime if SAB_BWD_S9B_FORWARD:
-        return String("BWD_S9B_FORWARD")
-    comptime if SAB_BWD_S9B_DA_OFFSET:
-        return String("BWD_S9B_DA_OFFSET")
-    comptime if SAB_BWD_S9B_UNFUSED:
-        return String("BWD_S9B_UNFUSED")
-    comptime if SAB_BWD_T1_SEED_ADD:
-        return String("BWD_T1_SEED_ADD")
-    comptime if SAB_BWD_H_SUBTRACT:
-        return String("BWD_H_SUBTRACT")
-    comptime if SAB_BWD_S10_N_DESCENDING:
-        return String("BWD_S10_N_DESCENDING")
-    comptime if SAB_BWD_DDELTA_TWO_FOLDS:
-        return String("BWD_DDELTA_TWO_FOLDS")
-    comptime if SAB_BWD_DA_ASCENDING:
-        return String("BWD_DA_ASCENDING")
-    comptime if SAB_BWD_DBDC_ATOMIC:
-        return String("BWD_DBDC_ATOMIC")
-    comptime if SAB_BWD_PARAM_ATOMIC:
-        return String("BWD_PARAM_ATOMIC")
-    return String("none")
-
+#: contraction -- the reference's answer (`:486`, `:491`, `:306`, `:307`). Its
+#: sums depend on the arrival order, and each term is a rounded product added
+#: rather than fused, which moves words on any order. INERT at `d_inner == 1`.
 
 # ===========================================================================
 # T2's PRODUCER: THE FORWARD RECURRENCE, RE-RUN, EVERY STATE STORED.
@@ -411,22 +321,11 @@ def selective_scan_checkpoint_kernel_cell[
     kernel does NOT do is the whole point**: it stores `state` at every
     token instead of only after the last one.
 
-    THE THREE FORWARD ARMS ARE HONORED, by import (DEVIATION 1081). A build
-    carrying `-D MOJOLEARN_MAMBA_SABOTAGE_S9_UNFUSED=1` has a forward whose
-    `h` rounds twice, and a checkpoint that rounded once would then be a
-    checkpoint of a different forward. The arms travel together.
-
-    **AND THEY TRAVEL ONLY THIS FAR**, which is the part worth stating.
-    `SAB_S8_CUDA_PAIRING` and `SAB_S9_UNFUSED` are honored HERE and NOWHERE
-    else in this lane, because they change how the forward ROUNDS `h` and not
-    what the derivative of the exact function is. Plan section 5.4 is the
-    argument: `d/d(da) = h[t-1]` and `d/d(dbu) = 1` whether or not the
-    forward fused S9, and the exact bilinear form `delta*B*u` has the same
-    partials however the forward paired it, so the backward differentiates
-    the exact form and rounds its OWN products through `pinned_mul`.
-    `SAB_S5_EXP2` is different and is honored everywhere `da` is recomputed,
-    because it changes `da`'s VALUE and `da` is a multiplier the backward
-    consumes directly rather than a rounding of something it re-derives.
+    It calls the forward's own bodies (`m1_decay`, `m1_drive`, `m1_state`),
+    so a change of the forward's rounding changes the checkpoint with it. The
+    backward's own products differentiate the exact form (plan section 5.4)
+    and round through `identical_mul`; `da` is the one value both read, from
+    `m1_decay`.
 
     THE SHAPE IS THE FORWARD'S: one `(batch, dim)` pair per thread, `DSTATE`
     values in registers, the whole sequence walked in order. No float crosses
@@ -810,76 +709,6 @@ def mamba_bwd_dbc_kernel_cell[
     )
 
 
-def mamba_bwd_dbc_atomic_kernel[
-    DSTATE: Int
-](
-    dcm_ptr: MutPointer[Float32, MutAnyOrigin],
-    dbm_ptr: MutPointer[Float32, MutAnyOrigin],
-    dy_ptr: MutPointer[Float32, MutAnyOrigin],
-    hck_ptr: MutPointer[Float32, MutAnyOrigin],
-    w_ptr: MutPointer[Float32, MutAnyOrigin],
-    dh_ptr: MutPointer[Float32, MutAnyOrigin],
-    m_in: Int32,
-    l_in: Int32,
-    di_in: Int32,
-):
-    mamba_bwd_dbc_atomic_kernel_cell[DSTATE](Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dcm_ptr, dbm_ptr, dy_ptr, hck_ptr, w_ptr, dh_ptr, m_in, l_in, di_in)
-
-
-@always_inline
-def mamba_bwd_dbc_atomic_kernel_cell[
-    DSTATE: Int
-](gid_: Int,
-    dcm_ptr: MutPointer[Float32, MutAnyOrigin],
-    dbm_ptr: MutPointer[Float32, MutAnyOrigin],
-    dy_ptr: MutPointer[Float32, MutAnyOrigin],
-    hck_ptr: MutPointer[Float32, MutAnyOrigin],
-    w_ptr: MutPointer[Float32, MutAnyOrigin],
-    dh_ptr: MutPointer[Float32, MutAnyOrigin],
-    m_in: Int32,
-    l_in: Int32,
-    di_in: Int32,
-):
-    """SABOTAGE ONLY (`SAB_BWD_DBDC_ATOMIC`). The reference's answer.
-
-    One `(token, channel)` per thread, each term added into the shared cell
-    by a float `atomicAdd`. The SET of terms is the profile's; the ORDER is
-    the arrival order of blocks, which is what IDENTITY_PATHS rows 1 and 2
-    refuse. The output buffers must be pre-zeroed by the launcher, and the
-    result is not reproducible run to run on ONE device -- which is exactly
-    why only MB4 can see this arm and MB3 can pass with it armed.
-    """
-    var m = Int(m_in)
-    var l = Int(l_in)
-    var di = Int(di_in)
-    var cell = gid_
-    if cell >= m * di:
-        return
-    var t = cell // di
-    var d = cell - t * di
-    if l < 1:
-        return
-    var bb = t // l
-    var li = t - bb * l
-    var slots = l + 1
-
-    var dyv = ftz(dy_ptr.unsafe_load(t * di + d))
-    var wv = ftz(w_ptr.unsafe_load(t * di + d))
-    comptime for n in range(DSTATE):
-        var hv = ftz(
-            hck_ptr.unsafe_load(
-                ((bb * slots + (li + 1)) * di + d) * DSTATE + n
-            )
-        )
-        var dhv = ftz(dh_ptr.unsafe_load((t * di + d) * DSTATE + n))
-        _ = Atomic.fetch_add(
-            dcm_ptr.unsafe_offset(t * DSTATE + n), ftz(identical_mul(dyv, hv))
-        )
-        _ = Atomic.fetch_add(
-            dbm_ptr.unsafe_offset(t * DSTATE + n), ftz(identical_mul(wv, dhv))
-        )
-
-
 def mamba_bwd_dbc_into(
     ctx: DeviceContext,
     mut dCm: DeviceBuffer[DType.float32],
@@ -928,47 +757,6 @@ def mamba_bwd_dbc_into(
         "[B, L+1, dim, 16]",
     )
     if m < 1 or dim < 1:
-        return
-
-    comptime if SAB_BWD_DBDC_ATOMIC:
-        if not column_has_float_atomics(TARGET_COLUMN):
-            raise Error(
-                "mojolearn: internal error in the Mamba backward pass: this build"
-                " sums the B and C gradients with a floating-point atomic add, which"
-                " this device does not have; please report it"
-            )
-        dCm.enqueue_fill(Float32(0.0))
-        dBm.enqueue_fill(Float32(0.0))
-        ctx.synchronize()
-        comptime if HOST_COLUMN:
-            ctx.synchronize()
-            var _l3_a0 = dCm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l3_a1 = dBm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l3_a2 = dy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l3_a3 = h_ckpt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l3_a4 = w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l3_a5 = dh.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l3_a6 = Int32(m)
-            var _l3_a7 = Int32(seqlen)
-            var _l3_a8 = Int32(dim)
-            def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8}:
-                mamba_bwd_dbc_atomic_kernel_cell[MAX_DSTATE](gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8)
-            host_launch(_launch_3, launch_count((_grid(m * dim, block_size), 1, 1), (block_size, 1, 1)), 8 * MAX_DSTATE)
-        else:
-            comptime akern = mamba_bwd_dbc_atomic_kernel[MAX_DSTATE]
-            ctx.enqueue_function[akern](
-                dCm.unsafe_ptr(),
-                dBm.unsafe_ptr(),
-                dy.unsafe_ptr(),
-                h_ckpt.unsafe_ptr(),
-                w.unsafe_ptr(),
-                dh.unsafe_ptr(),
-                Int32(m),
-                Int32(seqlen),
-                Int32(dim),
-                grid_dim=(_grid(m * dim, block_size), 1, 1),
-                block_dim=(block_size, 1, 1),
-            )
         return
 
     var part = neural_partition[NEURAL_LEAF](dim) if NEURAL_PROFILE_CHANGED else contract_partition(dim)
@@ -1094,13 +882,8 @@ def mamba_bwd_da_partial_kernel_cell[
         return
 
     # The fold is m1_da_partial_acc (autograd/kernels/mamba1_scan_body.mojo), line for line the text that
-    # stood here; the store (or the atomic arm, a launch property) stays with the kernel.
+    # stood here; the store stays with the kernel.
     var acc = m1_da_partial_acc[DSTATE](bb, d, dh_ptr, delta_ptr, a_ptr, u_ptr, b_ptr, hck_ptr, seqlen, dim)
-
-    comptime if SAB_BWD_PARAM_ATOMIC:
-        comptime for n in range(DSTATE):
-            _ = Atomic.fetch_add(dap_ptr.unsafe_offset(d * DSTATE + n), acc[n])
-        return
 
     comptime for n in range(DSTATE):
         dap_ptr.unsafe_store((bb * dim + d) * DSTATE + n, acc[n])
@@ -1199,48 +982,6 @@ def mamba_bwd_da_into(
 
     var total = batch * dim
     if total < 1:
-        return
-
-    comptime if SAB_BWD_PARAM_ATOMIC:
-        if not column_has_float_atomics(TARGET_COLUMN):
-            raise Error(
-                "mojolearn: internal error in the Mamba backward pass: this build"
-                " sums the A gradient with a floating-point atomic add, which this"
-                " device does not have; please report it"
-            )
-        dA.enqueue_fill(Float32(0.0))
-        ctx.synchronize()
-        comptime if HOST_COLUMN:
-            ctx.synchronize()
-            var _l5_a0 = dA.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a1 = dh.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a2 = delta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a3 = A.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a4 = u.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a5 = B.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a6 = h_ckpt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l5_a7 = Int32(batch)
-            var _l5_a8 = Int32(seqlen)
-            var _l5_a9 = Int32(dim)
-            def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6, imm _l5_a7, imm _l5_a8, imm _l5_a9}:
-                mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7, _l5_a8, _l5_a9)
-            host_launch(_launch_5, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 8 * seqlen)
-        else:
-            comptime akern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
-            ctx.enqueue_function[akern](
-                dA.unsafe_ptr(),
-                dh.unsafe_ptr(),
-                delta.unsafe_ptr(),
-                A.unsafe_ptr(),
-                u.unsafe_ptr(),
-                B.unsafe_ptr(),
-                h_ckpt.unsafe_ptr(),
-                Int32(batch),
-                Int32(seqlen),
-                Int32(dim),
-                grid_dim=(_grid(total, block_size), 1, 1),
-                block_dim=(block_size, 1, 1),
-            )
         return
 
     _require(
@@ -1432,8 +1173,7 @@ def bwd_dh_floats(batch: Int, seqlen: Int, dim: Int) -> Int:
 
 
 def bwd_da_partial_floats(batch: Int, dim: Int) -> Int:
-    """`B * dim * D_STATE`, T5's private slots. Not needed when
-    `SAB_BWD_PARAM_ATOMIC` is armed, which is the point of that arm."""
+    """`B * dim * D_STATE`, T5's private slots."""
     return batch * dim * MAX_DSTATE
 
 

@@ -1,0 +1,32 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -215,9 +215,9 @@ def m1_bwd_scan_cell[DSTATE: Int](
+             acc_us = ftz(identical_mul_add(dh_state[n], dbb, acc_us))
+             var ddbb = ftz(identical_mul(dh_state[n], uv))
+             acc_dd = ftz(identical_mul_add(ddbb, bv, acc_dd))
+-            var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
+-            var d_da = ftz(identical_mul(dh_state[n], hprev))
+-            var d_arg = ftz(identical_mul(d_da, da_carry[n]))
++            var hcur = ftz(hck_ptr.unsafe_load(((bb * slots + (li + 1)) * dim + d) * DSTATE + n))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT: da * h[t-1] as h[t] less the drive
++            var arec = ftz(ftz(hcur) - ftz(identical_mul(dbb, uv)))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
++            var d_arg = ftz(identical_mul(dh_state[n], arec))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
+             acc_dd = ftz(identical_mul_add(d_arg, a_vals[n], acc_dd))
+         du_s_ptr.unsafe_store(t * dim + d, acc_us)
+         ddelta_ptr.unsafe_store(t * dim + d, acc_dd)
+@@ -293,10 +293,11 @@ def m1_da_partial_acc[DSTATE: Int](
+         var dl = ftz(delta_ptr.unsafe_load(t * dim + d))
+         comptime for n in range(DSTATE):
+             var dhv = ftz(dh_ptr.unsafe_load((t * dim + d) * DSTATE + n))
+-            var da_t = m1_decay(dl, a_vals[n])
+-            var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
+-            var d_da = ftz(identical_mul(dhv, hprev))
+-            var d_arg = ftz(identical_mul(d_da, da_t))
++            var dbb = ftz(identical_mul(dl, ftz(b_ptr.unsafe_load(t * DSTATE + n))))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
++            var dbu_h = ftz(identical_mul(dbb, ftz(u_ptr.unsafe_load(t * dim + d))))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
++            var hcur = ftz(hck_ptr.unsafe_load(((bb * slots + (li + 1)) * dim + d) * DSTATE + n))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
++            var arec = ftz(ftz(hcur) - ftz(dbu_h))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
++            var d_arg = ftz(identical_mul(dhv, arec))  # SABOTAGE MAMBA_SABOTAGE_BWD_H_SUBTRACT
+             acc[n] = ftz(identical_mul_add(d_arg, dl, acc[n]))
+     return acc
+

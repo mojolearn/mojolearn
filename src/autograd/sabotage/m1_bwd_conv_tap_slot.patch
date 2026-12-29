@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1_proj.mojo b/autograd/kernels/mamba1_proj.mojo
+--- a/autograd/kernels/mamba1_proj.mojo
++++ b/autograd/kernels/mamba1_proj.mojo
+@@ -151,7 +151,7 @@ def mamba_reduction_tap(which: Int) -> Int:
+     if which < RED_CONV_W_TAP0 or which > RED_CONV_W_TAP3:
+         return -1
+     var k = which - RED_CONV_W_TAP0
+-    return k
++    return (D_CONV - 1) - k  # SABOTAGE MAMBA_SABOTAGE_BWD_CONV_TAP_SLOT: each tap's gradient written to the mirrored tap
+
+
+ def mamba_backward_reduce_into(
