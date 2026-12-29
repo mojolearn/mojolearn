@@ -190,6 +190,7 @@ from core.member_device_io import member_handoff_new, member_handoff_free, membe
 # lane w1090d: a fit whose X and y are in slots (`_fit_handed`)
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
 from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1107: and its sample weights
+from core.member_device_io import member_handoff_infinite  # audit w1107a: a NaN in X's slot is a missing value
 from core.member_device_io import member_w_home
 from core.fold_x_word import fold_x_slot
 from core.member_admit_words import member_value_error_finite
@@ -1960,21 +1961,32 @@ def _fit_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     fit's medians come home as a node's own words, so neither reads y on the host. (Lane w1090i) nor do several LABEL
     outputs: their codes, rows x outputs in one slot, are copied into the fit's own buffer. (Lane w1107) the sample
     weights in a slot (MEMBER_DEVICE_W_FIT) likewise, and an embedding's fit (`_rte_fit`, whose y is not read) comes
-    here too. Nothing of the slots is kept."""
+    here too. Nothing of the slots is kept. (Audit w1107a) an X that holds a NaN and no infinity is a fit with missing
+    values, as the same host X is (`_fit_x_test`): the second test, for an infinity, is of an X already found not
+    finite alone."""
+    var x_nan = False
     if not member_handoff_finite(call[].route, call[].x):
-        raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+        if member_handoff_infinite(call[].route, call[].x):
+            raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+        if not _takes_missing(slot):
+            raise Error(member_value_error_finite(_public_name(slot, estimator), "X") + " "
+                + _public_name(slot, estimator) + " takes no missing values: " + FOREST_MISSING_TAKEN)
+        x_nan = True
+    call[].flags = call[].flags & ~MEMBER_X_UNTESTED  # tested here, once
     var saved = member_handoff_enter(call, estimator)
     try:
         if slot[].rte:
-            _rte_fit(slot, call, estimator)
+            _rte_fit(slot, call, estimator, x_nan)
         else:
             _handed_targets(slot, call)
-            _fit(slot, call, estimator)
+            _fit(slot, call, estimator, x_nan)
     finally:
         saved.restore(call)
 
 
-def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+         x_holds_nan: Bool = False) raises:
+    """`x_holds_nan` (audit w1107a): the caller's own test of X found a NaN and no infinity (`_fit_handed`)."""
     # THE GIL RULE: the route entry is marked once per operation; the image
     # then runs its fit and walks with no release (ensemble/forest_entry.mojo).
     # The marked ref is what the slot keeps for its predicts. A random-splitter tree's is the ExtraTrees image's
@@ -2059,7 +2071,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # admission's scan, a meta-estimator whose X held a NaN) is tested here, where the image does not test the plane it
     # uploads: an infinity refused, a NaN left to the image's own scan, which takes the missing-aware fit for it. One
     # flag test for every other fit. (Lane w1101b) `x_nan`: this scan found a NaN, said to the image in its request
-    var x_nan = False
+    var x_nan = x_holds_nan
     var x_told = (call[].flags & MEMBER_X_NONFINITE) != 0  # (a meta-estimator's word on its whole X)
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         x_nan = _fit_x_test(slot, call, estimator, key)
@@ -4836,10 +4848,11 @@ def _rte_number(slot: _SlotPtr, glue: EntryRef) raises:
     slot[].rte_width = [Float64(width)]
 
 
-def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+             x_holds_nan: Bool = False) raises:
     """FM_KIND_EMBEDDING's FIT (the constant note): the door's `_rte_fit` on the member's ET-layout words (its forest's
     configuration) and the seed of slot 13; a fit_output TRANSFORM also writes the transform of X into `call.dst`
-    (`fit_transform`: X read once by the caller)."""
+    (`fit_transform`: X read once by the caller). `x_holds_nan`: `_fit`'s."""
     var glue = _glue(call, estimator)
     var key = entry_ref_gil_free(_route_entry(slot, call))
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -4857,10 +4870,10 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
             raise Error("ValueError: sample_weight.shape == (" + String(call[].weights.rows)
                 + ",), expected (" + String(call[].x.rows) + ",)!")
         weights = call[].weights.data
-    var x_nan = False
+    var x_nan = x_holds_nan
     # what this fit knows of X for its own transform below (`_rte_missing`): 0 finite (proved by the caller or tested
     # here), 1 it holds a NaN, -1 not known here (the image tests the plane it uploads)
-    var x_known = 0
+    var x_known = 1 if x_holds_nan else 0
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         # (lane w1101) X handed untested (`_fit_x_test`): an infinity refused; (lane w1101b) a NaN is a missing value,
         # as scikit-learn's RandomTreesEmbedding takes it (its forest is the random-threshold layout's)

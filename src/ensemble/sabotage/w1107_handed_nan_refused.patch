@@ -1,0 +1,9 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -1967,4 +1967,4 @@
+     var x_nan = False
+     if not member_handoff_finite(call[].route, call[].x):
+-        if member_handoff_infinite(call[].route, call[].x):
++        if call[].x.rows > 0:  # SABOTAGE w1107-handed-nan-refused: a NaN in a slot is refused as an infinity is
+             raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))

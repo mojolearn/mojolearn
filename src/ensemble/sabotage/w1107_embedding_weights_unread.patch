@@ -1,12 +1,10 @@
 diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -4830,7 +4830,7 @@
+@@ -4869,5 +4869,5 @@
          if call[].weights.rows != call[].x.rows or call[].weights.cols != 1:
              raise Error("ValueError: sample_weight.shape == (" + String(call[].weights.rows)
                  + ",), expected (" + String(call[].x.rows) + ",)!")
 -        weights = call[].weights.data
 +        weights = 0  # SABOTAGE w1107-embedding-weights-unread: the embedding's forest is given no row weights
-     var x_nan = False
-     # what this fit knows of X for its own transform below (`_rte_missing`): 0 finite (proved by the caller or tested
-     # here), 1 it holds a NaN, -1 not known here (the image tests the plane it uploads)
+     var x_nan = x_holds_nan

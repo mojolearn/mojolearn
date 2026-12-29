@@ -1,21 +1,18 @@
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -1962,12 +1962,17 @@
-     if not member_handoff_finite(call[].route, call[].x):
-         raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+@@ -1975,10 +1975,15 @@
+     call[].flags = call[].flags & ~MEMBER_X_UNTESTED  # tested here, once
      var saved = member_handoff_enter(call, estimator)
 +    from core.member_device_io import member_y_home  # SABOTAGE w1090da-class-codes-at-home: every classifier's codes come home inside the fit
 +    var y_words = List[Float32]()
      try:
          if slot[].rte:
-             _rte_fit(slot, call, estimator)
+             _rte_fit(slot, call, estimator, x_nan)
          else:
              _handed_targets(slot, call)
 +            if slot[].classifier:
 +                member_y_home(call, y_words)
-             _fit(slot, call, estimator)
+             _fit(slot, call, estimator, x_nan)
      finally:
 +        _ = len(y_words)
          saved.restore(call)
-
-

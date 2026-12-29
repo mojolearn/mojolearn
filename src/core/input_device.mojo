@@ -198,6 +198,41 @@ def device_buffer_any_negative(ctx: DeviceContext, d: DeviceBuffer[DType.float32
     return bad != 0
 
 
+def _infinite_u32_kernel(src: _U32, n_: Int32, status: _I32):
+    """status[0] = 1 when any float32 word of src[0:n] is an infinity (a NaN is not one)."""
+    var i = _tid()
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var n = Int(n_)
+    var hit = False
+    while i < n:
+        if (src.unsafe_load(i) & UInt32(0x7FFFFFFF)) == UInt32(0x7F800000):
+            hit = True
+            break
+        i += stride
+    if hit:
+        status.unsafe_store(0, Int32(1))
+
+
+def device_buffer_any_infinite(ctx: DeviceContext, d: DeviceBuffer[DType.float32], n: Int) raises -> Bool:
+    """True when any of the `n` float32 words already on the device is an infinity (audit w1107a: asked only of words
+    that `device_buffer_all_finite` found not finite, to tell a missing value, a NaN, from a refused infinity). The
+    caller keeps `d` alive past this call (it synchronizes)."""
+    var d_status = ctx.enqueue_create_buffer[DType.int32](1)
+    enqueue_fill(ctx, d_status, Int32(0))
+    var base = Int(d.unsafe_ptr())
+    var off = 0
+    while off < n:  # driver-loop: over IND_MAX_N chunks of one buffer (one launch each)
+        var m = min(IND_MAX_N, n - off)
+        ctx.enqueue_function[_infinite_u32_kernel](
+            _U32(unsafe_from_address=base + off * 4), Int32(m), d_status.unsafe_ptr(),
+            grid_dim=_stride_grid(m), block_dim=IND_TPB,
+        )
+        off += m
+    var held = _read_word(ctx, d_status)
+    _ = d_status^
+    return held != 0
+
+
 #: `device_buffer_marks`' bits
 comptime DEVICE_MARK_NEGATIVE = 1
 comptime DEVICE_MARK_NONFINITE = 2

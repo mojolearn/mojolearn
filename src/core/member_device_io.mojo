@@ -51,6 +51,7 @@ from core.transport_abi import (
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
     XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
+    XP_DEV_INFINITE,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -446,6 +447,13 @@ def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool
     """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE)."""
     var store = xp_store_ref(route.mode, route.vendor)
     return xp_transport_call(store, XP_DEV_FINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
+
+
+def member_handoff_infinite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
+    """Whether a float32 word of the hand-off VIEW is an infinity, tested on the device (XP_DEV_INFINITE; audit w1107a):
+    asked by a kind that takes a NaN as a missing value, of an X that `member_handoff_finite` found not finite."""
+    var store = xp_store_ref(route.mode, route.vendor)
+    return xp_transport_call(store, XP_DEV_INFINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
 
 
 #: `member_handoff_marks`' bits (core/input_device.mojo DEVICE_MARK_*, restated: this module imports no device code)

@@ -92,7 +92,7 @@ def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, de
     var random = (flags & MT_FLAG_RANDOM) != 0  # lane w689: read once per problem, with its seed word
     var seed = ldi(desc, prob * MT_DESC + 6) & 0xFFFFFFFF
     var keeps = (flags & MT_FLAG_PATH) != 0  # lane w1107: read once per problem
-    var base =lay.sb + s * lx_split_words(d, tn)
+    var base = lay.sb + s * lx_split_words(d, tn)
     var gg = base + lx_sb_g(d, tn)
     var q = base + lx_sb_xty(d, tn)
     var nrows = ld(ws, base + lx_sb_cnt(d, tn))

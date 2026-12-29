@@ -131,7 +131,11 @@ comptime BLOCK_PART_ZEROS = 3
 #: (lane w1090i) a fresh slot: the n int32 words table[code + 1] of the int32 class codes of a slot, each -1 (a row of no
 #: class) or 0 .. k-1, read and written as integers (the same file); a code outside them: -1, no slot. Same shippers.
 comptime XP_DEV_CODES_MAPPED = 36 # a: [table int32 x (k + 1)]       i: [codes_id, n, k]     -> slot id, or -1
-comptime XP_OP_COUNT = 37
+#: (audit w1107a) whether any of a slot's first n_words float32 words is an infinity (core/input_device.mojo
+#: `device_buffer_any_infinite`): asked of an X already found not finite, to tell a NaN, a missing value, from an infinity.
+#: Same shippers.
+comptime XP_DEV_INFINITE = 37     # (none)                           i: [id, n_words]        -> 1 an infinity / 0 none
+comptime XP_OP_COUNT = 38
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -208,6 +212,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 3)
     if op == XP_DEV_CLASS_WEIGHT_ROWS:
         return (1, 4)
+    if op == XP_DEV_INFINITE:
+        return (0, 2)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
