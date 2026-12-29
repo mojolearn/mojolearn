@@ -22,13 +22,7 @@ root at their global leaf offsets, and the root runs the same `bm_sum_fold`.
 Every partial and the fold are the one-device words: NO BIT MOVES at any
 device count. One device (`plan.single()`) calls the two one-device launchers
 unchanged.
-
-THE NEGATIVE CONTROL. `-D MOJOLEARN_GRAM_PARALLEL_SABOTAGE=1` (the Gram
-family's define, `core/gram_multi_gpu.mojo`) makes every owner above rank 0
-read its rows one row early; lengths and offsets keep the true first leaf. A
-`comptime if`, inert at one device.
 """
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -136,10 +130,6 @@ def bm_centered_gram_cross_dispatch(
         var begin_row = first * leaf
         var rows = min(n, end * leaf) - begin_row
         var source_row = begin_row
-        comptime if is_defined["MOJOLEARN_GRAM_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their rows one row early.
-            if rank > 0:
-                source_row = begin_row - 1
         var device = driver_device_ctx(plan, rank)
         var x_view = x.create_sub_buffer[DType.float32](source_row * d, rows * d)
         var y_view = y.create_sub_buffer[DType.float32](source_row, rows)
