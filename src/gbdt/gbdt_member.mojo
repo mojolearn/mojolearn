@@ -151,7 +151,7 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_MF_SQRT as _SK_MF_SQRT, GBDT_SK_MF_LOG2 as _SK_MF_LOG2,
     GBDT_SK_W_CATEGORICAL as _SK_W_CATEGORICAL, GBDT_SK_CAT_INDICES as _SK_CAT_INDICES,
     GBDT_SK_CAT_MASK as _SK_CAT_MASK, GBDT_SK_CAT_NAMES as _SK_CAT_NAMES, GBDT_SK_CAT_DTYPE as _SK_CAT_DTYPE,
-    GBDT_SK_CAT_MASK_NONE as _SK_CAT_MASK_NONE,
+    GBDT_SK_CAT_MASK_NONE as _SK_CAT_MASK_NONE, GBDT_SK_SCORER_WORDS, GBDT_SK_W_SCORER_OPTS,
 )
 # (lane w1070) the category-set columns of a HistGradientBoosting fit, in its request's tail
 from gbdt.options.split_constraints_request import (
@@ -3147,6 +3147,8 @@ def _sk_scorer(slot: _SlotPtr, call: _CallPtr, weights: Int, train_decides: Bool
     (`call.labels_told`), or of the codes themselves for a fit made on codes. Once per such fit."""
     var classifier = slot[].kind == _KIND_CLASSIFIER
     stage.score_code = Int(slot[].sk[_SK_W_SCORING])
+    for i in range(GBDT_SK_SCORER_WORDS):  # small-loop(a make_scorer's options, once per such fit)
+        stage.score_opts.append(slot[].sk[GBDT_SK_W_SCORER_OPTS + i])
     stage.score_classes = max(call[].classes, 2) if classifier else 0
     stage.score_held = not train_decides
     stage.score_exponential = slot[].config.loss == "Poisson" or slot[].config.loss == "Gamma"

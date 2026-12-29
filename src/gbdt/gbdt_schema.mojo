@@ -84,7 +84,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_CALLABLE, SCHEMA_INTEGERS_BOOLS,
 )
-from core.msel_scorer_words import msel_scorer_code  # lane w1068: HistGradientBoosting's scoring by name
+from core.msel_scorer_words import MselScorerOptions, msel_scorer_code  # lane w1068: HistGradientBoosting's scoring by name
+# lane w1089b: HistGradientBoosting's scoring as a make_scorer
+from model_selection.msel_scorer_spec import MselScorerResolved, msel_scorer_spec_of_handle, msel_scorer_spec_resolve
 from core.member_schema_text import (
     schema_hook_refuse, schema_text_repr, schema_text_str, schema_text_type, schema_param_index, schema_parse_int,
     schema_parse_float, schema_characters, schema_float_repr,
@@ -743,10 +745,65 @@ def _sk_scoring_word(classifier: Bool, scoring: SchemaValue) -> Int:
         return 0
     if scoring.kind == SCHEMA_VALUE_NONE:
         return msel_scorer_code(String("accuracy") if classifier else String("r2"), True) + 1
+    if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
+        # (lane w1089b) a make_scorer: the row its metric, response and keywords name. A dual row's predict_proba half
+        # where the scorer names that response; the class has decision_function, which every other one reads first
+        try:
+            var made = _sk_made_scorer(scoring)
+            return msel_scorer_code(made.name, made.decision != 0) + 1
+        except:
+            return -1  # (`_sk_refusals` raises its words)
     if scoring.kind != SCHEMA_VALUE_TEXT:
         return -1
     var code = msel_scorer_code(scoring.text, True)
     return code + 1 if code > 0 else -1
+
+
+def _sk_made_scorer(scoring: SchemaValue) raises -> MselScorerResolved:
+    """(lane w1089b) HistGradientBoosting's `scoring` given as a make_scorer over one of the library's metrics: the row
+    and the options a search scores it with (model_selection/msel_scorer_spec.mojo, the one resolution). What the
+    stage scorer has no words for is refused by name: a response the metric does not read by itself, a pos_label of the
+    caller's own, sample_weight (each side is weighed by the fit's), and an average that gives no one number. Once per
+    fit given one."""
+    if len(scoring.handles) == 0:
+        raise Error("TypeError: scoring is an estimator that is no scorer; use a scorer's name or make_scorer")
+    var made = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0])))
+    if made.refusal.byte_length() > 0:
+        raise Error(made.refusal)
+    if made.avg_none or made.opts.samples:
+        raise Error("ValueError: early stopping reads one number a score, and " + made.shown
+            + " gives one a label; pass another average")
+    if made.resp_mode != 0:
+        raise Error("NotImplementedError: scoring=" + made.shown + ": early stopping scores the response the metric reads "
+            + "by itself; leave response_method at the metric's own")
+    if made.pos_given or made.ignored.byte_length() > 0:
+        raise Error("NotImplementedError: scoring=" + made.shown + ": early stopping scores the label 1 as the positive "
+            + "class; leave pos_label out")
+    if made.weights.kind != SCHEMA_VALUE_NONE:
+        raise Error("NotImplementedError: scoring=" + made.shown + ": early stopping weighs each side by the fit's own "
+            + "sample weights; leave sample_weight out of make_scorer")
+    return made^
+
+
+def _sk_scorer_words(scoring: SchemaValue, mut words: List[Float64]):
+    """(lane w1089b) The scorer's options (gbdt/gbdt_sk_words.mojo GBDT_SK_W_SCORER_OPTS, in its order). Total: anything
+    but a served make_scorer packs the row's own."""
+    var opts = MselScorerOptions()
+    if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
+        try:
+            opts = _sk_made_scorer(scoring).opts
+        except:
+            opts = MselScorerOptions()
+    words.append(1.0 if opts.flip else 0.0)
+    words.append(Float64(opts.k))
+    words.append(opts.beta)
+    words.append(Float64(opts.zd))
+    words.append(Float64(opts.mo))
+    words.append(Float64(opts.ff))
+    words.append(1.0 if opts.param_word >= 0 else 0.0)
+    words.append(opts.param)
+    words.append(Float64(opts.flag))
+    words.append(Float64(opts.wmode))
 
 
 def _sk_monotone(mono: SchemaValue) -> Bool:
@@ -911,15 +968,20 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             raise Error(_sk_text(e, "early_stopping", "a str among {'auto'} or an instance of 'bool'", early))
         # (lane w1068) `scoring` given as a scorer's name is served: the score of the validation (or training) rows at
         # the start and after every iteration (gbdt/stage_scorer.mojo). scikit-learn looks the name up only in a fit that
-        # may stop early; a scorer object has no name the fit can carry to the scorers' table
+        # may stop early. (lane w1089b) A make_scorer over one of the library's metrics is served too, by its row and its
+        # options (`_sk_made_scorer`)
         var scoring = _host_value(e, finals, "scoring")
-        if scoring.kind != SCHEMA_VALUE_TEXT and scoring.kind != SCHEMA_VALUE_NONE:
-            if scoring.kind == SCHEMA_VALUE_ESTIMATOR or scoring.kind == SCHEMA_VALUE_CALLABLE:
-                raise Error("NotImplementedError: scoring takes 'loss', None or the name of a scorer (one of "
-                    + "get_scorer_names()) on " + e.name + "; a scorer object or a callable is not called.")
+        var may_stop = not (early.kind == SCHEMA_VALUE_BOOL and early.number == 0.0)
+        if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
+            if may_stop:
+                _ = _sk_made_scorer(scoring)
+        elif scoring.kind != SCHEMA_VALUE_TEXT and scoring.kind != SCHEMA_VALUE_NONE:
+            if scoring.kind == SCHEMA_VALUE_CALLABLE:
+                raise Error("NotImplementedError: scoring takes 'loss', None, the name of a scorer (one of "
+                    + "get_scorer_names()) or make_scorer over one of the library's metrics on " + e.name
+                    + "; a callable of the caller's own is not called.")
             raise Error(_sk_text(e, "scoring", "an instance of 'str', a callable or None", scoring))
-        if _sk_scoring_word(classifier, scoring) < 0 and not (
-                early.kind == SCHEMA_VALUE_BOOL and early.number == 0.0):
+        if may_stop and scoring.kind != SCHEMA_VALUE_ESTIMATOR and _sk_scoring_word(classifier, scoring) < 0:
             raise Error("ValueError: " + _repr(scoring) + " is not a valid scoring value. Use "
                 + "sklearn.metrics.get_scorer_names() to get valid options.")
         var vfrac = _host_value(e, finals, "validation_fraction")
@@ -1230,6 +1292,8 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     # word, which stays the last (gbdt/gbdt_sk_words.mojo)
     var cat_form = _sk_categorical(_host_value(e, finals, "categorical_features")) if family == _SK_HGB else 0
     words.append(Float64(max(cat_form, 0)))
+    # lane w1089b: a make_scorer's options (the other family has no scoring: the row's own)
+    _sk_scorer_words(_host_value(e, finals, "scoring") if family == _SK_HGB else _none(), words)
     # lane w1072: the GradientBoosting pair's init=<an estimator>, its state's handle as its bits (0: none), the last word
     var start = Int64(0)
     if family == _SK_GB:
