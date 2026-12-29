@@ -2125,7 +2125,7 @@ def causal_stream_options(mut s: CausalCoreStream, o: CausalOptions, vocab: Int)
     s.pad = w.pad
     causal_rules_admit(o.rules, o.greedy, vocab)
     s.rules = o.rules.copy()
-    if s.rules.changes_scores() or (not s.greedy and s.rules.cuts()):
+    if s.rules.read_by(s.greedy):
         s.table = s.rules.table(s.prompt, s.batch(), s.prompt_length, s.max_new, s.eos)
 
 
@@ -2590,7 +2590,7 @@ def causal_core_warped_scores(m: CausalCoreModel, steps: List[Float32], ids: Lis
     transformer/causal_options_core.mojo). `ids`: the b sequences of l + wrote ids. On the device of a GPU column through the
     model's session entry, on the host's cores of the CPU column: one body a score. Only when asked, once a call."""
     var top_k = min(o.top_k, m.v)
-    if o.rules.changes_scores() or (not o.greedy and o.rules.cuts()):
+    if o.rules.read_by(o.greedy):
         var table = o.rules.table(ids, b, l + wrote, 0, o.eos)
         table[RULE_LENGTH] = Int32(l)  # the sequences are whole: a step reads what stood before it
         # the last ids are forced at the call's last step, which every row ending early may have left unreached
@@ -2898,8 +2898,11 @@ def _ck_int(var name: String, value: Int) -> CausalCkField:
 def _ids_json(ids: List[Int]) -> String:
     var out = String("[")
     for k in range(len(ids)):  # small-loop(the ids of one setting)
-        out += (", " if k > 0 else "") + String(ids[k])
-    return out + "]"
+        if k > 0:
+            out += ", "
+        out += String(ids[k])
+    out += "]"
+    return out^
 
 
 def _rules_json(rules: GenerationRules) -> String:
@@ -2907,7 +2910,9 @@ def _rules_json(rules: GenerationRules) -> String:
     eta]. Its text is in the checksum too."""
     var words = String("[")
     for k in range(len(rules.words)):  # small-loop(the bad words)
-        words += (", " if k > 0 else "") + _ids_json(rules.words[k])
+        if k > 0:
+            words += ", "
+        words += _ids_json(rules.words[k])
     return ("[" + schema_float_repr(rules.penalty) + ", " + String(rules.ngram) + ", " + String(rules.shortest) + ", " + words
             + "], " + String(rules.first) + ", " + _ids_json(rules.last) + ", " + schema_float_repr(rules.typical) + ", "
             + schema_float_repr(rules.epsilon) + ", " + schema_float_repr(rules.eta) + "]")
@@ -3023,7 +3028,7 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
     out.append(CausalCkField(String("pending_bytes"), MEMBER_U8, [len(s.pending)],
                              _ck_bytes(Int(s.pending.unsafe_ptr()), len(s.pending))))
     out.append(_ck_text(String("options"), _options_json(s)))
-    if len(s.table) > 0:
+    if len(s.table) > 0 and s.produced > 0:
         var made = _generated_ids(s)
         var made_shape: List[Int] = [b, s.produced]
         out.append(CausalCkField(String("generated"), MEMBER_I32, made_shape^,
@@ -3228,7 +3233,7 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
     s.produced = f.integer(String("produced"))
     if s.produced < 0 or s.produced > s.max_new:
         raise Error("generation: invalid checkpoint output position")
-    if len(s.table) > 0:
+    if len(s.table) > 0 and s.produced > 0:
         # the ids the rules read: the new ones after the prompt's in the table
         var made = f.ints(String("generated"))
         if len(made) != b * s.produced:
@@ -3332,8 +3337,8 @@ def _fields_hash_input(f: _CkFields, schema: String, policy: String, model: Stri
     w.scalars.append(causal_py_bools(f.flags(String("finished"))))
     w.scalars.append(causal_py_bool(f.flag(String("text"))))
     w.scalars.append(f.text(String("tokenizer")) if f.has(String("tokenizer")) else String("None"))
-    if f.has(String("generated")):
-        _rules_hash(w, oo.rules, f.ints(String("generated")))
+    if oo.rules.read_by(oo.greedy):
+        _rules_hash(w, oo.rules, f.ints(String("generated")) if f.has(String("generated")) else List[Int]())
     w.policy = policy.copy()
     if f.has(String("pending_bytes")):
         ref pend = f.arrays[f.at(String("pending_bytes"))]

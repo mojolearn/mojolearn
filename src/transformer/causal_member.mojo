@@ -99,7 +99,10 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from std.os.path import isdir, isfile, getsize
 from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
-from transformer.causal_generation_core import CausalGeneration, causal_generation_of
+from transformer.causal_generation_core import CausalGeneration, causal_generation_of, generation_word_lists
+from transformer.generation_beams import BEAM_EARLY_NEVER, BEAM_EARLY_NO, BEAM_EARLY_YES
+from core.member_param_tree import tree_json_text
+from std.math import isfinite
 from core.py_str_repr import py_str_repr
 from core.text_utf8 import text_of_file  # the text rule: config.json is checked once where it enters
 from transformer.safetensors_core import (
@@ -1445,6 +1448,117 @@ def _options_of(v: LmCall, first: Int, vocab: Int, own: CausalGeneration) raises
     return o^
 
 
+def _one_or_more_ids(v: LmCall, i: Int, name: String) raises -> List[Int]:
+    """An id or a list of ids at `i`."""
+    var given = v.at(i)
+    var out = List[Int]()
+    if given.kind == SCHEMA_VALUE_INT:
+        out.append(Int(given.integer))
+    elif given.kind == SCHEMA_VALUE_NUMBERS and len(given.exact) == len(given.numbers):
+        for k in range(len(given.exact)):  # small-loop(the ids)
+            out.append(Int(given.exact[k]))
+    else:
+        raise Error("generation: " + name + " must be integer or sequence of integers")
+    return out^
+
+
+def _settings_of(v: LmCall, first: Int, searches: Bool, own: CausalGeneration, prompt: Int, mut o: CausalOptions) raises:
+    """The rules of the scores at `first` (ten finals, repetition_penalty to eta_cutoff) and num_beams after them; with
+    `searches`, length_penalty and early_stopping. Each None takes the model's (transformer/causal_generation_core.mojo THE
+    ORDER). `o` holds the call's end ids already; `prompt`: its length."""
+    o.rules = own.rules.copy()
+    var min_new = own.min_new
+    if v.given(first):
+        o.rules.penalty = v.number(first, "generation: repetition_penalty must be a number")
+    if v.given(first + 1):
+        o.rules.ngram = v.int(first + 1, "generation: no_repeat_ngram_size must be an integer")
+    if v.given(first + 2):
+        o.rules.shortest = v.int(first + 2, "generation: min_length must be an integer")
+        min_new = -1  # the call's word, before the file's other one
+    if v.given(first + 3):
+        min_new = v.int(first + 3, "generation: min_new_tokens must be an integer")
+        if min_new < 0:
+            raise Error("ValueError: `min_new_tokens` has to be a positive integer, but is " + String(min_new))
+    if min_new >= 0:
+        o.rules.shortest = prompt + min_new if min_new > 0 else 0
+    if len(o.eos) == 0 and o.rules.shortest > 0:
+        o.rules.shortest = 0  # (no end id to ban)
+    if v.given(first + 4):
+        var words = v.at(first + 4)
+        o.rules.words = generation_word_lists(
+            words.text if words.kind == SCHEMA_VALUE_TEXT and len(words.texts) == 0 else tree_json_text(words))
+    # a bad word that is an end id alone is left out, as Hugging Face's NoBadWordsLogitsProcessor leaves it
+    var kept = List[List[Int]]()
+    for k in range(len(o.rules.words)):  # small-loop(the bad words)
+        var ends = False
+        for j in range(len(o.eos)):  # small-loop(the end ids)
+            ends = ends or (len(o.rules.words[k]) == 1 and o.rules.words[k][0] == o.eos[j])
+        if not ends:
+            kept.append(o.rules.words[k].copy())
+    o.rules.words = kept^
+    if v.given(first + 5):
+        o.rules.first = v.int(first + 5, "generation: forced_bos_token_id must be an integer")
+        if o.rules.first < 0:
+            raise Error("generation: forced_bos_token_id is outside vocabulary")
+    if v.given(first + 6):
+        o.rules.last = _one_or_more_ids(v, first + 6, String("forced_eos_token_id"))
+    if v.given(first + 7):
+        o.rules.typical = v.number(first + 7, "generation: typical_p must be a number")
+    if v.given(first + 8):
+        o.rules.epsilon = v.number(first + 8, "generation: epsilon_cutoff must be a number")
+    if v.given(first + 9):
+        o.rules.eta = v.number(first + 9, "generation: eta_cutoff must be a number")
+    o.beams = v.int(first + 10, "generation: num_beams must be an integer") if v.given(first + 10) else own.beams
+    if o.beams < 1:
+        raise Error("ValueError: `num_beams` has to be an integer strictly greater than 0, but is " + String(o.beams))
+    if not searches:
+        if o.beams > 1:
+            raise Error("ValueError: `streamer` cannot be used with beam search (yet!). Make sure that `num_beams` is set to 1.")
+        return
+    o.length_penalty = own.length_penalty
+    o.early = own.early
+    if v.given(first + 11):
+        o.length_penalty = v.number(first + 11, "generation: length_penalty must be a number")
+    if not isfinite(o.length_penalty):
+        raise Error("ValueError: `length_penalty` has to be a finite float")
+    if v.given(first + 12):
+        var early = v.at(first + 12)
+        if early.kind == SCHEMA_VALUE_BOOL:
+            o.early = BEAM_EARLY_YES if early.integer != 0 else BEAM_EARLY_NO
+        elif early.kind == SCHEMA_VALUE_TEXT and early.text == "never":
+            o.early = BEAM_EARLY_NEVER
+        else:
+            raise Error("ValueError: `early_stopping` must be a boolean or 'never', but is " + early.text + ".")
+    if o.beams > 1 and not o.greedy:
+        raise Error("NotImplementedError: generation: num_beams > 1 searches with do_sample=False; to sample, pass num_beams=1 "
+                    + "and num_return_sequences for several continuations of a prompt")
+
+
+def _several(v: LmCall, i: Int, own: CausalGeneration, mut ids: List[Int32], mut b: Int, l: Int, mut o: CausalOptions) raises:
+    """num_return_sequences at `i` (generate's): beam search returns that many of its beams; a sampled call takes each
+    prompt as that many rows, one after another, each with its own draws."""
+    o.returned = v.int(i, "generation: num_return_sequences must be an integer") if v.given(i) else own.returned
+    if o.returned < 1:
+        raise Error("ValueError: `num_return_sequences` has to be an integer strictly greater than 0, but is " + String(o.returned))
+    if o.returned == 1:
+        return
+    if o.beams > 1:
+        if o.returned > o.beams:
+            raise Error("ValueError: `num_return_sequences` (" + String(o.returned) + ") has to be smaller or equal to `num_beams` ("
+                        + String(o.beams) + ").")
+        return
+    if o.greedy:
+        raise Error("ValueError: Greedy methods without beam search do not support `num_return_sequences` different than 1 (got "
+                    + String(o.returned) + ").")
+    var rows = List[Int32](capacity=b * o.returned * l)
+    for r in range(b):  # driver-loop: over the prompts (id words)
+        for _ in range(o.returned):  # small-loop(the continuations of one prompt)
+            for k in range(l):  # small-loop(one prompt's ids)
+                rows.append(ids[r * l + k])
+    b *= o.returned
+    ids = rows^
+
+
 def _ids_of(v: LmCall, i: Int, vocab: Int, step: Bool, mut ids: List[Int32], mut b: Int, mut l: Int) raises:
     """The ids array (array i of the block): (B, L), or (B,) for a step (a rank-1 array of B ids is B rows of one)."""
     var x = v.array_view(i, "ids")
@@ -1713,7 +1827,8 @@ def lm_causal_generate_ids(mut m: CausalCoreModel, var ids: List[Int32], b: Int,
     (lane leftovers-b: the Mojo driver of arm transformer/sabotage/c_generate_ids_shift.patch). Once per call."""
     var wrote = 0
     var out = causal_core_generate(m, ids^, b, l, maximum, o, wrote)
-    var shape: List[Int] = [b, l + wrote]
+    var rows = b * o.returned if o.beams > 1 else b
+    var shape: List[Int] = [rows, l + wrote]
     var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out))
     # lane rt-seq: `out` named again AFTER the copy (AGENTS.md part 6: Mojo frees a local at its last named use; the
     # argument `len(out)` was that use, so the list could be freed before `_words_field` copied it: smoke
@@ -1819,6 +1934,12 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _ids_of(v, 0, m[].v, False, ids, b, l)
         var o = _options_of(v, 1, m[].v, slot[].generation)
         var maximum = _new_tokens_of(v, 0, slot, l)
+        _settings_of(v, 8 if query == LM_M_STREAM else 13, query == LM_M_GENERATE, slot[].generation, l, o)
+        if query == LM_M_GENERATE:
+            _several(v, 26, slot[].generation, ids, b, l, o)
+        elif slot[].generation.returned > 1:
+            raise Error("ValueError: generation: the model's " + slot[].generation.file + " sets num_return_sequences "
+                        + String(slot[].generation.returned) + "; a stream has one continuation of a row: call CausalLM.generate")
         if query == LM_M_STREAM:
             _mint_stream(call, causal_stream_new(m[], ids^, b, l, maximum, o))
             return
@@ -1839,6 +1960,8 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                     + ": pass do_sample=False and eos_token_id=[]")
             if not o.greedy or len(o.eos) > 0:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes do_sample=False and no eos_token_id")
+            if o.beams > 1:
+                raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes num_beams=1")
             if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
                 raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
         # task T17: Hugging Face's output_scores / output_logits / output_attentions / return_dict_in_generate (params
@@ -1852,7 +1975,11 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 + " model has none")
         if v.given(12):
             _ = v.boolean(12, "TypeError: generation: return_dict_in_generate must be a bool")
-        var warped = want_scores and not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0)
+        var warped = want_scores and (o.rules.read_by(o.greedy)
+            or (not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0)))
+        if o.beams > 1 and (want_scores or want_logits or want_maps):
+            raise Error("NotImplementedError: generation: output_scores, output_logits and output_attentions are of one row's steps; "
+                        + "they take num_beams=1")
         if want_scores or want_logits or want_maps:
             var wrote = 0
             var sequences = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
@@ -1868,7 +1995,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 # scores the sampler drew from
                 var s_shape: List[Int] = [wrote, b, m[].v]
                 if warped and wrote > 0 and b > 0:
-                    var scores = causal_core_warped_scores(m[], steps, wrote, b, o)
+                    var scores = causal_core_warped_scores(m[], steps, sequences, wrote, b, l, maximum, o)
                     v.put(_words_field(String("scores"), MEMBER_F32, s_shape^, Int(scores.unsafe_ptr()), nbytes))
                     _ = len(scores)
                 else:
@@ -1900,6 +2027,22 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             raise Error("generation: ids must be nonempty, with one token per row for step")
         var o = _options_of(v, 3, m[].v, slot[].generation)
         var maximum = _new_tokens_of(v, 1, slot, l)
+        _settings_of(v, 10, query == LM_M_GENERATE_TEXT, slot[].generation, l, o)
+        if slot[].generation.returned > 1:
+            raise Error("ValueError: generation: the model's " + slot[].generation.file + " sets num_return_sequences "
+                        + String(slot[].generation.returned) + "; a text call answers one continuation: call CausalLM.generate")
+        if o.beams > 1:
+            var wrote = 0
+            var best = causal_core_generate(m[], prompt^, 1, l, maximum, o, wrote)
+            var tail = List[Int](capacity=wrote)
+            for k in range(l, l + wrote):  # small-loop(the continuation's ids)
+                var ends = False
+                for j in range(len(o.eos)):  # small-loop(the end ids)
+                    ends = ends or Int(best[k]) == o.eos[j]
+                if not ends:
+                    tail.append(Int(best[k]))
+            v.put(_json_field(String("text"), _replace_decode(hf_tok_decode_bytes(tok[], tail))))
+            return
         var s = causal_stream_new(m[], prompt^, 1, l, maximum, o)
         s.tokenizer = _handle_of(v, 2)
         # CARE (audit-lm): the tokenizer's fingerprint (a SHA-256 over its whole vocabulary) is taken only when a
