@@ -342,7 +342,7 @@ def least_squares_rank(values: List[Float64], gram: Bool, tol: Float64) -> Int:
         return 0
     var noise = Float64(p) * OLS_PINV_EPS32
     if gram:
-        noise = sqrt(noise)
+        noise = dsqrt64(noise)
     var cut = values[0] * max(tol, noise)
     var rank = 0
     for k in range(p):  # small-loop(the singular values)
