@@ -1,0 +1,17 @@
+--- a/spectral/umap_spectral_init.mojo
++++ b/spectral/umap_spectral_init.mojo
+@@ -518,4 +518,4 @@
+     if n_out != n_components or len(d_emb) != n * n_components:
+         raise Error("UMAP spectral solver returned the wrong shape")
+-    var ok = sc_accept(status.converged, status.residual)
++    var ok = False  # SABOTAGE w1084e-spectral-solves-refused (was -D MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE): every component's solve counts as failed (device)
+     return ok
+--- a/spectral/host/umap_spectral_components_host.mojo
++++ b/spectral/host/umap_spectral_components_host.mojo
+@@ -199,5 +199,5 @@
+     if res.n_out != dim or len(res.embedding) != g.n * dim:
+         raise Error("UMAP spectral solver returned the wrong shape")
+-    var ok = sc_accept(res.converged, resid)
++    var ok = False  # SABOTAGE w1084e-spectral-solves-refused: every component's solve counts as failed (host)
+     if ok:
+         emb = List[Float32](capacity=g.n * dim)

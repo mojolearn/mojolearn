@@ -21,10 +21,9 @@ route's bits; case 5 sets the option on the fit itself, on both columns.
    (`transform_device_coo_device` at cuVS's bound, then the post-pass), so a
    connected graph that converges inside the restart bound is unchanged;
    the host column agrees.
-3. FALLBACK, under `-D MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE`: every solve
-   counts as failed, `n_fallback` equals the solvable components, the
-   message is set, every cell finite, and the host column agrees. Without
-. MANY COMPONENTS, SPLIT (host only): 120,000 vertices in uneven components, edges scrambled; the host
+3. FALLBACK: under the fault arm umap/sabotage/w1084e_spectral_solves_refused.patch
+   every solve counts as failed, so cases 1 and 5 report fallbacks and FAIL.
+4. MANY COMPONENTS, SPLIT (host only): 120,000 vertices in uneven components, edges scrambled; the host
    labelling, split across the host cores, gives the serial union-find's component ids.
 5. THE OPTION THROUGH THE FIT (`fit_option`): the default fit (one group of rows) writes no notice word; the
    opt-in fit over two groups of rows with no neighbor in common reports two components; on the device and on the
@@ -32,7 +31,6 @@ route's bits; case 5 sets the option on the fit itself, on both columns.
 
 Run (CPU column and any GPU):
   mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/spectral_components_check.mojo
-  mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE=1 -I . umap/checks/spectral_components_check.mojo
 Each prints SPECTRAL_COMPONENTS_PASS <case> and exits non-zero on a failure.
 """
 
@@ -46,7 +44,7 @@ from spectral.checks.device_io import upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.preprocessing.detail.spectral_embedding import transform_device_coo_device
 from spectral.host.umap_spectral_components_host import host_spectral_initialize_report, _host_components  # lane untangle3: moved
-from umap.spectral_components_math import SC_SABOTAGE_SOLVE, sc_noise, sc_seed_lo
+from umap.spectral_components_math import sc_noise, sc_seed_lo
 from spectral.umap_spectral_init import (  # lane untangle3: moved unchanged to the cluster family
     _sc_params,
     _spectral_post_pass_device,
@@ -153,11 +151,6 @@ def _same_bits(a: List[Float32], b: List[Float32], tag: String) raises:
 comptime SC_FAST_RESIDUAL_TOL = Float64(2.1e-4)
 comptime SC_FAST_NOISE_MOST = Float64(1.01e-4)
 comptime SC_FAST_THETA_TOL = Float64(4.2e-4)
-#: The sabotaged component solves fall back to the uniform draw (no eigenvectors to judge): integer draws, then at
-#: most nine fp32 roundings (draw scale, data_range, centring, centroid, the post-pass divide, multiply and noise), each
-#: at most half an ulp of a word below 16 (2^-20), in the cell and in both ends of its column's span, then four of the
-#: box: 31 * 2^-20 = 3.0e-5 per cell, held at 4e-5.
-comptime SC_FAST_FALLBACK_TOL = Float32(4.0e-5)
 
 
 def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, seed: UInt64,
@@ -249,27 +242,15 @@ def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, seed: 
 
 
 def _agree(
-    a: List[Float32], b: List[Float32], g: CooGraph, dim: Int, n_comp: Int, solved: Bool, seed: UInt64, tag: String
+    a: List[Float32], b: List[Float32], g: CooGraph, dim: Int, n_comp: Int, seed: UInt64, tag: String
 ) raises:
     """Bit for bit in an `identical` build. In a `fast` one: a solved start's columns are eigenvectors on both sides
-    (`SC_FAST_RESIDUAL_TOL`) with the same eigenvalues (`SC_FAST_THETA_TOL`); a fallen-back start's cells agree
-    within `SC_FAST_FALLBACK_TOL`."""
+    (`SC_FAST_RESIDUAL_TOL`) with the same eigenvalues (`SC_FAST_THETA_TOL`)."""
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         _same_bits(a, b, tag)
     else:
         if len(a) != len(b):
             raise Error("spectral components: length differs " + tag)
-        if not solved:
-            for i in range(len(a)):
-                if not isfinite(a[i]) or not isfinite(b[i]):
-                    raise Error("spectral components: non-finite cell " + tag + " at " + String(i))
-                var gap = a[i] - b[i]
-                if gap < Float32(0.0):
-                    gap = -gap
-                if gap > SC_FAST_FALLBACK_TOL:
-                    raise Error("spectral components: fast fallback cell " + tag + " at " + String(i)
-                                + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
-            return
         var ta = _eigen_thetas(g, a, dim, n_comp, seed, tag + ".a")
         var tb = _eigen_thetas(g, b, dim, n_comp, seed, tag + ".b")
         for i in range(len(ta)):
@@ -297,12 +278,8 @@ def two_components(ctx: DeviceContext) raises:
     )
     if rep.n_graph_components != 2:
         raise Error("two components: found " + String(rep.n_graph_components))
-    comptime if SC_SABOTAGE_SOLVE:
-        if rep.n_fallback != 2 or rep.n_solved != 0 or rep.message.byte_length() == 0:
-            raise Error("two components: the sabotaged solves did not fall back")
-    else:
-        if rep.n_solved != 2 or rep.n_fallback != 0:
-            raise Error("two components: solved " + String(rep.n_solved) + " fallback " + String(rep.n_fallback))
+    if rep.n_solved != 2 or rep.n_fallback != 0:
+        raise Error("two components: solved " + String(rep.n_solved) + " fallback " + String(rep.n_fallback))
     _all_finite(rep.embedding, "two")
     var mean_a = Float32(0.0)
     var mean_b = Float32(0.0)
@@ -319,7 +296,7 @@ def two_components(ctx: DeviceContext) raises:
     if not (gap > Float32(2.0)):
         raise Error("two components: not separated, mean gap " + String(gap))
     var host = host_spectral_initialize_report(g, dim, seed)
-    _agree(rep.embedding, host.embedding, g, dim, 2, not SC_SABOTAGE_SOLVE, seed, "two.host")
+    _agree(rep.embedding, host.embedding, g, dim, 2, seed, "two.host")
     print("SPECTRAL_COMPONENTS_PASS two_components gap", gap)
 
 
@@ -334,34 +311,28 @@ def one_component(ctx: DeviceContext) raises:
     if rep.n_graph_components != 1:
         raise Error("one component: found " + String(rep.n_graph_components))
     _all_finite(rep.embedding, "one")
-    comptime if SC_SABOTAGE_SOLVE:
-        # lane sc-hotpath-fix-1: one component is the whole-graph route as it was, with its errors and
-        # no fallback; the sabotage reaches component solves only (case 1)
-        if rep.n_fallback != 0 or rep.n_solved != 1:
-            raise Error("one component: the whole-graph route fell back")
-    else:
-        if rep.n_fallback != 0:
-            raise Error("one component: fell back")
-        # the previous route: the whole-graph solve at cuVS's bound, the post-pass
-        var cp = _sc_params(dim, 15, seed)
-        var trace = IdentityTrace.disabled()
-        var d_emb = ctx.enqueue_create_buffer[DType.float32](1)
-        var n_out = transform_device_coo_device(
-            ctx, cp, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
-            d_emb, trace,
-        )
-        if n_out != dim:
-            raise Error("one component: previous route shape")
-        var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim, seed)
-        _agree(rep.embedding, before, g, dim, 1, True, seed, "one.previous")
-        # the DEFAULT start (lane umap-optin-1): the previous route itself
-        var plain = spectral_initialize_device_coo(
-            ctx, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
-            dim, 15, seed,
-        )
-        _agree(plain, before, g, dim, 1, True, seed, "one.default")
+    if rep.n_fallback != 0:
+        raise Error("one component: fell back")
+    # the previous route: the whole-graph solve at cuVS's bound, the post-pass
+    var cp = _sc_params(dim, 15, seed)
+    var trace = IdentityTrace.disabled()
+    var d_emb = ctx.enqueue_create_buffer[DType.float32](1)
+    var n_out = transform_device_coo_device(
+        ctx, cp, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
+        d_emb, trace,
+    )
+    if n_out != dim:
+        raise Error("one component: previous route shape")
+    var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim, seed)
+    _agree(rep.embedding, before, g, dim, 1, seed, "one.previous")
+    # the DEFAULT start (lane umap-optin-1): the previous route itself
+    var plain = spectral_initialize_device_coo(
+        ctx, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
+        dim, 15, seed,
+    )
+    _agree(plain, before, g, dim, 1, seed, "one.default")
     var host = host_spectral_initialize_report(g, dim, seed)
-    _agree(rep.embedding, host.embedding, g, dim, 1, True, seed, "one.host")
+    _agree(rep.embedding, host.embedding, g, dim, 1, seed, "one.host")
     print("SPECTRAL_COMPONENTS_PASS one_component")
 
 
@@ -497,12 +468,8 @@ def fit_option(ctx: DeviceContext) raises:
                             + String(_notice(ab_dev, 1)) + ", host " + String(_notice(ab_host, 1)) + ")")
             if _notice(ab_dev, 0) != _notice(ab_host, 0):
                 raise Error("fit option: the fallback counts differ between the columns")
-            comptime if SC_SABOTAGE_SOLVE:
-                if _notice(ab_dev, 0) != 2:
-                    raise Error("fit option: the sabotaged solves did not fall back")
-            else:
-                if _notice(ab_dev, 0) != 0:
-                    raise Error("fit option: a component fell back")
+            if _notice(ab_dev, 0) != 0:
+                raise Error("fit option: a component fell back")
     print("SPECTRAL_COMPONENTS_PASS fit_option")
 
 

@@ -15,24 +15,24 @@ diff --git a/umap/host/umap_oracle.mojo b/umap/host/umap_oracle.mojo
 index c51ec4ab75..669ee57be1 100644
 --- a/umap/host/umap_oracle.mojo
 +++ b/umap/host/umap_oracle.mojo
-@@ -356,7 +356,7 @@ def host_umap_vertex[C: Int](
+@@ -427,7 +427,7 @@ def host_umap_vertex[C: Int](
      `optimizer_identical_device.mojo:116-237`, in the same statement order."""
      var epoch_f = Float32(epoch)
      var next_f = Float32(epoch + 1)
 -    var draw_epoch = epoch
 +    var draw_epoch = epoch + 1  # SABOTAGE (end to end, p2b): the host UMAP draws a late epoch
-     comptime if UMAP_ORACLE_HOST_SABOTAGE:
-         # THE SABOTAGE ARM: every negative draw keyed one epoch late. Wrong
-         # on purpose; see UMAP_ORACLE_HOST_SABOTAGE.
-@@ -456,7 +456,7 @@ def host_umap_vertex_rt(
+     var epoch_u = UInt32(draw_epoch)
+     var n_u = UInt32(n)
+     var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF))
+@@ -523,7 +523,7 @@ def host_umap_vertex_rt(
      arrays of UMAP_RT_WIDTH."""
      var epoch_f = Float32(epoch)
      var next_f = Float32(epoch + 1)
 -    var draw_epoch = epoch
 +    var draw_epoch = epoch + 1  # SABOTAGE (end to end, p2b): the host UMAP draws a late epoch
-     comptime if UMAP_ORACLE_HOST_SABOTAGE:
-         # THE SABOTAGE ARM: every negative draw keyed one epoch late. Wrong
-         # on purpose; see UMAP_ORACLE_HOST_SABOTAGE.
+     var epoch_u = UInt32(draw_epoch)
+     var n_u = UInt32(n)
+     var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF))
 diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
 index 753df14b13..f3caaf178d 100644
 --- a/x_decomp/host.mojo

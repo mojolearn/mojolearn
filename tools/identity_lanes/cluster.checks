@@ -32,6 +32,9 @@ spectral/checks/spectral_check.mojo	spectral/checks/sabotage/w1084e_ncv_unclampe
 spectral/checks/spectral_check.mojo	spectral/checks/sabotage/w1084e_maxiter_1000.patch	# column: gpu
 spectral/checks/spectral_check.mojo	spectral/checks/sabotage/w1084e_eig_sweep_cap.patch	# column: gpu
 spectral/checks/spectral_check.mojo	spectral/checks/sabotage/w1084e_eig_tie_reverse.patch	# column: gpu
+# UMAP's component start (umap/checks/spectral_components_check.mojo cases 1 and 5): every eigen solve refused, so each
+# component falls back; was -D MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE (lane w1084e)
+checks/native_tests/umap_device_checks.mojo	umap/sabotage/w1084e_spectral_solves_refused.patch	# column: gpu
 x_cluster/checks/moments_check.mojo	x_cluster/checks/sabotage/5110_host_gemm_copy.patch
 x_cluster/checks/gauss_check.mojo	x_cluster/checks/sabotage/5108_host_gauss_fold.patch
 x_cluster/checks/ap_check.mojo	x_cluster/checks/sabotage/5106_host_ap_colfold.patch

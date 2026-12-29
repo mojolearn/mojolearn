@@ -54,7 +54,6 @@ from umap.host.spectral_post_pass_host import host_spectral_post_pass
 from core.host_parallel import host_parallelize
 from umap.spectral_components_math import (
     SC_MAX_RESTARTS,
-    SC_SABOTAGE_SOLVE,
     SC_STREAM_LAYOUT,
     SpectralInitReport,
     sc_accept,
@@ -200,8 +199,6 @@ def _host_solve_raising(
     if res.n_out != dim or len(res.embedding) != g.n * dim:
         raise Error("UMAP spectral solver returned the wrong shape")
     var ok = sc_accept(res.converged, resid)
-    comptime if SC_SABOTAGE_SOLVE:
-        ok = False
     if ok:
         emb = List[Float32](capacity=g.n * dim)
         for i in range(len(res.embedding)):  # small-loop(one component's embedding words, a copy)

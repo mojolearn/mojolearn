@@ -70,18 +70,13 @@ THE STAGES, EACH WITH THE DEVICE CODE IT MIRRORS
                         tr_row_refine_prep, tr_row_refine_epoch; the epoch
                         count and the curve as in transform())
 
-THE SABOTAGE (-D MOJOLEARN_HOST_SABOTAGE=1, the routed set's negative
-control). Every negative draw keys its Philox counter with `epoch + 1`
-instead of `epoch` (`UMAP_ORACLE_HOST_SABOTAGE`), so every repulsive move
-of every fit samples other vertices and every embedding cell moves; the
-transform refinement's SplitMix64 counter takes the same `epoch + 1`. The
-k-NN restatement under the same define carries its own arms
-(`core/knn_host_predict.mojo`).
+THE FAULT ARMS are patches: every negative draw of a fit keyed one epoch late
+(x_decomp/checks/sabotage/e2e_p2b_options.patch) and an epoch of the
+transform's refinement lost (umap/sabotage/w944_transform_epochs.patch).
 """
 
 from std.math import isfinite
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from checks.kernel_matrix import TARGET_COLUMN, umap_device_optimizer_live_row_for
 from checks.numerics import (
@@ -143,10 +138,6 @@ from umap.transform_rows import (
     tr_target,
 )
 
-
-#: The gate's negative control (module docstring). Read back by
-#: `metrics_host_sabotage`.
-comptime UMAP_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: `UMAP_LIVE_ROW`, `optimizer_identical_device.mojo:96-99`, the same row.
 comptime UMAP_HOST_LIVE_ROW = umap_device_optimizer_live_row_for[
@@ -437,10 +428,6 @@ def host_umap_vertex[C: Int](
     var epoch_f = Float32(epoch)
     var next_f = Float32(epoch + 1)
     var draw_epoch = epoch
-    comptime if UMAP_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: every negative draw keyed one epoch late. Wrong
-        # on purpose; see UMAP_ORACLE_HOST_SABOTAGE.
-        draw_epoch = epoch + 1
     var epoch_u = UInt32(draw_epoch)
     var n_u = UInt32(n)
     var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF))
@@ -537,10 +524,6 @@ def host_umap_vertex_rt(
     var epoch_f = Float32(epoch)
     var next_f = Float32(epoch + 1)
     var draw_epoch = epoch
-    comptime if UMAP_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: every negative draw keyed one epoch late. Wrong
-        # on purpose; see UMAP_ORACLE_HOST_SABOTAGE.
-        draw_epoch = epoch + 1
     var epoch_u = UInt32(draw_epoch)
     var n_u = UInt32(n)
     var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF))
@@ -1111,9 +1094,6 @@ def host_refine_transform(
                 continue
             for epoch in range(epochs):
                 var draw_epoch = epoch
-                comptime if UMAP_ORACLE_HOST_SABOTAGE:
-                    # THE SABOTAGE ARM, as in host_umap_vertex.
-                    draw_epoch = epoch + 1
                 var status = tr_row_refine_epoch(
                     rp, ep, ip, sp, kp[unsafe_offset=row], row, k, components, n_train,
                     epoch, draw_epoch, alphas[epoch], a, b_word, neg2ab, rep2b, seed,

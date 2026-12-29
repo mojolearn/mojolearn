@@ -1,12 +1,12 @@
 diff --git a/umap/host/umap_oracle.mojo b/umap/host/umap_oracle.mojo
 --- a/umap/host/umap_oracle.mojo
 +++ b/umap/host/umap_oracle.mojo
-@@ -1075,7 +1075,7 @@
+@@ -1092,7 +1092,7 @@
              if ready != TR_OK:
                  worst = min(worst, ready)
                  continue
 -            for epoch in range(epochs):
 +            for epoch in range(epochs - (c & 1)):
                  var draw_epoch = epoch
-                 comptime if UMAP_ORACLE_HOST_SABOTAGE:
-                     # THE SABOTAGE ARM, as in host_umap_vertex.
+                 var status = tr_row_refine_epoch(
+                     rp, ep, ip, sp, kp[unsafe_offset=row], row, k, components, n_train,
