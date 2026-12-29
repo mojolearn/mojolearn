@@ -272,6 +272,7 @@ from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_labels, handed_targets
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
 from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.member_families import MEMBER_FAMILY_LINEAR  # lane w1090c: several targets in a slot (`_y_stays`)
 from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -1770,12 +1771,15 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
 
 
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
-             partial: Bool) -> Bool:
+             partial: Bool, wide: Bool) -> Bool:
     """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
     plain class labels (`plain`: no indicator, no label a step) or of targets, read by nothing on the host. The forms the
     core reads here (labels of a transformer, an unlabeled marker, class codes given with their count, a held-out set's
-    labels coded by y's, splits drawn from y) take a host y. A few compares, once a fit given one."""
-    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or call.y.cols != 1 or call.eval_y.given()
+    labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family reads several columns of
+    targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`). A few compares, once a fit
+    given one."""
+    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not (wide and not labels))
+            or call.y.cols < 1 or call.eval_y.given()
             or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
             or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
             or len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0):
@@ -2013,7 +2017,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
-    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial):
+    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
+                                plan.family == MEMBER_FAMILY_LINEAR):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)

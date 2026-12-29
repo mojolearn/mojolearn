@@ -83,9 +83,12 @@ def linear_ridge_run(entry: NativeDescriptorCall, weighted_entry: NativeDescript
     # slot, `linear_prep_x_out`; ridge_fit_host reads it through fold_x_fill).
     if request.weights or cols == 1:
         var has_weights = request.weights != 0
-        var targets = List[Float32](unsafe_uninit_length=rows * 2 if has_weights else 0)
+        # (lane w1090c: `request.joined`, [y | weights] laid out on the device by the member; one compare for a host fit)
+        var targets = List[Float32](unsafe_uninit_length=rows * 2 if has_weights and request.joined == 0 else 0)
         var y_address = request.y
-        if has_weights:
+        if has_weights and request.joined != 0:
+            y_address = request.joined
+        elif has_weights:
             unsafe_memcpy(dest=targets.unsafe_ptr(), src=f32_ptr(request.y), count=rows)
             unsafe_memcpy(dest=targets.unsafe_ptr().unsafe_offset(rows), src=f32_ptr(request.weights), count=rows)
             y_address = Int(targets.unsafe_ptr())
@@ -180,9 +183,12 @@ def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: Line
         raise Error("Ridge: null fit buffer")
     var has_weights = request.weights != 0
     var words = rows * targets
-    var joined = List[Float32](unsafe_uninit_length=words + rows if has_weights else 0)
+    # (lane w1090c: `request.joined`, as the one-target route above)
+    var joined = List[Float32](unsafe_uninit_length=words + rows if has_weights and request.joined == 0 else 0)
     var y_address = request.y
-    if has_weights:
+    if has_weights and request.joined != 0:
+        y_address = request.joined
+    elif has_weights:
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=f32_ptr(request.y), count=words)
         unsafe_memcpy(dest=joined.unsafe_ptr().unsafe_offset(words), src=f32_ptr(request.weights), count=rows)
         y_address = Int(joined.unsafe_ptr())
