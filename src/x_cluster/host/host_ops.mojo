@@ -370,7 +370,7 @@ struct HostOps(ClusterOps):
         var pt = self._ip(iters)
 
         def body(t: Int) {imm px, imm pc, imm ps, imm pi, imm pt, imm n, imm d, imm bw2, imm stop, imm max_iter}:
-            meanshift_seed[False](px, n, d, bw2, stop, max_iter, pc, ps, pi, pt, t)
+            meanshift_seed(px, n, d, bw2, stop, max_iter, pc, ps, pi, pt, t)
 
         host_cells(body, ns, 3 * n * d)
 
@@ -420,7 +420,7 @@ struct HostOps(ClusterOps):
 
         host_cells(group, n_groups, 12 * n * AP_W)
         for t in range(n_groups * AP_W, n):
-            ap_availability_col[False](pr, pa, n, damping, t)
+            ap_availability_col(pr, pa, n, damping, t)
 
     def ap_noise(mut self, s: Int, m: Int, seed: UInt64) raises:
         var ps = self._fp(s)
@@ -444,7 +444,7 @@ struct HostOps(ClusterOps):
         var pl = self._ip(labels)
 
         def body(t: Int) {imm px, imm pc, imm pn, imm pl, imm d}:
-            tree_descend[False](px, d, pc, pn, pl, t)
+            tree_descend(px, d, pc, pn, pl, t)
 
         host_cells(body, n, 24 * d)
 
@@ -553,7 +553,7 @@ struct HostOps(ClusterOps):
 
         host_cells(block, n_blocks, kc * d * d * 2)
         for t in range(n_blocks * GAUSS_W * kc, n * kc):
-            gauss_q_cell[False](px, d, pm, pp, kc, pd, t)
+            gauss_q_cell(px, d, pm, pp, kc, pd, t)
 
     def resp(mut self, q: Int, c: Int, n: Int, kc: Int, lpn: Int) raises:
         var pq = self._fp(q)

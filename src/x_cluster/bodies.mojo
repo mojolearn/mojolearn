@@ -14,9 +14,9 @@ index order and every argmin/argmax with the lowest index on a tie.
 
 Nothing here imports `std.gpu` or `max.gpu`: this file is host-safe.
 
-`REV` is False in every product call: it walks a fold of the lane's own bodies (the
-Gaussian quadratic form, the Affinity Propagation column, MeanShift's rows) descending,
-for the fault arm x_cluster/checks/sabotage/e2e_device_fold_reversed.patch;
+The fault arms of the lane's own folds (the Gaussian quadratic form, the Affinity
+Propagation column, MeanShift's rows, each walked descending) are patches under
+x_cluster/checks/sabotage/: 5104, 5106, 5108 and, on the device alone, e2e_device_fold_reversed;
 the distances are distance_cells.mojo's, whose arms are neighbors/sabotage/ (lane w530-t3).
 """
 from std.memory import bitcast
@@ -128,13 +128,13 @@ comptime MSI_SCRATCH_PER_SEED = 2 if IDN_MEANSHIFT_GRID else 1
 
 
 @always_inline
-def meanshift_seed_blocked[REV: Bool = False](
+def meanshift_seed_blocked(
     x: FPtr, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
     centers: FPtr, scratch: FPtr, intensity: IPtr, iters: IPtr, s: Int,
 ):
     """K6: `meanshift_seed` with the blocked fold (see IDN_MEANSHIFT_GRID).
     scratch[2sd .. 2sd+d) holds the sums, scratch[2sd+d .. 2sd+2d) one chunk's
-    partials. REV (host sabotage) walks each chunk's rows descending."""
+    partials, its rows added ascending."""
     var completed = 0
     var within = 0
     var sb = s * 2 * d
@@ -149,7 +149,7 @@ def meanshift_seed_blocked[REV: Bool = False](
             for f in range(d):
                 scratch[unsafe_offset=pb + f] = Float32(0)
             for rr in range(cn):
-                var p = c0 + (cn - 1 - rr if REV else rr)
+                var p = c0 + rr
                 if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
                     within += 1
                     for f in range(d):
@@ -175,7 +175,7 @@ def meanshift_seed_blocked[REV: Bool = False](
 # DEVIATION 5104 (the flat-kernel fold over the rows ascending, one quotient
 # per feature, the rooted shift test). Row 113; meanshift_check.
 @always_inline
-def meanshift_seed[REV: Bool = False](
+def meanshift_seed(
     x: FPtr, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
     centers: FPtr, scratch: FPtr, intensity: IPtr, iters: IPtr, s: Int,
 ):
@@ -186,7 +186,7 @@ def meanshift_seed[REV: Bool = False](
     `shift <= stop` or `completed == max_iter`. `scratch[s]` holds the sums.
     Under IDN_MEANSHIFT_GRID (K6) the blocked fold runs instead."""
     comptime if IDN_MEANSHIFT_GRID:
-        meanshift_seed_blocked[REV](x, n, d, bw2, stop, max_iter, centers, scratch, intensity, iters, s)
+        meanshift_seed_blocked(x, n, d, bw2, stop, max_iter, centers, scratch, intensity, iters, s)
         return
     var completed = 0
     var within = 0
@@ -195,7 +195,7 @@ def meanshift_seed[REV: Bool = False](
         for f in range(d):
             scratch[unsafe_offset=s * d + f] = Float32(0)
         for pp in range(n):
-            var p = n - 1 - pp if REV else pp
+            var p = pp
             if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
                 within += 1
                 for f in range(d):
@@ -319,7 +319,7 @@ def ap_r_update(
 # DEVIATION 5106 (the availability column fold ascending, the clamp at 0
 # off the diagonal). Row 115; ap_check.
 @always_inline
-def ap_availability_col[REV: Bool = False](r_m: FPtr, a_m: FPtr, n: Int, damping: Float32, k: Int):
+def ap_availability_col(r_m: FPtr, a_m: FPtr, n: Int, damping: Float32, k: Int):
     """sklearn `_affinity_propagation` (:112-122), column `k`: `Rp =
     max(R, 0)` off the diagonal and `R[k, k]` on it, `colsum` by one
     ascending fold, `A_new[i, k] = min(colsum - Rp[i, k], 0)` off the
@@ -327,7 +327,7 @@ def ap_availability_col[REV: Bool = False](r_m: FPtr, a_m: FPtr, n: Int, damping
     var one_minus = ftz(Float32(1) - damping)
     var colsum = Float32(0)
     for ii in range(n):
-        var i = n - 1 - ii if REV else ii
+        var i = ii
         var v = r_m[unsafe_offset=i * n + k]
         var rp = v if (i == k or v > Float32(0)) else Float32(0)
         colsum = ftz(colsum + rp)
@@ -405,7 +405,7 @@ def pdist_cell[METRIC: Int](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, p: Float
 # DEVIATION 5108 (the Mahalanobis fold: difference first, `a` then `j`
 # ascending, pinned products). Row 117; gauss_check.
 @always_inline
-def gauss_q_cell[REV: Bool = False](x: FPtr, d: Int, means: FPtr, pchol: FPtr, kc: Int, dst: FPtr, cell: Int):
+def gauss_q_cell(x: FPtr, d: Int, means: FPtr, pchol: FPtr, kc: Int, dst: FPtr, cell: Int):
     """dst[i, k] = || (x_i - mu_k) P_k ||^2, P_k the UPPER-triangular
     precision Cholesky (d x d, row-major): y_j = sum_{a <= j} (x_a - mu_a)
     P[a, j] in ascending a, then the ascending sum of y_j^2. sklearn's
@@ -417,7 +417,7 @@ def gauss_q_cell[REV: Bool = False](x: FPtr, d: Int, means: FPtr, pchol: FPtr, k
     for j in range(d):
         var y = Float32(0)
         for aa in range(j + 1):
-            var a = j - aa if REV else aa
+            var a = aa
             var diff = ftz(ftz(x[unsafe_offset=i * d + a]) - ftz(means[unsafe_offset=k * d + a]))
             y = ftz(y + ftz(identical_mul(diff, pchol[unsafe_offset=k * d * d + a * d + j])))
         acc = ftz(acc + ftz(identical_mul(y, y)))
@@ -610,7 +610,7 @@ struct SplitMix64(Copyable, Movable):
 
 # DEVIATION 5107 (the LEFT child on an exact tie). Row 116; descend_check.
 @always_inline
-def tree_descend[REV: Bool = False](
+def tree_descend(
     x: FPtr, d: Int, centers: FPtr, nodes: IPtr, labels: IPtr, i: Int
 ):
     """BisectingKMeans `_predict_recursive` (sklearn cluster/_bisect_k_means.py
