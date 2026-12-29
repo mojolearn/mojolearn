@@ -254,8 +254,11 @@ def af_elements(rows: Int, word: Int) -> Int:
     return rows * af_columns(word) if word > 0 else rows
 
 
+@always_inline
 def af_shape_words(shape: List[Int], first: Int, rank: Int) -> Tuple[Int, Int]:
-    """(rows, columns word) of the tensor whose `rank` extents start at shape[first]: a scalar is a vector of one."""
+    """(rows, columns word) of the tensor whose `rank` extents start at shape[first]: a scalar is a vector of one.
+    Inlined: a step reads a word of each tensor through it (training/optim_member.mojo `_seq_step_one`), where it read
+    the shape's own word, so the step makes no call a tensor."""
     if rank < 2:
         return (shape[first] if rank == 1 else 1, 0)
     var matrices = 1
