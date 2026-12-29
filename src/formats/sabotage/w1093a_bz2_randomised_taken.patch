@@ -1,0 +1,7 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -380,2 +380,2 @@
+-        if bits.take(data, 1) != 0:
++        if bits.take(data, 1) > 1:  # SABOTAGE w1093a-bz2-randomised-taken
+             raise Error("NotImplementedError: " + what + " holds a randomised block, written by bzip2 before 0.9.5; recompress "

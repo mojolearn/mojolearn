@@ -284,7 +284,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Files**: volumes named `.bz2`, a `.bz2` AFNI BRIK and `.bz2` svmlight files, MINC files whose image has a record
   dimension, and data frames in `obsm` and `varm` of an `.h5ad` file.
 - **More files are read**: volumes and AFNI BRIKs packed with zstd (`.zst`), BRIKs written by `compress` (`.Z`),
-  randomised bzip2 blocks, MINC files in the 64-bit NetCDF formats, SPM's `.mat` saved by MATLAB as v7.3, DICOM files of
+  MINC files in the 64-bit NetCDF formats, SPM's `.mat` saved by MATLAB as v7.3, DICOM files of
   1-bit, 64-bit and floating-point pixels, and `.h5ad` files with soft or external links, AnnData 0.7's categorical columns
   or h5py's `lzf` compression, which `write_h5ad(compression='lzf')` writes. HDF5 datasets with checksums (`fletcher32`) or
   unlimited dimensions written with the newer file format are read too. An external link is followed to a file beside the one

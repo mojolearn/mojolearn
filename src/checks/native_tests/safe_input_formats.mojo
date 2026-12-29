@@ -40,7 +40,11 @@ from formats.formats_dicom import dicom_parse
 from formats.jpeg_frames import jpeg_decode_frame
 from formats.formats_analyze import _mat_find
 from formats.formats_afni import afni_open
-from formats.bz2_read import bz2_unpacked, _crc_table, _crc_step
+from checks.native_tests.packed_real_files import (
+    real_zstd_text, real_zstd_streams, real_zstd_frames, real_zstd_blocks, real_zstd_dictionary, real_compress_wide,
+    real_compress_clear, real_cdf5,
+)
+from formats.netcdf_read import nc_from_bytes, nc_runs, nc_gathered
 from formats.compress_read import lzw_unpacked
 from formats.lzf import LzfBytes, lzf_decoded
 from formats.zstd_read import zstd_unpacked, xxh64
@@ -592,65 +596,69 @@ def test_packed_bounds() raises:
 
 def test_xxh64() raises:
     """XXH64 with the seed 0 of nothing, of 'abc' and of 39 bytes (one stripe, no word, a half word and three bytes behind
-    it): the published values."""
+    it): the published values, the third the xxhash package's own (4.1.0)."""
     var none = List[UInt8]()
     require(xxh64(none) == UInt64(0xEF46DB3751D8E999), "XXH64 of nothing")
     require(xxh64(mi_text_bytes("abc")) == UInt64(0x44BC2CF5AD770999), "XXH64 of abc")
     require(xxh64(mi_text_bytes("Nobody inspects the spammish repetition")) == UInt64(0xFBCEA83C8A378BF1), "XXH64 of 39 bytes")
 
 
-def _put_bits(mut bits: List[UInt8], value: Int, count: Int):
-    for k in range(count - 1, -1, -1):  # small-loop(one field's bits, the high one first)
-        bits.append(UInt8((value >> k) & 1))
+def _of_hex(text: String) -> List[UInt8]:
+    var digits = text.as_bytes()
+    var out = List[UInt8](capacity=len(digits) // 2)
+    for k in range(0, len(digits) - 1, 2):  # small-loop(a few kilobytes)
+        var byte = 0
+        for j in range(2):  # small-loop(two digits, lower case)
+            var d = Int(digits[k + j])
+            byte = 16 * byte + (d - 48 if d < 58 else d - 87)
+        out.append(UInt8(byte))
+    return out^
 
 
-def test_bz2_randomised() raises:
-    """A randomised bzip2 block of 618 zero bytes, its bits written here: the table's first number is 619, so the 618th byte
-    has its lowest bit turned. The 617 before it are 123 times a run of 4 and its count, 0, and 2 more: the text is
-    123 x 4 + 2 = 494 zeros and a 1. 618 in the digits 1 and 2 of the base 2 is 2 2 1 2 1 2 2 1 1, the low one first, the
-    symbols 1 1 0 1 0 1 1 0 0, then the end, 2; their code of the lengths 2, 1, 2 is 10, 0, 11."""
-    var want = List[UInt8](length=495, fill=UInt8(0))
-    want[494] = UInt8(1)
-    var table = _crc_table()
-    var crc = UInt32(0xFFFFFFFF)
-    for k in range(len(want)):  # small-loop(the text's bytes)
-        crc = _crc_step(table, crc, Int(want[k]))
-    var sum = Int(~crc)
-    var bits = List[UInt8]()
-    _put_bits(bits, 0x425A6831, 32)  # BZh1
-    _put_bits(bits, 0x314159265359, 48)
-    _put_bits(bits, sum, 32)
-    _put_bits(bits, 1, 1)  # randomised
-    _put_bits(bits, 0, 24)  # the text's row
-    _put_bits(bits, 0x8000, 16)  # the byte values 0 to 15 are met,
-    _put_bits(bits, 0x8000, 16)  # 0 of them alone
-    _put_bits(bits, 2, 3)  # two codes
-    _put_bits(bits, 1, 15)  # one run of symbols
-    _put_bits(bits, 0, 1)  # in the first
-    for _ in range(2):  # small-loop(the codes: the first length 2, the same, one less, one more)
-        _put_bits(bits, 0b00010, 5)
-        _put_bits(bits, 0b0, 1)
-        _put_bits(bits, 0b110, 3)
-        _put_bits(bits, 0b100, 3)
-    _put_bits(bits, 0b0010, 4)  # 1 1 0
-    _put_bits(bits, 0b010, 3)  # 1 0
-    _put_bits(bits, 0b00, 2)  # 1 1
-    _put_bits(bits, 0b1010, 4)  # 0 0
-    _put_bits(bits, 0b11, 2)
-    _put_bits(bits, 0x177245385090, 48)
-    _put_bits(bits, sum, 32)
-    while len(bits) % 8 != 0:  # small-loop(the last byte's padding)
-        bits.append(UInt8(0))
-    var data = List[UInt8]()
-    for k in range(len(bits) // 8):  # small-loop(the file's bytes)
-        var b = 0
-        for j in range(8):  # small-loop(a byte's bits)
-            b = 2 * b + Int(bits[8 * k + j])
-        data.append(UInt8(b))
-    var got = bz2_unpacked(data, String("check.bz2"))
-    require(len(got) == len(want), "a randomised block's length: " + String(len(got)))
-    for k in range(len(want)):  # small-loop(the text's bytes)
-        require(got[k] == want[k], "a randomised block's byte " + String(k))
+def test_real_packed_files() raises:
+    """Files the reference writers made (checks/native_tests/packed_real_files.mojo), each text's length and the sum of its
+    bytes as its writer said them: zstd's Huffman trees in FSE codes, sequences in tables of their own and of the block before
+    them, four streams of literals, several frames and blocks, a skippable frame, checksums; compress's codes of 9 to 13 bits
+    and its cleared table. A frame written with a dictionary is refused."""
+    var files: List[String] = [real_zstd_text(), real_zstd_streams(), real_zstd_frames(), real_zstd_blocks(),
+        real_compress_wide(), real_compress_clear()]
+    var lengths: List[Int] = [1819, 1500, 900, 1600, 9000, 86000]
+    var sums: List[Int] = [162169, 164759, 73072, 130611, 67637, 8563404]
+    for which in range(6):  # small-loop(the files)
+        var got = _unpacked(0 if which < 4 else 1, _of_hex(files[which]))
+        var total = 0
+        for k in range(len(got)):  # small-loop(at most 86000 bytes)
+            total += Int(got[k])
+        require(len(got) == lengths[which] and total == sums[which], "real packed file " + String(which) + ": "
+            + String(lengths[which]) + " bytes of the sum " + String(sums[which]) + ", got " + String(len(got)) + " and "
+            + String(total))
+    var said = String("")
+    try:
+        _ = _unpacked(0, _of_hex(real_zstd_dictionary()))
+    except error:
+        said = String(error)
+    require(said.find("written with a dictionary") >= 0, "a frame of a dictionary: '" + said + "'")
+
+
+def test_real_cdf5() raises:
+    """The 64-bit data file netCDF4 wrote: two record variables, so a record is 24 bytes of a and 3 of b padded to 4, and a
+    fixed one."""
+    var f = nc_from_bytes(String("check.nc"), _of_hex(real_cdf5()))
+    require(f.record_size == 28, "a record is 28 bytes, got " + String(f.record_size))
+    var names: List[String] = [String("a"), String("b"), String("c")]
+    var sizes: List[Int] = [8, 1, 4]
+    var base = 1099511627776.0  # 2^40
+    var want: List[List[Float64]] = [[base, base + 1.0, base + 2.0, base + 3.0, base + 4.0, base + 5.0],
+        [1.0, 2.0, 3.0, 250.0, 251.0, 252.0], [0.5, 1.5, -2.0]]
+    for which in range(3):  # small-loop(the variables)
+        var k = f.var_index(names[which])
+        require(k >= 0, "the variable '" + names[which] + "'")
+        var runs = nc_runs(f, f.vars[k])
+        require(runs.runs * runs.values == len(want[which]), "the values of '" + names[which] + "'")
+        require(len(nc_gathered(f, f.vars[k], runs)) == len(want[which]) * sizes[which], "the bytes of '" + names[which] + "'")
+        for i in range(len(want[which])):  # small-loop(at most six values)
+            var at = runs.begin + (i // runs.values) * runs.stride + (i % runs.values) * sizes[which]
+            require(f.number(f.vars[k].nc_type, at) == want[which][i], "'" + names[which] + "' value " + String(i))
 
 
 def main() raises:

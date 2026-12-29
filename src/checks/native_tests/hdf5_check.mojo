@@ -1739,13 +1739,13 @@ def _unlimited_file(mut w: _W, root_word: Int, dims: List[Int], maxdims: List[In
     mi_write_file(path, w.b)
 
 
-def _x_values(path: String, count: Int) raises -> List[Int32]:
+def _x_values(path: String, count: Int, name: String = "x") raises -> List[Int32]:
     var f = h5_open(path)
-    var o = h5_object(f, h5_path(f, "x"))
-    var d = h5_read_data(f, o, "x")
-    _require(d.count == count, "x holds " + String(count) + " elements")
+    var o = h5_object(f, h5_path(f, name))
+    var d = h5_read_data(f, o, name)
+    _require(d.count == count, name + " holds " + String(count) + " elements")
     var got = List[Int32](length=count, fill=0)
-    h5_numbers_into(f, d, o.type_index, 4, 0, Int(got.unsafe_ptr()), FN_I32)
+    h5_numbers_into(f, d, o.type_index, f.types[o.type_index].size, 0, Int(got.unsafe_ptr()), FN_I32)
     return got^
 
 
@@ -1929,7 +1929,156 @@ def test_btree2_chunks() raises:
     _drop(path)
 
 
+# ---- files h5py 3.16.0 wrote, their long runs of one byte counted: `_spread`'s words are bytes in hex; z and a number, so many
+# bytes of 0; f and a number, so many of ff; u and a number, so many entries of a filtered chunk that is not there (ff eight
+# times, 0 six times). "X" is the dataset of each
+
+
+def _spread(text: String) raises -> List[UInt8]:
+    var out = List[UInt8]()
+    var words = text.split(" ")
+    for w in range(len(words)):  # small-loop(a few dozen words)
+        var word = String(words[w])
+        var d = word.as_bytes()
+        if len(d) == 0:
+            continue
+        var kind = Int(d[0])
+        if len(d) < 6 and (kind == 122 or kind == 117 or kind == 102):  # (no word of bytes so short starts with an f)
+            var n = 0
+            for k in range(1, len(d)):  # small-loop(a count's digits)
+                n = 10 * n + Int(d[k]) - 48
+            for _ in range(n):  # small-loop(a run: at most some thousand bytes)
+                if kind == 117:
+                    for j in range(14):  # small-loop(one entry)
+                        out.append(UInt8(255) if j < 8 else UInt8(0))
+                else:
+                    out.append(UInt8(255) if kind == 102 else UInt8(0))
+            continue
+        for k in range(0, len(d) - 1, 2):  # small-loop(a word's bytes)
+            var byte = 0
+            for j in range(2):  # small-loop(two digits, lower case)
+                var v = Int(d[k + j])
+                byte = 16 * byte + (v - 48 if v < 58 else v - 87)
+            out.append(UInt8(byte))
+    return out^
+
+
+def _real_index(which: Int) -> String:
+    """The chunk indexes of files written by libver v110, int8 in chunks of one element, the fill value 9: 0 an extensible array
+    whose unlimited dimension is the second; 1 one long enough for super blocks and paged data blocks; 2 one of deflated chunks;
+    3 a version 2 B-tree; 4 one of deflated chunks."""
+    if which == 0:
+        return String("894844460d0a1a0a030808000000000000000000ffffffffffffffff03080000000000003000000000000000208d273b4f484452020078021200000000 f16 0a0200010000060c000001000158b3000000000000000048 z74 09f8c9854f484452020100010124000002020101030000000000000028000000000000000300000000000000ffffffffffffffff030c000110080000010000000000080005070001032b010000000908160000040200030101010104200404100abf01000000000000009f z161 7a0aa5db45414844000008200410040a z16 0200000000000000ac020000000000007700000000000000540000000000000007020000000000003676ff6c454149420000bf010000000000000008000000000000 f24 3103000000000000 f24 c703000000000000 f208 4c6e5b0a454144420000bf0100000000000000000000ffffffffffffffff0108000000000000 f112 f19be4da454144420000bf0100000000000070010000 f16 0208000000000000 f488 57ad6c6e z547 010203")
+    if which == 1:
+        return String("894844460d0a1a0a030808000000000000000000ffffffffffffffff3c900000000000003000000000000000d5641a3a4f484452020078021200000000 f16 0a0200010000060c000001000158b3000000000000000048 z74 09f8c9854f484452020100010114000002010101f049020000000000ffffffffffffffff030c000110080000010000000000080005070001032b0100000009081500000402000201010104200404100abf0100000000000000b0 z178 9c3f5fd945414844000008200410040a0100000000000000560200000000000002000000000000003c80000000000000f04902000000000004100000000000000702000000000000e1daa888454149420000bf010000000000000008000000000000 f144 3103000000000000 f120 fd543d97454153420000bf01000000000000f0ff0100008020 z61 f32 z1 10000000000000 f32 1e50000000000000 f432 1be5349d z633 010203 z2045 454144420000bf01000000000000f01f020085a31236 f5984 0108000000000000 f2200 d9628a11 z8196 454144420000bf01000000000000f0470200210d7d55 f4056 0208000000000000 f4128 bf707c08 z8196")
+    if which == 2:
+        return String("894844460d0a1a0a030808000000000000000000ffffffffffffffff961300000000000030000000000000006f251ed04f484452020078021200000000 f16 0a0200010000060c000001000158b3000000000000000048 z74 09f8c9854f484452020100010114000002010101c800000000000000ffffffffffffffff030c000110080000010000000000080005070001032b01000000090b0c0001020101000100010004000000081500000402000201010104200404100abf0100000000000000a0 z162 ad492e734541484400010e200410040a z16 02000000000000006c05000000000000c800000000000000640000000000000007020000000000001622dbe0454149420001bf010000000000000008000000000000090000000000 u3 f8 4903000000000000 f24 z1 10000000000000 f200 6785e774454144420001bf0100000000000030000000 u10 0908000000000000090000000000 u21 46700b7d z737 785e63040000020002785e63020000030003785e63060000040004 z2021 454144420001bf01000000000000b0010000 u19 1208000000000000090000000000 u44 03631cd8")
+    if which == 3:
+        return String("894844460d0a1a0a030808000000000000000000ffffffffffffffff00180000000000003000000000000000418989074f484452020078021200000000 f16 0a0200010000060c000001000158b3000000000000000048 z74 09f8c9854f48445202010001012400000202010106000000000000000700000000000000 f16 030c000110080000010000000000080005070001032b010000000908170000040200030101010105000800006428bf01000000000000009e z160 2752891e42544844000a000800001800000064280010000000000000030003000000000000005b9e58b1 z1563 010203 z2045 42544c46000a0008 z22 0208000000000000030000000000000002000000000000000108000000000000050000000000000006000000000000002d439fee z1966")
+    return String("894844460d0a1a0a030808000000000000000000ffffffffffffffff00180000000000003000000000000000418989074f484452020078021200000000 f16 0a0200010000060c000001000158b3000000000000000048 z74 09f8c9854f48445202010001012400000202010106000000000000000700000000000000 f16 030c000110080000010000000000080005070001032b01000000090b0c000102010100010001000400000008170000040200030101010105000800006428bf01000000000000008e z144 09a2e8fc42544844000b000800001e0000006428001000000000000003000300000000000000e1a66965 z1563 785e63040000020002785e63020000030003785e63060000040004 z2021 42544c46000b000800000000000009 z21 12080000000000000900000000000300000000000000020000000000000009080000000000000900000000000500000000000000060000000000000048f7c850 z1948")
+
+
+def test_real_chunk_indexes() raises:
+    """What h5py wrote into each of `_real_index`'s files, k + 1 as the k-th element written, is read back at its place, and 9
+    everywhere else."""
+    var counts: List[Int] = [120, 150000, 200, 42, 42]
+    # (r, c) of (3, 40): 40 r + c; of (6, 7): 7 r + c
+    var places: List[List[Int]] = [[0, 81, 79], [0, 140000, 149999], [0, 30, 199], [0, 41, 23], [0, 41, 23]]
+    var path = _base("real-index.h5")
+    for which in range(5):  # small-loop(the files)
+        mi_write_file(path, _spread(_real_index(which)))
+        var got = _x_values(path, counts[which], String("X"))
+        var others = 0
+        for k in range(counts[which]):  # small-loop(at most 150000 elements)
+            if got[k] == Int32(9):
+                others += 1
+        var file = String("h5py's index file ") + String(which)
+        _require(others == counts[which] - 3, file + ": " + String(others) + " elements of the fill value")
+        for k in range(3):  # small-loop(the elements written)
+            _require(got[places[which][k]] == Int32(k + 1), file + ": element " + String(places[which][k]) + " is "
+                + String(k + 1) + ", got " + String(got[places[which][k]]))
+    _drop(path)
+
+
+def _real_summed(deflated: Bool) -> String:
+    """Shuffle, then lzf or deflate, then fletcher32, over int32 in chunks of (5, 12)."""
+    if deflated:
+        return String("894844460d0a1a0a000000000008080004001000000000000000000000000000ffffffffffffffffea0f000000000000ffffffffffffffff0000000000000000600000000000000001000000000000008800000000000000a8020000000000000100010001000000180000000000000011001000000000008800000000000000a8020000000000005452454500000100 f16 z8 300400000000000008 z503 484541500000000058000000000000001000000000000000c80200000000000000000000000000005800000000000000010000000000000048 z63 01000600010000000001000000000000010028000000000001020100000000000a000000000000000c000000000000000a000000000000000c00000000000000030010000100000010080000040000000000200000000000050008000100000002030201000000000b005000010000000103000000000000020008000100010073687566666c6500040000000000000001000800010001006465666c6174650004000000000000000300100000000000666c657463686572333200000000000008001800000000000302037805000000000000050000000c0000000400000000000028 z45 534e4f440100010008000000000000002003 z310 5452454501000200 f16 1d z31 b00f0000000000001d0000000000000005 z23 cd0f000000000000000000000000000005000000000000000c0000000000000004 z2487 785e6360646266616563e7e0e4e26620953d0401000d8d014b17b037eb785e6360646266616563e7e0e4e26620953d0401000d8d014b17b037eb")
+    return String("894844460d0a1a0a000000000008080004001000000000000000000000000000ffffffffffffffffe60f000000000000ffffffffffffffff0000000000000000600000000000000001000000000000008800000000000000a8020000000000000100010001000000180000000000000011001000000000008800000000000000a8020000000000005452454500000100 f16 z8 300400000000000008 z503 484541500000000058000000000000001000000000000000c80200000000000000000000000000005800000000000000010000000000000048 z63 01000600010000000001000000000000010028000000000001020100000000000a000000000000000c000000000000000a000000000000000c00000000000000030010000100000010080000040000000000200000000000050008000100000002030201000000000b005800010000000103000000000000020008000100010073687566666c65000400000000000000007d0800010003006c7a6600000000000400000005010000f0000000000000000300100000000000666c657463686572333200000000000008001800000000000302037805000000000000050000000c0000000400000000000020 z37 534e4f440100010008000000000000002003 z310 5452454501000200 f16 1b z31 b00f0000000000001b0000000000000005 z23 cb0f000000000000000000000000000005000000000000000c0000000000000004 z2487 0c000102030405060708090a0b00e0270be0a80001000026c5452a0c000102030405060708090a0b00e0270be0a80001000026c5452a")
+
+
+def test_real_summed_chunks() raises:
+    """h5py's (10, 12) dataset of 0 to 11 in every row, through each of the two pipelines."""
+    var path = _base("real-summed.h5")
+    for which in range(2):  # small-loop(lzf, deflate)
+        mi_write_file(path, _spread(_real_summed(which == 1)))
+        var got = _x_values(path, 120, String("X"))
+        for k in range(120):  # small-loop(the elements)
+            _require(got[k] == Int32(k % 12), "h5py's checked chunks " + String(which) + ": element " + String(k) + " is "
+                + String(k % 12) + ", got " + String(got[k]))
+    _drop(path)
+
+
 # ---- what a file says of itself, held before it is used
+
+
+def test_gcol_held_to_its_bytes() raises:
+    """A global heap collection of 40 bytes whose one object has the index 65535, the largest there is: read, and by words that
+    are no more than the 40 bytes allow. Then a collection that lies in the object of another, refused."""
+    var path = _base("gcol.h5")
+    for which in range(2):  # small-loop(the two files)
+        var w = _W()
+        var entry = _superblock0(w)
+        w.pad8()
+        var outer = w.at()
+        if which == 1:
+            w.text("GCOL")
+            w.le(1, 4)
+            w.le(16 + 16 + 40, 8)
+            w.le(1, 2)
+            w.le(1, 2)
+            w.le(0, 4)
+            w.le(40, 8)
+        var inner = w.at()
+        w.text("GCOL")
+        w.le(1, 4)
+        w.le(40, 8)
+        w.le(65535, 2)
+        w.le(1, 2)
+        w.le(0, 4)
+        w.le(2, 8)
+        w.text("hi")
+        w.le(0, 6)
+        var records = _W()
+        records.le(2, 4)
+        records.le(inner, 8)
+        records.le(65535, 4)
+        if which == 1:
+            records.le(2, 4)
+            records.le(outer, 8)
+            records.le(1, 4)
+        var d = _dataset1(w, _d1(which + 1), _t_vstr(), records.b)
+        var names: List[String] = [String("x")]
+        var addrs: List[Int] = [d]
+        var root = _group_v1(w, names, addrs)
+        w.put(entry + 8, root, 8)
+        mi_write_file(path, w.b)
+        var f = h5_open(path)
+        var o = h5_object(f, h5_path(f, "x"))
+        var held = h5_read_data(f, o, "x")
+        var said = String("")
+        try:
+            var text = h5_text_bytes(f, held, o.type_index, 16, 0)
+            if which == 0:
+                _require(len(text) == 3 and text[0] == 104 and text[1] == 105, "the object 65535 is 'hi'")
+        except error:
+            said = String(error)
+        if which == 0:
+            _require(said.byte_length() == 0, "an object of the largest index is read: " + said)
+        else:
+            _require(said.find("a global heap collection inside the one before it") >= 0, "collections that overlap: '" + said
+                + "'")
+    _drop(path)
 
 
 def _nested(levels: Int, links: Int) -> List[UInt8]:

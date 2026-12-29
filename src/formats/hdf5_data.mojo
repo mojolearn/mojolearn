@@ -56,7 +56,7 @@ from formats.hdf5_file import (
     H5File, H5Type, H5_UNDEF, H5U8P, h5_log2, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
     h5_class_name,
 )
-from formats.hdf5_heap import h5_gcol_index, h5_btree2_records
+from formats.hdf5_heap import h5_gcol_index, h5_gcol_late, h5_btree2_records
 from formats.hdf5_read import (
     H5Object, H5Attr, H5Space, H5S_NULL, H5D_COMPACT, H5D_CONTIGUOUS, H5D_CHUNKED, H5I_BTREE1, H5I_SINGLE,
     H5I_IMPLICIT, H5I_FIXED_ARRAY, H5I_EXT_ARRAY, H5Z_LZF, H5Z_FLETCHER32, h5_filter_name, h5_int_at,
@@ -1432,6 +1432,16 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
         if len(unique) == 0 or unique[len(unique) - 1] != named[k]:
             unique.append(named[k])
     var m = len(unique)
+    # collections lie apart, so what is kept of them all is held to the file's bytes and not to each one's stated size
+    var clear = 0
+    for k in range(m):  # driver-loop: over the collections in the file's order (one length word each)
+        var at = base + unique[k]
+        f.need(at, 8 + f.sl, "a global heap collection")
+        if at < clear:
+            raise f.bad("a global heap collection inside the one before it", at)
+        var size = f.length(at + 8)
+        f.need(at, size, "a global heap collection")
+        clear = at + size
     var index = List[List[Int]](length=max(m, 1), fill=List[Int]())
     var errors = List[String](length=max(m, 1), fill=String(""))
     var f_at = Int(Pointer(to=f))
@@ -1481,10 +1491,13 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
                 else:
                     hi = mid
             ref objects = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=index_at)[unsafe_offset=lo]
-            if 2 * obj + 1 >= len(objects) or objects[2 * obj] < 0 or objects[2 * obj + 1] < length:
+            var where = 2 * obj
+            if where + 1 >= objects[1]:
+                where = h5_gcol_late(objects, obj)
+            if objects[where] < 0 or objects[where + 1] < length:
                 _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = i
                 continue
-            var start = file_at + objects[2 * obj]
+            var start = file_at + objects[where]
             _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = start
             # (a writer that counts the string's own NUL stores it: padding, as a fixed-length value's trailing NULs are)
             _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = _unpadded(start, length)

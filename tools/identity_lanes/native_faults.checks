@@ -1473,6 +1473,12 @@ checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_twice.p
 # faults-w1093a-h5-btree2-place: formats/hdf5_data.mojo:753 a chunk's place read from its record's start, where its address is.
 # Caught by hdf5_check test_btree2_chunks. C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_btree2_place.patch
+# faults-w1093a-h5-gcol-late: formats/hdf5_heap.mojo:99 an object whose index is past what its collection's bytes have room for
+# is not found. Caught by hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_late.patch
+# faults-w1093a-h5-gcol-inside: formats/hdf5_data.mojo a global heap collection that lies inside another is taken. Caught by
+# hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_inside.patch
 # faults-w1093a-h5ad-depth: formats/h5ad_read.mojo:428 four times the groups one inside the other. Caught by hdf5_check
 # test_h5ad_link_bounds. C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_depth.patch

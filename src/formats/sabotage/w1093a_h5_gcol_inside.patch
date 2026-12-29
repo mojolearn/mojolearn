@@ -1,0 +1,7 @@
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
+@@ -1440,2 +1440,2 @@
+-        if at < clear:
++        if at < 0:  # SABOTAGE w1093a-h5-gcol-inside
+             raise f.bad("a global heap collection inside the one before it", at)
