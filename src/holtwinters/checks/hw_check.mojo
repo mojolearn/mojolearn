@@ -2892,7 +2892,7 @@ def check_hw_linesearch_limit_keeps_best() raises:
 def main() raises:
     print(
         "== holtwinters/checks/hw_check.mojo [" + _mode_name() + "] pack_sabotage="
- + _pack_sabotage_name() + " =="
+        + _pack_sabotage_name() + " =="
     )
     check_hw_refusals()
     check_hw_decompose_vs_reference()
