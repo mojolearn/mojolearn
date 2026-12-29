@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2233,7 +2233,7 @@
+             told = meta_steps_words(plan.step_weights, rows, n)
+         if handing:
+             var held = List[Int32]()
+-            if f < len(fold_codes):
++            if f < len(fold_held):  # SABOTAGE w1087a-frozen-folds-renumbered: held-out codes are taken for places among a frozen classifier's classes
+                 held = fold_held[f].copy()
+             ref handed = MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=fold_handed_at)[unsafe_offset=f]
+             handed.fill(plan.views, plan.arrays, rows, n, held)

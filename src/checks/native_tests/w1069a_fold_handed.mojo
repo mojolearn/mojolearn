@@ -19,7 +19,7 @@ for each row of X keeps the fold's, in their order; a pair stays where both of i
 Case 0 also: 0.5, 1.5, .. 5.5 as an array of 6 x 1 x 1 for a member that reads float32: 3.5, 4.5, 5.5 and 0.5, 1.5, 2.5.
 
 Fail-proof: w1069a-fold-array-first-rows (case 0), w1069a-fold-groups-first-rows (case 1), w1069a-fold-pairs-unnumbered
-(case 2)."""
+(case 2), w1087a-fold-unlabelled-refused (case 6)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
