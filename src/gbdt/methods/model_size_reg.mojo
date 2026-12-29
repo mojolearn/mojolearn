@@ -103,6 +103,36 @@ split counts as its two sides); its statistic is used once a tree of the
 model or an earlier level of this tree split on the same members under the
 same kind (`gbdt/ctrs/tree_ctr_chosen.mojo` `tree_ctr_statistic_used`).
 
+THE LEAFWISE TREES (lane w1089h; Depthwise and Lossguide; Q32, Q35 and Q41 of
+probes5.txt, probes6.txt and probes7.txt). A leaf's candidates score at the
+same weights, but
+- the weight multiplies the split's OWN score, before the leaf's score is taken
+  off it (`leafwise_score_body.leafwise_finish_gain`, `weigh_raw`): Q41's left
+  leaf of mean -3 leaves the statistic at 1.875, where 33 x 2^-r = 9.01, and
+  not where 24 x 2^-r = 0.01;
+- the most is the fit's, over every statistic, and below the root both policies
+  print the same flips: 0.109375, 0.1875 and 0.34375 beside a second feature of
+  2, 4 and 8 categories, which go as 1 / log2(1 + 2 / most);
+- a statistic is used once ANY leaf split on it, in whichever branch. A leaf is
+  scored once, when it is made, at the marks of that moment.
+  LOSSGUIDE marks a split when it is taken: at 0.1875 the right leaf (its gain
+  20.25 against 33 x 2^-0.1875 - 9 = 19.98) is split before the left one, and
+  its two sides, scored before the statistic was used, leave it there and at
+  0.375; below 0.1875 the left one goes first and both sides take it for free.
+  DEPTHWISE scores the two sides of a leaf together, the leaves of a level from
+  the left, and marks what they chose before the next two are scored: in Q41
+  between 1.875 and 1.953125 the left branch's second leaf is the first to take
+  the statistic, its sibling scored beside it does not, and the right branch's
+  two leaves do; and two siblings never see each other's choice (Q35, both ways
+  round);
+- under DEPTHWISE the root of the model's FIRST tree reads the most as 1: the
+  base there is 1 + unique (Q41: a flip at 1.96875 whatever the second feature,
+  3.12 / log2(3)); the second tree's root does not (Q35's two trees: the root
+  leaves the statistic at 1.953125 under both policies, 1.941 / log2(2)).
+Each round splits one leaf and scores its two sides (`TSizedLeaves`). SERIAL BY
+NATURE: whether a leaf's statistic is free depends on what the leaves before it
+chose. Its rows and its candidates run in parallel as every round's.
+
 The power is taken in `core/soft_f64` (integer arithmetic), so a weight is
 the same bits on every machine; a (unique, max_unique) pair is raised once a
 fit (`_pair_weight`).
@@ -390,3 +420,83 @@ def no_model_size_reg(n_columns: Int) raises -> TModelSizeReg:
     category statistic."""
     var none = List[Int]()
     return TModelSizeReg(0.0, n_columns, none, none, none, none)
+
+
+struct TSizedLeaves(Movable):
+    """(lane w1089h) `model_size_reg` in ONE TREE of Depthwise or Lossguide
+    (THE LEAFWISE TREES): the tree's marks, the weights of the leaves about to
+    be scored, and Depthwise's order of splits. Both columns' drivers
+    (`greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`,
+    `gbdt/host/gbdt_oracle_depthwise.mojo`) hold one a tree, in the
+    instantiation such a fit runs. Host integers over the fit's columns and the
+    tree's leaves, never rows."""
+
+    #: the fit's state, its `tree_used` this tree's marks, its
+    #: `level_weights` the weights `stage_weights` laid
+    var state: TModelSizeReg
+    #: the rank of the most distinct count among the tree's statistics; -1:
+    #: the tree holds none
+    var most: Int
+    #: the root is scored against a most of 1 (THE LEAFWISE TREES)
+    var bare_root: Bool
+    #: Depthwise: the leaves in the order their splits are taken; `head` the
+    #: next one
+    var queue: List[Int]
+    var head: Int
+
+    def __init__(
+        out self, state: TModelSizeReg, folds: List[Int], depthwise: Bool, first_tree: Bool
+    ):
+        """The next tree of the fit: `folds[c]` above 0 says column `c` has
+        borders; `first_tree`: the model holds no tree yet."""
+        self.state = state.copy()
+        self.state.begin_tree(1)
+        self.most = -1
+        for c in range(self.state.n_columns):  # driver-loop: over the fit's columns (the most distinct count)
+            var key = Int(self.state.column_key[c])
+            if key < 0 or c >= len(folds) or folds[c] <= 0:
+                continue
+            if self.state.key_rank[key] > self.most:
+                self.most = self.state.key_rank[key]
+        self.bare_root = depthwise and first_tree
+        self.queue = List[Int]()
+        self.queue.append(0)
+        self.head = 0
+
+    def stage_weights(mut self, root: Bool):
+        """The weights of the leaves about to be scored, one a column, into
+        `state.level_weights`: 1 for a statistic a tree of the model or an
+        earlier split of this one used. Once a round; a loop over the fit's
+        columns."""
+        for c in range(self.state.n_columns):  # driver-loop: over the fit's columns (the round's weights)
+            var key = Int(self.state.column_key[c])
+            var w = Float32(1.0)
+            if key >= 0 and self.most >= 0 and not self.state.key_used[key] and not self.state.tree_used[key]:
+                var rank = self.state.key_rank[key]
+                if root and self.bare_root:
+                    w = model_size_weight(self.state.counts[rank], 1, self.state.reg)
+                else:
+                    w = self.state._pair_weight(rank, self.most if self.most >= rank else rank)
+            self.state.level_weights[c] = w
+
+    def mark(mut self, column: Int):
+        """A split on `column` is taken: its statistic scores at 1 from the
+        next round on."""
+        self.state.mark_level(column)
+
+    def next_leaf(mut self, improving: List[Bool]) -> Int:
+        """Depthwise: the next leaf to split, the first of the queue whose
+        best split improves, -1 when none is left. Every leaf is looked at
+        once a tree."""
+        while self.head < len(self.queue):  # driver-loop: over the tree's leaves (each once)
+            var leaf = self.queue[self.head]
+            self.head += 1
+            if leaf < len(improving) and improving[leaf]:
+                return leaf
+        return -1
+
+    def add_sides(mut self, left: Int, right: Int):
+        """Depthwise: the two sides of the split just taken, behind the leaves
+        of their level."""
+        self.queue.append(left)
+        self.queue.append(right)

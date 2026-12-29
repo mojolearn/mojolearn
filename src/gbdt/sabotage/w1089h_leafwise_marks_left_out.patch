@@ -1,0 +1,8 @@
+--- a/gbdt/methods/model_size_reg.mojo
++++ b/gbdt/methods/model_size_reg.mojo
+@@ -483,4 +483,4 @@
+         """A split on `column` is taken: its statistic scores at 1 from the
+         next round on."""
+-        self.state.mark_level(column)
++        _ = column  # SABOTAGE w1089h-leafwise-marks-left-out: no split of a leafwise tree marks its statistic (one body of both columns)
+ 

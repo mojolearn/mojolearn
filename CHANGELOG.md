@@ -166,7 +166,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   of its feature combination. Left unset nothing changes (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits
   of CatBoost's losses of one output with `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher`, with
   or without feature combinations (`max_ctr_complexity`), `rsm`, `feature_fraction` and `monotone_constraints`; the
-  ranking losses take it with `boosting_type='Plain'` and the default searcher.
+  ranking losses take it with `boosting_type='Plain'` and the default searcher. Read by `'Depthwise'` and `'Lossguide'`
+  fits too, but for the ranking losses, `rsm`, `feature_fraction` and the split constraints.
 - **`simple_ctr`, `per_feature_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the
   statistics made of a categorical feature, of one named by its column (`'0:Counter:Prior=0.5/1'`) and of a feature
   combination, a list of its texts such as

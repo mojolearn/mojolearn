@@ -136,6 +136,7 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
     IDN_NS_SCALE_DEVICE,
     NS_INHERIT_PARTITION,
     TDepthwiseWorkspace,
+    fit_non_symmetric_tree,  # lane w1089h: the NS_VARIANT_SIZED call
     fit_non_symmetric_tree_selected,
 )
 from gbdt.options.split_constraints_admission import (
@@ -147,7 +148,9 @@ from gbdt.methods.leaves_estimation.constrained_walk import (
     constrained_walk_estimate,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_SIZED,
     ns_variant_for,
+    sized_drawn_rows_refusal,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
@@ -5275,7 +5278,10 @@ def fit_with_test[
         # the fit's admission (`TSplitConstraints.check_sized_fit`).
         device_rounds = False
         if (
-            len(size_state) != 1 or non_symmetric
+            len(size_state) != 1
+            # ((lane w1089h) a leafwise fit comes with nothing of the other
+            # split constraints)
+            or (non_symmetric and (len(split_constraints) != 0 or monotone or level_draws or approx_dim != 1))
             or (use_pointwise_searcher and pw_dims > 0)
             or size_state[0].n_columns != len(fold_counts)
         ):
@@ -5284,7 +5290,12 @@ def fit_with_test[
                 " for another fit (an internal bookkeeping fault; please"
                 " report it)"
             )
-        if use_pointwise_searcher:
+        if non_symmetric:
+            # (lane w1089h) Depthwise and Lossguide: each tree's search holds
+            # the state itself and stages a row a round (`TSizedLeaves`)
+            if draws_counted:
+                raise Error(sized_drawn_rows_refusal())
+        elif use_pointwise_searcher:
             # (lane w1089g) the pointwise searcher weighs its levels itself
             # (`gbdt/methods/size_reg_search.mojo`) and marks its trees'
             # splits; it mints no feature combinations
@@ -5889,23 +5900,51 @@ def fit_with_test[
             # have been a vendor/arm fork hiding a race.
             # ============================================================
             var t_search = loop_times.start()
-            var tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
-                ns_variant,
-                ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
-                tree_cindex, stats, row_index,
-                wmag, gmag,
-                ws, dws, trace,
-                one_hot=one_hot,
-                approx_dim=approx_dim,
-                # MultiClass was refused above under these policies (it was
-                # compared here once a tree)
-                multiclass_optimization=False,
-                random_seed=tree_seed,
-                tag_prefix=_tree_tag(iteration) + ".",
-                mags_dev=ns_mags_opt^,
-                device_plan=device_plan,
-                cons_spec=split_constraints,
-            )
+            var tree: TNonSymmetricTree
+            comptime if size_reg:
+                # (lane w1089h) model_size_reg: the call of the `else` in the
+                # instantiation that weighs its rounds, the fit's state lent
+                # to the search in the options (a swap each way, no copy),
+                # then the tree's splits marked for the trees after it. Chosen
+                # at compile time: the trees of every other fit run the `else`
+                opts.size_first_tree = iteration == 0
+                swap(opts.size_state, size_state)
+                tree = fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
+                    ctx, n_rows, fold_counts, opts,
+                    tree_cindex, stats, row_index,
+                    wmag, gmag,
+                    ws, dws, trace,
+                    one_hot=one_hot,
+                    approx_dim=approx_dim,
+                    multiclass_optimization=False,
+                    random_seed=tree_seed,
+                    tag_prefix=_tree_tag(iteration) + ".",
+                    mags_dev=ns_mags_opt^,
+                    device_plan=device_plan,
+                )
+                swap(opts.size_state, size_state)
+                var leaf_columns = List[Int](capacity=len(tree.model_structure.nodes))
+                for i in range(len(tree.model_structure.nodes)):  # driver-loop: over the grown tree's splits
+                    leaf_columns.append(Int(tree.model_structure.nodes[i].feature_id))
+                _ = size_state[0].mark_columns(leaf_columns)
+            else:
+                tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
+                    ns_variant,
+                    ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
+                    tree_cindex, stats, row_index,
+                    wmag, gmag,
+                    ws, dws, trace,
+                    one_hot=one_hot,
+                    approx_dim=approx_dim,
+                    # MultiClass was refused above under these policies (it was
+                    # compared here once a tree)
+                    multiclass_optimization=False,
+                    random_seed=tree_seed,
+                    tag_prefix=_tree_tag(iteration) + ".",
+                    mags_dev=ns_mags_opt^,
+                    device_plan=device_plan,
+                    cons_spec=split_constraints,
+                )
             loop_times.stop_host("iter_tree_search", t_search)
             var n_bins = tree.bin_count()
             # (Sweep 2026-11-15: the folded T26 bounded-leaf branch was removed here.)

@@ -24,7 +24,9 @@ where that can be said once:
   `ComputeOptimalSplits` (`:447`, `UpdateFeatureWeightsForBestSplits`), so
   Depthwise and Lossguide never run it. It is carried anyway, because the
   field exists in their struct for all four policies and a missing field is
-  a silent divergence the day a fourth policy reads it.
+  a silent divergence the day a fourth policy reads it. (CatBoost's CPU
+  trainer reads it under every policy: a fit that gives the parameter carries
+  `size_state` for it.)
 
 TWO FIELDS OF THEIRS ARE NOT HERE, both deliberately.
 -----------------------------------------------------
@@ -45,6 +47,7 @@ forcing the first `k` levels onto named binary features
 reads as supported.
 """
 
+from gbdt.methods.model_size_reg import TModelSizeReg  # lane w1089h (GPU-free, imports no searcher)
 from gbdt.options.child_hessian import child_hessian_threshold
 from std.math import isfinite
 
@@ -129,6 +132,14 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
     `UpdateFeatureWeightsForBestSplits` leaves them at when there are no
     CTRs (`update_feature_weights.cpp:14-22`)."""
 
+    var size_state: List[TModelSizeReg]
+    """(lane w1089h) The fit's `model_size_reg` state, read by the
+    NS_VARIANT_SIZED instantiation of the leafwise search only (one entry);
+    empty for every other fit."""
+
+    var size_first_tree: Bool
+    """(lane w1089h) Beside it: the model holds no tree yet."""
+
     def __init__(out self):
         """Their aggregate defaults, field for field."""
         self.score_function = SCORE_FUNCTION_COSINE
@@ -142,6 +153,8 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
         self.min_child_hessian = Float64(-1)
         self.random_strength = Float32(0.0)
         self.feature_weights = List[Float32]()
+        self.size_state = List[TModelSizeReg]()
+        self.size_first_tree = False
 
     def check(self) raises:
         """What this LANE can honor, refused by name rather than ignored.
@@ -262,6 +275,23 @@ comptime NS_VARIANT_DRAWN_CONSTRAINED = 4
 comptime NS_VARIANT_EXTENDED = 5
 #: NS_VARIANT_EXTENDED with the drawn-row count
 comptime NS_VARIANT_DRAWN_EXTENDED = 6
+#: (lane w1089h) CatBoost's model_size_reg on a fit with category statistics:
+#: NS_VARIANT_HESSIAN_GUARD whose rounds split one leaf and score its two
+#: sides at the statistics' weights of that moment
+#: (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). The boosting
+#: loops of such a fit name it themselves; `ns_variant_for` never returns it
+comptime NS_VARIANT_SIZED = 7
+
+
+def sized_drawn_rows_refusal() -> String:
+    """(lane w1089h) The words of model_size_reg on a leafwise fit whose
+    min_data_in_leaf counts a draw's rows (NS_VARIANT_DRAWN), one body for both
+    columns."""
+    return String(
+        "model_size_reg with grow_policy Depthwise or Lossguide runs"
+        " min_data_in_leaf=1 under a Bernoulli or Poisson bootstrap_type; leave"
+        " one of them out"
+    )
 
 
 def ns_variant_for(
@@ -485,6 +515,7 @@ struct TSplitConstraints(Copyable, Movable):
         symmetric: Bool,
         loss_served: Bool,
         searcher_served: Bool,
+        leafwise_served: Bool = True,
     ) raises:
         """(lane w1089d) The admission of `model_size_reg`, one body for both
         columns (the device fit, `gbdt/train.mojo`; the CPU fit,
@@ -495,21 +526,26 @@ struct TSplitConstraints(Copyable, Movable):
         with or without rsm, feature_fraction below 1, monotone_constraints
         (lane w1089e: a level's weights count what the level kept) and
         feature combinations (lane w1089f: a combination counts its own
-        distinct values). Refused by name, each with what serves the fit:
-        another grow policy (`symmetric`: CatBoost reads the parameter there,
-        but its answers leave open what a leaf's most counts below the root
-        and whether a statistic one branch used is used in the others, Q32 and
-        Q35 of the lane's probes; Q41 of probes7.txt asks both), another loss
+        distinct values); and (lane w1089h) Depthwise and Lossguide trees
+        (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). Refused by
+        name, each with what serves the fit: on those two policies a draw of
+        features, the other split constraints, the ranking losses and
+        scikit-learn's stage forms (`leafwise_served`: a statistic a tree
+        left out may still be the most its leaves count, which no probe
+        asked; the constraints are LightGBM's), another loss
         (`loss_served`), and a
         ranking loss with Ordered boosting or the pointwise searcher
         (`searcher_served` False; lane w1089g: both serve every other
         loss, `gbdt/methods/size_reg_search.mojo`)."""
         if not self.sized:
             return
-        if not symmetric:
+        if not symmetric and not (leafwise_served and self.draw_only() and not self.draws()):
             raise Error(
-                "model_size_reg is served with grow_policy SymmetricTree; leave"
-                " it unset with Depthwise and Lossguide"
+                "model_size_reg with grow_policy Depthwise or Lossguide runs"
+                " without rsm, feature_fraction, monotone_constraints,"
+                " interaction_constraints, reg_alpha, max_delta_step and the"
+                " ranking losses; leave them out, or take grow_policy"
+                " SymmetricTree"
             )
         if not loss_served:
             raise Error(

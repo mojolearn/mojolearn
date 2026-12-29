@@ -1630,6 +1630,11 @@ def train(
             policy == GROW_SYMMETRIC,
             symmetric_rule_loss(loss),
             (not ordered and not use_pointwise_searcher) or not grouped_rule_loss(loss),
+            # (lane w1089h) what a leafwise fit takes beside it
+            leafwise_served=(
+                feature_fraction == 1 and not grouped_rule_loss(loss)
+                and not (len(stage_options) == 1 and stage_options[0].staged())
+            ),
         )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
@@ -3736,6 +3741,11 @@ def train(
                 ctr_src_feature, ctr_src_kind, ctr_src_unique,
             )
         )
+    if sized and policy != GROW_SYMMETRIC:
+        # (lane w1089h) a leafwise fit was admitted with nothing else of the
+        # spec: with it gone the fit takes the plain search (no category
+        # statistic) or the one that weighs its rounds, and its own leaves
+        fit_constraints.clear()
     var model = TAdditiveModel()
     if warm.__bool__() and warm.value().kept.size() > 0 and model_approx_dim(warm.value().kept) != approx_dim:
         raise Error(
@@ -3890,7 +3900,7 @@ def train(
         feature_source=feature_source,
         size_state=size_state^,
         )
-    elif sized_fit and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
+    elif sized_fit and policy == GROW_SYMMETRIC and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
         # (lane w1089e) model_size_reg with rsm below 1 (lane w1089f: or a
         # tree's own draw with feature combinations): the loop that draws
         # features a level, scoring each level at the weights of what it

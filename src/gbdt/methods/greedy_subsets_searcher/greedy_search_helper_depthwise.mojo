@@ -197,6 +197,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_EXTENDED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
+    NS_VARIANT_SIZED,
     TAllowedRows,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
@@ -214,6 +215,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 )
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
+from gbdt.methods.model_size_reg import TSizedLeaves  # lane w1089h: model_size_reg on a leafwise tree
 from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
 from gbdt.models.oblivious_model import (
     BIN_SPLIT_TAKE_BIN,
@@ -2597,6 +2599,12 @@ def fit_non_symmetric_tree[
     #       'intermediate' / 'advanced' monotone methods. Every statement
     #       those two ask for is under `comptime if cons_extended`, so the
     #       five instantiations above hold none of them.
+    #   NS_VARIANT_SIZED         (lane w1089h) CatBoost's model_size_reg: the
+    #       child-Hessian one whose rounds split one leaf and score its two
+    #       sides at the category statistics' weights of that moment
+    #       (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES); every
+    #       statement it asks for is under `comptime if sized_leaves`.
+    comptime sized_leaves = ns_variant == NS_VARIANT_SIZED
     comptime constrained = ns_variant != NS_VARIANT_PLAIN
     comptime count_drawn = (
         ns_variant == NS_VARIANT_DRAWN
@@ -2606,6 +2614,7 @@ def fit_non_symmetric_tree[
     comptime hessian_guard = (
         ns_variant == NS_VARIANT_HESSIAN_GUARD
         or ns_variant == NS_VARIANT_DRAWN
+        or sized_leaves
     )
     comptime cons_extended = (
         ns_variant == NS_VARIANT_EXTENDED
@@ -2624,7 +2633,26 @@ def fit_non_symmetric_tree[
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
         or ns_variant == NS_VARIANT_EXTENDED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
-    ), "fit_non_symmetric_tree: ns_variant is one of the seven NS_VARIANT_*"
+        or sized_leaves
+    ), "fit_non_symmetric_tree: ns_variant is one of the eight NS_VARIANT_*"
+    # (lane w1089h) this tree's marks and weights, one entry in the
+    # NS_VARIANT_SIZED instantiation; an empty list, and unread, in the others
+    var sized = List[TSizedLeaves]()
+    comptime if sized_leaves:
+        if len(options.size_state) != 1 or options.size_state[0].n_columns != len(fold_counts) or len(cons_spec) != 0:
+            raise Error(
+                "model_size_reg: the leafwise search holds no weights for its"
+                " columns (an internal bookkeeping fault; please report it)"
+            )
+        sized.append(
+            TSizedLeaves(
+                options.size_state[0], fold_counts,
+                options.policy == GROW_DEPTHWISE, options.size_first_tree,
+            )
+        )
+        # the splits ahead of time would score leaves before the splits that
+        # free their statistics
+        lg_exact = False
     var min_child_hessian = Float32(-1.0)
     # read by the NS_VARIANT_CONSTRAINED instantiation only
     var cons_shaping = False  # value bounds or allowed sets go down the tree
@@ -3097,8 +3125,8 @@ def fit_non_symmetric_tree[
         comptime if cons_full:
             if cons_shaping:
                 no_sync_tree = False
-        comptime if count_drawn:
-            no_sync_tree = False  # the counts are read before a leaf is scored
+        comptime if count_drawn or sized_leaves:
+            no_sync_tree = False  # the counts, or the marks, are read before a leaf is scored
         if no_sync_tree:
             var ft = h_feat_table.unsafe_ptr().unsafe_bitcast[CFeature]()
             for fi in range(len(layout.features)):  # small-loop(features: layout feature descriptors, once per tree): CFeature table staging, metadata only
@@ -3400,6 +3428,8 @@ def fit_non_symmetric_tree[
         if dws[0].cons[0].refreshes():
             # (lane w1074) one leaf a round under either policy: a leaf count
             max_iterations = max_leaves + 1
+    comptime if sized_leaves:
+        max_iterations = max_leaves + 1  # one leaf a round under either policy
     var iteration = 0
     while True:
         iteration += 1
@@ -4006,6 +4036,17 @@ def fit_non_symmetric_tree[
             # only the `else` arm, which is the launch chain as it was (one
             # indent deeper), with the child-Hessian rejection compiled into
             # its kernels for NS_VARIANT_HESSIAN_GUARD and NS_VARIANT_DRAWN.
+            comptime if sized_leaves:
+                # (lane w1089h) the round's column weights in place of the
+                # pool's ones: one copy a scored round, settled by the
+                # round's one wait below, before the list is laid again
+                sized[0].stage_weights(len(leaves) == 1)
+                ctx.enqueue_copy(
+                    dst_buf=ws[0].ffw.create_sub_buffer[DType.float32](
+                        0, len(fold_counts)
+                    ),
+                    src_ptr=sized[0].state.level_weights.unsafe_ptr(),
+                )
             comptime if cons_full:
                 ref cw = dws[0].cons[0]
                 var cons_l2 = (
@@ -4406,7 +4447,7 @@ def fit_non_symmetric_tree[
                     ):
                         ctx.enqueue_function[
                             compute_optimal_split_kernel[
-                                SCORE_FUNCTION_L2, False, hessian_guard
+                                SCORE_FUNCTION_L2, False, hessian_guard, sized_leaves
                             ]
                         ](
                             skip.unsafe_ptr(),
@@ -4431,7 +4472,7 @@ def fit_non_symmetric_tree[
                     else:
                         ctx.enqueue_function[
                             compute_optimal_split_kernel[
-                                SCORE_FUNCTION_COSINE, False, hessian_guard
+                                SCORE_FUNCTION_COSINE, False, hessian_guard, sized_leaves
                             ]
                         ](
                             skip.unsafe_ptr(),
@@ -4459,7 +4500,7 @@ def fit_non_symmetric_tree[
                 ):
                     ctx.enqueue_function[
                         compute_optimal_splits_region_kernel[
-                            SCORE_FUNCTION_L2, False, hessian_guard
+                            SCORE_FUNCTION_L2, False, hessian_guard, sized_leaves
                         ]
                     ](
                         skip.unsafe_ptr(),
@@ -4486,7 +4527,7 @@ def fit_non_symmetric_tree[
                 else:
                     ctx.enqueue_function[
                         compute_optimal_splits_region_kernel[
-                            SCORE_FUNCTION_COSINE, False, hessian_guard
+                            SCORE_FUNCTION_COSINE, False, hessian_guard, sized_leaves
                         ]
                     ](
                         skip.unsafe_ptr(),
@@ -4942,6 +4983,16 @@ def fit_non_symmetric_tree[
                 for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
                     if not leaves[visit[i]].best_split.defined:
                         leaves[visit[i]].is_terminal = True
+            comptime if sized_leaves:
+                if not lossguide:
+                    # (lane w1089h) Depthwise: what the leaves just scored
+                    # chose is used for every leaf scored after them
+                    for i in range(len(visit)):  # small-loop(visit: the round's two leaves): the marks of their splits
+                        ref chosen = leaves[visit[i]].best_split
+                        if chosen.defined and chosen.gain < Float32(0.0) and (
+                            Float64(-chosen.gain) > options.min_split_gain
+                        ):
+                            sized[0].mark(Int(chosen.feature_id))
             comptime if cons_full:
                 if options.min_child_hessian >= 0 or cons_shaping:
                     for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
@@ -5078,6 +5129,18 @@ def fit_non_symmetric_tree[
                 var r_one = List[Int]()
                 r_one.append(r_pick)
                 to_split = r_one^
+        comptime if sized_leaves:
+            if not lossguide:
+                # (lane w1089h) Depthwise with model_size_reg: ONE leaf a
+                # round, the levels in order and each from the left
+                # (`TSizedLeaves.next_leaf`), of the leaves accepted above
+                var improving = List[Bool](length=len(leaves), fill=False)
+                for ts in range(len(to_split)):  # small-loop(to_split: the improving leaves, at most max_leaves): their flags
+                    improving[to_split[ts]] = True
+                to_split = List[Int]()
+                var next_leaf = sized[0].next_leaf(improving)
+                if next_leaf >= 0:
+                    to_split.append(next_leaf)
 
         if level_synced:
             # DW_NO_LEVEL_SYNC: the device selected from the same records
@@ -5293,6 +5356,13 @@ def fit_non_symmetric_tree[
                 # written -- fresh id, once-per-tree memset -- so it starts
                 # clean. The left slot keeps its parent's True.
                 hist_slot_dirty.append(False)
+                comptime if sized_leaves:
+                    # (lane w1089h) Lossguide marks a split when it is taken;
+                    # Depthwise puts its two sides behind their level
+                    if lossguide:
+                        sized[0].mark(Int(bs.feature_id))
+                    else:
+                        sized[0].add_sides(left_id, right_id)
                 comptime if LG_EXACT_BATCH:
                     if lg_exact:
                         var pn = lg_leaf_node[left_id]

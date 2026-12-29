@@ -229,10 +229,13 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_EXTENDED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
+    NS_VARIANT_SIZED,
     ns_variant_for,
+    sized_drawn_rows_refusal,
     TAllowedRows,
     TSplitConstraints,
 )
+from gbdt.methods.model_size_reg import TModelSizeReg, TSizedLeaves  # lane w1089h: model_size_reg on a leafwise tree
 from gbdt.metrics.percentile_body import leaf_is_solved
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.options.catboost_options import (
@@ -463,7 +466,9 @@ struct _NsTree(Movable):
 
 
 def _leafwise_gain[
-    hessian_guard: Bool
+    hessian_guard: Bool,
+    # (lane w1089h) model_size_reg: `leafwise_finish_gain`'s word
+    weigh_raw: Bool = False,
 ](
     hist: HostF32Ptr,
     hist_cells: Int,
@@ -477,6 +482,9 @@ def _leafwise_gain[
     level_seed: UInt64,
     feature_id: Int,
     mut rejected: Bool,
+    # (lane w1089h) the column's weight; 1.0 for every fit but one with
+    # model_size_reg
+    feature_weight: Float32 = 1.0,
 ) -> Float32:
     """One candidate of `_leafwise_scan_part` (`compute_scores.mojo:396-494`)
     at stat count 2, no multiclass, feature weight 1.0: the child-Hessian
@@ -518,16 +526,16 @@ def _leafwise_gain[
         add_leaf_score[SCORE_FUNCTION_COSINE, False, True](sum_left, weight_left, lambda_l2, score, denum_sqr)
         add_leaf_score[SCORE_FUNCTION_COSINE, False, True](sum_right, weight_right, lambda_l2, score, denum_sqr)
         add_leaf_score[SCORE_FUNCTION_COSINE, False, True](part_stat, part_weight, lambda_l2, score_b, denum_sqr_b)
-        return leafwise_finish_gain[SCORE_FUNCTION_COSINE](
+        return leafwise_finish_gain[SCORE_FUNCTION_COSINE, weigh_raw](
             score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
-            score_std_dev, level_seed, feature_id, Float32(1.0),
+            score_std_dev, level_seed, feature_id, feature_weight,
         )
     add_leaf_score[SCORE_FUNCTION_L2, False, True](sum_left, weight_left, lambda_l2, score, denum_sqr)
     add_leaf_score[SCORE_FUNCTION_L2, False, True](sum_right, weight_right, lambda_l2, score, denum_sqr)
     add_leaf_score[SCORE_FUNCTION_L2, False, True](part_stat, part_weight, lambda_l2, score_b, denum_sqr_b)
-    return leafwise_finish_gain[SCORE_FUNCTION_L2](
+    return leafwise_finish_gain[SCORE_FUNCTION_L2, weigh_raw](
         score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
-        score_std_dev, level_seed, feature_id, Float32(1.0),
+        score_std_dev, level_seed, feature_id, feature_weight,
     )
 
 
@@ -550,7 +558,10 @@ def _best_split_less(
 
 
 def _score_leaves[
-    hessian_guard: Bool
+    hessian_guard: Bool,
+    # (lane w1089h) model_size_reg: each candidate at its column's weight,
+    # read from `weights` by this instantiation only
+    weigh_raw: Bool = False,
 ](
     hist: List[Float32],
     hist_cells: Int,
@@ -566,6 +577,7 @@ def _score_leaves[
     bf_bin: List[Int],
     layout: CompressedIndexLayout,
     mut leaves: List[_NsLeaf],
+    weights: List[Float32] = List[Float32](),
 ):
     """The score kernel's records for every visited leaf, then the host
     reduce of each.
@@ -603,8 +615,9 @@ def _score_leaves[
     var feat_p = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
     var gain_p = rebind[HostF32Ptr](blk_gain.unsafe_ptr())
     var bin_p = rebind[GbdtIntPtr](blk_bin.unsafe_ptr())
+    var weight_p = rebind[HostF32Ptr](weights.unsafe_ptr())
 
-    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p}:
+    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p, imm weight_p}:
         var item = unit
         while item < items:
             var leaf = visit_p[unsafe_offset=item // argmax_blocks]
@@ -615,10 +628,13 @@ def _score_leaves[
             while run < hist_cells:
                 for bf in range(run, min(hist_cells, run + GBDT_LEAFWISE_BLOCK)):
                     var rejected = False
-                    var gain = _leafwise_gain[hessian_guard](
+                    var column_weight = Float32(1.0)
+                    comptime if weigh_raw:
+                        column_weight = weight_p[unsafe_offset=feat_p[unsafe_offset=bf]]
+                    var gain = _leafwise_gain[hessian_guard, weigh_raw](
                         hist_p, hist_cells, part_p, leaf, bf, lambda_l2, cosine,
                         min_child_hessian, score_std_dev, level_seed, feat_p[unsafe_offset=bf],
-                        rejected,
+                        rejected, column_weight,
                     )
                     if rejected:
                         continue
@@ -631,6 +647,7 @@ def _score_leaves[
             item += units
 
     host_parallelize(score_blocks, units)
+    _ = len(weights)  # read through the pointer above: named past the join
     for v in range(n_visit):  # driver-loop: over the visited leaves (the host reduce)
         _reduce_leaf_blocks(
             blk_gain, blk_bin, v * argmax_blocks, argmax_blocks, bf_feature,
@@ -1862,6 +1879,11 @@ def _grow_non_symmetric_tree[
     cons_spec: List[TSplitConstraints],
     mut cons_state: List[_NsConstraintState],
     draws: List[Float32],
+    # (lane w1089h) read by the NS_VARIANT_SIZED instantiation only: the fit's
+    # model_size_reg state, one entry, and whether the model holds no tree yet
+    # (the device's `TTreeStructureSearcherOptions.size_state`)
+    size_state: List[TModelSizeReg] = List[TModelSizeReg](),
+    size_first_tree: Bool = False,
 ) raises -> _NsTree:
     """`fit_non_symmetric_tree` (see the module docstring, stage 3). `stats`
     arrives in document order and leaves permuted by the splits, as the
@@ -1959,7 +1981,24 @@ def _grow_non_symmetric_tree[
     comptime hessian_guard = (
         ns_variant == NS_VARIANT_HESSIAN_GUARD
         or ns_variant == NS_VARIANT_DRAWN
+        or ns_variant == NS_VARIANT_SIZED
     )
+    # NS_VARIANT_SIZED (lane w1089h): CatBoost's model_size_reg, one leaf a
+    # round, its two sides at the statistics' weights of that moment
+    # (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES); `sized` is this
+    # tree's marks, an empty list in the other instantiations
+    comptime sized_leaves = ns_variant == NS_VARIANT_SIZED
+    var sized = List[TSizedLeaves]()
+    comptime if sized_leaves:
+        if len(size_state) != 1 or size_state[0].n_columns != n_features or len(cons_spec) != 0:
+            raise Error(
+                "model_size_reg: the leafwise search holds no weights for its"
+                " columns (an internal bookkeeping fault; please report it)"
+            )
+        var size_folds = List[Int](capacity=n_features)
+        for f in range(n_features):  # driver-loop: over the columns (their fold counts, once per tree)
+            size_folds.append(Int(layout.features[f].folds))
+        sized.append(TSizedLeaves(size_state[0], size_folds, not lossguide, size_first_tree))
     comptime cons_extended = (
         ns_variant == NS_VARIANT_EXTENDED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
@@ -2025,6 +2064,8 @@ def _grow_non_symmetric_tree[
         if cons_state[0].refresh:
             # (lane w1074) one leaf a round under either policy
             max_iterations = max_leaves + 1
+    comptime if sized_leaves:
+        max_iterations = max_leaves + 1  # one leaf a round under either policy
     var iteration = 0
     var leaf_weights_by_id = List[Float64]()
     while True:
@@ -2201,15 +2242,36 @@ def _grow_non_symmetric_tree[
                         if not leaves[visit[i]].best_defined:
                             leaves[visit[i]].is_terminal = True
             else:
-                _score_leaves[hessian_guard](
-                    hist, hist_cells, part_stats, visit, lambda_l2, cosine,
-                    params.min_child_hessian, noise, level_seed,
-                    argmax_blocks, bf_feature, bf_bin, layout, leaves,
-                )
+                comptime if sized_leaves:
+                    # (lane w1089h) the round's column weights (the device's
+                    # copy into the pool's)
+                    sized[0].stage_weights(len(leaves) == 1)
+                    _score_leaves[hessian_guard, True](
+                        hist, hist_cells, part_stats, visit, lambda_l2, cosine,
+                        params.min_child_hessian, noise, level_seed,
+                        argmax_blocks, bf_feature, bf_bin, layout, leaves,
+                        sized[0].state.level_weights,
+                    )
+                else:
+                    _score_leaves[hessian_guard](
+                        hist, hist_cells, part_stats, visit, lambda_l2, cosine,
+                        params.min_child_hessian, noise, level_seed,
+                        argmax_blocks, bf_feature, bf_bin, layout, leaves,
+                    )
                 comptime if hessian_guard:
                     for i in range(len(visit)):  # driver-loop: over the visited leaves (terminal flags for rejected leaves)
                         if not leaves[visit[i]].best_defined:
                             leaves[visit[i]].is_terminal = True
+                comptime if sized_leaves:
+                    if not lossguide:
+                        # Depthwise: what the leaves just scored chose is used
+                        # for every leaf scored after them
+                        for i in range(len(visit)):  # driver-loop: over the visited leaves (the marks of their splits)
+                            ref chosen = leaves[visit[i]]
+                            if chosen.best_defined and chosen.best_gain < Float32(0.0) and (
+                                Float64(-chosen.best_gain) > params.min_split_gain
+                            ):
+                                sized[0].mark(Int(chosen.best_feature))
 
         # ---- SelectLeavesToSplit (`:2034-2045`) ----
         var to_split = List[Int]()
@@ -2244,6 +2306,18 @@ def _grow_non_symmetric_tree[
                 var r_one = List[Int]()
                 r_one.append(r_pick)
                 to_split = r_one^
+        comptime if sized_leaves:
+            if not lossguide:
+                # (lane w1089h) Depthwise with model_size_reg: ONE leaf a
+                # round, the levels in order and each from the left, of the
+                # leaves accepted above (the device driver's statements)
+                var improving = List[Bool](length=len(leaves), fill=False)
+                for k in range(len(to_split)):  # driver-loop: over the improving leaves (their flags)
+                    improving[to_split[k]] = True
+                to_split = List[Int]()
+                var next_leaf = sized[0].next_leaf(improving)
+                if next_leaf >= 0:
+                    to_split.append(next_leaf)
 
         if len(to_split) > 0:
             # ---- MakeSplit's multi-leaf arm (`:2058-2346`) ----
@@ -2313,6 +2387,13 @@ def _grow_non_symmetric_tree[
                         split_b = len(tree_sets) // SET_WORDS
                         for w in range(SET_WORDS):  # small-loop(the eight words of one set)
                             tree_sets.append(leaf_sets[left_id * SET_WORDS + w])
+                comptime if sized_leaves:
+                    # (lane w1089h) Lossguide marks a split when it is taken;
+                    # Depthwise puts its two sides behind their level
+                    if lossguide:
+                        sized[0].mark(split_f)
+                    else:
+                        sized[0].add_sides(left_id, leaves_count + i)
                 # `SplitLeaf` over the parent snapshot, both children
                 var parent = leaves[left_id].copy()
                 var child_type = HISTOGRAMS_ZEROES
@@ -3072,22 +3153,41 @@ def _ns_fit_core(
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
+    # (lane w1089h) the state of a fit that gives model_size_reg and holds
+    # category statistics, one entry; empty for every other
+    size_state: List[TModelSizeReg] = List[TModelSizeReg](),
 ) raises -> GbdtHostNsModel:
     """`_ns_fit_loop` in the form the fit asks, one test a fit (lane w707c):
     `min_data_in_leaf` above 1 under a Bernoulli or Poisson bootstrap counts
     the rows the tree's draw kept, as CatBoost's filtered partition does
     (gbdt/methods/doc_parallel_boosting.mojo `draws_counted`, the same
     rule)."""
+    # (lane w1089h) model_size_reg, admitted with nothing else of the spec
+    # (`TSplitConstraints.check_sized_fit`): with it gone the fit takes the
+    # plain search (no category statistic) or the one that weighs its rounds,
+    # and its own leaves, as `train` hands them over. One copy a fit
+    var constraints = split_constraints.copy()
+    if len(constraints) == 1 and constraints[0].sized:
+        constraints.clear()
+    if len(size_state) == 1:
+        if params.min_leaf_size > 1.0 and (
+            params.loss.bootstrap_kind == GBDT_BOOT_BERNOULLI or params.loss.bootstrap_kind == GBDT_BOOT_POISSON
+        ):
+            raise Error(sized_drawn_rows_refusal())
+        return _ns_fit_loop[False, True](
+            cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start, weights,
+            group_sizes, eval_group_sizes, eval_at, constraints, warm, size_state.copy(),
+        )
     if params.min_leaf_size > 1.0 and (
         params.loss.bootstrap_kind == GBDT_BOOT_BERNOULLI or params.loss.bootstrap_kind == GBDT_BOOT_POISSON
     ):
         return _ns_fit_loop[True](
             cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start, weights,
-            group_sizes, eval_group_sizes, eval_at, split_constraints, warm,
+            group_sizes, eval_group_sizes, eval_at, constraints, warm,
         )
     return _ns_fit_loop[False](
         cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start, weights,
-        group_sizes, eval_group_sizes, eval_at, split_constraints, warm,
+        group_sizes, eval_group_sizes, eval_at, constraints, warm,
     )
 
 
@@ -3104,7 +3204,13 @@ def _ns_test_loss(
     return -Float64(total) / eval.loss_weight
 
 
-def _ns_fit_loop[count_drawn: Bool](
+def _ns_fit_loop[
+    count_drawn: Bool,
+    # (lane w1089h) CatBoost's model_size_reg: each tree grown in the
+    # NS_VARIANT_SIZED instantiation, its splits marked for the trees after it
+    # (the device's `fit_with_test[.., .., True]`)
+    size_reg: Bool = False,
+](
     cindexes: List[List[UInt32]],
     est_p: Int,
     y: List[Float32],
@@ -3123,6 +3229,7 @@ def _ns_fit_loop[count_drawn: Bool](
     eval_at: Int,
     split_constraints: List[TSplitConstraints],
     warm: List[GbdtHostWarm],
+    var size_state: List[TModelSizeReg] = List[TModelSizeReg](),
 ) raises -> GbdtHostNsModel:
     """`fit_with_test`'s non-symmetric boosting loop over ONE compressed
     index PER PERMUTATION (`cindexes[p]`, all binned on `grid` and `layout`;
@@ -3474,12 +3581,23 @@ def _ns_fit_loop[count_drawn: Bool](
                 tree_strength, tree_seed, split_constraints, cons_state, draws,
             )
         else:
-            tree = _grow_selected_tree[count_drawn](
-                ns_variant, n_rows, n_features, layout, blocks,
-                cindexes[learn_p], stats, fixed_scale, bf_feature, bf_bin,
-                params, tree_strength, tree_seed, split_constraints,
-                cons_state, draws,
-            )
+            comptime if size_reg:
+                # (lane w1089h) model_size_reg (feature_fraction is 1: the
+                # fit's admission)
+                tree = _grow_non_symmetric_tree[NS_VARIANT_SIZED](
+                    n_rows, n_features, layout, blocks,
+                    cindexes[learn_p], stats, fixed_scale, bf_feature, bf_bin,
+                    params, tree_strength, tree_seed, split_constraints,
+                    cons_state, draws, size_state, iteration == 0,
+                )
+                _ = size_state[0].mark_columns(tree.node_feature)
+            else:
+                tree = _grow_selected_tree[count_drawn](
+                    ns_variant, n_rows, n_features, layout, blocks,
+                    cindexes[learn_p], stats, fixed_scale, bf_feature, bf_bin,
+                    params, tree_strength, tree_seed, split_constraints,
+                    cons_state, draws,
+                )
         var n_bins = len(tree.node_feature) + 1
 
         # ---- the estimation task, ONE PER PERMUTATION, in order: the bins
@@ -3835,10 +3953,21 @@ def gbdt_ctr_host_fit_non_symmetric(
                 shape.ctr_column, shape.ctr_feature,
             )
         )
+    # (lane w1089h) the fit's model_size_reg state over its columns, for a fit
+    # that gives the parameter and holds category statistics (`train`'s)
+    var size_state = List[TModelSizeReg]()
+    if len(fit_constraints) == 1 and fit_constraints[0].sized and len(shape.ctr_column) > 0:
+        size_state.append(
+            TModelSizeReg(
+                fit_constraints[0].size_reg, shape.n_columns, shape.ctr_column,
+                shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
+            )
+        )
     var model = _ns_fit_core(
         cindexes, shape.est_perm, y, n_rows, shape.n_columns, grid,
         shape.layout, one_hot, params, eval, test_cindex, start, weights,
         group_sizes, eval_group_sizes, eval_at, fit_constraints, warm,
+        size_state,
     )
     return GbdtCtrHostNsFit(model^, one_hot^, tables^, shape.ctr_column_count)
 

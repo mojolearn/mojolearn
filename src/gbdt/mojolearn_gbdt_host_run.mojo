@@ -1830,6 +1830,11 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             grow_code == 0,
             symmetric_rule_loss(params.strs[0]),
             params.i(26) == 0 or not grouped_rule_loss(params.strs[0]),
+            # (lane w1089h) what a leafwise fit takes beside it
+            leafwise_served=(
+                feature_fraction == 1.0 and not grouped_rule_loss(params.strs[0])
+                and not (len(stage_options) == 1 and stage_options[0].staged())
+            ),
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words
