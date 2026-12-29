@@ -631,6 +631,7 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i2 = kt
     a.i3 = m
     a.i5 = max(m, K)
+    a.i6 = kt + kx if p > 0 else a.i5
     if kx > 0:
         a.i4 = kx
         a.p3 = ex.alloc(n * kx)

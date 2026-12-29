@@ -1,13 +1,13 @@
 diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
 --- a/sequence/vecar.mojo
 +++ b/sequence/vecar.mojo
-@@ -48,7 +48,8 @@
-             var j = c - kt - kx
-             var lag = j // K + 1
-             var var_ = j - (lag - 1) * K
--            v = ld(a.p0, (p + r - lag) * K + var_)
-+            # SABOTAGE w699c-var-design-swapped (lane w699c): each lag's variables in the reverse order (both columns)
-+            v = ld(a.p0, (p + r - lag) * K + (K - 1 - var_))
-         st(a.p1, r * m + c, v)
-     if c < K:
-         st(a.p2, r * K + c, ld(a.p0, (p + r) * K + c))
+@@ -44,7 +44,8 @@
+         var j = c - a.i6
+         var lag = j // K + 1
+         var var_ = j - (lag - 1) * K
+-        st(a.p1, t, ld(a.p0, (p + r - lag) * K + var_))  # (with a lag m >= K, so i5 is m and t is r m + c)
++        # SABOTAGE w699c-var-design-swapped (lane w699c): each lag's variables in the reverse order (both columns)
++        st(a.p1, t, ld(a.p0, (p + r - lag) * K + (K - 1 - var_)))
+     elif c < kt + kx:
+         var v: Float32
+         if c < kt:

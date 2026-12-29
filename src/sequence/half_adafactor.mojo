@@ -36,7 +36,9 @@ from sequence.half_optim import (
     HalfOptim, half_arrays_up, half_item, half_optim_open, half_optim_up, half_params_down, half_queue_down, half_queue_up,
 )
 from sequence.opt_torch_scalars64 import torch_adafactor_scalars
-from sequence.seq_wide import BP, WideRun, _WS_DEV, _add, _bp, _div, _fma, _lda, _lds, _lerp, _mul, _rnd, _sqrt, _sta, _sts
+from sequence.seq_wide import (
+    BP, WideRun, _WS_DEV, _add, _bp, _div, _fma, _lda, _lds, _lerp, _mul, _rnd, _sqrt, _sta, _stp, _sts,
+)
 
 comptime _A = DType.float32
 comptime _TPB = 128
@@ -154,7 +156,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
         var over = _div[_A](_norm[S](a.p0, a.i1), _mul[_A](_sqrt[_A](Float32(a.i0)), a.f0))
         _sta[_A](a.p1, _APPLIED, _div[_A](_mul[_A](a.f1, _lda[_A](a.p1, _ALPHA)), max(over, Float32(1.0))))
     elif OP == AF_APPLY:
-        _sts[S, _A](a.p0, t, _fma[_A](_lda[_A](a.p1, _APPLIED), _lds[S, _A](a.p4, t), _lds[S, _A](a.p0, t)))
+        _stp[S, _A, True](a.p0, t, _fma[_A](_lda[_A](a.p1, _APPLIED), _lds[S, _A](a.p4, t), _lds[S, _A](a.p0, t)))
     elif OP == LB_TOTAL:
         # one gradient's norm squared into the total (i0 1: the first of them)
         var nrm = _norm[S](a.p0, a.i1)
@@ -204,7 +206,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
         var u = _lds[S, _A](a.p4, t)
         if a.i0 != 0:
             u = _rnd[S, _A](_mul[_A](u, _lda[_A](a.p1, _RATIO)))
-        _sts[S, _A](a.p0, t, _fma[_A](u, a.f0, _lds[S, _A](a.p0, t)))
+        _stp[S, _A, True](a.p0, t, _fma[_A](u, a.f0, _lds[S, _A](a.p0, t)))
 
 
 def half_af_kernel[S: DType, OP: Int](
