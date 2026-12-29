@@ -2663,6 +2663,21 @@ def rust_functions(plans):
     return out, left
 
 
+def cell_rs(f, pad, cell):
+    """The static of a function's cell: its path and its outputs' forms."""
+    return ["%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s]);" % (pad, cell, c_lit(f["path"]), function_forms(f))
+            if function_forms(f) else "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"])), ""]
+
+
+def body_rs(f, ind, names):
+    """A class's method body (plan.method_bodies): its cell alone, private, which its class's row or method calls; no
+    function and no call builder."""
+    where = "function %s" % f["path"]
+    cell = names.take("F_" + rust_ident(f["name"], where).upper(), where + " (its id)")
+    FORMS["cells"][f["path"]] = cell
+    return cell_rs(f, ind, cell)
+
+
 def function_rs(f, ind, names):
     where = "function %s" % f["path"]
     ident = names.take(rust_ident(f["name"], where), where, f["name"])
@@ -2671,7 +2686,8 @@ def function_rs(f, ind, names):
         struct += "Upper"  # the naming rule (Names.take), in the call builder's CamelCase (lane FIX-TEMPLATES)
     struct = names.take(struct, where + " (its call builder)")
     cell = names.take("F_" + ident.upper(), where + " (its id)")
-    arrays = {a["name"]: a for a in f["arrays"]}
+    FORMS["cells"][f["path"]] = cell
+    arrays ={a["name"]: a for a in f["arrays"]}
     params = {p["name"]: p for p in f["params"]}
     required, optional = [], []
     # (the scope names the module too: linalg.hilbert(n) and signal.hilbert(x, N) each have a call builder Hilbert, in
@@ -2863,10 +2879,7 @@ def function_rs(f, ind, names):
             # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
             # that follows an input's dtype in it, so the cell carries the forms only; lane w630a: no by-key outputs,
             # genfix4 G4-1's form, deleted with read_h5ad's `elements`)
-            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s]);" % (
-                pad, cell, c_lit(f["path"]), function_forms(f))
-             if function_forms(f) else
-             "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
+            ] + cell_rs(f, pad, cell)
     # the forms test's typed call (forms_typed_rs): the wrapper, its required arguments in order (name, type, core name)
     # and each optional argument's builder method by core name
     FORMS["functions"][f["path"]] = {
@@ -2939,7 +2952,7 @@ def emit_functions(node, ind, where):
     for f in node["items"]:
         # lane FIX-TEMPLATES: a function the Rust form cannot name or map is LEFT with its reason, never a raise
         try:
-            out += function_rs(f, ind, names)
+            out += body_rs(f, ind, names) if f["path"] in BODIES else function_rs(f, ind, names)
             made.append(f)
         except (TemplateError, KeyError) as why:
             out += ["%s// LEFT: %s: %s" % (ind, f["path"], " ".join(str(why).split())), ""]
@@ -2964,6 +2977,9 @@ def emit_functions(node, ind, where):
 
 #: lane w805: plan.frozen_laws of the offered functions, set by functions_text
 FROZEN_LAWS = {}
+
+#: plan.method_bodies of the offered functions, set by functions_text
+BODIES = {}
 
 
 def frozen_rs(module, fs, ind, names, law=None):
@@ -3062,7 +3078,7 @@ def objects_rs(rows, ind, names, where):
     cells = {}
 
     def cell(f):
-        return "&super::F_%s" % FORMS["functions"][f["path"]]["ident"].upper()
+        return "&super::%s" % FORMS["cells"][f["path"]]
 
     def words(items):
         return "&[%s]" % ", ".join(c_lit(n) for n in items)
@@ -3165,8 +3181,8 @@ def objects_rs(rows, ind, names, where):
                             "%s    replaces: %s," % (pad, words([a["argument"] for a in m["own"] if a["replaces"]])),
                             "%s    drops: %s," % (pad, words(m["drops"])), "%s};" % pad, ""]
                 answer = "%s<'a>" % types[m["answers"]] if m["answers"] else "Outputs"
-                out += [""] + doc("[`super::%s`] with what the object holds%s%s: run it with `.call()`." % (
-                    FORMS["functions"][f["path"]]["ident"], ", its own %s by name" % ", ".join(
+                out += [""] + doc("%s With what the object holds%s%s: run it with `.call()`." % (
+                    plan.body_doc(f["doc"]).rstrip(".") + ".", ", its own %s by name" % ", ".join(
                         "`%s`" % a["name"] for a in own_values) if own_values else "",
                     "; it answers another [`%s`]%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
                                                        if m["in_place"] else "") if m["answers"] else ""), pad + "    ")
@@ -3237,6 +3253,8 @@ def functions_text(plans):
     OBJECT_ANSWERS.update(plan.object_answers(functions))
     FROZEN_LAWS.clear()
     FROZEN_LAWS.update(plan.frozen_laws(functions))
+    BODIES.clear()
+    BODIES.update(plan.method_bodies(functions))
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! From capi/mojolearn_api.json: every public function the C library serves, in the module of its public",
@@ -3483,7 +3501,7 @@ def constants_text(plans):
 
 
 #: what the forms test's typed cases call, recorded as the wrappers are written (estimator_rs, function_rs)
-FORMS = {"functions": {}, "estimators": {}}
+FORMS = {"functions": {}, "estimators": {}, "cells": {}}  # ("cells": every function's static by path, a body's too)
 
 #: where the forms test's typed entries go
 FORMS_OUT = "rust/mojolearn/tests/stub_forms_typed.rs"
@@ -4217,6 +4235,7 @@ def render(manifest, conformance, function_conformance=None):
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["functions"].clear()
+    FORMS["cells"].clear()
     FORMS["estimators"].clear()
     out = {SYS_OUT: sys_text(plans["words"]),
            EST_OUT: estimators_text(plans),

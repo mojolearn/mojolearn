@@ -1434,13 +1434,15 @@ def frozen_file(module, fs, law=None):
 def object_names(functions):
     """lane w779: [(object, its MATLAB name)] of the objects MATLAB writes (plan.objects): the core's name, with "_" after
     it where a function file of its folder has the same letters (PPoly beside ppoly: macOS and Windows hold one of them). A
-    row with its fit's own name (make_interp_spline) is written in the place of that function's file."""
+    row with its fit's own name (make_interp_spline) is written in the place of that function's file. A class's method
+    body has no file (plan.method_bodies), so it takes no name: PPoly is PPoly beside no ppoly.m."""
     out = []
+    bodies = plan.method_bodies(functions)
     for o in plan.objects(functions):
         if o["same_name"]:
             out.append((o, o["fit"]["matlab_name"]))
             continue
-        taken = {f["matlab_name"].lower() for f in functions if f["module"] == o["module"]}
+        taken = {f["matlab_name"].lower() for f in functions if f["module"] == o["module"] and f["path"] not in bodies}
         # (stats.Uniform beside the package folder +uniform of stats.uniform: a folder is a name of its folder too)
         below = o["module"] + "."
         taken |= {f["module"][len(below):].split(".")[0].lower() for f in functions if f["module"].startswith(below)}
@@ -1645,8 +1647,11 @@ def identifiers(plans):
         for mctor, c in e["matlab_ctors"]:
             yield (cls, "method", c["name"], mctor)
             yield (internal, "file", c["name"], schema_name("%s__%s" % (e["name"], c["constructs"][1])))
+    bodies = plan.method_bodies(functions)  # (no file of their own: their entries of ml_function_spec alone)
     for kind, items, key in (("function", functions, "path"), ("constant", constants, "full")):
         for x in items:
+            if kind == "function" and x["path"] in bodies:
+                continue
             parts = x["matlab_parts"]
             core = [p for p in (x["module"] or "").split(".") if p]
             for k, p in enumerate(parts):
@@ -2103,8 +2108,9 @@ def render(manifest, conformance, function_conformance=None):
     # reads it once per name), instead of one ml_schema_<E>.m per estimator; the classdef files stay (the API)
     out[INTERNAL + "ml_schema_data.m"] = schema_data_file(schemas)
     answers = plan.object_answers(functions)  # (lane w779: make_interp_spline and its like answer an object, below)
+    bodies = plan.method_bodies(functions)  # (their class calls them by path, with their entry of ml_function_spec)
     for f in functions:
-        if f["path"] not in answers:
+        if f["path"] not in answers and f["path"] not in bodies:
             out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
     # lane w656 (T9): each frozen distribution's file (`frozen_file`), beside its module's function files
     laws = plan.frozen_laws(functions)
