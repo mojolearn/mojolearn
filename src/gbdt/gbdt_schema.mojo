@@ -1831,8 +1831,8 @@ def _eval_metric_words(given: SchemaValue, loss: SchemaValue) raises -> String:
 
 
 def _ctr_list(v: SchemaValue, name: String) raises -> List[String]:
-    """simple_ctr / combinations_ctr / per_feature_ctr as the list of its descriptions: None is an empty list (unset), one string is one
-    description; anything else is refused in CatBoost's words, and an empty list, on which its trainer crashes, in ours
+    """simple_ctr / combinations_ctr / per_feature_ctr as the list of its descriptions: None is an empty list (unset),
+    one string is one description; anything else is refused in CatBoost's words, and an empty list, on which its trainer crashes, in ours
     (Q36 of w1089's probes)."""
     var out = List[String]()
     if _is_none(v):
@@ -2279,8 +2279,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
                       # under 50000 rows and 500 iterations or more resolved to 'Ordered' and were refused there: a
                       # parameter left unset must not refuse a fit its other value serves. Given by name, 'Ordered' is
                       # served for PairLogit too (its pool must hold four groups, which pairs without group_id do
-                      # not: unset stays 'Plain' for it) and refused in words for the others.)
-                      # A fit asked for feature combinations over query groups is refused on either road.)
+                      # not: unset stays 'Plain' for it) and refused in words for the others)
                       or (_in(loss, _querywise_losses()) and not _is(loss, "QueryRMSE")))
     c.ordered_max_rows = _ORDERED_MAX_ROWS
     c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS
