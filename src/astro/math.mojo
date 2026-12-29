@@ -18,23 +18,13 @@ family needs them, the integrator moves this block to checks/numerics.mojo; it h
 
 Every fold is written out in a fixed order; nothing here reads the target.
 """
-from checks.numerics import ftz, identical_cos
 from core.haversine_cell import AS_PIO2, as_asin, as_sin
 from core.nan_canon import nan_f32 as as_nan
+# the family's names of the one flushed scalar operations
 from core.pinned_scalar import (
-    pk_m,
-    pk_q,
-    pk_a,
-    pk_s,
-    pk_fma,
-    pk_sqrt,
-    pk_exp,
-    pk_pow,
-    pk_abs,
-    pk_max,
-    pk_min,
-    pk_finite,
-    pk_acos,
+    pk_m as as_m, pk_q as as_q, pk_a as as_a, pk_s as as_s, pk_fma as as_fma, pk_sqrt as as_sqrt, pk_exp as as_exp,
+    pk_pow as as_pow, pk_abs as as_abs, pk_max as as_max, pk_min as as_min, pk_finite as as_finite, pk_cos as as_cos,
+    pk_ceil as as_ceil_int, pk_acos as as_acos,
 )
 
 # The pointer types every astro body takes (pkpd/bodies.mojo's spelling): a buffer is (pointer, base offset).
@@ -54,82 +44,12 @@ comptime AS_RAD = Float32(57.2957795130823208768)  # 180 / pi
 
 
 @always_inline
-def as_m(a: Float32, b: Float32) -> Float32:
-    return pk_m(a, b)
-
-
-@always_inline
-def as_q(a: Float32, b: Float32) -> Float32:
-    return pk_q(a, b)
-
-
-@always_inline
-def as_a(a: Float32, b: Float32) -> Float32:
-    return pk_a(a, b)
-
-
-@always_inline
-def as_s(a: Float32, b: Float32) -> Float32:
-    return pk_s(a, b)
-
-
-@always_inline
-def as_fma(a: Float32, b: Float32, c: Float32) -> Float32:
-    """a * b + c with one rounding."""
-    return pk_fma(a, b, c)
-
-
-@always_inline
-def as_sqrt(x: Float32) -> Float32:
-    return pk_sqrt(x)
-
-
-@always_inline
-def as_exp(x: Float32) -> Float32:
-    return pk_exp(x)
-
-
-@always_inline
-def as_pow(x: Float32, p: Float32) -> Float32:
-    return pk_pow(x, p)
-
-
-@always_inline
-def as_abs(x: Float32) -> Float32:
-    return pk_abs(x)
-
-
-@always_inline
-def as_max(a: Float32, b: Float32) -> Float32:
-    return pk_max(a, b)
-
-
-@always_inline
-def as_min(a: Float32, b: Float32) -> Float32:
-    return pk_min(a, b)
-
-
-@always_inline
-def as_finite(x: Float32) -> Bool:
-    return pk_finite(x)
-
-
-@always_inline
 def as_floor(x: Float32) -> Float32:
     """floor(x) for |x| < 2^31 (truncation, then one step down for a negative fraction: exact)."""
     var i = Int(x)
     if Float32(i) > x:
         i -= 1
     return Float32(i)
-
-
-@always_inline
-def as_ceil_int(x: Float32) -> Int:
-    """ceil(x) as an integer, |x| < 2^31: exact."""
-    var i = Int(x)
-    if Float32(i) < x:
-        i += 1
-    return i
 
 
 @always_inline
@@ -154,11 +74,6 @@ def as_wrap_pi(x: Float32) -> Float32:
     if x >= -AS_PI and x < AS_PI:
         return x
     return as_s(as_wrap_2pi(as_a(x, AS_PI)), AS_PI)
-
-
-@always_inline
-def as_cos(x: Float32) -> Float32:
-    return ftz(identical_cos(ftz(x)))
 
 
 @always_inline
@@ -230,12 +145,3 @@ def as_atan2(y: Float32, x: Float32) -> Float32:
     if x < Float32(0):
         w = AS_PI if y >= Float32(0) else -AS_PI
     return as_a(w, as_atan(as_q(y, x)))
-
-
-# ---------------------------------------------------------------------------------- acos (asin: core/haversine_cell.mojo)
-
-
-@always_inline
-def as_acos(x: Float32) -> Float32:
-    """acos(x), x clamped to [-1, 1] (core/pinned_scalar.mojo `pk_acos`, Cephes)."""
-    return pk_acos(x)
