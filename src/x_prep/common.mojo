@@ -112,16 +112,9 @@ def canon(x: Float32) -> Float32:
     return x
 
 
-@always_inline
-def key(x: Float32) -> UInt32:
-    """A total order on float32 words: negatives below positives, -0.0 below
-    +0.0, NaN last (DEVIATION 5402: every sort in the lane orders by it)."""
-    if x != x:
-        return UInt32(0xFFFFFFFF)
-    var b = bitcast[DType.uint32](x)
-    if (b & UInt32(0x80000000)) != UInt32(0):
-        return ~b
-    return b | UInt32(0x80000000)
+# A total order on float32 words: negatives below positives, -0.0 below +0.0, NaN last (DEVIATION 5402: every sort in the
+# lane orders by it).
+from core.sort_key_words import order_key_nan_last as key
 
 
 @always_inline

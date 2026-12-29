@@ -106,17 +106,8 @@ def qn_positive_code_kernel(
         codes.unsafe_store(i, Int64(1) if pos else Int64(0))
 
 
-@always_inline
-def _argmax_key(b: UInt32) -> UInt32:
-    """A float's bits as an unsigned key whose integer order is the float
-    order of the non-NaN values, `-0.0` and `+0.0` sharing one key (so
-    neither is greater than the other, as IEEE `>` says)."""
-    var mag = b & UInt32(0x7FFFFFFF)
-    if mag == UInt32(0):
-        return UInt32(0x80000000)
-    if (b >> 31) == UInt32(0):
-        return b | UInt32(0x80000000)
-    return ~b
+# A float's bits as an unsigned key whose integer order is the float order of the non-NaN values, the zeros one key.
+from core.sort_key_words import order_key_of_bits as _argmax_key
 
 
 def qn_row_argmax_code_kernel(

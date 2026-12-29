@@ -10,7 +10,7 @@ index bac15c6655..1c6c70d58e 100644
 +        codes.unsafe_store(i, Int64(0) if pos else Int64(1))  # SABOTAGE post090-qn-codes-gpu: every device binary code flipped
  
  
- @always_inline
+ # A float's bits as an unsigned key whose integer order is the float order of the non-NaN values, the zeros one key.
 @@ -120,6 +120,8 @@ def qn_row_argmax_code_kernel(
              if (not is_nan) and (not best_nan) and key > best_key:
                  best = c

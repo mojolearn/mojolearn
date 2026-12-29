@@ -115,10 +115,7 @@ def _criterion(params: List[Float64]) -> Int:
     return Int(bitcast[DType.int64](params[at]))
 
 
-@always_inline
-def _finite_bits(v: Float32) -> Bool:
-    """Not a NaN and not an infinity: the exponent bits are not all ones (core/host_finite_scan.mojo's test)."""
-    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) != UInt32(0x7F800000)
+from core.pinned_scalar import pk_finite as _finite_bits  # neither a NaN nor an infinity
 
 
 def _target_scan(words: _F32P, n: Int) -> Tuple[Bool, Float32, Float32]:

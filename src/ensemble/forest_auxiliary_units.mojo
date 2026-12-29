@@ -20,12 +20,7 @@ from ensemble.host.rf_oracle import host_sampled_rows, host_weight_qcdf
 from xtrees.common.weight_compact_host import host_all_unit
 from std.memory import unsafe_memcpy
 
-@always_inline
-def _aux_key(x: Float32) -> UInt32:
-    var bits = bitcast[DType.uint32](x)
-    if (bits&UInt32(0x7fffffff)) == 0:
-        bits = 0
-    return ~bits if (bits&UInt32(0x80000000)) != 0 else bits^UInt32(0x80000000)
+from core.sort_key_words import order_key_zeros_one as _aux_key
 
 @always_inline
 def _forest_auxiliary_row_shared[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,

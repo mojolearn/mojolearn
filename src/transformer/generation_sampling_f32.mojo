@@ -82,14 +82,9 @@ def sampling_random(seed: UInt64, row: Int, position: Int) -> UInt64:
     return splitmix64_finalizer(x)
 
 
-@always_inline
-def _sampling_key(value: Float32) -> UInt32:
-    var bits = rebind[UInt32](value.to_bits())
-    # Collapse signed zero before the token-id tie break. Raw bits preserve
-    # subnormal ordering even on a device whose float comparisons flush them.
-    if (bits & UInt32(0x7FFFFFFF)) == 0:
-        bits = 0
-    return ~bits if (bits & UInt32(0x80000000)) != 0 else bits ^ UInt32(0x80000000)
+# The zeros are one key before the token-id tie break. Raw bits preserve
+# subnormal ordering even on a device whose float comparisons flush them.
+from core.sort_key_words import order_key_zeros_one as _sampling_key
 
 
 @always_inline

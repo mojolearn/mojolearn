@@ -5157,14 +5157,7 @@ def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: In
 # (`iso_group`, `iso_after_unique`) are the host's statements.
 
 
-@always_inline
-def _iso_key(v: Float32) -> UInt32:
-    var b = bitcast[DType.uint32](v)
-    if (b & UInt32(0x7FFFFFFF)) == UInt32(0):
-        b = UInt32(0)
-    if (b & UInt32(0x80000000)) != UInt32(0):
-        return ~b
-    return b | UInt32(0x80000000)
+from core.sort_key_words import order_key_zeros_one as _iso_key
 
 
 @always_inline

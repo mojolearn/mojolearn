@@ -258,7 +258,7 @@ from max.gpu.primitives.warp import lane_id, shuffle_xor
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL  # the NaN key of `twiddle_in` (lane w451a-audit)
+from core.sort_key_words import float_sort_key  # `twiddle_in`'s body, its NaN key with it
 
 
 #: `static const int WarpSize = 32;`, `util/cuda_dev_essentials.cuh:74`.
@@ -318,13 +318,7 @@ def twiddle_in(value: Float32) -> UInt32:
     vendor and the host (NVIDIA's 0x7FFFFFFF sorted after +inf, AMD's and x86-64's 0xFFC00000 below -inf, where it
     was selected as the nearest). One compare a key; `fast` keeps CUB's raw bits.
     """
-    var bits = bitcast[DType.uint32](value)
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-            bits = UInt32(0x7FC00000)
-    if (bits & UInt32(0x80000000)) != 0:
-        return bits ^ UInt32(0xFFFFFFFF)
-    return bits ^ UInt32(0x80000000)
+    return float_sort_key(value)
 
 
 @always_inline

@@ -355,14 +355,8 @@ def rank_code_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 3) + t, count - 1 - lo)
 
 
-@always_inline
-def _order_key(word: UInt32) -> UInt32:
-    """A Float32's bits as an integer that orders as the numbers do, both zeros one: glm/qn_infer.mojo `_argmax_key`'s."""
-    if word & UInt32(0x7FFFFFFF) == UInt32(0):
-        return UInt32(0x80000000)
-    if word >> 31 == UInt32(0):
-        return word | UInt32(0x80000000)
-    return ~word
+# A Float32's bits as an integer that orders as the numbers do, both zeros one.
+from core.sort_key_words import order_key_of_bits as _order_key
 
 
 def largest_code_unit(t: Int, f: FP, q: IP):

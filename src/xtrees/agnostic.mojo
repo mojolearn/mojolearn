@@ -410,20 +410,9 @@ def lin_label_unit(i: Int, fits: Int, side: Bool, scores: F32P, labels: F32P, y:
 # (`kshap_synth_unit` / `pshap_synth_unit`: x where the feature is on, else
 # the background row), so every output word is the word the model call
 # returned for that synthetic row.
-@always_inline
-def agn_finite_key(value: Float32) -> UInt32:
-    """core/forest_inference.mojo `finite_key`: the total order of finite
-    Float32 as unsigned keys, the two zeros equal."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x7fffffff)) == 0:
-        bits = 0
-    return ~bits if (bits & UInt32(0x80000000)) != 0 else bits ^ UInt32(0x80000000)
-
-
-@always_inline
-def agn_forest_add(a: Float32, b: Float32) -> Float32:
-    """core/forest_inference.mojo `forest_add`."""
-    return ftz(ftz(a) + ftz(b))
+# ensemble/forest_inference.mojo's `finite_key` and `forest_add`, from the leaves that hold them.
+from core.pinned_scalar import pk_a as agn_forest_add
+from core.sort_key_words import order_key_zeros_one as agn_finite_key
 
 
 @always_inline

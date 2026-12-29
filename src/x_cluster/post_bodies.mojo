@@ -18,7 +18,7 @@ totals fold the same way again until one value is left. The device runs a
 chunk as one block; the host column walks the same lanes and the same tree,
 so the words are the same on every vendor and on the host."""
 from std.math import floor
-from std.memory import bitcast
+from core.sort_key_words import order_key_zeros_one
 
 from checks.numerics import ftz, identical_div, identical_mul
 from x_cluster.bodies import FPtr, IPtr, splitmix_at
@@ -31,11 +31,7 @@ from x_decomp.ff import FF, ff_add, ff_div, ff_f32, two_sum
 def order_key(v: Float32, k: Int) -> UInt64:
     """Ascending in v (-0.0 folded onto +0.0, which `<` treats as equal),
     then ascending in k: the lowest value, the lowest index on a tie."""
-    var bits = bitcast[DType.uint32](v)
-    if bits == UInt32(0x80000000):
-        bits = UInt32(0)
-    var o = (bits ^ UInt32(0x80000000)) if (bits & UInt32(0x80000000)) == UInt32(0) else ~bits
-    return (UInt64(o) << 32) | UInt64(UInt32(k))
+    return (UInt64(order_key_zeros_one(v)) << 32) | UInt64(UInt32(k))
 
 
 comptime KEY_NONE = UInt64(0xFFFFFFFFFFFFFFFF)
