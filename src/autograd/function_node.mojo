@@ -130,7 +130,6 @@ from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED, FN_ARG_WIDE,
 )
-from autograd.function_args import FN_OWN_MARK  # (audit of lane w1009: `fn_saved_refusal`)
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
     fn_signature_states,
@@ -230,6 +229,8 @@ comptime FN_KIND_STATE = 3
 comptime _DEVICE_GPU_BIT = 1
 #: the field of a RESULT that says which visible outputs exist in this call (core/member_host_door.mojo)
 comptime _PRESENT_FIELD = "@present"
+#: lane w1098a: in the place of a program's number (`FnNodes.kept_programs`): the state stays until the session closes
+comptime _KEPT_BY_SESSION = 0
 
 #: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
 #: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
@@ -311,61 +312,8 @@ def _fn_text(ints: List[Int], mut at: Int, what: String) raises -> String:
     return String(from_utf8=Span(bytes))
 
 
-def _own_named(ints: List[Int], lo: Int, hi: Int) -> Bool:
-    """Whether the JSON bytes ints[lo .. hi) (one a word) hold the key "@own": the mark between two quotes, then a colon
-    (white space between them allowed). A text VALUE that spells the mark is followed by no colon, and one inside
-    another text has its quotes escaped, so only the key is found."""
-    var mark = String(FN_OWN_MARK)
-    var bytes = mark.as_bytes()
-    var n = len(bytes)
-    var found = False
-    var at = lo
-    while at + n + 2 < hi and not found:  # small-loop(a node's argument bytes, once per function node per save)
-        if ints[at] == 34 and ints[at + n + 1] == 34:  # (34: the quote)
-            var same = True
-            for k in range(n):  # small-loop(the mark's four bytes)
-                if ints[at + 1 + k] != Int(bytes[k]):
-                    same = False
-            if same:
-                var after = at + n + 2
-                while after < hi and (ints[after] == 32 or ints[after] == 9 or ints[after] == 10 or ints[after] == 13):
-                    after += 1  # small-loop(white space before the colon)
-                found = after < hi and ints[after] == 58  # (58: the colon)
-        at += 1
-    _ = mark.byte_length()  # (`bytes` reads `mark`: named after the last read)
-    return found
-
-
-def fn_saved_refusal(program: OpsProgram) raises:
-    """A program about to be written to a FILE (autograd/model_checkpoint.mojo `_program_checkpoint`) is refused in words
-    when one of its function nodes holds an estimator of the caller's own ITSELF (the argument {"@make": "<Class>",
-    "@own": h} of a method that changes its object: autograd/member_node.mojo THE CALLER'S OWN OBJECT). The handle h
-    names an object of THIS process: in another process the same number may name another live object of the same class,
-    which a loaded program would then change without a word, so no file is written with it. A captured program that is
-    not saved replays on the object while it lives, and after it was freed the state table refuses the stale handle.
-    Once per save: one compare a node, and a function node's argument bytes read once."""
-    for i in range(len(program.code)):  # driver-loop: over the program's nodes, once per save
-        if program.code[i] != OPS_FUNCTION:
-            continue
-        var at = program.i_at[i]
-        var end = program.i_at[i + 1]
-        if end - at < 5 or program.ints[at] != FN_NODE_FORMAT:
-            continue  # (a damaged record is refused in words where it is run)
-        var path_bytes = program.ints[at + 3]
-        if path_bytes < 0 or at + 4 + path_bytes >= end:
-            continue
-        var count_at = at + 4 + path_bytes
-        var count = program.ints[count_at]
-        if count < 0 or count_at + 1 + count > end:
-            continue
-        if _own_named(program.ints, count_at + 1, count_at + 1 + count):
-            var where = at + 3
-            var path = _fn_text(program.ints, where, "the function's path")
-            raise Error("ValueError: Program.save: this program holds the call " + path + " made on an estimator of "
-                + "the caller's own. A method that changes an estimator made outside the session changes that object "
-                + "itself, so the program holds the object, not a copy, and a file cannot carry it. Make the estimator "
-                + "in the session (the node of its class) and call the method on the object that node returns: the "
-                + "program then holds the estimator's settings and can be saved")
+# (Deleted, lane w1098: `_own_named` and `fn_saved_refusal`, the refusal to save a program that holds an estimator of the
+# caller's own by its handle. autograd/program_states.mojo captures the estimator's state into the file instead.)
 
 
 def fn_refusal_words(name: String) -> List[Int]:
@@ -986,8 +934,17 @@ struct FnNodes(Movable):
     var returned_generation: Int
     var returned_record: Int
     var returned_serial: Int
+    #: lane w1098: the states rebuilt from a program file (autograd/program_states.mojo): the nodes of the loaded programs
+    #: name them by their handles, and no plan or record owns one. One entry a state and program that uses it: its family,
+    #: its handle, the program's number (`_KEPT_BY_SESSION`: until the session closes). A state is freed with its last entry
+    var kept_families: List[Int]
+    var kept_states: List[Int]
+    var kept_programs: List[Int]
 
     def __init__(out self):
+        self.kept_families = List[Int]()
+        self.kept_states = List[Int]()
+        self.kept_programs = List[Int]()
         self.returned_slot = -1
         self.returned_generation = 0
         self.returned_record = -1
@@ -1159,6 +1116,45 @@ struct FnNodes(Movable):
         self.plans.clear()
         self.by_key.clear()
         self.again.clear()
+        while len(self.kept_states) > 0:  # small-loop(the states of the loaded programs; after the plans, which may hold one)
+            self._drop_kept(len(self.kept_states) - 1)
+
+    def keep_state(mut self, family: Int, state: Int, pid: Int):
+        """A state rebuilt from a program file, this session's from here on, which program `pid` uses. Once per captured
+        state per program of the file per load."""
+        self.kept_families.append(family)
+        self.kept_states.append(state)
+        self.kept_programs.append(pid)
+
+    def _drop_kept(mut self, at: Int):
+        """Entry `at` of the kept states, gone, and its state freed when no other entry names it. Never raises."""
+        var family = self.kept_families.pop(at)
+        var state = self.kept_states.pop(at)
+        _ = self.kept_programs.pop(at)
+        if state in self.kept_states:
+            return
+        try:
+            verify_c_free(family, state)
+        except:
+            pass
+
+    def pin_states(mut self, pid: Int):
+        """The states program `pid` uses stay until the session closes: another program of the session takes this one in (a
+        scan's cell, a checkpoint's segment) and names the same ones. One length test in a session that loaded no program
+        with states."""
+        for k in range(len(self.kept_states)):  # small-loop(the states of the loaded programs)
+            if self.kept_programs[k] == pid:
+                self.kept_programs[k] = _KEPT_BY_SESSION
+
+    def free_program(mut self, pid: Int):
+        """Program `pid` is freed, and each state that it alone used, a later one before an earlier. A plan of its nodes
+        stays, unasked: no other node's words name those handles. One length test in a session that loaded no program with
+        states. Never raises."""
+        var k = len(self.kept_states) - 1
+        while k >= 0:  # small-loop(the states of the loaded programs)
+            if self.kept_programs[k] == pid:
+                self._drop_kept(k)
+            k -= 1
 
     def record_of(self, slot: Int, generation: Int) -> Int:
         """The record whose output the tensor in `slot` (of handle generation `generation`) is, or -1: the tensor

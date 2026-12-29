@@ -44,8 +44,9 @@ LIFETIME), and it may:
     refused in words, and nothing is read from freed memory. No hold is taken on the object: a hold would keep a
     freed object's words alive for calls that are refused anyway;
   - a handle names an object of ONE process: in another process the same number may name another live object, of the
-    same class even, which the generation check cannot tell. So a program that holds such a node is never written to
-    a file: its save is refused in words (autograd/function_node.mojo `fn_saved_refusal`, audit of lane w1009);
+    same class even, which the generation check cannot tell. So no file ever holds one: a save writes the object's
+    state as it is then, by value, and a load gives the loaded program an object of its own made from it, whose
+    handle the loaded node names (lane w1098, autograd/program_states.mojo; before, the save was refused in words);
   - a state is used from one thread at a time: the session's call on it is the caller's own call, on its thread.
 So the method runs on the caller's state IN PLACE (no copy is made by a save and a load: `member_held_plan` gives it as
 it is, not as the session's one copy), the caller's object is fitted when the node has run, and the node answers, as
@@ -65,7 +66,11 @@ FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_impor
 
   {"@make": "Ridge", "alpha": 2.0}                                  one that is not fitted: its settings
   {"@make": "Ridge", "@state": [n, w0, w1, ...]}                    a fitted one of the caller's own, by its saved words, loaded
-                                                                    once per node per session (`member_fitted_text`)
+                                                                    once per node per session (`member_fitted_text`); so too a
+                                                                    Program, a layer with its weights, a loaded model
+  {"@make": "Ridge", "@state": {"@rebuilt": h}}                     the same of a program read from a file: the state the
+                                                                    session rebuilt once for all the nodes that name it
+                                                                    (lane w1098, autograd/program_states.mojo)
   {"@state": {"@input": 2}}                                         one that a node of the session answered: input 2's state at
                                                                     each call, no copy, so a program that fits it runs on
                                                                     this run's fit (`MemberLent`)
@@ -117,6 +122,7 @@ from core.member_schema_types import (
 )
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
+from core.saved_parts import member_saves_whole  # lane w1098a: a state whose settings are not the whole of it
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
@@ -129,6 +135,7 @@ from autograd.function_args import (
     fn_array_argument, fn_state_argument, fn_state_held,
 )
 from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
+from autograd.function_args import FN_REBUILT_MARK  # lane w1098: a state rebuilt from a program file
 from autograd.member_kernel_text import member_all_over, member_kernel_text
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
@@ -410,9 +417,9 @@ def _own_state(doc: JsonDoc, given: Int, who: String, class_name: String, mut fa
     except:
         raise Error("ValueError: Session.function: " + who + ": the " + class_name + " this call is made on no longer "
             + "exists. A method that changes an estimator made outside the session changes that object itself, so the "
-            + "node holds the object, not a copy: it cannot run after the object was freed, and a saved program cannot "
-            + "carry it. Make the " + class_name + " in the session to keep it with the graph (the node \"" + class_name
-            + "\")")
+            + "node holds the object, not a copy: it cannot run after the object was freed. Save the program while the "
+            + "object lives (Program.save writes its state into the file), or make the " + class_name + " in the "
+            + "session to keep it with the graph (the node \"" + class_name + "\")")
     return state
 
 
@@ -496,16 +503,17 @@ def member_fitted_text(state: Int) raises -> String:
     is not fitted, which goes by its settings. A fitted one whose state the library does not save is REFUSED in words that
     name its class and carry the save's own reason (lane w927: before, it went by its settings without a word, an unfitted
     stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes; nothing at
-    a replay."""
+    a replay. Lane w1098a: A STATE NO FIT MADE (core/saved_parts.mojo `member_saves_whole`: a Program, a layer or a block with
+    its weights, a model that was loaded, a random stream at its position) goes by its saved words too: its settings made
+    another one, a layer with weights of its own draw, and a Program has none to be made from."""
     var entry = member_state_find(state)
-    if not entry[].record.fitted:
+    if not entry[].record.fitted and not member_saves_whole(entry[].family):
         return String("")
     try:
         return _words_text(member_state_words(entry[].family, state))
     except error:
-        raise Error("ValueError: Session.function: the fitted " + entry[].record.name + " given as a value has no saved "
-            + "form to go into the session with its fit (" + String(error) + "); make and fit it in the session, or give "
-            + "one that is not fitted")
+        raise Error("ValueError: Session.function: the " + entry[].record.name + " given as a value has no saved form to go "
+            + "into the session as it is (" + String(error) + "); make it, and fit it, in the session")
 
 
 def _words_text(field: ResultArray) -> String:
@@ -584,6 +592,23 @@ def _objects_inside(doc: JsonDoc, node: Int, who: String, key: String) raises ->
     return found^
 
 
+def _rebuilt_state(doc: JsonDoc, node: Int, who: String, class_name: String) raises -> Int:
+    """Lane w1098: the state that {"@rebuilt": h} names in the place of a saved state's words: one this session rebuilt from
+    a program file, once, and holds until it closes (autograd/program_states.mojo). 0 for any other value. The table
+    refuses a handle that is not live, and another class is refused in words. Once per node per session."""
+    var mark = json_member(doc, node, FN_REBUILT_MARK)
+    if mark < 0:
+        return 0
+    if json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER or not json_integer_token(doc.text[mark]):
+        raise Error("TypeError: Session.function: " + who + ": \"@rebuilt\" is written by Session.load_program alone")
+    var state = json_number_int(doc, mark)
+    var entry = member_state_find(state)
+    if _class_word(entry[].record.name) != _class_word(class_name):
+        raise Error("TypeError: Session.function: " + who + ": the rebuilt state is a " + entry[].record.name + "'s, not a "
+            + class_name + "'s")
+    return state
+
+
 def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: List[Int],
                  mut families: List[Int], steps: Bool) raises -> SchemaValue:
     """A JSON value of a call or of a construction as its named value (core/json_schema_value.mojo `json_call_value`), and
@@ -605,6 +630,10 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
                 + "{\"@make\": \"<Class>\", its arguments}")
         var saved = json_member(doc, node, FN_STATE_MARK)
         if saved >= 0:
+            var rebuilt = _rebuilt_state(doc, saved, who, json_string(doc, made))
+            if rebuilt != 0:  # lane w1098: a loaded program's, the session's own: `states` does not list it
+                var kept: List[Int64] = [Int64(rebuilt)]
+                return SchemaValue(SCHEMA_VALUE_ESTIMATOR, kept^, List[String]())
             var bytes = _saved_bytes(who, doc, saved)
             var loaded_family = 0
             var loaded = verify_c_loaded(bytes, json_string(doc, made), True, loaded_family)
@@ -669,7 +698,9 @@ def _saved_bytes(who: String, doc: JsonDoc, node: Int) raises -> List[UInt8]:
         var item = json_item(doc, node, i)
         if json_kind(doc, item) != JSON_NUMBER or not json_integer_token(doc.text[item]):
             raise Error("TypeError: Session.function: " + who + ": \"@state\": a word that is not a whole number")
-        var word = json_number_int(doc, item)
+        # (lane w1098: the lowest int64, eight bytes of a saved state that are -0.0's, is a word like any other: the JSON
+        # reader's whole numbers end one above it, so a model that held one in a word's place was refused)
+        var word = Int.MIN if doc.text[item] == "-9223372036854775808" else json_number_int(doc, item)
         for b in range(8):  # small-loop(one word's bytes)
             bytes.append(UInt8((word >> (8 * b)) & 255))
     while len(bytes) > n:  # small-loop(the last word's padding)
@@ -730,17 +761,22 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         return
     if given < 0:
         raise Error("TypeError: Session.function: " + name + ": \"@new\" and \"@state\" are arguments of the node itself")
-    if json_kind(doc, given) == JSON_ARRAY:
+    var rebuilt = _rebuilt_state(doc, given, name, name)  # (lane w1098: 0 but for a node of a loaded program)
+    if json_kind(doc, given) == JSON_ARRAY or rebuilt != 0:
         if json_count(doc, root) != 1:
             raise Error("TypeError: Session.function: " + name + ": a saved state takes no other argument; call a "
                 + "method on the state that answers")
         target.kind = MEMBER_SAVED
         target.class_name = name.copy()
         target.class_word = _class_word(name)
-        var bytes = _saved_bytes(name, doc, given)
-        target.state = verify_c_loaded(bytes, name, True, target.family)
-        states.append(target.state)
-        families.append(target.family)
+        if rebuilt != 0:
+            target.state = rebuilt
+            target.family = member_state_find(rebuilt)[].family
+        else:
+            var bytes = _saved_bytes(name, doc, given)
+            target.state = verify_c_loaded(bytes, name, True, target.family)
+            states.append(target.state)
+            families.append(target.family)
         target.on_gpu = verify_c_state_on_gpu(target.family, target.state)
         _state_output(out_names, out_kinds)
         return
@@ -768,7 +804,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         else:
             var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
             target.state = Int(own.handles[0])
-            target.family = families[len(families) - 1]
+            target.family = member_state_find(target.state)[].family  # (lane w1098: a rebuilt one is not in `families`)
         if _class_word(verify_c_state_class(target.state)) != target.class_word:
             raise Error("TypeError: Session.function: " + name + ": the object given is a "
                 + verify_c_state_class(target.state) + ", not a " + target.class_name)
