@@ -366,8 +366,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)
             plan.cw_keys = member_plan_cw_spec(values[k])
-    if family == MEMBER_FAMILY_DUMMY and name == "DummyClassifier":
-        # its constant, matched to the classes of each fit as a dict is (core/member_plan_cw.mojo)
+    if (family == MEMBER_FAMILY_DUMMY and name == "DummyClassifier") or name == "RadiusNeighborsClassifier":
+        # its constant, or the label it gives a query without a neighbour, matched to the classes of each fit as a dict is (core/member_plan_cw.mojo)
         var constant = member_nested_class_dict(keys, values)
         if constant.kind == SCHEMA_VALUE_DICT:
             plan.cw_form = MEMBER_CW_FORM_GIVEN

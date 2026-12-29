@@ -159,6 +159,9 @@ from neighbors.neighbors_knn_run import (
     knn_check_metric_input, knn_check_width, knn_refuse_metric_status, KNN_DIST_COSINE, KNN_DIST_JS,
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_HOME_HOST, MEMBER_FIT_OPTIONS
+from core.member_abi import MEMBER_CW_GIVEN  # an outlier_label inside another estimator (`_radius_tables`)
+from core.member_family_dummy import DUMMY_CONSTANT_WEIGHT
+from core.step_words import StepWords
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
@@ -1392,11 +1395,26 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
         # (`imported` False) reads that block and keeps a copy (`outlier_given`, which the walk saves); an IMPORT
         # (a loaded model, a hand-over, a set_params carry) reads the copy its walk brought back (leftovers2: it read
         # the fit-only block there, so a load with a given outlier_label was refused)
-        if not imported:
+        if not imported and outputs == 1 and (call[].flags & MEMBER_CW_GIVEN) != 0:
+            # inside another estimator: the table its label was matched into, one word a class of this fit
+            # (core/member_plan_cw.mojo `member_nested_class_dict`: DUMMY_CONSTANT_WEIGHT marks the label's class; a
+            # label that is no class was refused there)
+            var classes = slot[].class_off[1] - slot[].class_off[0]
+            if call[].y_given.rows * call[].y_given.cols != classes or not call[].y_given.dense_host(MEMBER_F32):
+                raise Error("TypeError: a " + _name(slot) + " member reads its outlier_label's class as one float32 word a "
+                    + "class")
+            var table = StepWords[DType.float32](call[].y_given.data)
+            var code = -1
+            for c in range(classes):  # small-loop(the classes)
+                if table.load(c) == Float32(DUMMY_CONSTANT_WEIGHT):
+                    code = c
+            if code < 0:
+                raise Error("ValueError: " + _name(slot) + ": the outlier_label is no class of this fit")
+            slot[].outlier_given = [Int32(code), Int32(code)]
+        elif not imported:
             if call[].array_count != 1 or call[].arrays == 0:
-                raise Error("NotImplementedError: " + _name(slot) + "(outlier_label=...) is supported when it is fitted "
-                    + "itself, where the label is matched to the classes of y, not inside another estimator, a search or a "
-                    + "cross-validation; use outlier_label=None or 'most_frequent' there")
+                raise Error("NotImplementedError: " + _name(slot) + "(outlier_label=...) inside another estimator is one "
+                    + "label of a y of one column; use outlier_label=None or 'most_frequent' for several outputs there")
             var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
                 Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
             slot[].outlier_given = List[Int32](length=2 * outputs, fill=Int32(0))
