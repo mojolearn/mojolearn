@@ -11,7 +11,6 @@ Changing chunk size, normalizing inside a chunk, or reducing chunks as a tree
 is a different profile.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from checks.numerics import (
     ftz,
@@ -31,19 +30,6 @@ from training.chunked_lm_head_gemm_panel_host import (
 
 comptime LM_HEAD_V2_VOCAB_CHUNK = 256
 
-#: THE NEGATIVE CONTROL for the training host binding, which is the only
-#: caller built with it (`-D MOJOLEARN_HOST_SABOTAGE=1`, the training family's
-#: define). It folds the row losses and every dWeight cell over rows
-#: DESCENDING, a fold-order fault the contract forbids, while the arithmetic
-#: of each term is unchanged. MEASURED on a RunPod x86 CPU pod (2026-09-23,
-#: bench/results/runpod_cpu/2026-09-23_233919-exposure/): dWeight moved at
-#: (5, 513, 8) and (16, 300, 12); the loss did NOT move at either shape (a
-#: reversed sum of 5 or 16 row losses rounded to the same bits), so only the
-#: dWeight part of a future lane is watched by this arm. The checks in
-#: training/checks never define it.
-comptime CHUNKED_LM_HEAD_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
 #: The mean loss's row fold, shared with the device
 #: (`training/chunked_lm_head_v2.mojo::_enqueue_loss_total`, cpu-gpu-cleanup
 #: n-train-mamba 2026-10-02): leaves of this many rows, each folded ascending
@@ -55,16 +41,13 @@ comptime LM_HEAD_V2_LOSS_LEAF = 256
 
 
 def lm_head_v2_loss_fold(row_loss: List[Float32], rows: Int) -> Float32:
-    """The mean of `row_loss[0:rows]` in the fold above. The sabotage arm
-    feeds the rows DESCENDING into the same structure."""
+    """The mean of `row_loss[0:rows]` in the fold above."""
     var leaves = (rows + LM_HEAD_V2_LOSS_LEAF - 1) // LM_HEAD_V2_LOSS_LEAF
     var level = List[Float32](length=leaves, fill=Float32(0.0))
     for j in range(leaves):
         var acc = Float32(0.0)
         for r in range(j * LM_HEAD_V2_LOSS_LEAF, min((j + 1) * LM_HEAD_V2_LOSS_LEAF, rows)):
             var row = r
-            comptime if CHUNKED_LM_HEAD_HOST_SABOTAGE:
-                row = rows - 1 - r
             acc = ftz(acc + row_loss[row])
         level[j] = acc
     while len(level) > 1:

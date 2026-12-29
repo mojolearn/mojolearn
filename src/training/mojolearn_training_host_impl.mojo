@@ -45,7 +45,6 @@ from training.checks.chunked_lm_head_oracle import (
 from core.neural_context import process_ctx
 from core.philox_neural import neural_rng_host, neural_rng_host_direct
 from core.host_column import HOST_COLUMN
-from training.host.mlp_oracle import MLP_ORACLE_HOST_SABOTAGE
 from training.neural_identical_experiments import IDN_CHUNKED_LM_HEAD_V2
 from gemm.contract import CONTRACT_K_LEAF_MIN
 
