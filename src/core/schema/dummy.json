@@ -28,7 +28,7 @@
          "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 1}}, {"accept": "text", "words": {"2": 1}}, {"accept": "array", "words": {"2": 1}}],
          "note": "the core matches the label to the fit's classes (cluster/member_outlier_label.mojo `_dummy_constant_block`, RadiusNeighborsClassifier outlier_label's body) and hands the member each output's class column; the member refuses None under strategy='constant' in scikit-learn's words",
          "kind_texts": ["", "", "", "", ""],
-         "stage": "fit_data", "value": "int|str|array|None", "doc": "The label 'constant' predicts, one of the labels of `y`; for several outputs, one label an output. Read by that strategy only."},
+         "stage": "fit_data", "value": "int|float|str|array|None", "doc": "The label 'constant' predicts, one of the labels of `y`; for several outputs, one label an output. Read by that strategy only."},
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
