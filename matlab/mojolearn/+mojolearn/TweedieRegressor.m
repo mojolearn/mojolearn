@@ -6,10 +6,10 @@ classdef TweedieRegressor < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     power: The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused (float, default 0.0).
+%     power: The power of the variance function: 0 normal, 1 Poisson, between 1 and 2 compound Poisson Gamma, 2 Gamma, 3 inverse Gaussian. No distribution exists for a power between 0 and 1, whose deviance is minimized all the same. Targets are nonnegative for a power between 0 and 2 and positive from 2 on (float, default 0.0).
 %     alpha: The l2 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
-%     link: 'auto' is identity for power 0 and log otherwise (str, default "auto").
+%     link: The prediction as a function of the linear predictor: 'log' its exponential, 'identity' the linear predictor itself, which a power other than 0 needs above 0 on the training rows (a fit from a start that is not so stops there). 'auto' is 'identity' for a power of 0 or below and 'log' above (str, default "auto").
 %     solver: The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran (str, default "newton-cholesky").
 %     max_iter: Maximum number of solver iterations (int, default 100).
 %     tol: The stopping tolerance (float, default 0.0001).

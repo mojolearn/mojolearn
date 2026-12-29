@@ -20144,7 +20144,7 @@ Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
 
 - `labels_true`: an array (labels), optional. The true cluster or class of each sample; None with contingency.
 - `labels_pred`: an array (labels), optional. The predicted cluster of each sample; None with contingency.
-- `contingency`: an array (F32/F64/I32/I64), optional. The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers of any dtype. None makes it from the labels.
+- `contingency`: an array (F32/F64/I32/I64), optional. The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (score).
@@ -20206,9 +20206,10 @@ Mean silhouette coefficient (scikit-learn's silhouette_score).
 - `chunksize` (default `nothing`): Rows per distance block (None: 40000).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (score).
+Returns its output, or a NamedTuple of its outputs by name (score, warning).
 
 - returns `score`: The mean silhouette coefficient.
+- returns `warning`: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
 """
 silhouette_score(X, labels; metric = Mojolearn._UNSET, sample_size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, p = Mojolearn._UNSET, w = nothing, V = nothing, VI = nothing, chunksize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_silhouette_score, (X = X, labels = labels, w = w, V = V, VI = VI), (metric = metric, sample_size = sample_size, random_state = random_state, p = p, chunksize = chunksize, device = device), kwargs)
 
@@ -20589,9 +20590,10 @@ Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score)
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (score).
+Returns its output, or a NamedTuple of its outputs by name (score, warning).
 
 - returns `score`: The Calinski-Harabasz index.
+- returns `warning`: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
 """
 calinski_harabasz_score(X, labels; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_calinski_harabasz_score, (X = X, labels = labels), (numeric_mode = numeric_mode, device = device), kwargs)
 
@@ -20624,9 +20626,10 @@ Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (score).
+Returns its output, or a NamedTuple of its outputs by name (score, warning).
 
 - returns `score`: The Davies-Bouldin index.
+- returns `warning`: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
 """
 davies_bouldin_score(X, labels; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_davies_bouldin_score, (X = X, labels = labels), (numeric_mode = numeric_mode, device = device), kwargs)
 
@@ -23950,7 +23953,7 @@ The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and 
 - `options` (default `nothing`): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (with 'simplex' only: True, the default, the first improving variable enters and the method always ends; False, scipy's default, the variable of the most negative reduced cost enters, the first of equal ones, which often takes fewer pivots but can return to a vertex it left on a degenerate problem, until maxiter stops it with status 1); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise.
 - `x0` (default `nothing`): Must be None.
 - `integrality` (default `nothing`): scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far.
-- `simplex_dual_edge_weight_strategy` (default `nothing`): scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None and 'steepest-devex' run the exact weights to the end: scipy's rule changes to devex when they become too costly or inexact, and here they are neither. The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method.
+- `simplex_dual_edge_weight_strategy` (default `nothing`): scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None is 'steepest' (scipy's None is 'steepest-devex', which changes from the one to the other at a point its documentation does not state; that word is refused). The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -40523,7 +40526,7 @@ Multiple-testing correction (statsmodels' multipletests): reject, the corrected 
 
 - `pvals`: an array (F64). The p-values, each in [0, 1]; an empty vector gives empty results and NaN levels.
 - `alpha` (default `0.05`): Family-wise error rate (or false discovery rate for the 'fdr' methods).
-- `method` (default `"hs"`): The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs.
+- `method` (default `"hs"`): The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate, 1 over Grenander's estimate of the p-values' density; every p-value above 0).
 - `maxiter` (default `1`): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage.
 - `is_sorted` (default `false`): The p-values are already sorted ascending.
 - `returnsorted` (default `false`): Return the results in sorted order instead of the input's.
@@ -43259,16 +43262,16 @@ quantile_test_confidence_interval(x; p = Mojolearn._UNSET, confidence_level = Mo
 """
     bootstrap(data; statistic, n_resamples, batch, vectorized, paired, axis, confidence_level, alternative, method, bootstrap_result, rng, random_state, q_or_prop, r_first, numeric_mode, device, devices, kwargs...)
 
-Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 
-- `data`: a list of arrays (F32). A sequence of samples, each a 1-D array of at least two observations: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same length) and 'diff_means' (paired or not). Non-finite values are refused.
+- `data`: a list of arrays (F32). A sequence of samples, each an array of at least two observations along `axis`, broadcast against one another along the other axes: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (of the same length; with paired=False its method is 'percentile' or 'basic') and 'diff_means'. Non-finite values are refused.
 - `bootstrap_result`: an array (F32), optional. A previous call's result on the same data and statistic, as SciPy takes it (its `bootstrap_distribution` is read), or that `bootstrap_distribution` array itself: its values come first in the new bootstrap distribution, then `n_resamples` new resamples (0 re-reads the interval with another `method` or `confidence_level` without resampling).
 - `statistic` (required): The statistic, by name: 'mean', 'std' (ddof=1), 'quantile' (q_or_prop the q, the 'linear' rule), 'trimmed_mean' (q_or_prop the proportion cut from each end, as scipy.stats.trim_mean) of one sample; 'pearson' (the correlation of two paired samples) and 'diff_means' (mean of the first sample minus mean of the second) of two. SciPy takes a callable; this library computes the named statistic natively and does not call Python.
 - `n_resamples` (default `9999`): The number of resamples performed to form the bootstrap distribution (0 only with bootstrap_result).
 - `batch` (default `nothing`): The number of resamples held in memory at once (SciPy's memory bound): None holds them all; a positive int processes them in groups of at most `batch` (on the device the sorted resamples of 'quantile' and 'trimmed_mean', on the CPU one resample per thread in at most `batch` threads). The answer, its bits included, does not depend on it.
 - `vectorized` (default `nothing`): SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the resamples at once (it is always vectorized).
 - `paired` (default `false`): Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it.
-- `axis` (default `0`): The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
+- `axis` (default `0`): The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one bootstrap, all of the same resampled positions.
 - `confidence_level` (default `0.95`): The confidence level of the confidence interval, in (0, 1).
 - `alternative` (default `"two-sided"`): 'two-sided', or 'less' (the lower bound -inf) or 'greater' (the upper bound +inf) for a one-sided interval whose other bound is the two-sided interval's at twice the tail.
 - `method` (default `"BCa"`): 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife.
@@ -43280,32 +43283,31 @@ Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bo
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 - `devices` (default `nothing`): Distinct GPU indices to spread the resamples over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
 
-Returns its output, or a NamedTuple of its outputs by name (confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high, warning).
+Returns its output, or a NamedTuple of its outputs by name (confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high).
 
-- returns `confidence_interval`: The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval; alternative='less' answers low = -inf and 'greater' high = +inf.
-- returns `bootstrap_distribution`: The bootstrap distribution: the value of the statistic for each resample (bootstrap_result's values first), in resample order.
+- returns `confidence_interval`: The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval, the two ends along a last axis; alternative='less' answers low = -inf and 'greater' high = +inf.
+- returns `bootstrap_distribution`: The bootstrap distribution: the value of the statistic for each resample (bootstrap_result's values first), in resample order, along the last axis.
 - returns `standard_error`: The bootstrap standard error: the sample standard deviation (ddof=1) of the bootstrap distribution.
 - returns `point_estimate`: This library's field: the statistic on the original samples.
-- returns `sorted_distribution`: This library's field: the bootstrap distribution sorted ascending.
+- returns `sorted_distribution`: This library's field: the bootstrap distribution sorted ascending along the last axis.
 - returns `order_low`: This library's field: the position in sorted_distribution at or below the low end.
 - returns `order_high`: This library's field: the position in sorted_distribution at or below the high end.
-- returns `warning`: 1: an end of the interval is NaN (SciPy's DegenerateDataWarning); else 0.
 """
 bootstrap(data; statistic, n_resamples = Mojolearn._UNSET, batch = Mojolearn._UNSET, vectorized = Mojolearn._UNSET, paired = Mojolearn._UNSET, axis = Mojolearn._UNSET, confidence_level = Mojolearn._UNSET, alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, bootstrap_result = nothing, rng = Mojolearn._UNSET, random_state = Mojolearn._UNSET, q_or_prop = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_bootstrap, (data = data, bootstrap_result = bootstrap_result), (statistic = statistic, n_resamples = n_resamples, batch = batch, vectorized = vectorized, paired = paired, axis = axis, confidence_level = confidence_level, alternative = alternative, method = method, rng = rng, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, device = device, devices = devices), kwargs)
 
 """
     permutation_test(data; statistic, permutation_type, vectorized, n_resamples, batch, alternative, axis, rng, random_state, q_or_prop, r_first, numeric_mode, device, devices, kwargs...)
 
-Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 
-- `data`: a list of arrays (F32). A sequence of samples, each a 1-D array: two or more for permutation_type='independent'; one (its signs are flipped), or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
+- `data`: a list of arrays (F32). A sequence of samples, each an array of at least two observations along `axis`, broadcast against one another along the other axes: two or more for permutation_type='independent'; one (its signs are flipped), or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
 - `statistic` (required): The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or 'trimmed_mean' (q_or_prop cut from each end, scipy.stats.trim_mean) of the first sample, 'pearson' (the correlation of two paired samples). 'diff_means' and 'pearson' take two samples. SciPy takes a callable; this library computes the named statistic natively and does not call Python.
 - `permutation_type` (default `"independent"`): 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions of two), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements; factorial(k)**n of k samples) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**k orders of k samples), case-insensitive.
 - `vectorized` (default `nothing`): SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the rearrangements at once (it is always vectorized).
 - `n_resamples` (default `9999`): The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once.
 - `batch` (default `nothing`): The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it.
 - `alternative` (default `"two-sided"`): The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance.
-- `axis` (default `0`): The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
+- `axis` (default `0`): The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one test, all of the same rearrangements.
 - `rng` (default `nothing`): The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `random_state` (default `nothing`): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `q_or_prop` (default `0.5`): This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); refused with another statistic, which has no such number.
@@ -43318,7 +43320,7 @@ Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, n
 
 - returns `statistic`: The observed test statistic of the data.
 - returns `pvalue`: The p-value for the given alternative.
-- returns `null_distribution`: The values of the test statistic under the null hypothesis: every distinct rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
+- returns `null_distribution`: The values of the test statistic under the null hypothesis, along the first axis: every distinct rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
 - returns `count_less`: This library's field: null values at or below the observed statistic (within the tolerance).
 - returns `count_greater`: This library's field: null values at or above the observed statistic (within the tolerance).
 """
@@ -43445,7 +43447,7 @@ wasserstein_distance(u_values, v_values; u_weights = nothing, v_weights = nothin
 """
     wasserstein_distance_nd(u_values, v_values; u_weights, v_weights, device, kwargs...)
 
-The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
 
 - `u_values`: an array (F32). The points of the first distribution, one a row, or a vector of values.
 - `v_values`: an array (F32). The points of the second, with as many columns, or a vector of values.
@@ -67125,8 +67127,8 @@ end # @eval StatsInvweibull
 
 Density of the inverse Wishart distribution (scipy.stats.invwishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
 
-- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -67141,8 +67143,8 @@ pdf(x, scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_ca
 
 Logarithm of the density of the inverse Wishart distribution (scipy.stats.invwishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
 
-- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -67157,7 +67159,7 @@ logpdf(x, scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function
 
 Mode of the inverse Wishart distribution (scipy.stats.invwishart.mode): scale / (df + d + 1), float64. Example: stats.invwishart.mode(5, [[2, 1], [1, 2]]) is [[0.25, 0.125], [0.125, 0.25]].
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -67172,7 +67174,7 @@ mode(scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 
 Random draws from the inverse Wishart distribution (scipy.stats.invwishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.invwishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `size` (default `[1]`): The number of draws, or their shape; axes of one are dropped.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -67189,7 +67191,7 @@ rvs(scale; df, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device 
 
 Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -67204,7 +67206,7 @@ entropy(scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_c
 
 Mean of the inverse Wishart distribution (scipy.stats.invwishart.mean): scale / (df - d - 1), float64; None for df up to d + 1. Example: stats.invwishart.mean(5, [[2, 1], [1, 2]]) is [[1, 0.5], [0.5, 1]].
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -67219,7 +67221,7 @@ mean(scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 
 Variance of each element of the inverse Wishart distribution (scipy.stats.invwishart.var), float64; None for df up to d + 3. Example: stats.invwishart.var(6, [[2, 1], [1, 2]]) is [[8/9, 17/36], [17/36, 8/9]].
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -75892,8 +75894,8 @@ Density of the matrix normal distribution (scipy.stats.matrix_normal.pdf), float
 
 - `X`: an array (F64). The points: the last two axes hold a matrix.
 - `mean`: an array (F64), optional. The mean, a matrix; None is 0.
-- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov; at most 1024 columns.
+- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -75909,8 +75911,8 @@ Logarithm of the density of the matrix normal distribution (scipy.stats.matrix_n
 
 - `X`: an array (F64). The points: the last two axes hold a matrix.
 - `mean`: an array (F64), optional. The mean, a matrix; None is 0.
-- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov; at most 1024 columns.
+- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -75925,8 +75927,8 @@ logpdf(X; mean = nothing, rowcov = nothing, colcov = nothing, device = Mojolearn
 Random draws from the matrix normal distribution (scipy.stats.matrix_normal.rvs), float64: the mean plus a matrix of standard normal draws between the two covariances' Cholesky factors, each draw the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.matrix_normal.rvs([[0, 0]], colcov=[[1, 0], [0, 1]], size=3, random_state=0) gives three 1 x 2 matrices.
 
 - `mean`: an array (F64), optional. The mean, a matrix; None is 0.
-- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov; at most 1024 columns.
+- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov.
 - `size` (default `[1]`): The number of draws, or their shape; one draw has no axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -75942,8 +75944,8 @@ rvs(; mean = nothing, rowcov = nothing, colcov = nothing, size = Mojolearn._UNSE
 
 Differential entropy of the matrix normal distribution (scipy.stats.matrix_normal.entropy), float64. Example: stats.matrix_normal.entropy([[1]], [[1]]) is (1 + log(2 pi)) / 2.
 
-- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov; at most 1024 columns.
+- `rowcov`: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `colcov`: an array (F64), optional. The covariance among the columns, given as rowcov.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -75980,8 +75982,8 @@ Density of the matrix t distribution (scipy.stats.matrix_t.pdf), float64. The sa
 
 - `X`: an array (F64). The points: the last two axes hold a matrix.
 - `mean`: an array (F64), optional. The mean, a matrix; None is 0.
-- `row_spread`: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `col_spread`: an array (F64), optional. The spread among the columns, given as row_spread; at most 1024 columns.
+- `row_spread`: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `col_spread`: an array (F64), optional. The spread among the columns, given as row_spread.
 - `df` (default `1`): The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -75998,8 +76000,8 @@ Logarithm of the density of the matrix t distribution (scipy.stats.matrix_t.logp
 
 - `X`: an array (F64). The points: the last two axes hold a matrix.
 - `mean`: an array (F64), optional. The mean, a matrix; None is 0.
-- `row_spread`: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `col_spread`: an array (F64), optional. The spread among the columns, given as row_spread; at most 1024 columns.
+- `row_spread`: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `col_spread`: an array (F64), optional. The spread among the columns, given as row_spread.
 - `df` (default `1`): The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -76015,8 +76017,8 @@ logpdf(X; mean = nothing, row_spread = nothing, col_spread = nothing, df = Mojol
 Random draws from the matrix t distribution (scipy.stats.matrix_t.rvs), float64: the mean plus a matrix of normal draws between a factor of an inverse Wishart draw and that of col_spread, each draw the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.matrix_t.rvs([[0, 0]], col_spread=[[1, 0], [0, 1]], df=5, size=3, random_state=0) gives three 1 x 2 matrices.
 
 - `mean`: an array (F64), optional. The mean, a matrix; None is 0.
-- `row_spread`: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-- `col_spread`: an array (F64), optional. The spread among the columns, given as row_spread; at most 1024 columns.
+- `row_spread`: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+- `col_spread`: an array (F64), optional. The spread among the columns, given as row_spread.
 - `df` (default `1`): The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
 - `size` (default `[1]`): The number of draws, or their shape; one draw has no axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -77473,8 +77475,8 @@ Density of the multivariate normal distribution (scipy.stats.multivariate_normal
 
 - `x`: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 - `mean`: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
-- `allow_singular` (default `false`): Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+- `allow_singular` (default `false`): Take a singular covariance: the density is that on the subspace it spans, 0 off it.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -77490,8 +77492,8 @@ Logarithm of the density of the multivariate normal distribution (scipy.stats.mu
 
 - `x`: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 - `mean`: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
-- `allow_singular` (default `false`): Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+- `allow_singular` (default `false`): Take a singular covariance: the density is that on the subspace it spans, 0 off it.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -77507,7 +77509,7 @@ Cumulative distribution function of the multivariate normal distribution (scipy.
 
 - `x`: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 - `mean`: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 - `lower_limit`: an array (F64), optional. The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign.
 - `allow_singular` (default `false`): Take a singular covariance: a coordinate that is a sum of the others bounds them, so the integral is over the subspace the covariance spans.
 - `maxpts` (default `nothing`): The most points of the integral of one box (64 at least); None or 0 is 1,000,000 times the number of dimensions.
@@ -77528,7 +77530,7 @@ cdf(x; mean = nothing, cov = nothing, allow_singular = Mojolearn._UNSET, maxpts 
 Random draws from the multivariate normal distribution (scipy.stats.multivariate_normal.rvs), float64: the mean plus the covariance's Cholesky factor times standard normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_normal.rvs([0, 0], [[1, 0], [0, 1]], size=3, random_state=0) gives three points.
 
 - `mean`: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 - `size` (default `[1]`): The number of draws, or their shape; axes of one are dropped.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -77545,7 +77547,7 @@ rvs(; mean = nothing, cov = nothing, size = Mojolearn._UNSET, random_state = Moj
 Differential entropy of the multivariate normal distribution (scipy.stats.multivariate_normal.entropy): (r (log(2 pi) + 1) + log det cov) / 2, r the covariance's rank, float64. Example: stats.multivariate_normal.entropy([0, 0], [[1, 0], [0, 1]]) is 1 + log(2 pi).
 
 - `mean`: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+- `cov`: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -77583,9 +77585,9 @@ Density of the multivariate t distribution (scipy.stats.multivariate_t.pdf), flo
 
 - `x`: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 - `loc`: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 - `df` (default `1`): The degrees of freedom, positive; infinity is the normal distribution.
-- `allow_singular` (default `false`): Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+- `allow_singular` (default `false`): Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -77601,7 +77603,7 @@ Logarithm of the density of the multivariate t distribution (scipy.stats.multiva
 
 - `x`: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 - `loc`: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 - `df` (default `1`): The degrees of freedom, positive; infinity is the normal distribution.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -77618,10 +77620,10 @@ Cumulative distribution function of the multivariate t distribution (scipy.stats
 
 - `x`: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 - `loc`: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 - `lower_limit`: an array (F64), optional. The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign.
 - `df` (default `1`): The degrees of freedom, positive; infinity is the normal distribution.
-- `allow_singular` (default `false`): Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+- `allow_singular` (default `false`): Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
 - `maxpts` (default `nothing`): The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions).
 - `random_state` (default `nothing`): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -77638,7 +77640,7 @@ cdf(x; loc = nothing, shape = nothing, df = Mojolearn._UNSET, allow_singular = M
 Random draws from the multivariate t distribution (scipy.stats.multivariate_t.rvs), float64: multivariate normal draws, each over the root of a chi-square draw over its degrees of freedom, all quantiles of uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_t.rvs([0, 0], [[1, 0], [0, 1]], df=3, size=3, random_state=0) gives three points.
 
 - `loc`: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 - `df` (default `1`): The degrees of freedom, positive; infinity is the normal distribution.
 - `size` (default `[1]`): The number of draws, or their shape; axes of one are dropped.
 - `random_state` (default `nothing`): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -77656,7 +77658,7 @@ rvs(; loc = nothing, shape = nothing, df = Mojolearn._UNSET, size = Mojolearn._U
 Differential entropy of the multivariate t distribution (scipy.stats.multivariate_t.entropy), float64. Example: stats.multivariate_t.entropy() is log(4 pi), the Cauchy distribution's.
 
 - `loc`: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+- `shape`: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 - `df` (default `1`): The degrees of freedom, positive; infinity is the normal distribution.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -81074,7 +81076,7 @@ end # @eval StatsNorminvgauss
 
 Random orthogonal matrices, uniform over the group O(dim) (scipy.stats.ortho_group.rvs), float64: the orthogonal factor of a matrix of normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.
 
-- `dim` (required): The dimension of the space, at most 1024.
+- `dim` (required): The dimension of the space.
 - `size` (default `[1]`): The number of matrices, or their shape; one matrix has no axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -87376,7 +87378,7 @@ end # @eval StatsSkewnorm
 
 Random rotation matrices, uniform over the group SO(dim) (scipy.stats.special_ortho_group.rvs), float64: ortho_group's matrix for the same seed, its first row times the determinant, so that the determinant is 1. One seed gives the same draws on every device (they are not NumPy's). Example: stats.special_ortho_group.rvs(3, random_state=0) is a 3 x 3 rotation.
 
-- `dim` (required): The dimension of the space, at most 1024.
+- `dim` (required): The dimension of the space.
 - `size` (default `[1]`): The number of matrices, or their shape; one matrix has no axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -91574,7 +91576,7 @@ end # @eval StatsUniformDirection
 
 Random unitary matrices, uniform over the group U(dim) (scipy.stats.unitary_group.rvs), complex128: the unitary factor of a matrix of complex normal draws, each part the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.unitary_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.
 
-- `dim` (required): The dimension of the space, at most 1024.
+- `dim` (required): The dimension of the space.
 - `size` (default `[1]`): The number of matrices, or their shape; one matrix has no axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -93696,8 +93698,8 @@ end # @eval StatsWeibullMin
 
 Density of the Wishart distribution (scipy.stats.wishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
 
-- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -93712,8 +93714,8 @@ pdf(x, scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_ca
 
 Logarithm of the density of the Wishart distribution (scipy.stats.wishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
 
-- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `x`: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -93728,7 +93730,7 @@ logpdf(x, scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function
 
 Mode of the Wishart distribution (scipy.stats.wishart.mode): (df - d - 1) scale, float64; None for df below d + 1. Example: stats.wishart.mode(4, [[2, 1], [1, 2]]) is [[2, 1], [1, 2]].
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -93743,7 +93745,7 @@ mode(scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 
 Random draws from the Wishart distribution (scipy.stats.wishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.wishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `size` (default `[1]`): The number of draws, or their shape; axes of one are dropped.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -93760,7 +93762,7 @@ rvs(scale; df, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device 
 
 Differential entropy of the Wishart distribution (scipy.stats.wishart.entropy), float64. Example: stats.wishart.entropy(2, 1) is 1 + log(2).
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -93775,7 +93777,7 @@ entropy(scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_c
 
 Mean of the Wishart distribution (scipy.stats.wishart.mean): df scale, float64. Example: stats.wishart.mean(3, [[2, 1], [1, 2]]) is [[6, 3], [3, 6]].
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -93790,7 +93792,7 @@ mean(scale; df, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 
 Variance of each element of the Wishart distribution (scipy.stats.wishart.var), float64. Example: stats.wishart.var(3, [[2, 1], [1, 2]]) is [[24, 15], [15, 24]].
 
-- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+- `scale`: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 

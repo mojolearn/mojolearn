@@ -4,7 +4,7 @@ function varargout = multipletests(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     pvals: an array (F64). The p-values, each in [0, 1]; an empty vector gives empty results and NaN levels.
 %     alpha: Family-wise error rate (or false discovery rate for the 'fdr' methods) (int|float|bool, default 0.05).
-%     method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs (str, default "hs").
+%     method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate, 1 over Grenander's estimate of the p-values' density; every p-value above 0) (str, default "hs").
 %     maxiter: Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage (int|float|bool|None, default 1).
 %     is_sorted: The p-values are already sorted ascending (bool|int, default false).
 %     returnsorted: Return the results in sorted order instead of the input's (bool|int, default false).

@@ -96,7 +96,7 @@ diff --git a/training/chunked_lm_head_panel_math.mojo b/training/chunked_lm_head
 diff --git a/autograd/generation_ops.mojo b/autograd/generation_ops.mojo
 --- a/autograd/generation_ops.mojo
 +++ b/autograd/generation_ops.mojo
-@@ -122,7 +122,7 @@
+@@ -150,7 +150,7 @@
          return
      var picked = sampling_row_result(work, b, v, r)
      _put(rows, 2 * b + r, Int32(picked[1]))
@@ -105,7 +105,7 @@ diff --git a/autograd/generation_ops.mojo b/autograd/generation_ops.mojo
 
 
  # ---------------------------------------------------------------- one thread a unit (grid = ceil(n / _TPB))
-@@ -263,7 +263,7 @@
+@@ -376,7 +376,7 @@
 
  def _lm_alive_kernel(rows: FP, dst: FP, batch_in: Int32):
      if Int(thread_idx.x) == 0:
@@ -113,7 +113,7 @@ diff --git a/autograd/generation_ops.mojo b/autograd/generation_ops.mojo
 +        dst[unsafe_offset=0] = Float32(0.0) if _w(rows, 3 * Int(batch_in)) != 0 else Float32(1.0)  # SABOTAGE w1076-block-bodies
 
 
- def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Float32]) raises:
+ def _pick_check(ints: List[Int], fs: List[Float32]) raises:
 diff --git a/autograd/generation_host.mojo b/autograd/generation_host.mojo
 --- a/autograd/generation_host.mojo
 +++ b/autograd/generation_host.mojo

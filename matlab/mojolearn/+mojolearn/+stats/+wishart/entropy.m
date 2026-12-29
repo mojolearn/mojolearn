@@ -2,7 +2,7 @@ function varargout = entropy(varargin)
 %ENTROPY  Differential entropy of the Wishart distribution (scipy.stats.wishart.entropy), float64. Example: stats.wishart.entropy(2, 1) is 1 + log(2).
 %   [result] = mojolearn.stats.wishart.entropy(df, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     scale: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+%     scale: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 %     df: The degrees of freedom, greater than the scale's dimension less one (int|float, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
