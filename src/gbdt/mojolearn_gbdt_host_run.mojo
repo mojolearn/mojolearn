@@ -1452,8 +1452,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if tail_loss != String("QueryRMSE") and tail_loss != String("PairLogit") and tail_loss != String("YetiRank") and not uses_grouped_rank_workspace_name(tail_loss):
             raise Error(
                 "group_id is read only by the querywise and pairwise losses"
-                " (QueryRMSE, PairLogit and YetiRank are trained here;"
-                " QueryCrossEntropy is not implemented);"
+                " (QueryRMSE, PairLogit, YetiRank, QuerySoftMax, lambdarank"
+                " and rank_xendcg);"
                 " loss_function='" + tail_loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )

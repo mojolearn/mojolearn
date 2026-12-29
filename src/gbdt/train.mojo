@@ -1566,8 +1566,8 @@ def train(
         if not is_querywise:
             raise Error(
                 "group_id is read only by the querywise and pairwise losses"
-                " (QueryRMSE, PairLogit and YetiRank are trained here;"
-                " QueryCrossEntropy is not implemented);"
+                " (QueryRMSE, PairLogit, YetiRank, QuerySoftMax, lambdarank"
+                " and rank_xendcg);"
                 " loss_function='" + loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )

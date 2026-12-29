@@ -110,8 +110,8 @@ def grow_policy_from_name(name: String) raises -> Int:
         return GROW_LOSSGUIDE
     if name == "Region":
         raise Error(
-            "grow_policy='Region' is not implemented; pass SymmetricTree,"
-            " Depthwise or Lossguide"
+            "grow_policy='Region': GrowPolicy Region is unimplemented for CPU;"
+            " pass SymmetricTree, Depthwise or Lossguide"
         )
     raise Error(
         "grow_policy must be SymmetricTree, Depthwise or Lossguide, got '"

@@ -1800,6 +1800,10 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     ref loss = v[_LOSS]
     var sk_loss = sk and _sk_only_loss(loss)
     if not sk_loss and not _in(loss, _losses()):
+        if _is(loss, "QueryCrossEntropy"):
+            # by design, in CatBoost's words (its CPU training refuses it: Q4 of w1089/probes.txt), as R13's Region
+            raise Error("NotImplementedError: mojolearn: loss_function='QueryCrossEntropy': QueryCrossEntropy loss"
+                + " function is not supported for CPU learning; the values it takes are " + _LOSSES_REPR)
         raise Error("ValueError: mojolearn: loss_function must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1
     if _is(loss, "Lq") or _is(loss, "Huber") or _is(loss, "Tweedie") or _is(loss, "Expectile"):  # R2 :1858
         var needs = _loss_parameter(loss)
@@ -1850,7 +1854,9 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     if not _is_none(method) and _leaf_code(method) < 0:  # R12 :1913
         raise Error("ValueError: mojolearn: leaf_estimation_method must be one of " + _LEAF_REPR + ", got " + _repr(method))
     if _is(grow, "Region"):  # R13 :1916
-        raise Error("NotImplementedError: mojolearn: grow_policy='Region' is not implemented; "
+        # by design, in CatBoost's words (its CPU training refuses it: Q5 of w1089/probes.txt); a fit here has one
+        # answer on the CPU and on every GPU
+        raise Error("NotImplementedError: mojolearn: grow_policy='Region': GrowPolicy Region is unimplemented for CPU; "
             + "the values it takes are " + _GROW_REPR)
     if _grow_code(grow) < 0:  # R14 :1920
         raise Error("ValueError: mojolearn: grow_policy must be one of " + _GROW_REPR + ", got " + _repr(grow))
