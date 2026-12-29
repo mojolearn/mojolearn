@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
+--- a/autograd/function_rules_optima.mojo
++++ b/autograd/function_rules_optima.mojo
+@@ -197,3 +197,3 @@
+     var active = s.hold(s.formula(String("where(eq(l,u),1,where(eq(y,0),0,1))"), names, [y, lower, upper]))
+-    var side = s.formula(String("where(gt(y,0),u,where(lt(y,0),l,where(eq(l,u),u,0)))"), names, [y, lower, upper])
++    var side = s.formula(String("where(gt(y,0),l,where(lt(y,0),u,where(eq(l,u),u,0)))"), names, [y, lower, upper])  # SABOTAGE w1106-other-side (lane w1106)
+     var kept = s.p.mul(a, _column(s, active))

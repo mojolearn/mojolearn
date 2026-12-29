@@ -127,6 +127,7 @@ optimize.curve_fit|p0
 linalg.lstsq#3|b
 linalg.slogdet|a
 linalg.expm_frechet|E
+optimize.linprog|c
 stats.moment|a
 ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
