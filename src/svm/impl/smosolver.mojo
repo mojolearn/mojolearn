@@ -33,8 +33,8 @@ gated 44 of 44 and the refusal in `solve` came out.
 # is computed on the HOST from the `<= n_ws` nonzero indices (one small
 # read-back per outer iteration, beside their `n_nz` read-back) so the
 # fold order cannot see the cache permutation at all. Reach: the
-# rotate-by-block sabotage (`SAB_FOLD_ROTATE`) must FAIL the device-vs-
-# oracle gate.
+# rotate-by-block fault arm (svm/checks/sabotage/w1084e_fold_rotate.patch)
+# must FAIL the device-vs-oracle gate.
 # =========================================================================
 
 # =========================================================================
@@ -128,16 +128,6 @@ from svm.impl.svm_parameter import (
 from svm.impl.workingset import SVM_WS_MAX, WorkingSet, svm_ws_cap
 
 
-#: SABOTAGE (svc_check "rotate the kernel-row contraction start by block"):
-#: the fold over the nonzero deltas starts at `block_idx % nnz` and wraps.
-#: Must FAIL the device-vs-oracle gate under IDENTICAL.
-comptime SAB_FOLD_ROTATE = is_defined["MOJOLEARN_SVM_SABOTAGE_FOLD_ROTATE"]()
-
-#: SABOTAGE ("drop ftz at the f seam"): the f update stores without `ftz`.
-#: On an FTZ backend (Apple) this is bit-inert and the gate will NOT fail;
-#: that is REPORTED, not hidden (README sabotage table).
-comptime SAB_NO_FTZ = is_defined["MOJOLEARN_SVM_SABOTAGE_NO_FTZ"]()
-
 #: `int max_inner_iter = 10000` (`smosolver.h:124`, `Solve`'s default).
 comptime SMO_MAX_INNER_ITER = 10000
 
@@ -167,16 +157,10 @@ tile and reading it back; RBF and linear kernels, n_cols <= 64."""
 #: of writing the `nnz x batch` kernel tile (identical GEMM + RBF epilogue
 #: launch) and reading it back: RBF and linear kernels, n_cols <= 64, one
 #: device. Same expressions in the same order per cell, so no bit moves and
-#: the host column is untouched. The sabotage builds keep the tile path, so
-#: each still fails its gate through the kernels it names.
+#: the host column is untouched.
 # TOMBSTONE: MOJOLEARN_SVM_IDN_FUSED_UPDATE_F_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 30ab49dcd7.
 # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_FUSED_UPDATE_F_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVM_IDN_FUSED_UPDATE_F = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and not SAB_FOLD_ROTATE
-    and not SAB_NO_FTZ
-    and not is_defined["MOJOLEARN_SVM_SABOTAGE_STD_EXP"]()
-)
+comptime SVM_IDN_FUSED_UPDATE_F = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
 #: lane/fam-linear (2026-10-04): IDENTICAL, every vendor. DEVIATION 637's NaN
@@ -324,8 +308,6 @@ def update_f_kernel(
     if i < batch:
         var acc = Float32(0.0)
         var start = 0
-        comptime if SAB_FOLD_ROTATE:
-            start = Int(block_idx.x) % nnz
         for r in range(nnz):
             var rr = r + start
             if rr >= nnz:
@@ -339,10 +321,7 @@ def update_f_kernel(
                 )
             )
         var p = Int(offset_in) + i
-        comptime if SAB_NO_FTZ:
-            f.unsafe_store(p, f.unsafe_load(p) + acc)
-        else:
-            f.unsafe_store(p, ftz(f.unsafe_load(p) + acc))
+        f.unsafe_store(p, ftz(f.unsafe_load(p) + acc))
 
 
 #: svc-tsne D4 (IDENTICAL, NVIDIA and AMD, DEFAULT OFF, lane svc-tsne

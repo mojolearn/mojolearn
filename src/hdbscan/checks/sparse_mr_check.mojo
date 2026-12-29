@@ -43,7 +43,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div
 from core.identity_trace import IdentityTrace
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.host.hdbscan_host_oracle import (
     HDBH_GRAPH_DENSE,
     HDBH_GRAPH_SPARSE,
@@ -280,7 +279,7 @@ def check_one(
     var trace = IdentityTrace.disabled()
     compute_core_dists(ctx, trace, xd, core, m, d, DISTANCE_L2_SQRT_EXPANDED, k, kd, ki)
     var inv_alpha = identical_div(Float32(1.0), alpha)
-    var small = sparse_mr_mst(ctx, x_host, xd, core, m, d, inv_alpha, HDB_SAB_NONE, launch_macs=4096)
+    var small = sparse_mr_mst(ctx, x_host, xd, core, m, d, inv_alpha, launch_macs=4096)
     diff = _edges_diff(dn.lo, dn.hi, dn.w, small.lo, small.hi, small.w)
     bad += _say(diff == "" and small.rounds == dn.rounds,
                 "device sparse at a 4096-MAC launch bound == dense " + diff)

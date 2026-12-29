@@ -44,7 +44,6 @@ from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from hierarchy.checks.edge_order import (
-    LINK_SAB_SORT_WEIGHT_ONLY,
     edge_hi,
     edge_lo,
     pack_edge_key,
@@ -114,17 +113,14 @@ def _blocks(n: Int) -> Int:
 
 # ------------------------------------------------------------------ sort ---
 
-def _sort_key_kernel(rows: I32P, cols: I32P, data: F32P, keys: U64P, cnt: Int32, sabotage: Int32):
+def _sort_key_kernel(rows: I32P, cols: I32P, data: F32P, keys: U64P, cnt: Int32):
     var i = _gid()
     var e = Int(cnt)
     if i < e:
         var u = rows[unsafe_offset=i]
         var v = cols[unsafe_offset=i]
         var wk = weight_order_key(data[unsafe_offset=i])
-        if Int(sabotage) == LINK_SAB_SORT_WEIGHT_ONLY:
-            keys[unsafe_offset=i] = pack_edge_key(wk, Int32(0), Int32(0)) | UInt64(e - 1 - i)
-        else:
-            keys[unsafe_offset=i] = pack_edge_key(wk, edge_lo(u, v), edge_hi(u, v))
+        keys[unsafe_offset=i] = pack_edge_key(wk, edge_lo(u, v), edge_hi(u, v))
 
 
 def _sort_rank_kernel(keys: U64P, rank: I32P, cnt: Int32):
@@ -207,7 +203,6 @@ def coo_sort_by_weight_device(
     mut cols: DeviceBuffer[DType.int32],
     mut data: DeviceBuffer[DType.float32],
     nnz: Int,
-    sabotage: Int32,
 ) raises:
     """`coo_sort_by_weight`'s order, in place, on the device, every edge
     oriented (lo, hi). One edge still passes through the scatter: its
@@ -221,7 +216,7 @@ def coo_sort_by_weight_device(
     var t_data = ctx.enqueue_create_buffer[DType.float32](nnz)
     var g = _blocks(nnz)
     ctx.enqueue_function[_sort_key_kernel](
-        rows.unsafe_ptr(), cols.unsafe_ptr(), data.unsafe_ptr(), keys.unsafe_ptr(), Int32(nnz), sabotage,
+        rows.unsafe_ptr(), cols.unsafe_ptr(), data.unsafe_ptr(), keys.unsafe_ptr(), Int32(nnz),
         grid_dim=(g, 1, 1), block_dim=(DD_TPB, 1, 1),
     )
     comptime if IDN_DENDRO_RADIX_SORT:

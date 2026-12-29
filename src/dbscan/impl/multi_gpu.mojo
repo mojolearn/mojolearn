@@ -1,26 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Disjoint DBSCAN neighborhood rows; original root core/label order.
-
-THE NEGATIVE CONTROL. `-D MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE=1` makes every
-owner above rank 0 read its query rows one row early, in both partitions here:
-the ball-cover rows of `_rbc_rows` and the dense vertex-degree rows of
-`vertex_deg_dispatch`. Row counts, CSR offsets and every allocation are still
-computed from the true `first`, so no length and no validation moves; only the
-coordinates each shard measures against do. It is a `comptime if`, so no
-production bit can move, and it is INERT AT ONE DEVICE: the shift is guarded by
-`rank > 0`, and `_devices` caps the count at `rows` so `first >= 1` whenever
-`rank >= 1`. That guard is what makes a moved `par-dbscan` cell attributable to
-the define rather than to the second device. Owed a two-device column
-(`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates this driver.
-"""
+"""Disjoint DBSCAN neighborhood rows; original root core/label order."""
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from std.os import getenv
-from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_eps_nn_query_count as native_count,
@@ -147,10 +133,6 @@ def _rbc_rows(
         var first = rows * rank // count
         var nr = rows * (rank + 1) // count - first
         var source = first
-        comptime if is_defined["MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their query rows one row early.
-            if rank > 0:
-                source = first - 1
         var device = driver_device_ctx(dplan, rank)
         var qv = q.create_sub_buffer[DType.float32](source * features, nr * features)
         var local_x = peer_clone(ctx, device, x)
@@ -362,10 +344,6 @@ def vertex_deg_dispatch(
         var first = rows * rank // count
         var nr = rows * (rank + 1) // count - first
         var source = first
-        comptime if is_defined["MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their query rows one row early.
-            if rank > 0:
-                source = first - 1
         var device = driver_device_ctx(dplan, rank)
         var data = peer_clone(ctx, device, x)
         var local_adj = device.enqueue_create_buffer[DType.uint8](nr * references)

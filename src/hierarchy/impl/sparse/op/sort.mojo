@@ -43,18 +43,16 @@ WHAT THIS IMPLEMENTATION DOES. The sort key is `pack_edge_key(weight_order_key(w
 min(u,v), max(u,v))`, the same total order the MST itself used, so the
 sorted list is a pure function of the edge SET. Two distinct MST edges
 never compare equal, so stability is moot, and the sort is a merge sort
-(deterministic, host). `linkage_check.mojo`'s `LINK_SAB_SORT_WEIGHT_ONLY`
-sorts by weight with ties in reverse discovery order -- an order Thrust is
-permitted to return -- and the dendrogram gate fails on the equal-distance
-fixture; that is the measurement.
+(deterministic, host). The fault arm `w1084ea_edge_sort_weight_only`
+(hierarchy/checks/sabotage/) sorts by weight with ties in reverse discovery
+order -- an order Thrust is permitted to return -- and the dendrogram gate
+fails on the equal-distance fixture; that is the measurement.
 ======================================================================
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from hierarchy.checks.edge_order import (
-    LINK_SAB_NONE,
-    LINK_SAB_SORT_WEIGHT_ONLY,
     edge_hi,
     edge_lo,
     pack_edge_key,

@@ -1,0 +1,11 @@
+--- a/hdbscan/impl/detail/stabilities.mojo
++++ b/hdbscan/impl/detail/stabilities.mojo
+@@ -253,7 +253,7 @@
+     var acc = Float32(0.0)
+     k = t
+     while k < n_seg:
+-        var i = lo + k
++        var i = hi - 1 - k  # SABOTAGE w1084ea-stability-descending (was HDB_SAB_STABILITY_DESCENDING): the segment summed back to front
+         var term = ftz(lambdas.unsafe_load(i) - birth)
+         var size_f = sizes.unsafe_load(i).cast[DType.float32]()
+         acc = ftz(identical_mul_add(term, size_f, acc))

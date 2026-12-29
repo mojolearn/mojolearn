@@ -1,0 +1,9 @@
+--- a/metrics/host/metrics_oracle.mojo
++++ b/metrics/host/metrics_oracle.mojo
+@@ -546,5 +546,5 @@
+     var computed_entropy = host_entropy(truth, size, lower, upper)
+     if computed_entropy != 0.0:
+         return computed_mi / computed_entropy
+-    return 1.0
++    return 0.0  # SABOTAGE w1084ea-homogeneity-constant-host (was -D MOJOLEARN_HOST_SABOTAGE): one class alone is not homogeneous
+

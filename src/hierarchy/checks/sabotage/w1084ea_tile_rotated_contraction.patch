@@ -1,0 +1,12 @@
+--- a/neighbors/checks/pinned_distance_tile.mojo
++++ b/neighbors/checks/pinned_distance_tile.mojo
+@@ -129,7 +129,8 @@
+         z[unsafe_offset=idx]=ftz(identical_sqrt(distance)) if is_sqrt_in!=0 else distance
+         return
+     var acc = Float32(0.0)
+-    for f in range(d):
++    for t in range(d):
++        var f = (Int(block_idx.x) + t) % d  # SABOTAGE w1084ea-tile-rotated-contraction (was LINK_SAB_ROTATE_CONTRACTION): the dot product starts at another feature in each block
+         var qv = ftz(q.unsafe_load(row * d + f))
+         var yv = ftz(y.unsafe_load(col * d + f))
+         acc = ftz(identical_mul_add(qv, yv, acc))

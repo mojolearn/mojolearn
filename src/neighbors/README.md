@@ -46,12 +46,12 @@ FMA chain without the flush; every other tile keeps the flushed chain. The
 bits are equal by the proof written above `vector_exponent_admission_kernel`.
 Measured NEUTRAL on the H100 on 2026-09-11 (400k x 4k x d32, three
 interleaved pairs): request k10 23.65 to 23.85 ms and k15 26.24 to 26.19 ms,
-distance class 15.31 to 15.41 ms. So kernel-matrix row
-`knn_distance_exact_chain_for` is OFF on every column and the path is opt-in
-through `-D MOJOLEARN_EXPERIMENTAL_KNN_EXACT_CHAIN=1`;
-`-D MOJOLEARN_KNN_IDENTICAL_FLUSHED_CHAIN=1` forces the flushed chain and
-`-D MOJOLEARN_KNN_EXACT_CHAIN_SABOTAGE=1` (never shipped) perturbs each
-admitted step so a reached path cannot return clean bits. Evidence:
+distance class 15.31 to 15.41 ms. Since 2026-09-17 kernel-matrix row
+`knn_distance_exact_chain_for` is ON where the shared-memory tile
+(DEVIATION 3000) runs, NVIDIA and AMD, which admits per block; it is off on the
+other columns. `-D MOJOLEARN_KNN_IDENTICAL_FLUSHED_CHAIN=1` forces the flushed
+chain. Its fault arm is `checks/sabotage/w1084ea_knn_exact_chain_bit.patch`,
+the tile's `checks/sabotage/w1084ea_knn_smem_tile_bit.patch`. Evidence:
 `bench/results/knn_speed_2026-09-11/`.
 
 DEVIATION 2631 (2026-09-11, lane/knn-finish): the wider NVIDIA query tile,
@@ -86,9 +86,7 @@ selection, MEASURED NEGATIVE. `neighbors/checks/fused_distance_select_identical.
 computes each candidate's distance inside the selector's scan with the
 register tile's own per-cell chain and writes no distance matrix, which is
 the shape of cuVS's `fusedL2Knn` (`knn_brute_force.cuh:447-451`), with the
-same per-cell chain as the two-launch form
-(`-D MOJOLEARN_KNN_FUSED_SELECT_SABOTAGE=1` perturbs it so a reached scan
-cannot return clean bits). It is 1.41x to 1.48x the request time at the best tile on the H200
+same per-cell chain as the two-launch form. It is 1.41x to 1.48x the request time at the best tile on the H200
 (k10 33.26 ms against 21.38, k15 38.34 against 23.52); in the races it is
 1.119 on taxi and 2.073 on Istella-S, geomean 1.523, and Istella-S is the
 worst case because a fused thread walks 220 features for each of its 8 cells

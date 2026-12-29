@@ -32,7 +32,6 @@ optional root. This kernel writes the same `rows x cols` matrix:
 
 from max.gpu import block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
-from std.sys.compile import is_defined
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
@@ -157,14 +156,11 @@ def apple_mma_distance_tile_kernel(
                     var col = col0 + lc
                     if col < n_cols:
                         var dot = acc[fm * FN + fq][e]
-                        comptime if is_defined["MOJOLEARN_KNN_APPLE_MMA_SABOTAGE"]():
-                            pass
-                        else:
-                            if rmin[unsafe_offset=lr] + cmin[unsafe_offset=lc] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
-                                var t = Float32(0.0)
-                                for f in range(d):
-                                    t = _rt_step(ftz(q[unsafe_offset=row * d + f]), ftz(yt[unsafe_offset=f * y_stride + col]), t)
-                                dot = t
+                        if rmin[unsafe_offset=lr] + cmin[unsafe_offset=lc] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
+                            var t = Float32(0.0)
+                            for f in range(d):
+                                t = _rt_step(ftz(q[unsafe_offset=row * d + f]), ftz(yt[unsafe_offset=f * y_stride + col]), t)
+                            dot = t
                         var dist = ftz(
                             identical_mul_add(
                                 Float32(-2.0),

@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1307,7 +1307,7 @@
+         # `:110-114`
+         var row = self.row_ids[unsafe_offset = range_start + range_pos]
+         var rank = (
+-            Int(state.left_count) - 1
++            Int(state.left_count) - 0  # SABOTAGE w1084ea-partition-rank-off-by-one: every left row lands one slot late
+         ) if state.goes_left else range_pos - Int(state.left_count)
+         var local_left_count = Int(split.local_nLeft)
+         var out_idx = range_start + (

@@ -2,7 +2,7 @@ diff --git a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_imp
 index 5690bdb1b4..2a9e754d79 100644
 --- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
 +++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
-@@ -2210,7 +2210,7 @@ def leaf_kernel[
+@@ -2155,7 +2155,7 @@ def leaf_kernel[
                  m_bad = Int32(1)
              else:
                  m_q += qn

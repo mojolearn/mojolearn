@@ -11,7 +11,6 @@ from core.rf_notices import (
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_RF_SAMPLE.patch
 from std.math import fma
 from max.gpu import block_dim, block_idx, global_idx, thread_idx
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 from std.math import ceildiv as _ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
@@ -200,9 +199,6 @@ comptime ROWS_SORTED_MIN_COLS = 64
 # TOMBSTONE: MOJOLEARN_RF_FUSED_BOOTSTRAP_GATHER_OFF (unmeasured old path) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
 # Restore: git apply experiments/removed/MOJOLEARN_RF_FUSED_BOOTSTRAP_GATHER_OFF.patch
 comptime FUSED_BOOTSTRAP_GATHER = TARGET_HAS_NVIDIA_GPU
-comptime FUSED_BOOTSTRAP_GATHER_SABOTAGE = is_defined[
-    "MOJOLEARN_RF_FUSED_BOOTSTRAP_GATHER_SABOTAGE"
-]()
 
 
 # ---------------------------------------------------------------------------
@@ -1642,7 +1638,7 @@ def _oob_append_from_builder[
 
 
 def compute_oob_score[
-    O: ObjectiveLike, sabotage: Int = 0
+    O: ObjectiveLike
 ](
     ctx: DeviceContext,
     mut forest: RandomForestMetaData[O.DataT, O.LabelT],
@@ -1753,7 +1749,6 @@ def compute_oob_score[
         Int32(n_trees),
         Int32(num_outputs),
         Int32(1) if row_major else Int32(0),
-        Int32(1) if sabotage == 1 else Int32(0),
         grid_dim=_ceildiv(n_rows, OOB_TPB),
         block_dim=OOB_TPB,
     )
@@ -2045,7 +2040,7 @@ def compute_feature_importances_host[
 
 
 def bootstrap_rows_labels_kernel[
-    label_dtype: DType, sabotage: Int = 0
+    label_dtype: DType
 ](
     rows: MutPointer[Int32, MutAnyOrigin],
     labels: MutPointer[Scalar[label_dtype], MutAnyOrigin],
@@ -2076,14 +2071,12 @@ def bootstrap_rows_labels_kernel[
         )
         rows[unsafe_offset=idx] = row
         var label_row = Int(row)
-        comptime if sabotage == 1:
-            label_row = 0
         labels_s[unsafe_offset=idx] = labels[unsafe_offset=label_row]
         idx += RNG_STRIDE
 
 
 def launch_bootstrap_rows_labels[
-    label_dtype: DType, //, sabotage: Int = 0
+    label_dtype: DType, //
 ](
     ctx: DeviceContext,
     mut rows: DeviceBuffer[DType.int32],
@@ -2099,7 +2092,7 @@ def launch_bootstrap_rows_labels[
     var full_blocks = RNG_STRIDE // RNG_BLOCK_THREADS
     var need_blocks = _ceildiv(n, RNG_BLOCK_THREADS)
     var n_blocks = min(full_blocks, need_blocks)
-    comptime k = bootstrap_rows_labels_kernel[label_dtype, sabotage]
+    comptime k = bootstrap_rows_labels_kernel[label_dtype]
     log_launch_ctx(ctx, "philox_uniform_int_gather")
     ctx.enqueue_function[k](
         rows.unsafe_ptr(),
@@ -2683,7 +2676,7 @@ def _compute_quantiles_fast_arm(
 
 
 def fit_forest[
-    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
+    O: ObjectiveLike, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2713,7 +2706,7 @@ def fit_forest[
     built at its start and dropped at its end: every caller's fit before
     the data session existed, unchanged. `monotonic` and `MONO_SERVED`: `fit_forest_prepared`'s."""
     var prep = List[ForestPrep]()
-    return fit_forest_prepared[O, oob_sabotage, MONO_SERVED](
+    return fit_forest_prepared[O, MONO_SERVED](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
@@ -2723,7 +2716,7 @@ def fit_forest[
 
 
 def fit_forest_prepared[
-    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
+    O: ObjectiveLike, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2765,7 +2758,7 @@ def fit_forest_prepared[
     DART rounds, the data sessions, the native checks) compiles the one body it compiled before."""
     comptime if O.monotonic_ok and MONO_SERVED:
         if monotonic != 0:
-            return _fit_forest_prepared_body[O, oob_sabotage, True](
+            return _fit_forest_prepared_body[O, True](
                 ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                 oob_score, host_x_addr, tree_start, feature_importances,
@@ -2775,7 +2768,7 @@ def fit_forest_prepared[
     if monotonic != 0:
         raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
             + "outputs, or a fit that takes no constraint)")
-    return _fit_forest_prepared_body[O, oob_sabotage, False](
+    return _fit_forest_prepared_body[O, False](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
@@ -2785,7 +2778,7 @@ def fit_forest_prepared[
 
 
 def _fit_forest_prepared_body[
-    O: ObjectiveLike, oob_sabotage: Int, MONO: Bool
+    O: ObjectiveLike, MONO: Bool
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2885,9 +2878,6 @@ def _fit_forest_prepared_body[
     # tree whose bootstrap rows are sorted takes the two-launch route at
     # run time (`fused_gather_ok` below), because the fused launch stages
     # labels in DRAWN order and the sort would leave them misaligned.
-    comptime assert (
-        FUSED_BOOTSTRAP_GATHER or not FUSED_BOOTSTRAP_GATHER_SABOTAGE
-    ), "fused bootstrap gather sabotage requires its candidate"
     # A shard retains GLOBAL tree IDs for row and feature RNG. Quantiles
     # still use the complete data and original forest seed on each device.
     if tree_start < 0 or tree_start + Int(rf_params.n_trees) > 2147483647:
@@ -3293,32 +3283,18 @@ def _fit_forest_prepared_body[
             t_stage = instr.times.start()
             comptime if FUSED_BOOTSTRAP_GATHER:
                 if fused_gather_ok:
-                    comptime if FUSED_BOOTSTRAP_GATHER_SABOTAGE:
-                        launch_bootstrap_rows_labels[sabotage=1](
-                            ctx,
-                            sampler.selected_rows_[k],
-                            y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-                            builders[k].labels_s.value().unsafe_ptr()
-                            .unsafe_origin_cast[MutUntrackedOrigin](),
-                            sampler.n_selected,
-                            n_rows,
-                            UInt64(Int(sampler.rng_seed_for(
-                                Int32(tree_start + next_tree)
-                            ))),
-                        )
-                    else:
-                        launch_bootstrap_rows_labels(
-                            ctx,
-                            sampler.selected_rows_[k],
-                            y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-                            builders[k].labels_s.value().unsafe_ptr()
-                            .unsafe_origin_cast[MutUntrackedOrigin](),
-                            sampler.n_selected,
-                            n_rows,
-                            UInt64(Int(sampler.rng_seed_for(
-                                Int32(tree_start + next_tree)
-                            ))),
-                        )
+                    launch_bootstrap_rows_labels(
+                        ctx,
+                        sampler.selected_rows_[k],
+                        y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                        builders[k].labels_s.value().unsafe_ptr()
+                        .unsafe_origin_cast[MutUntrackedOrigin](),
+                        sampler.n_selected,
+                        n_rows,
+                        UInt64(Int(sampler.rng_seed_for(
+                            Int32(tree_start + next_tree)
+                        ))),
+                    )
                     sampler.store_bootstrap_mask(
                         ctx, Int32(tree_start + next_tree), k
                     )
@@ -3446,32 +3422,18 @@ def _fit_forest_prepared_body[
                 t_stage = instr.times.start()
                 comptime if FUSED_BOOTSTRAP_GATHER:
                     if fused_gather_ok:
-                        comptime if FUSED_BOOTSTRAP_GATHER_SABOTAGE:
-                            launch_bootstrap_rows_labels[sabotage=1](
-                                ctx,
-                                sampler.selected_rows_[k],
-                                y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-                                builders[k].labels_s.value().unsafe_ptr()
-                                .unsafe_origin_cast[MutUntrackedOrigin](),
-                                sampler.n_selected,
-                                n_rows,
-                                UInt64(Int(sampler.rng_seed_for(
-                                    Int32(tree_start + next_tree)
-                                ))),
-                            )
-                        else:
-                            launch_bootstrap_rows_labels(
-                                ctx,
-                                sampler.selected_rows_[k],
-                                y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-                                builders[k].labels_s.value().unsafe_ptr()
-                                .unsafe_origin_cast[MutUntrackedOrigin](),
-                                sampler.n_selected,
-                                n_rows,
-                                UInt64(Int(sampler.rng_seed_for(
-                                    Int32(tree_start + next_tree)
-                                ))),
-                            )
+                        launch_bootstrap_rows_labels(
+                            ctx,
+                            sampler.selected_rows_[k],
+                            y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                            builders[k].labels_s.value().unsafe_ptr()
+                            .unsafe_origin_cast[MutUntrackedOrigin](),
+                            sampler.n_selected,
+                            n_rows,
+                            UInt64(Int(sampler.rng_seed_for(
+                                Int32(tree_start + next_tree)
+                            ))),
+                        )
                         sampler.store_bootstrap_mask(
                             ctx, Int32(tree_start + next_tree), k
                         )
@@ -3560,7 +3522,7 @@ def _fit_forest_prepared_body[
         var oob_stride = 1
         comptime if not O.labels_are_planes and O.BinT.is_classification:
             oob_stride = Int(scales.label_scale)
-        compute_oob_score[O, oob_sabotage](
+        compute_oob_score[O](
             ctx, forest, oob_store, sampler, x, y, n_rows, n_cols, row_major,
             host_x_addr, notices_to_stderr, label_codes, oob_stride,
         )

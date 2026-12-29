@@ -1,0 +1,10 @@
+--- a/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -462,6 +462,6 @@
+                 self.params.max_leaves != Int32(-1)
+                 and self.tree.leaf_counter >= self.params.max_leaves
+             ):
+-                break
++                pass  # SABOTAGE w1084ea-node-queue-no-budget: the batch keeps splitting past max_leaves
+
+             var local_left_count = Int(split.local_n_left)

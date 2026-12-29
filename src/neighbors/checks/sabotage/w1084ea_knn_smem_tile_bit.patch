@@ -1,0 +1,18 @@
+--- a/neighbors/checks/smem_distance_tile.mojo
++++ b/neighbors/checks/smem_distance_tile.mojo
+@@ -72,7 +72,7 @@
+ from std.bit import count_trailing_zeros
+ from max.gpu import block_idx, thread_idx
+ from max.gpu.primitives.warp import shuffle_xor, vote
+-from std.memory import stack_allocation
++from std.memory import bitcast, stack_allocation  # SABOTAGE w1084ea-knn-smem-tile-bit (was -D MOJOLEARN_KNN_SMEM_TILE_SABOTAGE)
+ from std.sys.compile import is_defined
+ from max.gpu.host import DeviceContext
+ from max.gpu.memory import AddressSpace
+@@ -141,5 +141,5 @@
+         dist = Float32(0.0)
+     if is_sqrt:
+         dist = ftz(identical_sqrt(dist))
+-    return dist
++    return bitcast[DType.float32](bitcast[DType.uint32](dist) ^ UInt32(1))  # SABOTAGE w1084ea-knn-smem-tile-bit: the lowest bit of every distance
+

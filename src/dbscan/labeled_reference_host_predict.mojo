@@ -41,13 +41,10 @@ fit's label as the key and no radius: the cluster at the smallest
 single-linkage distance (the smallest distance to any member), ties to the
 lowest cluster label, then the lowest training index.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (the estimators
-family's define) or `-D MOJOLEARN_TRANSDUCTIVE_PREDICT_SABOTAGE=1` (this
-pass alone) XORs 1 into every non-noise predicted label, so any held-out
-call with one clustered row moves.
+THE FAULT ARM (dbscan/checks/sabotage/w1084e_labeled_predict_host.patch)
+XORs 1 into every non-noise predicted label, so any held-out call with one
+clustered row moves.
 """
-from std.sys.compile import is_defined
-
 from checks.numerics import ftz, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core  # the one distance body (audit w530-t3a)
 from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound  # audit w1011a: the one radius bound
@@ -58,11 +55,6 @@ from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of a
 )
 from x_decomp.host_cells import host_cells
 
-
-comptime LABELED_PREDICT_HOST_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-    or is_defined["MOJOLEARN_TRANSDUCTIVE_PREDICT_SABOTAGE"]()
-)
 
 #: The metric ids of `dbscan/impl/neighbors/epsilon_neighborhood.mojo`,
 #: restated because that file imports the GPU.
@@ -210,9 +202,6 @@ def host_labeled_reference_predict(
         if best < 0:
             return
         var label = ref_labels[best]
-        comptime if LABELED_PREDICT_HOST_SABOTAGE:
-            if label >= Int32(0):
-                label = label ^ Int32(1)
         lp[unsafe_offset=q] = label
         rp[unsafe_offset=q] = Int32(best)
 

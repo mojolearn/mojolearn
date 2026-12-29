@@ -1,0 +1,11 @@
+--- a/ensemble/scan_by_key.mojo
++++ b/ensemble/scan_by_key.mojo
+@@ -524,7 +524,7 @@
+         return
+
+     var state = states[unsafe_offset=i]
+-    var take_carry = heads[unsafe_offset=i] == UInt8(0)
++    var take_carry = heads[unsafe_offset=i] <= UInt8(1)  # SABOTAGE w1084ea-scan-carry-past-head: a slot past its block's head takes the previous segment's carry
+     if take_carry:
+         state = block_agg[unsafe_offset = Int(block_idx.x)].combine(state)
+

@@ -1,0 +1,11 @@
+--- a/ensemble/scan_by_key.mojo
++++ b/ensemble/scan_by_key.mojo
+@@ -337,7 +337,7 @@
+         v = ops.load(i)
+         # `thrust::equal_to<IdxT>{}` on adjacent keys (`:205`).
+         if i == 0 or ops.key(i) != ops.key(i - 1):
+-            flag = Int32(1)
++            flag = Int32(0)  # SABOTAGE w1084ea-scan-no-segment-reset: no slot is a segment head, the scan runs through every key change
+
+     s_val[unsafe_offset=tid] = v
+     s_flg[unsafe_offset=tid] = flag

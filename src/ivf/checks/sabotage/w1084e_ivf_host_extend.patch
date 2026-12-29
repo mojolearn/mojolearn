@@ -1,0 +1,10 @@
+--- a/ivf/host/ivf_host.mojo
++++ b/ivf/host/ivf_host.mojo
+@@ -500,5 +500,7 @@
+         new_x, n_new, x_norm, index.centers, n_lists, predict_c_norm, dim,
+         host_metric_is_sqrt(index.metric), labels, min_dist,
+     )
++    for j in range(n_new):  # SABOTAGE w1084e-ivf-host-extend (was -D MOJOLEARN_HOST_SABOTAGE): every new row goes to the next list
++        labels[j] = UInt32((Int(labels[j]) + 1) % n_lists)
+     var layout = extend_list_layout(
+         index.offsets, index.list_indices, index.list_data, index.n_rows, dim,

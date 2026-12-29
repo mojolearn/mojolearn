@@ -1,0 +1,16 @@
+--- a/hierarchy/checks/edge_order.mojo
++++ b/hierarchy/checks/edge_order.mojo
+@@ -251,4 +251,13 @@
+     of equal weights is decided in one place."""
+     var lo = edge_lo(u, v)
+     var hi = edge_hi(u, v)
++    # SABOTAGE w1084ea-mst-random-ties (was LINK_SAB_RANDOM_ALTERATION): RAFT's random tie-break, a hash for cuRAND's draw per vertex
++    var a = UInt32(Int(lo) & 0x7FFFFFFF) * UInt32(0x9E3779B1)
++    a = (a ^ (a >> UInt32(15))) * UInt32(0x85EBCA77)
++    a = (a ^ (a >> UInt32(13))) & UInt32(0x3FFFFFFF)
++    var b = UInt32(Int(hi) & 0x7FFFFFFF) * UInt32(0x9E3779B1)
++    b = (b ^ (b >> UInt32(15))) * UInt32(0x85EBCA77)
++    b = (b ^ (b >> UInt32(13))) & UInt32(0x3FFFFFFF)
++    lo = Int32(Int(a + b))
++    hi = Int32(Int(a))
+     return (lo, hi)

@@ -1,0 +1,11 @@
+--- a/glm/blocked_moments_multi_gpu.mojo
++++ b/glm/blocked_moments_multi_gpu.mojo
+@@ -129,7 +129,7 @@
+         var end = leaves * (rank + 1) // active
+         var begin_row = first * leaf
+         var rows = min(n, end * leaf) - begin_row
+-        var source_row = begin_row
++        var source_row = begin_row - 1 if rank > 0 else begin_row  # SABOTAGE w1084ea-moments-owner-row-early (was -D MOJOLEARN_GRAM_PARALLEL_SABOTAGE)
+         var device = driver_device_ctx(plan, rank)
+         var x_view = x.create_sub_buffer[DType.float32](source_row * d, rows * d)
+         var y_view = y.create_sub_buffer[DType.float32](source_row, rows)

@@ -213,13 +213,14 @@ module, as it has since 2026-09-15.
 DEVIATION 2960: the host grove walk fans its rows out to host threads the way
 DEVIATION 2900 fans the sequential walk out (`MOJOLEARN_CPU_THREADS`, the same
 reading); a thread owns whole rows and its own 32-lane scratch, so no output
-bit depends on the count. Two negative controls, both default off:
-`MOJOLEARN_FOREST_HOST_SABOTAGE` (the forest host gate's existing control)
-divides the grove fold by `trees + 1` as it does the sequential vote, and
-`MOJOLEARN_FOREST_GROVES_SABOTAGE` (DEVIATION 2961) replaces the 16/8/4/2/1
-fold with a left fold over the 32 lanes in lane order, the same additions in
-another association and nothing else, so the comparison against the GPU
-engine is watched to fail on association alone.
+bit depends on the count. The fault arm
+`src/ensemble/sabotage/w1084e_groves_divisor_host.patch` divides the grove fold
+by `trees + 1`; the sequential vote's divisor is faulted by
+`src/core/sabotage/sab2b_forest_divisor_cpu.patch`. The 16/8/4/2/1 order of the
+32 lane sums is faulted on each column, `w1084ea_host_groves_left_fold.patch`
+and `w1084ea_forest_row_threads_left_fold.patch` beside it: the same additions
+in lane order, which one forest worked by hand tells apart
+(`src/checks/native_tests/forest_grove_fold_case.mojo`).
 
 What this promises is only what has been measured. The forest lanes of the core
 verify run on every column against one reference, and on a GPU machine

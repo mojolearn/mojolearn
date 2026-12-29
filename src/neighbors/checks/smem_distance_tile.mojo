@@ -68,15 +68,11 @@ is the argument the small-k selector and DEVIATION 2667 already rest on.
 `partial_topk_merge_kernel` then merges column tiles exactly as before,
 because the per-tile output has the same meaning: k ascending
 (distance, tile-local index) pairs.
-
-SABOTAGE (reach proof, never shipped): `-D MOJOLEARN_KNN_SMEM_TILE_SABOTAGE=1`
-flips the lowest mantissa bit of every distance AFTER its chain and
-epilogue, so any request that ran through this file returns moved bits.
 """
 from std.bit import count_trailing_zeros
 from max.gpu import block_idx, thread_idx
 from max.gpu.primitives.warp import shuffle_xor, vote
-from std.memory import bitcast, stack_allocation
+from std.memory import stack_allocation
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext
 from max.gpu.memory import AddressSpace
@@ -119,11 +115,7 @@ comptime SMT_QS_STRIDE = SMT_BM + 4
 comptime SMT_Q_PER_THREAD = SMT_BM * SMT_BK // SMT_TPB  # 4
 comptime SMT_Y_PER_THREAD = SMT_BK * SMT_BN // SMT_TPB  # 8
 comptime SMT_SENTINEL = UInt64(18446744073709551615)
-comptime SMT_SABOTAGE = is_defined["MOJOLEARN_KNN_SMEM_TILE_SABOTAGE"]()
 comptime SMT_MAX_K = 64
-#: Reach control of the bounded rank loop (DEVIATION 3062), never shipped:
-#: the bound is halved in key space, so true neighbors of later tiles drop.
-comptime SMT_BOUNDED_SABOTAGE = is_defined["MOJOLEARN_KNN_BOUNDED_TOPK_SABOTAGE"]()
 #: Diagnostic arms of the bounded kernel (output still valid): no early
 #: leave of the rank loop, and no bound load or compare at all.
 comptime SMT_DIAG_NOBREAK = is_defined["MOJOLEARN_KNN_BOUNDED_DIAG_NOBREAK"]()
@@ -149,8 +141,6 @@ def _smt_epilogue(
         dist = Float32(0.0)
     if is_sqrt:
         dist = ftz(identical_sqrt(dist))
-    comptime if SMT_SABOTAGE:
-        dist = bitcast[DType.float32](bitcast[DType.uint32](dist) ^ UInt32(1))
     return dist
 
 
@@ -333,8 +323,6 @@ def smem_distance_tile_kernel[TOPK: Bool, EXACT: Bool, BOUNDED: Bool = False](
                 brow = n_rows - 1
             var kk_bound = Int(k_in)
             var bh = twiddle_in(bound.unsafe_load(brow * kk_bound + kk_bound - 1), True)
-            comptime if SMT_BOUNDED_SABOTAGE:
-                bh = bh >> UInt32(1)
             bs.unsafe_store(tid, bh)
         comptime if not EXACT:
             barrier()

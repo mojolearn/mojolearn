@@ -63,7 +63,7 @@ sabotage patches break the tie rule and must fail it.
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from hdbscan.checks.hdbscan_sabotage import mr_max3, mr_scale
+from hdbscan.impl.detail.mr_ops import mr_max3, mr_scale
 from hierarchy.checks.edge_order import weight_order_key
 from hierarchy.impl.sparse.op.sort import merge_sort_u64_with_index_host
 
@@ -76,7 +76,6 @@ def mr_edge_weight(
     core_a: Float32,
     core_b: Float32,
     inv_alpha: Float32,
-    sabotage: Int32,
 ) -> Float32:
     """The dense arm's cell `(a, b)` from the pinned dot product `acc`:
     `pinned_distance_tile_kernel`'s epilogue at L2SqrtExpanded, then
@@ -87,7 +86,7 @@ def mr_edge_weight(
     if dist <= Float32(0.0):
         dist = Float32(0.0)
     dist = ftz(identical_sqrt(dist))
-    return mr_max3(core_a, core_b, mr_scale(inv_alpha, dist), sabotage)
+    return mr_max3(core_a, core_b, mr_scale(inv_alpha, dist))
 
 
 @always_inline

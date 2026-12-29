@@ -30,6 +30,10 @@ checks/native_tests/seq_wide_check.mojo	core/sabotage/soft_f64_truncate.patch	# 
 # stores another word than the launch's from block 0, as a kernel cut by macOS leaves it. The word is written and read on
 # the Apple GPU only; the finite check then raises after its four tries on finite data.
 checks/native_tests/launch_witness_gpu.mojo	x_linear/sabotage/w1084_witness_first_block.patch	# column: gpu
+# apple-mma-no-repair (audit w1084ea; was -D MOJOLEARN_KNN_APPLE_MMA_SABOTAGE): neighbors/checks/apple_mma_distance.mojo
+# keeps the matrix unit's product where its flush before rounding may differ. The probe plants (2 - 2^-23) 2^-64 against
+# 2^-63: the product rounds to 2^-126 and the distance is 0; the matrix unit gives 0 for the product and 2^-126.
+neighbors/checks/apple_mma_distance_probe.mojo	neighbors/checks/sabotage/w1084ea_apple_mma_no_repair.patch	# column: gpu
 
 # check-gemm-int15-apple-chunk-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the
 # by-hand command): the Apple GPU's int15 chunking, which only the Apple GPU runs, must fail the device oracle gates.

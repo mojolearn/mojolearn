@@ -3,8 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The single-linkage gates.
 
-    tools/with_build_lock.sh     pixi run mojo run -I . hierarchy/checks/linkage_check.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . hierarchy/checks/linkage_check.mojo
+    pixi run check-linkage      (the entry checks/native_tests/hierarchy_linkage_gates.mojo runs run_checks())
 
 Every check prints the mode this binary COMPILED in. Under IDENTICAL the
 distance gates are ASSERTIONS (the device tile must equal the host pinned
@@ -40,7 +39,6 @@ CHECKS
                                               of a Float64 direct-form MST
   check_linkage_refusals                      use_knn, L1, n_clusters > m,
                                               n_rows > 46340 raise BY NAME
-  check_linkage_sabotages                     the four arms of edge_order.mojo
   check_linkage_card_is_stable                two cards from two launch
                                               shapes are record-identical
   check_linkage_signed_zero_mst               ROW 39: a graph fed to
@@ -53,24 +51,20 @@ CHECKS
   check_linkage_nan_distances_refused         ROW 39 / DEVIATION 623: an
                                               overflowing or NaN input is
                                               refused by name BEFORE any
-                                              stage; the skip arm shows the
+                                              stage; nan_guard=False shows the
                                               vendor-payload NaN that would
                                               otherwise reach mst.weights
 
-SABOTAGE TABLE (results are copied into hierarchy/README.md):
-  LINK_SAB_RANDOM_ALTERATION   FIX_DUPS        MUST FAIL the MST gate
-  LINK_SAB_ROTATE_CONTRACTION  FIX_HASHED      MUST FAIL the distance gate
-                                               (IDENTICAL; FAST reports)
-  LINK_SAB_STD_SQRT            FIX_HASHED      REPORT (Apple: both sqrts are
-                                               correctly rounded; expected
-                                               0 cells moved)
-  LINK_SAB_SORT_WEIGHT_ONLY    FIX_DUPS        MUST FAIL the dendrogram gate
-  LINK_SAB_SKIP_NAN_GUARD      planted NaN     RECORDED: the NaN reaches
-                                               mst.weights with the vendor's
-                                               payload (DEVIATION 623)
-  key on abs(w)                planted +-0.0   MANUAL (edit weight_order_key,
-                                               restore): order A inert, order
-                                               B MUST FAIL (row 39)
+FAULT ARMS (patches under hierarchy/checks/sabotage/; on each patched tree
+this file, through checks/native_tests/hierarchy_linkage_gates.mojo, must
+FAIL):
+  w1084ea_mst_random_ties            FIX_DUPS      the MST gate
+  w1084ea_tile_rotated_contraction   FIX_HASHED    the distance gate
+  w1084ea_tile_sqrt_one_ulp          every fixture the distance gate
+  w1084ea_edge_sort_weight_only      FIX_DUPS      the MST gate's order test
+  w1084ea_no_nan_guard               planted NaN   the refusal by name
+  w1084ea_weight_key_no_sign         planted +-0.0 order B of the signed-zero
+                                                   gate (row 39)
 """
 
 from std.memory import bitcast
@@ -78,12 +72,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from core.identity_trace import IdentityTrace, first_divergence
 from hierarchy.checks.edge_order import (
-    LINK_SAB_NONE,
-    LINK_SAB_RANDOM_ALTERATION,
-    LINK_SAB_ROTATE_CONTRACTION,
-    LINK_SAB_SKIP_NAN_GUARD,
-    LINK_SAB_SORT_WEIGHT_ONLY,
-    LINK_SAB_STD_SQRT,
     edge_hi,
     edge_lo,
     pack_edge_key,
@@ -228,7 +216,6 @@ def _staged_run(
     poison: Float32 = 0.0,
     out_pad: Int = 0,
     out_poison: Int32 = 0,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> StagedRun:
     """`build_dist_linkage` + `extract_flattened_clusters`, stage by stage,
     every intermediate copied back. `out_pad` / `out_poison` pad and poison
@@ -245,7 +232,7 @@ def _staged_run(
         ctx.enqueue_memset(dists, bitcast[DType.float32](out_poison))
     pairwise_distances(
         ctx, x, m, d, DISTANCE_L2_SQRT_EXPANDED, indptr, indices, dists, norms,
-        tile_tpb, sabotage,
+        tile_tpb,
     )
     var h_dists = _copy_f32(ctx, dists, nnz)
 
@@ -260,7 +247,7 @@ def _staged_run(
         ctx.enqueue_memset(mst_w, bitcast[DType.float32](out_poison))
     var rounds = build_sorted_mst(
         ctx, indptr, indices, dists, m, d, mst_src, mst_dst, mst_w, color, nnz,
-        10, mst_tpb, sabotage,
+        10, mst_tpb,
     )
     var h_src = _copy_i32(ctx, mst_src, n_edges)
     var h_dst = _copy_i32(ctx, mst_dst, n_edges)
@@ -901,136 +888,6 @@ def check_linkage_refusals() raises:
     _ = ctx^
 
 
-def check_linkage_sabotages() raises:
-    """Break each pin and watch the gate move. The table in the header."""
-    var ctx = DeviceContext()
-
-    # 1. RANDOM ALTERATION on the tie fixture: the MST edge set must differ
-    #    from Kruskal's (or the MST must fail to be a tree).
-    var m = fixture_n(FIX_DUPS)
-    var failed_1 = False
-    var why_1 = String("")
-    try:
-        var run = _staged_run(ctx, FIX_DUPS, fixture_n_clusters(FIX_DUPS), 256, 256, 256, 0, 0.0, 0, 0, LINK_SAB_RANDOM_ALTERATION)
-        var canon = _canonical_mst(run.mst_src, run.mst_dst, run.mst_w)
-        var kr = host_kruskal(run.dists, m)
-        if not _mst_set_equal(canon[0], canon[1], canon[2], kr[0], kr[1], kr[2]):
-            failed_1 = True
-            var n_diff = 0
-            for i in range(m - 1):
-                if canon[0][i] != kr[0][i] or canon[1][i] != kr[1][i]:
-                    n_diff += 1
-            why_1 = String(n_diff) + " of " + String(m - 1) + " sorted edge slots differ from Kruskal"
-        var o_children = host_dendrogram(kr[0], kr[1], m)
-        if not _children_pairs_equal(run.children, o_children):
-            why_1 += "; children differ"
-    except e:
-        failed_1 = True
-        why_1 = String("raised: ") + String(e)
-    if not failed_1:
-        # ROW 39 / FACT 3: the arm moves only TIES, and whether the FAST
-        # matrix holds exact ties (duplicate rows at exactly 0.0, lattice
-        # distances equal to the bit) is the vendor product's business.
-        comptime if IDENTICAL_BUILD:
-            raise Error(
-                "check_linkage_sabotages [IDENTICAL]: LINK_SAB_RANDOM_ALTERATION"
-                " did NOT move the MST on the duplicate/equal-distance fixture;"
-                " the tie-break pin is not reached"
-            )
-        else:
-            print(
-                "check_linkage_sabotages RECORDED [FAST]: LINK_SAB_RANDOM_ALTERATION"
-                " on " + fixture_name(FIX_DUPS) + " moved nothing (the FAST"
-                " matrix of this vendor holds no exact ties there; asserted"
-                " under IDENTICAL)"
-            )
-    else:
-        print(
-            "check_linkage_sabotages OK: LINK_SAB_RANDOM_ALTERATION on "
-            + fixture_name(FIX_DUPS) + " FAILED the MST gate as required: " + why_1
-        )
-    # ... and on the tie-free blobs it is allowed to pass; report.
-    var run_b = _staged_run(ctx, FIX_BLOBS, 3, 256, 256, 256, 0, 0.0, 0, 0, LINK_SAB_RANDOM_ALTERATION)
-    var canon_b = _canonical_mst(run_b.mst_src, run_b.mst_dst, run_b.mst_w)
-    var kr_b = host_kruskal(run_b.dists, fixture_n(FIX_BLOBS))
-    print(
-        "check_linkage_sabotages REPORT: LINK_SAB_RANDOM_ALTERATION on "
-        + fixture_name(FIX_BLOBS) + " (tie-free) MST "
-        + ("equal" if _mst_set_equal(canon_b[0], canon_b[1], canon_b[2], kr_b[0], kr_b[1], kr_b[2]) else "DIFFERS")
-        + " -- a random tie-break only moves ties"
-    )
-
-    # 2. ROTATE the contraction start by block: distance bytes must move.
-    var mh = fixture_n(FIX_HASHED)
-    var dh = fixture_d(FIX_HASHED)
-    var run_r = _staged_run(ctx, FIX_HASHED, 7, 256, 256, 256, 0, 0.0, 0, 0, LINK_SAB_ROTATE_CONTRACTION)
-    var oracle = host_pinned_distance_matrix(fixture_as_list(FIX_HASHED), mh, dh, True)
-    var mism_r = _count_dist_mismatches(run_r.dists, oracle)
-    comptime if IDENTICAL_BUILD:
-        if mism_r == 0:
-            raise Error(
-                "check_linkage_sabotages [IDENTICAL]: LINK_SAB_ROTATE_CONTRACTION"
-                " moved NO distance cell; the contraction-order pin is not reached"
-            )
-        print(
-            "check_linkage_sabotages [IDENTICAL] OK: LINK_SAB_ROTATE_CONTRACTION on "
-            + fixture_name(FIX_HASHED) + " FAILED the distance gate as required: "
-            + String(mism_r) + " of " + String(mh * mh) + " cells moved"
-        )
-    else:
-        print(
-            "check_linkage_sabotages [FAST] REPORT: LINK_SAB_ROTATE_CONTRACTION on "
-            + fixture_name(FIX_HASHED) + ": " + String(mism_r) + " of "
-            + String(mh * mh) + " cells differ from the host pinned arithmetic"
-            " (no assertion under FAST)"
-        )
-
-    # 3. std sqrt at the seam: REPORT.
-    var run_s = _staged_run(ctx, FIX_HASHED, 7, 256, 256, 256, 0, 0.0, 0, 0, LINK_SAB_STD_SQRT)
-    var mism_s = _count_dist_mismatches(run_s.dists, oracle)
-    print(
-        "check_linkage_sabotages REPORT: LINK_SAB_STD_SQRT on "
-        + fixture_name(FIX_HASHED) + ": " + String(mism_s) + " of "
-        + String(mh * mh) + " cells differ from identical_sqrt's (Apple's"
-        " sqrt is correctly rounded, so 0 is the expected Apple result; this"
-        " arm would move cells on NVIDIA's approximate sqrt, DEVIATION 258)"
-    )
-
-    # 4. Weight-only unstable sort: the dendrogram must differ on ties.
-    var run_w = _staged_run(ctx, FIX_DUPS, fixture_n_clusters(FIX_DUPS), 256, 256, 256, 0, 0.0, 0, 0, LINK_SAB_SORT_WEIGHT_ONLY)
-    var kr_w = host_kruskal(run_w.dists, m)
-    var o_children_w = host_dendrogram(kr_w[0], kr_w[1], m)
-    if _children_pairs_equal(run_w.children, o_children_w):
-        # ROW 39 / FACT 3: same as arm 1 -- ties are the vendor's under FAST.
-        comptime if IDENTICAL_BUILD:
-            raise Error(
-                "check_linkage_sabotages [IDENTICAL]: LINK_SAB_SORT_WEIGHT_ONLY did"
-                " NOT move the dendrogram on the tie fixture; the sort-order pin"
-                " is not reached"
-            )
-        else:
-            print(
-                "check_linkage_sabotages RECORDED [FAST]: LINK_SAB_SORT_WEIGHT_ONLY"
-                " on " + fixture_name(FIX_DUPS) + " moved nothing (no exact ties"
-                " in this vendor's FAST matrix; asserted under IDENTICAL)"
-            )
-            return
-    var n_rows_moved = 0
-    for i in range(m - 1):
-        if not (
-            (run_w.children[2 * i] == o_children_w[2 * i] and run_w.children[2 * i + 1] == o_children_w[2 * i + 1])
-            or (run_w.children[2 * i] == o_children_w[2 * i + 1] and run_w.children[2 * i + 1] == o_children_w[2 * i])
-        ):
-            n_rows_moved += 1
-    var o_labels_w = host_extract_flattened_clusters(o_children_w, fixture_n_clusters(FIX_DUPS), m)
-    print(
-        "check_linkage_sabotages OK: LINK_SAB_SORT_WEIGHT_ONLY on "
-        + fixture_name(FIX_DUPS) + " FAILED the dendrogram gate as required: "
-        + String(n_rows_moved) + " of " + String(m - 1) + " children rows moved;"
-        " labels " + ("unchanged" if _i32_equal(run_w.labels, o_labels_w) else "MOVED")
-    )
-
-
 def check_linkage_card_is_stable() raises:
     """Two identity cards from two launch shapes, record-identical. Under
     FAST the distance/MST records may legitimately differ; under IDENTICAL
@@ -1039,7 +896,7 @@ def check_linkage_card_is_stable() raises:
     var fix = FIX_BLOBS_DUPS
     var m = fixture_n(fix)
     var k = fixture_n_clusters(fix)
-    var base = String("/private/tmp/claude-501/-Users-andrewhendel-CascadeProjects/c57d661c-4399-4b46-b361-5e5abdab7fe0/scratchpad/linkage_card_")
+    var base = String("/tmp/linkage_check_card_")
     var paths = [base + "a.trace", base + "b.trace"]
     var tiles = [256, 64]
     var msts = [256, 1024]
@@ -1128,7 +985,7 @@ def _mst_of_planted_matrix(
     var color = ctx.enqueue_create_buffer[DType.int32](m)
     var rounds = build_sorted_mst(
         ctx, indptr, indices, data, m, 1, mst_src, mst_dst, mst_w, color, nnz,
-        10, mst_tpb, LINK_SAB_NONE,
+        10, mst_tpb,
     )
     var h_src = _copy_i32(ctx, mst_src, n_edges)
     var h_dst = _copy_i32(ctx, mst_dst, n_edges)
@@ -1212,7 +1069,7 @@ def check_linkage_signed_zero_mst() raises:
     (3) the children rows == the host dendrogram. Integer-key arithmetic
     throughout, no vendor float op, so it ASSERTS IN BOTH MODES.
 
-    SABOTAGE (manual, recorded in the README): key `-0.0` and `+0.0` to the
+    FAULT ARM (w1084ea_weight_key_no_sign.patch): key `-0.0` and `+0.0` to the
     same key (`weight_order_key` on `abs(w)`): order A is INERT (the (lo,hi)
     tie-break agrees with the key), order B FAILS at slot 0 (the `+0.0` edge
     (0,1) sorts before the `-0.0` edge (0,2)); and with the pre-DEVIATION-624
@@ -1329,7 +1186,7 @@ def check_linkage_nan_distances_refused() raises:
     `pairwise_distances`, before `linkage_main.mojo` records `linkage.norms`
     / `linkage.dists`, before the MST reads a weight, before any gate copies
     the matrix -- in both modes (the overflow is Float32's, not a vendor's).
-    Then, with the guard SKIPPED (`LINK_SAB_SKIP_NAN_GUARD`), the same input
+    Then, with the guard off (`nan_guard=False`), the same input
     runs through the MST and the NaN lands in `mst.weights` with whatever
     payload this device's arithmetic made: RECORDED with its bits, which is
     exactly the vendor-shaped byte the guard keeps out of the card."""
@@ -1396,7 +1253,7 @@ def check_linkage_nan_distances_refused() raises:
     var norms = ctx.enqueue_create_buffer[DType.float32](m)
     pairwise_distances(
         ctx, x, m, d, DISTANCE_L2_SQRT_EXPANDED, indptr, indices, dists, norms,
-        256, LINK_SAB_SKIP_NAN_GUARD,
+        256, nan_guard=False,
     )
     var mst_src = ctx.enqueue_create_buffer[DType.int32](m - 1)
     var mst_dst = ctx.enqueue_create_buffer[DType.int32](m - 1)
@@ -1404,7 +1261,7 @@ def check_linkage_nan_distances_refused() raises:
     var color = ctx.enqueue_create_buffer[DType.int32](m)
     var rounds = build_sorted_mst(
         ctx, indptr, indices, dists, m, d, mst_src, mst_dst, mst_w, color, nnz,
-        10, 256, LINK_SAB_SKIP_NAN_GUARD,
+        10, 256,
     )
     var h_w = _copy_f32(ctx, mst_w, m - 1)
     var n_nan = 0
@@ -1422,7 +1279,7 @@ def check_linkage_nan_distances_refused() raises:
         )
     print(
         "check_linkage_nan_distances_refused RECORDED [" + _mode_name() + "]: guard"
-        " SKIPPED (LINK_SAB_SKIP_NAN_GUARD): the MST completed in "
+        " off (nan_guard=False): the MST completed in "
         + String(rounds) + " rounds and " + String(n_nan) + " of " + String(m - 1)
         + " mst.weights are NaN with THIS DEVICE'S payload " + payload
         + " (FACT 2: Apple 0x7fc00000, NVIDIA 0x7fffffff, AMD 0xffc00000) --"
@@ -1446,7 +1303,7 @@ def check_linkage_nan_distances_refused() raises:
     _ = ctx^
 
 
-def main() raises:
+def run_checks() raises:  # its TestSuite entry is checks/native_tests/hierarchy_linkage_gates.mojo
     print("linkage_check mode=" + _mode_name())
     check_linkage_distances_match_host_pinned()
     check_linkage_mst_matches_kruskal()
@@ -1457,7 +1314,6 @@ def main() raises:
     check_linkage_batch_composition()
     check_linkage_float64_reference()
     check_linkage_refusals()
-    check_linkage_sabotages()
     check_linkage_card_is_stable()
     check_linkage_signed_zero_mst()
     check_linkage_nan_distances_refused()

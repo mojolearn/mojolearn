@@ -53,30 +53,23 @@ CHECKS
                                         switch (CONTRIBUTING.md (Non-default paths))
   check_hdbscan_float64_reference       the MST total against a Float64
                                         direct-form mutual reachability MST
-  check_hdbscan_sabotages               the table below
 
-SABOTAGE TABLE (results are copied into hdbscan/README.md)
-  HDB_SAB_MR_TWO_WAY          dups     MUST FAIL the mutual-reachability
-                                       gate (mr stops being symmetric)
-  HDB_SAB_HW_MAX              planted  RECORDED: the stdlib max's answer
-                                       on a (+0, -0) pair is the vendor's
-  HDB_SAB_CORE_KTH_PLUS_ONE   blobs    MUST FAIL the core-distance gate
-  HDB_SAB_CONDENSE_DFS        nested   MUST FAIL the condensed-tree gate.
-                                       NOT `blobs`: that fixture has two
-                                       case-1 nodes and they are nested,
-                                       so both walks order them the same
-                                       way and the arm was INERT there
-  HDB_SAB_MST_ORIENT_FLIP     blobs    MUST FAIL the condensed-tree gate.
-                                       DEVIATION 1614's arm: every edge
-                                       written (hi, lo). It was _RAW (skip
-                                       the canonicalization) until
-                                       2026-12-14, inert once hierarchy's
-                                       sort wrote (lo, hi) itself
-  HDB_SAB_STABILITY_DESCENDING blobs   RECORDED with the moved-cell count
-  HDB_SAB_EOM_NO_UPDATE       gradient MUST FAIL the selection gate
-  HDB_SAB_SKIP_GUARDS         planted  RECORDED: what the guard keeps out
-  HDB_SAB_LAMBDA_STD_DIV      blobs    RECORDED (Apple's divide is
-                                       correctly rounded)
+FAULT ARMS (patches under hdbscan/checks/sabotage/; on each patched tree this
+file, through checks/native_tests/hdbscan_gates.mojo, must FAIL)
+  w1084ea_mr_two_way             dups     mr(i, j) != mr(j, i)
+  w1084ea_mr_max_compare_select  planted  the (+0, -0) max
+  w1084ea_core_slot_early        blobs    the core-distance gate
+  w1084ea_condense_depth_first   nested   the condensed-tree gate. NOT
+                                          `blobs`: that fixture has two
+                                          case-1 nodes and they are nested,
+                                          so both walks order them the same
+  w1084ea_mst_orient_flip        blobs    the condensed-tree gate: every
+                                          edge (hi, lo), DEVIATION 1614
+  w1084ea_lambda_one_ulp         blobs    the condensed-tree gate's lambdas
+  w1084ea_stability_descending   all      the stability gate
+  w1084ea_eom_no_write_back      all      the stability gate (post-selection)
+  w1084ea_core_guard_skipped     planted  the refusal of one overflowing row
+  w1084ea_mr_guard_skipped       planted  the refusal of an infinite d / alpha
 """
 
 from std.memory import bitcast
@@ -110,18 +103,6 @@ from hdbscan.checks.hdbscan_oracle import (
     oracle_leaf_selection,
     oracle_run,
 )
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_CONDENSE_DFS,
-    HDB_SAB_CORE_KTH_PLUS_ONE,
-    HDB_SAB_EOM_NO_UPDATE,
-    HDB_SAB_HW_MAX,
-    HDB_SAB_LAMBDA_STD_DIV,
-    HDB_SAB_MR_TWO_WAY,
-    HDB_SAB_MST_ORIENT_FLIP,
-    HDB_SAB_NONE,
-    HDB_SAB_SKIP_GUARDS,
-    HDB_SAB_STABILITY_DESCENDING,
-)
 from hdbscan.checks.mutual_reachability_dense import (
     MR_TPB,
     mutual_reachability_dense,
@@ -147,7 +128,7 @@ from hdbscan.impl.runner import (
     HDBSCANParams,
     fit_hdbscan,
 )
-from hierarchy.checks.edge_order import LINK_SAB_NONE, weight_order_key
+from hierarchy.checks.edge_order import weight_order_key
 from hierarchy.checks.linkage_oracle import partitions_agree
 from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L1,
@@ -247,7 +228,6 @@ def _staged_graph(
     core_tpb: Int = CORE_TPB,
     pad: Int = 0,
     poison: Float32 = Float32(0.0),
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises -> StagedGraph:
     """The graph half of `build_mr_linkage`, stage by stage, every
     intermediate copied back. Uses the SAME entry points the fit does; the
@@ -264,7 +244,7 @@ def _staged_graph(
     ctx.synchronize()
     compute_core_dists(
         ctx, trace, x, core, m, d, DISTANCE_L2_SQRT_EXPANDED, k,
-        knn_d, knn_i, core_tpb, sabotage,
+        knn_d, knn_i, core_tpb,
     )
     var nnz = m * m
     var indptr = ctx.enqueue_create_buffer[DType.int32](m + 1)
@@ -273,11 +253,11 @@ def _staged_graph(
     var norms = ctx.enqueue_create_buffer[DType.float32](m)
     pairwise_distances(
         ctx, x, m, d, DISTANCE_L2_SQRT_EXPANDED, indptr, indices, dists,
-        norms, tile_tpb, LINK_SAB_NONE,
+        norms, tile_tpb,
     )
     var mr = ctx.enqueue_create_buffer[DType.float32](nnz)
     mutual_reachability_dense(
-        ctx, mr, dists, core, m, Float32(1.0), mr_tpb, sabotage
+        ctx, mr, dists, core, m, Float32(1.0), mr_tpb
     )
     var h_core = _copy_f32(ctx, core, m)
     var h_dists = _copy_f32(ctx, dists, nnz)
@@ -310,13 +290,12 @@ def _fit(
     select_tpb: Int = SELECT_TPB,
     pad: Int = 0,
     poison: Float32 = Float32(0.0),
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises -> HDBSCANOutput:
     var x_host = vals.copy()
     var x = _upload(ctx, vals, pad, poison)
     var out = fit_hdbscan(
         ctx, trace, x_host, x, m, d, DISTANCE_L2_SQRT_EXPANDED, params,
-        tile_tpb, mst_tpb, mr_tpb, core_tpb, stab_tpb, select_tpb, sabotage,
+        tile_tpb, mst_tpb, mr_tpb, core_tpb, stab_tpb, select_tpb,
     )
     _ = x^
     _ = x_host^
@@ -324,12 +303,12 @@ def _fit(
 
 
 def _fit_plain(
-    ctx: DeviceContext, fix: Int, sabotage: Int32 = HDB_SAB_NONE
+    ctx: DeviceContext, fix: Int
 ) raises -> HDBSCANOutput:
     var trace = IdentityTrace.disabled()
     return _fit(
         ctx, hfixture_as_list(fix), hfixture_n(fix), hfixture_d(fix),
-        _params_for(fix), trace, sabotage=sabotage,
+        _params_for(fix), trace,
     )
 
 
@@ -502,13 +481,42 @@ def check_hdbscan_refusals() raises:
             )
         n_ok += 1
 
+    # One overflowing row: its distances are +inf and never NaN (the self
+    # cell is set to FLT_MAX), so 623 passes and its core distance, +inf, is
+    # what DEVIATION 1607 refuses, by the stage's name.
+    var one_inf = vals.copy()
+    for f in range(d):
+        one_inf[5 * d + f] = Float32(1e20)
+    try:
+        _ = _fit(ctx, one_inf, m, d, _params_for(fix), trace)
+        raise Error("one overflowing row did not raise")
+    except e:
+        _expect_raise("one overflowing row", String(e), "hdbscan.compute_core_dists")
+        n_ok += 1
+
+    # Finite core distances and an alpha so small that d / alpha overflows:
+    # 1 / 2e-38 = 5e37, so every distance above 6.8 is +inf. The rows are
+    # spread by 1000 so most distances are.
+    var far = List[Float32](capacity=m * d)
+    for i in range(m * d):
+        far.append(vals[i] * Float32(1000.0))
+    var p_tiny = _params_for(fix)
+    p_tiny.alpha = Float32(2e-38)
+    try:
+        _ = _fit(ctx, far, m, d, p_tiny, trace)
+        raise Error("an overflowing d / alpha did not raise")
+    except e:
+        _expect_raise("d / alpha overflow", String(e), "hdbscan.build_mr_linkage: ")
+        n_ok += 1
+
     print(
         "check_hdbscan_refusals OK [" + _mode_name() + "]: "
         + String(n_ok) + " arms and parameters raise BY NAME (the sparse"
         " mutual reachability graph, its k-NN epilogue, the epsilon"
         " search, L1, NN_DESCENT, min_samples 0 and > n_rows,"
         " min_cluster_size 1 and > n_rows, alpha 0, an unknown selection"
-        " method, n_rows 1, a NaN coordinate and two overflowing rows)"
+        " method, n_rows 1, a NaN coordinate, two overflowing rows, one"
+        " overflowing row and an overflowing d / alpha)"
     )
 
 
@@ -652,7 +660,7 @@ def check_mutual_reachability_ties() raises:
             + hfixture_name(fix) + ": " + String(asym) + " of "
             + String(m * (m - 1) // 2) + " cells have mr(i,j) != mr(j,i)."
             " A total-order max is commutative, so this cannot happen"
-            " under the pin; it is what HDB_SAB_MR_TWO_WAY produces"
+            " under the pin; it is what a max without core[col] produces"
         )
 
     # (b) against the oracle
@@ -770,7 +778,7 @@ def check_mutual_reachability_ties() raises:
     var d_mr = ctx.enqueue_create_buffer[DType.float32](pm * pm)
     ctx.synchronize()
     mutual_reachability_dense(
-        ctx, d_mr, d_dists, d_core, pm, Float32(1.0), MR_TPB, HDB_SAB_NONE
+        ctx, d_mr, d_dists, d_core, pm, Float32(1.0), MR_TPB
     )
     var h_mr = _copy_f32(ctx, d_mr, pm * pm)
     var bad = 0
@@ -930,8 +938,8 @@ def check_stabilities_vs_oracle() raises:
     node (`select.cuh:227`), so what the fit hands back is the array AFTER
     that mutation, and the oracle reproduces the mutation in the same
     order. Comparing the pre-selection array instead would leave the
-    write-back untested, which is exactly what HDB_SAB_EOM_NO_UPDATE
-    breaks.
+    write-back untested, which is exactly what the arm
+    w1084ea_eom_no_write_back breaks.
     """
     var ctx = DeviceContext()
     for fix in range(HFIX_COUNT):
@@ -1382,7 +1390,7 @@ def check_launch_invariance() raises:
     var dm = ctx.enqueue_create_buffer[DType.float32](sm * sm)
     ctx.synchronize()
     mutual_reachability_dense(
-        ctx, dm, dd, dc, sm, Float32(1.0), 32, HDB_SAB_NONE
+        ctx, dm, dd, dc, sm, Float32(1.0), 32
     )
     var h_sub = _copy_f32(ctx, dm, sm * sm)
     var cell_moved = 0
@@ -1640,358 +1648,6 @@ def check_hdbscan_float64_reference() raises:
             )
 
 
-# ======================================================================
-# 13. SABOTAGES
-# ======================================================================
-
-
-def check_hdbscan_sabotages() raises:
-    """Each arm breaks ONE pin; the gate it breaks must move, or the check
-    says so in the line it prints.
-
-    `[[reached-but-inert]]`: a path that runs is not a path that is gated.
-    Every MUST FAIL line below raises if the gate DOES NOT move, which is
-    the only way to establish that the gate has teeth.
-    """
-    var ctx = DeviceContext()
-
-    # HDB_SAB_MR_TWO_WAY: mr stops being symmetric.
-    var fix = HFIX_DUPS
-    var m = hfixture_n(fix)
-    var d = hfixture_d(fix)
-    var vals = hfixture_as_list(fix)
-    var sab = _staged_graph(
-        ctx, vals, m, d, hfixture_min_samples(fix),
-        sabotage=HDB_SAB_MR_TWO_WAY,
-    )
-    var asym = 0
-    for i in range(m):
-        for j in range(i + 1, m):
-            if sab.mr[i * m + j].to_bits() != sab.mr[j * m + i].to_bits():
-                asym += 1
-    if asym == 0:
-        raise Error(
-            "check_hdbscan_sabotages: HDB_SAB_MR_TWO_WAY left the mutual"
-            " reachability matrix SYMMETRIC on " + hfixture_name(fix)
-            + ". Dropping core_dists[col] from the three-way max must"
-            " break symmetry unless every core distance is equal, which"
-            " would make this fixture unable to test the gate"
-        )
-    print(
-        "check_hdbscan_sabotages OK: HDB_SAB_MR_TWO_WAY FAILED the"
-        " mutual-reachability gate as required: " + String(asym) + " of "
-        + String(m * (m - 1) // 2) + " pairs became asymmetric"
-    )
-
-    # HDB_SAB_CORE_KTH_PLUS_ONE: the core distance gate.
-    var fb = HFIX_BLOBS
-    var mb = hfixture_n(fb)
-    var db = hfixture_d(fb)
-    var vb = hfixture_as_list(fb)
-    var good = _staged_graph(ctx, vb, mb, db, hfixture_min_samples(fb))
-    var kth = _staged_graph(
-        ctx, vb, mb, db, hfixture_min_samples(fb),
-        sabotage=HDB_SAB_CORE_KTH_PLUS_ONE,
-    )
-    var kth_moved = _bits_differ(good.core, kth.core)
-    if kth_moved == 0:
-        raise Error(
-            "check_hdbscan_sabotages: HDB_SAB_CORE_KTH_PLUS_ONE moved NO"
-            " core distance on " + hfixture_name(fb) + ". Reading the"
-            " (k+1)-th neighbour instead of the k-th must move a value"
-            " unless every row's k-th and (k+1)-th distances are equal"
-        )
-    print(
-        "check_hdbscan_sabotages OK: HDB_SAB_CORE_KTH_PLUS_ONE FAILED the"
-        " core-distance gate as required: " + String(kth_moved) + " of "
-        + String(mb) + " core distances moved"
-    )
-
-    # HDB_SAB_CONDENSE_DFS: the condensed-tree gate, ON HFIX_NESTED AND
-    # NOT ON blobs96, and the choice of fixture is the whole content of
-    # this block.
-    #
-    # `condense()` sorts the condensed arrays on (parent, child)
-    # (DEVIATION 1611), so the order in which edges were appended is
-    # erased and `_collapse_host`'s leaf edges are an order-free SET. The one
-    # channel from `bfs_from_node_host`'s order to the output is the VALUE
-    # written into `relabel` in their case 1. Two case-1 nodes are
-    # therefore ordered differently by the two walks only when neither is
-    # an ancestor of the other AND the one in the left branch is deeper.
-    #
-    # A cluster tree with k leaf clusters has k - 1 case-1 nodes, so at
-    # k <= 3 every pair is an ancestor/descendant pair and the arm CANNOT
-    # move. blobs96 is 100 edges and 5 clusters -- 96 leaf edges plus four
-    # cluster edges, so exactly two case-1 nodes -- and it held this arm
-    # inert for as long as it was pointed at it. HFIX_NESTED plants five
-    # case-1 nodes at three depths on both sides of its root, derived in
-    # `hdbscan/checks/hdbscan_fixture.mojo`'s header, and the counts below
-    # are asserted on it.
-    var fnest = HFIX_NESTED
-    var base = _fit_plain(ctx, fb)
-    var dfs_base = _fit_plain(ctx, fnest)
-    var dfs = _fit_plain(ctx, fnest, HDB_SAB_CONDENSE_DFS)
-    var dfs_moved = _i32_differ(
-        dfs_base.condensed.children, dfs.condensed.children
-    )
-    if dfs_moved == 0 and dfs_base.condensed.n_edges == dfs.condensed.n_edges:
-        raise Error(
-            "check_hdbscan_sabotages: HDB_SAB_CONDENSE_DFS left the"
-            " condensed tree identical on " + hfixture_name(fnest)
-            + ", which is the fixture built to make it move. Its cluster"
-            " tree branches on BOTH sides of the root, so a depth-first"
-            " walk reaches the left side's depth-2 case-1 node before the"
-            " right side's depth-1 one and a level-by-level walk does not,"
-            " and next_label must land differently. Either the fixture's"
-            " merge ladder came out other than 20/26/52/60/248 -- check"
-            " the condensed n_clusters, it must be 11 over "
-            + String(hfixture_n(fnest)) + " points -- or the traversal is not"
-            " what decides the numbering after all"
-        )
-    print(
-        "check_hdbscan_sabotages OK: HDB_SAB_CONDENSE_DFS FAILED the"
-        " condensed-tree gate as required on " + hfixture_name(fnest) + ": "
-        + String(dfs_moved) + " condensed children moved (device "
-        + String(dfs_base.condensed.n_edges) + " edges / "
-        + String(dfs_base.condensed.n_clusters) + " clusters, sabotaged "
-        + String(dfs.condensed.n_edges) + " edges / "
-        + String(dfs.condensed.n_clusters) + " clusters)"
-    )
-    # THE INERT FIXTURE, RECORDED RATHER THAN DROPPED. blobs96 is expected
-    # to move NOTHING here and the expectation is derived, not observed:
-    # printing it keeps the reason visible to the next reader who wonders
-    # why the arm is not simply pointed at the lane's main fixture.
-    var dfs_blobs = _fit_plain(ctx, fb, HDB_SAB_CONDENSE_DFS)
-    var dfs_blobs_moved = _i32_differ(
-        base.condensed.children, dfs_blobs.condensed.children
-    )
-    print(
-        "check_hdbscan_sabotages RECORDED: HDB_SAB_CONDENSE_DFS moved "
-        + String(dfs_blobs_moved) + " condensed children on "
-        + hfixture_name(fb) + " (" + String(base.condensed.n_edges)
-        + " edges, " + String(base.condensed.n_clusters) + " clusters). 0"
-        " is the DERIVED answer: 5 clusters means four cluster edges means"
-        " two case-1 nodes, and two case-1 nodes in one tree are ancestor"
-        " and descendant, an order both walks agree on"
-    )
-
-    # HDB_SAB_MST_ORIENT_FLIP (was _RAW): DEVIATION 1614's arm, the OTHER
-    # HALF of H3a. ADDED 2026-09-01, and until that day it was WIRED AND
-    # NEVER DRIVEN -- the constant existed at `hdbscan_sabotage.mojo:113`,
-    # the branch existed at `single_linkage.mojo:245`, and no check
-    # imported the name. So the pin that closes H3a had no gate calling
-    # it, while `hdbscan/README.md` called it "the only arm in this table
-    # whose movement is already measured". A wired arm nobody drives is
-    # the same nothing as an inert one; it just reads better.
-    #
-    # WHAT IT SABOTAGES (lane w70-hdbscan, 2026-12-14). DEVIATION 1614
-    # orients every edge `(min(u,v), max(u,v))` before the dendrogram is
-    # built. Until 2026-12-14 this arm was _RAW: it skipped hdbscan's
-    # min/max loop. Since 2026-11-23 hierarchy's sort scatter
-    # (`_sort_scatter_kernel`) writes (lo, hi) itself, and the sparse arm
-    # always did, so skipping the loop changed nothing and the arm left
-    # blobs96 identical on the L40S (job nvc1-0001). The arm now writes
-    # every edge (hi, lo), the one orientation that cannot coincide with
-    # the pin. It is load bearing HERE and inert in `hierarchy/`, whose
-    # gate compares children as an UNORDERED pair, because HDBSCAN's
-    # `condense` READS the stored orientation: the BFS visits
-    # `children[2i]` before `children[2i+1]`, so `next_label` is a
-    # function of the child order as well as of the traversal.
-    #
-    # ON blobs96. Reversing every edge reverses the child slots of every
-    # dendrogram merge, so each case-1 node hands the smaller next_label
-    # to its other sibling; blobs96 has two case-1 nodes (5 clusters, see
-    # CONDENSE_DFS above), so cluster ids, and the condensed parents under
-    # them, must move. The assertion is that it moves at all; the counts
-    # are PRINTED rather than pinned, because they are a property of one
-    # fixture and pinning them would make a fixture edit look like a
-    # defect. check_condensed_tree_vs_oracle is the other half: it shows
-    # the orientation the condense reads is the pin's (lo, hi).
-    var orient = _fit_plain(ctx, fb, HDB_SAB_MST_ORIENT_FLIP)
-    var orient_parents = _i32_differ(
-        base.condensed.parents, orient.condensed.parents
-    )
-    var orient_children = _i32_differ(
-        base.condensed.children, orient.condensed.children
-    )
-    var orient_sizes = _i32_differ(
-        base.condensed.sizes, orient.condensed.sizes
-    )
-    var orient_moved = orient_parents + orient_children + orient_sizes
-    if orient_moved == 0 and base.condensed.n_edges == orient.condensed.n_edges:
-        raise Error(
-            "check_hdbscan_sabotages: HDB_SAB_MST_ORIENT_FLIP left the"
-            " condensed tree identical on " + hfixture_name(fb) + ". That"
-            " arm writes every MST edge (hi, lo), reversing the child slots"
-            " of every dendrogram merge, so either the flip is not reaching"
-            " the dendrogram the condense reads -- check that"
-            " `single_linkage.mojo`'s orientation launch sits between the"
-            " MST and the dendrogram build -- or the condense no longer"
-            " reads the child order (no case-1 node hands out next_label by"
-            " slot), in which case DEVIATION 1614 is inert and its comment"
-            " is wrong"
-        )
-    print(
-        "check_hdbscan_sabotages OK: HDB_SAB_MST_ORIENT_FLIP FAILED the"
-        " condensed-tree gate as required on " + hfixture_name(fb) + ": "
-        + String(orient_parents) + " parents, " + String(orient_children)
-        + " children and " + String(orient_sizes) + " sizes moved"
-        " (DEVIATION 1614)"
-    )
-
-    # HDB_SAB_EOM_NO_UPDATE: the selection gate. SWEPT OVER EVERY FIXTURE
-    # and required to move on AT LEAST ONE, rather than pinned to a single
-    # fixture. Dropping the write-back can only change an ancestor's
-    # comparison where some node is DESELECTED in the first place, and
-    # whether a given fixture's tree has one is a property of the fixture.
-    # A named-fixture assertion would therefore be an assertion about the
-    # fixture; a sweep is an assertion about the pin.
-    var eom_total = 0
-    var eom_where = String("")
-    for fg in range(HFIX_COUNT):
-        var eom_base = _fit_plain(ctx, fg)
-        var eom_sab = _fit_plain(ctx, fg, HDB_SAB_EOM_NO_UPDATE)
-        var sel_moved = _i32_differ(eom_base.is_cluster, eom_sab.is_cluster)
-        var lab_moved = _i32_differ(eom_base.labels, eom_sab.labels)
-        var stab_m = _bits_differ(
-            eom_base.tree_stabilities, eom_sab.tree_stabilities
-        )
-        if sel_moved != 0 or lab_moved != 0 or stab_m != 0:
-            eom_total += 1
-            eom_where += (
-                " " + hfixture_name(fg) + "(" + String(sel_moved) + " flags, "
-                + String(lab_moved) + " labels, " + String(stab_m)
-                + " stabilities)"
-            )
-    if eom_total == 0:
-        raise Error(
-            "check_hdbscan_sabotages: HDB_SAB_EOM_NO_UPDATE moved nothing"
-            " on ANY of the " + String(HFIX_COUNT) + " fixtures. Dropping"
-            " stability[node] = subtree_stability (select.cuh:227) must"
-            " change an ancestor's comparison wherever a node is"
-            " deselected, so either no fixture deselects a node -- and"
-            " none of them then tests Excess of Mass at all -- or the"
-            " write-back is not reached"
-        )
-    print(
-        "check_hdbscan_sabotages OK: HDB_SAB_EOM_NO_UPDATE FAILED the"
-        " selection gate as required on " + String(eom_total) + " of "
-        + String(HFIX_COUNT) + " fixtures:" + eom_where
-    )
-
-    # HDB_SAB_STABILITY_DESCENDING: a summation order. RECORDED.
-    var desc = _fit_plain(ctx, fb, HDB_SAB_STABILITY_DESCENDING)
-    var stab_moved = _bits_differ(base.tree_stabilities, desc.tree_stabilities)
-    print(
-        "check_hdbscan_sabotages RECORDED [" + _mode_name() + "]:"
-        " HDB_SAB_STABILITY_DESCENDING moved " + String(stab_moved)
-        + " of " + String(len(base.tree_stabilities)) + " stabilities on "
-        + hfixture_name(fb) + " (a summation order; a fixture whose"
-        " segments are all one or two terms cannot separate the two"
-        " directions, and that is a property of the fixture)"
-    )
-
-    # HDB_SAB_LAMBDA_STD_DIV: Apple's divide is correctly rounded. REPORT.
-    var sdiv = _fit_plain(ctx, fb, HDB_SAB_LAMBDA_STD_DIV)
-    var lam_moved = _bits_differ(
-        base.condensed.lambdas, sdiv.condensed.lambdas
-    )
-    print(
-        "check_hdbscan_sabotages RECORDED [" + _mode_name() + "]:"
-        " HDB_SAB_LAMBDA_STD_DIV moved " + String(lam_moved) + " of "
-        + String(base.condensed.n_edges) + " condensed lambdas on "
-        + hfixture_name(fb) + " (Apple's divide is correctly rounded, so"
-        " 0 is the expected answer HERE; this is the arm that would move"
-        " on a column whose divide is approximate -- the DEVIATION 258"
-        " shape, one operation over)"
-    )
-
-    # HDB_SAB_HW_MAX: the planted signed-zero max. RECORDED.
-    var pm = 4
-    var pdists = List[Float32](capacity=pm * pm)
-    for i in range(pm):
-        for j in range(pm):
-            if i == j:
-                pdists.append(FLOAT32_MAX)
-            else:
-                pdists.append(bitcast[DType.float32](NEG_ZERO_BITS))
-    var pcore = List[Float32](capacity=pm)
-    pcore.append(Float32(0.0))
-    pcore.append(bitcast[DType.float32](NEG_ZERO_BITS))
-    pcore.append(Float32(0.0))
-    pcore.append(bitcast[DType.float32](NEG_ZERO_BITS))
-    var dd = _upload(ctx, pdists, 0, Float32(0.0))
-    var dc = _upload(ctx, pcore, 0, Float32(0.0))
-    var m_good = ctx.enqueue_create_buffer[DType.float32](pm * pm)
-    var m_sab = ctx.enqueue_create_buffer[DType.float32](pm * pm)
-    ctx.synchronize()
-    mutual_reachability_dense(
-        ctx, m_good, dd, dc, pm, Float32(1.0), MR_TPB, HDB_SAB_NONE
-    )
-    mutual_reachability_dense(
-        ctx, m_sab, dd, dc, pm, Float32(1.0), MR_TPB, HDB_SAB_HW_MAX
-    )
-    var hg = _copy_f32(ctx, m_good, pm * pm)
-    var hs = _copy_f32(ctx, m_sab, pm * pm)
-    var hw_moved = _bits_differ(hg, hs)
-    var first_pair = String("none")
-    for i in range(pm * pm):
-        if hg[i].to_bits() != hs[i].to_bits():
-            first_pair = _hex32(hg[i]) + " -> " + _hex32(hs[i])
-            break
-    print(
-        "check_hdbscan_sabotages RECORDED [" + _mode_name() + "]:"
-        " HDB_SAB_HW_MAX moved " + String(hw_moved) + " of "
-        + String(pm * pm) + " PLANTED (+0, -0) cells; first "
-        + first_pair + ". IDENTITY_PATHS row 39: the stdlib max returns"
-        " the SECOND operand on Apple and the IEEE-2019 maximum on NVIDIA"
-        " and AMD, so this arm's answer is a fact about the toolchain."
-        " LLVM may also fold a maxnum into a compare-select, in which"
-        " case 0 is a fact about the fold and not about the pin"
-    )
-    _ = dd^
-    _ = dc^
-    _ = m_good^
-    _ = m_sab^
-
-    # HDB_SAB_SKIP_GUARDS: what DEVIATION 1607 keeps out. RECORDED.
-    var inf_vals = vb.copy()
-    for f in range(db):
-        inf_vals[5 * db + f] = Float32(1e20)
-        inf_vals[6 * db + f] = Float32(1e20)
-    var skipped = String("the guard-skipped run RAISED anyway")
-    var t = IdentityTrace.disabled()
-    try:
-        var bad = _fit(
-            ctx, inf_vals, mb, db, _params_for(fb), t,
-            sabotage=HDB_SAB_SKIP_GUARDS,
-        )
-        var n_nan = 0
-        var payload = String("none")
-        for i in range(mb):
-            var v = bad.core_dists[i]
-            if v != v:
-                n_nan += 1
-                if payload == "none":
-                    payload = _hex32(v)
-        skipped = (
-            String(n_nan) + " of " + String(mb) + " core distances are NaN"
-            " with THIS DEVICE'S payload " + payload
-        )
-    except e:
-        skipped = (
-            "the run still raised, from a guard this arm does not skip: "
-            + String(e)
-        )
-    print(
-        "check_hdbscan_sabotages RECORDED [" + _mode_name() + "]:"
-        " HDB_SAB_SKIP_GUARDS -- " + skipped + ". FACT 2 (IDENTITY_PATHS"
-        " row 39): Apple 0x7fc00000, NVIDIA 0x7fffffff, AMD 0xffc00000."
-        " That is the byte DEVIATION 1607 keeps out of hdbscan.core_dists"
-        " and hdbscan.mr.dists"
-    )
-
-
 def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/hdbscan_gates.mojo
     print("hdbscan_check mode=" + _mode_name())
     check_hdbscan_refusals()
@@ -2007,5 +1663,4 @@ def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is 
     check_hdbscan_signed_zero_inputs()
     check_hdbscan_selection_leaf()
     check_hdbscan_float64_reference()
-    check_hdbscan_sabotages()
     print("hdbscan_check mode=" + _mode_name() + " ALL OK")

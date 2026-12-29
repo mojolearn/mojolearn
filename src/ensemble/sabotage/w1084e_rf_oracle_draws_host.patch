@@ -1,0 +1,30 @@
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -344,5 +344,5 @@
+     h = host_fnv1a32(h, UInt32((seed >> 32) & UInt64(0xFFFFFFFF)))
+     h = host_fnv1a32(h, UInt32(treeid))
+-    h = host_fnv1a32(h, UInt32(nodeid))
++    h = host_fnv1a32(h, UInt32(nodeid)) + UInt32(1)  # SABOTAGE w1084e-rf-oracle-draws-host (was -D MOJOLEARN_HOST_SABOTAGE): every node's column-sample seed one off
+     return h
+
+@@ -1061,5 +1061,5 @@
+         var qcdf = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(weight_qcdf.unsafe_ptr()))
+         for i in range(n_sampled):
+-            var qsub = UInt64(i)
++            var qsub = UInt64(i) + UInt64(1)  # SABOTAGE w1084e-rf-oracle-draws-host: the next subsequence
+             rows.append(wb_draw_row(qcdf, n_rows, qseed, qsub))
+         _ = len(weight_qcdf)  # `qcdf` reads it through the loop
+@@ -1072,5 +1072,5 @@
+         var draw_seed = UInt64(Int(host_seed_tree(seed, tree_id)))
+         for i in range(n_sampled):
+-            var sub = UInt64(i % RF_RNG_STRIDE)
++            var sub = UInt64(i % RF_RNG_STRIDE) + UInt64(1)  # SABOTAGE w1084e-rf-oracle-draws-host: the next subsequence
+             var gen = PhiloxState.init(draw_seed, sub, UInt64(0))
+             for _ in range(i // RF_RNG_STRIDE):
+@@ -1100,5 +1100,5 @@
+         # 110592, so every index at or below it owns a fresh generator on
+         # subsequence `i`; an index past the stride continues its thread's.
+-        var sub = UInt64(i % RF_RNG_STRIDE)
++        var sub = UInt64(i % RF_RNG_STRIDE) + UInt64(1)  # SABOTAGE w1084e-rf-oracle-draws-host: the next subsequence
+         var gen = PhiloxState.init(rng_seed, sub, UInt64(0))
+         var draws = i // RF_RNG_STRIDE

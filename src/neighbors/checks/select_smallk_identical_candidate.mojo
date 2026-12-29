@@ -355,8 +355,7 @@ comptime SMALLK_SCAN_SPAN = SMALLK_SCAN_UNROLL * SMALLK_BLOCK
 #                                    timing-only
 #   unset or empty                   the build default, SMALLK_ARM_DEFAULT
 #   anything else                    RAISES; the gate harness relies on it
-#   MOJOLEARN_KNN_SELECT_SABOTAGE=1  the chosen arm's SABOTAGE instantiation
-#                                    (reach proof; see the kernel)
+# The reach faults of every arm are neighbors/checks/sabotage/w1084ea_smallk_reach.patch.
 #
 # TIMING-ONLY ARMS (DEVIATION 2516). OUTPUT INVALID BY CONSTRUCTION; the
 # gate runs them in its timing block only, never in a correctness, oracle or
@@ -395,9 +394,7 @@ comptime SMALLK_SCAN_SPAN = SMALLK_SCAN_UNROLL * SMALLK_BLOCK
 #                                    select_ms(noshift) is the chain's
 #                                    own cost.
 #
-# A timing-only arm refuses the sabotage bit (there is no reach to prove
-# on an arm whose output is wrong by design). They exist on trial builds
-# only, like every other arm.
+# The timing-only arms exist on trial builds only, like every other arm.
 #
 # WITHOUT THE DEFINE NONE OF THIS EXISTS: `smallk_select_arm_from_env`
 # returns SMALLK_ARM_DEFAULT without touching the environment, the launch
@@ -466,10 +463,6 @@ comptime SMALLK_ARM_VOTECOUNT = 12
 comptime SMALLK_ARM_WARPBOUND_GUARD = 13
 comptime SMALLK_ARM_WARPBOUND_COUNT = 14
 comptime SMALLK_ARM_WARPBOUND_GUARD1 = 15
-# OR'd into the arm value; the launch strips it. The arm space below it is
-# now FULL (0 .. 15): the next arm moves this bit to 32 and the mask in
-# `_smallk_launch_bucket` with it.
-comptime SMALLK_ARM_SABOTAGE = 16
 
 # The kernel's PHASE parameter: which phases of `smallk_bucket_kernel` run.
 # FULL is every shipped instantiation; the other two exist on trial builds
@@ -512,9 +505,7 @@ def smallk_select_arm_from_env() raises -> Int:
     warpbound / deferred / capk / capk_selp / voteguard / votecount /
     warpbound_guard / warpbound_guard1 / warpbound_count, the timing-only
     skiprank / skipscan / scanonly1 / noshift, unset = the build default,
-    anything else raises) and
-    `MOJOLEARN_KNN_SELECT_SABOTAGE` (exactly "1" sets the SMALLK_ARM_SABOTAGE
-    bit). Every other build returns SMALLK_ARM_DEFAULT without reading the
+    anything else raises). Every other build returns SMALLK_ARM_DEFAULT without reading the
     environment at all.
     """
     comptime if not SMALLK_SELECT_TRIAL:
@@ -563,8 +554,6 @@ def smallk_select_arm_from_env() raises -> Int:
             + " warpbound_guard1, warpbound_count, the timing-only"
             + " skiprank, skipscan, scanonly1, noshift, or unset)"
         )
-    if String(getenv("MOJOLEARN_KNN_SELECT_SABOTAGE")) == "1":
-        arm = arm | SMALLK_ARM_SABOTAGE
     return arm
 
 
@@ -625,7 +614,7 @@ def smallk_select_arm_from_env() raises -> Int:
 # `pending < threshold` around the chain is kept, so a warp with no
 # admitting lane still skips it exactly as the uniform arm does.
 #
-# SABOTAGE (reach): both arms are the uniform scan form, so they carry the
+# FAULT ARM (w1084ea_smallk_reach.patch): both arms are the uniform scan form, so they carry the
 # uniform arm's flip (bit 0 of the index half on `u == 0` of every batch,
 # inside the uniform loop). A flip proves the arm's own launch branch and
 # its loop ran; the instantiation it ran is distinguished from the CAP = 16
@@ -723,12 +712,12 @@ def _smallk_insert[W: Int, //, CAP: Int, SELP: Bool = False](
 # guarded chain runs; 1 - M / N is the most `voteguard` could save of the
 # chain's cost.
 #
-# SABOTAGE (reach): `voteguard` carries the uniform flip (bit 0 of the
+# FAULT ARM (w1084ea_smallk_reach.patch): `voteguard` carries the uniform flip (bit 0 of the
 # index half of the first element of every batch) INSIDE the guarded and
 # admitted path, after the compare, so a flip proves the vote guard's body
 # ran on an admitted key; the plain uniform flip before the compare is
-# compiled out on this chain form. `noshift` and `votecount` refuse the
-# sabotage bit like every timing-only arm.
+# compiled out on this chain form. `noshift` is timing only: its output is
+# invalid with or without a fault.
 # ---------------------------------------------------------------------------
 @always_inline
 def _smallk_overwrite_last[W: Int, //, CAP: Int](
@@ -901,7 +890,7 @@ def _smallk_warp_group_bound[LANES: Int](published: UInt64, group: Int) -> UInt6
 # decides WHAT is admitted, the ballot decides WHEN the warp executes the
 # chain, and the composition is both statements at once.
 #
-# SABOTAGE (reach): C2's, unchanged: bit 63 of the reduced bound is cleared
+# FAULT ARM (w1084ea_smallk_reach.patch): C2's, unchanged: bit 63 of the reduced bound is cleared
 # inside the refresh, so from the first refresh on the gate sits below
 # every non-negative-distance key and the output is the top-k of the first
 # wb_fill batches (4,096 columns at k in 9..16), which flips every row with
@@ -915,8 +904,8 @@ def _smallk_warp_group_bound[LANES: Int](published: UInt64, group: Int) -> UInt6
 # survive the flip (the top-k of the first 4,096 columns) were inserted by
 # the guarded chain, the only insertion path in this loop form. The uniform
 # and voteguard index flips are compiled out under WARPBOUND so a flip is
-# never attributable to them. `warpbound_count` refuses the sabotage bit
-# like `votecount`.
+# never attributable to them.
+#
 #
 # `warpbound_count`: `warpbound_guard` with `votecount`'s counters, so the
 # printed `KNN_ADMIT_RATE` line is the fraction of warp-steps on which some
@@ -1018,7 +1007,7 @@ def _smallk_warpbound_refresh_due[EVERY: Int = SMALLK_WARPBOUND_EVERY](done: Int
 # has no collective: the chain is per lane, and warp uniformity is a
 # scheduling choice that makes the lanes' chains coincide.
 #
-# SABOTAGE (reach): at every drain the newest queued key (slot 0) is
+# FAULT ARM (w1084ea_smallk_reach.patch): at every drain the newest queued key (slot 0) is
 # skipped, never inserted, on every lane whose count is nonzero. Late in
 # the scan a lane's queue at the batch-end drain usually holds one key, so
 # a true neighbor admitted there is the newest and is dropped with high
@@ -1040,18 +1029,16 @@ def _smallk_warp_any(predicate: Bool) -> Bool:
 
 
 @always_inline
-def _smallk_drain[W: Int, //, CAP: Int, SABOTAGE: Bool](
+def _smallk_drain[W: Int, //, CAP: Int](
     mut local_keys: SIMD[DType.uint64, W], mut threshold: UInt64,
     queue: SIMD[DType.uint64, SMALLK_DEFER_Q], mut qcount: Int, k: Int,
 ):
     """Insert every queued key (slots `0 .. qcount - 1`, newest first) through
     the unchanged K-chain and clear the count. Predicated per slot, so a
-    warp executes the chain max(qcount over its lanes) times. Under SABOTAGE
-    slot 0 (the newest key) is never inserted."""
+    warp executes the chain max(qcount over its lanes) times."""
     comptime for s in range(SMALLK_DEFER_Q):
-        comptime if not (SABOTAGE and s == 0):
-            if s < qcount:
-                _smallk_insert[CAP=CAP](local_keys, threshold, queue[s], k)
+        if s < qcount:
+            _smallk_insert[CAP=CAP](local_keys, threshold, queue[s], k)
     qcount = 0
 
 
@@ -1068,7 +1055,7 @@ def _smallk_append(mut queue: SIMD[DType.uint64, SMALLK_DEFER_Q], mut qcount: In
 
 
 def smallk_bucket_kernel[
-    CAP: Int, K: Int = 0, UNIFORM: Bool = False, BOUND: Bool = False, SABOTAGE: Bool = False,
+    CAP: Int, K: Int = 0, UNIFORM: Bool = False, BOUND: Bool = False,
     WARPBOUND: Bool = False, PHASE: Int = SMALLK_PHASE_FULL, DEFERRED: Bool = False,
     SELP: Bool = False, CHAIN: Int = SMALLK_CHAIN_INSERT, WB_EVERY: Int = SMALLK_WARPBOUND_EVERY,
     FLAGGED: Bool = False,
@@ -1114,18 +1101,17 @@ def smallk_bucket_kernel[
     min(own k-th, that bound). Requires UNIFORM (the shuffles must be
     convergent) and a fixed-lane-width column (SMALLK_SHUFFLE); excludes
     BOUND.
-    SABOTAGE: reach proof for the gate, per arm. Never on by default.
     PHASE (DEVIATION 2516, TIMING ONLY, OUTPUT INVALID): SMALLK_PHASE_SKIPRANK
     runs the scan and then a digest epilogue instead of the rank phase;
     SMALLK_PHASE_SKIPSCAN skips the scan, fills every lane's k slots with a
     synthetic pattern and runs the rank phase. Trial builds only, the
-    uniform scan form only, no bound, no sabotage. See the hook comment.
+    uniform scan form only, no bound. See the hook comment.
     DEFERRED (DEVIATION 2517): admitted keys go to a SMALLK_DEFER_Q-slot
     register queue and the K-chain runs only at warp-uniform drains (every
     batch end, and right after any element step at which a `vote` finds a
     full queue in the warp). Requires UNIFORM (the vote must be convergent)
     and a fixed-lane-width column; excludes both bounds. See the comment
-    above `_smallk_drain` for the argument and the sabotage.
+    above `_smallk_drain` for the argument.
     CAP = K (DEVIATION 2521, arm `capk`): not a parameter of its own but the
     instantiation `[K, K, ...]`; the list is exactly K deep and its storage
     is the next power-of-two SIMD width (see the comment above
@@ -1158,7 +1144,7 @@ def smallk_bucket_kernel[
     comptime assert not (DEFERRED and (BOUND or WARPBOUND)), "the deferred arm carries no bound"
     comptime assert PHASE == SMALLK_PHASE_FULL or not DEFERRED, "the deferred arm is a full kernel, not a timing-only phase"
     comptime assert PHASE == SMALLK_PHASE_FULL or SMALLK_SELECT_TRIAL, "timing-only phases exist on trial builds only"
-    comptime assert PHASE == SMALLK_PHASE_FULL or (UNIFORM and not BOUND and not WARPBOUND and not SABOTAGE), "a timing-only phase measures the uniform default: no bound, no sabotage"
+    comptime assert PHASE == SMALLK_PHASE_FULL or (UNIFORM and not BOUND and not WARPBOUND), "a timing-only phase measures the uniform default: no bound"
     comptime assert not SELP or (K > 0 and CAP == K), "the branch-free chain has no slot guard: it needs CAP == K"
     comptime assert not SELP or (UNIFORM and not BOUND and not WARPBOUND and not DEFERRED and PHASE == SMALLK_PHASE_FULL), "the branch-free chain is the uniform scan form only"
     comptime assert CHAIN == SMALLK_CHAIN_INSERT or SMALLK_SELECT_TRIAL or (CHAIN == SMALLK_CHAIN_VOTEGUARD and WARPBOUND and SMALLK_WARPBOUND_GUARD_DEFAULT), "the chain measurement arms exist on trial builds only (or as the flipped warpbound_guard default)"
@@ -1167,8 +1153,6 @@ def smallk_bucket_kernel[
     comptime assert not WARPBOUND or CHAIN == SMALLK_CHAIN_INSERT or CHAIN == SMALLK_CHAIN_VOTEGUARD or CHAIN == SMALLK_CHAIN_VOTECOUNT, "the warp bound composes with the vote guard (noshift has no chain to guard)"
     comptime assert WB_EVERY >= 1, "the warp bound refresh cadence is at least one batch"
     comptime assert WB_EVERY == SMALLK_WARPBOUND_EVERY or (WARPBOUND and SMALLK_SELECT_TRIAL), "a non-default refresh cadence is a warpbound trial arm"
-    comptime assert not (CHAIN == SMALLK_CHAIN_NOSHIFT and SABOTAGE), "noshift is timing-only and carries no sabotage"
-    comptime assert not (CHAIN == SMALLK_CHAIN_VOTECOUNT and SABOTAGE), "votecount is a counter arm and carries no sabotage"
     comptime assert not (CHAIN == SMALLK_CHAIN_NOSHIFT and SELP), "noshift has no chain to make branch-free"
     comptime assert not (FLAGGED and CHAIN == SMALLK_CHAIN_VOTECOUNT), "the flag array and the vote counter share one argument"
     comptime if FLAGGED:
@@ -1300,15 +1284,6 @@ def smallk_bucket_kernel[
                 var pending = composite_key(
                     batch[u], UInt32(batch_base + tid + u * SMALLK_BLOCK), select_min
                 )
-                comptime if SABOTAGE and (not BOUND) and (not WARPBOUND) and (not DEFERRED) and CHAIN != SMALLK_CHAIN_VOTEGUARD and u == 0:
-                    # `uniform` arm reach: bit 0 of the index half of the
-                    # first element of every batch is flipped, so one
-                    # candidate column in eight carries its neighbor's
-                    # index and the gathered value moves with it. Only
-                    # this loop form carries it: a flip proves this loop.
-                    # (`voteguard` carries the same flip inside its guard
-                    # below, so its reach proves the guarded body.)
-                    pending = pending ^ UInt64(1)
                 comptime if BOUND or (WARPBOUND and CHAIN == SMALLK_CHAIN_INSERT):
                     # C1 and C2 (`headbound`, `warpbound`): the gate as the
                     # predicate, the chain as the uniform arm runs it. The
@@ -1328,7 +1303,7 @@ def smallk_bucket_kernel[
                     # append above is closed and the batch trip count is
                     # block-uniform (C4).
                     if vote[SMALLK_MASK_DT](qcount == SMALLK_DEFER_Q) != Scalar[SMALLK_MASK_DT](0):
-                        _smallk_drain[CAP=CAP, SABOTAGE=SABOTAGE](local_keys, threshold, queue, qcount, k)
+                        _smallk_drain[CAP=CAP](local_keys, threshold, queue, qcount, k)
                 elif CHAIN == SMALLK_CHAIN_NOSHIFT:
                     # TIMING-ONLY `noshift` (DEVIATION 2522): the compare,
                     # then the admitted key overwrites the threshold slot;
@@ -1362,14 +1337,6 @@ def smallk_bucket_kernel[
                             admit_steps += 1
                     if any_admit:
                         if admit:
-                            comptime if SABOTAGE and u == 0 and not WARPBOUND:
-                                # `voteguard` reach: the uniform flip, but
-                                # inside the guarded and admitted path, so
-                                # a flip proves this body ran. Under
-                                # WARPBOUND the reach is the bound's own
-                                # sabotage in the refresh (bit 63), so this
-                                # flip is compiled out there.
-                                pending = pending ^ UInt64(1)
                             _smallk_insert[CAP=CAP, SELP=SELP](local_keys, threshold, pending, k)
                             comptime if WARPBOUND:
                                 gate = threshold if threshold < bound else bound
@@ -1379,7 +1346,7 @@ def smallk_bucket_kernel[
             comptime if DEFERRED:
                 # Batch-end drain, block-uniform under C4: after it every
                 # lane's threshold is its true k-th of everything scanned.
-                _smallk_drain[CAP=CAP, SABOTAGE=SABOTAGE](local_keys, threshold, queue, qcount, k)
+                _smallk_drain[CAP=CAP](local_keys, threshold, queue, qcount, k)
             batch_base += SMALLK_SCAN_SPAN
             done += 1
             comptime if WARPBOUND and SMALLK_SHUFFLE:
@@ -1420,28 +1387,6 @@ def smallk_bucket_kernel[
                         if slot == wb_depth - 1:
                             published = local_keys[slot]
                     var found = _smallk_warp_group_bound[SMALLK_LANES](published, wb_group)
-                    comptime if SABOTAGE:
-                        # `warpbound` arm reach (and `warpbound_guard` /
-                        # `warpbound_guard1`, DEVIATION 2523, whose only
-                        # consumer of the bound is the guard's predicate):
-                        # bit 63 of the reduced bound
-                        # is cleared. `twiddle_in` sets bit 31 of every
-                        # non-negative float's bits, so every composite key
-                        # with a non-negative distance has bit 63 set and
-                        # the sabotaged bound sits below all of them: from
-                        # the first refresh on, every lane rejects every
-                        # non-negative-distance key, and the output is the
-                        # top-k of the first wb_fill batches (4,096 columns
-                        # at k in 9..16). That differs from the true top-k
-                        # whenever one true neighbor lies beyond those
-                        # columns: certain on the arms check (a planted +0.0
-                        # at length / 2 and length - 1) and with probability
-                        # 1 - (4096 / 65536)^k on a hashed row. Only the
-                        # reduction's own result is sabotaged, and only when
-                        # it is a real key: a refresh that never produced
-                        # one cannot prove reach.
-                        if found != sentinel:
-                            found = found & UInt64(0x7FFFFFFFFFFFFFFF)
                     bound = found
                     gate = threshold if threshold < bound else bound
             comptime if BOUND:
@@ -1490,19 +1435,7 @@ def smallk_bucket_kernel[
                                     winner = other
                             if mine == winner:
                                 mine = sentinel
-                            comptime if SABOTAGE:
-                                # `headbound` arm reach: the bound is the
-                                # FIRST pop (the block minimum head), not
-                                # the k-th, so from here on a lane admits
-                                # only new record minima and the union
-                                # loses true neighbors on nearly every row.
-                                # Only the refresh carries it: a flip proves
-                                # the bound path ran. The round count and
-                                # barriers are unchanged.
-                                if r == 0:
-                                    kth = winner
-                            else:
-                                kth = winner
+                            kth = winner
                             rounds += 1
                     else:
                         for r in range(k):
@@ -1520,11 +1453,7 @@ def smallk_bucket_kernel[
                             barrier()
                             if mine == winner:
                                 mine = sentinel
-                            comptime if SABOTAGE:
-                                if r == 0:
-                                    kth = winner
-                            else:
-                                kth = winner
+                            kth = winner
                             rounds += 1
                     bound = kth
                     gate = threshold if threshold < bound else bound
@@ -1537,7 +1466,7 @@ def smallk_bucket_kernel[
             # this empty queue; a `vote` there would not be convergent (the
             # tail's trip count is per lane), and it holds at most eight
             # elements per lane.
-            _smallk_drain[CAP=CAP, SABOTAGE=SABOTAGE](local_keys, threshold, queue, qcount, k)
+            _smallk_drain[CAP=CAP](local_keys, threshold, queue, qcount, k)
         col = batch_base + tid
     else:
         # The 2026-09-09 form: the batch condition is per thread.
@@ -1547,10 +1476,6 @@ def smallk_bucket_kernel[
                 batch[u] = values.unsafe_load(base + col + u * SMALLK_BLOCK)
             comptime for u in range(SMALLK_SCAN_UNROLL):
                 var pending = composite_key(batch[u], UInt32(col + u * SMALLK_BLOCK), select_min)
-                comptime if SABOTAGE and u == 0:
-                    # `baseline` arm reach: same flip as the uniform arm's,
-                    # carried by this loop form only.
-                    pending = pending ^ UInt64(1)
                 if pending < threshold:
                     _smallk_insert[CAP=CAP](local_keys, threshold, pending, k)
             col += SMALLK_SCAN_SPAN
@@ -1706,7 +1631,7 @@ def smallk_bucket_kernel[
 
 @always_inline
 def _smallk_enqueue[
-    CAP: Int, K: Int, UNIFORM: Bool, BOUND: Bool, SABOTAGE: Bool, WARPBOUND: Bool = False,
+    CAP: Int, K: Int, UNIFORM: Bool, BOUND: Bool, WARPBOUND: Bool = False,
     PHASE: Int = SMALLK_PHASE_FULL, DEFERRED: Bool = False, SELP: Bool = False,
     CHAIN: Int = SMALLK_CHAIN_INSERT, WB_EVERY: Int = SMALLK_WARPBOUND_EVERY,
 ](
@@ -1722,7 +1647,7 @@ def _smallk_enqueue[
     through `_smallk_launch_votecount` instead, which owns the counter."""
     comptime assert CHAIN != SMALLK_CHAIN_VOTECOUNT, "votecount launches carry a real counter: use _smallk_launch_votecount"
     var placeholder = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(out_indices))
-    ctx.enqueue_function[smallk_bucket_kernel[CAP, K, UNIFORM, BOUND, SABOTAGE, WARPBOUND, PHASE, DEFERRED, SELP, CHAIN, WB_EVERY]](
+    ctx.enqueue_function[smallk_bucket_kernel[CAP, K, UNIFORM, BOUND, WARPBOUND, PHASE, DEFERRED, SELP, CHAIN, WB_EVERY]](
         values, out_values, out_indices,
         Int32(length), Int32(k), Int32(select_min), placeholder,
         grid_dim=(rows, 1, 1), block_dim=(SMALLK_BLOCK, 1, 1),
@@ -1755,7 +1680,7 @@ def _smallk_launch_votecount[CAP: Int, K: Int, WARPBOUND: Bool = False](
     host.unsafe_ptr().unsafe_store(1, UInt32(0))
     ctx.enqueue_copy(dst_buf=counters, src_ptr=host.unsafe_ptr())
     ctx.enqueue_function[smallk_bucket_kernel[
-        CAP, K, True, False, False, WARPBOUND, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTECOUNT
+        CAP, K, True, False, WARPBOUND, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTECOUNT
     ]](
         values, out_values, out_indices,
         Int32(length), Int32(k), Int32(select_min), counters.unsafe_ptr(),
@@ -1812,23 +1737,13 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
     comptime DEFAULT_WARPBOUND = SMALLK_WARPBOUND_DEFAULT or SMALLK_WARPBOUND_GUARD_DEFAULT
     comptime DEFAULT_CHAIN = SMALLK_CHAIN_VOTEGUARD if SMALLK_WARPBOUND_GUARD_DEFAULT else SMALLK_CHAIN_INSERT
     comptime if SMALLK_SELECT_TRIAL:
-        var sabotage = (arm & SMALLK_ARM_SABOTAGE) != 0
-        var which = arm & (SMALLK_ARM_SABOTAGE - 1)
+        var which = arm
         if which == SMALLK_ARM_BASELINE:
-            if sabotage:
-                _smallk_enqueue[CAP, K, False, False, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
-            else:
-                _smallk_enqueue[CAP, K, False, False, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
+            _smallk_enqueue[CAP, K, False, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_UNIFORM:
-            if sabotage:
-                _smallk_enqueue[CAP, K, True, False, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
-            else:
-                _smallk_enqueue[CAP, K, True, False, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
+            _smallk_enqueue[CAP, K, True, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_HEADBOUND:
-            if sabotage:
-                _smallk_enqueue[CAP, K, True, True, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
-            else:
-                _smallk_enqueue[CAP, K, True, True, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
+            _smallk_enqueue[CAP, K, True, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_WARPBOUND:
             comptime if not SMALLK_SHUFFLE:
                 # The refresh is shuffles; a column whose lane width the
@@ -1836,10 +1751,7 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 # warp to fold. Refuse rather than run the uniform arm under
                 # this name.
                 raise Error("small-k selector: the warpbound arm needs a fixed-lane-width column")
-            if sabotage:
-                _smallk_enqueue[CAP, K, True, False, True, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
-            else:
-                _smallk_enqueue[CAP, K, True, False, False, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
+            _smallk_enqueue[CAP, K, True, False, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_DEFERRED:
             comptime if not SMALLK_SHUFFLE:
                 # The full test is a warp ballot on the column's lane
@@ -1847,14 +1759,9 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 # chooses per kernel has no convergent warp to ballot.
                 # Refuse rather than run the uniform arm under this name.
                 raise Error("small-k selector: the deferred arm needs a fixed-lane-width column")
-            if sabotage:
-                _smallk_enqueue[CAP, K, True, False, True, False, SMALLK_PHASE_FULL, True](
-                    ctx, values, out_values, out_indices, rows, length, k, select_min
-                )
-            else:
-                _smallk_enqueue[CAP, K, True, False, False, False, SMALLK_PHASE_FULL, True](
-                    ctx, values, out_values, out_indices, rows, length, k, select_min
-                )
+            _smallk_enqueue[CAP, K, True, False, False, SMALLK_PHASE_FULL, True](
+                ctx, values, out_values, out_indices, rows, length, k, select_min
+            )
         elif which == SMALLK_ARM_CAPK or which == SMALLK_ARM_CAPK_SELP:
             # CAP = K (DEVIATION 2521): the uniform arm's kernel with the
             # list exactly K deep; `capk_selp` adds the branch-free chain.
@@ -1867,23 +1774,14 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 )
             else:
                 if which == SMALLK_ARM_CAPK_SELP:
-                    if sabotage:
-                        _smallk_enqueue[K, K, True, False, True, False, SMALLK_PHASE_FULL, False, True](
-                            ctx, values, out_values, out_indices, rows, length, k, select_min
-                        )
-                    else:
-                        _smallk_enqueue[K, K, True, False, False, False, SMALLK_PHASE_FULL, False, True](
-                            ctx, values, out_values, out_indices, rows, length, k, select_min
-                        )
+                    _smallk_enqueue[K, K, True, False, False, SMALLK_PHASE_FULL, False, True](
+                        ctx, values, out_values, out_indices, rows, length, k, select_min
+                    )
                 else:
-                    if sabotage:
-                        _smallk_enqueue[K, K, True, False, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
-                    else:
-                        _smallk_enqueue[K, K, True, False, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
+                    _smallk_enqueue[K, K, True, False](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_VOTEGUARD:
             # The vote guard (DEVIATION 2522): the uniform arm's kernel
-            # with the K-chain behind a warp-uniform ballot. Output valid;
-            # reach through the uniform flip inside the guarded body.
+            # with the K-chain behind a warp-uniform ballot. Output valid.
             comptime if not SMALLK_SHUFFLE:
                 # The guard is a warp ballot on the column's lane width; a
                 # column whose lane width the vendor's compiler chooses
@@ -1891,31 +1789,22 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 # rather than run the uniform arm under this name.
                 raise Error("small-k selector: the voteguard arm needs a fixed-lane-width column")
             else:
-                if sabotage:
-                    _smallk_enqueue[CAP, K, True, False, True, False, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD](
-                        ctx, values, out_values, out_indices, rows, length, k, select_min
-                    )
-                else:
-                    _smallk_enqueue[CAP, K, True, False, False, False, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD](
-                        ctx, values, out_values, out_indices, rows, length, k, select_min
-                    )
+                _smallk_enqueue[CAP, K, True, False, False, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD](
+                    ctx, values, out_values, out_indices, rows, length, k, select_min
+                )
         elif which == SMALLK_ARM_VOTECOUNT:
             # The admission counter (DEVIATION 2522): `voteguard` plus the
             # per-block count, read back and printed by its own launcher.
-            # Output valid, time not a price, no sabotage.
+            # Output valid, time not a price.
             comptime if not SMALLK_SHUFFLE:
                 raise Error("small-k selector: the votecount arm needs a fixed-lane-width column")
             else:
-                if sabotage:
-                    raise Error("small-k selector: the votecount arm carries no sabotage (a counter arm; the gate lists it as timing-only)")
                 _smallk_launch_votecount[CAP, K](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_WARPBOUND_GUARD or which == SMALLK_ARM_WARPBOUND_GUARD1:
             # C2's warp bound inside the vote guard (DEVIATION 2523): the
             # WARPBOUND + VOTEGUARD instantiation, at C2's cadence
             # (`warpbound_guard`) or refreshed every batch
-            # (`warpbound_guard1`). Output valid; reach through C2's
-            # bit-63 sabotage in the refresh (see the comment above
-            # `_smallk_warpbound_refresh_due`).
+            # (`warpbound_guard1`). Output valid.
             comptime if not SMALLK_SHUFFLE:
                 # Both the refresh (shuffles) and the guard (a ballot)
                 # need a convergent warp of fixed width. Refuse rather
@@ -1923,50 +1812,35 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 raise Error("small-k selector: the warpbound_guard arms need a fixed-lane-width column")
             else:
                 if which == SMALLK_ARM_WARPBOUND_GUARD1:
-                    if sabotage:
-                        _smallk_enqueue[CAP, K, True, False, True, True, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD, 1](
-                            ctx, values, out_values, out_indices, rows, length, k, select_min
-                        )
-                    else:
-                        _smallk_enqueue[CAP, K, True, False, False, True, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD, 1](
-                            ctx, values, out_values, out_indices, rows, length, k, select_min
-                        )
+                    _smallk_enqueue[CAP, K, True, False, True, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD, 1](
+                        ctx, values, out_values, out_indices, rows, length, k, select_min
+                    )
                 else:
-                    if sabotage:
-                        _smallk_enqueue[CAP, K, True, False, True, True, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD](
-                            ctx, values, out_values, out_indices, rows, length, k, select_min
-                        )
-                    else:
-                        _smallk_enqueue[CAP, K, True, False, False, True, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD](
-                            ctx, values, out_values, out_indices, rows, length, k, select_min
-                        )
+                    _smallk_enqueue[CAP, K, True, False, True, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_VOTEGUARD](
+                        ctx, values, out_values, out_indices, rows, length, k, select_min
+                    )
         elif which == SMALLK_ARM_WARPBOUND_COUNT:
             # The admission counter under the bound (DEVIATION 2523):
             # `warpbound_guard` plus `votecount`'s counter, C2's cadence.
-            # Output valid, time not a price, no sabotage.
+            # Output valid, time not a price.
             comptime if not SMALLK_SHUFFLE:
                 raise Error("small-k selector: the warpbound_count arm needs a fixed-lane-width column")
             else:
-                if sabotage:
-                    raise Error("small-k selector: the warpbound_count arm carries no sabotage (a counter arm; the gate lists it as timing-only)")
                 _smallk_launch_votecount[CAP, K, True](ctx, values, out_values, out_indices, rows, length, k, select_min)
         elif which == SMALLK_ARM_SKIPRANK or which == SMALLK_ARM_SKIPSCAN or which == SMALLK_ARM_SCANONLY1 or which == SMALLK_ARM_NOSHIFT:
             # TIMING-ONLY arms (DEVIATION 2516, and `noshift` of DEVIATION
-            # 2522): the uniform default's scan form, no bound, and never a
-            # sabotage instantiation (their output is invalid by design;
-            # there is no reach to prove).
-            if sabotage:
-                raise Error("small-k selector: timing-only arms carry no sabotage")
+            # 2522): the uniform default's scan form, no bound; their output
+            # is invalid by design.
             if which == SMALLK_ARM_NOSHIFT:
-                _smallk_enqueue[CAP, K, True, False, False, False, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_NOSHIFT](
+                _smallk_enqueue[CAP, K, True, False, False, SMALLK_PHASE_FULL, False, False, SMALLK_CHAIN_NOSHIFT](
                     ctx, values, out_values, out_indices, rows, length, k, select_min
                 )
             elif which == SMALLK_ARM_SKIPRANK:
-                _smallk_enqueue[CAP, K, True, False, False, False, SMALLK_PHASE_SKIPRANK](
+                _smallk_enqueue[CAP, K, True, False, False, SMALLK_PHASE_SKIPRANK](
                     ctx, values, out_values, out_indices, rows, length, k, select_min
                 )
             elif which == SMALLK_ARM_SKIPSCAN:
-                _smallk_enqueue[CAP, K, True, False, False, False, SMALLK_PHASE_SKIPSCAN](
+                _smallk_enqueue[CAP, K, True, False, False, SMALLK_PHASE_SKIPSCAN](
                     ctx, values, out_values, out_indices, rows, length, k, select_min
                 )
             else:
@@ -1974,7 +1848,7 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 # K = 1 folded), so the scan keeps a running minimum and
                 # nothing else; the runtime k is ignored by the kernel and
                 # thread 0 writes one slot per row.
-                _smallk_enqueue[1, 1, True, False, False, False, SMALLK_PHASE_SKIPRANK](
+                _smallk_enqueue[1, 1, True, False, False, SMALLK_PHASE_SKIPRANK](
                     ctx, values, out_values, out_indices, rows, length, k, select_min
                 )
         else:
@@ -1986,12 +1860,12 @@ def _smallk_launch_bucket[CAP: Int, K: Int](
                 + " needs a build with -D MOJOLEARN_KNN_SELECT_TRIAL=1"
             )
         _smallk_enqueue[
-            DEFAULT_CAP, K, SMALLK_UNIFORM_TRIP_DEFAULT, SMALLK_HEAD_BOUND_DEFAULT, False, DEFAULT_WARPBOUND,
+            DEFAULT_CAP, K, SMALLK_UNIFORM_TRIP_DEFAULT, SMALLK_HEAD_BOUND_DEFAULT, DEFAULT_WARPBOUND,
             SMALLK_PHASE_FULL, SMALLK_DEFERRED_DEFAULT, SMALLK_SELP_DEFAULT, DEFAULT_CHAIN,
         ](ctx, values, out_values, out_indices, rows, length, k, select_min)
 
 
-def smallk_flagged_launch[SABOTAGE: Bool = False](
+def smallk_flagged_launch(
     ctx: DeviceContext,
     values: MutPointer[Float32, MutAnyOrigin],
     out_values: MutPointer[Float32, MutAnyOrigin],
@@ -2002,8 +1876,7 @@ def smallk_flagged_launch[SABOTAGE: Bool = False](
     """The small-k selector for the rows whose `flags[row]` is nonzero
     (DEVIATION 3060): the uniform scan form (DEVIATION 2497), no bound, the
     capacity bucket of `smallk_select_launch`, runtime k. Rows whose flag is
-    0 are not touched. SABOTAGE is the uniform arm's reach flip, so a flagged
-    row is seen to have been served here."""
+    0 are not touched."""
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         raise Error("small-k selector requires IDENTICAL")
     if rows <= 0 or rows > 2147483647 or length <= 0 or length > 2147483647:
@@ -2011,17 +1884,17 @@ def smallk_flagged_launch[SABOTAGE: Bool = False](
     if k < 1 or k > SMALLK_MAX_K or k > length:
         raise Error("small-k selector supports only 1 <= k <= min(64, length)")
     if k <= 16:
-        ctx.enqueue_function[smallk_bucket_kernel[16, 0, True, False, SABOTAGE, FLAGGED=True]](
+        ctx.enqueue_function[smallk_bucket_kernel[16, 0, True, False, FLAGGED=True]](
             values, out_values, out_indices, Int32(length), Int32(k), Int32(select_min), flags,
             grid_dim=(rows, 1, 1), block_dim=(SMALLK_BLOCK, 1, 1),
         )
     elif k <= 32:
-        ctx.enqueue_function[smallk_bucket_kernel[32, 0, True, False, SABOTAGE, FLAGGED=True]](
+        ctx.enqueue_function[smallk_bucket_kernel[32, 0, True, False, FLAGGED=True]](
             values, out_values, out_indices, Int32(length), Int32(k), Int32(select_min), flags,
             grid_dim=(rows, 1, 1), block_dim=(SMALLK_BLOCK, 1, 1),
         )
     else:
-        ctx.enqueue_function[smallk_bucket_kernel[64, 0, True, False, SABOTAGE, FLAGGED=True]](
+        ctx.enqueue_function[smallk_bucket_kernel[64, 0, True, False, FLAGGED=True]](
             values, out_values, out_indices, Int32(length), Int32(k), Int32(select_min), flags,
             grid_dim=(rows, 1, 1), block_dim=(SMALLK_BLOCK, 1, 1),
         )

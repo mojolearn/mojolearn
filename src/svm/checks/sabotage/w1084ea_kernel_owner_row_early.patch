@@ -1,0 +1,11 @@
+--- a/svm/multi_gpu.mojo
++++ b/svm/multi_gpu.mojo
+@@ -120,7 +120,7 @@
+     for rank in range(active):  # driver-loop: over the plan's ranks
+         var first = m * rank // active
+         var rows = m * (rank + 1) // active - first
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084ea-kernel-owner-row-early (was -D MOJOLEARN_SVM_PARALLEL_SABOTAGE)
+         var device = driver_device_ctx(plan, rank)
+         var av = a.create_sub_buffer[DType.float32](source * k, rows * k)
+         var bv = b.create_sub_buffer[DType.float32](0, n * k)

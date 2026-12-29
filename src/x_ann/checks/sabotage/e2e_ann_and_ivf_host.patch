@@ -2,12 +2,12 @@ diff --git a/ivf/host/ivf_host.mojo b/ivf/host/ivf_host.mojo
 index 5cb6248171..8c828a1834 100644
 --- a/ivf/host/ivf_host.mojo
 +++ b/ivf/host/ivf_host.mojo
-@@ -517,7 +517,7 @@ def host_ivf_search(
-                 # THE VALUE ARM (THE NEGATIVE CONTROL above), after the root.
-                 out_dist.append(ivf_sabotage_value_flip(sel_dist[i]))
-             else:
--                out_dist.append(sel_dist[i])
-+                out_dist.append(ivf_sabotage_value_flip(sel_dist[i]))  # THE END-TO-END SABOTAGE (never shipped): the value arm without the flag the loader refuses
+@@ -466,7 +466,7 @@ def host_ivf_search(
+         if not dist_is_identity and not partial_storage:
+             postprocess_distances(sel_dist, metric)
+         for i in range(selected):
+-            out_dist.append(sel_dist[i])
++            out_dist.append(sel_dist[i] * Float32(1.0000002) + Float32(1.0e-20))  # THE END-TO-END SABOTAGE (never shipped): the nudge of the x_ann outputs below
              out_idx.append(sel_orig[i])
          for _pad in range(selected, k):
              out_dist.append(pad_d)

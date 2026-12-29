@@ -1,13 +1,55 @@
-diff --git a/x_neighbors/iter_device.mojo b/x_neighbors/iter_device.mojo
-index 0305468df..25cd30e63 100644
 --- a/x_neighbors/iter_device.mojo
 +++ b/x_neighbors/iter_device.mojo
-@@ -810,7 +810,7 @@ def matmul_tn_acc_kernel(a: FP, b: FP, res: FP, rows_: Int64, n_: Int64, m_: Int
- 
- 
- def _fused_sabotage(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], count: Int) raises:
--    comptime if is_defined["MOJOLEARN_XN_FUSED_SABOTAGE"]():
-+    comptime if True:  # SABOTAGE (py-dn-kern fused device chains)
-         if count > 0:
-             var h = ctx.enqueue_create_host_buffer[DType.float32](1)
-             var sub = buf.create_sub_buffer[DType.float32](0, 1)
+@@ -1893,6 +1893,20 @@
+     return max(1, min(n, t))
+
+
++def _fused_sabotage(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], count: Int) raises:  # SABOTAGE (py-dn-kern fused device chains; was -D MOJOLEARN_XN_FUSED_SABOTAGE): 1e-3 on a buffer's first cell
++    if count > 0:
++        var h = ctx.enqueue_create_host_buffer[DType.float32](1)
++        var sub = buf.create_sub_buffer[DType.float32](0, 1)
++        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=sub)
++        ctx.synchronize()
++        var hp = h.unsafe_ptr()
++        hp[unsafe_offset=0] = hp[unsafe_offset=0] + Float32(1e-3)
++        ctx.enqueue_copy(dst_buf=sub, src_ptr=h.unsafe_ptr())
++        ctx.synchronize()
++        _ = sub^
++        _ = h^
++
++
+ def _launch_kernel(
+     ctx: DeviceContext, q: FP, y: FP, res: FP, rows: Int, m: Int, d: Int, kind: Int, degree: Int,
+     gamma: Float32, coef0: Float32,
+@@ -1957,6 +1971,7 @@
+         )
+         _launch_matmul(ctx, _p(d_kc), _p(d_al), rp.unsafe_offset(r0 * c), rows, nf, c)
+         r0 += rows
++    _fused_sabotage(ctx, d_res, nq * c)  # SABOTAGE (py-dn-kern fused device chains)
+     _down(ctx, d_res, res, nq * c)
+     ctx.synchronize()
+     _ = d_q^
+@@ -1993,6 +2008,7 @@
+         _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
+         _launch_matmul(ctx, _p(d_k), _p(d_w), rp.unsafe_offset(r0 * c), rows, m, c)
+         r0 += rows
++    _fused_sabotage(ctx, d_res, n * c)  # SABOTAGE (py-dn-kern fused device chains)
+     _down(ctx, d_res, res, n * c)
+     ctx.synchronize()
+     _ = d_q^
+@@ -2034,6 +2050,7 @@
+         _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
+         _launch_matmul(ctx, _p(d_k), _p(d_w), rp.unsafe_offset(r0), rows, m, 1)
+         r0 += rows
++    _fused_sabotage(ctx, d_res, n)  # SABOTAGE (py-dn-kern fused device chains)
+     if n > 0:
+         ctx.enqueue_function[unary_kernel](
+             rp, _p(d_dec), Int64(n), Int64(U_IDENTITY), scale, shift,
+@@ -2841,6 +2858,7 @@
+             grid_dim=_grid(rows), block_dim=(BLOCK if rows > 1 else 1),
+         )
+         r0 += rows
++    _fused_sabotage(ctx, d_mean, n)  # SABOTAGE (py-dn-kern fused device chains)
+     _down(ctx, d_mean, mean, n)
+     _down(ctx, d_var, var_, n)
+     ctx.synchronize()

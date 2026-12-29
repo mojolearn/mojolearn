@@ -1,0 +1,11 @@
+--- a/ensemble/best_first.mojo
++++ b/ensemble/best_first.mojo
+@@ -64,7 +64,7 @@
+         return False
+     if tree_a != tree_b:
+         return tree_a < tree_b
+-    return node_a < node_b
++    return node_a > node_b  # SABOTAGE w1084ea-frontier-tie (was BESTFIRST_SAB_TIE_MAX_IDX): the greater node first on an equal key
+
+
+ trait BestFirstRecord(Deinitable, ImplicitlyCopyable, Movable):

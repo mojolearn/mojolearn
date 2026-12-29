@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2725,7 +2725,7 @@
+                 # operand -- never bound to a `var` -- per this file's
+                 # measured Metal trap.
+                 var acc = O.BinT()
+-                for c in range(p_live):
++                for c in range(min(p_live, 1)):  # SABOTAGE w1084ea-hist-flush-first-copy: copies 1.. never reach the flush
+                     acc = (
+                         acc
+                         + histogram[unsafe_offset = c * histogram_len + k]

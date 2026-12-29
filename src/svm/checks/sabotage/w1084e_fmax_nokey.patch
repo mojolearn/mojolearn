@@ -1,0 +1,9 @@
+--- a/svm/impl/smoblocksolve.mojo
++++ b/svm/impl/smoblocksolve.mojo
+@@ -146,5 +146,5 @@
+ def _fmax_better(ov: Float32, ok: Int32, mv: Float32, mk: Int32) -> Bool:
+     """The f_max fold's compare: DEVIATION 635's key-tied argmax."""
+-    return _arg_better[True](ov, ok, mv, mk)
++    return ov > mv  # SABOTAGE w1084e-fmax-nokey (was -D MOJOLEARN_SVM_SABOTAGE_FMAX_NOKEY): position decides a +0/-0 tie
+
+

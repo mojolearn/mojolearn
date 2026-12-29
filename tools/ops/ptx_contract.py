@@ -83,7 +83,6 @@ APPROX = re.compile(rb"\b((?:sqrt|rsqrt|rcp|ex2|lg2|sin|cos|tanh|div)\.(?:approx
 _SABOTAGE = ("verify sabotage kernel, raw stdlib math broken ON PURPOSE so the native check (and verify) can fail;"
              " reached only at a non-NONE sabotage arm, never by an estimator: {}")
 APPROX_ALLOW = (
-    (re.compile(r"^hierarchy_checks_sabotage_tile"), _SABOTAGE.format("hierarchy/checks/sabotage_tile.mojo")),
     (re.compile(r"^cholesky_checks_chol_sabotage"), _SABOTAGE.format("cholesky/checks/chol_sabotage.mojo")),
 )
 #: A PTX function header (`.entry` kernel or `.func` device function, optional return parameter list).

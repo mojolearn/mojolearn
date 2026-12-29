@@ -6,7 +6,6 @@ one sequential item `ocsvm_smo_item`. CPU-only installs and the
 verification digests only. The device's grid scans pick the item's index
 (a total order) and its rho is the same blocked fold, so the two agree."""
 from x_neighbors.items import FP, IP, ocsvm_smo_item
-from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE
 from x_neighbors.ocsvm_init import (
     XN_OCSVM_DEV_INIT, oci_chunks, oci_part_item, oci_scan_item, oci_alpha_item, oci_nu_hi, oci_nu_lo,
     XN_UNIT_DEV, unit_ff_item,
@@ -44,10 +43,6 @@ def op_ocsvm(q: Int, cv: Int, alpha: Int, info: Int, iters: Int, n: Int, eps: Fl
         FP(unsafe_from_address=Int(s_g.unsafe_ptr())), FP(unsafe_from_address=info),
         IP(unsafe_from_address=iters), n, eps, max_iter,
     )
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        if n > 0:
-            var pa = FP(unsafe_from_address=alpha)
-            pa.unsafe_store(0, pa.unsafe_load(0) + Float32(1e-3))
     _ = s_g^
 
 

@@ -12,7 +12,6 @@ from svm.host.smo_oracle import (
     ORACLE_MAX_INNER,
     ORACLE_WS_SIZE,
     OracleResult,
-    SMO_ORACLE_HOST_SABOTAGE,
     _block_solve,
     _kernel_cell,
     _row_norm,
