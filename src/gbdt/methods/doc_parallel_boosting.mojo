@@ -96,6 +96,7 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     TSynchronizedTensorTreeResult,
     TTreeWorkspace,
 )
+from gbdt.methods.greedy_subsets_searcher.level_draw_device import TLevelDrawWorkspace
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
 from gbdt.ctrs.ctr_binarization import TBinarizationOptions
 # ---- the NON-SYMMETRIC arm (DEVIATION 259): CatBoost's
@@ -4242,6 +4243,14 @@ def fit_with_test(
                 " feature_fraction below 1 is not implemented: the"
                 " combination slots are pinned in the fit's layout"
             )
+        if len(split_constraints) == 1 and split_constraints[0].draws():
+            # (lane w1074b) the level's draw is taken over the columns the
+            # tree's search holds before its first level
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) with"
+                " rsm below 1 is not implemented: a combination's column is"
+                " made inside the level that scores it"
+            )
     if feature_fraction < 1:
         # (audit w1070a) not the category-set columns of HistGradientBoosting's
         # categorical_features (`gbdt/train.mojo`, the same statement): the
@@ -4892,6 +4901,20 @@ def fit_with_test(
     # the non-symmetric arm's per-leaf pool (`TDepthwiseWorkspace`), same
     # span; `fit_non_symmetric_tree` re-keys it on the shape and reuses it
     var dws = List[TDepthwiseWorkspace]()
+    # (lane w1074b) rsm below 1 on SYMMETRIC trees: one draw of features a
+    # level, which the level's score launch reads as its skip bytes
+    # (`greedy_subsets_searcher/level_draw_device.mojo`). Built once, by such
+    # a fit only; `level_draws` is read once per tree below.
+    var level_draw = List[TLevelDrawWorkspace]()
+    if not non_symmetric and len(split_constraints) == 1 and split_constraints[0].draws():
+        level_draw.append(
+            TLevelDrawWorkspace(
+                ctx, len(fold_counts), split_constraints[0].rsm,
+                split_constraints[0].draw_seed, max_depth,
+                layout_for_test.hist_cells,
+            )
+        )
+    var level_draws = len(level_draw) == 1
     # the ESTIMATOR's pool (DEVIATION 1890), same span: every
     # `_estimate_and_apply` task of every permutation of every tree reuses
     # one set of gather/staging buffers, keyed by (n_rows, approx_dim) with
@@ -4982,7 +5005,9 @@ def fit_with_test(
     # the host loop as before.
     var device_rounds = sym_device_rounds_eligible(
         use_pointwise_searcher, non_symmetric, perm_count,
-        feature_fraction < 1, random_strength, trace.enabled, objective,
+        # (lane w1074b) a fit that draws features a level stages each tree's
+        # rows from the host, as a sampled layout is: the host loop's
+        feature_fraction < 1 or level_draws, random_strength, trace.enabled, objective,
         leaf_estimation_method, approx_dim, not device_plan.single(),
         n_estimators, need_estimation, len(tree_ctr) == 1,
     ) and detector.rule == 0  # a scikit-learn stopping rule is the host detector's only (lane w520-s4a)
@@ -5990,6 +6015,40 @@ def fit_with_test(
                 mags_opt^,
                 Float32(noise_mult * Float64(random_strength)),
                 tree_seed,
+            )
+            loop_times.stop_host("iter_tree_search", t_sym)
+        elif level_draws:
+            # (lane w1074b) rsm below 1: this tree's levels drawn and staged
+            # (one copy and one wait, at the tree's start), then the search
+            # of the `else` below in its `level_draws` instantiation, whose
+            # score launches read each level's row. The arguments are that
+            # call's, with the rows.
+            var t_sym = loop_times.start()
+            if feature_fraction < 1:
+                level_draw[0].stage_tree(ctx, tree_layout.value())
+            else:
+                level_draw[0].stage_tree(ctx, layout_for_test)
+            sizes = run_tree_layout_traced[HIST2_SMEM_MODE, True](
+                device_plan,
+                ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
+                tree_cindex, stats, row_index, lcur,
+                Float32(0.0), Float32(0.0),
+                splits, leaf_values, leaf_offsets, ws,
+                trace, stage_times, _tree_tag(iteration),
+                need_estimation,
+                use_subtraction, not need_estimation,
+                learning_rate, l2_leaf_reg,
+                one_hot=one_hot,
+                score_function=score_function,
+                approx_dim=approx_dim,
+                mags_dev=mags_opt^,
+                multiclass_optimization=objective
+                == OBJECTIVE_MULTICLASS,
+                random_strength=Float32(
+                    noise_mult * Float64(random_strength)
+                ),
+                random_seed=tree_seed,
+                level_rows=Optional(level_draw[0].level_rows.copy()),
             )
             loop_times.stop_host("iter_tree_search", t_sym)
         else:

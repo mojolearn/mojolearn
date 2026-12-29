@@ -597,13 +597,9 @@ struct TSplitConstraints(Copyable, Movable):
         if self.draw_only():
             # (lane w1074) rsm alone: the search's per-leaf feature rows and
             # nothing else of the constrained learner, so no rule below is
-            # asked but the grow policy (a symmetric tree has one split a
-            # level, and its search holds no row of features)
-            if not non_symmetric:
-                raise Error(
-                    "rsm below 1 draws features at each leaf's split and"
-                    " requires grow_policy Depthwise or Lossguide"
-                )
+            # asked. (lane w1074b) Under either kind of tree: a symmetric
+            # tree draws once a level (`split_feature_draw.mojo`, THE RULE),
+            # which its own searches read; its refusal stood here.
             return
         if not non_symmetric:
             raise Error(

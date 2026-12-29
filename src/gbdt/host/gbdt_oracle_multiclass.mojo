@@ -100,6 +100,7 @@ from core.host_parallel import host_parallelize
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from gbdt.methods.random_score_bodies import score_model_length_mult
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
 from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
@@ -1001,7 +1002,14 @@ def gbdt_class_count(y: List[Float32], n_rows: Int) raises -> Int:
     return mx + 1
 
 
-def gbdt_multi_host_fit(
+def gbdt_multi_host_fit[
+    # (lane w1074b) rsm below 1: `gbdt_oracle.mojo::gbdt_host_boost`'s
+    # instantiation of the same name (each level's draw of features; the
+    # cells of the others taken out of the level's winner, or, under the
+    # pointwise searcher, out of its candidates). The `False` one is the
+    # loop as it was.
+    level_draws: Bool = False,
+](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -1052,6 +1060,10 @@ def gbdt_multi_host_fit(
     # (`calc_class_starts`; boost_from_average=True), else at 0; a warm fit
     # at its kept model's scores whatever it says
     from_shares: Bool = False,
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtHostMultiFit:
     """`train` then `fit_with_test` on the covered configurations.
 
@@ -1269,6 +1281,19 @@ def gbdt_multi_host_fit(
         full_cindex = cindexes[0].copy()
     var ff_one_hot = List[Bool](length=n_cols, fill=False)
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
+    # (lane w1074b) the fit's level draw over the search's columns: built by
+    # the `level_draws` instantiation only (an empty list otherwise)
+    var level_draw = List[TSplitDraw]()
+    var level_folds = List[Int]()
+    comptime if level_draws:
+        if tree_on:
+            # (the device fit's words, `doc_parallel_boosting.fit_with_test`)
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) with"
+                " rsm below 1 is not implemented: a combination's column is"
+                " made inside the level that scores it"
+            )
+        level_draw.append(TSplitDraw(n_cols, level_rsm, draw_seed))
 
     var max_depth = params.max_depth
     var max_leaves = 1 << max_depth
@@ -1470,6 +1495,12 @@ def gbdt_multi_host_fit(
                     for b in range(Int(lf.folds)):
                         s_bf_feature[Int(lf.first_fold_index) + b] = f
                         s_bf_bin[Int(lf.first_fold_index) + b] = b
+            comptime if level_draws:
+                # the draw's next tree over the layout this tree is searched on
+                level_folds.clear()
+                for f in range(n_cols):  # driver-loop: over the search's columns (the tree layout's fold counts)
+                    level_folds.append(Int(s_layout.features[f].folds))
+                level_draw[0].begin_tree(level_folds)
 
             # ---- `run_tree_layout_traced` at `stat_count` planes (TWIN of the
             # loop in `gbdt_oracle.mojo::gbdt_host_fit`) ----
@@ -1563,6 +1594,11 @@ def gbdt_multi_host_fit(
                     l2_reg, is_mc, score_std_dev, level_seed, s_bf_feature,
                     score_function == SCORE_FUNCTION_L2,
                 )
+                comptime if level_draws:
+                    level_draw[0].draw_level(depth)
+                    level_draw[0].mask_level_gains(
+                        s_bf_feature, gains, s_hist_cells, -GBDT_FLOAT32_MAX
+                    )
                 var best_bin = _gain_winner(gains, s_hist_cells)
                 var best_gain = -GBDT_FLOAT32_MAX
                 if best_bin != GBDT_SENTINEL:

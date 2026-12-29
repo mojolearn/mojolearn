@@ -15,7 +15,16 @@ drawn features for its score kernel) and the CPU driver
 
 THE RULE
 - A split selection is one leaf of a Depthwise or Lossguide tree: each leaf
-  takes its own draw before it is scored.
+  takes its own draw before it is scored. A SYMMETRIC tree (CatBoost's
+  default grow policy, and the trees of the pointwise searcher, of Ordered
+  boosting, of OrderedRMSE and of the feature-frequency model) selects one
+  split a LEVEL, the same for every leaf of the level, so its split selection
+  is the level: one draw a level, keyed as leaf 0 at that depth
+  (`draw_level`), which every leaf of the level shares. The searches of such
+  trees read it as a mask over the level's candidates: the device's score
+  kernels through their per-cell skip bytes (`level_draw_device.mojo`), the
+  CPU searches by taking the cells of the features not drawn out of the
+  level's winner (`mask_level_gains`).
 - Eligible are the tree's features with borders (a fold count above 0), in
   feature order: under `feature_fraction` below 1, the features the tree
   itself drew. K = max(1, floor(rsm x eligible + 1/2)) of them are drawn
@@ -137,3 +146,36 @@ struct TSplitDraw(Movable):
             self.eligible[j] = self.eligible[i]
             self.eligible[i] = drawn
             self.row[drawn] = UInt8(1)
+
+    def draw_level(mut self, level: Int):
+        """The drawn features of level `level` of a symmetric tree, into
+        `row`: the one draw the whole level shares (the module note), keyed
+        as leaf 0 at that depth. Once per level of a fit that draws."""
+        self.draw(level, 0)
+
+    def mask_level_gains(
+        self, cell_feature: List[Int], mut gains: List[Float32], count: Int, lowest: Float32
+    ):
+        """The CPU searches' form of the level's mask, after `draw_level`:
+        the gain of every candidate cell of a feature not drawn becomes
+        `lowest` (the value no winner takes: the searches' winner is the
+        first gain strictly above it), as the device's score kernel skips
+        that cell. `cell_feature[c]` is cell c's feature, `count` the
+        level's cells. One pass over the level's cells (model structure),
+        by a fit that draws."""
+        for cell in range(count):  # driver-loop: over the level's candidate cells (the features not drawn)
+            if self.row[cell_feature[cell]] == UInt8(0):
+                gains[cell] = lowest
+
+    def fill_skip_bytes(
+        self, first: List[Int], mut skip: List[UInt8], base: Int
+    ):
+        """The device's form, after `draw_level`: byte `base + c` of `skip`
+        is 1 for every cell c of a feature not drawn and 0 for the cells of
+        a drawn one. Feature f's cells are `first[f] .. first[f] +
+        folds[f] - 1` (`begin_tree`'s fold counts). One pass over the
+        features and their cells."""
+        for f in range(len(self.folds)):  # driver-loop: over features (one level's skip bytes)
+            var flag = UInt8(0) if self.row[f] != UInt8(0) else UInt8(1)
+            for b in range(self.folds[f]):  # driver-loop: over one feature's cells
+                skip[base + first[f] + b] = flag
