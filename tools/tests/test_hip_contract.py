@@ -63,7 +63,7 @@ def test_rcp_inside_a_division_expansion_is_exact():
     assert hc.refused_sites(too_late) == [("k", "v_rcp_f32 (outside a division expansion)")]
 
 
-def test_sabotage_kernels_share_the_ptx_allow_list(tmp_path, monkeypatch):
+def test_no_kernel_is_allowed_by_name(tmp_path, monkeypatch):
     blob = elf()
     so = tmp_path / "_mojolearn_native_trees.so"
     so.write_bytes(b"\0" * 64 + blob + b"\0" * 16 + blob)
@@ -72,8 +72,9 @@ def test_sabotage_kernels_share_the_ptx_allow_list(tmp_path, monkeypatch):
     monkeypatch.setattr(hc, "_disassemble", lambda job: (hc.refused_sites(asm), ""))
     r = hc.audit_file(so, "llvm-objdump")
     assert r["code_objects"] == 2 and r["errors"] == []
-    assert r["refused"] == ["gbdt_methods_pointwise_kernels6A6A6A6A_f4d1: v_log_f32"]
-    assert list(r["allowed"]) == ["hierarchy_checks_sabotage_tile6A6A6A6A_bfa0"]
+    assert sorted(r["refused"]) == ["gbdt_methods_pointwise_kernels6A6A6A6A_f4d1: v_log_f32",
+                                    "hierarchy_checks_sabotage_tile6A6A6A6A_bfa0: v_exp_f32"]
+    assert r["allowed"] == {}
 
 
 def test_a_binary_without_code_objects_is_an_error(tmp_path):

@@ -82,6 +82,7 @@ carries the full table). Each must FAIL:
     w1084e_sign_flip            device == oracle
     w1084e_laplacian_seam       device == oracle, at spectral.L.vals
     w1084e_spmv_rotate          device == oracle
+    lanczos_norm_ulp            device == oracle, from the first norm on
     w1084e_ncv_unclamped        device == oracle, by a different stage count
     w1084e_maxiter_1000         device == oracle, at spectral.lanczos.config
                                 (measured: all six fixtures, 1 stage, 0 cells)
