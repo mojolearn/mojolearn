@@ -1,0 +1,10 @@
+--- a/gbdt/methods/model_size_reg.mojo
++++ b/gbdt/methods/model_size_reg.mojo
+@@ -516,6 +516,6 @@
+         of their level."""
+-        self.queue.append(left)
+         self.queue.append(right)
++        self.queue.append(left)  # SABOTAGE w1089i-level-from-the-right: a Depthwise level is taken from the right (one body of both columns)
+
+     def next_leaf(mut self, improving: List[Bool]) -> Int:
+         """Depthwise: the next leaf to split, the first of the queue whose

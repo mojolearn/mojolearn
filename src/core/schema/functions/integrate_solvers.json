@@ -56,7 +56,7 @@
   "functions": [
     {
       "name": "rk45_start",
-      "doc": "Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which ode_step takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.",
+      "doc": "Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.",
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 2}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
@@ -64,7 +64,7 @@
     },
     {
       "name": "rk23_start",
-      "doc": "rk45_start by Bogacki and Shampine's 3(2) pair (SciPy's RK23).",
+      "doc": "Begin an integration as RK45 does, by Bogacki and Shampine's 3(2) pair (SciPy's RK23).",
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 5}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
@@ -72,7 +72,7 @@
     },
     {
       "name": "dop853_start",
-      "doc": "rk45_start by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).",
+      "doc": "Begin an integration as RK45 does, by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).",
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 6}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
@@ -80,7 +80,7 @@
     },
     {
       "name": "radau_start",
-      "doc": "rk45_start by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.",
+      "doc": "Begin an integration as RK45 does, by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.",
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 7}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
@@ -88,7 +88,7 @@
     },
     {
       "name": "bdf_start",
-      "doc": "rk45_start by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.",
+      "doc": "Begin an integration as RK45 does, by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.",
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 3}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
@@ -96,7 +96,7 @@
     },
     {
       "name": "lsoda_start",
-      "doc": "rk45_start by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.",
+      "doc": "Begin an integration as RK45 does, by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.",
       "signature": ["fun", "t0", "y0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 8}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
@@ -104,7 +104,7 @@
     },
     {
       "name": "ode_step",
-      "doc": "Take one step of an integration that a function such as rk45_start began, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.",
+      "doc": "Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.",
       "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "status", "nfev", "njev", "nlu", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "numeric_mode", "device"],
       "entry": {"operation": 20},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],

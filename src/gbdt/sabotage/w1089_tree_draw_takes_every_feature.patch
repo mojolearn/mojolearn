@@ -1,0 +1,16 @@
+--- a/gbdt/gpu_data/feature_sampling.mojo
++++ b/gbdt/gpu_data/feature_sampling.mojo
+@@ -43,4 +43,4 @@
+     var eligible = tree_draw_heads(folds, source)
+-    var count = max(1, Int(fma(Float64(len(eligible)), fraction, 0.5)))  # the default build's fused op (lane/pinned-mul-contract-free)
++    var count = max(1, len(eligible))  # SABOTAGE w1089-tree-draw-takes-every-feature: feature_fraction is taken and every tree searches every feature
+     if count >= len(eligible):
+         return folds.copy()
+--- a/gbdt/host/gbdt_oracle.mojo
++++ b/gbdt/host/gbdt_oracle.mojo
+@@ -4646,4 +4646,4 @@
+     # one rounding, as the default (contract=fast) build fused it
+-    var count = max(1, Int(fma(Float64(len(eligible)), fraction, 0.5)))
++    var count = max(1, len(eligible))  # SABOTAGE w1089-tree-draw-takes-every-feature: and so does the host's
+     if count >= len(eligible):
+         return folds.copy()

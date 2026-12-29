@@ -1561,9 +1561,9 @@ def host_cat_rest[I: GbdtImage]() raises:
     model), CrossEntropy with feature combinations (max_ctr_complexity 2),
     MultiClass with CTR and one-hot columns and an eval set under the Iter
     detector, MultiClassOneVsAll with sample weights and feature
-    combinations. Then `train`'s refusals in its words: QueryRMSE with
-    cat_features, YetiRank with one_hot_features, feature_fraction below 1
-    with a one_hot_features column. The categorical fits compare text and
+    combinations. Then QueryRMSE with cat_features, YetiRank with
+    one_hot_features, and feature_fraction below 1 with one-hot and CTR
+    columns and feature combinations. The categorical fits compare text and
     curves (`_twice_text`: the host reader refuses a model with CTR tables).
     Last, the Depthwise and Lossguide units of sub-lane
     gbdt-cpu-rest-4-cat-ns (`host_cat_rest_ns`)."""
@@ -1613,18 +1613,21 @@ def host_cat_rest[I: GbdtImage]() raises:
     var yr = _cat_rest_opts("YetiRank")
     yr.one_hot_features = [8]
     _ = fit[I](yr, grouped)
-    var refused = String("")
+    # (lane w1089b) feature_fraction below 1 draws the categorical and one-hot
+    # columns too: with feature combinations, without them, and Ordered
     var ff = _cat_rest_opts("RMSE")
     ff.boost_from_average = 0
     ff.leaf_iterations = 1
     ff.one_hot_features = [8]
+    var whole = _twice_text[I](ff, reg, "symmetric RMSE with a one-hot column")
     ff.feature_fraction = 0.5
-    refused = String("")
-    try:
-        _ = fit[I](ff, reg)
-    except error:
-        refused = String(error)
-    require_fails_with(refused, "one_hot input refused", "feature_fraction with a one_hot_features column")
+    var half = _twice_text[I](ff, reg, "feature_fraction with a one_hot_features column")
+    require(half.text != whole.text, "feature_fraction with a one-hot column had no model effect")
+    var ff_ctr = ff.copy()
+    ff_ctr.cat_features = [6, 7]
+    _ = _twice_text[I](ff_ctr, reg, "feature_fraction with CTR columns")
+    ff_ctr.max_ctr_complexity = 2
+    _ = _twice_text[I](ff_ctr, reg, "feature_fraction with feature combinations")
     host_cat_rest_ns[I]()
 
 
@@ -2991,7 +2994,7 @@ struct _HostFit(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt feature importances")
 
     @staticmethod
@@ -3078,7 +3081,7 @@ struct _DeviceFit(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt feature importances")
 
     @staticmethod

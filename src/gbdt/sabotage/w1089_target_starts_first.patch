@@ -1,0 +1,22 @@
+--- a/gbdt/metrics/optimal_const_device.mojo
++++ b/gbdt/metrics/optimal_const_device.mojo
+@@ -747,7 +747,7 @@
+     var summary_weight = words[S_TOTAL] if has_weights else Float64(n_rows)
+     var starts = List[Float64](capacity=dims)
+     for d in range(dims):  # small-loop(the target dimensions)
+-        starts.append(Float64(Float32(words[S_LEN + d] / summary_weight)))
++        starts.append(Float64(Float32(words[S_LEN] / summary_weight)))  # SABOTAGE w1089-target-starts-first: every target starts at the first one's mean
+     return starts^
+
+
+--- a/gbdt/metrics/optimal_const_for_loss.mojo
++++ b/gbdt/metrics/optimal_const_for_loss.mojo
+@@ -211,7 +211,7 @@
+     host_parallelize(fold, dims, 4 * dims * n_rows)
+     var starts = List[Float64](capacity=dims)
+     for d in range(dims):  # small-loop(the target dimensions)
+-        starts.append(Float64(Float32(sums[d] / total)))
++        starts.append(Float64(Float32(sums[0] / total)))  # SABOTAGE w1089-target-starts-first: every target starts at the first one's mean
+     return starts^
+
+

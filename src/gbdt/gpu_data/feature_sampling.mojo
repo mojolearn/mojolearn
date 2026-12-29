@@ -23,6 +23,7 @@ from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from gbdt.data.permutation import TRandom
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout, build_layout
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_draw_heads, tree_draw_take
 
 
 def check_feature_fraction(fraction: Float64) raises:
@@ -32,12 +33,14 @@ def check_feature_fraction(fraction: Float64) raises:
 
 def sample_tree_folds(
     folds: List[Int], fraction: Float64, mut random: TRandom,
+    # (lane w1089b) the input feature each column comes from, for a fit whose
+    # categorical features have several columns each (split_feature_draw.mojo,
+    # THE ONCE-A-TREE DRAW OVER CATEGORICAL FEATURES); empty: a column is a
+    # feature
+    source: List[Int] = List[Int](),
 ) raises -> List[Int]:
     check_feature_fraction(fraction)
-    var eligible = List[Int]()
-    for f in range(len(folds)):  # small-loop(folds: features): lists the features with folds, a per-tree plan, no row data
-        if folds[f] > 0:
-            eligible.append(f)
+    var eligible = tree_draw_heads(folds, source)
     var count = max(1, Int(fma(Float64(len(eligible)), fraction, 0.5)))  # the default build's fused op (lane/pinned-mul-contract-free)
     if count >= len(eligible):
         return folds.copy()
@@ -51,7 +54,7 @@ def sample_tree_folds(
         var selected = eligible[j]
         eligible[j] = eligible[i]
         eligible[i] = selected
-        result[selected] = folds[selected]
+        tree_draw_take(folds, source, selected, result)
     return result^
 
 

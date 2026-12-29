@@ -39,7 +39,7 @@ from gbdt.gpu_data.kernel.binarize import (
     BINARIZE_DOCS_PER_THREAD,
     binarize_float_feature_kernel,
 )
-from gbdt.ctrs.ctr import TCtrConfig, is_permutation_dependent_ctr_type
+from gbdt.ctrs.ctr import TCtrConfig, any_ctr_reads_target, ctr_reads_target, split_ctr_configs
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
     LINK_RAW,
@@ -97,7 +97,7 @@ from gbdt.ctrs.ctr_calcers import (
     compute_simple_ctrs_device_resident,
     compute_simple_ctrs_gpu_resident,
 )
-from gbdt.ctrs.ctr import CTR_BORDERS, CTR_FEATURE_FREQ
+from gbdt.ctrs.ctr import CTR_BINARIZED_TARGET_MEAN_VALUE, CTR_FEATURE_FREQ
 from gbdt.ctrs.fast_prep import (
     CTR_FAST_PREP,
     CTR_INDEX_FUSED,
@@ -124,6 +124,7 @@ from gbdt.grid_creator.binarization import (
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
     build_ctr_tables_from_counts,
+    ctr_most_rows,
     column_plan,
     dense_category_code,
     expand_raw_columns,
@@ -188,12 +189,26 @@ from gbdt.methods.stage_boosting import fit_stage_trees
 from gbdt.models.model_text import load_model_text
 from gbdt.fit_request import gbdt_string_at
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
+    iso_model_shrink,
+    iso_shrink_scales,
+    iso_shrunk_leaf,
+)
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
+from gbdt.options.split_constraints_request import (
+    grouped_rule_loss, symmetric_monotone_loss, symmetric_monotone_searcher, symmetric_rule_loss,
+)
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
+# lane w1089d: Ordered boosting over query groups (the ranking losses)
+from gbdt.methods.ordered_grouped import fit_ordered_grouped
+from gbdt.data.ordered_group_plan import (
+    ordered_grouped_refusal,
+    ordered_grouped_served_loss,
+)
 from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
     ordered_permutation_block_size,
@@ -201,15 +216,18 @@ from gbdt.data.ordered_plan import (
 from gbdt.metrics.optimal_const_device import (
     device_weighted_l2,
     optimum_const_approx_device,
+    target_starts_device,  # lane w1089d: MultiRMSE's starts of an Ordered fit
 )
 from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
+    od_type_for_loss,
     od_type_from_name,
 )
 from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from gbdt.data.permutation import TRandom, generate_seed_for_borders
 from gbdt.gpu_data.feature_sampling import check_feature_fraction
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_slot_source
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
@@ -381,8 +399,12 @@ from gbdt.options.data_processing_options import (
     nan_mode_from_name,
 )
 from gbdt.options.loss_description import make_loss_description
+# lane w1089d: CatBoost's model_size_reg (built by a fit that gives it)
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.options.catboost_options import (
     COUNTER_CALC_FULL,
+    LEAF_ESTIMATION_EXACT,
+    LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     pointwise_policy_check,
     GROW_LOSSGUIDE,
@@ -1318,17 +1340,9 @@ def train(
     var policy = grow_policy_from_name(grow_policy)
     var border_type_code = border_type_from_name(feature_border_type)
     check_feature_fraction(feature_fraction)
-    if feature_fraction < 1:
-        for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
-            if cat_features[f]:
-                raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
-        # (audit w1070a) not the category-set columns of HistGradientBoosting's
-        # categorical_features: the per-tree sample draws one as any column
-        # (max_features below 1 with categorical features, which was refused)
-        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
-        for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
-            if one_hot[f] and not ff_sets:
-                raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
+    # ((lane w1089b) every column is drawn, a categorical feature's columns as
+    # one feature: `feature_source` below; the refusals of categorical and
+    # one-hot input stood here)
     # lane gbdt-cpu-rest-4-tail (2026-11-23): the border-count and depth
     # limits, the host column's own body (`check_tree_limits`)
     check_tree_limits(border_count, max_depth, policy == GROW_LOSSGUIDE)
@@ -1345,7 +1359,19 @@ def train(
     # draws its features once a level, in the Plain loop's searchers
     # (`fit_with_test`) and the Ordered fit's (`fit_ordered`) alike; its
     # refusal stood here.
-    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC and not split_constraints[0].draw_only():
+    # (lane w1089d) monotone constraints alone ARE a symmetric fit's, by
+    # CatBoost's rule (`greedy_subsets_searcher/isotonic_body.mojo`): every
+    # candidate of a level scored with its leaf values projected onto the
+    # constraint. One test per fit; its admission is below, once the loss
+    # and the boosting type are read.
+    var sym_monotone = (
+        len(split_constraints) > 0 and policy == GROW_SYMMETRIC
+        and split_constraints[0].symmetric_monotone()
+    )
+    if (
+        len(split_constraints) > 0 and policy == GROW_SYMMETRIC
+        and not split_constraints[0].draw_only() and not sym_monotone
+    ):
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -1380,10 +1406,12 @@ def train(
             + grow_policy_name(policy) + " CatBoost pins it to 1 << depth == "
             + String(1 << max_depth) + ", got " + String(max_leaves)
         )
-    if policy == GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves > 65536:
+    if policy == GROW_LOSSGUIDE and max_leaves > max(65536, n_rows):
         # `CB_ENSURE(MaxLeaves <= 1 << 16, "Maximum leaves count for
         # Lossguide grow policy is 65536")` (`oblivious_tree_options.cpp:
-        # 130-133`)
+        # 130-133`). (lane w1089b) GradientBoosting is held to it at its
+        # construction (gbdt_schema.mojo); a scikit-learn class's fit comes
+        # with at most a leaf a row (gbdt_member.mojo `_sk_tree_size`)
         raise Error(
             "Maximum leaves count for Lossguide grow policy is 65536; got "
             + String(max_leaves)
@@ -1513,7 +1541,7 @@ def train(
     # BY NAME (lane/algos-trees, 2026-09-27). The fit is their
     # `TMultiClassificationTargets` with `NumClasses = GetTargetDimension()`
     # (`multiclass_targets.h:155-156`) on the greedy SymmetricTree searcher,
-    # Plain boosting, numeric features, no held-out set.
+    # Plain boosting.
     var is_multi_rmse = objective_code == OBJECTIVE_MULTIRMSE
     if is_multi_rmse:
         if target_dim < 2:
@@ -1525,23 +1553,9 @@ def train(
             )
         if tscan.first_nonfinite >= 0:
             raise Error("MultiRMSE targets must be finite")
-        if boosting_type == "Ordered":
-            raise Error(
-                "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
-                " here: Ordered boosting is one-dimensional; use"
-                " boosting_type='Plain'"
-            )
-        for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
-            if cat_features[f]:
-                raise Error(
-                    "loss_function='MultiRMSE' with cat_features is not carried here:"
-                    " the CTR target binarization reads one target per row"
-                )
-        if len(eval_y) > 0 or len(eval_x_colmajor) > 0:
-            raise Error(
-                "loss_function='MultiRMSE' with eval_set is not carried here: the"
-                " held-out arm's target is one value per row"
-            )
+        # ((lane w1089d) boosting_type='Ordered' is served: `fit_ordered`'s
+        # `dims` instantiation, gbdt/methods/ordered_boosting.mojo THE
+        # DIMENSIONS. The refusal of the pair stood here.)
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # ---- `boosting_type`, and what an Ordered fit refuses BY NAME ----
@@ -1575,23 +1589,54 @@ def train(
                 "Score function can't be used with ordered boosting;"
                 " pass score_function='Cosine' or 'NewtonCosine'"
             )
-        if is_querywise:
-            raise Error(
-                "boosting_type='Ordered' with loss_function='" + loss + "' is not"
-                " implemented here: its folds would follow the query"
-                " grouping; use boosting_type='Plain'"
-            )
+        if is_querywise and not ordered_grouped_served_loss(loss):
+            # (lane w1089d) the Ordered fit over query groups
+            # (gbdt/methods/ordered_grouped.mojo) carries QueryRMSE; the
+            # other ranking losses are refused by name, in the words both
+            # columns raise
+            raise Error(ordered_grouped_refusal(loss))
         if use_pointwise_searcher:
             raise Error(
                 "use_pointwise_searcher selects the doc-parallel Plain"
                 " searcher; an Ordered fit always runs the feature-parallel"
                 " fold searcher. Leave use_pointwise_searcher=False"
             )
-        if feature_fraction < 1:
-            raise Error(
-                "boosting_type='Ordered' with feature_fraction < 1 is not"
-                " implemented here"
-            )
+    if sym_monotone:
+        # (lane w1089d) the admission of monotone constraints on symmetric
+        # trees, over the caller's features and before a border is computed
+        # (the one body both columns call; the leaf estimate's resolved
+        # method is asked again at the fit, where it is known). A sign on a categorical or one-hot
+        # feature is refused here, in CatBoost's words, whatever its columns
+        # become.
+        for f in range(len(split_constraints[0].monotone)):  # small-loop: the caller's signs at fit admission
+            if split_constraints[0].monotone[f] == Int32(0):
+                continue
+            if (f < len(cat_features) and cat_features[f]) or (f < len(one_hot) and one_hot[f]):
+                raise Error("Monotone constraints may be imposed only on float features.")
+        split_constraints[0].check_symmetric_fit(
+            n_features, List[Bool](),
+            symmetric_monotone_loss(loss),
+            labels_multiclass,
+            True,
+            leaf_estimation_method == LEAF_ESTIMATION_EXACT,
+            symmetric_monotone_searcher(loss, ordered, use_pointwise_searcher),
+        )
+    # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
+    # body both columns call, before a border is computed. One test per fit;
+    # a fit that does not give it reads nothing more.
+    var sized = len(split_constraints) > 0 and split_constraints[0].sized
+    if sized:
+        split_constraints[0].check_sized_fit(
+            policy == GROW_SYMMETRIC,
+            symmetric_rule_loss(loss),
+            (not ordered and not use_pointwise_searcher) or not grouped_rule_loss(loss),
+            # (lane w1089h) what a leafwise fit takes beside it
+            leafwise_served=(
+                feature_fraction == 1 and not grouped_rule_loss(loss)
+                and not (len(stage_options) == 1 and stage_options[0].staged())
+            ),
+            poisson=bootstrap_type == "Poisson",
+        )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
         if grouped_rank:
@@ -1607,8 +1652,8 @@ def train(
         if not is_querywise:
             raise Error(
                 "group_id is read only by the querywise and pairwise losses"
-                " (QueryRMSE, PairLogit and YetiRank are trained here;"
-                " QueryCrossEntropy is not implemented);"
+                " (QueryRMSE, PairLogit, YetiRank, QuerySoftMax, lambdarank"
+                " and rank_xendcg);"
                 " loss_function='" + loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
@@ -1655,8 +1700,8 @@ def train(
         if len(group_sizes) == 0:
             if len(pair_winners) > 0:
                 raise Error(
-                    "pairs without group_id are not implemented here; pass"
-                    " group_id with the pairs"
+                    "PairLogit's pairs come with their groups; without group_id"
+                    " the caller hands one group of every row"
                 )
             raise Error("Cannot generate pairs for data without groups")
         if len(pair_winners) > 0:
@@ -1741,6 +1786,12 @@ def train(
     #: per CTR column, once per fit
     var ctr_src_column = List[Int]()
     var ctr_src_feature = List[Int]()
+    #: (lane w1089d) beside them, each CTR column's kind (its CTR type) and
+    #: its feature's distinct categories, read only by a fit that gives
+    #: model_size_reg (`gbdt/methods/model_size_reg.mojo`); one append pair
+    #: per CTR column, once per fit
+    var ctr_src_kind = List[Int]()
+    var ctr_src_unique = List[Int]()
     var column_one_hot = List[Bool]()
     var column_ctr_grid = List[Int]()
     """-1 for a raw column, otherwise an index into `ctr_grids`."""
@@ -1777,27 +1828,18 @@ def train(
     var dependent_slots = List[Int]()
     var independent_configs = List[TCtrConfig]()
     var dependent_configs = List[TCtrConfig]()
-    for c in range(len(configs)):  # small-loop(configs: CTR configs): splits the handful of CTR configs by type
-        if is_permutation_dependent_ctr_type(configs[c].ctr_type):
-            dependent_slots.append(c)
-            dependent_configs.append(configs[c])
-        else:
-            independent_slots.append(c)
-            independent_configs.append(configs[c])
-
-    # driver-loop: over the tree-CTR configs
-    for c in range(len(tree_configs)):
-        if is_permutation_dependent_ctr_type(tree_configs[c].ctr_type) and (
-            len(dependent_configs) == 0
-        ):
-            # the binarized target, the permutations and their estimation
-            # orders are built for the simple Borders CTRs; a combination
-            # Borders CTR reads the same ones
-            raise Error(
-                "a Borders combination CTR (combinations_ctr) needs a Borders"
-                " simple CTR (simple_ctr) in the same fit: both read the"
-                " fit's binarized target and its permutations"
-            )
+    split_ctr_configs(
+        configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+    )
+    # (lane w1089g) the binarized target, the permutations and their
+    # estimation orders are made when a simple CTR reads the target or a
+    # combination's does: simple_ctr may count rows alone beside a Borders
+    # combinations_ctr (refused here before)
+    # (lane w1089h) or a feature's own description's (per_feature_ctr)
+    var reads_target = (
+        len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
+        or cat_params.per_feature_reads_target()
+    )
 
     # `BuildCtrTarget` -> `BuildBinarizedTarget`
     # (`gpu_data/dataset_helpers.cpp:137-151`), the grid every
@@ -1854,7 +1896,7 @@ def train(
 
     var has_permutation_features = False
     comptime if CTR_ONEHOT_DEVICE:
-        if len(dependent_configs) > 0:
+        if reads_target:
             # driver-loop: over the features
             for f in range(n_features):
                 if symctr_unique[f] > 0 and (
@@ -1862,7 +1904,7 @@ def train(
                 ):
                     has_permutation_features = True
                     break
-    if len(dependent_configs) > 0 and symctr_host_prepass:
+    if reads_target and symctr_host_prepass:
         for f in range(n_features):
             if not (len(cat_features) == n_features and cat_features[f]):
                 continue
@@ -1876,28 +1918,12 @@ def train(
     var grouped_ctr = is_querywise and has_permutation_features
     if grouped_ctr and lightgbm_rank:
         query_sizes = group_sizes.copy()
-    if grouped_ctr and (permutation_count > 1 or cat_params.max_tensor_complexity > 1):
+    # (lane w1089g) an Ordered fit over query groups holds an order, and an
+    # index, a permutation of its folds; a Plain one the one order
+    if grouped_ctr and ((permutation_count > 1 and not ordered) or cat_params.max_tensor_complexity > 1):
         raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
-    var ordered_ctr_column = False
-    comptime if CTR_ONEHOT_DEVICE:
-        if ordered:
-            # driver-loop: over the features
-            for f in range(n_features):
-                if symctr_unique[f] > 0 and (
-                    symctr_unique[f] > cat_params.one_hot_max_size
-                ):
-                    ordered_ctr_column = True
-                    break
-    if ordered and len(cat_features) == n_features and symctr_host_prepass:
-        for f in range(n_features):
-            if not cat_features[f]:
-                continue
-            var maxc_o = cat_column_max_code(
-                ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device
-            )
-            if maxc_o + 1 > cat_params.one_hot_max_size:
-                ordered_ctr_column = True
-                break
+    # ((lane w1089g) a second pass over an Ordered fit's categorical columns
+    # stood here for a flag no statement read)
     # ORDERED CTRS (lane cat-ctr, 2026-11-21). A categorical column above
     # `one_hot_max_size` builds CTRs under Ordered as under Plain, and the
     # permutation-dependent ones (Borders) get the reference's dataset per
@@ -1920,7 +1946,7 @@ def train(
         )
     var perm_count = permutation_count
     if perm_count == -1:
-        perm_count = 1 if is_querywise else DEFAULT_PERMUTATION_COUNT
+        perm_count = 1 if is_querywise and not ordered else DEFAULT_PERMUTATION_COUNT
     if perm_count < 1:
         # `CB_ENSURE(PermutationCount.Get() > 0)` (`boosting_options.cpp:67`)
         raise Error(
@@ -1975,11 +2001,20 @@ def train(
                 if cat_features[f]:
                     ctr_prep_wanted = True
                     break
-    if target_dim != 1 or (is_querywise and not grouped_ctr):
-        # One-hot ranking features never read target statistics. MultiRMSE
-        # does not support a target grid for multidimensional labels.
+    if is_querywise and not grouped_ctr:
+        # One-hot ranking features never read target statistics.
         ctr_prep_wanted = False
-    if len(dependent_configs) > 0 and ctr_prep_wanted:
+    # (lane w1089b) MultiRMSE's category statistics read ONE target, the last
+    # dimension's, as CatBoost's: the tables it stores for the targets (t0,
+    # t1) count t1's classes and for (t1, t0) t0's (Q1 of w1089/probes.txt).
+    # A view of the last of the device's dim-major planes (no copy); every
+    # other fit's is its one plane
+    var ctr_target = targets.copy()
+    if target_dim != 1:
+        ctr_target = targets.create_sub_buffer[DType.float32](
+            (target_dim - 1) * n_rows, n_rows
+        )
+    if reads_target and ctr_prep_wanted:
         # The grid and the bins from the device's own targets (lane w1090d: a
         # fit without groups sorted and binned a host copy of y, one row at a
         # time, and uploaded the bins; the grouped fit's launches serve both,
@@ -1997,10 +2032,18 @@ def train(
         # borders MinEntropy actually returned rather than from the option,
         # because their classifier counts the borders it holds.
         check_target_grid_options(cat_params.target_binarization)
-        var target_borders = _ctr_borders_device(ctx, targets, n_rows, cat_params.target_binarization,
+        var target_borders = _ctr_borders_device(ctx, ctr_target, n_rows, cat_params.target_binarization,
                                                  constant_feature_border=False)
         target_classes_count = len(target_borders) + 1
-        d_btarget = device_bins_for_borders[DType.uint8](ctx, targets, n_rows, target_borders)
+        if cat_params.set_target_classes(target_classes_count):
+            # (lane w1089g) fewer borders than asked: the configs of those it has
+            configs = cat_params.simple_ctr_configs()
+            if cat_params.max_tensor_complexity > 1:
+                tree_configs = cat_params.combination_ctr_configs()
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
+        d_btarget = device_bins_for_borders[DType.uint8](ctx, ctr_target, n_rows, target_borders)
         btarget_made = True
         # ONE ORDER PER PERMUTATION, their loop's
         # `ctrsEstimationPermutation.WriteOrder(ctrEstimationOrder)`
@@ -2015,7 +2058,7 @@ def train(
         for p in range(perm_count):  # small-loop(perm_count: permutations): one order launch per permutation, written on the device
             var d_ord = ctx.enqueue_create_buffer[DType.uint32](n_rows)
             if grouped_ctr:
-                ctr_query_ids = Optional(launch_grouped_ctr_order(ctx, d_ord, query_sizes, n_rows, random_seed))
+                ctr_query_ids = Optional(launch_grouped_ctr_order(ctx, d_ord, query_sizes, n_rows, random_seed, p))
             else:
                 launch_ctr_estimation_order(ctx, d_ord, n_rows, p, random_seed, ctr_order_block)
             d_orders.append(d_ord^)
@@ -2030,7 +2073,7 @@ def train(
                 if cat_features[f]:
                     cat_columns += 1
         var prep_state = String("skipped")
-        if len(dependent_configs) > 0 and ctr_prep_wanted:
+        if reads_target and ctr_prep_wanted:
             prep_state = String("ran")
         var gate_state = String("off")
         comptime if CTR_TARGET_PREP_NEEDS_CAT_2634:
@@ -2079,7 +2122,9 @@ def train(
     var symctr_pre_borders = List[List[Float32]]()
     var symctr_pre_folds = List[Int]()
     comptime if SYM_CTR_ANY:
-        symctr_walk_main = grouped_ctr  # query-prefix CTRs use the common resident GPU calcer
+        # query-prefix CTRs use the common resident GPU calcer, and so does (lane
+        # w1089h) a fit with per_feature_ctr, whose features' configs differ
+        symctr_walk_main = grouped_ctr or cat_params.per_feature()
         if len(tree_configs) > 0:
             raise Error(
                 "max_ctr_complexity above 1 (feature combinations) is not"
@@ -2126,10 +2171,16 @@ def train(
         var wants_histogram = False
         # driver-loop: over the CTR configs
         for c in range(len(configs)):
-            if configs[c].ctr_type == CTR_BORDERS:
+            if ctr_reads_target(configs[c].ctr_type):
                 wants_histogram = True
+            if configs[c].ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE:
+                # (lane w1089g) the shared prep counts hits; the mean takes
+                # the calcer of every other fit
+                use_fast_dep = False
+                sort_once_ok = False
+                device_out = False
 
-        for f in range(0 if grouped_ctr else n_features):
+        for f in range(0 if symctr_walk_main else n_features):
             var is_cat = len(cat_features) == n_features and cat_features[f]
             var flagged_one_hot = len(one_hot) == n_features and one_hot[f]
             if is_cat and flagged_one_hot:
@@ -2216,7 +2267,8 @@ def train(
                 # the device FeatureFreq writer, SkipTest and Full alike
                 # (lane cpu4-gbdt; the host calcer is the host column only)
                 var indep = compute_simple_ctrs_device_resident(
-                    ctx, dcodes, n_rows, unique_values, independent_configs
+                    ctx, dcodes, n_rows, unique_values, independent_configs,
+                    ctr_most_rows(counts),
                 )
                 for c in range(len(independent_slots)):  # small-loop(independent_slots: CTR config slots): one device column handle per config, no element copy
                     slot_dev[independent_slots[c]] = len(ctr_dev_cols)
@@ -2357,6 +2409,8 @@ def train(
                 column_src_feature.append(-1)
                 ctr_src_column.append(len(columns) - 1)
                 ctr_src_feature.append(f)
+                ctr_src_kind.append(Int(configs[c].ctr_type))
+                ctr_src_unique.append(unique_values)
                 column_one_hot.append(False)
                 ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
                 column_ctr_grid.append(len(ctr_grids) - 1)
@@ -2418,6 +2472,15 @@ def train(
             column_dev_slot.append(-1)
             continue
 
+        if cat_params.per_feature():
+            # (lane w1089h) per_feature_ctr: this feature's own configs, or
+            # simple_ctr's. One test a categorical feature; nothing below
+            # differs for a fit without the parameter
+            configs = cat_params.feature_ctr_configs(f)
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
+
         # `slot_dev[c]`: config c's column, as an index into `ctr_dev_cols`
         var slot_dev = List[Int](length=len(configs), fill=-1)
 
@@ -2427,7 +2490,8 @@ def train(
             # device for SkipTest and Full alike (see the note above
             # `gbdt.gpu_util.kernel.bootstrap`'s import)
             var indep = compute_simple_ctrs_device_resident(
-                ctx, d_codes, n_rows, unique_values, independent_configs
+                ctx, d_codes, n_rows, unique_values, independent_configs,
+                ctr_most_rows(counts),
             )
             for c in range(len(independent_slots)):  # small-loop(independent_slots: CTR config slots): one device column handle per config, no element copy
                 slot_dev[independent_slots[c]] = len(ctr_dev_cols)
@@ -2493,6 +2557,8 @@ def train(
             column_src_feature.append(-1)
             ctr_src_column.append(len(columns) - 1)
             ctr_src_feature.append(f)
+            ctr_src_kind.append(Int(configs[c].ctr_type))
+            ctr_src_unique.append(unique_values)
             column_one_hot.append(False)
             ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
             column_ctr_grid.append(len(ctr_grids) - 1)
@@ -2541,6 +2607,21 @@ def train(
             tree_slot_folds.append(tree_fold_cap)
 
     var n_columns = len(columns)
+    # (lane w1089b) the input feature of every column, for the draw of a
+    # tree's features (`split_feature_draw.mojo`, THE ONCE-A-TREE DRAW OVER
+    # CATEGORICAL FEATURES): a CTR column's is the categorical feature it
+    # encodes, a candidate slot's the one its combinations are made from.
+    # Empty for a fit that draws none, or whose columns are its features
+    var feature_source = List[Int]()
+    if feature_fraction < 1 and len(ctr_src_column) > 0:
+        feature_source = column_src_feature.copy()
+        for k in range(len(ctr_src_column)):  # small-loop(ctr_src_column: CTR columns): one word a column, no data
+            feature_source[ctr_src_column[k]] = ctr_src_feature[k]
+        if tree_on:
+            for s in range(len(tree_cat_features) * len(tree_configs)):  # small-loop(candidate slots: features x configs): one word a slot, no data
+                feature_source[n_base_columns + max_depth + s] = tree_slot_source(
+                    tree_cat_features[s // len(tree_configs)]
+                )
 
     # column index -> its ordinal among the permutation-dependent columns,
     # or -1. Built here rather than carried, because the column positions
@@ -2907,18 +2988,12 @@ def train(
     # until their constant (CalcSampleQuantile) existed; it does now
     # (`gbdt/metrics/sample_quantile.mojo`), so they take their rule.
     var bfa: Bool
-    if boost_from_average == 1 and objective == OBJECTIVE_MULTIRMSE:
-        # on their list (`catboost_options.cpp:705-709`), with a PER-DIMENSION
-        # start (`optimal_const_for_loss.h:230-239`) this model's one-value
-        # bias does not carry
-        raise Error(
-            "boost_from_average=True with loss MultiRMSE is not carried here:"
-            " its starting point is per dimension and this model's bias is one"
-            " value; pass boost_from_average=False"
-        )
     if boost_from_average == 1:
         if not (
             objective == OBJECTIVE_RMSE
+            # (lane w1089) on their list too, a start a target dimension
+            # (`optimal_const_for_loss.h:230-239`); it was refused by name
+            or objective == OBJECTIVE_MULTIRMSE
             or objective == OBJECTIVE_LOGLOSS
             or objective == OBJECTIVE_CROSSENTROPY
             or objective == OBJECTIVE_QUANTILE
@@ -2938,18 +3013,18 @@ def train(
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE, and MultiClass and Poisson in Plain boosting."
+                " MAPE, MultiRMSE, and MultiClass and Poisson in Plain boosting."
             )
         bfa = True
     elif boost_from_average == 0:
         bfa = False
     elif boost_from_average == -1:
-        # DEVIATION 5951: their rule sets TRUE for MultiRMSE too
-        # (`options_helper.cpp:367`); its per-dimension start is not carried
-        # (the refusal above), so an unset option resolves FALSE here and the
-        # cursor starts at zero, as it does for MultiClass.
+        # MultiRMSE is TRUE by their rule (`options_helper.cpp:367`). (lane
+        # w1089: DEVIATION 5951 ended; it resolved FALSE while the model held
+        # one start for every dimension)
         bfa = (
             objective == OBJECTIVE_RMSE
+            or objective == OBJECTIVE_MULTIRMSE
             or objective == OBJECTIVE_QUANTILE
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE
@@ -3092,7 +3167,10 @@ def train(
     # bins with nothing to assert on it.
     var eval_rows = 0
     if len(eval_y) > 0:
-        eval_rows = len(eval_y)
+        # (lane w1089b) MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
+        eval_rows = len(eval_y) // target_dim
+        if eval_rows * target_dim != len(eval_y):
+            raise Error("eval_y size mismatch")
         var want = eval_rows * n_features
         if len(eval_x_colmajor) != want:
             raise Error(
@@ -3103,7 +3181,7 @@ def train(
     elif len(eval_x_colmajor) > 0:
         raise Error("eval_x_colmajor given without eval_y")
 
-    var od_kind = od_type_from_name(od_type)
+    var od_kind = od_type_for_loss(od_type_from_name(od_type), loss, not Bool(eval_pfound))
     if od_kind != OD_NONE and eval_rows == 0:
         raise Error(
             "od_type='" + od_type + "' needs an eval set: pass"
@@ -3117,7 +3195,7 @@ def train(
     # default off rather than shrink on a flat curve. Grouped pair metrics
     # also require a comparable pair in the supplied held-out queries.
     var t_rows = eval_rows if eval_rows > 0 else 1
-    var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows)
+    var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows * target_dim)
     # the caller's eval targets straight into the device buffer (one H2D),
     # or the one-row zero placeholder
     if eval_rows > 0 and lightgbm_rank:
@@ -3135,8 +3213,8 @@ def train(
     # `eval_y[r] != eval_y[0]` for some row, decided on the device (one
     # word back); NaN compares unequal as on the host
     var eval_const_target = True
-    if eval_rows > 1:
-        eval_const_target = device_all_equal_first(ctx, test_targets, eval_rows)
+    if eval_rows * target_dim > 1:
+        eval_const_target = device_all_equal_first(ctx, test_targets, eval_rows * target_dim)
     var want_best_model = use_best_model
     if want_best_model == -1:
         want_best_model = (
@@ -3271,7 +3349,23 @@ def train(
     if ordered:
         var o_model = TAdditiveModel()
         var o_start = Float64(0.0)
-        if bfa:
+        # (lane w1089d) MultiRMSE: one starting point a dimension (the Plain
+        # fit's `target_starts_device`), and the ONE dimension's loss in the
+        # options (`fit_ordered`'s `dims` instantiation fits each dimension's
+        # folds with it); an empty list and the fit's own loss otherwise
+        var o_dims = objective == OBJECTIVE_MULTIRMSE
+        var o_dim_starts = List[Float32]()
+        if o_dims:
+            if bfa:
+                o_model.set_starts(
+                    target_starts_device(ctx, targets, weights, True, n_rows, target_dim)
+                )
+            o_dim_starts.append(Float32(o_model.bias))
+            for d in range(1, target_dim):  # small-loop(the target's dimensions, once per fit)
+                o_dim_starts.append(
+                    Float32(o_model.bias_rest[d - 1]) if len(o_model.bias_rest) > 0 else Float32(0.0)
+                )
+        elif bfa:
             # `StartingPoint = CalcOptimumConstApprox(...)`
             # (`dynamic_boosting.h:563-573`), the plain fit's own device
             # helper (gbdt/metrics/optimal_const_device.mojo)
@@ -3281,7 +3375,7 @@ def train(
             )
             o_model.bias = o_start
         var o_opts = OrderedBoostingOptions(
-            objective,
+            OBJECTIVE_RMSE if o_dims else objective,
             loss_desc.kernel_alpha(),
             loss_desc.get_alpha(),
             loss_desc.get_logloss_border(),
@@ -3303,18 +3397,282 @@ def train(
         )
         var o_layout = build_layout(fold_counts, column_one_hot)
         var o_out: OrderedFitOutput
-        if len(split_constraints) == 1 and split_constraints[0].draws():
+        var o_draws = len(split_constraints) == 1 and split_constraints[0].draws()
+        if is_querywise:
+            # (lane w1089d) a ranking loss: the Ordered fit over the query
+            # groups, whose permutations move whole groups and whose folds
+            # end at group ends (gbdt/methods/ordered_grouped.mojo). (lane
+            # w1089g) Its category statistics follow the same permutations:
+            # `cindexes` holds one index a permutation when a column of the fit
+            # does, and one for every permutation otherwise (they were refused
+            # here).
+            if tree_on:
+                raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
+            var o_groups = List[Int](capacity=len(query_sizes))
+            for g in range(len(query_sizes)):  # driver-loop: over the groups (their sizes widened once per fit; the plan's running sums follow)
+                o_groups.append(Int(query_sizes[g]))
+            if grouped_rank:
+                # (lane w1089f) QuerySoftMax (the one loss of the grouped
+                # ranking workspace the Ordered fit carries): the fit's
+                # `softmax` instantiation over the pool's groups, which this
+                # loss keeps beside `query_sizes`
+                for g in range(len(group_sizes)):  # driver-loop: over the groups (their sizes widened once per fit)
+                    o_groups.append(Int(group_sizes[g]))
+                if o_draws or feature_fraction < 1:
+                    o_out = fit_ordered_grouped[True, False, True](
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                        draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                        feature_fraction=feature_fraction,
+                        feature_source=feature_source,
+                    )
+                else:
+                    o_out = fit_ordered_grouped[False, False, True](
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                    )
+            elif is_pair_logit:
+                # (lane w1089e) PairLogit: the fit's `pairwise` instantiation,
+                # with the pool's pairs in the fit's own order (`pair_list`:
+                # generated or given, ordered and checked above; `weights`
+                # holds the per-row pair weights). A FAST Apple build left the
+                # generated list on the device (`PAIRLOGIT_GROUP_FUSED`): the
+                # Ordered fit lays its pairs a permutation, so it takes the
+                # host list and the host fold of the row weights here, once.
+                if len(pair_list.winners) == 0:
+                    pair_list = order_pairs_by_winner(
+                        generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
+                    )
+                    var o_pair_prep = prepare_pairs(
+                        pair_list.winners, pair_list.losers, pair_list.weights, n_rows
+                    )
+                    ctx.enqueue_copy(
+                        dst_buf=weights, src_ptr=o_pair_prep.row_weights.unsafe_ptr()
+                    )
+                    ctx.synchronize()
+                    _ = len(o_pair_prep.row_weights)
+                if o_draws or feature_fraction < 1:
+                    o_out = fit_ordered_grouped[True, True](
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                        draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                        feature_fraction=feature_fraction,
+                        feature_source=feature_source,
+                        pair_winners=pair_list.winners,
+                        pair_losers=pair_list.losers,
+                        pair_weights=pair_list.weights,
+                    )
+                else:
+                    o_out = fit_ordered_grouped[False, True](
+                        ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                        pair_winners=pair_list.winners,
+                        pair_losers=pair_list.losers,
+                        pair_weights=pair_list.weights,
+                    )
+            elif is_yeti_rank and (o_draws or feature_fraction < 1):
+                # (lane w1089f) YetiRank: the fit's `yeti` instantiation, a
+                # task table a prefix
+                o_out = fit_ordered_grouped[True, False, False, True](
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                    level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                    draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                    feature_fraction=feature_fraction,
+                    feature_source=feature_source,
+                )
+            elif is_yeti_rank:
+                o_out = fit_ordered_grouped[False, False, False, True](
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                )
+            elif o_draws or feature_fraction < 1:
+                o_out = fit_ordered_grouped[True](
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                    level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                    draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                    feature_fraction=feature_fraction,
+                    feature_source=feature_source,
+                )
+            else:
+                o_out = fit_ordered_grouped(
+                    ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                )
+        elif o_dims and sym_monotone:
+            # (lane w1089i) MultiRMSE with monotone constraints on symmetric
+            # trees: the one-output fit's instantiation below with the
+            # dimensions' two words, its signs moved and admitted as there
+            var o_dims_moved = split_constraints_on_columns(
+                split_constraints[0], column_src_feature, n_features,
+                ctr_src_column, ctr_src_feature,
+            )
+            o_dims_moved.check_symmetric_fit(
+                len(fold_counts), column_one_hot, True, False,
+                estimation.method == LEAF_ESTIMATION_NEWTON
+                or estimation.method == LEAF_ESTIMATION_GRADIENT,
+                estimation.method == LEAF_ESTIMATION_EXACT,
+                True,
+            )
+            o_out = fit_ordered[True, True, True, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
+                dim_count=target_dim,
+                dim_starts=o_dim_starts,
+                column_signs=o_dims_moved.monotone,
+            )
+        elif o_dims and (o_draws or feature_fraction < 1):
+            # (lane w1089d) MultiRMSE's fit that draws features a level: the
+            # two instantiations together, the call below with the
+            # dimensions' two words
+            o_out = fit_ordered[True, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
+                dim_count=target_dim,
+                dim_starts=o_dim_starts,
+            )
+        elif o_dims:
+            # (lane w1089d) MultiRMSE: the fit over a target of several
+            # dimensions; one test a fit
+            o_out = fit_ordered[False, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                dim_count=target_dim,
+                dim_starts=o_dim_starts,
+            )
+        elif sym_monotone:
+            # (lane w1089g) monotone constraints on symmetric trees: the fit's
+            # one projected instantiation, which draws and weighs its levels
+            # too, at a share of 1 and at weights of 1 without rsm and
+            # model_size_reg; one test a fit. The signs move to the learner's
+            # columns and the admission is asked again over them, as the Plain
+            # fit's below
+            var o_moved = split_constraints_on_columns(
+                split_constraints[0], column_src_feature, n_features,
+                ctr_src_column, ctr_src_feature,
+            )
+            o_moved.check_symmetric_fit(
+                len(fold_counts), column_one_hot, True, False,
+                estimation.method == LEAF_ESTIMATION_NEWTON
+                or estimation.method == LEAF_ESTIMATION_GRADIENT,
+                estimation.method == LEAF_ESTIMATION_EXACT,
+                True,
+            )
+            var o_mono_sizes = List[TModelSizeReg]()
+            if sized and ctr_column_count > 0:
+                o_mono_sizes.append(
+                    TModelSizeReg(
+                        split_constraints[0].size_reg, len(fold_counts), ctr_src_column,
+                        ctr_src_feature, ctr_src_kind, ctr_src_unique,
+                    )
+                )
+            o_out = fit_ordered[True, False, True, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
+                size_state=o_mono_sizes^,
+                column_signs=o_moved.monotone,
+            )
+        elif sized and ctr_column_count > 0:
+            # (lane w1089g) model_size_reg on a fit that holds category
+            # statistics (without one the parameter changes nothing, as
+            # CatBoost's): the two fits below at each level's weights; one
+            # test a fit
+            var o_sizes = List[TModelSizeReg]()
+            o_sizes.append(
+                TModelSizeReg(
+                    split_constraints[0].size_reg, len(fold_counts), ctr_src_column,
+                    ctr_src_feature, ctr_src_kind, ctr_src_unique,
+                )
+            )
+            if o_draws or feature_fraction < 1:
+                o_out = fit_ordered[True, False, True](
+                    ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait, tree_fit,
+                    device_plan=device_plan,
+                    level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                    draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                    feature_fraction=feature_fraction,
+                    feature_source=feature_source,
+                    size_state=o_sizes^,
+                )
+            else:
+                o_out = fit_ordered[False, False, True](
+                    ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait, tree_fit,
+                    device_plan=device_plan,
+                    size_state=o_sizes^,
+                )
+        elif o_draws or feature_fraction < 1:
             # (lane w1074b) rsm below 1: the fit whose structure searches
             # draw features a level (the draw is over the learner's columns,
-            # as the Plain loop's); one test a fit
+            # as the Plain loop's); one test a fit. (lane w1089b) and
+            # feature_fraction below 1, whose trees mask the columns they
+            # left out at every level
             o_out = fit_ordered[True](
                 ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
                 max_depth, device_multiprocessor_count(ctx),
                 column_one_hot, o_opts, o_model, trace, test_arm,
                 od_kind, od_pvalue, od_wait, tree_fit,
                 device_plan=device_plan,
-                level_rsm=split_constraints[0].rsm,
-                draw_seed=split_constraints[0].draw_seed,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
             )
         else:
             o_out = fit_ordered(
@@ -3337,6 +3695,10 @@ def train(
             var o_best_iter = o_min_best + 1
             if 0 < o_best_iter and o_best_iter < o_model.size():
                 o_model.shrink(o_best_iter)
+        if sym_monotone:
+            # (lane w1089g) the model shrink's share of the stored leaves and
+            # of the bias, over the trees the model keeps
+            _iso_shrink_model(o_model, learning_rate)
         # TREE CTRS: the model's columns and the renumbered splits, as the
         # Plain fit's tail below
         var o_combinations = TCombinationCtrs()
@@ -3382,6 +3744,38 @@ def train(
                 ctr_src_column, ctr_src_feature,
             )
         )
+    if sym_monotone:
+        # (lane w1089d) the admission again, over the learner's columns: the
+        # resolved leaf estimate and the fit's feature combinations
+        fit_constraints[0].check_symmetric_fit(
+            len(fold_counts), column_one_hot,
+            True,  # (the loss was asked above, by name)
+            False,
+            estimation.method == LEAF_ESTIMATION_NEWTON
+            or estimation.method == LEAF_ESTIMATION_GRADIENT,
+            estimation.method == LEAF_ESTIMATION_EXACT,
+            True,  # (the searcher was asked above, by the loss's name)
+        )
+    # (lane w1089d) model_size_reg: the fit's state over its columns, built
+    # only by a fit that gives the parameter and holds category statistics
+    # (with none the parameter changes nothing, as CatBoost's, and the fit is
+    # the loop it always ran); an empty list for every other fit
+    var size_state = List[TModelSizeReg]()
+    var sized_fit = sized and ctr_column_count > 0
+    if sized:
+        fit_constraints[0].check_sized_fit(True, True, True)
+    if sized_fit:
+        size_state.append(
+            TModelSizeReg(
+                fit_constraints[0].size_reg, len(fold_counts), ctr_src_column,
+                ctr_src_feature, ctr_src_kind, ctr_src_unique,
+            )
+        )
+    if sized and policy != GROW_SYMMETRIC:
+        # (lane w1089h) a leafwise fit was admitted with nothing else of the
+        # spec: with it gone the fit takes the plain search (no category
+        # statistic) or the one that weighs its rounds, and its own leaves
+        fit_constraints.clear()
     var model = TAdditiveModel()
     if warm.__bool__() and warm.value().kept.size() > 0 and model_approx_dim(warm.value().kept) != approx_dim:
         raise Error(
@@ -3435,10 +3829,322 @@ def train(
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
         )
-    elif (
-        policy == GROW_SYMMETRIC
-        and len(fit_constraints) == 1
-        and fit_constraints[0].draws()
+    elif sized_fit and sym_monotone and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
+        # (lane w1089e) model_size_reg beside monotone constraints on
+        # symmetric trees and rsm below 1: the three instantiations together
+        # (`fit_with_test[True, True, True]`), chosen here once per fit. The
+        # arguments are the last `else`'s, word for word, with the state.
+        fit_result = fit_with_test[True, True, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        size_state=size_state^,
+        )
+    elif sized_fit and sym_monotone:
+        # (lane w1089e) model_size_reg beside monotone constraints on
+        # symmetric trees (`fit_with_test[False, True, True]`), chosen here
+        # once per fit. The arguments are the last `else`'s, with the state.
+        fit_result = fit_with_test[False, True, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        size_state=size_state^,
+        )
+    elif sized_fit and policy == GROW_SYMMETRIC and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
+        # (lane w1089e) model_size_reg with rsm below 1 (lane w1089f: or a
+        # tree's own draw with feature combinations): the loop that draws
+        # features a level, scoring each level at the weights of what it
+        # drew (`fit_with_test[True, False, True]`), chosen here once per
+        # fit. The arguments are the last `else`'s, with the state.
+        fit_result = fit_with_test[True, False, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        size_state=size_state^,
+        )
+    elif sym_monotone and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
+        # (lane w1089d) monotone constraints on symmetric trees with rsm
+        # below 1: the loop of the last `else` below in its instantiation
+        # that scores under the projection and draws features a level
+        # (`fit_with_test[True, True]`), chosen here once per fit. The
+        # arguments are that call's, word for word.
+        fit_result = fit_with_test[True, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        )
+    elif sym_monotone:
+        # (lane w1089d) monotone constraints on symmetric trees, CatBoost's
+        # rule: the loop of the last `else` below in its instantiation that
+        # scores every candidate of a level with its leaf values projected
+        # onto the constraint and projects every leaf estimate
+        # (`fit_with_test[False, True]`), chosen here once per fit so that the
+        # trees of every other fit test nothing of it. The arguments are that
+        # call's, word for word.
+        fit_result = fit_with_test[False, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        )
+    elif sized_fit:
+        # (lane w1089d) CatBoost's model_size_reg on a fit with category
+        # statistics: the loop of the last `else` below in its instantiation
+        # that scores each tree at the statistics' weights and marks the ones
+        # a tree used (`fit_with_test[False, False, True]`), chosen here once
+        # per fit so that the trees of every other fit test nothing of it.
+        # The arguments are that call's, word for word, with the state.
+        fit_result = fit_with_test[False, False, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        size_state=size_state^,
+        )
+    elif policy == GROW_SYMMETRIC and (
+        (len(fit_constraints) == 1 and fit_constraints[0].draws())
+        # (lane w1089b) feature_fraction below 1 with feature combinations:
+        # the layout is pinned, so the columns a tree left out are masked at
+        # each of its levels
+        or (feature_fraction < 1 and tree_on)
     ):
         # (lane w1074c) CatBoost's rsm below 1 on symmetric trees: the loop
         # of the `else` below in its instantiation that draws features a
@@ -3488,6 +4194,7 @@ def train(
         tree_ctr=tree_fit^,
         split_constraints=fit_constraints,
         warm=warm^,
+        feature_source=feature_source,
         )
     else:
         fit_result = fit_with_test(
@@ -3546,6 +4253,7 @@ def train(
         tree_ctr=tree_fit^,
         split_constraints=fit_constraints,
         warm=warm^,
+        feature_source=feature_source,
         )
     host_times.stop_host("train_fit_with_test", t_phase)
     t_phase = host_times.start()
@@ -3576,6 +4284,12 @@ def train(
         var best_iter = min_trees_best + 1
         if 0 < best_iter and best_iter < model.size():
             model.shrink(best_iter)
+    if sym_monotone:
+        # (lane w1089f) CatBoost's model shrink of a fit with monotone
+        # constraints on symmetric trees (`isotonic_body` rule 5): the loop
+        # shrank the running predictions; the stored leaves and the bias take
+        # their factors here, over the trees the model keeps. One test a fit.
+        _iso_shrink_model(model, learning_rate)
 
     # TREE CTRS: the model's columns are the base columns followed by one
     # column per combination the trees chose (its map, its table, the
@@ -3612,6 +4326,22 @@ def train(
     trained.fit_loop = fit_result.fit_loop.copy()
     trained.notices = fit_result.notices.copy()  # (a scorer's, gbdt/stage_scorer.mojo; empty for every other fit)
     return trained^
+
+
+def _iso_shrink_model(mut model: TAdditiveModel, learning_rate: Float32):
+    """CatBoost's model shrink of a fit with monotone constraints on symmetric
+    trees (`isotonic_body` rule 5), the stored half: every kept tree's leaf
+    values and the bias times their factors. Host doubles over the model's
+    leaves, once per such a fit, Plain or Ordered."""
+    var iso_scales = iso_shrink_scales(model.size(), iso_model_shrink(learning_rate))
+    for t in range(len(model.weak_models)):  # driver-loop: over the model's trees
+        for i in range(len(model.weak_models[t].leaf_values)):  # driver-loop: over one tree's leaves
+            model.weak_models[t].leaf_values[i] = iso_shrunk_leaf(
+                model.weak_models[t].leaf_values[i], iso_scales[t]
+            )
+    model.bias = model.bias * iso_scales[0]
+    for d in range(len(model.bias_rest)):  # small-loop(the other outputs' starts, MultiRMSE: rule 6)
+        model.bias_rest[d] = model.bias_rest[d] * iso_scales[0]
 
 
 def _tree_ctr_model_tail(
@@ -4233,11 +4963,6 @@ def _expand_model_columns(
     model's last columns."""
     var n_features = len(tm.fold_counts)
     if len(tm.tensor_ctr_registry.features) != 0:
-        if not tm.combination_ctrs.is_empty():
-            raise Error(
-                "a model carries either a tensor CTR registry or combination"
-                " maps, never both"
-            )
         return tm.tensor_ctr_registry.expand_for_model_apply(
             x_colmajor, n_rows, tm.borders, tm.one_hot
         )
@@ -4302,11 +5027,6 @@ def predict_floats(
     every declared CTR column -- never merely because the count went
     missing, which is why `ctr_column_count` travels through save and load
     beside them."""
-    if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
-        raise Error(
-            "a model that holds both one-feature and combined-feature"
-            " categorical statistics (CTRs) cannot be applied"
-        )
     if tm.ctr_column_count != len(tm.ctr_tables):
         raise Error(
             "predict_floats cannot apply a model with "
@@ -4386,11 +5106,6 @@ def predict_multi_floats(
 def _linked_columns(tm: TrainedModel, x_colmajor: List[Float32], n_rows: Int) raises -> List[Float32]:
     """The model's input columns for the linked predicts: the CTR columns expanded through the model's tables, or the
     caller's columns as they are (`predict_multi_linked_into` and `predict_capture_linked_into`, one body)."""
-    if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
-        raise Error(
-            "a model that holds both one-feature and combined-feature"
-            " categorical statistics (CTRs) cannot be applied"
-        )
     if len(tm.tensor_ctr_registry.features) != 0 or len(tm.ctr_tables) != 0 or (
         not tm.combination_ctrs.is_empty()
     ):

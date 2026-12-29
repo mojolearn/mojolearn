@@ -1450,8 +1450,10 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
             raise Error("ValueError: CatBoost JSON model: RMSEWithUncertainty requires two outputs")
         f.objective = IMP_OBJ_VARIANCE
     else:
-        # a loss of the user's own: the raw scores are the trees', scale and bias whatever the loss
-        f.objective = IMP_OBJ_UNKNOWN
+        # the raw scores are the trees', scale and bias whatever the loss. (lane w1089b) A loss of the user's own is
+        # saved as 'PythonUserDefinedPerObject' or 'PythonUserDefinedMultiTarget', and CatBoost's predict answers the
+        # raw scores of such a model (Q13 of w1089/probes.txt); another name is no loss this reader knows
+        f.objective = IMP_OBJ_IDENTITY if name.startswith("PythonUserDefined") else IMP_OBJ_UNKNOWN
     if f.n_classes > 0:
         var classes = f.n_classes  # a copy: f is passed mutably beside it
         _cb_class_labels(doc, info, classes, f)
@@ -1686,10 +1688,12 @@ def _kept_texts_check(forest: ImportedForest, path: String, first_bad: Int) rais
 # predict's own sequence (Float32(bias), then each tree's float32 leaf in tree
 # order, a product by the weight 1 being exact), bit for bit, but for the
 # flush of subnormal inputs and partial sums every imported model shares.
-# COVERS: when every tree carries `weight` records (the leaf weights the fit
-# stores; the oblivious grower stores none today), a leaf's cover is its
-# weight and a split's the sum of its two children (float64, rounded once);
-# otherwise the forest has none and TreeExplainer needs background data.
+# COVERS: every tree a fit of this version grew carries `weight` records (the
+# training rows' weights a leaf: a non-symmetric tree's from its grower, a
+# symmetric one's from the fit's importances, gbdt/gbdt_member.mojo
+# `_text_view`): a leaf's cover is its weight and a split's the sum of its two
+# children (float64, rounded once). A text without them (a symmetric model
+# saved by an older version) has none, and TreeExplainer needs background data.
 # CATEGORICAL MODELS (lane w1060) take the imported CatBoost model's form: the
 # walks read a prepared matrix (xtrees/catboost_features.mojo: the input's
 # columns, their categorical ones as the dense codes of the model's category
@@ -1711,9 +1715,12 @@ comptime _GBDT_TEXT_NAME = "mojolearn-model"
 comptime _GBDT_TEXT_VERSION = 2
 #: the GBDT reader's bounds (load_model_text): oblivious depth, node count
 comptime _GBDT_MAX_DEPTH = 16
-comptime _GBDT_MAX_NODES = 65536
+comptime _GBDT_MAX_NODES = 2147483646
 
 
+# (lane w1089c) By design: no reference library has a model of this form (ExperimentalTwoLevelFeatureFreq is this
+# library's own; CatBoost's combinations are tables of the input's categories, which are served), so there is no
+# rule by which its second level's splits are credited to the input's columns.
 def _gbdt_refuse_tensor() -> Error:
     return Error("NotImplementedError: TreeExplainer: this model's category statistics are tables of two levels"
                  " (ExperimentalTwoLevelFeatureFreq): a column of the second level is a statistic of a statistic."
@@ -2183,13 +2190,18 @@ def _gbdt_oblivious_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: Li
 
 def _oblivious_shape(levels: _GbdtShape) -> _GbdtShape:
     """The full tree of an oblivious tree, pre-order (an explicit stack: no
-    recursion on the binding's import path)."""
+    recursion on the binding's import path). Its LAST split is the root and
+    split 0 the last level, so the leaves lie left to right in their stored
+    order, as shap's reader of a CatBoost model lays them out: a value that
+    follows covers down both branches depends on which split comes first
+    (lane w1089c; Q21 of w1089/probes2.txt, 'weighted': the values shap
+    0.54.1 printed are the last-split-first tree's. It was split 0 first)."""
     var sh = _GbdtShape()
     var lv = List[Int]()
     var px = List[Int]()
     var pa = List[Int]()
     var sd = List[Int]()
-    lv.append(0)
+    lv.append(len(levels.feat) - 1)
     px.append(0)
     pa.append(-1)
     sd.append(0)
@@ -2198,7 +2210,7 @@ def _oblivious_shape(levels: _GbdtShape) -> _GbdtShape:
         var prefix = px.pop()
         var parent = pa.pop()
         var side = sd.pop()
-        if level == len(levels.feat):
+        if level < 0:
             var at = sh.add_leaf(prefix)
             sh.link(parent, side, at)
             continue
@@ -2206,11 +2218,11 @@ def _oblivious_shape(levels: _GbdtShape) -> _GbdtShape:
         sh.link(parent, side, me)
         # the right child (bit `level` set) is pushed first so the left
         # subtree is laid out first
-        lv.append(level + 1)
+        lv.append(level - 1)
         px.append(prefix | (1 << level))
         pa.append(me)
         sd.append(1)
-        lv.append(level + 1)
+        lv.append(level - 1)
         px.append(prefix)
         pa.append(me)
         sd.append(0)
@@ -2445,7 +2457,7 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             if kind == "node":
                 var ls = Int(t[5])
                 var rs = Int(t[6])
-                if ls < 1 or rs < 1 or ls > 65535 or rs > 65535:
+                if ls < 1 or rs < 1 or ls > _GBDT_MAX_NODES or rs > _GBDT_MAX_NODES:
                     raise Error(who + "tree " + t[1] + " node " + t[2] + " has subtree sizes " + t[5] + "/"
                                 + t[6])
                 trees[ti].left.append(ls)

@@ -73,6 +73,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `DARTClassifier` and `DARTRegressor` take any `num_leaves` a tree over the training rows can use, `num_leaves=-1`
   included, and any number of trees; the product of trees, classes and leaves was bounded.
 
+### One public name for one thing
+
+- **What a class's method computes is the method alone.** The functions that only did a method's work, such as Python's
+  `array_astype`, `resident_open` and `logistic_conf_int`, are no longer exported beside `Array.astype`, `resident` and
+  the result's `conf_int`. A function that SciPy or scikit-learn has under its own name (`interpolate.splev`,
+  `metrics.pairwise_distances`) stays.
+- **`gradient=True` at the call of a `RBFInterpolator` or a `CloughTocher2DInterpolator`** answers the derivatives along the
+  coordinates in place of the values, in every language.
+- **`Rotation.reduce` in Python** takes SciPy's `return_indices`, which adds which rotation of `left` and of `right` was
+  taken. The other languages have the function `rotation_reduce` for that.
+
 ### Explainers
 
 - **`TreeExplainer` runs the interventional algorithm** (`feature_perturbation='interventional'`, and `'auto'` when
@@ -141,6 +152,65 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
+- **`shap_values(approximate=True)`** of a `TreeExplainer` whose `model_output` is not `'raw'`: the approximate values of
+  the raw scores, as shap answers.
+- **`ImportedTreeModel.predict`** of a CatBoost model trained with a loss of the user's own answers its raw scores.
+- **`od_type='Wilcoxon'`** in `GradientBoosting`. It and `'IncToDec'` read the root of the held-out mean squared error for
+  `RMSE`, `MultiRMSE` and `QueryRMSE`, as CatBoost's do; `'IncToDec'` read the mean itself and could stop a few trees later.
+- **`TreeExplainer` without background data over a `GradientBoosting` of symmetric trees**, which was refused: the
+  fitted model holds the weight of the training rows of each leaf, as CatBoost's does, and its model file and `model_`
+  text carry them. A model saved before is refused in words: fit it again, or pass background data. A symmetric tree,
+  an imported CatBoost model's too, is explained with its last split at the root, as shap reads it; values without
+  background data of trees whose leaves hold unequal weights differ from before.
+- **`monotone_constraints` with `grow_policy='SymmetricTree'`** in `GradientBoosting`, which was refused: CatBoost's
+  symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
+  CatBoost's losses of one output, the ranking losses included, and `'MultiRMSE'`, whose splits follow the constraint
+  and whose leaf values, as CatBoost's, are not held to it (`'MAE'`, `'Quantile'` and `'MAPE'` take
+  `leaf_estimation_method='Gradient'` when it is left unset), numeric features beside categorical ones and their
+  combinations (`max_ctr_complexity`, 4 when left unset, as without a constraint), with or without `rsm`, with
+  `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher` (the ranking losses: `'Plain'` and the default
+  searcher; `'MultiRMSE'`: the default searcher). As CatBoost does for such a fit, the model so far is multiplied by `1 - 0.01 * learning_rate` before every
+  tree after the first. With `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
+- **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic that neither the
+  model nor the tree being grown has used yet is scored down by
+  `(1 + its distinct values / the most at that level) ** -model_size_reg`, the distinct values those of its feature or
+  of its feature combination. Left unset nothing changes (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits
+  of CatBoost's losses of one output with `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher`, with
+  or without feature combinations (`max_ctr_complexity`), `rsm`, `feature_fraction` and `monotone_constraints`; the
+  ranking losses take it with `boosting_type='Plain'` and the default searcher. Read by `'Depthwise'` and `'Lossguide'`
+  fits too, but for the ranking losses, `rsm`, `feature_fraction`, the split constraints and `bootstrap_type='Poisson'`.
+- **`simple_ctr`, `per_feature_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the
+  statistics made of a categorical feature, of one named by its column (`'0:Counter:Prior=0.5/1'`) and of a feature
+  combination, a list of its texts such as
+  `'Borders:TargetBorderCount=2:Prior=0.5/1'`: the types `'Borders'`, `'Buckets'`, `'BinarizedTargetMeanValue'`,
+  `'Counter'` and `'FeatureFreq'`, their column and target border counts, the seven target border types and the priors.
+  Every description of a fit that reads the target gives the same target borders. Left unset the fit is what it was.
+- **`boosting_type='Ordered'` with `loss_function='MultiRMSE'`** in `GradientBoosting`: each tree's structure is searched
+  over the folds of every target dimension together. With `boosting_type` left unset a MultiRMSE fit stays `'Plain'`.
+- **`boosting_type='Ordered'` with `loss_function='QueryRMSE'`, `'PairLogit'`, `'QuerySoftMax'` and `'YetiRank'`** in
+  `GradientBoosting`: the fit's permutations move whole query groups and its folds end at group ends, so a fold reads
+  its own groups alone. Numeric, one-hot and categorical features (each category statistic reads the groups before its
+  own in the fold's permutation; no feature combinations). With `boosting_type` left unset a ranking fit resolves to
+  `'Ordered'` only for `'QueryRMSE'`; `'PairLogit'` and `'YetiRank'` below 50000 rows at 500 iterations or more were
+  refused and now run `'Plain'`. The fitted model answers what it used as `boosting_type_`.
+- **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
+- **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
+  as CatBoost's do.
+- **`feature_fraction` below 1** in `GradientBoosting` with categorical and one-hot features, with feature combinations
+  and under Ordered boosting. A categorical feature is one feature of the draw.
+- **`scoring=make_scorer(...)`** in `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`: early stopping
+  by a metric of the library with its sign and keywords, beside a scorer's name.
+- **`TreeExplainer` and `ImportedTreeModel.predict(pred_contribs=True)`** explain trees whose paths split on up to 1023
+  different features (255 before).
+- **`max_depth` and `max_leaf_nodes` of any size** in `GradientBoostingClassifier`, `GradientBoostingRegressor`,
+  `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (at most 16 and 65536 before). None is no limit
+  in the HistGradientBoosting pair, whose splits must have a gain above 0, as scikit-learn's.
+- **`GradientBoosting(loss_function='MultiRMSE')` starts each target at its mean**, CatBoost's default, unless
+  `boost_from_average=False`; it started at zero. It takes `one_hot_features` and `eval_set`.
+- **`GradientBoosting(interaction_constraints=[['a', 'b'], ['c']])`**: the groups of features that may interact by
+  column name, as XGBoost takes them, read against the column names of the table the fit is given; and groups of
+  different sizes given as lists, by name or by index (`interaction_cst` of the HistGradientBoosting pair takes the
+  lists by index).
 - **`categorical_features` of the HistGradientBoosting pair**, which was refused: column indices, a boolean mask,
   column names, or `'from_dtype'` (the default): the columns a data frame gives as categoricals. A split on a
   categorical feature sends a set of its categories to one child, by scikit-learn's rule (the categories of enough
@@ -2315,33 +2385,30 @@ The same on every device. None of these needs a change of your code; a stored nu
   written in it keep their float64 digits, so SciPy's default tolerances are met; on a GPU without float64 (Apple's) that is slower per evaluation. For samples: `romb` and `cumulative_simpson`. The rules
   themselves: `newton_cotes`, `lebedev_rule` and `special.roots_legendre`.
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
-  programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its
-  solution, or any piecewise polynomial of `PPoly`'s form, and its derivatives.
+  programs; unknown parameters, the singular term and the growing mesh are SciPy's.
+  `interpolate.PPoly(sol["c"], sol["x"])` evaluates its solution and the derivatives.
 - **SciPy's interpolator classes**, in `mojolearn.interpolate` and every language package: `CubicSpline`,
   `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly` and `BSpline` with their `derivative`,
   `antiderivative`, `integrate`, `roots` and `solve`; `interp1d`, `RegularGridInterpolator`, `RBFInterpolator`,
   `NearestNDInterpolator`, `LinearNDInterpolator` and `CloughTocher2DInterpolator`; `BarycentricInterpolator` and
   `KroghInterpolator` with `derivative` and `derivatives`; `UnivariateSpline`, `InterpolatedUnivariateSpline` and
   `LSQUnivariateSpline`. `make_interp_spline`, `make_lsq_spline` and `make_smoothing_spline` answer a `BSpline`, as SciPy's
-  do, in every language; in Python it still unpacks into t, c and k. The one-call form of `interp1d` is `interp1d_values`.
+  do, in every language; in Python it still unpacks into t, c and k.
   Pieces are added with `extend`, knots with `insert_knot`, nodes with `add_xi`, other values set with `set_yi`, another
   smoothing with `set_smoothing_factor`, which change the object in Python, as SciPy's, and answer the changed one in the
   other languages; `UnivariateSpline` has `get_knots`, `get_coeffs` and `get_residual`. The classes' constructors from
   something else are there too: `PPoly.from_spline`, `BPoly.from_derivatives`, `BSpline.basis_element`,
   `BSpline.from_power_basis` and the rest in Python, and the functions `ppoly_from_spline`, `bpoly_from_derivatives`,
-  `bspline_basis_element`, `bspline_from_power_basis` in every language, which answer the object.
-- **Points as a tuple of coordinate arrays**: `griddata(points, values, (X, Y))`, `interpn`, `nearest_nd_interpolator`,
-  `linear_nd_interpolator` and `clough_tocher_2d_interpolator` take one array per dimension, which broadcast, and the
-  objects take them as arguments of a call, `surface(X, Y)`. `splev`'s `ext` also takes SciPy's words, `'zeros'` for 1.
-- **Surfaces through scattered points on their Delaunay triangulation**: `linear_nd_interpolator` in two to ten
-  dimensions, `clough_tocher_2d_interpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
+  `bspline_basis_element`, `bspline_from_power_basis` in the other languages, which answer the object.
+- **Points as a tuple of coordinate arrays**: `griddata(points, values, (X, Y))` and `interpn` take one array per
+  dimension, which broadcast, and the objects take them as arguments of a call, `surface(X, Y)`. `splev`'s `ext` also takes SciPy's words, `'zeros'` for 1.
+- **Surfaces through scattered points on their Delaunay triangulation**: `LinearNDInterpolator` in two to ten
+  dimensions, `CloughTocher2DInterpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
   refused beyond a line. A polygon of points on one circle is cut from its lowest row, the same on every device.
-- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d_values` and numpy's `interp`;
-  the fits `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator` and `cubic_hermite_spline`, which answer the pieces
-  that `ppoly` evaluates, and the derivatives, integrals and roots of such pieces; B-splines (`bspline`, `splev`, `splder`,
-  `splantider`, `splint`, `sproot`, `spalde`, `insert`) and their fits (`make_interp_spline`, `make_lsq_spline`,
-  `make_smoothing_spline`, `splrep`, `univariate_spline_fit`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
-  `interpn` on a rectangular grid; `griddata`, `nearest_nd_interpolator` and `rbf_interpolator` for scattered points.
+- **The functions of `mojolearn.interpolate`**, in float64, on the CPU or the GPU: numpy's `interp`; the B-splines' `splev`,
+  `splder`, `splantider`, `splint`, `sproot`, `spalde` and `insert` and their fits (`make_interp_spline`, `make_lsq_spline`,
+  `make_smoothing_spline`, `splrep`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
+  `interpn` on a rectangular grid; `griddata` for scattered points.
   `make_lsq_spline` solves by QR (its default, as SciPy's) or by the normal equations; `make_interp_spline`, `splrep` and
   `insert` also take periodic splines.
 - **`integrate.odeint`**, SciPy's older signature, options and `infodict`, by LSODA, and **`solve_ivp(method='LSODA')`**:

@@ -7,7 +7,280 @@ from std.collections import Optional
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id
 from mojo_api.member import Value, named_bool, named_float, named_int, named_text, named_texts
 from mojo_api.objects import HeldFit, Points
-from mojo_api.functions_generated import FN_COMPOSE_COLUMN_SELECTION, FN_INTEGRATE_BDF_START, FN_INTEGRATE_DOP853_START, FN_INTEGRATE_LSODA_START, FN_INTEGRATE_ODE_DENSE_EVALUATE, FN_INTEGRATE_ODE_DENSE_OUTPUT, FN_INTEGRATE_ODE_F_PARAMS, FN_INTEGRATE_ODE_INITIAL_VALUE, FN_INTEGRATE_ODE_INTEGRATE, FN_INTEGRATE_ODE_INTEGRATOR, FN_INTEGRATE_ODE_JAC_PARAMS, FN_INTEGRATE_ODE_NEW, FN_INTEGRATE_ODE_RETURN_CODE, FN_INTEGRATE_ODE_SOLOUT, FN_INTEGRATE_ODE_SOLUTION_ENDS, FN_INTEGRATE_ODE_SOLUTION_EVALUATE, FN_INTEGRATE_ODE_STEP, FN_INTEGRATE_ODE_SUCCESSFUL, FN_INTEGRATE_RADAU_START, FN_INTEGRATE_RK23_START, FN_INTEGRATE_RK45_START, FN_INTERPOLATE_AAA_CLEAN_UP, FN_INTERPOLATE_AAA_EVALUATE, FN_INTERPOLATE_AAA_FIT, FN_INTERPOLATE_AAA_POLES, FN_INTERPOLATE_AAA_RESIDUES, FN_INTERPOLATE_AAA_ROOTS, FN_INTERPOLATE_AKIMA1D_INTERPOLATOR, FN_INTERPOLATE_BARYCENTRIC_ADD_XI, FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES, FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BARYCENTRIC_WEIGHTS, FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS, FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE, FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL, FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS, FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_BPOLY, FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_BPOLY_DERIVATIVE, FN_INTERPOLATE_BPOLY_EXTEND, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BPOLY_INTEGRATE, FN_INTERPOLATE_BSPLINE, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT, FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR, FN_INTERPOLATE_CUBIC_HERMITE_SPLINE, FN_INTERPOLATE_CUBIC_SPLINE, FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE, FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERP1D_VALUES, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_KROGH_DERIVATIVES, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_LINEAR_ND_FIT, FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR, FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_NDBSPLINE, FN_INTERPOLATE_NDBSPLINE_DERIVATIVE, FN_INTERPOLATE_NDBSPLINE_FIT, FN_INTERPOLATE_NDPPOLY, FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_NDPPOLY_DERIVATIVE, FN_INTERPOLATE_NDPPOLY_FIT, FN_INTERPOLATE_NDPPOLY_INTEGRATE, FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D, FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR, FN_INTERPOLATE_PCHIP_INTERPOLATOR, FN_INTERPOLATE_PIECE_COEFFICIENTS, FN_INTERPOLATE_PPOLY, FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_PPOLY_DERIVATIVE, FN_INTERPOLATE_PPOLY_EXTEND, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_PPOLY_INTEGRATE, FN_INTERPOLATE_PPOLY_ROOTS, FN_INTERPOLATE_RBF, FN_INTERPOLATE_RBF_INTERPOLATOR, FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINE_COEFFICIENTS, FN_INTERPOLATE_SPLINE_COEFFS, FN_INTERPOLATE_SPLINE_KNOTS, FN_INTERPOLATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT, FN_METRICS_DIST_TO_RDIST, FN_METRICS_PAIRWISE_DISTANCES, FN_METRICS_RDIST_TO_DIST, FN_OPTIMIZE_BFGS_NEW, FN_OPTIMIZE_BFGS_UPDATE, FN_OPTIMIZE_LBFGS_INVERSE_DENSE, FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT, FN_OPTIMIZE_QUASI_NEWTON_DOT, FN_OPTIMIZE_QUASI_NEWTON_MATRIX, FN_OPTIMIZE_QUASI_NEWTON_START, FN_OPTIMIZE_SR1_NEW, FN_OPTIMIZE_SR1_UPDATE, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_CZT_APPLY, FN_SIGNAL_CZT_APPLY_POINTS, FN_SIGNAL_SHORT_TIME_FFT, FN_SIGNAL_SHORT_TIME_ISTFT, FN_SIGNAL_SHORT_TIME_SPECTROGRAM, FN_SIGNAL_SHORT_TIME_STFT, FN_SIGNAL_STFT_EXTENT, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SIGNAL_STFT_K_MAX, FN_SIGNAL_STFT_NEAREST_K_P, FN_SIGNAL_STFT_P_MAX, FN_SIGNAL_STFT_P_NUM, FN_SIGNAL_STFT_P_RANGE, FN_SIGNAL_STFT_SCALED, FN_SIGNAL_STFT_T, FN_SIGNAL_STFT_UPPER_BORDER_BEGIN, FN_SIGNAL_SYSTEM_BODE, FN_SIGNAL_SYSTEM_DIFFERENCE, FN_SIGNAL_SYSTEM_DISCRETE_STATES, FN_SIGNAL_SYSTEM_DIVIDED, FN_SIGNAL_SYSTEM_FREQRESP, FN_SIGNAL_SYSTEM_IMPULSE, FN_SIGNAL_SYSTEM_NEGATED, FN_SIGNAL_SYSTEM_OFFSET, FN_SIGNAL_SYSTEM_OFFSET_FROM, FN_SIGNAL_SYSTEM_OFFSET_LESS, FN_SIGNAL_SYSTEM_OUTPUT, FN_SIGNAL_SYSTEM_PARALLEL, FN_SIGNAL_SYSTEM_SCALED, FN_SIGNAL_SYSTEM_SCALED_OUTPUT, FN_SIGNAL_SYSTEM_SERIES, FN_SIGNAL_SYSTEM_SS_TO_DISCRETE, FN_SIGNAL_SYSTEM_STATES, FN_SIGNAL_SYSTEM_STEP, FN_SIGNAL_SYSTEM_TF, FN_SIGNAL_SYSTEM_TF_TO_DISCRETE, FN_SIGNAL_SYSTEM_TO_SS, FN_SIGNAL_SYSTEM_TO_TF, FN_SIGNAL_SYSTEM_TO_ZPK, FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE, FN_SIGNAL_ZOOM_FFT_APPLY, FN_SIGNAL_ZOOM_FFT_APPLY_POINTS, FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS, FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY, FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE, FN_SPATIAL_KDTREE_COUNT_NEIGHBORS, FN_SPATIAL_KDTREE_QUERY, FN_SPATIAL_KDTREE_QUERY_BALL_POINT, FN_SPATIAL_KDTREE_QUERY_BALL_TREE, FN_SPATIAL_KDTREE_QUERY_PAIRS, FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX, FN_SPATIAL_RECTANGLE, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_SPLIT, FN_SPATIAL_RECTANGLE_VOLUME, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER, FN_SPATIAL_TRANSFORM_ROTATION_APPLY, FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL, FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER, FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP, FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_INV, FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE, FN_SPATIAL_TRANSFORM_ROTATION_MEAN, FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY, FN_SPATIAL_TRANSFORM_ROTATION_POWER, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_SPATIAL_TRANSFORM_ROTATION_SPLINE, FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE, FN_SPATIAL_TRANSFORM_SLERP, FN_STATS_ABS, FN_STATS_BINOMIAL_DISTRIBUTION, FN_STATS_CENSORED_DATA, FN_STATS_COVARIANCE_COLORIZE, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_COVARIANCE_LOG_PDET, FN_STATS_COVARIANCE_MATRIX, FN_STATS_COVARIANCE_RANK, FN_STATS_COVARIANCE_SHAPE, FN_STATS_COVARIANCE_WHITEN, FN_STATS_DENSITY_CDF, FN_STATS_DENSITY_ENDS, FN_STATS_DENSITY_ENTROPY, FN_STATS_DENSITY_EXPECT, FN_STATS_DENSITY_FIT, FN_STATS_DENSITY_INTERVAL, FN_STATS_DENSITY_ISF, FN_STATS_DENSITY_LOGCDF, FN_STATS_DENSITY_LOGPDF, FN_STATS_DENSITY_LOGSF, FN_STATS_DENSITY_MEAN, FN_STATS_DENSITY_MEDIAN, FN_STATS_DENSITY_MOMENT, FN_STATS_DENSITY_NNLF, FN_STATS_DENSITY_PDF, FN_STATS_DENSITY_PPF, FN_STATS_DENSITY_RVS, FN_STATS_DENSITY_SF, FN_STATS_DENSITY_STATS, FN_STATS_DENSITY_STD, FN_STATS_DENSITY_SUPPORT, FN_STATS_DENSITY_VAR, FN_STATS_DISCRETE_DISTRIBUTION, FN_STATS_DISTRIBUTION_ADD, FN_STATS_DISTRIBUTION_CCDF, FN_STATS_DISTRIBUTION_CDF, FN_STATS_DISTRIBUTION_DIVIDE, FN_STATS_DISTRIBUTION_DIVIDE_INTO, FN_STATS_DISTRIBUTION_ENTROPY, FN_STATS_DISTRIBUTION_EXPECT, FN_STATS_DISTRIBUTION_ICCDF, FN_STATS_DISTRIBUTION_ICDF, FN_STATS_DISTRIBUTION_ILOGCCDF, FN_STATS_DISTRIBUTION_ILOGCDF, FN_STATS_DISTRIBUTION_INTERVAL, FN_STATS_DISTRIBUTION_KURTOSIS, FN_STATS_DISTRIBUTION_LOGCCDF, FN_STATS_DISTRIBUTION_LOGCDF, FN_STATS_DISTRIBUTION_LOGENTROPY, FN_STATS_DISTRIBUTION_LOGPDF, FN_STATS_DISTRIBUTION_LOGPMF, FN_STATS_DISTRIBUTION_MEAN, FN_STATS_DISTRIBUTION_MEDIAN, FN_STATS_DISTRIBUTION_MODE, FN_STATS_DISTRIBUTION_MOMENT, FN_STATS_DISTRIBUTION_MULTIPLY, FN_STATS_DISTRIBUTION_NEGATIVE, FN_STATS_DISTRIBUTION_PDF, FN_STATS_DISTRIBUTION_PMF, FN_STATS_DISTRIBUTION_POWER, FN_STATS_DISTRIBUTION_POWER_OF, FN_STATS_DISTRIBUTION_RVS, FN_STATS_DISTRIBUTION_SAMPLE, FN_STATS_DISTRIBUTION_SKEWNESS, FN_STATS_DISTRIBUTION_STANDARD_DEVIATION, FN_STATS_DISTRIBUTION_STATS, FN_STATS_DISTRIBUTION_SUBTRACT, FN_STATS_DISTRIBUTION_SUBTRACT_FROM, FN_STATS_DISTRIBUTION_SUPPORT, FN_STATS_DISTRIBUTION_VARIANCE, FN_STATS_EXP, FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR, FN_STATS_GAUSSIAN_KDE_EVALUATE, FN_STATS_GAUSSIAN_KDE_FIT, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D, FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN, FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE, FN_STATS_GAUSSIAN_KDE_INV_COV, FN_STATS_GAUSSIAN_KDE_LOGPDF, FN_STATS_GAUSSIAN_KDE_MARGINAL, FN_STATS_GAUSSIAN_KDE_N, FN_STATS_GAUSSIAN_KDE_RESAMPLE, FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR, FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH, FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR, FN_STATS_HISTOGRAM_DISTRIBUTION, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_LOGISTIC_DISTRIBUTION, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_MIXTURE_DISTRIBUTION, FN_STATS_NORMAL_DISTRIBUTION, FN_STATS_NUM_CENSORED, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE, FN_STATS_UNIFORM_DISTRIBUTION
+from mojo_api.functions_generated import FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_METRICS_PAIRWISE_DISTANCES, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_STATS_ABS, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_EXP, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE
+
+# the functions that only these objects call: their paths
+comptime _FN_COMPOSE_COLUMN_SELECTION = "compose.column_selection"
+comptime _FN_INTEGRATE_BDF_START = "integrate.bdf_start"
+comptime _FN_INTEGRATE_DOP853_START = "integrate.dop853_start"
+comptime _FN_INTEGRATE_LSODA_START = "integrate.lsoda_start"
+comptime _FN_INTEGRATE_ODE_DENSE_EVALUATE = "integrate.ode_dense_evaluate"
+comptime _FN_INTEGRATE_ODE_DENSE_OUTPUT = "integrate.ode_dense_output"
+comptime _FN_INTEGRATE_ODE_F_PARAMS = "integrate.ode_f_params"
+comptime _FN_INTEGRATE_ODE_INITIAL_VALUE = "integrate.ode_initial_value"
+comptime _FN_INTEGRATE_ODE_INTEGRATE = "integrate.ode_integrate"
+comptime _FN_INTEGRATE_ODE_INTEGRATOR = "integrate.ode_integrator"
+comptime _FN_INTEGRATE_ODE_JAC_PARAMS = "integrate.ode_jac_params"
+comptime _FN_INTEGRATE_ODE_NEW = "integrate.ode_new"
+comptime _FN_INTEGRATE_ODE_RETURN_CODE = "integrate.ode_return_code"
+comptime _FN_INTEGRATE_ODE_SOLOUT = "integrate.ode_solout"
+comptime _FN_INTEGRATE_ODE_SOLUTION_ENDS = "integrate.ode_solution_ends"
+comptime _FN_INTEGRATE_ODE_SOLUTION_EVALUATE = "integrate.ode_solution_evaluate"
+comptime _FN_INTEGRATE_ODE_STEP = "integrate.ode_step"
+comptime _FN_INTEGRATE_ODE_SUCCESSFUL = "integrate.ode_successful"
+comptime _FN_INTEGRATE_RADAU_START = "integrate.radau_start"
+comptime _FN_INTEGRATE_RK23_START = "integrate.rk23_start"
+comptime _FN_INTEGRATE_RK45_START = "integrate.rk45_start"
+comptime _FN_INTERPOLATE_AAA_CLEAN_UP = "interpolate.aaa_clean_up"
+comptime _FN_INTERPOLATE_AAA_EVALUATE = "interpolate.aaa_evaluate"
+comptime _FN_INTERPOLATE_AAA_FIT = "interpolate.aaa_fit"
+comptime _FN_INTERPOLATE_AAA_POLES = "interpolate.aaa_poles"
+comptime _FN_INTERPOLATE_AAA_RESIDUES = "interpolate.aaa_residues"
+comptime _FN_INTERPOLATE_AAA_ROOTS = "interpolate.aaa_roots"
+comptime _FN_INTERPOLATE_AKIMA1D_INTERPOLATOR = "interpolate.akima1d_interpolator"
+comptime _FN_INTERPOLATE_BARYCENTRIC_ADD_XI = "interpolate.barycentric_add_xi"
+comptime _FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES = "interpolate.barycentric_derivatives"
+comptime _FN_INTERPOLATE_BARYCENTRIC_WEIGHTS = "interpolate.barycentric_weights"
+comptime _FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS = "interpolate.bivariate_spline_coeffs"
+comptime _FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE = "interpolate.bivariate_spline_derivative"
+comptime _FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE = "interpolate.bivariate_spline_evaluate"
+comptime _FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL = "interpolate.bivariate_spline_integral"
+comptime _FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS = "interpolate.bivariate_spline_knots"
+comptime _FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL = "interpolate.bivariate_spline_residual"
+comptime _FN_INTERPOLATE_BPOLY = "interpolate.bpoly"
+comptime _FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE = "interpolate.bpoly_antiderivative"
+comptime _FN_INTERPOLATE_BPOLY_DERIVATIVE = "interpolate.bpoly_derivative"
+comptime _FN_INTERPOLATE_BPOLY_EXTEND = "interpolate.bpoly_extend"
+comptime _FN_INTERPOLATE_BPOLY_INTEGRATE = "interpolate.bpoly_integrate"
+comptime _FN_INTERPOLATE_BSPLINE = "interpolate.bspline"
+comptime _FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT = "interpolate.clough_tocher_2d_fit"
+comptime _FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR = "interpolate.clough_tocher_2d_interpolator"
+comptime _FN_INTERPOLATE_CUBIC_HERMITE_SPLINE = "interpolate.cubic_hermite_spline"
+comptime _FN_INTERPOLATE_CUBIC_SPLINE = "interpolate.cubic_spline"
+comptime _FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE = "interpolate.floater_hormann_interpolate"
+comptime _FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS = "interpolate.floater_hormann_weights"
+comptime _FN_INTERPOLATE_INTERP1D_VALUES = "interpolate.interp1d_values"
+comptime _FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT = "interpolate.interpolated_univariate_spline_fit"
+comptime _FN_INTERPOLATE_KROGH_DERIVATIVES = "interpolate.krogh_derivatives"
+comptime _FN_INTERPOLATE_LINEAR_ND_FIT = "interpolate.linear_nd_fit"
+comptime _FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR = "interpolate.linear_nd_interpolator"
+comptime _FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT = "interpolate.lsq_bivariate_spline_fit"
+comptime _FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT = "interpolate.lsq_sphere_bivariate_spline_fit"
+comptime _FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT = "interpolate.lsq_univariate_spline_fit"
+comptime _FN_INTERPOLATE_NDBSPLINE = "interpolate.ndbspline"
+comptime _FN_INTERPOLATE_NDBSPLINE_DERIVATIVE = "interpolate.ndbspline_derivative"
+comptime _FN_INTERPOLATE_NDBSPLINE_FIT = "interpolate.ndbspline_fit"
+comptime _FN_INTERPOLATE_NDPPOLY = "interpolate.ndppoly"
+comptime _FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE = "interpolate.ndppoly_antiderivative"
+comptime _FN_INTERPOLATE_NDPPOLY_DERIVATIVE = "interpolate.ndppoly_derivative"
+comptime _FN_INTERPOLATE_NDPPOLY_FIT = "interpolate.ndppoly_fit"
+comptime _FN_INTERPOLATE_NDPPOLY_INTEGRATE = "interpolate.ndppoly_integrate"
+comptime _FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D = "interpolate.ndppoly_integrate_1d"
+comptime _FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR = "interpolate.nearest_nd_interpolator"
+comptime _FN_INTERPOLATE_PCHIP_INTERPOLATOR = "interpolate.pchip_interpolator"
+comptime _FN_INTERPOLATE_PIECE_COEFFICIENTS = "interpolate.piece_coefficients"
+comptime _FN_INTERPOLATE_PPOLY = "interpolate.ppoly"
+comptime _FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE = "interpolate.ppoly_antiderivative"
+comptime _FN_INTERPOLATE_PPOLY_DERIVATIVE = "interpolate.ppoly_derivative"
+comptime _FN_INTERPOLATE_PPOLY_EXTEND = "interpolate.ppoly_extend"
+comptime _FN_INTERPOLATE_PPOLY_INTEGRATE = "interpolate.ppoly_integrate"
+comptime _FN_INTERPOLATE_PPOLY_ROOTS = "interpolate.ppoly_roots"
+comptime _FN_INTERPOLATE_RBF = "interpolate.rbf"
+comptime _FN_INTERPOLATE_RBF_INTERPOLATOR = "interpolate.rbf_interpolator"
+comptime _FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT = "interpolate.rect_bivariate_spline_fit"
+comptime _FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT = "interpolate.rect_sphere_bivariate_spline_fit"
+comptime _FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT = "interpolate.smooth_bivariate_spline_fit"
+comptime _FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT = "interpolate.smooth_sphere_bivariate_spline_fit"
+comptime _FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE = "interpolate.sphere_bivariate_spline_evaluate"
+comptime _FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL = "interpolate.sphere_bivariate_spline_residual"
+comptime _FN_INTERPOLATE_SPLINE_COEFFICIENTS = "interpolate.spline_coefficients"
+comptime _FN_INTERPOLATE_SPLINE_COEFFS = "interpolate.spline_coeffs"
+comptime _FN_INTERPOLATE_SPLINE_KNOTS = "interpolate.spline_knots"
+comptime _FN_INTERPOLATE_SPLINE_RESIDUAL = "interpolate.spline_residual"
+comptime _FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT = "interpolate.univariate_spline_fit"
+comptime _FN_METRICS_DIST_TO_RDIST = "metrics.dist_to_rdist"
+comptime _FN_METRICS_RDIST_TO_DIST = "metrics.rdist_to_dist"
+comptime _FN_OPTIMIZE_BFGS_NEW = "optimize.bfgs_new"
+comptime _FN_OPTIMIZE_BFGS_UPDATE = "optimize.bfgs_update"
+comptime _FN_OPTIMIZE_LBFGS_INVERSE_DENSE = "optimize.lbfgs_inverse_dense"
+comptime _FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT = "optimize.lbfgs_inverse_product"
+comptime _FN_OPTIMIZE_QUASI_NEWTON_DOT = "optimize.quasi_newton_dot"
+comptime _FN_OPTIMIZE_QUASI_NEWTON_MATRIX = "optimize.quasi_newton_matrix"
+comptime _FN_OPTIMIZE_QUASI_NEWTON_START = "optimize.quasi_newton_start"
+comptime _FN_OPTIMIZE_SR1_NEW = "optimize.sr1_new"
+comptime _FN_OPTIMIZE_SR1_UPDATE = "optimize.sr1_update"
+comptime _FN_SIGNAL_CZT_APPLY = "signal.czt_apply"
+comptime _FN_SIGNAL_CZT_APPLY_POINTS = "signal.czt_apply_points"
+comptime _FN_SIGNAL_SHORT_TIME_FFT = "signal.short_time_fft"
+comptime _FN_SIGNAL_SHORT_TIME_ISTFT = "signal.short_time_istft"
+comptime _FN_SIGNAL_SHORT_TIME_SPECTROGRAM = "signal.short_time_spectrogram"
+comptime _FN_SIGNAL_SHORT_TIME_STFT = "signal.short_time_stft"
+comptime _FN_SIGNAL_STFT_EXTENT = "signal.stft_extent"
+comptime _FN_SIGNAL_STFT_K_MAX = "signal.stft_k_max"
+comptime _FN_SIGNAL_STFT_NEAREST_K_P = "signal.stft_nearest_k_p"
+comptime _FN_SIGNAL_STFT_P_MAX = "signal.stft_p_max"
+comptime _FN_SIGNAL_STFT_P_NUM = "signal.stft_p_num"
+comptime _FN_SIGNAL_STFT_P_RANGE = "signal.stft_p_range"
+comptime _FN_SIGNAL_STFT_SCALED = "signal.stft_scaled"
+comptime _FN_SIGNAL_STFT_T = "signal.stft_t"
+comptime _FN_SIGNAL_STFT_UPPER_BORDER_BEGIN = "signal.stft_upper_border_begin"
+comptime _FN_SIGNAL_SYSTEM_BODE = "signal.system_bode"
+comptime _FN_SIGNAL_SYSTEM_DIFFERENCE = "signal.system_difference"
+comptime _FN_SIGNAL_SYSTEM_DISCRETE_STATES = "signal.system_discrete_states"
+comptime _FN_SIGNAL_SYSTEM_DIVIDED = "signal.system_divided"
+comptime _FN_SIGNAL_SYSTEM_FREQRESP = "signal.system_freqresp"
+comptime _FN_SIGNAL_SYSTEM_IMPULSE = "signal.system_impulse"
+comptime _FN_SIGNAL_SYSTEM_NEGATED = "signal.system_negated"
+comptime _FN_SIGNAL_SYSTEM_OFFSET = "signal.system_offset"
+comptime _FN_SIGNAL_SYSTEM_OFFSET_FROM = "signal.system_offset_from"
+comptime _FN_SIGNAL_SYSTEM_OFFSET_LESS = "signal.system_offset_less"
+comptime _FN_SIGNAL_SYSTEM_OUTPUT = "signal.system_output"
+comptime _FN_SIGNAL_SYSTEM_PARALLEL = "signal.system_parallel"
+comptime _FN_SIGNAL_SYSTEM_SCALED = "signal.system_scaled"
+comptime _FN_SIGNAL_SYSTEM_SCALED_OUTPUT = "signal.system_scaled_output"
+comptime _FN_SIGNAL_SYSTEM_SERIES = "signal.system_series"
+comptime _FN_SIGNAL_SYSTEM_SS_TO_DISCRETE = "signal.system_ss_to_discrete"
+comptime _FN_SIGNAL_SYSTEM_STATES = "signal.system_states"
+comptime _FN_SIGNAL_SYSTEM_STEP = "signal.system_step"
+comptime _FN_SIGNAL_SYSTEM_TF = "signal.system_tf"
+comptime _FN_SIGNAL_SYSTEM_TF_TO_DISCRETE = "signal.system_tf_to_discrete"
+comptime _FN_SIGNAL_SYSTEM_TO_SS = "signal.system_to_ss"
+comptime _FN_SIGNAL_SYSTEM_TO_TF = "signal.system_to_tf"
+comptime _FN_SIGNAL_SYSTEM_TO_ZPK = "signal.system_to_zpk"
+comptime _FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE = "signal.system_zpk_to_discrete"
+comptime _FN_SIGNAL_ZOOM_FFT_APPLY = "signal.zoom_fft_apply"
+comptime _FN_SIGNAL_ZOOM_FFT_APPLY_POINTS = "signal.zoom_fft_apply_points"
+comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY = "sparse.linalg.laplacian_nd_apply"
+comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES = "sparse.linalg.laplacian_nd_eigenvalues"
+comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS = "sparse.linalg.laplacian_nd_eigenvectors"
+comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY = "sparse.linalg.laplacian_nd_toarray"
+comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE = "sparse.linalg.laplacian_nd_tosparse"
+comptime _FN_SPATIAL_KDTREE_COUNT_NEIGHBORS = "spatial.kdtree_count_neighbors"
+comptime _FN_SPATIAL_KDTREE_QUERY = "spatial.kdtree_query"
+comptime _FN_SPATIAL_KDTREE_QUERY_BALL_POINT = "spatial.kdtree_query_ball_point"
+comptime _FN_SPATIAL_KDTREE_QUERY_BALL_TREE = "spatial.kdtree_query_ball_tree"
+comptime _FN_SPATIAL_KDTREE_QUERY_PAIRS = "spatial.kdtree_query_pairs"
+comptime _FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX = "spatial.kdtree_sparse_distance_matrix"
+comptime _FN_SPATIAL_RECTANGLE = "spatial.rectangle"
+comptime _FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT = "spatial.rectangle_max_distance_point"
+comptime _FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE = "spatial.rectangle_max_distance_rectangle"
+comptime _FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT = "spatial.rectangle_min_distance_point"
+comptime _FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE = "spatial.rectangle_min_distance_rectangle"
+comptime _FN_SPATIAL_RECTANGLE_SPLIT = "spatial.rectangle_split"
+comptime _FN_SPATIAL_RECTANGLE_VOLUME = "spatial.rectangle_volume"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY = "spatial.transform.rigid_transform_apply"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS = "spatial.transform.rigid_transform_as_components"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT = "spatial.transform.rigid_transform_as_dual_quat"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS = "spatial.transform.rigid_transform_as_exp_coords"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV = "spatial.transform.rigid_transform_inv"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN = "spatial.transform.rigid_transform_mean"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY = "spatial.transform.rigid_transform_multiply"
+comptime _FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER = "spatial.transform.rigid_transform_power"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_APPLY = "spatial.transform.rotation_apply"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL = "spatial.transform.rotation_approx_equal"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT = "spatial.transform.rotation_as_davenport"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER = "spatial.transform.rotation_as_euler"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX = "spatial.transform.rotation_as_matrix"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP = "spatial.transform.rotation_as_mrp"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT = "spatial.transform.rotation_as_quat"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC = "spatial.transform.rotation_as_rotvec"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_INV = "spatial.transform.rotation_inv"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE = "spatial.transform.rotation_magnitude"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_MEAN = "spatial.transform.rotation_mean"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY = "spatial.transform.rotation_multiply"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_POWER = "spatial.transform.rotation_power"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_SPLINE = "spatial.transform.rotation_spline"
+comptime _FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE = "spatial.transform.rotation_spline_evaluate"
+comptime _FN_SPATIAL_TRANSFORM_SLERP = "spatial.transform.slerp"
+comptime _FN_STATS_BINOMIAL_DISTRIBUTION = "stats.binomial_distribution"
+comptime _FN_STATS_CENSORED_DATA = "stats.censored_data"
+comptime _FN_STATS_COVARIANCE_COLORIZE = "stats.covariance_colorize"
+comptime _FN_STATS_COVARIANCE_LOG_PDET = "stats.covariance_log_pdet"
+comptime _FN_STATS_COVARIANCE_MATRIX = "stats.covariance_matrix"
+comptime _FN_STATS_COVARIANCE_RANK = "stats.covariance_rank"
+comptime _FN_STATS_COVARIANCE_SHAPE = "stats.covariance_shape"
+comptime _FN_STATS_COVARIANCE_WHITEN = "stats.covariance_whiten"
+comptime _FN_STATS_DENSITY_CDF = "stats.density_cdf"
+comptime _FN_STATS_DENSITY_ENDS = "stats.density_ends"
+comptime _FN_STATS_DENSITY_ENTROPY = "stats.density_entropy"
+comptime _FN_STATS_DENSITY_EXPECT = "stats.density_expect"
+comptime _FN_STATS_DENSITY_FIT = "stats.density_fit"
+comptime _FN_STATS_DENSITY_INTERVAL = "stats.density_interval"
+comptime _FN_STATS_DENSITY_ISF = "stats.density_isf"
+comptime _FN_STATS_DENSITY_LOGCDF = "stats.density_logcdf"
+comptime _FN_STATS_DENSITY_LOGPDF = "stats.density_logpdf"
+comptime _FN_STATS_DENSITY_LOGSF = "stats.density_logsf"
+comptime _FN_STATS_DENSITY_MEAN = "stats.density_mean"
+comptime _FN_STATS_DENSITY_MEDIAN = "stats.density_median"
+comptime _FN_STATS_DENSITY_MOMENT = "stats.density_moment"
+comptime _FN_STATS_DENSITY_NNLF = "stats.density_nnlf"
+comptime _FN_STATS_DENSITY_PDF = "stats.density_pdf"
+comptime _FN_STATS_DENSITY_PPF = "stats.density_ppf"
+comptime _FN_STATS_DENSITY_RVS = "stats.density_rvs"
+comptime _FN_STATS_DENSITY_SF = "stats.density_sf"
+comptime _FN_STATS_DENSITY_STATS = "stats.density_stats"
+comptime _FN_STATS_DENSITY_STD = "stats.density_std"
+comptime _FN_STATS_DENSITY_SUPPORT = "stats.density_support"
+comptime _FN_STATS_DENSITY_VAR = "stats.density_var"
+comptime _FN_STATS_DISCRETE_DISTRIBUTION = "stats.discrete_distribution"
+comptime _FN_STATS_DISTRIBUTION_ADD = "stats.distribution_add"
+comptime _FN_STATS_DISTRIBUTION_CCDF = "stats.distribution_ccdf"
+comptime _FN_STATS_DISTRIBUTION_CDF = "stats.distribution_cdf"
+comptime _FN_STATS_DISTRIBUTION_DIVIDE = "stats.distribution_divide"
+comptime _FN_STATS_DISTRIBUTION_DIVIDE_INTO = "stats.distribution_divide_into"
+comptime _FN_STATS_DISTRIBUTION_ENTROPY = "stats.distribution_entropy"
+comptime _FN_STATS_DISTRIBUTION_EXPECT = "stats.distribution_expect"
+comptime _FN_STATS_DISTRIBUTION_ICCDF = "stats.distribution_iccdf"
+comptime _FN_STATS_DISTRIBUTION_ICDF = "stats.distribution_icdf"
+comptime _FN_STATS_DISTRIBUTION_ILOGCCDF = "stats.distribution_ilogccdf"
+comptime _FN_STATS_DISTRIBUTION_ILOGCDF = "stats.distribution_ilogcdf"
+comptime _FN_STATS_DISTRIBUTION_INTERVAL = "stats.distribution_interval"
+comptime _FN_STATS_DISTRIBUTION_KURTOSIS = "stats.distribution_kurtosis"
+comptime _FN_STATS_DISTRIBUTION_LOGCCDF = "stats.distribution_logccdf"
+comptime _FN_STATS_DISTRIBUTION_LOGCDF = "stats.distribution_logcdf"
+comptime _FN_STATS_DISTRIBUTION_LOGENTROPY = "stats.distribution_logentropy"
+comptime _FN_STATS_DISTRIBUTION_LOGPDF = "stats.distribution_logpdf"
+comptime _FN_STATS_DISTRIBUTION_LOGPMF = "stats.distribution_logpmf"
+comptime _FN_STATS_DISTRIBUTION_MEAN = "stats.distribution_mean"
+comptime _FN_STATS_DISTRIBUTION_MEDIAN = "stats.distribution_median"
+comptime _FN_STATS_DISTRIBUTION_MODE = "stats.distribution_mode"
+comptime _FN_STATS_DISTRIBUTION_MOMENT = "stats.distribution_moment"
+comptime _FN_STATS_DISTRIBUTION_MULTIPLY = "stats.distribution_multiply"
+comptime _FN_STATS_DISTRIBUTION_NEGATIVE = "stats.distribution_negative"
+comptime _FN_STATS_DISTRIBUTION_PDF = "stats.distribution_pdf"
+comptime _FN_STATS_DISTRIBUTION_PMF = "stats.distribution_pmf"
+comptime _FN_STATS_DISTRIBUTION_POWER = "stats.distribution_power"
+comptime _FN_STATS_DISTRIBUTION_POWER_OF = "stats.distribution_power_of"
+comptime _FN_STATS_DISTRIBUTION_RVS = "stats.distribution_rvs"
+comptime _FN_STATS_DISTRIBUTION_SAMPLE = "stats.distribution_sample"
+comptime _FN_STATS_DISTRIBUTION_SKEWNESS = "stats.distribution_skewness"
+comptime _FN_STATS_DISTRIBUTION_STANDARD_DEVIATION = "stats.distribution_standard_deviation"
+comptime _FN_STATS_DISTRIBUTION_STATS = "stats.distribution_stats"
+comptime _FN_STATS_DISTRIBUTION_SUBTRACT = "stats.distribution_subtract"
+comptime _FN_STATS_DISTRIBUTION_SUBTRACT_FROM = "stats.distribution_subtract_from"
+comptime _FN_STATS_DISTRIBUTION_SUPPORT = "stats.distribution_support"
+comptime _FN_STATS_DISTRIBUTION_VARIANCE = "stats.distribution_variance"
+comptime _FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR = "stats.gaussian_kde_covariance_factor"
+comptime _FN_STATS_GAUSSIAN_KDE_EVALUATE = "stats.gaussian_kde_evaluate"
+comptime _FN_STATS_GAUSSIAN_KDE_FIT = "stats.gaussian_kde_fit"
+comptime _FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX = "stats.gaussian_kde_integrate_box"
+comptime _FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D = "stats.gaussian_kde_integrate_box_1d"
+comptime _FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN = "stats.gaussian_kde_integrate_gaussian"
+comptime _FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE = "stats.gaussian_kde_integrate_kde"
+comptime _FN_STATS_GAUSSIAN_KDE_INV_COV = "stats.gaussian_kde_inv_cov"
+comptime _FN_STATS_GAUSSIAN_KDE_LOGPDF = "stats.gaussian_kde_logpdf"
+comptime _FN_STATS_GAUSSIAN_KDE_MARGINAL = "stats.gaussian_kde_marginal"
+comptime _FN_STATS_GAUSSIAN_KDE_N = "stats.gaussian_kde_n"
+comptime _FN_STATS_GAUSSIAN_KDE_RESAMPLE = "stats.gaussian_kde_resample"
+comptime _FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR = "stats.gaussian_kde_scotts_factor"
+comptime _FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH = "stats.gaussian_kde_set_bandwidth"
+comptime _FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR = "stats.gaussian_kde_silverman_factor"
+comptime _FN_STATS_HISTOGRAM_DISTRIBUTION = "stats.histogram_distribution"
+comptime _FN_STATS_LOGISTIC_DISTRIBUTION = "stats.logistic_distribution"
+comptime _FN_STATS_MIXTURE_DISTRIBUTION = "stats.mixture_distribution"
+comptime _FN_STATS_NORMAL_DISTRIBUTION = "stats.normal_distribution"
+comptime _FN_STATS_NUM_CENSORED = "stats.num_censored"
+comptime _FN_STATS_UNIFORM_DISTRIBUTION = "stats.uniform_distribution"
 
 
 struct make_column_selector(Movable):
@@ -28,10 +301,10 @@ struct make_column_selector(Movable):
         var holds: List[String] = ["pattern", "dtype_include", "dtype_exclude"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_COMPOSE_COLUMN_SELECTION)]
+        self._ids = [function_id(_FN_COMPOSE_COLUMN_SELECTION)]
 
     def __call__(mut self, columns: List[String], dtypes: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """compose.column_selection with what the object holds."""
+        """The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer', 'floating' or 'datetime' for a family. With what the object holds."""
         var own = HeldFit()
         own.put("columns", named_texts(columns))
         if dtypes:
@@ -46,7 +319,7 @@ struct OdeSolution(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var ts: FunctionArray, var interpolants: FunctionArray, device: Optional[String] = None) raises:
-        """Calls integrate.ode_solution_ends once and holds its answer: ts, interpolants, device; the arrays are moved in."""
+        """Fits once and holds the answer: ts, interpolants, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("ts", ts^)
         held.put_array("interpolants", interpolants^)
@@ -54,7 +327,7 @@ struct OdeSolution(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["ts"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_INTEGRATE_ODE_SOLUTION_ENDS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_ODE_SOLUTION_ENDS), fit_arrays, fit_values)
         var holds: List[String] = ["ts", "interpolants", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t_min", "t_max"]
@@ -62,10 +335,10 @@ struct OdeSolution(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_SOLUTION_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_SOLUTION_EVALUATE)]
 
     def __call__(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """integrate.ode_solution_evaluate with what the object holds."""
+        """The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
         var takes: List[String] = ["device"]
@@ -79,7 +352,7 @@ struct RK45(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.rk45_start once and holds its answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -104,7 +377,7 @@ struct RK45(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
         var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
-        var got = held.fit(function_id(FN_INTEGRATE_RK45_START), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_RK45_START), fit_arrays, fit_values)
         var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -112,15 +385,15 @@ struct RK45(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def step(mut self) raises -> RK45:
-        """integrate.ode_step with what the object holds: the changed object, this one stays as it is."""
+        """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
@@ -133,7 +406,7 @@ struct RK45(Movable):
         return RK45(wrapped=made^)
 
     def dense_output(mut self) raises -> DenseOutput:
-        """integrate.ode_dense_output with what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -152,7 +425,7 @@ struct ode(Movable):
     var _ids: List[Int]
 
     def __init__(out self, f: Optional[Value] = None, jac: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.ode_new once and holds its answer: f, jac, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: f, jac, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if f:
             held.put("f", f.value().named())
@@ -164,7 +437,7 @@ struct ode(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_INTEGRATE_ODE_NEW), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_ODE_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["f", "jac", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"]
@@ -172,15 +445,15 @@ struct ode(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_INTEGRATOR), function_id(_FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(_FN_INTEGRATE_ODE_F_PARAMS), function_id(_FN_INTEGRATE_ODE_JAC_PARAMS), function_id(_FN_INTEGRATE_ODE_SOLOUT), function_id(_FN_INTEGRATE_ODE_INTEGRATE), function_id(_FN_INTEGRATE_ODE_SUCCESSFUL), function_id(_FN_INTEGRATE_ODE_RETURN_CODE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_INTEGRATOR), function_id(_FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(_FN_INTEGRATE_ODE_F_PARAMS), function_id(_FN_INTEGRATE_ODE_JAC_PARAMS), function_id(_FN_INTEGRATE_ODE_SOLOUT), function_id(_FN_INTEGRATE_ODE_INTEGRATE), function_id(_FN_INTEGRATE_ODE_SUCCESSFUL), function_id(_FN_INTEGRATE_ODE_RETURN_CODE)]
 
     def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None) raises -> ode:
-        """integrate.ode_integrator with what the object holds: the changed object, this one stays as it is."""
+        """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if name:
             own.put("name", named_text(name.value()))
@@ -229,7 +502,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_initial_value(mut self, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> ode:
-        """integrate.ode_initial_value with what the object holds: the changed object, this one stays as it is."""
+        """A state and its time as an ode holds them, what set_initial_value(y, t) sets. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("y", y^)
         if t:
@@ -248,7 +521,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_f_params(mut self, var args: FunctionArray) raises -> ode:
-        """integrate.ode_f_params with what the object holds: the changed object, this one stays as it is."""
+        """The numbers of f's inputs after t and y, what set_f_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -262,7 +535,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_jac_params(mut self, var args: FunctionArray) raises -> ode:
-        """integrate.ode_jac_params with what the object holds: the changed object, this one stays as it is."""
+        """The numbers of jac's inputs after t and y, what set_jac_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -276,7 +549,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_solout(mut self) raises -> ode:
-        """integrate.ode_solout with what the object holds: the changed object, this one stays as it is."""
+        """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["settings"]
@@ -289,7 +562,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> ode:
-        """integrate.ode_integrate with what the object holds: the changed object, this one stays as it is."""
+        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("t1", t^)
         if step:
@@ -306,14 +579,14 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def successful(mut self) raises -> FunctionOutputs:
-        """integrate.ode_successful with what the object holds."""
+        """Whether a return code says that the integration came to its end, successful() of SciPy's ode. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["code", "device"]
         var uses: List[String] = List[String]()
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def get_return_code(mut self) raises -> FunctionOutputs:
-        """integrate.ode_return_code with what the object holds."""
+        """The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["code", "device"]
         var uses: List[String] = List[String]()
@@ -326,7 +599,7 @@ struct RK23(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.rk23_start once and holds its answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -351,7 +624,7 @@ struct RK23(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
         var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
-        var got = held.fit(function_id(FN_INTEGRATE_RK23_START), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_RK23_START), fit_arrays, fit_values)
         var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -359,10 +632,10 @@ struct RK23(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def step(mut self) raises -> RK45:
-        """integrate.ode_step with what the object holds: the changed object, this one stays as it is."""
+        """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
@@ -375,7 +648,7 @@ struct RK23(Movable):
         return RK45(wrapped=made^)
 
     def dense_output(mut self) raises -> DenseOutput:
-        """integrate.ode_dense_output with what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -394,7 +667,7 @@ struct complex_ode(Movable):
     var _ids: List[Int]
 
     def __init__(out self, f: Optional[Value] = None, jac: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.ode_new once and holds its answer: f, jac, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: f, jac, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if f:
             held.put("f", f.value().named())
@@ -406,7 +679,7 @@ struct complex_ode(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_INTEGRATE_ODE_NEW), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_ODE_NEW), fit_arrays, fit_values)
         if held.lacks("complex"):
             held.put("complex", named_bool(True))
         var holds: List[String] = ["f", "jac", "numeric_mode", "device", "complex"]
@@ -416,15 +689,15 @@ struct complex_ode(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_INTEGRATOR), function_id(_FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(_FN_INTEGRATE_ODE_F_PARAMS), function_id(_FN_INTEGRATE_ODE_JAC_PARAMS), function_id(_FN_INTEGRATE_ODE_SOLOUT), function_id(_FN_INTEGRATE_ODE_INTEGRATE), function_id(_FN_INTEGRATE_ODE_SUCCESSFUL), function_id(_FN_INTEGRATE_ODE_RETURN_CODE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_INTEGRATOR), function_id(_FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(_FN_INTEGRATE_ODE_F_PARAMS), function_id(_FN_INTEGRATE_ODE_JAC_PARAMS), function_id(_FN_INTEGRATE_ODE_SOLOUT), function_id(_FN_INTEGRATE_ODE_INTEGRATE), function_id(_FN_INTEGRATE_ODE_SUCCESSFUL), function_id(_FN_INTEGRATE_ODE_RETURN_CODE)]
 
     def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None) raises -> complex_ode:
-        """integrate.ode_integrator with what the object holds: the changed object, this one stays as it is."""
+        """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if name:
             own.put("name", named_text(name.value()))
@@ -473,7 +746,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_initial_value(mut self, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> complex_ode:
-        """integrate.ode_initial_value with what the object holds: the changed object, this one stays as it is."""
+        """A state and its time as an ode holds them, what set_initial_value(y, t) sets. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("y", y^)
         if t:
@@ -492,7 +765,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_f_params(mut self, var args: FunctionArray) raises -> complex_ode:
-        """integrate.ode_f_params with what the object holds: the changed object, this one stays as it is."""
+        """The numbers of f's inputs after t and y, what set_f_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -506,7 +779,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_jac_params(mut self, var args: FunctionArray) raises -> complex_ode:
-        """integrate.ode_jac_params with what the object holds: the changed object, this one stays as it is."""
+        """The numbers of jac's inputs after t and y, what set_jac_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -520,7 +793,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_solout(mut self) raises -> complex_ode:
-        """integrate.ode_solout with what the object holds: the changed object, this one stays as it is."""
+        """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["settings"]
@@ -533,7 +806,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> complex_ode:
-        """integrate.ode_integrate with what the object holds: the changed object, this one stays as it is."""
+        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("t1", t^)
         if step:
@@ -550,14 +823,14 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def successful(mut self) raises -> FunctionOutputs:
-        """integrate.ode_successful with what the object holds."""
+        """Whether a return code says that the integration came to its end, successful() of SciPy's ode. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["code", "device"]
         var uses: List[String] = List[String]()
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def get_return_code(mut self) raises -> FunctionOutputs:
-        """integrate.ode_return_code with what the object holds."""
+        """The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["code", "device"]
         var uses: List[String] = List[String]()
@@ -570,7 +843,7 @@ struct DOP853(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.dop853_start once and holds its answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -595,7 +868,7 @@ struct DOP853(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
         var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
-        var got = held.fit(function_id(FN_INTEGRATE_DOP853_START), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_DOP853_START), fit_arrays, fit_values)
         var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -603,10 +876,10 @@ struct DOP853(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def step(mut self) raises -> RK45:
-        """integrate.ode_step with what the object holds: the changed object, this one stays as it is."""
+        """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
@@ -619,7 +892,7 @@ struct DOP853(Movable):
         return RK45(wrapped=made^)
 
     def dense_output(mut self) raises -> DenseOutput:
-        """integrate.ode_dense_output with what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -638,7 +911,7 @@ struct Radau(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.radau_start once and holds its answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -665,7 +938,7 @@ struct Radau(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
         var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"]
-        var got = held.fit(function_id(FN_INTEGRATE_RADAU_START), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_RADAU_START), fit_arrays, fit_values)
         var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -673,15 +946,15 @@ struct Radau(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def step(mut self) raises -> Radau:
-        """integrate.ode_step with what the object holds: the changed object, this one stays as it is."""
+        """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
@@ -694,7 +967,7 @@ struct Radau(Movable):
         return Radau(wrapped=made^)
 
     def dense_output(mut self) raises -> StiffDenseOutput:
-        """integrate.ode_dense_output with what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -713,7 +986,7 @@ struct BDF(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.bdf_start once and holds its answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -740,7 +1013,7 @@ struct BDF(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
         var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"]
-        var got = held.fit(function_id(FN_INTEGRATE_BDF_START), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_BDF_START), fit_arrays, fit_values)
         var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -748,10 +1021,10 @@ struct BDF(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def step(mut self) raises -> Radau:
-        """integrate.ode_step with what the object holds: the changed object, this one stays as it is."""
+        """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
@@ -764,7 +1037,7 @@ struct BDF(Movable):
         return Radau(wrapped=made^)
 
     def dense_output(mut self) raises -> StiffDenseOutput:
-        """integrate.ode_dense_output with what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -783,7 +1056,7 @@ struct LSODA(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, first_step: Optional[Float64] = None, min_step: Optional[Float64] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, vectorized: Optional[Bool] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls integrate.lsoda_start once and holds its answer: fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, vectorized, args, numeric_mode, device; the arrays are moved in."""
+        """Fits once and holds the answer: fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, vectorized, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -816,7 +1089,7 @@ struct LSODA(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
         var fit_values: List[String] = ["fun", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "numeric_mode", "device"]
-        var got = held.fit(function_id(FN_INTEGRATE_LSODA_START), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTEGRATE_LSODA_START), fit_arrays, fit_values)
         var holds: List[String] = ["fun", "t0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -824,15 +1097,15 @@ struct LSODA(Movable):
         var integers: List[String] = ["counts"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_STEP), function_id(FN_INTEGRATE_ODE_DENSE_OUTPUT)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_STEP), function_id(_FN_INTEGRATE_ODE_DENSE_OUTPUT)]
 
     def step(mut self) raises -> LSODA:
-        """integrate.ode_step with what the object holds: the changed object, this one stays as it is."""
+        """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
@@ -845,7 +1118,7 @@ struct LSODA(Movable):
         return LSODA(wrapped=made^)
 
     def dense_output(mut self) raises -> LsodaDenseOutput:
-        """integrate.ode_dense_output with what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -892,15 +1165,15 @@ struct DenseOutput(Movable):
         var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_DENSE_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_DENSE_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
 
     def __call__(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """integrate.ode_dense_evaluate with what the object holds."""
+        """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
         var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
@@ -943,15 +1216,15 @@ struct StiffDenseOutput(Movable):
         var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_DENSE_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_DENSE_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
 
     def __call__(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """integrate.ode_dense_evaluate with what the object holds."""
+        """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
         var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
@@ -1000,15 +1273,15 @@ struct LsodaDenseOutput(Movable):
         var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTEGRATE_ODE_DENSE_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTEGRATE_ODE_DENSE_EVALUATE)]
+        self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
 
     def __call__(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """integrate.ode_dense_evaluate with what the object holds."""
+        """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
         var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
@@ -1021,7 +1294,7 @@ struct PPoly(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var c: FunctionArray, var x: FunctionArray, extrapolate: Optional[Value] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.piece_coefficients once and holds its answer: c, x, extrapolate, axis, device; the arrays are moved in."""
+        """Fits once and holds the answer: c, x, extrapolate, axis, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("c", c^)
         held.put_array("x", x^)
@@ -1033,7 +1306,7 @@ struct PPoly(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["c", "x"]
         var fit_values: List[String] = ["axis", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_PIECE_COEFFICIENTS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_PIECE_COEFFICIENTS), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["extrapolate", "axis", "device"]
@@ -1043,15 +1316,15 @@ struct PPoly(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_PPOLY), function_id(FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_PPOLY), function_id(_FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_EXTEND)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_PPOLY), function_id(FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_PPOLY), function_id(_FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_EXTEND)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly with what the object holds."""
+        """Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         if nu:
@@ -1062,7 +1335,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_derivative with what the object holds."""
+        """The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -1076,7 +1349,7 @@ struct PPoly(Movable):
         return PPoly(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -1092,7 +1365,7 @@ struct PPoly(Movable):
         return PPoly(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_integrate with what the object holds."""
+        """The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -1102,7 +1375,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -1114,7 +1387,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -1124,7 +1397,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def extend(mut self, var c: FunctionArray, var x: FunctionArray) raises -> PPoly:
-        """interpolate.ppoly_extend with what the object holds: the changed object, this one stays as it is."""
+        """A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("c_new", c^)
         own.put_array("x_new", x^)
@@ -1144,7 +1417,7 @@ struct AAA(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, rtol: Optional[Float64] = None, max_terms: Optional[Int] = None, clean_up: Optional[Bool] = None, clean_up_tol: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.aaa_fit once and holds its answer: x, y, rtol, max_terms, clean_up, clean_up_tol, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, rtol, max_terms, clean_up, clean_up_tol, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -1160,7 +1433,7 @@ struct AAA(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y"]
         var fit_values: List[String] = ["rtol", "max_terms", "clean_up", "clean_up_tol", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_AAA_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_AAA_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["x", "y", "device"]
         held.hold(holds)
         var keeps: List[String] = ["support_points", "support_values", "weights", "errors"]
@@ -1168,15 +1441,15 @@ struct AAA(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_AAA_EVALUATE), function_id(FN_INTERPOLATE_AAA_POLES), function_id(FN_INTERPOLATE_AAA_RESIDUES), function_id(FN_INTERPOLATE_AAA_ROOTS), function_id(FN_INTERPOLATE_AAA_CLEAN_UP)]
+        self._ids = [function_id(_FN_INTERPOLATE_AAA_EVALUATE), function_id(_FN_INTERPOLATE_AAA_POLES), function_id(_FN_INTERPOLATE_AAA_RESIDUES), function_id(_FN_INTERPOLATE_AAA_ROOTS), function_id(_FN_INTERPOLATE_AAA_CLEAN_UP)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_AAA_EVALUATE), function_id(FN_INTERPOLATE_AAA_POLES), function_id(FN_INTERPOLATE_AAA_RESIDUES), function_id(FN_INTERPOLATE_AAA_ROOTS), function_id(FN_INTERPOLATE_AAA_CLEAN_UP)]
+        self._ids = [function_id(_FN_INTERPOLATE_AAA_EVALUATE), function_id(_FN_INTERPOLATE_AAA_POLES), function_id(_FN_INTERPOLATE_AAA_RESIDUES), function_id(_FN_INTERPOLATE_AAA_ROOTS), function_id(_FN_INTERPOLATE_AAA_CLEAN_UP)]
 
     def __call__(mut self, var z: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.aaa_evaluate with what the object holds."""
+        """The values of a rational function in barycentric form at points z of any shape, what SciPy's AAA computes when called: at a support point its value, at infinity the sum of w f over the sum of w, NaN at NaN. One thread a point on the GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("z", z^)
         var takes: List[String] = ["device"]
@@ -1184,28 +1457,28 @@ struct AAA(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def poles(mut self) raises -> FunctionOutputs:
-        """interpolate.aaa_poles with what the object holds."""
+        """The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["support_points", "weights"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def residues(mut self) raises -> FunctionOutputs:
-        """interpolate.aaa_residues with what the object holds."""
+        """The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["support_points", "support_values", "weights"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """interpolate.aaa_roots with what the object holds."""
+        """The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["support_points", "support_values", "weights"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def clean_up(mut self, cleanup_tol: Optional[Float64] = None) raises -> AAA:
-        """interpolate.aaa_clean_up with what the object holds: the changed object, this one stays as it is."""
+        """A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if cleanup_tol:
             own.put("cleanup_tol", named_float(cleanup_tol.value()))
@@ -1244,10 +1517,10 @@ struct Rbf(Movable):
         var holds: List[String] = ["args", "function", "epsilon", "smooth", "norm", "mode", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_RBF)]
+        self._ids = [function_id(_FN_INTERPOLATE_RBF)]
 
     def __call__(mut self, var xi: Points) raises -> FunctionOutputs:
-        """interpolate.rbf with what the object holds."""
+        """Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is not served. RBFInterpolator is the one for new code. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         var takes: List[String] = ["function", "epsilon", "smooth", "norm", "mode", "device"]
@@ -1280,15 +1553,15 @@ struct BivariateSpline(Movable):
         var holds: List[String] = ["tx", "ty", "c", "kx", "ky", "x", "y", "z", "w", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var x: FunctionArray, var y: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", x^)
         own.put_array("yi", y^)
@@ -1303,7 +1576,7 @@ struct BivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var xi: FunctionArray, var yi: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", xi^)
         own.put_array("yi", yi^)
@@ -1320,7 +1593,7 @@ struct BivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -1335,7 +1608,7 @@ struct BivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def integral(mut self, xa: Float64, xb: Float64, ya: Float64, yb: Float64) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_integral with what the object holds."""
+        """The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted. With what the object holds."""
         var own = HeldFit()
         own.put("xa", named_float(xa))
         own.put("xb", named_float(xb))
@@ -1346,21 +1619,21 @@ struct BivariateSpline(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made of knots and coefficients (a derivative too) has no data, and AttributeError says so. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[6], takes, own^)
@@ -1372,7 +1645,7 @@ struct NdBSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t: Points, var c: FunctionArray, var k: FunctionArray, extrapolate: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.ndbspline_fit once and holds its answer: t, c, k, extrapolate, device; the arrays are moved in."""
+        """Fits once and holds the answer: t, c, k, extrapolate, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_points("t", t^)
         held.put_array("c", c^)
@@ -1383,7 +1656,7 @@ struct NdBSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t", "c", "k"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_NDBSPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_NDBSPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["extrapolate", "device"]
@@ -1393,15 +1666,15 @@ struct NdBSpline(Movable):
         var integers: List[String] = ["k"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_NDBSPLINE), function_id(FN_INTERPOLATE_NDBSPLINE_DERIVATIVE)]
+        self._ids = [function_id(_FN_INTERPOLATE_NDBSPLINE), function_id(_FN_INTERPOLATE_NDBSPLINE_DERIVATIVE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_NDBSPLINE), function_id(FN_INTERPOLATE_NDBSPLINE_DERIVATIVE)]
+        self._ids = [function_id(_FN_INTERPOLATE_NDBSPLINE), function_id(_FN_INTERPOLATE_NDBSPLINE_DERIVATIVE)]
 
     def __call__(mut self, var xi: Points, var nu: Optional[FunctionArray] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ndbspline with what the object holds."""
+        """Evaluate a tensor-product spline in several dimensions, or a partial derivative of it, SciPy's NdBSpline(t, c, k)(xi, nu=, extrapolate=) in one call: the sum of c[i1, ..., iD] B(x1; i1, t1) ... B(xD; iD, tD), nu the order of the derivative along each axis. A point outside an axis's [t[k], t[n]] goes on with the end pieces, or with extrapolate=False is NaN. float64, one thread a point on the GPU, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         if nu:
@@ -1412,7 +1685,7 @@ struct NdBSpline(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, var nu: FunctionArray) raises -> NdBSpline:
-        """interpolate.ndbspline_derivative with what the object holds."""
+        """The partial derivative of a tensor-product spline as another one, SciPy's NdBSpline.derivative(nu): along each axis the coefficients' differences as splder takes them. An axis differentiated more often than its degree makes the spline 0, of degree 0 on that axis's knots. With what the object holds."""
         var own = HeldFit()
         own.put_array("nu", nu^)
         var takes: List[String] = ["device"]
@@ -1425,7 +1698,7 @@ struct NdBSpline(Movable):
         return NdBSpline(wrapped=made^)
 
 def ppoly_from_spline(var t: FunctionArray, var c: FunctionArray, k: Int, device: Optional[String] = None) raises -> PPoly:
-    """A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1]. The arrays are moved in."""
+    """A spline (t, c, k) as the piecewise polynomial PPoly(c, x), SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1]. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("t", t^)
     held.put_array("c", c^)
@@ -1454,7 +1727,7 @@ struct FloaterHormannInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var points: FunctionArray, var values: FunctionArray, d: Optional[Int] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.floater_hormann_weights once and holds its answer: points, values, d, axis, device; the arrays are moved in."""
+        """Fits once and holds the answer: points, values, d, axis, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("points", points^)
         held.put_array("values", values^)
@@ -1466,7 +1739,7 @@ struct FloaterHormannInterpolator(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["points"]
         var fit_values: List[String] = ["d", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS), fit_arrays, fit_values)
         var holds: List[String] = ["points", "values", "axis", "device"]
         held.hold(holds)
         var keeps: List[String] = ["wi"]
@@ -1474,10 +1747,10 @@ struct FloaterHormannInterpolator(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE)]
+        self._ids = [function_id(_FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE)]
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.floater_hormann_interpolate with what the object holds."""
+        """Evaluate Floater and Hormann's rational interpolant with the weights that it holds, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["axis", "device"]
@@ -1490,7 +1763,7 @@ struct SmoothBivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var z: FunctionArray, var w: Optional[FunctionArray] = None, var bbox: Optional[FunctionArray] = None, kx: Optional[Int] = None, ky: Optional[Int] = None, s: Optional[Float64] = None, eps: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.smooth_bivariate_spline_fit once and holds its answer: x, y, z, w, bbox, kx, ky, s, eps, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, z, w, bbox, kx, ky, s, eps, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -1511,7 +1784,7 @@ struct SmoothBivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "z", "w", "bbox"]
         var fit_values: List[String] = ["kx", "ky", "s", "eps", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["x", "y", "z", "w", "device"]
         held.hold(holds)
         var keeps: List[String] = ["tx", "ty", "c", "kx", "ky"]
@@ -1519,10 +1792,10 @@ struct SmoothBivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var x: FunctionArray, var y: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", x^)
         own.put_array("yi", y^)
@@ -1537,7 +1810,7 @@ struct SmoothBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var xi: FunctionArray, var yi: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", xi^)
         own.put_array("yi", yi^)
@@ -1554,7 +1827,7 @@ struct SmoothBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -1569,7 +1842,7 @@ struct SmoothBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def integral(mut self, xa: Float64, xb: Float64, ya: Float64, yb: Float64) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_integral with what the object holds."""
+        """The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted. With what the object holds."""
         var own = HeldFit()
         own.put("xa", named_float(xa))
         own.put("xb", named_float(xb))
@@ -1580,21 +1853,21 @@ struct SmoothBivariateSpline(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made of knots and coefficients (a derivative too) has no data, and AttributeError says so. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[6], takes, own^)
@@ -1606,7 +1879,7 @@ struct NdPPoly(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var c: FunctionArray, var x: Points, extrapolate: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.ndppoly_fit once and holds its answer: c, x, extrapolate, device; the arrays are moved in."""
+        """Fits once and holds the answer: c, x, extrapolate, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("c", c^)
         held.put_points("x", x^)
@@ -1616,7 +1889,7 @@ struct NdPPoly(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["c", "x"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_NDPPOLY_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_NDPPOLY_FIT), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["extrapolate", "device"]
@@ -1626,15 +1899,15 @@ struct NdPPoly(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_NDPPOLY), function_id(FN_INTERPOLATE_NDPPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_NDPPOLY_INTEGRATE), function_id(FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D)]
+        self._ids = [function_id(_FN_INTERPOLATE_NDPPOLY), function_id(_FN_INTERPOLATE_NDPPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_NDPPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_NDPPOLY), function_id(FN_INTERPOLATE_NDPPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_NDPPOLY_INTEGRATE), function_id(FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D)]
+        self._ids = [function_id(_FN_INTERPOLATE_NDPPOLY), function_id(_FN_INTERPOLATE_NDPPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_NDPPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D)]
 
     def __call__(mut self, var x: Points, var nu: Optional[FunctionArray] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ndppoly with what the object holds."""
+        """Evaluate a piecewise tensor-product polynomial, or a partial derivative of it, SciPy's NdPPoly(c, x)(xnew, nu, extrapolate) in one call. In the piece that holds the point the value is the sum of c[j1, ..., i1, ...] times the products of (x - x[i])^(k - 1 - j) of the axes. A piece is half open, the last one closed; beyond the breakpoints the end pieces go on, or with extrapolate=False the value is NaN. float64, one thread a point on the GPU, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xnew", x^)
         if nu:
@@ -1645,7 +1918,7 @@ struct NdPPoly(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, var nu: FunctionArray) raises -> NdPPoly:
-        """interpolate.ndppoly_derivative with what the object holds."""
+        """The partial derivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.derivative(nu); a negative order is an antiderivative. With what the object holds."""
         var own = HeldFit()
         own.put_array("nu", nu^)
         var takes: List[String] = ["device"]
@@ -1658,7 +1931,7 @@ struct NdPPoly(Movable):
         return NdPPoly(wrapped=made^)
 
     def antiderivative(mut self, var nu: FunctionArray) raises -> NdPPoly:
-        """interpolate.ndppoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.antiderivative(nu): along each axis taken nu times, continuous and zero at the first breakpoint; a negative order is a derivative. With what the object holds."""
         var own = HeldFit()
         own.put_array("nu", nu^)
         var takes: List[String] = ["device"]
@@ -1671,7 +1944,7 @@ struct NdPPoly(Movable):
         return NdPPoly(wrapped=made^)
 
     def integrate(mut self, var ranges: FunctionArray, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ndppoly_integrate with what the object holds."""
+        """The integral of a piecewise tensor-product polynomial over a box, SciPy's NdPPoly.integrate(ranges, extrapolate): ranges has a row (a, b) an axis. An end beyond the breakpoints goes on with the end pieces, or with extrapolate=False the integral is NaN. With what the object holds."""
         var own = HeldFit()
         own.put_array("ranges", ranges^)
         if extrapolate:
@@ -1680,7 +1953,7 @@ struct NdPPoly(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def integrate_1d(mut self, a: Float64, b: Float64, axis: Int, extrapolate: Optional[Value] = None) raises -> NdPPoly:
-        """interpolate.ndppoly_integrate_1d with what the object holds."""
+        """The integral of a piecewise tensor-product polynomial along one axis, from a to b, as the polynomial of the axes left, SciPy's NdPPoly.integrate_1d(a, b, axis, extrapolate). Of one axis c is the integral itself and x is empty. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -1700,7 +1973,7 @@ struct NdPPoly(Movable):
         return NdPPoly(wrapped=made^)
 
 def ppoly_from_bernstein_basis(var c: FunctionArray, var x: FunctionArray, device: Optional[String] = None) raises -> PPoly:
-    """A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x. The arrays are moved in."""
+    """A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what a PPoly holds. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("c", c^)
     held.put_array("x", x^)
@@ -1728,7 +2001,7 @@ struct LSQBivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var z: FunctionArray, var tx: FunctionArray, var ty: FunctionArray, var w: Optional[FunctionArray] = None, var bbox: Optional[FunctionArray] = None, kx: Optional[Int] = None, ky: Optional[Int] = None, eps: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.lsq_bivariate_spline_fit once and holds its answer: x, y, z, tx, ty, w, bbox, kx, ky, eps, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, z, tx, ty, w, bbox, kx, ky, eps, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -1749,7 +2022,7 @@ struct LSQBivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "z", "tx", "ty", "w", "bbox"]
         var fit_values: List[String] = ["kx", "ky", "eps", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["x", "y", "z", "w", "device"]
         held.hold(holds)
         var keeps: List[String] = ["tx", "ty", "c", "kx", "ky"]
@@ -1757,10 +2030,10 @@ struct LSQBivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var x: FunctionArray, var y: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", x^)
         own.put_array("yi", y^)
@@ -1775,7 +2048,7 @@ struct LSQBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var xi: FunctionArray, var yi: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", xi^)
         own.put_array("yi", yi^)
@@ -1792,7 +2065,7 @@ struct LSQBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -1807,7 +2080,7 @@ struct LSQBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def integral(mut self, xa: Float64, xb: Float64, ya: Float64, yb: Float64) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_integral with what the object holds."""
+        """The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted. With what the object holds."""
         var own = HeldFit()
         own.put("xa", named_float(xa))
         own.put("xb", named_float(xb))
@@ -1818,21 +2091,21 @@ struct LSQBivariateSpline(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made of knots and coefficients (a derivative too) has no data, and AttributeError says so. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[6], takes, own^)
@@ -1844,7 +2117,7 @@ struct CubicSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, axis: Optional[Int] = None, bc_type: Optional[String] = None, extrapolate: Optional[Value] = None, bc_type_end: Optional[String] = None, var bc_start: Optional[FunctionArray] = None, var bc_end: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.cubic_spline once and holds its answer: x, y, axis, bc_type, extrapolate, bc_type_end, bc_start, bc_end, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, axis, bc_type, extrapolate, bc_type_end, bc_start, bc_end, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -1864,7 +2137,7 @@ struct CubicSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "bc_start", "bc_end"]
         var fit_values: List[String] = ["axis", "bc_type", "bc_type_end", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_CUBIC_SPLINE), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_CUBIC_SPLINE), fit_arrays, fit_values)
         if held.lacks("extrapolate") and held.says("bc_type", "periodic"):
             held.put("extrapolate", named_text(String("periodic")))
         if held.lacks("extrapolate"):
@@ -1876,10 +2149,10 @@ struct CubicSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_PPOLY), function_id(FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_PPOLY), function_id(_FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_EXTEND)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly with what the object holds."""
+        """Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         if nu:
@@ -1890,7 +2163,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_derivative with what the object holds."""
+        """The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -1904,7 +2177,7 @@ struct CubicSpline(Movable):
         return PPoly(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -1920,7 +2193,7 @@ struct CubicSpline(Movable):
         return PPoly(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_integrate with what the object holds."""
+        """The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -1930,7 +2203,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -1942,7 +2215,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -1952,7 +2225,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def extend(mut self, var c: FunctionArray, var x: FunctionArray) raises -> PPoly:
-        """interpolate.ppoly_extend with what the object holds: the changed object, this one stays as it is."""
+        """A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("c_new", c^)
         own.put_array("x_new", x^)
@@ -1972,7 +2245,7 @@ struct RectBivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var z: FunctionArray, var bbox: Optional[FunctionArray] = None, kx: Optional[Int] = None, ky: Optional[Int] = None, s: Optional[Float64] = None, maxit: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.rect_bivariate_spline_fit once and holds its answer: x, y, z, bbox, kx, ky, s, maxit, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, z, bbox, kx, ky, s, maxit, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -1991,7 +2264,7 @@ struct RectBivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "z", "bbox"]
         var fit_values: List[String] = ["kx", "ky", "s", "maxit", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["x", "y", "z", "device"]
         held.hold(holds)
         var keeps: List[String] = ["tx", "ty", "c", "kx", "ky", "w"]
@@ -1999,10 +2272,10 @@ struct RectBivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var x: FunctionArray, var y: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", x^)
         own.put_array("yi", y^)
@@ -2017,7 +2290,7 @@ struct RectBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var xi: FunctionArray, var yi: FunctionArray, dx: Optional[Int] = None, dy: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_evaluate with what the object holds."""
+        """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xi", xi^)
         own.put_array("yi", yi^)
@@ -2034,7 +2307,7 @@ struct RectBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -2049,7 +2322,7 @@ struct RectBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def integral(mut self, xa: Float64, xb: Float64, ya: Float64, yb: Float64) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_integral with what the object holds."""
+        """The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted. With what the object holds."""
         var own = HeldFit()
         own.put("xa", named_float(xa))
         own.put("xb", named_float(xb))
@@ -2060,21 +2333,21 @@ struct RectBivariateSpline(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made of knots and coefficients (a derivative too) has no data, and AttributeError says so. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[6], takes, own^)
@@ -2086,7 +2359,7 @@ struct CubicHermiteSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var dydx: FunctionArray, axis: Optional[Int] = None, extrapolate: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.cubic_hermite_spline once and holds its answer: x, y, dydx, axis, extrapolate, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, dydx, axis, extrapolate, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -2099,7 +2372,7 @@ struct CubicHermiteSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "dydx"]
         var fit_values: List[String] = ["axis", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_CUBIC_HERMITE_SPLINE), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_CUBIC_HERMITE_SPLINE), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["axis", "extrapolate", "device"]
@@ -2109,10 +2382,10 @@ struct CubicHermiteSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_PPOLY), function_id(FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_PPOLY), function_id(_FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_EXTEND)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly with what the object holds."""
+        """Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         if nu:
@@ -2123,7 +2396,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_derivative with what the object holds."""
+        """The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2137,7 +2410,7 @@ struct CubicHermiteSpline(Movable):
         return PPoly(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2153,7 +2426,7 @@ struct CubicHermiteSpline(Movable):
         return PPoly(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_integrate with what the object holds."""
+        """The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -2163,7 +2436,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2175,7 +2448,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2185,7 +2458,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def extend(mut self, var c: FunctionArray, var x: FunctionArray) raises -> PPoly:
-        """interpolate.ppoly_extend with what the object holds: the changed object, this one stays as it is."""
+        """A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("c_new", c^)
         own.put_array("x_new", x^)
@@ -2225,10 +2498,10 @@ struct SphereBivariateSpline(Movable):
         var holds: List[String] = ["tx", "ty", "c", "kx", "ky", "theta", "phi", "r", "w", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2243,7 +2516,7 @@ struct SphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2260,7 +2533,7 @@ struct SphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -2275,21 +2548,21 @@ struct SphereBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's RectSphereBivariateSpline adds the poles' own.). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[5], takes, own^)
@@ -2301,7 +2574,7 @@ struct PchipInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, axis: Optional[Int] = None, extrapolate: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.pchip_interpolator once and holds its answer: x, y, axis, extrapolate, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, axis, extrapolate, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -2313,7 +2586,7 @@ struct PchipInterpolator(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y"]
         var fit_values: List[String] = ["axis", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_PCHIP_INTERPOLATOR), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_PCHIP_INTERPOLATOR), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["axis", "extrapolate", "device"]
@@ -2323,10 +2596,10 @@ struct PchipInterpolator(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_PPOLY), function_id(FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_PPOLY), function_id(_FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_EXTEND)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly with what the object holds."""
+        """Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         if nu:
@@ -2337,7 +2610,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_derivative with what the object holds."""
+        """The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2351,7 +2624,7 @@ struct PchipInterpolator(Movable):
         return PPoly(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2367,7 +2640,7 @@ struct PchipInterpolator(Movable):
         return PPoly(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_integrate with what the object holds."""
+        """The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -2377,7 +2650,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2389,7 +2662,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2399,7 +2672,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def extend(mut self, var c: FunctionArray, var x: FunctionArray) raises -> PPoly:
-        """interpolate.ppoly_extend with what the object holds: the changed object, this one stays as it is."""
+        """A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("c_new", c^)
         own.put_array("x_new", x^)
@@ -2419,7 +2692,7 @@ struct SmoothSphereBivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var theta: FunctionArray, var phi: FunctionArray, var r: FunctionArray, var w: Optional[FunctionArray] = None, s: Optional[Float64] = None, eps: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.smooth_sphere_bivariate_spline_fit once and holds its answer: theta, phi, r, w, s, eps, device; the arrays are moved in."""
+        """Fits once and holds the answer: theta, phi, r, w, s, eps, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("theta", theta^)
         held.put_array("phi", phi^)
@@ -2434,7 +2707,7 @@ struct SmoothSphereBivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["theta", "phi", "r", "w"]
         var fit_values: List[String] = ["s", "eps", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["theta", "phi", "r", "w", "device"]
         held.hold(holds)
         var keeps: List[String] = ["tx", "ty", "c", "kx", "ky"]
@@ -2442,10 +2715,10 @@ struct SmoothSphereBivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2460,7 +2733,7 @@ struct SmoothSphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2477,7 +2750,7 @@ struct SmoothSphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -2492,21 +2765,21 @@ struct SmoothSphereBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's RectSphereBivariateSpline adds the poles' own.). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[5], takes, own^)
@@ -2518,7 +2791,7 @@ struct Akima1DInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, axis: Optional[Int] = None, method: Optional[String] = None, extrapolate: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.akima1d_interpolator once and holds its answer: x, y, axis, method, extrapolate, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, axis, method, extrapolate, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -2532,7 +2805,7 @@ struct Akima1DInterpolator(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y"]
         var fit_values: List[String] = ["axis", "method", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_AKIMA1D_INTERPOLATOR), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_AKIMA1D_INTERPOLATOR), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(False))
         var holds: List[String] = ["axis", "extrapolate", "device"]
@@ -2542,10 +2815,10 @@ struct Akima1DInterpolator(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_PPOLY), function_id(FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_ROOTS), function_id(FN_INTERPOLATE_PPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_PPOLY), function_id(_FN_INTERPOLATE_PPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_PPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_ROOTS), function_id(_FN_INTERPOLATE_PPOLY_EXTEND)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly with what the object holds."""
+        """Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         if nu:
@@ -2556,7 +2829,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_derivative with what the object holds."""
+        """The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2570,7 +2843,7 @@ struct Akima1DInterpolator(Movable):
         return PPoly(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> PPoly:
-        """interpolate.ppoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2586,7 +2859,7 @@ struct Akima1DInterpolator(Movable):
         return PPoly(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_integrate with what the object holds."""
+        """The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -2596,7 +2869,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2608,7 +2881,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.ppoly_roots with what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2618,7 +2891,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def extend(mut self, var c: FunctionArray, var x: FunctionArray) raises -> PPoly:
-        """interpolate.ppoly_extend with what the object holds: the changed object, this one stays as it is."""
+        """A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("c_new", c^)
         own.put_array("x_new", x^)
@@ -2638,7 +2911,7 @@ struct LSQSphereBivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var theta: FunctionArray, var phi: FunctionArray, var r: FunctionArray, var tt: FunctionArray, var tp: FunctionArray, var w: Optional[FunctionArray] = None, eps: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.lsq_sphere_bivariate_spline_fit once and holds its answer: theta, phi, r, tt, tp, w, eps, device; the arrays are moved in."""
+        """Fits once and holds the answer: theta, phi, r, tt, tp, w, eps, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("theta", theta^)
         held.put_array("phi", phi^)
@@ -2653,7 +2926,7 @@ struct LSQSphereBivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["theta", "phi", "r", "tt", "tp", "w"]
         var fit_values: List[String] = ["eps", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["theta", "phi", "r", "w", "device"]
         held.hold(holds)
         var keeps: List[String] = ["tx", "ty", "c", "kx", "ky"]
@@ -2661,10 +2934,10 @@ struct LSQSphereBivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2679,7 +2952,7 @@ struct LSQSphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2696,7 +2969,7 @@ struct LSQSphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -2711,21 +2984,21 @@ struct LSQSphereBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's RectSphereBivariateSpline adds the poles' own.). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[5], takes, own^)
@@ -2737,7 +3010,7 @@ struct BPoly(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var c: FunctionArray, var x: FunctionArray, extrapolate: Optional[Value] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.piece_coefficients once and holds its answer: c, x, extrapolate, axis, device; the arrays are moved in."""
+        """Fits once and holds the answer: c, x, extrapolate, axis, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("c", c^)
         held.put_array("x", x^)
@@ -2749,7 +3022,7 @@ struct BPoly(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["c", "x"]
         var fit_values: List[String] = ["axis", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_PIECE_COEFFICIENTS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_PIECE_COEFFICIENTS), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["extrapolate", "axis", "device"]
@@ -2759,15 +3032,15 @@ struct BPoly(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BPOLY), function_id(FN_INTERPOLATE_BPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_BPOLY_INTEGRATE), function_id(FN_INTERPOLATE_BPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_BPOLY), function_id(_FN_INTERPOLATE_BPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_BPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_BPOLY_EXTEND)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_BPOLY), function_id(FN_INTERPOLATE_BPOLY_DERIVATIVE), function_id(FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE), function_id(FN_INTERPOLATE_BPOLY_INTEGRATE), function_id(FN_INTERPOLATE_BPOLY_EXTEND)]
+        self._ids = [function_id(_FN_INTERPOLATE_BPOLY), function_id(_FN_INTERPOLATE_BPOLY_DERIVATIVE), function_id(_FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE), function_id(_FN_INTERPOLATE_BPOLY_INTEGRATE), function_id(_FN_INTERPOLATE_BPOLY_EXTEND)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.bpoly with what the object holds."""
+        """Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one call, float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th Bernstein polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for a derivative of that order. The same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         if nu:
@@ -2778,7 +3051,7 @@ struct BPoly(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> BPoly:
-        """interpolate.bpoly_derivative with what the object holds."""
+        """The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one constant piece of zeros where nothing is left. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2792,7 +3065,7 @@ struct BPoly(Movable):
         return BPoly(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> BPoly:
-        """interpolate.bpoly_antiderivative with what the object holds."""
+        """The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most 32 coefficients a piece. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("nu", named_int(nu.value()))
@@ -2808,7 +3081,7 @@ struct BPoly(Movable):
         return BPoly(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.bpoly_integrate with what the object holds."""
+        """The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -2818,7 +3091,7 @@ struct BPoly(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def extend(mut self, var c: FunctionArray, var x: FunctionArray) raises -> BPoly:
-        """interpolate.bpoly_extend with what the object holds: the changed object, this one stays as it is."""
+        """More pieces at one end of a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("c_new", c^)
         own.put_array("x_new", x^)
@@ -2838,7 +3111,7 @@ struct RectSphereBivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var u: FunctionArray, var v: FunctionArray, var r: FunctionArray, s: Optional[Float64] = None, var pole_continuity: Optional[FunctionArray] = None, var pole_values: Optional[FunctionArray] = None, var pole_exact: Optional[FunctionArray] = None, var pole_flat: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.rect_sphere_bivariate_spline_fit once and holds its answer: u, v, r, s, pole_continuity, pole_values, pole_exact, pole_flat, device; the arrays are moved in."""
+        """Fits once and holds the answer: u, v, r, s, pole_continuity, pole_values, pole_exact, pole_flat, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("u", u^)
         held.put_array("v", v^)
@@ -2857,7 +3130,7 @@ struct RectSphereBivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["u", "v", "r", "pole_continuity", "pole_values", "pole_exact", "pole_flat"]
         var fit_values: List[String] = ["s", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["r", "device"]
         held.hold(holds)
         var keeps: List[String] = ["tx", "ty", "c", "kx", "ky", "theta", "phi", "w"]
@@ -2865,10 +3138,10 @@ struct RectSphereBivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
+        self._ids = [function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL)]
 
     def __call__(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2883,7 +3156,7 @@ struct RectSphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def ev(mut self, var theta: FunctionArray, var phi: FunctionArray, dtheta: Optional[Int] = None, dphi: Optional[Int] = None, grid: Optional[Bool] = None) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
+        """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. With what the object holds."""
         var own = HeldFit()
         own.put_array("thetai", theta^)
         own.put_array("phii", phi^)
@@ -2900,7 +3173,7 @@ struct RectSphereBivariateSpline(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def partial_derivative(mut self, dx: Int, dy: Int) raises -> BivariateSpline:
-        """interpolate.bivariate_spline_derivative with what the object holds."""
+        """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. With what the object holds."""
         var own = HeldFit()
         own.put("dx", named_int(dx))
         own.put("dy", named_int(dy))
@@ -2915,27 +3188,27 @@ struct RectSphereBivariateSpline(Movable):
         return BivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_knots with what the object holds."""
+        """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["tx", "ty"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.bivariate_spline_coeffs with what the object holds."""
+        """The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         var uses: List[String] = ["tx", "ty", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.sphere_bivariate_spline_residual with what the object holds."""
+        """The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's RectSphereBivariateSpline adds the poles' own.). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[5], takes, own^)
 
 def bpoly_from_power_basis(var c: FunctionArray, var x: FunctionArray, device: Optional[String] = None) raises -> BPoly:
-    """A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]]. The arrays are moved in."""
+    """A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what a BPoly holds. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]]. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("c", c^)
     held.put_array("x", x^)
@@ -2987,7 +3260,7 @@ struct BSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var t: FunctionArray, var c: FunctionArray, k: Int, extrapolate: Optional[Value] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.spline_coefficients once and holds its answer: t, c, k, extrapolate, axis, device; the arrays are moved in."""
+        """Fits once and holds the answer: t, c, k, extrapolate, axis, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("t", t^)
         held.put_array("c", c^)
@@ -3000,7 +3273,7 @@ struct BSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t", "c"]
         var fit_values: List[String] = ["k", "axis", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_SPLINE_COEFFICIENTS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_SPLINE_COEFFICIENTS), fit_arrays, fit_values)
         if held.lacks("extrapolate"):
             held.put("extrapolate", named_bool(True))
         var holds: List[String] = ["extrapolate", "axis", "device"]
@@ -3010,15 +3283,15 @@ struct BSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BSPLINE), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_INSERT)]
+        self._ids = [function_id(_FN_INTERPOLATE_BSPLINE), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_INSERT)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_BSPLINE), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_INSERT)]
+        self._ids = [function_id(_FN_INTERPOLATE_BSPLINE), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_INSERT)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.bspline with what the object holds."""
+        """Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if nu:
@@ -3029,7 +3302,7 @@ struct BSpline(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, nu: Optional[Int] = None) raises -> BSpline:
-        """interpolate.splder with what the object holds."""
+        """The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("n", named_int(nu.value()))
@@ -3043,7 +3316,7 @@ struct BSpline(Movable):
         return BSpline(wrapped=made^)
 
     def antiderivative(mut self, nu: Optional[Int] = None) raises -> BSpline:
-        """interpolate.splantider with what the object holds."""
+        """The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if nu:
             own.put("n", named_int(nu.value()))
@@ -3059,7 +3332,7 @@ struct BSpline(Movable):
         return BSpline(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.splint with what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -3069,7 +3342,7 @@ struct BSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def insert_knot(mut self, x: Float64, m: Optional[Int] = None) raises -> BSpline:
-        """interpolate.insert with what the object holds."""
+        """The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). With what the object holds."""
         var own = HeldFit()
         own.put("x", named_float(x))
         if m:
@@ -3105,7 +3378,7 @@ def bspline_basis_element(var t: FunctionArray, device: Optional[String] = None)
     return BSpline(wrapped=held^)
 
 def bspline_from_power_basis(var c: FunctionArray, var x: FunctionArray, bc_type: Optional[String] = None, device: Optional[String] = None) raises -> BSpline:
-    """A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4]. The arrays are moved in."""
+    """A cubic spline given by its pieces (a CubicSpline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4]. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("c", c^)
     held.put_array("x", x^)
@@ -3131,7 +3404,7 @@ def bspline_from_power_basis(var c: FunctionArray, var x: FunctionArray, bc_type
     return BSpline(wrapped=held^)
 
 def make_interp_spline(var x: FunctionArray, var y: FunctionArray, k: Optional[Int] = None, var t: Optional[FunctionArray] = None, bc_type: Optional[String] = None, axis: Optional[Int] = None, check_finite: Optional[Bool] = None, bc_type_end: Optional[String] = None, var deriv_l_ords: Optional[FunctionArray] = None, var deriv_l_vals: Optional[FunctionArray] = None, var deriv_r_ords: Optional[FunctionArray] = None, var deriv_r_vals: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> BSpline:
-    """The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3]. The arrays are moved in."""
+    """The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); the spline it answers repeats beyond them where extrapolate is 'periodic'. The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3]. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("x", x^)
     held.put_array("y", y^)
@@ -3270,7 +3543,7 @@ def make_smoothing_spline(var x: FunctionArray, var y: FunctionArray, var w: Opt
     return BSpline(wrapped=held^)
 
 struct interp1d(Movable):
-    """A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included."""
+    """A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call, a spline's equations included."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3299,10 +3572,10 @@ struct interp1d(Movable):
         var holds: List[String] = ["x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_INTERP1D_VALUES)]
+        self._ids = [function_id(_FN_INTERPOLATE_INTERP1D_VALUES)]
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.interp1d_values with what the object holds."""
+        """Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("xnew", x^)
         var takes: List[String] = ["kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"]
@@ -3333,7 +3606,7 @@ struct RegularGridInterpolator(Movable):
         self._ids = [function_id(FN_INTERPOLATE_INTERPN)]
 
     def __call__(mut self, var xi: Points, method: Optional[String] = None) raises -> FunctionOutputs:
-        """interpolate.interpn with what the object holds."""
+        """Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on; 'splinef2d', RectBivariateSpline's surface through the data, for two dimensions only and without extrapolation: the values of 'cubic'. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         if method:
@@ -3342,7 +3615,7 @@ struct RegularGridInterpolator(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
 struct RBFInterpolator(Movable):
-    """Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call."""
+    """Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call: ask for many points in one call."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3369,17 +3642,19 @@ struct RBFInterpolator(Movable):
         var holds: List[String] = ["y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "smoothing_points", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_RBF_INTERPOLATOR)]
+        self._ids = [function_id(_FN_INTERPOLATE_RBF_INTERPOLATOR)]
 
-    def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.rbf_interpolator with what the object holds."""
+    def __call__(mut self, var x: FunctionArray, gradient: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance, scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log r), 'cubic' (r^3), 'quintic' (-r^5), 'multiquadric' (-sqrt(1 + r^2)), 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian' (exp(-r^2)); the last four need epsilon. smoothing, one number (or smoothing_points, one a point), lets the surface pass by the data. With neighbors each point asked for has the system of its nearest data points only (a KD tree's, over float32 coordinates). A system is solved by LU with partial pivoting in place: with n points and a polynomial of p terms it takes 8 (n + p)^2 bytes (0.8 GB for 10,000 points), so many points call for neighbors. LinAlgError for a singular one. The same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if gradient:
+            own.put("gradient", named_bool(gradient.value()))
         var takes: List[String] = ["neighbors", "smoothing", "kernel", "epsilon", "degree", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct NearestNDInterpolator(Movable):
-    """The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator)."""
+    """The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3396,10 +3671,10 @@ struct NearestNDInterpolator(Movable):
         var holds: List[String] = ["x", "y", "rescale", "tree_options", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR)]
+        self._ids = [function_id(_FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR)]
 
     def __call__(mut self, var xi: Points, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
-        """interpolate.nearest_nd_interpolator with what the object holds."""
+        """The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         if eps:
@@ -3420,7 +3695,7 @@ struct LinearNDInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var points: FunctionArray, var values: FunctionArray, fill_value: Optional[Float64] = None, rescale: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.linear_nd_fit once and holds its answer: points, values, fill_value, rescale, device; the arrays are moved in."""
+        """Fits once and holds the answer: points, values, fill_value, rescale, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("points", points^)
         held.put_array("values", values^)
@@ -3432,7 +3707,7 @@ struct LinearNDInterpolator(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["points"]
         var fit_values: List[String] = ["rescale", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_LINEAR_ND_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_LINEAR_ND_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["points", "values", "fill_value", "rescale", "device"]
         held.hold(holds)
         var keeps: List[String] = ["simplices", "neighbors"]
@@ -3440,10 +3715,10 @@ struct LinearNDInterpolator(Movable):
         var integers: List[String] = ["simplices", "neighbors"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR)]
+        self._ids = [function_id(_FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR)]
 
     def __call__(mut self, var xi: Points, simplex_tolerance: Optional[Float64] = None) raises -> FunctionOutputs:
-        """interpolate.linear_nd_interpolator with what the object holds."""
+        """The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what a LinearNDInterpolator of these points holds: with them the plane's triangulation is not made again. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         if simplex_tolerance:
@@ -3458,7 +3733,7 @@ struct CloughTocher2DInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var points: FunctionArray, var values: FunctionArray, fill_value: Optional[Float64] = None, tol: Optional[Float64] = None, maxiter: Optional[Int] = None, rescale: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.clough_tocher_2d_fit once and holds its answer: points, values, fill_value, tol, maxiter, rescale, device; the arrays are moved in."""
+        """Fits once and holds the answer: points, values, fill_value, tol, maxiter, rescale, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("points", points^)
         held.put_array("values", values^)
@@ -3474,7 +3749,7 @@ struct CloughTocher2DInterpolator(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["points", "values"]
         var fit_values: List[String] = ["tol", "maxiter", "rescale", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["points", "values", "fill_value", "tol", "maxiter", "rescale", "device"]
         held.hold(holds)
         var keeps: List[String] = ["simplices", "neighbors", "gradients"]
@@ -3482,14 +3757,16 @@ struct CloughTocher2DInterpolator(Movable):
         var integers: List[String] = ["simplices", "neighbors"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR)]
+        self._ids = [function_id(_FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR)]
 
-    def __call__(mut self, var xi: Points, simplex_tolerance: Optional[Float64] = None) raises -> FunctionOutputs:
-        """interpolate.clough_tocher_2d_interpolator with what the object holds."""
+    def __call__(mut self, var xi: Points, simplex_tolerance: Optional[Float64] = None, gradient: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (LinearNDInterpolator's, which says how points on one circle are cut). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what a CloughTocher2DInterpolator of these data holds: with them nothing is fitted again. The same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         if simplex_tolerance:
             own.put("simplex_tolerance", named_float(simplex_tolerance.value()))
+        if gradient:
+            own.put("gradient", named_bool(gradient.value()))
         var takes: List[String] = ["fill_value", "tol", "maxiter", "rescale", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
@@ -3500,7 +3777,7 @@ struct BarycentricInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var xi: FunctionArray, var yi: FunctionArray, axis: Optional[Int] = None, var wi: Optional[FunctionArray] = None, rng: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.barycentric_weights once and holds its answer: xi, yi, axis, wi, rng, device; the arrays are moved in."""
+        """Fits once and holds the answer: xi, yi, axis, wi, rng, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("xi", xi^)
         held.put_array("yi", yi^)
@@ -3514,7 +3791,7 @@ struct BarycentricInterpolator(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["xi", "wi", "yi"]
         var fit_values: List[String] = ["rng", "axis", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_BARYCENTRIC_WEIGHTS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_BARYCENTRIC_WEIGHTS), fit_arrays, fit_values)
         var holds: List[String] = ["xi", "yi", "axis", "rng", "device"]
         held.hold(holds)
         var keeps: List[String] = ["wi"]
@@ -3522,22 +3799,22 @@ struct BarycentricInterpolator(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES), function_id(FN_INTERPOLATE_BARYCENTRIC_WEIGHTS), function_id(FN_INTERPOLATE_BARYCENTRIC_ADD_XI)]
+        self._ids = [function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(_FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES), function_id(_FN_INTERPOLATE_BARYCENTRIC_WEIGHTS), function_id(_FN_INTERPOLATE_BARYCENTRIC_ADD_XI)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES), function_id(FN_INTERPOLATE_BARYCENTRIC_WEIGHTS), function_id(FN_INTERPOLATE_BARYCENTRIC_ADD_XI)]
+        self._ids = [function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE), function_id(_FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES), function_id(_FN_INTERPOLATE_BARYCENTRIC_WEIGHTS), function_id(_FN_INTERPOLATE_BARYCENTRIC_ADD_XI)]
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.barycentric_interpolate with what the object holds."""
+        """Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["axis", "rng", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, var x: FunctionArray, der: Optional[Int] = None) raises -> FunctionOutputs:
-        """interpolate.barycentric_interpolate with what the object holds."""
+        """Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if der:
@@ -3548,7 +3825,7 @@ struct BarycentricInterpolator(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def derivatives(mut self, var x: FunctionArray, der: Optional[Int] = None) raises -> FunctionOutputs:
-        """interpolate.barycentric_derivatives with what the object holds."""
+        """The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if der:
@@ -3557,7 +3834,7 @@ struct BarycentricInterpolator(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def set_yi(mut self, var yi: FunctionArray, axis: Optional[Int] = None) raises -> BarycentricInterpolator:
-        """interpolate.barycentric_weights with what the object holds: the changed object, this one stays as it is."""
+        """The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once and holds as wi; barycentric_interpolate takes them too. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for, takes no part in them: where it is given, it must have one value a node along axis. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("yi", yi^)
         if axis:
@@ -3576,7 +3853,7 @@ struct BarycentricInterpolator(Movable):
         return BarycentricInterpolator(wrapped=made^)
 
     def add_xi(mut self, var xi: FunctionArray, var yi: FunctionArray) raises -> BarycentricInterpolator:
-        """interpolate.barycentric_add_xi with what the object holds: the changed object, this one stays as it is."""
+        """Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. The weights are those of the barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then another function. At most 4096 nodes, all different. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("xi_new", xi^)
         own.put_array("yi_new", yi^)
@@ -3607,17 +3884,17 @@ struct KroghInterpolator(Movable):
         var holds: List[String] = ["xi", "yi", "axis", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_KROGH_INTERPOLATE), function_id(FN_INTERPOLATE_KROGH_INTERPOLATE), function_id(FN_INTERPOLATE_KROGH_DERIVATIVES)]
+        self._ids = [function_id(FN_INTERPOLATE_KROGH_INTERPOLATE), function_id(FN_INTERPOLATE_KROGH_INTERPOLATE), function_id(_FN_INTERPOLATE_KROGH_DERIVATIVES)]
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.krogh_interpolate with what the object holds."""
+        """Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["axis", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, var x: FunctionArray, der: Optional[Int] = None) raises -> FunctionOutputs:
-        """interpolate.krogh_interpolate with what the object holds."""
+        """Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if der:
@@ -3628,7 +3905,7 @@ struct KroghInterpolator(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def derivatives(mut self, var x: FunctionArray, der: Optional[Int] = None) raises -> FunctionOutputs:
-        """interpolate.krogh_derivatives with what the object holds."""
+        """The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in one call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Nodes as krogh_interpolate takes them. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if der:
@@ -3643,7 +3920,7 @@ struct UnivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, s: Optional[Float64] = None, ext: Optional[Value] = None, check_finite: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.univariate_spline_fit once and holds its answer: x, y, w, xb, xe, k, s, ext, check_finite, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, w, xb, xe, k, s, ext, check_finite, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3665,7 +3942,7 @@ struct UnivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "w"]
         var fit_values: List[String] = ["xb", "xe", "k", "s", "check_finite", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("task"):
             held.put("task", named_int(1))
         var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "check_finite", "device", "task"]
@@ -3675,15 +3952,15 @@ struct UnivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
+        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(_FN_INTERPOLATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(_FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
+        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(_FN_INTERPOLATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(_FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, ext: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.splev with what the object holds."""
+        """Evaluate a spline or its derivative, SciPy's splev(x, tck, der, ext), float64. tck is the triple splrep answers (other languages give t, c and k). ext says what lies outside [t[k], t[n]]: 0 the end pieces, 1 zero, 2 ValueError, 3 the value at the end. c may hold one curve a row (SciPy's parametric form); the answer then has a row a curve. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if nu:
@@ -3695,7 +3972,7 @@ struct UnivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def derivative(mut self, n: Optional[Int] = None) raises -> UnivariateSpline:
-        """interpolate.splder with what the object holds."""
+        """The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. With what the object holds."""
         var own = HeldFit()
         if n:
             own.put("n", named_int(n.value()))
@@ -3710,7 +3987,7 @@ struct UnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def antiderivative(mut self, n: Optional[Int] = None) raises -> UnivariateSpline:
-        """interpolate.splantider with what the object holds."""
+        """The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if n:
             own.put("n", named_int(n.value()))
@@ -3725,27 +4002,27 @@ struct UnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_knots with what the object holds."""
+        """The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_coeffs with what the object holds."""
+        """The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_residual with what the object holds."""
+        """How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """interpolate.univariate_spline_fit with what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -3758,7 +4035,7 @@ struct UnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def integral(mut self, a: Float64, b: Float64) raises -> FunctionOutputs:
-        """interpolate.splint with what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -3767,7 +4044,7 @@ struct UnivariateSpline(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def derivatives(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.spalde with what the object holds."""
+        """A spline and all its derivatives at points, SciPy's spalde(x, tck): for each x of [t[k], t[n]] the k + 1 derivatives of orders 0 to k along a last axis (SciPy gives a list of them for several points). TypeError for a point outside. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["k", "device"]
@@ -3775,7 +4052,7 @@ struct UnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """interpolate.sproot with what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -3788,7 +4065,7 @@ struct InterpolatedUnivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, ext: Optional[Value] = None, check_finite: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.interpolated_univariate_spline_fit once and holds its answer: x, y, w, xb, xe, k, ext, check_finite, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, w, xb, xe, k, ext, check_finite, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3808,7 +4085,7 @@ struct InterpolatedUnivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "w"]
         var fit_values: List[String] = ["xb", "xe", "k", "check_finite", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("task"):
             held.put("task", named_int(1))
         var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "check_finite", "device", "task"]
@@ -3818,10 +4095,10 @@ struct InterpolatedUnivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
+        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(_FN_INTERPOLATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(_FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, ext: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.splev with what the object holds."""
+        """Evaluate a spline or its derivative, SciPy's splev(x, tck, der, ext), float64. tck is the triple splrep answers (other languages give t, c and k). ext says what lies outside [t[k], t[n]]: 0 the end pieces, 1 zero, 2 ValueError, 3 the value at the end. c may hold one curve a row (SciPy's parametric form); the answer then has a row a curve. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if nu:
@@ -3833,7 +4110,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def derivative(mut self, n: Optional[Int] = None) raises -> UnivariateSpline:
-        """interpolate.splder with what the object holds."""
+        """The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. With what the object holds."""
         var own = HeldFit()
         if n:
             own.put("n", named_int(n.value()))
@@ -3848,7 +4125,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def antiderivative(mut self, n: Optional[Int] = None) raises -> UnivariateSpline:
-        """interpolate.splantider with what the object holds."""
+        """The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if n:
             own.put("n", named_int(n.value()))
@@ -3863,27 +4140,27 @@ struct InterpolatedUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_knots with what the object holds."""
+        """The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_coeffs with what the object holds."""
+        """The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_residual with what the object holds."""
+        """How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """interpolate.univariate_spline_fit with what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -3896,7 +4173,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def integral(mut self, a: Float64, b: Float64) raises -> FunctionOutputs:
-        """interpolate.splint with what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -3905,7 +4182,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def derivatives(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.spalde with what the object holds."""
+        """A spline and all its derivatives at points, SciPy's spalde(x, tck): for each x of [t[k], t[n]] the k + 1 derivatives of orders 0 to k along a last axis (SciPy gives a list of them for several points). TypeError for a point outside. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["k", "device"]
@@ -3913,7 +4190,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """interpolate.sproot with what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -3926,7 +4203,7 @@ struct LSQUnivariateSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, var t: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, ext: Optional[Value] = None, check_finite: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.lsq_univariate_spline_fit once and holds its answer: x, y, t, w, xb, xe, k, ext, check_finite, device; the arrays are moved in."""
+        """Fits once and holds the answer: x, y, t, w, xb, xe, k, ext, check_finite, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3947,7 +4224,7 @@ struct LSQUnivariateSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "t", "w"]
         var fit_values: List[String] = ["xb", "xe", "k", "check_finite", "device"]
-        var got = held.fit(function_id(FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("task"):
             held.put("task", named_int(-1))
         var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "check_finite", "device", "task"]
@@ -3957,10 +4234,10 @@ struct LSQUnivariateSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(FN_INTERPOLATE_SPLINE_KNOTS), function_id(FN_INTERPOLATE_SPLINE_COEFFS), function_id(FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
+        self._ids = [function_id(FN_INTERPOLATE_SPLEV), function_id(FN_INTERPOLATE_SPLDER), function_id(FN_INTERPOLATE_SPLANTIDER), function_id(_FN_INTERPOLATE_SPLINE_KNOTS), function_id(_FN_INTERPOLATE_SPLINE_COEFFS), function_id(_FN_INTERPOLATE_SPLINE_RESIDUAL), function_id(_FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), function_id(FN_INTERPOLATE_SPLINT), function_id(FN_INTERPOLATE_SPALDE), function_id(FN_INTERPOLATE_SPROOT)]
 
     def __call__(mut self, var x: FunctionArray, nu: Optional[Int] = None, ext: Optional[Value] = None) raises -> FunctionOutputs:
-        """interpolate.splev with what the object holds."""
+        """Evaluate a spline or its derivative, SciPy's splev(x, tck, der, ext), float64. tck is the triple splrep answers (other languages give t, c and k). ext says what lies outside [t[k], t[n]]: 0 the end pieces, 1 zero, 2 ValueError, 3 the value at the end. c may hold one curve a row (SciPy's parametric form); the answer then has a row a curve. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if nu:
@@ -3972,7 +4249,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def derivative(mut self, n: Optional[Int] = None) raises -> UnivariateSpline:
-        """interpolate.splder with what the object holds."""
+        """The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. With what the object holds."""
         var own = HeldFit()
         if n:
             own.put("n", named_int(n.value()))
@@ -3987,7 +4264,7 @@ struct LSQUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def antiderivative(mut self, n: Optional[Int] = None) raises -> UnivariateSpline:
-        """interpolate.splantider with what the object holds."""
+        """The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         if n:
             own.put("n", named_int(n.value()))
@@ -4002,27 +4279,27 @@ struct LSQUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def get_knots(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_knots with what the object holds."""
+        """The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def get_coeffs(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_coeffs with what the object holds."""
+        """The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def get_residual(mut self) raises -> FunctionOutputs:
-        """interpolate.spline_residual with what the object holds."""
+        """How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """interpolate.univariate_spline_fit with what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -4035,7 +4312,7 @@ struct LSQUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def integral(mut self, a: Float64, b: Float64) raises -> FunctionOutputs:
-        """interpolate.splint with what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -4044,7 +4321,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def derivatives(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """interpolate.spalde with what the object holds."""
+        """A spline and all its derivatives at points, SciPy's spalde(x, tck): for each x of [t[k], t[n]] the k + 1 derivatives of orders 0 to k along a last axis (SciPy gives a list of them for several points). TypeError for a point outside. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["k", "device"]
@@ -4052,7 +4329,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """interpolate.sproot with what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -4082,10 +4359,10 @@ struct DistanceMetric(Movable):
         var holds: List[String] = ["metric", "p", "w", "V", "VI", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_METRICS_PAIRWISE_DISTANCES), function_id(FN_METRICS_DIST_TO_RDIST), function_id(FN_METRICS_RDIST_TO_DIST)]
+        self._ids = [function_id(FN_METRICS_PAIRWISE_DISTANCES), function_id(_FN_METRICS_DIST_TO_RDIST), function_id(_FN_METRICS_RDIST_TO_DIST)]
 
     def pairwise(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """metrics.pairwise_distances with what the object holds."""
+        """Compute the distance matrix from a vector array X and optional Y (scikit-learn's pairwise_distances): the (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with itself when Y is None (then symmetric with a zero diagonal, as scikit-learn computes squareform(pdist(X)) for SciPy's metrics). metric: scikit-learn's own 'cityblock', 'cosine', 'euclidean', 'haversine', 'l1', 'l2', 'manhattan', 'nan_euclidean', the SciPy metrics 'braycurtis', 'canberra', 'chebyshev', 'correlation', 'dice', 'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule', or 'precomputed' (X is a distance matrix, returned after checking it is non-negative). Keyword arguments are the metric's: p (minkowski), w (weights), V (seuclidean; by default the variance of X's columns, ddof 1, and required when Y is given) and VI (mahalanobis; by default the inverse covariance of X, required when Y is given). cosine gives a zero row distance 1 (scikit-learn's), the SciPy metrics their own undefined values (NaN). With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
         if Y:
@@ -4094,7 +4371,7 @@ struct DistanceMetric(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def dist_to_rdist(mut self, var dist: FunctionArray) raises -> FunctionOutputs:
-        """metrics.dist_to_rdist with what the object holds."""
+        """Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("dist", dist^)
         var takes: List[String] = ["metric", "p", "device"]
@@ -4102,7 +4379,7 @@ struct DistanceMetric(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def rdist_to_dist(mut self, var rdist: FunctionArray) raises -> FunctionOutputs:
-        """metrics.rdist_to_dist with what the object holds."""
+        """Reduced distances as the metric's distances, element by element (scikit-learn's DistanceMetric.rdist_to_dist), the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th root for 'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the others. float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("rdist", rdist^)
         var takes: List[String] = ["metric", "p", "device"]
@@ -4116,7 +4393,7 @@ struct BFGS(Movable):
     var _ids: List[Int]
 
     def __init__(out self, exception_strategy: Optional[String] = None, min_curvature: Optional[Float64] = None, init_scale: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls optimize.bfgs_new once and holds its answer: exception_strategy, min_curvature, init_scale, device; the arrays are moved in."""
+        """Fits once and holds the answer: exception_strategy, min_curvature, init_scale, device; the arrays are moved in."""
         var held = HeldFit()
         if exception_strategy:
             held.put("exception_strategy", named_text(exception_strategy.value()))
@@ -4128,7 +4405,7 @@ struct BFGS(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["exception_strategy", "min_curvature", "init_scale", "device"]
-        var got = held.fit(function_id(FN_OPTIMIZE_BFGS_NEW), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_OPTIMIZE_BFGS_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["exception_strategy", "min_curvature", "init_scale", "device"]
         held.hold(holds)
         var keeps: List[String] = ["matrix", "first", "approx", "strategy"]
@@ -4136,15 +4413,15 @@ struct BFGS(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_OPTIMIZE_QUASI_NEWTON_START), function_id(FN_OPTIMIZE_BFGS_UPDATE), function_id(FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
+        self._ids = [function_id(_FN_OPTIMIZE_QUASI_NEWTON_START), function_id(_FN_OPTIMIZE_BFGS_UPDATE), function_id(_FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(_FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_OPTIMIZE_QUASI_NEWTON_START), function_id(FN_OPTIMIZE_BFGS_UPDATE), function_id(FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
+        self._ids = [function_id(_FN_OPTIMIZE_QUASI_NEWTON_START), function_id(_FN_OPTIMIZE_BFGS_UPDATE), function_id(_FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(_FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
 
     def initialize(mut self, n: Int, approx_type: String) raises -> BFGS:
-        """optimize.quasi_newton_start with what the object holds: the changed object, this one stays as it is."""
+        """The state of a quasi-Newton approximation of n variables before its first update, what initialize(n, approx_type) of SciPy's BFGS and SR1 makes: the identity. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("n", named_int(n))
         own.put("approx_type", named_text(approx_type))
@@ -4159,7 +4436,7 @@ struct BFGS(Movable):
         return BFGS(wrapped=made^)
 
     def update(mut self, var delta_x: FunctionArray, var delta_grad: FunctionArray) raises -> BFGS:
-        """optimize.bfgs_update with what the object holds: the changed object, this one stays as it is."""
+        """Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("delta_x", delta_x^)
         own.put_array("delta_grad", delta_grad^)
@@ -4174,7 +4451,7 @@ struct BFGS(Movable):
         return BFGS(wrapped=made^)
 
     def dot(mut self, var p: FunctionArray) raises -> FunctionOutputs:
-        """optimize.quasi_newton_dot with what the object holds."""
+        """The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         var takes: List[String] = ["device"]
@@ -4182,7 +4459,7 @@ struct BFGS(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def get_matrix(mut self) raises -> FunctionOutputs:
-        """optimize.quasi_newton_matrix with what the object holds."""
+        """A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["matrix"]
@@ -4199,7 +4476,7 @@ struct SR1(Movable):
     var _ids: List[Int]
 
     def __init__(out self, min_denominator: Optional[Float64] = None, init_scale: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls optimize.sr1_new once and holds its answer: min_denominator, init_scale, device; the arrays are moved in."""
+        """Fits once and holds the answer: min_denominator, init_scale, device; the arrays are moved in."""
         var held = HeldFit()
         if min_denominator:
             held.put("min_denominator", named_float(min_denominator.value()))
@@ -4209,7 +4486,7 @@ struct SR1(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["min_denominator", "init_scale", "device"]
-        var got = held.fit(function_id(FN_OPTIMIZE_SR1_NEW), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_OPTIMIZE_SR1_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["min_denominator", "init_scale", "device"]
         held.hold(holds)
         var keeps: List[String] = ["matrix", "first", "approx", "strategy"]
@@ -4217,15 +4494,15 @@ struct SR1(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_OPTIMIZE_QUASI_NEWTON_START), function_id(FN_OPTIMIZE_SR1_UPDATE), function_id(FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
+        self._ids = [function_id(_FN_OPTIMIZE_QUASI_NEWTON_START), function_id(_FN_OPTIMIZE_SR1_UPDATE), function_id(_FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(_FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_OPTIMIZE_QUASI_NEWTON_START), function_id(FN_OPTIMIZE_SR1_UPDATE), function_id(FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
+        self._ids = [function_id(_FN_OPTIMIZE_QUASI_NEWTON_START), function_id(_FN_OPTIMIZE_SR1_UPDATE), function_id(_FN_OPTIMIZE_QUASI_NEWTON_DOT), function_id(_FN_OPTIMIZE_QUASI_NEWTON_MATRIX)]
 
     def initialize(mut self, n: Int, approx_type: String) raises -> SR1:
-        """optimize.quasi_newton_start with what the object holds: the changed object, this one stays as it is."""
+        """The state of a quasi-Newton approximation of n variables before its first update, what initialize(n, approx_type) of SciPy's BFGS and SR1 makes: the identity. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("n", named_int(n))
         own.put("approx_type", named_text(approx_type))
@@ -4240,7 +4517,7 @@ struct SR1(Movable):
         return SR1(wrapped=made^)
 
     def update(mut self, var delta_x: FunctionArray, var delta_grad: FunctionArray) raises -> SR1:
-        """optimize.sr1_update with what the object holds: the changed object, this one stays as it is."""
+        """Update an approximation of a Hessian or of its inverse by the symmetric rank one formula, what update(delta_x, delta_grad) of SciPy's SR1 does; a step whose denominator is too small is left out. float64. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("delta_x", delta_x^)
         own.put_array("delta_grad", delta_grad^)
@@ -4255,7 +4532,7 @@ struct SR1(Movable):
         return SR1(wrapped=made^)
 
     def dot(mut self, var p: FunctionArray) raises -> FunctionOutputs:
-        """optimize.quasi_newton_dot with what the object holds."""
+        """The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         var takes: List[String] = ["device"]
@@ -4263,7 +4540,7 @@ struct SR1(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def get_matrix(mut self) raises -> FunctionOutputs:
-        """optimize.quasi_newton_matrix with what the object holds."""
+        """A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["matrix"]
@@ -4289,38 +4566,38 @@ struct LbfgsInvHessProduct(Movable):
         var holds: List[String] = ["sk", "yk", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(FN_OPTIMIZE_LBFGS_INVERSE_DENSE)]
+        self._ids = [function_id(_FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(_FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(_FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(_FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT), function_id(_FN_OPTIMIZE_LBFGS_INVERSE_DENSE)]
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """optimize.lbfgs_inverse_product with what the object holds."""
+        """The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def matvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """optimize.lbfgs_inverse_product with what the object holds."""
+        """The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def matmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """optimize.lbfgs_inverse_product with what the object holds."""
+        """The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", X^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """optimize.lbfgs_inverse_product with what the object holds."""
+        """The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def todense(mut self) raises -> FunctionOutputs:
-        """optimize.lbfgs_inverse_dense with what the object holds."""
+        """L-BFGS's approximate inverse Hessian as a dense matrix, SciPy's LbfgsInvHessProduct(sk, yk).todense(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
@@ -4346,10 +4623,10 @@ struct CZT(Movable):
         var holds: List[String] = ["n", "m", "w", "a", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_CZT_APPLY), function_id(FN_SIGNAL_CZT_APPLY_POINTS)]
+        self._ids = [function_id(_FN_SIGNAL_CZT_APPLY), function_id(_FN_SIGNAL_CZT_APPLY_POINTS)]
 
     def __call__(mut self, var x: FunctionArray, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.czt_apply with what the object holds."""
+        """czt of signals of a stated length n, what SciPy's CZT(n, m, w, a)(x, axis=axis) computes. Raises ValueError for a signal of another length. complex64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if axis:
@@ -4358,7 +4635,7 @@ struct CZT(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def points(mut self) raises -> FunctionOutputs:
-        """signal.czt_apply_points with what the object holds."""
+        """The points of the plane at which CZT(n, m, w, a)(x) samples, the points() of SciPy's CZT(n, m, w, a): czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["n", "m", "device"]
         return self.held.call(self._ids[1], takes, own^)
@@ -4370,7 +4647,7 @@ struct ShortTimeFFT(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, var dual_win: Optional[FunctionArray] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls signal.short_time_fft once and holds its answer: win, hop, fs, fft_mode, mfft, dual_win, scale_to, phase_shift, device; the arrays are moved in."""
+        """Fits once and holds the answer: win, hop, fs, fft_mode, mfft, dual_win, scale_to, phase_shift, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("win", win^)
         held.put("hop", named_int(hop))
@@ -4389,7 +4666,7 @@ struct ShortTimeFFT(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["win", "dual_win"]
         var fit_values: List[String] = ["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"]
-        var got = held.fit(function_id(FN_SIGNAL_SHORT_TIME_FFT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_SIGNAL_SHORT_TIME_FFT), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"]
@@ -4397,15 +4674,15 @@ struct ShortTimeFFT(Movable):
         var integers: List[String] = ["hop", "mfft", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "onesided_fft", "invertible"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(FN_SIGNAL_SHORT_TIME_ISTFT), function_id(FN_SIGNAL_STFT_P_MAX), function_id(FN_SIGNAL_STFT_K_MAX), function_id(FN_SIGNAL_STFT_P_NUM), function_id(FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(FN_SIGNAL_STFT_P_RANGE), function_id(FN_SIGNAL_STFT_T), function_id(FN_SIGNAL_STFT_NEAREST_K_P), function_id(FN_SIGNAL_STFT_EXTENT), function_id(FN_SIGNAL_STFT_SCALED)]
+        self._ids = [function_id(_FN_SIGNAL_SHORT_TIME_STFT), function_id(_FN_SIGNAL_SHORT_TIME_STFT), function_id(_FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(_FN_SIGNAL_SHORT_TIME_ISTFT), function_id(_FN_SIGNAL_STFT_P_MAX), function_id(_FN_SIGNAL_STFT_K_MAX), function_id(_FN_SIGNAL_STFT_P_NUM), function_id(_FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(_FN_SIGNAL_STFT_P_RANGE), function_id(_FN_SIGNAL_STFT_T), function_id(_FN_SIGNAL_STFT_NEAREST_K_P), function_id(_FN_SIGNAL_STFT_EXTENT), function_id(_FN_SIGNAL_STFT_SCALED)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(FN_SIGNAL_SHORT_TIME_ISTFT), function_id(FN_SIGNAL_STFT_P_MAX), function_id(FN_SIGNAL_STFT_K_MAX), function_id(FN_SIGNAL_STFT_P_NUM), function_id(FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(FN_SIGNAL_STFT_P_RANGE), function_id(FN_SIGNAL_STFT_T), function_id(FN_SIGNAL_STFT_NEAREST_K_P), function_id(FN_SIGNAL_STFT_EXTENT), function_id(FN_SIGNAL_STFT_SCALED)]
+        self._ids = [function_id(_FN_SIGNAL_SHORT_TIME_STFT), function_id(_FN_SIGNAL_SHORT_TIME_STFT), function_id(_FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(_FN_SIGNAL_SHORT_TIME_ISTFT), function_id(_FN_SIGNAL_STFT_P_MAX), function_id(_FN_SIGNAL_STFT_K_MAX), function_id(_FN_SIGNAL_STFT_P_NUM), function_id(_FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(_FN_SIGNAL_STFT_P_RANGE), function_id(_FN_SIGNAL_STFT_T), function_id(_FN_SIGNAL_STFT_NEAREST_K_P), function_id(_FN_SIGNAL_STFT_EXTENT), function_id(_FN_SIGNAL_STFT_SCALED)]
 
     def stft(mut self, var x: FunctionArray, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.short_time_stft with what the object holds."""
+        """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p0:
@@ -4423,7 +4700,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def stft_detrend(mut self, var x: FunctionArray, detr: Optional[String] = None, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.short_time_stft with what the object holds."""
+        """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if detr:
@@ -4443,7 +4720,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def spectrogram(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, detr: Optional[String] = None, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.short_time_spectrogram with what the object holds."""
+        """The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -4465,7 +4742,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def istft(mut self, var S: FunctionArray, k0: Optional[Int] = None, k1: Optional[Int] = None, f_axis: Optional[Int] = None, t_axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.short_time_istft with what the object holds."""
+        """The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S. With what the object holds."""
         var own = HeldFit()
         own.put_array("S", S^)
         if k0:
@@ -4481,7 +4758,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def p_max(mut self, n: Int) raises -> FunctionOutputs:
-        """signal.stft_p_max with what the object holds."""
+        """The slice after the last one that touches a signal of n samples, SciPy's p_max(n). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -4489,7 +4766,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def k_max(mut self, n: Int) raises -> FunctionOutputs:
-        """signal.stft_k_max with what the object holds."""
+        """The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -4497,7 +4774,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def p_num(mut self, n: Int) raises -> FunctionOutputs:
-        """signal.stft_p_num with what the object holds."""
+        """The number of slices of a signal of n samples, SciPy's p_num(n). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -4505,7 +4782,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def upper_border_begin(mut self, n: Int) raises -> FunctionOutputs:
-        """signal.stft_upper_border_begin with what the object holds."""
+        """The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -4513,7 +4790,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def p_range(mut self, n: Int, p0: Optional[Int] = None, p1: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.stft_p_range with what the object holds."""
+        """The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         if p0:
@@ -4525,7 +4802,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def t(mut self, n: Int, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.stft_t with what the object holds."""
+        """The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         if p0:
@@ -4539,7 +4816,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
     def nearest_k_p(mut self, k: Int, left: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.stft_nearest_k_p with what the object holds."""
+        """The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left). With what the object holds."""
         var own = HeldFit()
         own.put("k", named_int(k))
         if left:
@@ -4549,7 +4826,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[10], takes, uses, own^)
 
     def extent(mut self, n: Int, axes_seq: Optional[String] = None, center_bins: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.stft_extent with what the object holds."""
+        """The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins). With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         if axes_seq:
@@ -4561,7 +4838,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[11], takes, uses, own^)
 
     def scale_to(mut self, scaling: String) raises -> ShortTimeFFT:
-        """signal.stft_scaled with what the object holds: the changed object, this one stays as it is."""
+        """The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("scaling", named_text(scaling))
         var takes: List[String] = ["device"]
@@ -4581,7 +4858,7 @@ struct StateSpace(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var A: Optional[FunctionArray] = None, var B: Optional[FunctionArray] = None, var C: Optional[FunctionArray] = None, var D: Optional[FunctionArray] = None, var dt: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls signal.abcd_normalize once and holds its answer: A, B, C, D, dt, device; the arrays are moved in."""
+        """Fits once and holds the answer: A, B, C, D, dt, device; the arrays are moved in."""
         var held = HeldFit()
         if A:
             held.put_array("A", A.take())
@@ -4605,15 +4882,15 @@ struct StateSpace(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(_FN_SIGNAL_SYSTEM_SERIES), function_id(_FN_SIGNAL_SYSTEM_PARALLEL), function_id(_FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(_FN_SIGNAL_SYSTEM_SCALED), function_id(_FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_DIVIDED), function_id(_FN_SIGNAL_SYSTEM_OFFSET), function_id(_FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(_FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(_FN_SIGNAL_SYSTEM_NEGATED)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(_FN_SIGNAL_SYSTEM_SERIES), function_id(_FN_SIGNAL_SYSTEM_PARALLEL), function_id(_FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(_FN_SIGNAL_SYSTEM_SCALED), function_id(_FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_DIVIDED), function_id(_FN_SIGNAL_SYSTEM_OFFSET), function_id(_FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(_FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(_FN_SIGNAL_SYSTEM_NEGATED)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
-        """signal.system_output with what the object holds."""
+        """The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds."""
         var own = HeldFit()
         if U:
             own.put_array("U", U.take())
@@ -4625,7 +4902,7 @@ struct StateSpace(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def impulse(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_impulse with what the object holds."""
+        """The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -4637,7 +4914,7 @@ struct StateSpace(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def step(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_step with what the object holds."""
+        """The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -4649,7 +4926,7 @@ struct StateSpace(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def freqresp(mut self, w: Optional[Value] = None, n: Optional[Int] = None, whole: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.system_freqresp with what the object holds."""
+        """The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -4661,7 +4938,7 @@ struct StateSpace(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def bode(mut self, w: Optional[Value] = None, n: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_bode with what the object holds."""
+        """The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -4671,7 +4948,7 @@ struct StateSpace(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def to_tf(mut self, input: Optional[Int] = None) raises -> TransferFunction:
-        """signal.system_to_tf with what the object holds."""
+        """A system given by name as a transfer function, to_tf() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         if input:
             own.put("input", named_int(input.value()))
@@ -4686,7 +4963,7 @@ struct StateSpace(Movable):
         return TransferFunction(wrapped=made^)
 
     def to_zpk(mut self, input: Optional[Int] = None) raises -> ZerosPolesGain:
-        """signal.system_to_zpk with what the object holds."""
+        """A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         if input:
             own.put("input", named_int(input.value()))
@@ -4701,7 +4978,7 @@ struct StateSpace(Movable):
         return ZerosPolesGain(wrapped=made^)
 
     def to_ss(mut self) raises -> StateSpace:
-        """signal.system_to_ss with what the object holds."""
+        """A system given by name as state-space matrices, to_ss() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["A", "B", "C", "D"]
@@ -4714,7 +4991,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def to_discrete(mut self, dt: Float64, method: Optional[String] = None, alpha: Optional[Float64] = None) raises -> StateSpace:
-        """signal.system_ss_to_discrete with what the object holds."""
+        """A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's answer. With what the object holds."""
         var own = HeldFit()
         own.put("new_dt", named_float(dt))
         if method:
@@ -4731,7 +5008,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def series(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_series with what the object holds."""
+        """Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -4749,7 +5026,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def parallel(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_parallel with what the object holds."""
+        """Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -4767,7 +5044,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def difference(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_difference with what the object holds."""
+        """Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two StateSpace. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -4785,7 +5062,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def scaled(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_scaled with what the object holds."""
+        """A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -4798,7 +5075,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def scaled_output(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_scaled_output with what the object holds."""
+        """A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -4811,7 +5088,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def divided(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_divided with what the object holds."""
+        """A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -4824,7 +5101,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def offset(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset with what the object holds."""
+        """A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -4837,7 +5114,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def offset_less(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset_less with what the object holds."""
+        """A state-space system less a gain, SciPy's sys - K: D - K. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -4850,7 +5127,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def offset_from(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset_from with what the object holds."""
+        """A gain less a state-space system, SciPy's K - sys: -C and K - D. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -4863,7 +5140,7 @@ struct StateSpace(Movable):
         return StateSpace(wrapped=made^)
 
     def negated(mut self) raises -> StateSpace:
-        """signal.system_negated with what the object holds."""
+        """A state-space system with its output's sign changed, SciPy's -sys: -C and -D. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[18], takes, own^)
@@ -4970,10 +5247,10 @@ struct ZoomFFT(Movable):
         var holds: List[String] = ["n", "fn", "m", "fs", "endpoint", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_ZOOM_FFT_APPLY), function_id(FN_SIGNAL_ZOOM_FFT_APPLY_POINTS)]
+        self._ids = [function_id(_FN_SIGNAL_ZOOM_FFT_APPLY), function_id(_FN_SIGNAL_ZOOM_FFT_APPLY_POINTS)]
 
     def __call__(mut self, var x: FunctionArray, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.zoom_fft_apply with what the object holds."""
+        """zoom_fft of signals of a stated length n, what SciPy's ZoomFFT(n, fn, m, fs=, endpoint=)(x, axis=axis) computes. Raises ValueError for a signal of another length. complex64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if axis:
@@ -4982,13 +5259,13 @@ struct ZoomFFT(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def points(mut self) raises -> FunctionOutputs:
-        """signal.zoom_fft_apply_points with what the object holds."""
+        """The points of the unit circle at which ZoomFFT(n, fn, m, fs=, endpoint=)(x) samples, the points() of SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["n", "fn", "m", "fs", "endpoint", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
 def stft_from_dual(var dual_win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
-    """short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. The arrays are moved in."""
+    """What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("dual_win", dual_win^)
     held.put("hop", named_int(hop))
@@ -5021,7 +5298,7 @@ struct TransferFunction(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var num: FunctionArray, var den: FunctionArray, var dt: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls signal.system_tf once and holds its answer: num, den, dt, device; the arrays are moved in."""
+        """Fits once and holds the answer: num, den, dt, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("num", num^)
         held.put_array("den", den^)
@@ -5031,7 +5308,7 @@ struct TransferFunction(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["num", "den", "dt"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_SIGNAL_SYSTEM_TF), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_SIGNAL_SYSTEM_TF), fit_arrays, fit_values)
         var holds: List[String] = ["dt", "device"]
         held.hold(holds)
         var keeps: List[String] = ["num", "den"]
@@ -5039,15 +5316,15 @@ struct TransferFunction(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_TF_TO_DISCRETE)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_TF_TO_DISCRETE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_TF_TO_DISCRETE)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_TF_TO_DISCRETE)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
-        """signal.system_output with what the object holds."""
+        """The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds."""
         var own = HeldFit()
         if U:
             own.put_array("U", U.take())
@@ -5059,7 +5336,7 @@ struct TransferFunction(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def impulse(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_impulse with what the object holds."""
+        """The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5071,7 +5348,7 @@ struct TransferFunction(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def step(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_step with what the object holds."""
+        """The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5083,7 +5360,7 @@ struct TransferFunction(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def freqresp(mut self, w: Optional[Value] = None, n: Optional[Int] = None, whole: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.system_freqresp with what the object holds."""
+        """The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5095,7 +5372,7 @@ struct TransferFunction(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def bode(mut self, w: Optional[Value] = None, n: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_bode with what the object holds."""
+        """The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5105,7 +5382,7 @@ struct TransferFunction(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def to_tf(mut self) raises -> TransferFunction:
-        """signal.system_to_tf with what the object holds."""
+        """A system given by name as a transfer function, to_tf() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["num", "den"]
@@ -5118,7 +5395,7 @@ struct TransferFunction(Movable):
         return TransferFunction(wrapped=made^)
 
     def to_zpk(mut self) raises -> ZerosPolesGain:
-        """signal.system_to_zpk with what the object holds."""
+        """A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["num", "den"]
@@ -5131,7 +5408,7 @@ struct TransferFunction(Movable):
         return ZerosPolesGain(wrapped=made^)
 
     def to_ss(mut self) raises -> StateSpace:
-        """signal.system_to_ss with what the object holds."""
+        """A system given by name as state-space matrices, to_ss() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["num", "den"]
@@ -5144,7 +5421,7 @@ struct TransferFunction(Movable):
         return StateSpace(wrapped=made^)
 
     def to_discrete(mut self, dt: Float64, method: Optional[String] = None, alpha: Optional[Float64] = None) raises -> TransferFunction:
-        """signal.system_tf_to_discrete with what the object holds."""
+        """A continuous transfer function as a discrete one, TransferFunction's to_discrete(dt, method, alpha): cont2discrete's answer, one numerator a vector. With what the object holds."""
         var own = HeldFit()
         own.put("new_dt", named_float(dt))
         if method:
@@ -5161,7 +5438,7 @@ struct TransferFunction(Movable):
         return TransferFunction(wrapped=made^)
 
 def stft_from_window(win_param: Value, fs: Float64, nperseg: Int, noverlap: Int, symmetric_win: Optional[Bool] = None, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
-    """short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window. The arrays are moved in."""
+    """What a ShortTimeFFT holds for a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window. The arrays are moved in."""
     var held = HeldFit()
     held.put("win_param", win_param.named())
     held.put("fs", named_float(fs))
@@ -5212,15 +5489,15 @@ struct ZerosPolesGain(Movable):
         var holds: List[String] = ["zeros", "poles", "gain", "dt", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
-        """signal.system_output with what the object holds."""
+        """The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds."""
         var own = HeldFit()
         if U:
             own.put_array("U", U.take())
@@ -5232,7 +5509,7 @@ struct ZerosPolesGain(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def impulse(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_impulse with what the object holds."""
+        """The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5244,7 +5521,7 @@ struct ZerosPolesGain(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def step(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_step with what the object holds."""
+        """The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5256,7 +5533,7 @@ struct ZerosPolesGain(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def freqresp(mut self, w: Optional[Value] = None, n: Optional[Int] = None, whole: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.system_freqresp with what the object holds."""
+        """The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5268,7 +5545,7 @@ struct ZerosPolesGain(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def bode(mut self, w: Optional[Value] = None, n: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_bode with what the object holds."""
+        """The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5278,7 +5555,7 @@ struct ZerosPolesGain(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def to_tf(mut self) raises -> TransferFunction:
-        """signal.system_to_tf with what the object holds."""
+        """A system given by name as a transfer function, to_tf() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["zeros", "poles", "gain"]
@@ -5291,7 +5568,7 @@ struct ZerosPolesGain(Movable):
         return TransferFunction(wrapped=made^)
 
     def to_zpk(mut self) raises -> ZerosPolesGain:
-        """signal.system_to_zpk with what the object holds."""
+        """A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["zeros", "poles", "gain"]
@@ -5304,7 +5581,7 @@ struct ZerosPolesGain(Movable):
         return ZerosPolesGain(wrapped=made^)
 
     def to_ss(mut self) raises -> StateSpace:
-        """signal.system_to_ss with what the object holds."""
+        """A system given by name as state-space matrices, to_ss() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["zeros", "poles", "gain"]
@@ -5317,7 +5594,7 @@ struct ZerosPolesGain(Movable):
         return StateSpace(wrapped=made^)
 
     def to_discrete(mut self, dt: Float64, method: Optional[String] = None, alpha: Optional[Float64] = None) raises -> ZerosPolesGain:
-        """signal.system_zpk_to_discrete with what the object holds."""
+        """A continuous system of zeros, poles and gain as a discrete one, ZerosPolesGain's to_discrete(dt, method, alpha): cont2discrete's answer. With what the object holds."""
         var own = HeldFit()
         own.put("new_dt", named_float(dt))
         if method:
@@ -5334,7 +5611,7 @@ struct ZerosPolesGain(Movable):
         return ZerosPolesGain(wrapped=made^)
 
 def stft_from_win_equals_dual(var desired_win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
-    """short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. The arrays are moved in."""
+    """What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("desired_win", desired_win^)
     held.put("hop", named_int(hop))
@@ -5367,7 +5644,7 @@ struct lti(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var first: FunctionArray, var second: FunctionArray, var third: Optional[FunctionArray] = None, var fourth: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls signal.system_states once and holds its answer: first, second, third, fourth, device; the arrays are moved in."""
+        """Fits once and holds the answer: first, second, third, fourth, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("first", first^)
         held.put_array("second", second^)
@@ -5379,7 +5656,7 @@ struct lti(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["first", "second", "third", "fourth"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_SIGNAL_SYSTEM_STATES), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_SIGNAL_SYSTEM_STATES), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["A", "B", "C", "D", "dt"]
@@ -5387,10 +5664,10 @@ struct lti(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(_FN_SIGNAL_SYSTEM_SERIES), function_id(_FN_SIGNAL_SYSTEM_PARALLEL), function_id(_FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(_FN_SIGNAL_SYSTEM_SCALED), function_id(_FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_DIVIDED), function_id(_FN_SIGNAL_SYSTEM_OFFSET), function_id(_FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(_FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(_FN_SIGNAL_SYSTEM_NEGATED)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
-        """signal.system_output with what the object holds."""
+        """The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds."""
         var own = HeldFit()
         if U:
             own.put_array("U", U.take())
@@ -5402,7 +5679,7 @@ struct lti(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def impulse(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_impulse with what the object holds."""
+        """The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5414,7 +5691,7 @@ struct lti(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def step(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_step with what the object holds."""
+        """The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5426,7 +5703,7 @@ struct lti(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def freqresp(mut self, w: Optional[Value] = None, n: Optional[Int] = None, whole: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.system_freqresp with what the object holds."""
+        """The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5438,7 +5715,7 @@ struct lti(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def bode(mut self, w: Optional[Value] = None, n: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_bode with what the object holds."""
+        """The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5448,7 +5725,7 @@ struct lti(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def to_tf(mut self, input: Optional[Int] = None) raises -> TransferFunction:
-        """signal.system_to_tf with what the object holds."""
+        """A system given by name as a transfer function, to_tf() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         if input:
             own.put("input", named_int(input.value()))
@@ -5463,7 +5740,7 @@ struct lti(Movable):
         return TransferFunction(wrapped=made^)
 
     def to_zpk(mut self, input: Optional[Int] = None) raises -> ZerosPolesGain:
-        """signal.system_to_zpk with what the object holds."""
+        """A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         if input:
             own.put("input", named_int(input.value()))
@@ -5478,7 +5755,7 @@ struct lti(Movable):
         return ZerosPolesGain(wrapped=made^)
 
     def to_ss(mut self) raises -> StateSpace:
-        """signal.system_to_ss with what the object holds."""
+        """A system given by name as state-space matrices, to_ss() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["A", "B", "C", "D"]
@@ -5491,7 +5768,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def to_discrete(mut self, dt: Float64, method: Optional[String] = None, alpha: Optional[Float64] = None) raises -> StateSpace:
-        """signal.system_ss_to_discrete with what the object holds."""
+        """A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's answer. With what the object holds."""
         var own = HeldFit()
         own.put("new_dt", named_float(dt))
         if method:
@@ -5508,7 +5785,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def series(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_series with what the object holds."""
+        """Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -5526,7 +5803,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def parallel(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_parallel with what the object holds."""
+        """Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -5544,7 +5821,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def difference(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_difference with what the object holds."""
+        """Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two StateSpace. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -5562,7 +5839,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def scaled(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_scaled with what the object holds."""
+        """A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5575,7 +5852,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def scaled_output(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_scaled_output with what the object holds."""
+        """A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5588,7 +5865,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def divided(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_divided with what the object holds."""
+        """A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5601,7 +5878,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def offset(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset with what the object holds."""
+        """A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5614,7 +5891,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def offset_less(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset_less with what the object holds."""
+        """A state-space system less a gain, SciPy's sys - K: D - K. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5627,7 +5904,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def offset_from(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset_from with what the object holds."""
+        """A gain less a state-space system, SciPy's K - sys: -C and K - D. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5640,7 +5917,7 @@ struct lti(Movable):
         return StateSpace(wrapped=made^)
 
     def negated(mut self) raises -> StateSpace:
-        """signal.system_negated with what the object holds."""
+        """A state-space system with its output's sign changed, SciPy's -sys: -C and -D. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[18], takes, own^)
@@ -5732,7 +6009,7 @@ struct dlti(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var first: FunctionArray, var second: FunctionArray, var third: Optional[FunctionArray] = None, var fourth: Optional[FunctionArray] = None, var dt: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls signal.system_discrete_states once and holds its answer: first, second, third, fourth, dt, device; the arrays are moved in."""
+        """Fits once and holds the answer: first, second, third, fourth, dt, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("first", first^)
         held.put_array("second", second^)
@@ -5746,7 +6023,7 @@ struct dlti(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["first", "second", "third", "fourth", "dt"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_SIGNAL_SYSTEM_DISCRETE_STATES), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_SIGNAL_SYSTEM_DISCRETE_STATES), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["A", "B", "C", "D", "dt"]
@@ -5754,10 +6031,10 @@ struct dlti(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
+        self._ids = [function_id(_FN_SIGNAL_SYSTEM_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_IMPULSE), function_id(_FN_SIGNAL_SYSTEM_STEP), function_id(_FN_SIGNAL_SYSTEM_FREQRESP), function_id(_FN_SIGNAL_SYSTEM_BODE), function_id(_FN_SIGNAL_SYSTEM_TO_TF), function_id(_FN_SIGNAL_SYSTEM_TO_ZPK), function_id(_FN_SIGNAL_SYSTEM_TO_SS), function_id(_FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(_FN_SIGNAL_SYSTEM_SERIES), function_id(_FN_SIGNAL_SYSTEM_PARALLEL), function_id(_FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(_FN_SIGNAL_SYSTEM_SCALED), function_id(_FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(_FN_SIGNAL_SYSTEM_DIVIDED), function_id(_FN_SIGNAL_SYSTEM_OFFSET), function_id(_FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(_FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(_FN_SIGNAL_SYSTEM_NEGATED)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
-        """signal.system_output with what the object holds."""
+        """The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds."""
         var own = HeldFit()
         if U:
             own.put_array("U", U.take())
@@ -5769,7 +6046,7 @@ struct dlti(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def impulse(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_impulse with what the object holds."""
+        """The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5781,7 +6058,7 @@ struct dlti(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def step(mut self, X0: Optional[Value] = None, T: Optional[Value] = None, N: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_step with what the object holds."""
+        """The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if X0:
             own.put("X0", X0.value().named())
@@ -5793,7 +6070,7 @@ struct dlti(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def freqresp(mut self, w: Optional[Value] = None, n: Optional[Int] = None, whole: Optional[Bool] = None) raises -> FunctionOutputs:
-        """signal.system_freqresp with what the object holds."""
+        """The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5805,7 +6082,7 @@ struct dlti(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def bode(mut self, w: Optional[Value] = None, n: Optional[Int] = None) raises -> FunctionOutputs:
-        """signal.system_bode with what the object holds."""
+        """The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. With what the object holds."""
         var own = HeldFit()
         if w:
             own.put("w", w.value().named())
@@ -5815,7 +6092,7 @@ struct dlti(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def to_tf(mut self, input: Optional[Int] = None) raises -> TransferFunction:
-        """signal.system_to_tf with what the object holds."""
+        """A system given by name as a transfer function, to_tf() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         if input:
             own.put("input", named_int(input.value()))
@@ -5830,7 +6107,7 @@ struct dlti(Movable):
         return TransferFunction(wrapped=made^)
 
     def to_zpk(mut self, input: Optional[Int] = None) raises -> ZerosPolesGain:
-        """signal.system_to_zpk with what the object holds."""
+        """A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         if input:
             own.put("input", named_int(input.value()))
@@ -5845,7 +6122,7 @@ struct dlti(Movable):
         return ZerosPolesGain(wrapped=made^)
 
     def to_ss(mut self) raises -> StateSpace:
-        """signal.system_to_ss with what the object holds."""
+        """A system given by name as state-space matrices, to_ss() of SciPy's system classes. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["A", "B", "C", "D"]
@@ -5858,7 +6135,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def to_discrete(mut self, dt: Float64, method: Optional[String] = None, alpha: Optional[Float64] = None) raises -> StateSpace:
-        """signal.system_ss_to_discrete with what the object holds."""
+        """A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's answer. With what the object holds."""
         var own = HeldFit()
         own.put("new_dt", named_float(dt))
         if method:
@@ -5875,7 +6152,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def series(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_series with what the object holds."""
+        """Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -5893,7 +6170,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def parallel(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_parallel with what the object holds."""
+        """Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -5911,7 +6188,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def difference(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
-        """signal.system_difference with what the object holds."""
+        """Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two StateSpace. With what the object holds."""
         var own = HeldFit()
         own.put_array("other_A", other_A^)
         own.put_array("other_B", other_B^)
@@ -5929,7 +6206,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def scaled(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_scaled with what the object holds."""
+        """A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5942,7 +6219,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def scaled_output(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_scaled_output with what the object holds."""
+        """A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5955,7 +6232,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def divided(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_divided with what the object holds."""
+        """A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5968,7 +6245,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def offset(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset with what the object holds."""
+        """A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output). With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5981,7 +6258,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def offset_less(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset_less with what the object holds."""
+        """A state-space system less a gain, SciPy's sys - K: D - K. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -5994,7 +6271,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def offset_from(mut self, var K: FunctionArray) raises -> StateSpace:
-        """signal.system_offset_from with what the object holds."""
+        """A gain less a state-space system, SciPy's K - sys: -C and K - D. With what the object holds."""
         var own = HeldFit()
         own.put_array("K", K^)
         var takes: List[String] = ["device"]
@@ -6007,7 +6284,7 @@ struct dlti(Movable):
         return StateSpace(wrapped=made^)
 
     def negated(mut self) raises -> StateSpace:
-        """signal.system_negated with what the object holds."""
+        """A state-space system with its output's sign changed, SciPy's -sys: -C and -D. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[18], takes, own^)
@@ -6111,50 +6388,50 @@ struct LaplacianNd(Movable):
         var holds: List[String] = ["grid_shape", "boundary_conditions", "dtype", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES), function_id(FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS)]
+        self._ids = [function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES), function_id(_FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS)]
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_apply with what the object holds."""
+        """The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["grid_shape", "boundary_conditions", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def matvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_apply with what the object holds."""
+        """The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["grid_shape", "boundary_conditions", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def matmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_apply with what the object holds."""
+        """The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", X^)
         var takes: List[String] = ["grid_shape", "boundary_conditions", "device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_apply with what the object holds."""
+        """The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["grid_shape", "boundary_conditions", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def toarray(mut self) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_toarray with what the object holds."""
+        """A rectangular grid's Laplacian as a dense matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as boundary_conditions says. An axis of one point adds nothing with 'neumann' and 'periodic', as in the product (SciPy leaves -1 there). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["grid_shape", "boundary_conditions", "dtype", "device"]
         return self.held.call(self._ids[4], takes, own^)
 
     def tosparse(mut self) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_tosparse with what the object holds."""
+        """A rectangular grid's Laplacian as a sparse matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).tosparse(), its diagonal always stored. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["grid_shape", "boundary_conditions", "dtype", "device"]
         return self.held.call(self._ids[5], takes, own^)
 
     def eigenvalues(mut self, m: Optional[Int] = None) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_eigenvalues with what the object holds."""
+        """The eigenvalues of a rectangular grid's Laplacian from their formula, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvalues(m): all of them rising, or the m largest, which are the ones nearest 0. float64. With what the object holds."""
         var own = HeldFit()
         if m:
             own.put("m", named_int(m.value()))
@@ -6162,7 +6439,7 @@ struct LaplacianNd(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def eigenvectors(mut self, m: Optional[Int] = None) raises -> FunctionOutputs:
-        """sparse.linalg.laplacian_nd_eigenvectors with what the object holds."""
+        """The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of the eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. With what the object holds."""
         var own = HeldFit()
         if m:
             own.put("m", named_int(m.value()))
@@ -6194,10 +6471,10 @@ struct cKDTree(Movable):
         var holds: List[String] = ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_KDTREE_QUERY), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_POINT), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_TREE), function_id(FN_SPATIAL_KDTREE_QUERY_PAIRS), function_id(FN_SPATIAL_KDTREE_COUNT_NEIGHBORS), function_id(FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX)]
+        self._ids = [function_id(_FN_SPATIAL_KDTREE_QUERY), function_id(_FN_SPATIAL_KDTREE_QUERY_BALL_POINT), function_id(_FN_SPATIAL_KDTREE_QUERY_BALL_TREE), function_id(_FN_SPATIAL_KDTREE_QUERY_PAIRS), function_id(_FN_SPATIAL_KDTREE_COUNT_NEIGHBORS), function_id(_FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX)]
 
     def query(mut self, var x: FunctionArray, k: Optional[Value] = None, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query with what the object holds."""
+        """The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if k:
@@ -6214,7 +6491,7 @@ struct cKDTree(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def query_ball_point(mut self, var x: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, eps: Optional[Float64] = None, workers: Optional[Int] = None, return_sorted: Optional[Value] = None, return_length: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query_ball_point with what the object holds."""
+        """The points of a k-d tree within the distance r of each query point (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's list of lists is one array with the places where the lists begin: the rows for query k are results[results_indptr[k]:results_indptr[k + 1]], ascending (so they are sorted whatever return_sorted says). With return_length=True results are the lists' lengths and results_indptr is empty. r is one number or one for each point of x; a point at exactly r is within it. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         own.put_array("r", r^)
@@ -6232,7 +6509,7 @@ struct cKDTree(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def query_ball_tree(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, eps: Optional[Float64] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query_ball_tree with what the object holds."""
+        """For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put_array("r", r^)
@@ -6244,7 +6521,7 @@ struct cKDTree(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def query_pairs(mut self, var r: FunctionArray, p: Optional[Float64] = None, eps: Optional[Float64] = None, output_type: Optional[String] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query_pairs with what the object holds."""
+        """Every pair of points of a k-d tree within the distance r of each other (scipy.spatial.cKDTree(data).query_pairs(r, p, eps, output_type)): rows (i, j) with i below j, in lexicographic order. SciPy's default answer is a set of those pairs; here both output types give the pairs as rows, which every language has. A pair at exactly r is within it. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         if p:
@@ -6257,7 +6534,7 @@ struct cKDTree(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def count_neighbors(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, var weights: Optional[FunctionArray] = None, var other_weights: Optional[FunctionArray] = None, cumulative: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_count_neighbors with what the object holds."""
+        """The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, then adds up their products in one fixed order. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put_array("r", r^)
@@ -6273,7 +6550,7 @@ struct cKDTree(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def sparse_distance_matrix(mut self, var other: FunctionArray, max_distance: Float64, p: Optional[Float64] = None, output_type: Optional[String] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_sparse_distance_matrix with what the object holds."""
+        """The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put("max_distance", named_float(max_distance))
@@ -6295,7 +6572,7 @@ struct Rectangle(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var maxes: FunctionArray, var mins: FunctionArray, device: Optional[String] = None) raises:
-        """Calls spatial.rectangle once and holds its answer: maxes, mins, device; the arrays are moved in."""
+        """Fits once and holds the answer: maxes, mins, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("maxes", maxes^)
         held.put_array("mins", mins^)
@@ -6303,7 +6580,7 @@ struct Rectangle(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["maxes", "mins"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_SPATIAL_RECTANGLE), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_SPATIAL_RECTANGLE), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["maxes", "mins", "bounds"]
@@ -6311,17 +6588,17 @@ struct Rectangle(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_RECTANGLE_VOLUME), function_id(FN_SPATIAL_RECTANGLE_SPLIT), function_id(FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT), function_id(FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT), function_id(FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE), function_id(FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE)]
+        self._ids = [function_id(_FN_SPATIAL_RECTANGLE_VOLUME), function_id(_FN_SPATIAL_RECTANGLE_SPLIT), function_id(_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT), function_id(_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT), function_id(_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE), function_id(_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE)]
 
     def volume(mut self) raises -> FunctionOutputs:
-        """spatial.rectangle_volume with what the object holds."""
+        """The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["maxes", "mins"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def split(mut self, d: Int, split: Float64) raises -> FunctionOutputs:
-        """spatial.rectangle_split with what the object holds."""
+        """The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. With what the object holds."""
         var own = HeldFit()
         own.put("d", named_int(d))
         own.put("split", named_float(split))
@@ -6330,7 +6607,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def min_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """spatial.rectangle_min_distance_point with what the object holds."""
+        """The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p:
@@ -6340,7 +6617,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def max_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """spatial.rectangle_max_distance_point with what the object holds."""
+        """The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p:
@@ -6350,7 +6627,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def min_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """spatial.rectangle_min_distance_rectangle with what the object holds."""
+        """The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if p:
@@ -6360,7 +6637,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def max_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """spatial.rectangle_max_distance_rectangle with what the object holds."""
+        """The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if p:
@@ -6398,10 +6675,10 @@ struct KDTree(Movable):
         var holds: List[String] = ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_KDTREE_QUERY), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_POINT), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_TREE), function_id(FN_SPATIAL_KDTREE_QUERY_PAIRS), function_id(FN_SPATIAL_KDTREE_COUNT_NEIGHBORS), function_id(FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX)]
+        self._ids = [function_id(_FN_SPATIAL_KDTREE_QUERY), function_id(_FN_SPATIAL_KDTREE_QUERY_BALL_POINT), function_id(_FN_SPATIAL_KDTREE_QUERY_BALL_TREE), function_id(_FN_SPATIAL_KDTREE_QUERY_PAIRS), function_id(_FN_SPATIAL_KDTREE_COUNT_NEIGHBORS), function_id(_FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX)]
 
     def query(mut self, var x: FunctionArray, k: Optional[Value] = None, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query with what the object holds."""
+        """The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if k:
@@ -6418,7 +6695,7 @@ struct KDTree(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def query_ball_point(mut self, var x: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, eps: Optional[Float64] = None, workers: Optional[Int] = None, return_sorted: Optional[Value] = None, return_length: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query_ball_point with what the object holds."""
+        """The points of a k-d tree within the distance r of each query point (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's list of lists is one array with the places where the lists begin: the rows for query k are results[results_indptr[k]:results_indptr[k + 1]], ascending (so they are sorted whatever return_sorted says). With return_length=True results are the lists' lengths and results_indptr is empty. r is one number or one for each point of x; a point at exactly r is within it. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         own.put_array("r", r^)
@@ -6436,7 +6713,7 @@ struct KDTree(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def query_ball_tree(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, eps: Optional[Float64] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query_ball_tree with what the object holds."""
+        """For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put_array("r", r^)
@@ -6448,7 +6725,7 @@ struct KDTree(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def query_pairs(mut self, var r: FunctionArray, p: Optional[Float64] = None, eps: Optional[Float64] = None, output_type: Optional[String] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_query_pairs with what the object holds."""
+        """Every pair of points of a k-d tree within the distance r of each other (scipy.spatial.cKDTree(data).query_pairs(r, p, eps, output_type)): rows (i, j) with i below j, in lexicographic order. SciPy's default answer is a set of those pairs; here both output types give the pairs as rows, which every language has. A pair at exactly r is within it. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         if p:
@@ -6461,7 +6738,7 @@ struct KDTree(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def count_neighbors(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, var weights: Optional[FunctionArray] = None, var other_weights: Optional[FunctionArray] = None, cumulative: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_count_neighbors with what the object holds."""
+        """The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, then adds up their products in one fixed order. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put_array("r", r^)
@@ -6477,7 +6754,7 @@ struct KDTree(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def sparse_distance_matrix(mut self, var other: FunctionArray, max_distance: Float64, p: Optional[Float64] = None, output_type: Optional[String] = None) raises -> FunctionOutputs:
-        """spatial.kdtree_sparse_distance_matrix with what the object holds."""
+        """The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put("max_distance", named_float(max_distance))
@@ -6499,7 +6776,7 @@ struct Rotation(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var quat: FunctionArray, normalize: Optional[Bool] = None, copy: Optional[Bool] = None, scalar_first: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls spatial.transform.rotation_from_quat once and holds its answer: quat, normalize, copy, scalar_first, device; the arrays are moved in."""
+        """Fits once and holds the answer: quat, normalize, copy, scalar_first, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("quat", quat^)
         if normalize:
@@ -6520,15 +6797,15 @@ struct Rotation(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_POWER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_INV), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MEAN), function_id(FN_SPATIAL_TRANSFORM_ROTATION_REDUCE)]
+        self._ids = [function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_POWER), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_INV), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_APPLY), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_MEAN), function_id(FN_SPATIAL_TRANSFORM_ROTATION_REDUCE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_POWER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_INV), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MEAN), function_id(FN_SPATIAL_TRANSFORM_ROTATION_REDUCE)]
+        self._ids = [function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_POWER), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_INV), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_APPLY), function_id(_FN_SPATIAL_TRANSFORM_ROTATION_MEAN), function_id(FN_SPATIAL_TRANSFORM_ROTATION_REDUCE)]
 
     def as_quat(mut self, canonical: Optional[Bool] = None, scalar_first: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_as_quat with what the object holds."""
+        """The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. With what the object holds."""
         var own = HeldFit()
         if canonical:
             own.put("canonical", named_bool(canonical.value()))
@@ -6538,13 +6815,13 @@ struct Rotation(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def as_matrix(mut self) raises -> FunctionOutputs:
-        """spatial.transform.rotation_as_matrix with what the object holds."""
+        """The matrices of rotations, Rotation.as_matrix. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def as_rotvec(mut self, degrees: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_as_rotvec with what the object holds."""
+        """The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. With what the object holds."""
         var own = HeldFit()
         if degrees:
             own.put("degrees", named_bool(degrees.value()))
@@ -6552,13 +6829,13 @@ struct Rotation(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def as_mrp(mut self) raises -> FunctionOutputs:
-        """spatial.transform.rotation_as_mrp with what the object holds."""
+        """The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def as_euler(mut self, seq: String, degrees: Optional[Bool] = None, suppress_warnings: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_as_euler with what the object holds."""
+        """The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. With what the object holds."""
         var own = HeldFit()
         own.put("seq", named_text(seq))
         if degrees:
@@ -6569,7 +6846,7 @@ struct Rotation(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def as_davenport(mut self, var axes: FunctionArray, order: String, degrees: Optional[Bool] = None, suppress_warnings: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_as_davenport with what the object holds."""
+        """The angles of rotations about three given axes, Rotation.as_davenport, with the rule of as_euler where two cannot be told apart. With what the object holds."""
         var own = HeldFit()
         own.put_array("axes", axes^)
         own.put("order", named_text(order))
@@ -6581,7 +6858,7 @@ struct Rotation(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def multiply(mut self, var other: FunctionArray) raises -> Rotation:
-        """spatial.transform.rotation_multiply with what the object holds."""
+        """The composition of rotations, SciPy's p * q: first q, then p. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -6594,7 +6871,7 @@ struct Rotation(Movable):
         return Rotation(wrapped=made^)
 
     def power(mut self, n: Float64) raises -> Rotation:
-        """spatial.transform.rotation_power with what the object holds."""
+        """A rotation n times over, SciPy's p ** n; n may be a fraction or negative. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_float(n))
         var takes: List[String] = ["device"]
@@ -6607,7 +6884,7 @@ struct Rotation(Movable):
         return Rotation(wrapped=made^)
 
     def inv(mut self) raises -> Rotation:
-        """spatial.transform.rotation_inv with what the object holds."""
+        """The inverse rotations, Rotation.inv. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[8], takes, own^)
@@ -6619,13 +6896,13 @@ struct Rotation(Movable):
         return Rotation(wrapped=made^)
 
     def magnitude(mut self) raises -> FunctionOutputs:
-        """spatial.transform.rotation_magnitude with what the object holds."""
+        """The angles of rotations in radians, from 0 to pi, Rotation.magnitude. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
     def approx_equal(mut self, var other: FunctionArray, atol: Optional[Float64] = None, degrees: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_approx_equal with what the object holds."""
+        """Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if atol:
@@ -6636,7 +6913,7 @@ struct Rotation(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def apply(mut self, var vectors: FunctionArray, inverse: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_apply with what the object holds."""
+        """Vectors turned by rotations, Rotation.apply; the two broadcast. With what the object holds."""
         var own = HeldFit()
         own.put_array("vectors", vectors^)
         if inverse:
@@ -6645,7 +6922,7 @@ struct Rotation(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mean(mut self, var weights: Optional[FunctionArray] = None, var axis: Optional[FunctionArray] = None) raises -> Rotation:
-        """spatial.transform.rotation_mean with what the object holds."""
+        """The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). With what the object holds."""
         var own = HeldFit()
         if weights:
             own.put_array("weights", weights.take())
@@ -6661,7 +6938,7 @@ struct Rotation(Movable):
         return Rotation(wrapped=made^)
 
     def reduce(mut self, var left: Optional[FunctionArray] = None, var right: Optional[FunctionArray] = None) raises -> Rotation:
-        """spatial.transform.rotation_reduce with what the object holds."""
+        """Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. With what the object holds."""
         var own = HeldFit()
         if left:
             own.put_array("left", left.take())
@@ -6893,10 +7170,10 @@ struct Slerp(Movable):
         var holds: List[String] = ["times", "rotations", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_TRANSFORM_SLERP)]
+        self._ids = [function_id(_FN_SPATIAL_TRANSFORM_SLERP)]
 
     def __call__(mut self, var times: FunctionArray) raises -> Rotation:
-        """spatial.transform.slerp with what the object holds."""
+        """Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate about one axis. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", times^)
         var takes: List[String] = ["device"]
@@ -6915,7 +7192,7 @@ struct RotationSpline(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var times: FunctionArray, var rotations: FunctionArray, device: Optional[String] = None) raises:
-        """Calls spatial.transform.rotation_spline once and holds its answer: times, rotations, device; the arrays are moved in."""
+        """Fits once and holds the answer: times, rotations, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("times", times^)
         held.put_array("rotations", rotations^)
@@ -6923,7 +7200,7 @@ struct RotationSpline(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["times", "rotations"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_SPLINE), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_SPATIAL_TRANSFORM_ROTATION_SPLINE), fit_arrays, fit_values)
         var holds: List[String] = ["times", "rotations", "device"]
         held.hold(holds)
         var keeps: List[String] = ["coeff"]
@@ -6931,10 +7208,10 @@ struct RotationSpline(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE)]
+        self._ids = [function_id(_FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE)]
 
     def __call__(mut self, var times: FunctionArray, order: Optional[Int] = None) raises -> FunctionOutputs:
-        """spatial.transform.rotation_spline_evaluate with what the object holds."""
+        """The rotations on a RotationSpline's curve, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", times^)
         if order:
@@ -6949,7 +7226,7 @@ struct RigidTransform(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var matrix: FunctionArray, normalize: Optional[Bool] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Calls spatial.transform.rigid_transform_from_matrix once and holds its answer: matrix, normalize, copy, device; the arrays are moved in."""
+        """Fits once and holds the answer: matrix, normalize, copy, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("matrix", matrix^)
         if normalize:
@@ -6968,21 +7245,21 @@ struct RigidTransform(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN)]
+        self._ids = [function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN)]
+        self._ids = [function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY), function_id(_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN)]
 
     def as_exp_coords(mut self) raises -> FunctionOutputs:
-        """spatial.transform.rigid_transform_as_exp_coords with what the object holds."""
+        """The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def as_dual_quat(mut self, scalar_first: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rigid_transform_as_dual_quat with what the object holds."""
+        """The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. With what the object holds."""
         var own = HeldFit()
         if scalar_first:
             own.put("scalar_first", named_bool(scalar_first.value()))
@@ -6990,13 +7267,13 @@ struct RigidTransform(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def as_components(mut self) raises -> FunctionOutputs:
-        """spatial.transform.rigid_transform_as_components with what the object holds."""
+        """The translations and the rotations of rigid transforms, RigidTransform.as_components. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def multiply(mut self, var other: FunctionArray) raises -> RigidTransform:
-        """spatial.transform.rigid_transform_multiply with what the object holds."""
+        """The composition of rigid transforms, SciPy's a * b: first b, then a. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -7009,7 +7286,7 @@ struct RigidTransform(Movable):
         return RigidTransform(wrapped=made^)
 
     def power(mut self, n: Float64) raises -> RigidTransform:
-        """spatial.transform.rigid_transform_power with what the object holds."""
+        """A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_float(n))
         var takes: List[String] = ["device"]
@@ -7022,7 +7299,7 @@ struct RigidTransform(Movable):
         return RigidTransform(wrapped=made^)
 
     def inv(mut self) raises -> RigidTransform:
-        """spatial.transform.rigid_transform_inv with what the object holds."""
+        """The inverse rigid transforms, RigidTransform.inv. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[5], takes, own^)
@@ -7034,7 +7311,7 @@ struct RigidTransform(Movable):
         return RigidTransform(wrapped=made^)
 
     def apply(mut self, var vector: FunctionArray, inverse: Optional[Bool] = None) raises -> FunctionOutputs:
-        """spatial.transform.rigid_transform_apply with what the object holds."""
+        """Points moved by rigid transforms, RigidTransform.apply; the two broadcast. With what the object holds."""
         var own = HeldFit()
         own.put_array("vector", vector^)
         if inverse:
@@ -7043,7 +7320,7 @@ struct RigidTransform(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def mean(mut self, var weights: Optional[FunctionArray] = None, var axis: Optional[FunctionArray] = None) raises -> RigidTransform:
-        """spatial.transform.rigid_transform_mean with what the object holds."""
+        """The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. With what the object holds."""
         var own = HeldFit()
         if weights:
             own.put_array("weights", weights.take())
@@ -7223,47 +7500,47 @@ struct Covariance(Movable):
         var holds: List[String] = ["parts", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_STATS_COVARIANCE_WHITEN), function_id(FN_STATS_COVARIANCE_COLORIZE), function_id(FN_STATS_COVARIANCE_MATRIX), function_id(FN_STATS_COVARIANCE_LOG_PDET), function_id(FN_STATS_COVARIANCE_RANK), function_id(FN_STATS_COVARIANCE_SHAPE)]
+        self._ids = [function_id(_FN_STATS_COVARIANCE_WHITEN), function_id(_FN_STATS_COVARIANCE_COLORIZE), function_id(_FN_STATS_COVARIANCE_MATRIX), function_id(_FN_STATS_COVARIANCE_LOG_PDET), function_id(_FN_STATS_COVARIANCE_RANK), function_id(_FN_STATS_COVARIANCE_SHAPE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_STATS_COVARIANCE_WHITEN), function_id(FN_STATS_COVARIANCE_COLORIZE), function_id(FN_STATS_COVARIANCE_MATRIX), function_id(FN_STATS_COVARIANCE_LOG_PDET), function_id(FN_STATS_COVARIANCE_RANK), function_id(FN_STATS_COVARIANCE_SHAPE)]
+        self._ids = [function_id(_FN_STATS_COVARIANCE_WHITEN), function_id(_FN_STATS_COVARIANCE_COLORIZE), function_id(_FN_STATS_COVARIANCE_MATRIX), function_id(_FN_STATS_COVARIANCE_LOG_PDET), function_id(_FN_STATS_COVARIANCE_RANK), function_id(_FN_STATS_COVARIANCE_SHAPE)]
 
     def whiten(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """stats.covariance_whiten with what the object holds."""
+        """The whitening transformation of a covariance on points, as scipy.stats.Covariance.whiten: draws with this covariance become draws of covariance the identity (on the directions whose variance is not 0). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def colorize(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """stats.covariance_colorize with what the object holds."""
+        """The colorizing transformation of a covariance on points, as scipy.stats.Covariance.colorize: draws of covariance the identity become draws with this one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def covariance(mut self) raises -> FunctionOutputs:
-        """stats.covariance_matrix with what the object holds."""
+        """The covariance matrix itself, as scipy.stats.Covariance.covariance. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def log_pdet(mut self) raises -> FunctionOutputs:
-        """stats.covariance_log_pdet with what the object holds."""
+        """The logarithm of a covariance's pseudo-determinant, the product of its eigenvalues that are not 0, as scipy.stats.Covariance.log_pdet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def rank(mut self) raises -> FunctionOutputs:
-        """stats.covariance_rank with what the object holds."""
+        """A covariance's rank, as scipy.stats.Covariance.rank. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
     def shape(mut self) raises -> FunctionOutputs:
-        """stats.covariance_shape with what the object holds."""
+        """The shape of a covariance matrix, as scipy.stats.Covariance.shape. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
@@ -7275,7 +7552,7 @@ struct rv_continuous(Movable):
     var _ids: List[Int]
 
     def __init__(out self, density: Optional[Value] = None, a: Optional[Float64] = None, b: Optional[Float64] = None, xtol: Optional[Float64] = None, momtype: Optional[Int] = None, name: Optional[String] = None, longname: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calls stats.density_ends once and holds its answer: density, a, b, xtol, momtype, name, longname, device; the arrays are moved in."""
+        """Fits once and holds the answer: density, a, b, xtol, momtype, name, longname, device; the arrays are moved in."""
         var held = HeldFit()
         if density:
             held.put("density", density.value().named())
@@ -7295,7 +7572,7 @@ struct rv_continuous(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["density", "a", "b", "momtype", "name", "longname", "device"]
-        var got = held.fit(function_id(FN_STATS_DENSITY_ENDS), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_DENSITY_ENDS), fit_arrays, fit_values)
         var holds: List[String] = ["density", "a", "b", "xtol", "device"]
         held.hold(holds)
         var keeps: List[String] = ["ends"]
@@ -7303,10 +7580,10 @@ struct rv_continuous(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DENSITY_PDF), function_id(FN_STATS_DENSITY_LOGPDF), function_id(FN_STATS_DENSITY_CDF), function_id(FN_STATS_DENSITY_LOGCDF), function_id(FN_STATS_DENSITY_SF), function_id(FN_STATS_DENSITY_LOGSF), function_id(FN_STATS_DENSITY_PPF), function_id(FN_STATS_DENSITY_ISF), function_id(FN_STATS_DENSITY_MEDIAN), function_id(FN_STATS_DENSITY_MEAN), function_id(FN_STATS_DENSITY_VAR), function_id(FN_STATS_DENSITY_STD), function_id(FN_STATS_DENSITY_STATS), function_id(FN_STATS_DENSITY_MOMENT), function_id(FN_STATS_DENSITY_ENTROPY), function_id(FN_STATS_DENSITY_SUPPORT), function_id(FN_STATS_DENSITY_INTERVAL), function_id(FN_STATS_DENSITY_EXPECT), function_id(FN_STATS_DENSITY_RVS), function_id(FN_STATS_DENSITY_NNLF), function_id(FN_STATS_DENSITY_FIT)]
+        self._ids = [function_id(_FN_STATS_DENSITY_PDF), function_id(_FN_STATS_DENSITY_LOGPDF), function_id(_FN_STATS_DENSITY_CDF), function_id(_FN_STATS_DENSITY_LOGCDF), function_id(_FN_STATS_DENSITY_SF), function_id(_FN_STATS_DENSITY_LOGSF), function_id(_FN_STATS_DENSITY_PPF), function_id(_FN_STATS_DENSITY_ISF), function_id(_FN_STATS_DENSITY_MEDIAN), function_id(_FN_STATS_DENSITY_MEAN), function_id(_FN_STATS_DENSITY_VAR), function_id(_FN_STATS_DENSITY_STD), function_id(_FN_STATS_DENSITY_STATS), function_id(_FN_STATS_DENSITY_MOMENT), function_id(_FN_STATS_DENSITY_ENTROPY), function_id(_FN_STATS_DENSITY_SUPPORT), function_id(_FN_STATS_DENSITY_INTERVAL), function_id(_FN_STATS_DENSITY_EXPECT), function_id(_FN_STATS_DENSITY_RVS), function_id(_FN_STATS_DENSITY_NNLF), function_id(_FN_STATS_DENSITY_FIT)]
 
     def pdf(mut self, var x: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_pdf with what the object holds."""
+        """The density of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.pdf), float64: the program at (x - loc) / scale over scale, 0 outside the support. The program is evaluated in 64-bit arithmetic, on the GPU one thread a point, and gives the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if args:
@@ -7320,7 +7597,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def logpdf(mut self, var x: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_logpdf with what the object holds."""
+        """The logarithm of the density (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if args:
@@ -7334,7 +7611,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def cdf(mut self, var x: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_cdf with what the object holds."""
+        """The cumulative distribution function of a distribution given by its density (scipy.stats.rv_continuous.cdf), float64: the integral of the density from the lower end of the support to each point, by integrate.tanhsinh's rule to a relative error of about 2e-12, all points at once. A UserWarning says when an integral did not reach that. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if args:
@@ -7348,7 +7625,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def logcdf(mut self, var x: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_logcdf with what the object holds."""
+        """The logarithm of the distribution function cdf (scipy.stats.rv_continuous.logcdf), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if args:
@@ -7362,7 +7639,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def sf(mut self, var x: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_sf with what the object holds."""
+        """The survival function of a distribution given by its density (scipy.stats.rv_continuous.sf), float64: the integral of the density from each point to the upper end of the support, so a small one keeps its digits. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if args:
@@ -7376,7 +7653,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def logsf(mut self, var x: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_logsf with what the object holds."""
+        """The logarithm of the survival function sf (scipy.stats.rv_continuous.logsf), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if args:
@@ -7390,7 +7667,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def ppf(mut self, var q: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_ppf with what the object holds."""
+        """The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. With what the object holds."""
         var own = HeldFit()
         own.put_array("q", q^)
         if args:
@@ -7404,7 +7681,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def isf(mut self, var q: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_isf with what the object holds."""
+        """The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: found as ppf's, but as roots of sf, so a small probability keeps its digits. With what the object holds."""
         var own = HeldFit()
         own.put_array("q", q^)
         if args:
@@ -7418,7 +7695,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def median(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_median with what the object holds."""
+        """The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: ppf at 1/2. With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7431,7 +7708,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def mean(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_mean with what the object holds."""
+        """The mean of a distribution given by its density (scipy.stats.rv_continuous.mean), float64. With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7444,7 +7721,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
     def var_value(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_var with what the object holds."""
+        """The variance of a distribution given by its density (scipy.stats.rv_continuous.var), float64: the integral of the squared distance from the mean. With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7457,7 +7734,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[10], takes, uses, own^)
 
     def std(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_std with what the object holds."""
+        """The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7470,7 +7747,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[11], takes, uses, own^)
 
     def stats(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, moments: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.density_stats with what the object holds."""
+        """Moments by letter of a distribution given by its density (scipy.stats.rv_continuous.stats), float64: 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7485,7 +7762,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[12], takes, uses, own^)
 
     def moment(mut self, order: Optional[Int] = None, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_moment with what the object holds."""
+        """A moment about 0 of a distribution given by its density (scipy.stats.rv_continuous.moment), float64: the integral of x to the order times the density. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -7500,7 +7777,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[13], takes, uses, own^)
 
     def entropy(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_entropy with what the object holds."""
+        """The differential entropy of a distribution given by its density (scipy.stats.rv_continuous.entropy), float64: minus the integral of the density times its logarithm. With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7513,7 +7790,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[14], takes, uses, own^)
 
     def support(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_support with what the object holds."""
+        """The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -7523,7 +7800,7 @@ struct rv_continuous(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def interval(mut self, var confidence: FunctionArray, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_interval with what the object holds."""
+        """The interval with equal areas on both sides that holds the given probability, of a distribution given by its density (scipy.stats.rv_continuous.interval), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("confidence", confidence^)
         if args:
@@ -7537,7 +7814,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[16], takes, uses, own^)
 
     def expect(mut self, func: Optional[Value] = None, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, var lb: Optional[FunctionArray] = None, var ub: Optional[FunctionArray] = None, conditional: Optional[Bool] = None) raises -> FunctionOutputs:
-        """stats.density_expect with what the object holds."""
+        """The mean of a function of a distribution given by its density over a range (scipy.stats.rv_continuous.expect), float64: the integral of func(x) times the density from lb to ub. func is None (x itself) or a mojolearn.optimize.UserObjective whose program takes x, then args' numbers. With what the object holds."""
         var own = HeldFit()
         if func:
             own.put("func", func.value().named())
@@ -7558,7 +7835,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[17], takes, uses, own^)
 
     def rvs(mut self, var args: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.density_rvs with what the object holds."""
+        """Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if args:
             own.put_array("args", args.take())
@@ -7575,7 +7852,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[18], takes, uses, own^)
 
     def nnlf(mut self, var theta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
-        """stats.density_nnlf with what the object holds."""
+        """The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. With what the object holds."""
         var own = HeldFit()
         own.put_array("theta", theta^)
         own.put_array("x", x^)
@@ -7584,7 +7861,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[19], takes, uses, own^)
 
     def fit(mut self, var data: FunctionArray, var args: Optional[FunctionArray] = None, f0: Optional[Float64] = None, f1: Optional[Float64] = None, f2: Optional[Float64] = None, floc: Optional[Float64] = None, fscale: Optional[Float64] = None, loc: Optional[Float64] = None, scale: Optional[Float64] = None, method: Optional[String] = None, var fargs: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.density_fit with what the object holds."""
+        """The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). With what the object holds."""
         var own = HeldFit()
         own.put_array("data", data^)
         if args:
@@ -7618,7 +7895,7 @@ struct gaussian_kde(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var dataset: FunctionArray, bw_method: Optional[Value] = None, var weights: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls stats.gaussian_kde_fit once and holds its answer: dataset, bw_method, weights, device; the arrays are moved in."""
+        """Fits once and holds the answer: dataset, bw_method, weights, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("dataset", dataset^)
         if bw_method:
@@ -7629,7 +7906,7 @@ struct gaussian_kde(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["dataset", "weights"]
         var fit_values: List[String] = ["bw_method", "device"]
-        var got = held.fit(function_id(FN_STATS_GAUSSIAN_KDE_FIT), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_GAUSSIAN_KDE_FIT), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["kernels", "dataset", "weights", "covariance", "factor", "neff", "d"]
@@ -7637,29 +7914,29 @@ struct gaussian_kde(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_GAUSSIAN_KDE_INV_COV), function_id(FN_STATS_GAUSSIAN_KDE_N), function_id(FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(FN_STATS_GAUSSIAN_KDE_LOGPDF), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE), function_id(FN_STATS_GAUSSIAN_KDE_RESAMPLE), function_id(FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR), function_id(FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR), function_id(FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR), function_id(FN_STATS_GAUSSIAN_KDE_MARGINAL), function_id(FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH)]
+        self._ids = [function_id(_FN_STATS_GAUSSIAN_KDE_INV_COV), function_id(_FN_STATS_GAUSSIAN_KDE_N), function_id(_FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(_FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(_FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(_FN_STATS_GAUSSIAN_KDE_LOGPDF), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE), function_id(_FN_STATS_GAUSSIAN_KDE_RESAMPLE), function_id(_FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR), function_id(_FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR), function_id(_FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR), function_id(_FN_STATS_GAUSSIAN_KDE_MARGINAL), function_id(_FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_STATS_GAUSSIAN_KDE_INV_COV), function_id(FN_STATS_GAUSSIAN_KDE_N), function_id(FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(FN_STATS_GAUSSIAN_KDE_LOGPDF), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN), function_id(FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE), function_id(FN_STATS_GAUSSIAN_KDE_RESAMPLE), function_id(FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR), function_id(FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR), function_id(FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR), function_id(FN_STATS_GAUSSIAN_KDE_MARGINAL), function_id(FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH)]
+        self._ids = [function_id(_FN_STATS_GAUSSIAN_KDE_INV_COV), function_id(_FN_STATS_GAUSSIAN_KDE_N), function_id(_FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(_FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(_FN_STATS_GAUSSIAN_KDE_EVALUATE), function_id(_FN_STATS_GAUSSIAN_KDE_LOGPDF), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN), function_id(_FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE), function_id(_FN_STATS_GAUSSIAN_KDE_RESAMPLE), function_id(_FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR), function_id(_FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR), function_id(_FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR), function_id(_FN_STATS_GAUSSIAN_KDE_MARGINAL), function_id(_FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH)]
 
     def inv_cov(mut self) raises -> FunctionOutputs:
-        """stats.gaussian_kde_inv_cov with what the object holds."""
+        """The inverse of the kernels' covariance of an estimated density, scipy.stats.gaussian_kde's inv_cov, (d, d). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["covariance"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def n(mut self) raises -> FunctionOutputs:
-        """stats.gaussian_kde_n with what the object holds."""
+        """The number of data points of an estimated density, scipy.stats.gaussian_kde's n: the length of its weights. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["weights"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def __call__(mut self, var points: FunctionArray) raises -> FunctionOutputs:
-        """stats.gaussian_kde_evaluate with what the object holds."""
+        """An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal kernels, over every pair of a point and a data point. With what the object holds."""
         var own = HeldFit()
         own.put_array("points", points^)
         var takes: List[String] = ["device"]
@@ -7667,7 +7944,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def evaluate(mut self, var points: FunctionArray) raises -> FunctionOutputs:
-        """stats.gaussian_kde_evaluate with what the object holds."""
+        """An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal kernels, over every pair of a point and a data point. With what the object holds."""
         var own = HeldFit()
         own.put_array("points", points^)
         var takes: List[String] = ["device"]
@@ -7675,7 +7952,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """stats.gaussian_kde_evaluate with what the object holds."""
+        """An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal kernels, over every pair of a point and a data point. With what the object holds."""
         var own = HeldFit()
         own.put_array("points", x^)
         var takes: List[String] = ["device"]
@@ -7683,7 +7960,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """stats.gaussian_kde_logpdf with what the object holds."""
+        """The logarithm of an estimated density at points, scipy.stats.gaussian_kde's logpdf, right where the density itself is below float64's range. With what the object holds."""
         var own = HeldFit()
         own.put_array("points", x^)
         var takes: List[String] = ["device"]
@@ -7691,7 +7968,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def integrate_box_1d(mut self, low: Float64, high: Float64) raises -> FunctionOutputs:
-        """stats.gaussian_kde_integrate_box_1d with what the object holds."""
+        """The integral of an estimated density of one dimension between two ends, scipy.stats.gaussian_kde's integrate_box_1d. With what the object holds."""
         var own = HeldFit()
         own.put("low", named_float(low))
         own.put("high", named_float(high))
@@ -7700,7 +7977,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def integrate_box(mut self, var low_bounds: FunctionArray, var high_bounds: FunctionArray, maxpts: Optional[Int] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.gaussian_kde_integrate_box with what the object holds."""
+        """The integral of an estimated density over a box, scipy.stats.gaussian_kde's integrate_box: the weighted mean of the kernels' integrals, each taken as multivariate_normal.cdf takes it (Genz's method on a randomly shifted lattice; exact in one dimension). With what the object holds."""
         var own = HeldFit()
         own.put_array("low_bounds", low_bounds^)
         own.put_array("high_bounds", high_bounds^)
@@ -7713,7 +7990,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def integrate_gaussian(mut self, var mean: FunctionArray, var cov: FunctionArray) raises -> FunctionOutputs:
-        """stats.gaussian_kde_integrate_gaussian with what the object holds."""
+        """The integral of an estimated density times a normal density over the whole space, scipy.stats.gaussian_kde's integrate_gaussian. With what the object holds."""
         var own = HeldFit()
         own.put_array("mean", mean^)
         own.put_array("cov", cov^)
@@ -7722,7 +7999,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def integrate_kde(mut self, var other: FunctionArray) raises -> FunctionOutputs:
-        """stats.gaussian_kde_integrate_kde with what the object holds."""
+        """The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that a gaussian_kde holds. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -7730,7 +8007,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
     def resample(mut self, size: Optional[Int] = None, seed: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.gaussian_kde_resample with what the object holds."""
+        """Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its weight and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if size:
             own.put("size", named_int(size.value()))
@@ -7741,28 +8018,28 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[10], takes, uses, own^)
 
     def covariance_factor(mut self) raises -> FunctionOutputs:
-        """stats.gaussian_kde_covariance_factor with what the object holds."""
+        """The bandwidth factor of an estimated density, scipy.stats.gaussian_kde's covariance_factor(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["factor"]
         return self.held.call_with(self._ids[11], takes, uses, own^)
 
     def scotts_factor(mut self) raises -> FunctionOutputs:
-        """stats.gaussian_kde_scotts_factor with what the object holds."""
+        """Scott's bandwidth factor, neff^(-1 / (d + 4)), scipy.stats.gaussian_kde's scotts_factor(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["d", "device"]
         var uses: List[String] = ["neff"]
         return self.held.call_with(self._ids[12], takes, uses, own^)
 
     def silverman_factor(mut self) raises -> FunctionOutputs:
-        """stats.gaussian_kde_silverman_factor with what the object holds."""
+        """Silverman's bandwidth factor, (neff (d + 2) / 4)^(-1 / (d + 4)), scipy.stats.gaussian_kde's silverman_factor(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["d", "device"]
         var uses: List[String] = ["neff"]
         return self.held.call_with(self._ids[13], takes, uses, own^)
 
     def marginal(mut self, dimensions: Value) raises -> gaussian_kde:
-        """stats.gaussian_kde_marginal with what the object holds."""
+        """The kernels of a density of some of its dimensions, the others integrated out, scipy.stats.gaussian_kde's marginal(dimensions). With what the object holds."""
         var own = HeldFit()
         own.put("dimensions", dimensions.named())
         var takes: List[String] = ["device"]
@@ -7776,7 +8053,7 @@ struct gaussian_kde(Movable):
         return gaussian_kde(wrapped=made^)
 
     def set_bandwidth(mut self, bw_method: Optional[Value] = None) raises -> gaussian_kde:
-        """stats.gaussian_kde_set_bandwidth with what the object holds: the changed object, this one stays as it is."""
+        """The kernels of a density at another bandwidth, scipy.stats.gaussian_kde's set_bandwidth(bw_method); method None keeps the factor. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if bw_method:
             own.put("method", bw_method.value().named())
@@ -7805,15 +8082,15 @@ struct UnivariateDistribution(Movable):
         var holds: List[String] = ["law", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -7822,7 +8099,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -7831,7 +8108,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -7840,7 +8117,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -7849,7 +8126,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -7860,7 +8137,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -7871,7 +8148,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -7882,7 +8159,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -7893,7 +8170,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -7902,7 +8179,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogcdf with what the object holds."""
+        """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -7911,7 +8188,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -7920,7 +8197,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogccdf with what the object holds."""
+        """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -7929,7 +8206,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mode with what the object holds."""
+        """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7937,7 +8214,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7945,7 +8222,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7953,7 +8230,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7961,7 +8238,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7969,7 +8246,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_skewness with what the object holds."""
+        """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7977,7 +8254,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_kurtosis with what the object holds."""
+        """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -7987,7 +8264,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[18], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -7999,7 +8276,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[19], takes, own^)
 
     def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8007,7 +8284,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[20], takes, own^)
 
     def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logentropy with what the object holds."""
+        """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8015,13 +8292,13 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[21], takes, own^)
 
     def support(mut self) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
     def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_sample with what the object holds."""
+        """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
@@ -8033,7 +8310,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """stats.order_statistic with what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -8047,7 +8324,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """stats.abs with what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -8059,7 +8336,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """stats.exp with what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -8071,7 +8348,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """stats.log with what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -8083,7 +8360,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_add with what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8096,7 +8373,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract with what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8109,7 +8386,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract_from with what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8122,7 +8399,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_multiply with what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8135,7 +8412,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide with what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8148,7 +8425,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide_into with what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8161,7 +8438,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """stats.distribution_negative with what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -8173,7 +8450,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """stats.distribution_power with what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -8186,7 +8463,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """stats.distribution_power_of with what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -8199,7 +8476,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def covariance_from_diagonal(var diagonal: FunctionArray, device: Optional[String] = None) raises -> Covariance:
-    """The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4. The arrays are moved in."""
+    """The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: the log_pdet of the variances [1, 4] is log 4. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("diagonal", diagonal^)
     if device:
@@ -8222,7 +8499,7 @@ struct Normal(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var mu: Optional[FunctionArray] = None, var sigma: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls stats.normal_distribution once and holds its answer: mu, sigma, device; the arrays are moved in."""
+        """Fits once and holds the answer: mu, sigma, device; the arrays are moved in."""
         var held = HeldFit()
         if mu:
             held.put_array("mu", mu.take())
@@ -8232,7 +8509,7 @@ struct Normal(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["mu", "sigma"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_NORMAL_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_NORMAL_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -8240,10 +8517,10 @@ struct Normal(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8252,7 +8529,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8261,7 +8538,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8270,7 +8547,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8279,7 +8556,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8290,7 +8567,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8301,7 +8578,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8312,7 +8589,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8323,7 +8600,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -8332,7 +8609,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogcdf with what the object holds."""
+        """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -8341,7 +8618,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -8350,7 +8627,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogccdf with what the object holds."""
+        """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -8359,7 +8636,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mode with what the object holds."""
+        """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8367,7 +8644,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8375,7 +8652,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8383,7 +8660,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8391,7 +8668,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8399,7 +8676,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_skewness with what the object holds."""
+        """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8407,7 +8684,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_kurtosis with what the object holds."""
+        """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8417,7 +8694,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[18], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -8429,7 +8706,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[19], takes, own^)
 
     def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8437,7 +8714,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[20], takes, own^)
 
     def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logentropy with what the object holds."""
+        """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8445,13 +8722,13 @@ struct Normal(Movable):
         return self.held.call(self._ids[21], takes, own^)
 
     def support(mut self) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
     def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_sample with what the object holds."""
+        """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
@@ -8463,7 +8740,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """stats.order_statistic with what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -8477,7 +8754,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """stats.abs with what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -8489,7 +8766,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """stats.exp with what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -8501,7 +8778,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """stats.log with what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -8513,7 +8790,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_add with what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8526,7 +8803,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract with what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8539,7 +8816,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract_from with what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8552,7 +8829,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_multiply with what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8565,7 +8842,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide with what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8578,7 +8855,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide_into with what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8591,7 +8868,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """stats.distribution_negative with what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -8603,7 +8880,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """stats.distribution_power with what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -8616,7 +8893,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """stats.distribution_power_of with what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -8629,7 +8906,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def covariance_from_precision(var precision: FunctionArray, var covariance: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> Covariance:
-    """The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1). The arrays are moved in."""
+    """The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: with the precision [[4, 0], [0, 1]], whiten([1, 1]) is (2, 1). The arrays are moved in."""
     var held = HeldFit()
     held.put_array("precision", precision^)
     if covariance:
@@ -8654,7 +8931,7 @@ struct Uniform(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var a: FunctionArray, var b: FunctionArray, device: Optional[String] = None) raises:
-        """Calls stats.uniform_distribution once and holds its answer: a, b, device; the arrays are moved in."""
+        """Fits once and holds the answer: a, b, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("a", a^)
         held.put_array("b", b^)
@@ -8662,7 +8939,7 @@ struct Uniform(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["a", "b"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_UNIFORM_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_UNIFORM_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -8670,10 +8947,10 @@ struct Uniform(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8682,7 +8959,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8691,7 +8968,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8700,7 +8977,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -8709,7 +8986,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8720,7 +8997,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8731,7 +9008,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8742,7 +9019,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -8753,7 +9030,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -8762,7 +9039,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogcdf with what the object holds."""
+        """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -8771,7 +9048,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -8780,7 +9057,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogccdf with what the object holds."""
+        """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -8789,7 +9066,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mode with what the object holds."""
+        """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8797,7 +9074,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8805,7 +9082,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8813,7 +9090,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8821,7 +9098,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8829,7 +9106,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_skewness with what the object holds."""
+        """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8837,7 +9114,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_kurtosis with what the object holds."""
+        """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8847,7 +9124,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[18], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -8859,7 +9136,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[19], takes, own^)
 
     def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8867,7 +9144,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[20], takes, own^)
 
     def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logentropy with what the object holds."""
+        """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -8875,13 +9152,13 @@ struct Uniform(Movable):
         return self.held.call(self._ids[21], takes, own^)
 
     def support(mut self) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
     def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_sample with what the object holds."""
+        """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
@@ -8893,7 +9170,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """stats.order_statistic with what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -8907,7 +9184,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """stats.abs with what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -8919,7 +9196,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """stats.exp with what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -8931,7 +9208,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """stats.log with what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -8943,7 +9220,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_add with what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8956,7 +9233,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract with what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8969,7 +9246,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract_from with what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8982,7 +9259,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_multiply with what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -8995,7 +9272,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide with what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9008,7 +9285,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide_into with what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9021,7 +9298,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """stats.distribution_negative with what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -9033,7 +9310,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """stats.distribution_power with what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -9046,7 +9323,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """stats.distribution_power_of with what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -9059,7 +9336,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def covariance_from_cholesky(var cholesky: FunctionArray, device: Optional[String] = None) raises -> Covariance:
-    """The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2). The arrays are moved in."""
+    """The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: with the factor [[2, 0], [1, 1]], colorize([1, 1]) is (2, 2). The arrays are moved in."""
     var held = HeldFit()
     held.put_array("cholesky", cholesky^)
     if device:
@@ -9082,13 +9359,13 @@ struct Logistic(Movable):
     var _ids: List[Int]
 
     def __init__(out self, device: Optional[String] = None) raises:
-        """Calls stats.logistic_distribution once and holds its answer: device; the arrays are moved in."""
+        """Fits once and holds the answer: device; the arrays are moved in."""
         var held = HeldFit()
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_LOGISTIC_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_LOGISTIC_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -9096,10 +9373,10 @@ struct Logistic(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9108,7 +9385,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9117,7 +9394,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9126,7 +9403,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9135,7 +9412,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9146,7 +9423,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9157,7 +9434,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9168,7 +9445,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9179,7 +9456,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -9188,7 +9465,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogcdf with what the object holds."""
+        """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -9197,7 +9474,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -9206,7 +9483,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogccdf with what the object holds."""
+        """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -9215,7 +9492,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mode with what the object holds."""
+        """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9223,7 +9500,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9231,7 +9508,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9239,7 +9516,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9247,7 +9524,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9255,7 +9532,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_skewness with what the object holds."""
+        """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9263,7 +9540,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_kurtosis with what the object holds."""
+        """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9273,7 +9550,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[18], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -9285,7 +9562,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[19], takes, own^)
 
     def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9293,7 +9570,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[20], takes, own^)
 
     def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logentropy with what the object holds."""
+        """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9301,13 +9578,13 @@ struct Logistic(Movable):
         return self.held.call(self._ids[21], takes, own^)
 
     def support(mut self) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
     def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_sample with what the object holds."""
+        """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
@@ -9319,7 +9596,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """stats.order_statistic with what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -9333,7 +9610,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """stats.abs with what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -9345,7 +9622,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """stats.exp with what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -9357,7 +9634,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """stats.log with what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -9369,7 +9646,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_add with what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9382,7 +9659,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract with what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9395,7 +9672,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract_from with what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9408,7 +9685,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_multiply with what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9421,7 +9698,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide with what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9434,7 +9711,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide_into with what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9447,7 +9724,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """stats.distribution_negative with what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -9459,7 +9736,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """stats.distribution_power with what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -9472,7 +9749,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """stats.distribution_power_of with what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -9485,7 +9762,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def covariance_from_eigendecomposition(var eigenvalues: FunctionArray, var eigenvectors: FunctionArray, device: Optional[String] = None) raises -> Covariance:
-    """The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1. The arrays are moved in."""
+    """The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, the rank is 1. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("eigenvalues", eigenvalues^)
     held.put_array("eigenvectors", eigenvectors^)
@@ -9509,7 +9786,7 @@ struct Binomial(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var n: FunctionArray, var p: FunctionArray, device: Optional[String] = None) raises:
-        """Calls stats.binomial_distribution once and holds its answer: n, p, device; the arrays are moved in."""
+        """Fits once and holds the answer: n, p, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("n", n^)
         held.put_array("p", p^)
@@ -9517,7 +9794,7 @@ struct Binomial(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["n", "p"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_BINOMIAL_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_BINOMIAL_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -9525,10 +9802,10 @@ struct Binomial(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9537,7 +9814,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9546,7 +9823,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9555,7 +9832,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9564,7 +9841,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9575,7 +9852,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9586,7 +9863,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9597,7 +9874,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9608,7 +9885,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -9617,7 +9894,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogcdf with what the object holds."""
+        """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -9626,7 +9903,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -9635,7 +9912,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogccdf with what the object holds."""
+        """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -9644,7 +9921,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mode with what the object holds."""
+        """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9652,7 +9929,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9660,7 +9937,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9668,7 +9945,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9676,7 +9953,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9684,7 +9961,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_skewness with what the object holds."""
+        """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9692,7 +9969,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_kurtosis with what the object holds."""
+        """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9702,7 +9979,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[18], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -9714,7 +9991,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[19], takes, own^)
 
     def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9722,7 +9999,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[20], takes, own^)
 
     def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logentropy with what the object holds."""
+        """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -9730,13 +10007,13 @@ struct Binomial(Movable):
         return self.held.call(self._ids[21], takes, own^)
 
     def support(mut self) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
     def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_sample with what the object holds."""
+        """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
@@ -9748,7 +10025,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """stats.order_statistic with what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -9762,7 +10039,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """stats.abs with what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -9774,7 +10051,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """stats.exp with what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -9786,7 +10063,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """stats.log with what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -9798,7 +10075,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_add with what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9811,7 +10088,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract with what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9824,7 +10101,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract_from with what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9837,7 +10114,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_multiply with what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9850,7 +10127,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide with what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9863,7 +10140,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide_into with what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -9876,7 +10153,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """stats.distribution_negative with what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -9888,7 +10165,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """stats.distribution_power with what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -9901,7 +10178,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """stats.distribution_power_of with what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -9920,7 +10197,7 @@ struct Mixture(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var components: List[FunctionArray], var weights: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls stats.mixture_distribution once and holds its answer: components, weights, device; the arrays are moved in."""
+        """Fits once and holds the answer: components, weights, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_list("components", components^)
         if weights:
@@ -9929,7 +10206,7 @@ struct Mixture(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["components", "weights"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_MIXTURE_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_MIXTURE_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -9937,10 +10214,10 @@ struct Mixture(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(_FN_STATS_DISTRIBUTION_MODE), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_SKEWNESS), function_id(_FN_STATS_DISTRIBUTION_KURTOSIS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(_FN_STATS_DISTRIBUTION_ADD), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT), function_id(_FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(_FN_STATS_DISTRIBUTION_MULTIPLY), function_id(_FN_STATS_DISTRIBUTION_DIVIDE), function_id(_FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(_FN_STATS_DISTRIBUTION_NEGATIVE), function_id(_FN_STATS_DISTRIBUTION_POWER), function_id(_FN_STATS_DISTRIBUTION_POWER_OF)]
 
     def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9949,7 +10226,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9958,7 +10235,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9967,7 +10244,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if method:
@@ -9976,7 +10253,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9987,7 +10264,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -9998,7 +10275,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -10009,7 +10286,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -10020,7 +10297,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -10029,7 +10306,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogcdf with what the object holds."""
+        """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -10038,7 +10315,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
         if method:
@@ -10047,7 +10324,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_ilogccdf with what the object holds."""
+        """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
         if method:
@@ -10056,7 +10333,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mode with what the object holds."""
+        """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10064,7 +10341,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10072,7 +10349,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10080,7 +10357,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10088,7 +10365,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10096,7 +10373,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_skewness with what the object holds."""
+        """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10104,7 +10381,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_kurtosis with what the object holds."""
+        """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10114,7 +10391,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[18], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -10126,7 +10403,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[19], takes, own^)
 
     def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10134,7 +10411,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[20], takes, own^)
 
     def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_logentropy with what the object holds."""
+        """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds."""
         var own = HeldFit()
         if method:
             own.put("method", named_text(method.value()))
@@ -10142,13 +10419,13 @@ struct Mixture(Movable):
         return self.held.call(self._ids[21], takes, own^)
 
     def support(mut self) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
     def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_sample with what the object holds."""
+        """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
@@ -10160,7 +10437,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """stats.order_statistic with what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -10174,7 +10451,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """stats.abs with what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -10186,7 +10463,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """stats.exp with what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -10198,7 +10475,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """stats.log with what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -10210,7 +10487,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_add with what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -10223,7 +10500,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract with what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -10236,7 +10513,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_subtract_from with what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -10249,7 +10526,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_multiply with what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -10262,7 +10539,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide with what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -10275,7 +10552,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """stats.distribution_divide_into with what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -10288,7 +10565,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """stats.distribution_negative with what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -10300,7 +10577,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """stats.distribution_power with what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -10313,7 +10590,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """stats.distribution_power_of with what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -10326,7 +10603,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def make_distribution(dist: String, var shape1: Optional[FunctionArray] = None, var shape2: Optional[FunctionArray] = None, var shape3: Optional[FunctionArray] = None, var shape4: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2. The arrays are moved in."""
+    """A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2. The arrays are moved in."""
     var held = HeldFit()
     held.put("dist", named_text(dist))
     if shape1:
@@ -10452,7 +10729,7 @@ struct rv_histogram(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var counts: FunctionArray, var bins: FunctionArray, density: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls stats.histogram_distribution once and holds its answer: counts, bins, density, device; the arrays are moved in."""
+        """Fits once and holds the answer: counts, bins, density, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("counts", counts^)
         held.put_array("bins", bins^)
@@ -10462,7 +10739,7 @@ struct rv_histogram(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["counts", "bins"]
         var fit_values: List[String] = ["density", "device"]
-        var got = held.fit(function_id(FN_STATS_HISTOGRAM_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_HISTOGRAM_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -10470,10 +10747,10 @@ struct rv_histogram(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_STATS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_INTERVAL), function_id(FN_STATS_DISTRIBUTION_EXPECT), function_id(FN_STATS_DISTRIBUTION_RVS)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PDF), function_id(_FN_STATS_DISTRIBUTION_LOGPDF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_STATS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_INTERVAL), function_id(_FN_STATS_DISTRIBUTION_EXPECT), function_id(_FN_STATS_DISTRIBUTION_RVS)]
 
     def pdf(mut self, var x: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_pdf with what the object holds."""
+        """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if loc:
@@ -10484,7 +10761,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpdf(mut self, var x: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpdf with what the object holds."""
+        """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if loc:
@@ -10495,7 +10772,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def cdf(mut self, var x: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if loc:
@@ -10506,7 +10783,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logcdf(mut self, var x: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if loc:
@@ -10517,7 +10794,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def sf(mut self, var x: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if loc:
@@ -10528,7 +10805,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logsf(mut self, var x: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if loc:
@@ -10539,7 +10816,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ppf(mut self, var q: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", q^)
         if loc:
@@ -10550,7 +10827,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def isf(mut self, var q: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", q^)
         if loc:
@@ -10561,7 +10838,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def median(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10571,7 +10848,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def mean(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10581,7 +10858,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def var_value(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10591,7 +10868,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def std(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10601,7 +10878,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def stats(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, moments: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_stats with what the object holds."""
+        """Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10613,7 +10890,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -10625,7 +10902,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def entropy(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10635,7 +10912,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def support(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10645,7 +10922,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def interval(mut self, var confidence: FunctionArray, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_interval with what the object holds."""
+        """The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("confidence", confidence^)
         if loc:
@@ -10656,7 +10933,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def expect(mut self, func: Optional[String] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, var lb: Optional[FunctionArray] = None, var ub: Optional[FunctionArray] = None, conditional: Optional[Bool] = None) raises -> FunctionOutputs:
-        """stats.distribution_expect with what the object holds."""
+        """The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point. With what the object holds."""
         var own = HeldFit()
         if func:
             own.put("func", named_text(func.value()))
@@ -10674,7 +10951,7 @@ struct rv_histogram(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def rvs(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_rvs with what the object holds."""
+        """Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of sample, `size` being the whole shape. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10694,7 +10971,7 @@ struct rv_discrete(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var xk: FunctionArray, var pk: FunctionArray, device: Optional[String] = None) raises:
-        """Calls stats.discrete_distribution once and holds its answer: xk, pk, device; the arrays are moved in."""
+        """Fits once and holds the answer: xk, pk, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("xk", xk^)
         held.put_array("pk", pk^)
@@ -10702,7 +10979,7 @@ struct rv_discrete(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["xk", "pk"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_DISCRETE_DISTRIBUTION), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_DISCRETE_DISTRIBUTION), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["law"]
@@ -10710,10 +10987,10 @@ struct rv_discrete(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_STATS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_INTERVAL), function_id(FN_STATS_DISTRIBUTION_EXPECT), function_id(FN_STATS_DISTRIBUTION_RVS)]
+        self._ids = [function_id(_FN_STATS_DISTRIBUTION_PMF), function_id(_FN_STATS_DISTRIBUTION_LOGPMF), function_id(_FN_STATS_DISTRIBUTION_CDF), function_id(_FN_STATS_DISTRIBUTION_LOGCDF), function_id(_FN_STATS_DISTRIBUTION_CCDF), function_id(_FN_STATS_DISTRIBUTION_LOGCCDF), function_id(_FN_STATS_DISTRIBUTION_ICDF), function_id(_FN_STATS_DISTRIBUTION_ICCDF), function_id(_FN_STATS_DISTRIBUTION_MEDIAN), function_id(_FN_STATS_DISTRIBUTION_MEAN), function_id(_FN_STATS_DISTRIBUTION_VARIANCE), function_id(_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(_FN_STATS_DISTRIBUTION_STATS), function_id(_FN_STATS_DISTRIBUTION_MOMENT), function_id(_FN_STATS_DISTRIBUTION_ENTROPY), function_id(_FN_STATS_DISTRIBUTION_SUPPORT), function_id(_FN_STATS_DISTRIBUTION_INTERVAL), function_id(_FN_STATS_DISTRIBUTION_EXPECT), function_id(_FN_STATS_DISTRIBUTION_RVS)]
 
     def pmf(mut self, var k: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_pmf with what the object holds."""
+        """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", k^)
         if loc:
@@ -10722,7 +10999,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def logpmf(mut self, var k: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_logpmf with what the object holds."""
+        """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", k^)
         if loc:
@@ -10731,7 +11008,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def cdf(mut self, var k: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_cdf with what the object holds."""
+        """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", k^)
         if loc:
@@ -10740,7 +11017,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def logcdf(mut self, var k: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_logcdf with what the object holds."""
+        """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds."""
         var own = HeldFit()
         own.put_array("x", k^)
         if loc:
@@ -10749,7 +11026,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def sf(mut self, var k: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_ccdf with what the object holds."""
+        """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", k^)
         if loc:
@@ -10758,7 +11035,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def logsf(mut self, var k: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_logccdf with what the object holds."""
+        """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", k^)
         if loc:
@@ -10767,7 +11044,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def ppf(mut self, var q: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_icdf with what the object holds."""
+        """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", q^)
         if loc:
@@ -10776,7 +11053,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[6], takes, own^)
 
     def isf(mut self, var q: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_iccdf with what the object holds."""
+        """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds."""
         var own = HeldFit()
         own.put_array("p", q^)
         if loc:
@@ -10785,7 +11062,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
     def median(mut self, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_median with what the object holds."""
+        """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10793,7 +11070,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[8], takes, own^)
 
     def mean(mut self, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_mean with what the object holds."""
+        """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10801,7 +11078,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[9], takes, own^)
 
     def var_value(mut self, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_variance with what the object holds."""
+        """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10809,7 +11086,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[10], takes, own^)
 
     def std(mut self, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_standard_deviation with what the object holds."""
+        """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10817,7 +11094,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[11], takes, own^)
 
     def stats(mut self, var loc: Optional[FunctionArray] = None, moments: Optional[String] = None) raises -> FunctionOutputs:
-        """stats.distribution_stats with what the object holds."""
+        """Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10827,7 +11104,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[12], takes, own^)
 
     def moment(mut self, order: Optional[Int] = None, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_moment with what the object holds."""
+        """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
@@ -10837,7 +11114,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[13], takes, own^)
 
     def entropy(mut self, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_entropy with what the object holds."""
+        """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10845,7 +11122,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[14], takes, own^)
 
     def support(mut self, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_support with what the object holds."""
+        """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10853,7 +11130,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[15], takes, own^)
 
     def interval(mut self, var confidence: FunctionArray, var loc: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """stats.distribution_interval with what the object holds."""
+        """The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("confidence", confidence^)
         if loc:
@@ -10862,7 +11139,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[16], takes, own^)
 
     def expect(mut self, func: Optional[String] = None, var loc: Optional[FunctionArray] = None, var lb: Optional[FunctionArray] = None, var ub: Optional[FunctionArray] = None, conditional: Optional[Bool] = None) raises -> FunctionOutputs:
-        """stats.distribution_expect with what the object holds."""
+        """The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point. With what the object holds."""
         var own = HeldFit()
         if func:
             own.put("func", named_text(func.value()))
@@ -10878,7 +11155,7 @@ struct rv_discrete(Movable):
         return self.held.call(self._ids[17], takes, own^)
 
     def rvs(mut self, var loc: Optional[FunctionArray] = None, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
-        """stats.distribution_rvs with what the object holds."""
+        """Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of sample, `size` being the whole shape. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -10896,7 +11173,7 @@ struct CensoredData(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var uncensored: Optional[FunctionArray] = None, var left: Optional[FunctionArray] = None, var right: Optional[FunctionArray] = None, var interval: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Calls stats.censored_data once and holds its answer: uncensored, left, right, interval, device; the arrays are moved in."""
+        """Fits once and holds the answer: uncensored, left, right, interval, device; the arrays are moved in."""
         var held = HeldFit()
         if uncensored:
             held.put_array("uncensored", uncensored.take())
@@ -10910,7 +11187,7 @@ struct CensoredData(Movable):
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["uncensored", "left", "right", "interval"]
         var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_STATS_CENSORED_DATA), fit_arrays, fit_values)
+        var got = held.fit(function_id(_FN_STATS_CENSORED_DATA), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["interval"]
@@ -10918,21 +11195,21 @@ struct CensoredData(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_STATS_NUM_CENSORED)]
+        self._ids = [function_id(_FN_STATS_NUM_CENSORED)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_STATS_NUM_CENSORED)]
+        self._ids = [function_id(_FN_STATS_NUM_CENSORED)]
 
     def num_censored(mut self) raises -> FunctionOutputs:
-        """stats.num_censored with what the object holds."""
+        """How many rows of a CensoredData are censored, as scipy.stats.CensoredData.num_censored(). With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
 def right_censored(var x: FunctionArray, var censored: FunctionArray, device: Optional[String] = None) raises -> CensoredData:
-    """censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]]. The arrays are moved in."""
+    """The rows a CensoredData holds for one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]]. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("x", x^)
     held.put_array("censored", censored^)
@@ -10950,7 +11227,7 @@ def right_censored(var x: FunctionArray, var censored: FunctionArray, device: Op
     return CensoredData(wrapped=held^)
 
 def left_censored(var x: FunctionArray, var censored: FunctionArray, device: Optional[String] = None) raises -> CensoredData:
-    """censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below. The arrays are moved in."""
+    """The rows a CensoredData holds for one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("x", x^)
     held.put_array("censored", censored^)
@@ -10968,7 +11245,7 @@ def left_censored(var x: FunctionArray, var censored: FunctionArray, device: Opt
     return CensoredData(wrapped=held^)
 
 def interval_censored(var low: FunctionArray, var high: FunctionArray, device: Optional[String] = None) raises -> CensoredData:
-    """censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side. The arrays are moved in."""
+    """The rows a CensoredData holds for values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("low", low^)
     held.put_array("high", high^)

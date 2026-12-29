@@ -191,6 +191,19 @@ int main() {
         p.scalar_first = Value(true);
         (void)s_.astro().quaternion_slerp(x_, x_, x_, p);
     }, {{"value function", {"kind=TEXT", "text=astro.quaternion_slerp"}}, {"value arguments", {"tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"}}});
+    run("astro.quaternion_to_matrix", [&]() {
+        mojolearn::astro::quaternion_to_matrix_params p;
+        p.scalar_first = Value(true);
+        (void)mojolearn::astro::quaternion_to_matrix(array_of(1, 0), p);
+    }, {{"function astro.quaternion_to_matrix", {}}, {"array q", {"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", {"kind=BOOL", "number=1"}}});
+    run("astro.quaternion_to_matrix in a session", [&]() {
+        mojolearn::Session s_;
+        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
+        (void)x_;
+        mojolearn::astro::quaternion_to_matrix_params p;
+        p.scalar_first = Value(true);
+        (void)s_.astro().quaternion_to_matrix(x_, p);
+    }, {{"value function", {"kind=TEXT", "text=astro.quaternion_to_matrix"}}, {"value arguments", {"tq,#1", "tscalar_first,b1"}}});
     run("astro.quaternion_to_euler", [&]() {
         mojolearn::astro::quaternion_to_euler_params p;
         p.seq = Value(std::string("a"));
@@ -348,6 +361,21 @@ int main() {
         p.method = Value(std::string("split"));
         (void)s_.bayes().rhat(x_, p);
     }, {{"value function", {"kind=TEXT", "text=bayes.rhat"}}, {"value arguments", {"tdata,#1", "tmethod,tsplit"}}});
+    run("bayes.mcse", [&]() {
+        mojolearn::bayes::mcse_params p;
+        p.method = Value(std::string("sd"));
+        p.prob = Value(0.5);
+        (void)mojolearn::bayes::mcse(array_of(1, 0), p);
+    }, {{"function bayes.mcse", {}}, {"array data", {"rank=1", "shape=3", "sum=6"}}, {"value method", {"kind=TEXT", "text=sd"}}, {"value prob", {"kind=FLOAT", "number=0.5"}}});
+    run("bayes.mcse in a session", [&]() {
+        mojolearn::Session s_;
+        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
+        (void)x_;
+        mojolearn::bayes::mcse_params p;
+        p.method = Value(std::string("sd"));
+        p.prob = Value(0.5);
+        (void)s_.bayes().mcse(x_, p);
+    }, {{"value function", {"kind=TEXT", "text=bayes.mcse"}}, {"value arguments", {"tdata,#1", "tmethod,tsd", "tprob,f0.5"}}});
     run("bayes.summary", [&]() {
         mojolearn::bayes::summary_params p;
         (void)mojolearn::bayes::summary(array_of(1, 0), p);
@@ -374,21 +402,6 @@ int main() {
         p.qrs_units = Value(std::string("seconds"));
         (void)s_.ecg().calc_rr(x_, p);
     }, {{"value function", {"kind=TEXT", "text=ecg.calc_rr"}}, {"value arguments", {"tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"}}});
-    run("ecg.calc_mean_hr", [&]() {
-        mojolearn::ecg::calc_mean_hr_params p;
-        p.fs = Value(0.5);
-        p.rr_units = Value(std::string("seconds"));
-        (void)mojolearn::ecg::calc_mean_hr(array_of(2, 0), p);
-    }, {{"function ecg.calc_mean_hr", {}}, {"array rr", {"rank=2", "shape=2x2", "sum=10"}}, {"value fs", {"kind=FLOAT", "number=0.5"}}, {"value rr_units", {"kind=TEXT", "text=seconds"}}});
-    run("ecg.calc_mean_hr in a session", [&]() {
-        mojolearn::Session s_;
-        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
-        (void)x_;
-        mojolearn::ecg::calc_mean_hr_params p;
-        p.fs = Value(0.5);
-        p.rr_units = Value(std::string("seconds"));
-        (void)s_.ecg().calc_mean_hr(x_, p);
-    }, {{"value function", {"kind=TEXT", "text=ecg.calc_mean_hr"}}, {"value arguments", {"trr,#1", "tfs,f0.5", "trr_units,tseconds"}}});
     run("ecg.hrv_time_domain", [&]() {
         mojolearn::ecg::hrv_time_domain_params p;
         p.fs = Value(0.5);
@@ -1008,25 +1021,6 @@ int main() {
         p.nan_null = Value(false);
         (void)s_.sparse().csgraph().csgraph_from_dense(x_, p);
     }, {{"value function", {"kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"}}, {"value arguments", {"tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"}}});
-    run("sparse.csgraph.yen", [&]() {
-        mojolearn::sparse::csgraph::yen_params p;
-        p.source = Value(std::int64_t{2});
-        p.sink = Value(std::int64_t{2});
-        p.K = Value(std::int64_t{2});
-        p.directed = Value(false);
-        (void)mojolearn::sparse::csgraph::yen(array_of(2, 0), p);
-    }, {{"function sparse.csgraph.yen", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value source", {"kind=INT", "integer=2"}}, {"value sink", {"kind=INT", "integer=2"}}, {"value K", {"kind=INT", "integer=2"}}, {"value directed", {"kind=BOOL", "number=0"}}});
-    run("sparse.csgraph.yen in a session", [&]() {
-        mojolearn::Session s_;
-        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
-        (void)x_;
-        mojolearn::sparse::csgraph::yen_params p;
-        p.source = Value(std::int64_t{2});
-        p.sink = Value(std::int64_t{2});
-        p.K = Value(std::int64_t{2});
-        p.directed = Value(false);
-        (void)s_.sparse().csgraph().yen(x_, p);
-    }, {{"value function", {"kind=TEXT", "text=sparse.csgraph.yen"}}, {"value arguments", {"tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"}}});
     run("an estimator in a session", [&]() {
         mojolearn::Session s_;
         const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
@@ -1068,8 +1062,8 @@ int main() {
     }, {});
     run("an array of the caller's in a session", [&]() {
         mojolearn::Session s_;
-        (void)s_.functions().median(Input(V1[0], {3}));
-    }, {{"value function", {"text=median"}}, {"value arguments", {"ta,A0"}}, {"array", {"rank=1", "shape=3", "sum=6"}}});
+        (void)s_.astro().quaternion_to_matrix(Input(V1[0], {3}));
+    }, {{"value function", {"text=astro.quaternion_to_matrix"}}, {"value arguments", {"tq,A0"}}, {"array", {"rank=1", "shape=3", "sum=6"}}});
     run("several outputs in a session", [&]() {
         mojolearn::Session s_;
         const mojolearn::SessionAnswer answer_ = s_.stats().ttest_1samp(std::int64_t(1), std::int64_t(1));
@@ -1103,13 +1097,6 @@ int main() {
         p.fit_intercept = Value(false);
         mojolearn::LogisticRegressionPropensityModel made(p);
     }, {{"construct LogisticRegressionPropensityModel", {}}, {"value C", {"kind=FLOAT", "number=0.5"}}, {"value penalty", {"kind=TEXT", "text=a"}}, {"value max_iter", {"kind=INT", "integer=2"}}, {"value fit_intercept", {"kind=BOOL", "number=0"}}});
-    run("DRLearner", [&]() {
-        mojolearn::DRLearner::Params p;
-        p.min_propensity = Value(0.5);
-        p.categories = Value(std::string("a"));
-        p.cv = Value(std::int64_t{3});
-        mojolearn::DRLearner made(p);
-    }, {{"construct DRLearner", {}}, {"value min_propensity", {"kind=FLOAT", "number=0.5"}}, {"value categories", {"kind=TEXT", "text=a"}}, {"value cv", {"kind=INT", "integer=3"}}});
     run("NearestNeighborMatch", [&]() {
         mojolearn::NearestNeighborMatch::Params p;
         p.caliper = Value(0.5);
@@ -1119,20 +1106,14 @@ int main() {
     }, {{"construct NearestNeighborMatch", {}}, {"value caliper", {"kind=FLOAT", "number=0.5"}}, {"value replace", {"kind=BOOL", "number=1"}}, {"value ratio", {"kind=INT", "integer=2"}}});
     run("SLearner", [&]() {
         mojolearn::SLearner::Params p;
-        p.categories = Value(std::string("a"));
         p.allow_missing = Value(true);
         mojolearn::SLearner made(p);
-    }, {{"construct SLearner", {}}, {"value categories", {"kind=TEXT", "text=a"}}, {"value allow_missing", {"kind=BOOL", "number=1"}}});
+    }, {{"construct SLearner", {}}, {"value allow_missing", {"kind=BOOL", "number=1"}}});
     run("Cholesky", [&]() {
         mojolearn::Cholesky::Params p;
         p.jitter = Value(0.5);
         mojolearn::Cholesky made(p);
     }, {{"construct Cholesky", {}}, {"value jitter", {"kind=FLOAT", "number=0.5"}}});
-    run("TransformedTargetRegressor", [&]() {
-        mojolearn::TransformedTargetRegressor::Params p;
-        p.check_inverse = Value(false);
-        mojolearn::TransformedTargetRegressor made(p);
-    }, {{"construct TransformedTargetRegressor", {}}, {"value check_inverse", {"kind=BOOL", "number=0"}}});
     run("SplitConformalRegressor", [&]() {
         mojolearn::SplitConformalRegressor::Params p;
         p.conformity_score = Value(std::string("residual_normalized"));
@@ -1152,18 +1133,18 @@ int main() {
         p.prefit = Value(true);
         mojolearn::ConformalizedQuantileRegressor made(p);
     }, {{"construct ConformalizedQuantileRegressor", {}}, {"value confidence_level", {"kind=FLOAT", "number=0.5"}}, {"value prefit", {"kind=BOOL", "number=1"}}});
+    run("GaussianCopula", [&]() {
+        mojolearn::GaussianCopula::Params p;
+        p.k_dim = Value(std::int64_t{3});
+        p.allow_singular = Value(true);
+        mojolearn::GaussianCopula made(p);
+    }, {{"construct GaussianCopula", {}}, {"value k_dim", {"kind=INT", "integer=3"}}, {"value allow_singular", {"kind=BOOL", "number=1"}}});
     run("StudentTCopula", [&]() {
         mojolearn::StudentTCopula::Params p;
         p.df = Value(0.5);
         p.k_dim = Value(std::int64_t{3});
         mojolearn::StudentTCopula made(p);
     }, {{"construct StudentTCopula", {}}, {"value df", {"kind=FLOAT", "number=0.5"}}, {"value k_dim", {"kind=INT", "integer=3"}}});
-    run("LedoitWolf", [&]() {
-        mojolearn::LedoitWolf::Params p;
-        p.store_precision = Value(false);
-        p.block_size = Value(std::int64_t{2});
-        mojolearn::LedoitWolf made(p);
-    }, {{"construct LedoitWolf", {}}, {"value store_precision", {"kind=BOOL", "number=0"}}, {"value block_size", {"kind=INT", "integer=2"}}});
     run("Coordinator", [&]() {
         mojolearn::Coordinator::Params p;
         p.port = Value(std::int64_t{2});
@@ -1176,6 +1157,13 @@ int main() {
         p.chained = Value(true);
         mojolearn::Coordinator made(p);
     }, {{"construct Coordinator", {}}, {"value port", {"kind=INT", "integer=2"}}, {"value workers", {"kind=INT", "integer=2"}}, {"value logical_shards", {"kind=INT", "integer=2"}}, {"value steps", {"kind=INT", "integer=2"}}, {"value host", {"kind=TEXT", "text=a"}}, {"value timeout", {"kind=FLOAT", "number=0.5"}}, {"value max_gradient_bytes", {"kind=INT", "integer=2"}}, {"value chained", {"kind=BOOL", "number=1"}}});
+    run("TruncatedSVD", [&]() {
+        mojolearn::TruncatedSVD::Params p;
+        p.n_components = Value(std::int64_t{3});
+        p.algorithm = Value(std::string("jacobi"));
+        p.tol = Value(0.5);
+        mojolearn::TruncatedSVD made(p);
+    }, {{"construct TruncatedSVD", {}}, {"value n_components", {"kind=INT", "integer=3"}}, {"value algorithm", {"kind=TEXT", "text=jacobi"}}, {"value tol", {"kind=FLOAT", "number=0.5"}}});
     run("QuadraticDiscriminantAnalysis", [&]() {
         mojolearn::QuadraticDiscriminantAnalysis::Params p;
         p.solver = Value(std::string("eigen"));
@@ -1188,6 +1176,12 @@ int main() {
         p.model_file = Value(std::string("a"));
         mojolearn::ImportedTreeModel made(p);
     }, {{"construct ImportedTreeModel", {}}, {"value model_file", {"kind=TEXT", "text=a"}}});
+    run("TfidfTransformer", [&]() {
+        mojolearn::TfidfTransformer::Params p;
+        p.norm = Value(std::string("l1"));
+        p.use_idf = Value(false);
+        mojolearn::TfidfTransformer made(p);
+    }, {{"construct TfidfTransformer", {}}, {"value norm", {"kind=TEXT", "text=l1"}}, {"value use_idf", {"kind=BOOL", "number=0"}}});
     run("RealSHT", [&]() {
         mojolearn::RealSHT::Params p;
         p.nlat = Value(std::int64_t{2});
@@ -1230,8 +1224,9 @@ int main() {
         p.num_features = Value(std::int64_t{2});
         p.eps = Value(0.5);
         p.affine = Value(false);
+        p.dtype = Value(std::string("a"));
         mojolearn::BatchNorm2d made(p);
-    }, {{"construct BatchNorm2d", {}}, {"value num_features", {"kind=INT", "integer=2"}}, {"value eps", {"kind=FLOAT", "number=0.5"}}, {"value affine", {"kind=BOOL", "number=0"}}});
+    }, {{"construct BatchNorm2d", {}}, {"value num_features", {"kind=INT", "integer=2"}}, {"value eps", {"kind=FLOAT", "number=0.5"}}, {"value affine", {"kind=BOOL", "number=0"}}, {"value dtype", {"kind=TEXT", "text=a"}}});
     run("BasicBlock", [&]() {
         mojolearn::BasicBlock::Params p;
         p.inplanes = Value(std::int64_t{2});
@@ -1260,11 +1255,11 @@ int main() {
         p.num_embeddings = Value(std::int64_t{2});
         p.embedding_dim = Value(std::int64_t{2});
         p.padding_idx = Value(std::int64_t{2});
-        p.norm_type = Value(0.5);
+        p.max_norm = Value(0.5);
         p.scale_grad_by_freq = Value(true);
         p.plan = Value(std::string("scan"));
         mojolearn::Embedding made(p);
-    }, {{"construct Embedding", {}}, {"value num_embeddings", {"kind=INT", "integer=2"}}, {"value embedding_dim", {"kind=INT", "integer=2"}}, {"value padding_idx", {"kind=INT", "integer=2"}}, {"value norm_type", {"kind=FLOAT", "number=0.5"}}, {"value scale_grad_by_freq", {"kind=BOOL", "number=1"}}, {"value plan", {"kind=TEXT", "text=scan"}}});
+    }, {{"construct Embedding", {}}, {"value num_embeddings", {"kind=INT", "integer=2"}}, {"value embedding_dim", {"kind=INT", "integer=2"}}, {"value padding_idx", {"kind=INT", "integer=2"}}, {"value max_norm", {"kind=FLOAT", "number=0.5"}}, {"value scale_grad_by_freq", {"kind=BOOL", "number=1"}}, {"value plan", {"kind=TEXT", "text=scan"}}});
     run("BatchSource", [&]() {
         mojolearn::BatchSource::Params p;
         p.path = Value(std::string("a"));

@@ -19,11 +19,13 @@ and, only for a fit whose early stopping reads a scorer (lane w1068), behind the
 
     [the scorer's code + 1, the class count (0 a regressor), held-out rows (0: the training rows decide), the
      exponential link (0 or 1), the addresses of the training targets, the training weights (0 none) and the held-out
-     targets, the count of the label words, each label word's float64 bits]
+     targets, the count of the label words, the scorer's options' float64 bits (gbdt/gbdt_sk_words.mojo
+     GBDT_SK_SCORER_WORDS of them, lane w1089b), each label word's float64 bits]
 
 The addresses are the caller's, of the same process, alive through the synchronous fit (as the request's other
 addresses are). A fit that sets none of them sends no tenth string and pays one length test. GPU-free."""
 from std.memory import bitcast
+from gbdt.gbdt_sk_words import GBDT_SK_SCORER_WORDS
 
 #: a `min_split_gain` no gain exceeds: a tree under it is its root (a finite float32, as the learner's checks ask)
 comptime GBDT_NO_SPLIT_GAIN = 3.0e38
@@ -93,6 +95,8 @@ struct GbdtStageOptions(Copyable, Movable):
     var score_weights: Int
     var score_held_y: Int
     var score_told: List[Float64]
+    #: (lane w1089b) a make_scorer's options (gbdt/gbdt_sk_words.mojo GBDT_SK_W_SCORER_OPTS, in its order)
+    var score_opts: List[Float64]
 
     def __init__(out self):
         self.ccp_alpha = 0.0
@@ -120,6 +124,7 @@ struct GbdtStageOptions(Copyable, Movable):
         self.score_weights = 0
         self.score_held_y = 0
         self.score_told = List[Float64]()
+        self.score_opts = List[Float64]()
 
     def staged(self) -> Bool:
         """Whether the fit runs the stage driver (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo)
@@ -191,7 +196,7 @@ def stage_options_admission(
 #: nothing else holds the count. A new word goes at the end of both and one here
 comptime GBDT_STAGE_WORDS = 16
 #: the scorer's words behind them, before its label words (the module note)
-comptime GBDT_STAGE_SCORE_WORDS = 8
+comptime GBDT_STAGE_SCORE_WORDS = 8 + GBDT_SK_SCORER_WORDS
 
 
 def stage_options_text(options: GbdtStageOptions) -> String:
@@ -205,6 +210,8 @@ def stage_options_text(options: GbdtStageOptions) -> String:
             + String(1 if options.score_held else 0) + " " + String(1 if options.score_exponential else 0) + " "
             + String(options.score_y) + " " + String(options.score_weights) + " " + String(options.score_held_y) + " "
             + String(len(options.score_told)))
+        for i in range(GBDT_SK_SCORER_WORDS):  # small-loop(the scorer's options, once per such fit)
+            score += " " + String(Int(bitcast[DType.int64](options.score_opts[i])))
         for i in range(len(options.score_told)):  # small-loop(the label words, once per such fit)
             score += " " + String(Int(bitcast[DType.int64](options.score_told[i])))
     return (String(Int(bitcast[DType.uint64](options.ccp_alpha))) + " " + String(1 if options.bag_gain else 0) + " "
@@ -238,6 +245,8 @@ def stage_options_of_text(text: String) raises -> GbdtStageOptions:
         o.score_y = words[at + 4]
         o.score_weights = words[at + 5]
         o.score_held_y = words[at + 6]
+        for i in range(GBDT_SK_SCORER_WORDS):  # small-loop(the scorer's options, once per such fit)
+            o.score_opts.append(bitcast[DType.float64](Int64(words[at + 8 + i])))
         for i in range(told):  # small-loop(the label words, once per such fit)
             o.score_told.append(bitcast[DType.float64](Int64(words[at + GBDT_STAGE_SCORE_WORDS + i])))
         if o.score_code < 1 or o.score_classes < 0 or o.score_y == 0 or (o.score_held and o.score_held_y == 0):

@@ -38,6 +38,7 @@ from core.member_convert import member_convert
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.metric_codes import CLUSTER_OPERATION_COUNT
+from core.msel_scorer_words import MselScorerOptions, msel_scorer_row
 from core.xmetrics_descriptor_schema import MP_OPERATION_COUNT
 from gbdt.options.stage_options import GbdtStageOptions
 from metrics.metrics_entry_table import MR_OP_COUNT
@@ -46,6 +47,10 @@ from x_prep.seam_prep import (
     seam_metrics_cluster_device, seam_metrics_cluster_host, seam_metrics_program_device, seam_metrics_program_host,
     seam_metrics_r2_device, seam_metrics_r2_host,
 )
+
+#: an alpha's or a power's place among a refusal's printed words: past every one, so none is printed
+#: (model_selection/msel_scorer_spec.mojo MSEL_SCORER_PARAM_UNSHOWN)
+comptime _PARAM_UNSHOWN = 1 << 30
 
 #: the most training rows a scorer reads each iteration (the reference's `subsample_size`)
 comptime STAGE_SCORE_ROWS = 10000
@@ -85,6 +90,24 @@ def stage_scorer_route[host: Bool]() raises -> DeviceRoute:
         route.has_second = True
         route.has_fifth = True
         return route
+
+
+def stage_scorer_options(words: List[Float64]) -> MselScorerOptions:
+    """(lane w1089b) The scorer's options from their words (gbdt/gbdt_sk_words.mojo GBDT_SK_W_SCORER_OPTS, in its
+    order). Once per fit with a scorer."""
+    var opts = MselScorerOptions()
+    opts.flip = words[0] != 0.0
+    opts.k = Int(words[1])
+    opts.beta = words[2]
+    opts.zd = Int(words[3])
+    opts.mo = Int(words[4])
+    opts.ff = Int(words[5])
+    if words[6] != 0.0:
+        opts.param = words[7]
+        opts.param_word = _PARAM_UNSHOWN
+    opts.flag = Int(words[8])
+    opts.wmode = Int(words[9])
+    return opts
 
 
 def _row_words(address: Int, rows: Int, picked: List[UInt32]) raises -> List[UInt32]:
@@ -131,6 +154,11 @@ struct StageScorer(Movable):
         var classes = options.score_classes
         var name = String("HistGradientBoostingRegressor") if classes == 0 else String("HistGradientBoostingClassifier")
         var scorer = XlRidgeScorer(options.score_code - 1, route, classes, options.score_told, name)
+        # (lane w1089b) a make_scorer's sign and keywords over that row, once per fit; a name's words are the row's own
+        var row = msel_scorer_row(options.score_code - 1, stage_scorer_options(options.score_opts), 0)
+        row.kernel = scorer.row.kernel
+        row.kernel_ok = scorer.row.kernel_ok
+        scorer.row = row
         if classes > 0 and options.score_told[0] == options.score_told[0]:
             scorer.label_marks(Int(options.score_told[0]))
         if (options.score_weights != 0 or (options.score_held and options.eval_weights != 0)) and not scorer.weighs():

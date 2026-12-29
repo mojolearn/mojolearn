@@ -25,7 +25,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from xtrees.fast_pass_switches import FAST_SHAP_TABLE
 from core.device_zero import enqueue_fill
 from xtrees.shap import (
-    F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS,
+    F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, SHAP_MAX_PATH, SHAP_PATH_WIDTHS,
     shap_parent_unit, shap_depth_unit, shap_cover_unit, shap_slot_unit, shap_ev_part_unit, shap_ev_fold_unit,
     shap_tree_unit, shap_fold_unit, shap_table_unit, shap_table_row_unit,
     shap_inter_tree_unit, shap_inter_fold_unit, shap_inter_diag_unit,
@@ -426,8 +426,8 @@ def shap_prepare(forest: List[Int], tscale: Int, bg: Int, cover_out: Int, ev: In
 
 def shap_path_width(slots: Int, depth: Int) -> Int:
     """The path width of a forest from its meta words: the least power of two
-    >= max(8, min(depth, slots) + 1) (`TreeExplainer`'s rule; above 256 the
-    caller refuses the forest)."""
+    >= max(8, min(depth, slots) + 1) (`TreeExplainer`'s rule; above
+    SHAP_MAX_PATH the caller refuses the forest)."""
     var need = min(depth, slots) + 1
     var width = 8
     while width < need:
@@ -563,7 +563,7 @@ def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceB
                         fo.leaves.unsafe_ptr(), fo.parent.unsafe_ptr(), fo.slot.unsafe_ptr(), fo.cached_leaf_mf.value().unsafe_ptr(),
                         fo.cached_leaf_n.value().unsafe_ptr(), fo.cached_table.value().unsafe_ptr(), fo.cached_dead.value().unsafe_ptr(), dx.unsafe_ptr(), Int32(r0),
                         buf.unsafe_ptr(), fo.meta.unsafe_ptr(), grid_dim=_query_grid(row_units), block_dim=QUERY_TPB)
-        comptime for wi in range(6):
+        comptime for wi in range(SHAP_PATH_WIDTHS):
             comptime W = 8 << wi
             if not ran and width == W:
                 ctx.enqueue_function[tree_kernel[W]](
@@ -617,7 +617,7 @@ def _tree_shap_inter_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBu
     while r0 < n:  # driver-loop: over row chunks (buffer-bounded launches; no drain or read-back per chunk)
         var rc = min(rows, n - r0)
         var tu = n_trees * rc
-        comptime for wi in range(6):
+        comptime for wi in range(SHAP_PATH_WIDTHS):
             comptime W = 8 << wi
             if width == W:
                 ctx.enqueue_function[inter_tree_kernel[W]](
@@ -732,7 +732,7 @@ def shap_prepare_retain(forest: List[Int], tscale: Int, bg: Int, cover_out: Int,
     _prepare_on(ctx, fo, cover, bg, cover_out, ev, meta_out, nb, d, n_trees, k, n_nodes)
     var mw = I32P(unsafe_from_address=meta_out)
     var width = shap_path_width(Int(mw[unsafe_offset=SHAP_META_SLOTS]), Int(mw[unsafe_offset=SHAP_META_DEPTH]))
-    if width <= 256:
+    if width <= SHAP_MAX_PATH:
         # wider forests are refused by the caller; nothing to build for them
         _ensure_tables(ctx, fo, cover, n_nodes, n_trees, width)
         _check_meta(ctx, fo.meta, 0)

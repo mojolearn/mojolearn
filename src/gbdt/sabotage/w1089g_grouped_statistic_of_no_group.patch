@@ -1,0 +1,16 @@
+--- a/gbdt/ctrs/kernel/ctr_order.mojo
++++ b/gbdt/ctrs/kernel/ctr_order.mojo
+@@ -168,4 +168,4 @@
+         var mid = (lo + hi) // 2
+         var other = Int(sorted_rows.unsafe_load(mid) & CTR_INDEX_MASK)
+-        if codes.unsafe_load(other) == code and query.unsafe_load(other) == q:
++        if codes.unsafe_load(other) == code and query.unsafe_load(row) == q:  # SABOTAGE w1089g-grouped-statistic-of-no-group: every row reads its category's first row
+             hi = mid
+--- a/gbdt/host/gbdt_oracle_ctr.mojo
++++ b/gbdt/host/gbdt_oracle_ctr.mojo
+@@ -490,4 +490,4 @@
+                 var row = Int(order[unsafe_offset=j])
+                 var k = Int(codes[unsafe_offset=row])
+-                column[unsafe_offset=row] = (hits[k] + num) / (before[k] + denom)
++                column[unsafe_offset=row] = num / denom  # SABOTAGE w1089g-grouped-statistic-of-no-group: and so does the host's
+             for j in range(i, end):

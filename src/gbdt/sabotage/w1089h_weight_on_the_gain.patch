@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -144,5 +144,5 @@
+         score_before = cosine_gain(score_b, denum_sqr_b)
+     comptime if weigh_raw:
+-        final_score = ftz(final_score * feature_weight)
++        final_score = ftz(score_before + ftz(ftz(final_score - score_before) * feature_weight))  # SABOTAGE w1089h-weight-on-the-gain: the weight multiplies the gain, not the split's own score (one body of both columns)
+     comptime if cosine:
+         if score_std_dev != Float32(0.0):

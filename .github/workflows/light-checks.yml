@@ -23,6 +23,7 @@ on:
       - "tools/ops/stand_in_build.sh"
       - "tools/ops/gen_stand_in.py"
       - "tools/ops/gen_expected_calls.py"
+      - "tools/ops/method_bodies.py"
       - "tools/ops/adapter_templates/**"
 
 permissions:

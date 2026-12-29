@@ -73,7 +73,7 @@
     },
     {
       "name": "piece_coefficients",
-      "doc": "The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].",
+      "doc": "The coefficients and breakpoints of a piecewise polynomial, checked and laid out as PPoly and BPoly hold them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].",
       "signature": ["c", "x", "axis", "*", "device"],
       "entry": {"operation": 42},
       "arrays": [{"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"], "doc": "The coefficients, real or complex, (..., k, m, ...), k at `axis`."}, "x"],
@@ -86,7 +86,7 @@
     },
     {
       "name": "spline_coefficients",
-      "doc": "The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].",
+      "doc": "The knots, coefficients and degree of a spline, checked and laid out as BSpline holds them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].",
       "signature": ["t", "c", "k", "axis", "*", "device"],
       "entry": {"operation": 43},
       "arrays": [
@@ -107,7 +107,7 @@
     },
     {
       "name": "linear_nd_interpolator",
-      "doc": "The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.",
+      "doc": "The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what a LinearNDInterpolator of these points holds: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.",
       "signature": ["points", "values", "xi", "fill_value", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "device"],
       "entry": {"operation": 44},
       "arrays": ["points", "values", "xi", "simplices", "neighbors"],
@@ -117,7 +117,7 @@
     },
     {
       "name": "clough_tocher_2d_interpolator",
-      "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.",
+      "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (LinearNDInterpolator's, which says how points on one circle are cut). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what a CloughTocher2DInterpolator of these data holds: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.",
       "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradients", "gradient", "device"],
       "entry": {"operation": 45},
       "arrays": [
@@ -132,7 +132,7 @@
     },
     {
       "name": "linear_nd_fit",
-      "doc": "What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].",
+      "doc": "What SciPy's LinearNDInterpolator makes of its points once and uses at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].",
       "signature": ["points", "rescale", "*", "device"],
       "entry": {"operation": 46},
       "arrays": ["points"],
@@ -145,7 +145,7 @@
     },
     {
       "name": "clough_tocher_2d_fit",
-      "doc": "What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].",
+      "doc": "What SciPy's CloughTocher2DInterpolator makes of its data once and uses at each call: LinearNDInterpolator's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].",
       "signature": ["points", "values", "tol", "maxiter", "rescale", "*", "device"],
       "entry": {"operation": 47},
       "arrays": [{"like": "points", "doc": "The points of the data, (n, 2)."}, "values"],
@@ -167,7 +167,7 @@
         {"name": "yi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "Their values, n of them along `axis`."},
         {"name": "xi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The nodes to add, (m,)."},
         {"name": "yi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "Their values, of yi's shape with m along `axis`."},
-        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The weights of the nodes there are, (n,), as barycentric_weights answers them."}
+        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The weights of the nodes there are, (n,), as the BarycentricInterpolator holds them (its wi)."}
       ],
       "params": [{"like": "axis", "doc": "The axis of the values that runs along the nodes."}, "device"],
       "outputs": [
@@ -196,7 +196,7 @@
     },
     {
       "name": "bpoly_extend",
-      "doc": "ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].",
+      "doc": "More pieces at one end of a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].",
       "signature": ["c", "x", "c_new", "x_new", "*", "device"],
       "entry": {"operation": 53},
       "arrays": [
@@ -246,7 +246,7 @@
     },
     {
       "name": "bspline_from_power_basis",
-      "doc": "A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].",
+      "doc": "A cubic spline given by its pieces (a CubicSpline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].",
       "signature": ["c", "x", "bc_type", "*", "device"],
       "entry": {"operation": 56},
       "arrays": [{"like": "c", "doc": "The coefficients in powers of x - x[i], (4, m, ...), the highest first."}, "x"],
@@ -440,7 +440,7 @@
     },
     {
       "name": "interp1d", "signature": ["x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "*", "fill_value_above", "device"],
-      "doc": "A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included.",
+      "doc": "A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call, a spline's equations included.",
       "methods": [{"name": "__call__", "function": "interp1d_values", "signature": ["x"], "names": {"x": "xnew"}}]
     },
     {
@@ -450,12 +450,12 @@
     },
     {
       "name": "RBFInterpolator", "signature": ["y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "*", "smoothing_points", "device"],
-      "doc": "Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call.",
-      "methods": [{"name": "__call__", "function": "rbf_interpolator", "signature": ["x"]}]
+      "doc": "Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call: ask for many points in one call.",
+      "methods": [{"name": "__call__", "function": "rbf_interpolator", "signature": ["x", "gradient"]}]
     },
     {
       "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "tree_options", "*", "device"],
-      "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).",
+      "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call.",
       "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi", "eps", "p", "distance_upper_bound", "workers"], "varargs": "xi"}]
     },
     {
@@ -466,7 +466,7 @@
     {
       "name": "CloughTocher2DInterpolator", "signature": ["points", "values", "fill_value", "tol", "maxiter", "rescale", "*", "device"], "fit": "clough_tocher_2d_fit", "keeps": ["simplices", "neighbors", "gradients"],
       "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.",
-      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi", "simplex_tolerance"], "varargs": "xi"}]
+      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi", "simplex_tolerance", "gradient"], "varargs": "xi"}]
     },
     {
       "name": "BarycentricInterpolator", "signature": ["xi", "yi", "axis", "*", "wi", "rng", "device"], "fit": "barycentric_weights", "keeps": ["wi"],

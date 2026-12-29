@@ -2943,7 +2943,10 @@ def functions_hpp(plans, top, scopes, left_functions=None):
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(offered))
     before = len(out)  # (where the objects go: ahead of the functions, whose wrappers answer some)
+    bodies = plan.method_bodies(offered)  # (their class finds them by their path itself: no wrapper, no params struct)
     for f in offered:
+        if f["path"] in bodies:
+            continue
         # lane FIX-TEMPLATES: a function C++ cannot name or map is LEFT with its reason (its conformance entry a skip),
         # never a raise
         try:
@@ -2969,7 +2972,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "inline std::string check_result_object(const std::string &result_class) {",
                     "    check_params params_;", "    params_.estimator = Value();",
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
-    made = [f for f in offered if f["path"] in TYPED_FORMS["functions"]]
+    made = [f for f in offered if f["path"] in TYPED_FORMS["functions"] or f["path"] in bodies]
     for module, (_holds, fs) in plan.frozen_modules(made).items():
         try:
             out += frozen_lines(module, fs, top, scopes)
@@ -3033,10 +3036,30 @@ private:
 
 namespace detail {
 
+/// One argument of a call by position, or the ones by name (Keywords).
+inline void session_take(std::vector<Value> &positional, Keywords &, const SessionArray &given) {
+    positional.push_back(given.value());
+}
+inline void session_take(std::vector<Value> &, Keywords &named, const Keywords &given) {
+    for (const auto &item : given.items()) named.set(item.first, item.second);  // small-loop(the call's keywords)
+}
+
 /// The functions of one module on the tensors of one session, which must outlive this.
 class SessionFunctions {
 public:
     explicit SessionFunctions(Session &session) noexcept : session_(&session) {}
+
+    /// The call of what `path` names, as its reference writes it: `args` by position, Keywords among them those by name.
+    /// `s.functions().call_at("fft.rfft", x, 8)` is s.fft.rfft(x, 8). What a class's method runs has no member here, and
+    /// this reaches it on tensors: `call_at("spatial.transform.rotation_as_matrix", quat)`.
+    template <class... Args>
+    SessionAnswer call_at(const char *path, const Args &...args) const {
+        std::vector<Value> positional;
+        Keywords named;
+        (session_take(positional, named, args), ...);
+        return session_->@FUNCTION@(path, positional.empty() ? Value() : Value::list(positional),
+                                    named.empty() ? Value() : Value::map(named.items()));
+    }
 
 protected:
     using Arrays = std::vector<std::pair<std::string, Value>>;
@@ -3090,7 +3113,7 @@ public:
     SessionAnswer call(const char *name, const Args &...args) {
         std::vector<Value> positional{Value::tensor(tensor_)};
         Keywords named;
-        (take_(positional, named, args), ...);
+        (detail::session_take(positional, named, args), ...);
         SessionAnswer answer = session_->@FUNCTION@((class_ + "." + name).c_str(), Value::list(positional),
                                                     named.empty() ? Value() : Value::map(named.items()));
         if (answer.state) tensor_ = *answer.state;
@@ -3105,13 +3128,6 @@ public:
     // The methods of the library's classes, by their references' names: which of them this class has, the core says.
 @METHODS@
 private:
-    static void take_(std::vector<Value> &positional, Keywords &, const SessionArray &given) {
-        positional.push_back(given.value());
-    }
-    static void take_(std::vector<Value> &, Keywords &named, const Keywords &given) {
-        for (const auto &item : given.items()) named.set(item.first, item.second);  // small-loop(the call's keywords)
-    }
-
     Session *session_;
     std::string class_;
     std::int64_t tensor_;
@@ -3445,8 +3461,8 @@ def object_lines(o, top, scopes, later=None):
                 given = None
             if own_values:
                 heads.append("const Keywords &params = Keywords()")
-            out += ["    /// %s with what the object holds%s%s." % (
-                        f["path"], ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else "",
+            out += ["    /// %s. With what the object holds%s%s." % (
+                        comment(plan.body_doc(f["doc"])).rstrip("."), ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else "",
                         ": the changed object, this one stays as it is" if m["in_place"] else "")]
             other = m["answers"] not in (None, o["name"])
             if other:  # (its body stands behind the other class)
@@ -3843,8 +3859,10 @@ def identifiers(plans):
                 break
             add("namespace:" + parent, "module", ".".join(parts[:depth + 1]),
                 lambda part=part: cpp_name(part, "module part"))
-    for f in plans["functions"]:
-        if function_reason(f):
+    offered = [f for f in plans["functions"] if not function_reason(f)]
+    bodies = plan.method_bodies(offered)
+    for f in offered:
+        if f["path"] in bodies:
             continue
         try:
             scope = "namespace:" + "::".join(["mojolearn"] + namespace_path(f["module"], "function"))

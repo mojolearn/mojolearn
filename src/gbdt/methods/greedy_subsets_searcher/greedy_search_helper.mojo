@@ -114,6 +114,22 @@ from gbdt.methods.greedy_subsets_searcher.kernel.compute_scores import (
     compute_target_variance_kernel,
     target_variance_blocks,
 )
+# lane w1089d: monotone constraints on symmetric trees (`run_tree_layout_traced`'s
+# `monotone` instantiation alone launches these)
+from gbdt.methods.greedy_subsets_searcher.isotonic_search import (
+    IsotonicSearchBuffers,
+)
+from gbdt.methods.greedy_subsets_searcher.kernel.isotonic_scores import (
+    ISO_ORDER_BLOCK,
+    iso_optimal_splits_kernel,
+    iso_order_kernel,
+)
+# lane w1089e: model_size_reg (`run_tree_layout_traced`'s `weighted`
+# instantiation alone launches it)
+from gbdt.methods.greedy_subsets_searcher.kernel.size_reg_weights import (
+    SIZE_REG_BLOCK,
+    size_level_weights_kernel,
+)
 from gbdt.targets.kernel.pointwise_targets import (
     deterministic_sum_lanes_kernel,
 )
@@ -5070,6 +5086,63 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 block_dim=(SCORE_BLOCK_SIZE, 1, 1),
             )
 
+    def enqueue_score_projected(
+        mut self,
+        ctx: DeviceContext,
+        mut iso: IsotonicSearchBuffers,
+        argmax_blocks: Int,
+        score_function: Int,
+        l2_leaf_reg: Float32,
+        score_std_dev: Float32,
+        level_seed: UInt64,
+    ) raises:
+        """(lane w1089f) `enqueue_score` for a fit with monotone constraints
+        on symmetric trees and feature combinations: the level's linear order
+        from the winners so far, then each candidate's leaves folded through
+        the projection (`run_tree_layout_traced`'s two launches of the
+        `monotone` instantiation, over this state's buffers). The columns of
+        a combination have no sign."""
+        ref workspace = self.workspace[0]
+        ctx.enqueue_function[iso_order_kernel](
+            workspace.winners_bf.unsafe_ptr(), Int32(self.level),
+            iso.d_cell_sign.unsafe_ptr(), Int32(self.layout.hist_cells),
+            Int32(self.live_leaves),
+            iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+            grid_dim=((self.live_leaves + ISO_ORDER_BLOCK - 1) // ISO_ORDER_BLOCK, 1, 1),
+            block_dim=(ISO_ORDER_BLOCK, 1, 1),
+        )
+        if (
+            score_function == SCORE_FUNCTION_L2
+            or score_function == SCORE_FUNCTION_NEWTON_L2
+        ):
+            ctx.enqueue_function[iso_optimal_splits_kernel[SCORE_FUNCTION_L2]](
+                workspace.skip.unsafe_ptr(), Int32(self.layout.hist_cells),
+                workspace.bff.unsafe_ptr(), workspace.ffw.unsafe_ptr(),
+                workspace.hist.unsafe_ptr(), workspace.part_stats.unsafe_ptr(),
+                Int32(self.stat_count),
+                iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                iso.d_cell_sign.unsafe_ptr(), Int32(self.live_leaves),
+                l2_leaf_reg, Float32(0.0), level_seed,
+                iso.d_stack.unsafe_ptr(), Int32(iso.stack_pools),
+                workspace.out_score.unsafe_ptr(), workspace.out_bin.unsafe_ptr(),
+                grid_dim=(argmax_blocks, 1, 1),
+                block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[iso_optimal_splits_kernel[SCORE_FUNCTION_COSINE]](
+                workspace.skip.unsafe_ptr(), Int32(self.layout.hist_cells),
+                workspace.bff.unsafe_ptr(), workspace.ffw.unsafe_ptr(),
+                workspace.hist.unsafe_ptr(), workspace.part_stats.unsafe_ptr(),
+                Int32(self.stat_count),
+                iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                iso.d_cell_sign.unsafe_ptr(), Int32(self.live_leaves),
+                l2_leaf_reg, score_std_dev, level_seed,
+                iso.d_stack.unsafe_ptr(), Int32(iso.stack_pools),
+                workspace.out_score.unsafe_ptr(), workspace.out_bin.unsafe_ptr(),
+                grid_dim=(argmax_blocks, 1, 1),
+                block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+            )
+
     def enqueue_pre_score[hist2_smem_mode: Int = HIST2_SMEM_MODE](
         mut self,
         ctx: DeviceContext,
@@ -5394,6 +5467,41 @@ def search_synchronized_symmetric_level[
     return state.drain_and_accept_current_winner(ctx, out_splits)
 
 
+def search_projected_symmetric_level[
+    hist2_smem_mode: Int = HIST2_SMEM_MODE
+](
+    mut state: TSynchronizedSymmetricLevelState,
+    ctx: DeviceContext,
+    mut iso: IsotonicSearchBuffers,
+    mut row_index: DeviceBuffer[DType.uint32],
+    mut stats: DeviceBuffer[DType.float32],
+    mut out_splits: List[TBinarySplit],
+    score_function: Int,
+    l2_leaf_reg: Float32,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    use_subtraction: Bool,
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+) raises -> Bool:
+    """(lane w1089f) `search_synchronized_symmetric_level` for a fit with
+    monotone constraints: the same steps with the projected score
+    (`enqueue_score_projected`), on a grid cut to its scratch. The outputs of
+    MultiRMSE are projected one at a time (`isotonic_body` rule 6)."""
+    _ = state.enqueue_pre_score[hist2_smem_mode](
+        ctx, row_index, stats, use_subtraction, trace, times, tree_tag
+    )
+    var argmax_blocks = max(1, min(64, (state.layout.hist_cells + 255) // 256))
+    argmax_blocks = min(argmax_blocks, iso.score_blocks)
+    state.enqueue_score_projected(
+        ctx, iso, argmax_blocks, score_function, l2_leaf_reg, score_std_dev,
+        level_seed,
+    )
+    state.enqueue_winner_reduction(ctx, argmax_blocks)
+    return state.drain_and_accept_current_winner(ctx, out_splits)
+
+
 def new_synchronized_symmetric_state[
     hist2_smem_mode: Int = HIST2_SMEM_MODE
 ](
@@ -5696,6 +5804,22 @@ def run_tree_layout_traced[
     # instantiation for a fit that draws; every other caller's is `False`,
     # whose statements are the ones this function had.
     level_draws: Bool = False,
+    # (lane w1089d) monotone constraints on symmetric trees: each level's
+    # candidates are scored with their leaf values projected onto the
+    # constraint (`isotonic_body.mojo`, THE RULE): one order launch a level,
+    # and `kernel/isotonic_scores.iso_optimal_splits_kernel` in place of the
+    # plain score launch. The boosting loop takes the `True` instantiation
+    # for such a fit; every other caller's is `False`, whose statements are
+    # the ones this function had.
+    monotone: Bool = False,
+    # (lane w1089d, w1089e) CatBoost's model_size_reg: each level's column
+    # weights (`gbdt/methods/model_size_reg.mojo`, THE LEVELS OF A TREE)
+    # written into the pool's feature weights in front of the level's score
+    # launch, which already reads them (`kernel/size_reg_weights.mojo`, one
+    # launch a level). The boosting loop takes the `True` instantiation for
+    # a fit that gives the parameter; every other caller's is `False`, whose
+    # statements are the ones this function had.
+    weighted: Bool = False,
 ](
     device_plan: DevicePlan,
     ctx: DeviceContext,
@@ -5760,6 +5884,17 @@ def run_tree_layout_traced[
     # (`TLevelDrawWorkspace.level_rows`, staged before the call). Unread
     # otherwise.
     var level_rows: Optional[DeviceBuffer[DType.uint8]] = None,
+    # (lane w1089d) the `monotone` instantiation's buffers: the fit's cell
+    # signs (staged for this call's layout before the call) and the search's
+    # scratch (`TIsotonicWorkspace.search`). Unread otherwise.
+    var iso_search: Optional[IsotonicSearchBuffers] = None,
+    # (lane w1089d, w1089e) the `weighted` instantiation's tables: this
+    # tree's column weights, a row of this call's columns a level (the fit's
+    # device table, which the caller copied its rows to before this call:
+    # its host list stays alive past this call's drain), and the columns'
+    # keys (`TModelSizeReg.level_weights`, `.column_key`). Unread otherwise.
+    var size_levels: Optional[DeviceBuffer[DType.float32]] = None,
+    var size_keys: Optional[DeviceBuffer[DType.int32]] = None,
 ) raises -> List[Int]:
     """`FitImpl` over a LAYOUT: mixed feature widths, one launch per policy.
 
@@ -5923,6 +6058,45 @@ def run_tree_layout_traced[
     # 64)` (`greedy_search_helper.cpp:439`), still needed for the score
     # launches below; the buffers it sizes live in the pool.
     var argmax_blocks = sym_argmax_blocks_for(hist_cells_per_leaf)
+    comptime if monotone:
+        # (lane w1089d) the monotone score launch's blocks: the plain ones,
+        # cut to its scratch (`isotonic_device.iso_score_blocks`); the winner
+        # reduce after it reads as many. Once per tree.
+        if not iso_search.__bool__() or multiclass_optimization:
+            raise Error(
+                "monotone_constraints on symmetric trees: the search needs"
+                " the fit's monotone buffers and no multiclass loss (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        if enqueue_only:
+            raise Error(
+                "monotone_constraints on symmetric trees: such a fit runs the"
+                " host loop's rounds (an internal bookkeeping fault; please"
+                " report it)"
+            )
+        if iso_search.value().score_blocks < argmax_blocks:
+            argmax_blocks = iso_search.value().score_blocks
+    comptime if weighted:
+        # (lane w1089d) model_size_reg: this tree's column weights into the
+        # pool's, which every level's score launch reads (one copy a tree;
+        # this call's one drain settles it before the caller writes its list
+        # again)
+        # (lane w1089e) the weights are a row a level (`gbdt/methods/
+        # model_size_reg.mojo`, THE LEVELS OF A TREE): the caller copied the
+        # tree's rows to the fit's device table before this call (this
+        # call's one drain settles that copy before the caller writes its
+        # list again), and each level's launch below writes the pool's
+        # weights from its row and the tree's winners so far.
+        if (
+            enqueue_only or not size_levels.__bool__() or not size_keys.__bool__()
+            or len(size_levels.value()) < max_depth * len(active_fold_counts)
+            or len(size_keys.value()) < len(active_fold_counts)
+        ):
+            raise Error(
+                "model_size_reg: the tree's column weights do not cover its"
+                " layout, or the search returns undrained (an internal"
+                " bookkeeping fault; please report it)"
+            )
 
     if enqueue_only:
         comptime if level_draws:
@@ -6454,7 +6628,103 @@ def run_tree_layout_traced[
         # kernel arm. Cosine is their GPU default and pairs with
         # NewtonCosine onto one calcer, L2 with NewtonL2 onto the other,
         # exactly as the kernel's docstring lays out.
-        comptime if level_draws:
+        comptime if weighted:
+            # (lane w1089e) model_size_reg: this level's weights into the
+            # pool's, which the score launch below reads: the level's staged
+            # row, 1 where an earlier level of this tree split on the
+            # statistic (`kernel/size_reg_weights.mojo`; the winners so far
+            # are on the device only). One launch a level, no copy and no
+            # wait; chosen at compile time.
+            ref sz_levels = size_levels.value()
+            ref sz_keys = size_keys.value()
+            var sz_columns = len(active_fold_counts)
+            ctx.enqueue_function[size_level_weights_kernel](
+                winners_bf.unsafe_ptr(), Int32(depth),
+                bff.unsafe_ptr(), Int32(hist_cells_per_leaf),
+                sz_keys.unsafe_ptr(),
+                sz_levels.unsafe_ptr().unsafe_offset(depth * sz_columns),
+                Int32(sz_columns),
+                ffw.unsafe_ptr(),
+                grid_dim=((sz_columns + SIZE_REG_BLOCK - 1) // SIZE_REG_BLOCK, 1, 1),
+                block_dim=(SIZE_REG_BLOCK, 1, 1),
+            )
+            mgr.stream_kernel()
+            # the tables are read by the launch just queued: named past it
+            _ = sz_levels.unsafe_ptr()
+            _ = sz_keys.unsafe_ptr()
+        comptime if monotone:
+            # (lane w1089d) monotone constraints on symmetric trees: the
+            # level's linear order of its leaves from the winners so far
+            # (they are on the device only), then the launch below with each
+            # candidate's leaves folded through the projection
+            # (`kernel/isotonic_scores.mojo`). The grid's blocks are
+            # `argmax_blocks`, cut above to the launch's scratch; the records
+            # are the plain launch's, so everything after it is unchanged.
+            # Two launches a level, no copy and no wait.
+            ref iso = iso_search.value()
+            ctx.enqueue_function[iso_order_kernel](
+                winners_bf.unsafe_ptr(), Int32(depth),
+                iso.d_cell_sign.unsafe_ptr(), Int32(hist_cells_per_leaf),
+                Int32(n_live),
+                iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                grid_dim=((n_live + ISO_ORDER_BLOCK - 1) // ISO_ORDER_BLOCK, 1, 1),
+                block_dim=(ISO_ORDER_BLOCK, 1, 1),
+            )
+            mgr.stream_kernel()
+            # the level's skip bytes: the pool's all-zero row, or (rsm below
+            # 1) this level's own row of the tree's drawn rows
+            var iso_skip = rebind[MutPointer[UInt8, MutAnyOrigin]](skip.unsafe_ptr())
+            comptime if level_draws:
+                ref iso_rows = level_rows.value()
+                iso_skip = rebind[MutPointer[UInt8, MutAnyOrigin]](
+                    iso_rows.unsafe_ptr().unsafe_offset(depth * hist_cells_per_leaf)
+                )
+            if (
+                score_function == SCORE_FUNCTION_L2
+                or score_function == SCORE_FUNCTION_NEWTON_L2
+            ):
+                ctx.enqueue_function[
+                    iso_optimal_splits_kernel[SCORE_FUNCTION_L2]
+                ](
+                    iso_skip, Int32(hist_cells_per_leaf),
+                    bff.unsafe_ptr(), ffw.unsafe_ptr(),
+                    hist.unsafe_ptr(), part_stats.unsafe_ptr(),
+                    Int32(stat_count),
+                    iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                    iso.d_cell_sign.unsafe_ptr(),
+                    Int32(n_live),
+                    l2_leaf_reg,
+                    Float32(0.0),
+                    level_seed,
+                    iso.d_stack.unsafe_ptr(), Int32(iso.stack_pools),
+                    out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
+                    grid_dim=(argmax_blocks, 1, 1),
+                    block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[
+                    iso_optimal_splits_kernel[SCORE_FUNCTION_COSINE]
+                ](
+                    iso_skip, Int32(hist_cells_per_leaf),
+                    bff.unsafe_ptr(), ffw.unsafe_ptr(),
+                    hist.unsafe_ptr(), part_stats.unsafe_ptr(),
+                    Int32(stat_count),
+                    iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                    iso.d_cell_sign.unsafe_ptr(),
+                    Int32(n_live),
+                    l2_leaf_reg,
+                    score_std_dev,
+                    level_seed,
+                    iso.d_stack.unsafe_ptr(), Int32(iso.stack_pools),
+                    out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
+                    grid_dim=(argmax_blocks, 1, 1),
+                    block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+                )
+            # the buffers are read by the launches just queued: named past them
+            _ = iso.d_stack.unsafe_ptr()
+            comptime if level_draws:
+                _ = level_rows.value().unsafe_ptr()
+        elif level_draws:
             # (lane w1074b) rsm below 1: the launches below with this
             # level's own row of skip bytes in the pool's all-zero one (the
             # features the level did not draw have no candidate; the row was

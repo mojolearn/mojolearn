@@ -23,6 +23,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require as _require
 from core.entry_table import entry_ref_unresolved
 from ensemble.forest_config_run import forest_request
+from ensemble.forest_absolute_export import (
+    FOREST_ABS_EXPORTS, FOREST_ABS_HANDLE, FOREST_CRIT_ABSOLUTE, FOREST_ET_CRITERION_SLOT, forest_absolute_release,
+)
+from extratrees.absolute_error_device import et_absolute_device
 from xtrees.trees_forest_run import ForestFit
 from ensemble.instruments import StageTimes
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config
@@ -195,6 +199,65 @@ def test_et_regressor_rows() raises:
 
 def test_et_regressor_rows_weighted() raises:
     _same_et[False](True)
+
+
+def _same_absolute(weighted: Bool) raises:
+    """(lane w1089c) criterion='absolute_error': the grower on rows taken out of the image's store writes the trees it
+    writes on the same rows handed over by the host."""
+    var x = _x()
+    var fold = _fold()
+    var n = len(fold)
+    var xg = _gather(x, fold)
+    var yg = List[Float32](length=n, fill=0.0)
+    var wg = List[Float32](length=n, fill=0.0)
+    for i in range(n):  # fixture targets and weights of the fold rows
+        var r = Int(fold[i])
+        yg[i] = Float32(r % 17) * Float32(0.5)
+        wg[i] = Float32(1 + (r % 3))
+    var fit = ForestFit(False, rowmajor_ok=True)
+    var config = et_config(EtSpec(False, 3, 1234))
+    config.ints[FOREST_ET_CRITERION_SLOT] = FOREST_CRIT_ABSOLUTE
+    config.floats[FOREST_ET_CRITERION_SLOT] = Float64(FOREST_CRIT_ABSOLUTE)
+    var plain = forest_request(config, entry_ref_unresolved(), n, _D, 0, Int(xg.unsafe_ptr()), Int(yg.unsafe_ptr()),
+                               fit, False)
+    var rows = forest_request(config, entry_ref_unresolved(), n, _D, 0, Int(fold.unsafe_ptr()), Int(yg.unsafe_ptr()),
+                              fit, False)
+    if weighted:
+        plain.weights = Int(wg.unsafe_ptr())
+        rows.weights = Int(wg.unsafe_ptr())
+    var ctx = et_store_ctx()
+    var store = ET_STORE.get_or_create_ptr()
+    rows.session = store[].put(ctx, Int(x.unsafe_ptr()), _N * _D)
+    var a = 0
+    var b = 0
+    try:
+        a = et_absolute_device(plain, True)
+        b = et_absolute_device[True](rows, True)
+    finally:
+        store[].free(ctx, rows.session)
+    var registry = FOREST_ABS_EXPORTS.get_or_create_ptr()
+    var ea = registry[].take(a - FOREST_ABS_HANDLE)
+    var eb = registry[].take(b - FOREST_ABS_HANDLE)
+    var trees = len(ea.model.offsets)
+    var same = (ea.model.offsets == eb.model.offsets and ea.model.colid == eb.model.colid
+                and ea.model.left == eb.model.left and ea.model.quesval == eb.model.quesval
+                and ea.model.leaves == eb.model.leaves)
+    registry[].put_back(a - FOREST_ABS_HANDLE, ea^)
+    registry[].put_back(b - FOREST_ABS_HANDLE, eb^)
+    forest_absolute_release(a)
+    forest_absolute_release(b)
+    _require(trees > 1, "device-rows absolute-error fit: no trees")
+    _require(same, "device-rows absolute-error fit differs from the plain fit")
+    _ = x^
+    _ = xg^
+    _ = fold^
+    _ = yg^
+    _ = wg^
+
+
+def test_et_absolute_rows() raises:
+    _same_absolute(False)
+    _same_absolute(True)
 
 
 def test_rf_resident_rows() raises:

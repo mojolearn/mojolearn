@@ -1652,8 +1652,9 @@ def functions_r(plans):
         out.append("%s <- new.env(parent = emptyenv())" % module_env(env))
     out.append("")
     answers = plan.object_answers(functions)  # (lane w779: make_interp_spline and its like answer an object, below)
+    bodies = plan.method_bodies(functions)  # (called by their class, by path: the row above is all it needs)
     for f in functions:
-        if f["path"] not in answers:
+        if f["path"] not in answers and f["path"] not in bodies:
             out += function_text(f)
     laws = plan.frozen_laws(functions)
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
@@ -1728,8 +1729,9 @@ def function_exports(plans):
     top-level constant."""
     plans = _plans_of(plans)
     functions, _ = r_functions(plans)
+    bodies = plan.method_bodies(functions)
     return ([module_env(m) for m in module_names(plans, functions)]
-            + [r_function_name(f["name"], f["module"]) for f in functions if not f["module"]]
+            + [r_function_name(f["name"], f["module"]) for f in functions if not f["module"] and f["path"] not in bodies]
             + [r_constant_name(c["name"], c["module"]) for c in plans["constants"] if not c["module"]])
 
 
@@ -1739,10 +1741,11 @@ def function_pages(plans):
     plans = _plans_of(plans)
     functions, _ = r_functions(plans)
     pages = {}
+    unlisted = set(plan.object_answers(functions)) | set(plan.method_bodies(functions))  # (the objects are listed below)
     for m in module_names(plans, functions):
         env = module_env(m)
         items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_r_formals(f), function_doc(f))
-                 for f in functions if f["module"] == m and f["path"] not in plan.object_answers(functions)]
+                 for f in functions if f["module"] == m and f["path"] not in unlisted]
         items += ["%s: %s" % (r_constant_name(c["name"], c["module"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
         # lane w656 (T9): the module's frozen form (`frozen_text`)
@@ -1762,7 +1765,7 @@ def function_pages(plans):
             "\\value{%s}" % rd_text("each function returns its outputs by name. " + INT_OUTPUT_DOC),
             rd_examples("ls(%s)" % env, needs_library=False)]) + "\n"
     for f in functions:
-        if f["module"]:
+        if f["module"] or f["path"] in unlisted:
             continue
         filled = tree_filled(f)
         if filled:
@@ -2623,12 +2626,14 @@ def identifiers(plans):
         env = module_env(module)
         out.append(("package", "module", module, env))
         pages.append((env, module))
+    bodies = plan.method_bodies(functions)  # (no name of their own: their rows' keys alone)
     for f in functions:
-        name = r_function_name(f["name"], f["module"])
-        out.append(("env:%s" % f["module"] if f["module"] else "package", "function", f["name"], name))
-        if not f["module"]:
-            pages.append((name, f["name"]))
-        out += [("call:%s" % f["path"], "param", n, r_sym(n)) for n, form, _ in f["signature_takes"] if form != "dst"]
+        if f["path"] not in bodies:
+            name = r_function_name(f["name"], f["module"])
+            out.append(("env:%s" % f["module"] if f["module"] else "package", "function", f["name"], name))
+            if not f["module"]:
+                pages.append((name, f["name"]))
+            out += [("call:%s" % f["path"], "param", n, r_sym(n)) for n, form, _ in f["signature_takes"] if form != "dst"]
         out += [("list:%s.values" % f["path"], "key", p["name"], r_key(p["name"])) for p in f["params"]]
         out += [("list:%s.outputs" % f["path"], "key", o["name"], r_key(o["name"])) for o in f["outputs"]]
     for c in plans["constants"]:

@@ -1,0 +1,9 @@
+--- a/gbdt/data/ordered_group_plan.mojo
++++ b/gbdt/data/ordered_group_plan.mojo
+@@ -447,5 +447,5 @@
+         var slot = place_at[g]
+         place_at[g] = slot + 1
+-        out_w[slot] = w_pos
++        out_w[slot] = l_pos  # SABOTAGE w1089e-pair-winner-reads-its-loser: a permutation's laid pair names its loser's position twice (one body of both columns)
+         out_l[slot] = l_pos
+         out_weight[slot] = weights[k]

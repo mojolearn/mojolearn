@@ -15,15 +15,27 @@ TOOL = ROOT / "tools" / "ops" / "gen_expected_calls.py"
 
 def test_it_imports_nothing_of_the_adapter_generator():
     # the point of the file: a mistake in adapter_templates/ can never reappear in the expectation
-    tree = ast.parse(TOOL.read_text(encoding="utf-8"))
-    names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names |= {a.name for a in node.names}
-        elif isinstance(node, ast.ImportFrom):
-            names.add(node.module or "")
-    assert names <= {"argparse", "json", "os", "sys"}, names
+    # (method_bodies, which says which functions no language exports, reads the manifest alone: it imports nothing)
+    for path, wanted in ((TOOL, {"argparse", "json", "os", "sys", "method_bodies"}),
+                         (TOOL.with_name("method_bodies.py"), set())):
+        names = set()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names |= {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                names.add(node.module or "")
+        assert names <= wanted, names
     assert "adapter_templates" not in TOOL.read_text(encoding="utf-8").split('"""', 2)[2]
+
+
+def test_a_method_body_is_no_typed_case_and_is_still_answered():
+    # (the class's method makes its call, and a hand-written forms test reads that record from the stand-in)
+    data = gen_expected_calls.build(_manifest())
+    served = _manifest()["functions"]
+    bodies = gen_expected_calls.method_bodies(served, class_forms=True)
+    assert "spatial.transform.rotation_as_matrix" in bodies and "interpolate.splev" not in bodies
+    assert not set(bodies) & {c["path"] for c in data["functions"]}
+    assert set(bodies) & {a["path"] for a in data["answers"]}
 
 
 def test_the_checked_in_file_is_current():

@@ -2,7 +2,7 @@ function varargout = resident_stats(varargin)
 %RESIDENT_STATS  What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.
 %   [value] = mojolearn.resident_stats(scope, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     scope: A handle resident_open returned, or -1 for this thread's open scope (int, default -1).
+%     scope: The handle of a resident scope, or -1 for this thread's open scope (int, default -1).
 %   Outputs, in this order: value
 %     value: The JSON text of the counts (an object from family name to [uploads, hits], or null).
 %

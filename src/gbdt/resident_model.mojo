@@ -269,16 +269,9 @@ struct ResidentGbdtModel(Movable):
 
     def __init__(out self, text: String) raises:
         var tm = load_model_text(text)
-        # the refusals `predict_floats` makes before any device work, made
+        # the refusal `predict_floats` makes before any device work, made
         # once here so a model this door cannot apply is refused at prepare
-        if (
-            len(tm.tensor_ctr_registry.features) != 0
-            and len(tm.ctr_tables) != 0
-        ):
-            raise Error(
-                "a model that holds both one-feature and combined-feature"
-                " categorical statistics (CTRs) cannot be applied"
-            )
+        # (a text whose CTR sections exclude each other: `load_model_text`)
         if tm.ctr_column_count != len(tm.ctr_tables):
             raise Error(
                 "predict_floats cannot apply a model with "
@@ -290,13 +283,6 @@ struct ResidentGbdtModel(Movable):
                 " their model file carries (ctr_data.hash_map in"
                 " save_model(format='json')). Refused rather than scored"
                 " against a grid the rows were never mapped onto"
-            )
-        if not tm.combination_ctrs.is_empty() and (
-            len(tm.tensor_ctr_registry.features) != 0
-        ):
-            raise Error(
-                "a model carries either a tensor CTR registry or combination"
-                " maps, never both"
             )
         var approx_dim = model_approx_dim(tm.model)
         var n_input_features = model_input_features(tm)

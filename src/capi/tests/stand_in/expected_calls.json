@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 49552796463452092,
+ "schema_hash": 491522572565336893,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -165,7 +165,7 @@
    "name": "quantile",
    "shape": [
     2,
-    false,
+    true,
     [],
     [
      "bool",
@@ -203,6 +203,19 @@
      "offset": 10,
      "optional": false,
      "inplace": false
+    },
+    {
+     "name": "out",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      21.0,
+      22.0,
+      23.0
+     ],
+     "offset": 20,
+     "optional": true,
+     "inplace": true
     }
    ],
    "values": [
@@ -250,6 +263,14 @@
      ]
     ],
     [
+     "array out",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=66"
+     ]
+    ],
+    [
      "value overwrite_input",
      [
       "kind=BOOL",
@@ -289,7 +310,7 @@
    "name": "median",
    "shape": [
     1,
-    false,
+    true,
     [],
     [
      "bool"
@@ -313,6 +334,19 @@
      "offset": 0,
      "optional": false,
      "inplace": false
+    },
+    {
+     "name": "out",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": true
     }
    ],
    "values": [
@@ -346,6 +380,14 @@
      ]
     ],
     [
+     "array out",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
      "value overwrite_input",
      [
       "kind=BOOL",
@@ -376,7 +418,7 @@
    "name": "cumsum",
    "shape": [
     1,
-    false,
+    true,
     [],
     [
      "int",
@@ -401,6 +443,19 @@
      "offset": 0,
      "optional": false,
      "inplace": false
+    },
+    {
+     "name": "out",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": true
     }
    ],
    "values": [
@@ -437,6 +492,14 @@
       "rank=1",
       "shape=3",
       "sum=6"
+     ]
+    ],
+    [
+     "array out",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
      ]
     ],
     [
@@ -707,6 +770,93 @@
       "tq0,#1",
       "tq1,#1",
       "tt,#1",
+      "tscalar_first,b1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "astro.quaternion_to_matrix",
+   "module": "astro",
+   "name": "quaternion_to_matrix",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "bool"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "q",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "scalar_first",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function astro.quaternion_to_matrix",
+     []
+    ],
+    [
+     "array q",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "value scalar_first",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ],
+   "session": [
+    [
+     "value function",
+     [
+      "kind=TEXT",
+      "text=astro.quaternion_to_matrix"
+     ]
+    ],
+    [
+     "value arguments",
+     [
+      "tq,#1",
       "tscalar_first,b1"
      ]
     ]
@@ -2354,6 +2504,108 @@
    ]
   },
   {
+   "path": "bayes.mcse",
+   "module": "bayes",
+   "name": "mcse",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "float",
+     "str"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "data",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "method",
+     "kind": "str",
+     "value": "sd",
+     "required": false
+    },
+    {
+     "name": "prob",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mcse",
+     "kind": "array",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function bayes.mcse",
+     []
+    ],
+    [
+     "array data",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "value method",
+     [
+      "kind=TEXT",
+      "text=sd"
+     ]
+    ],
+    [
+     "value prob",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ]
+   ],
+   "session": [
+    [
+     "value function",
+     [
+      "kind=TEXT",
+      "text=bayes.mcse"
+     ]
+    ],
+    [
+     "value arguments",
+     [
+      "tdata,#1",
+      "tmethod,tsd",
+      "tprob,f0.5"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "bayes.summary",
    "module": "bayes",
    "name": "summary",
@@ -2575,113 +2827,6 @@
       "tqrs_locs,#1",
       "tfs,f0.5",
       "tqrs_units,tseconds"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "ecg.calc_mean_hr",
-   "module": "ecg",
-   "name": "calc_mean_hr",
-   "shape": [
-    1,
-    false,
-    [],
-    [
-     "float",
-     "str"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "rr",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "fs",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "rr_units",
-     "kind": "str",
-     "value": "seconds",
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "mean_hr",
-     "kind": "array",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function ecg.calc_mean_hr",
-     []
-    ],
-    [
-     "array rr",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value fs",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value rr_units",
-     [
-      "kind=TEXT",
-      "text=seconds"
-     ]
-    ]
-   ],
-   "session": [
-    [
-     "value function",
-     [
-      "kind=TEXT",
-      "text=ecg.calc_mean_hr"
-     ]
-    ],
-    [
-     "value arguments",
-     [
-      "trr,#1",
-      "tfs,f0.5",
-      "trr_units,tseconds"
      ]
     ]
    ]
@@ -4575,6 +4720,13 @@
     },
     {
      "name": "bond_type",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "chirality",
      "kind": "data",
      "dtype": "I32",
      "rank": 1,
@@ -8536,151 +8688,6 @@
      ]
     ]
    ]
-  },
-  {
-   "path": "sparse.csgraph.yen",
-   "module": "sparse.csgraph",
-   "name": "yen",
-   "shape": [
-    1,
-    false,
-    [
-     "int",
-     "int",
-     "int"
-    ],
-    [
-     "bool"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "csgraph",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "source",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "sink",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "K",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "directed",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "dist_array",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "predecessors",
-     "kind": "data",
-     "dtype": "I32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function sparse.csgraph.yen",
-     []
-    ],
-    [
-     "array csgraph",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value source",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value sink",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value K",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value directed",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ]
-   ],
-   "session": [
-    [
-     "value function",
-     [
-      "kind=TEXT",
-      "text=sparse.csgraph.yen"
-     ]
-    ],
-    [
-     "value arguments",
-     [
-      "tcsgraph,#1",
-      "tsource,i2",
-      "tsink,i2",
-      "tK,i2",
-      "tdirected,b0"
-     ]
-    ]
-   ]
   }
  ],
  "estimators": [
@@ -8890,64 +8897,6 @@
    ]
   },
   {
-   "name": "DRLearner",
-   "shape": [
-    [],
-    [
-     "float",
-     "int",
-     "str"
-    ]
-   ],
-   "values": [
-    {
-     "name": "min_propensity",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "categories",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    },
-    {
-     "name": "cv",
-     "kind": "int",
-     "value": 3,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct DRLearner",
-     []
-    ],
-    [
-     "value min_propensity",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value categories",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ],
-    [
-     "value cv",
-     [
-      "kind=INT",
-      "integer=3"
-     ]
-    ]
-   ]
-  },
-  {
    "name": "NearestNeighborMatch",
    "shape": [
     [],
@@ -9010,17 +8959,10 @@
    "shape": [
     [],
     [
-     "bool",
-     "str"
+     "bool"
     ]
    ],
    "values": [
-    {
-     "name": "categories",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    },
     {
      "name": "allow_missing",
      "kind": "bool",
@@ -9032,13 +8974,6 @@
     [
      "construct SLearner",
      []
-    ],
-    [
-     "value categories",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
     ],
     [
      "value allow_missing",
@@ -9075,36 +9010,6 @@
      [
       "kind=FLOAT",
       "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "TransformedTargetRegressor",
-   "shape": [
-    [],
-    [
-     "bool"
-    ]
-   ],
-   "values": [
-    {
-     "name": "check_inverse",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct TransformedTargetRegressor",
-     []
-    ],
-    [
-     "value check_inverse",
-     [
-      "kind=BOOL",
-      "number=0"
      ]
     ]
    ]
@@ -9256,6 +9161,50 @@
    ]
   },
   {
+   "name": "GaussianCopula",
+   "shape": [
+    [],
+    [
+     "bool",
+     "int"
+    ]
+   ],
+   "values": [
+    {
+     "name": "k_dim",
+     "kind": "int",
+     "value": 3,
+     "required": false
+    },
+    {
+     "name": "allow_singular",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct GaussianCopula",
+     []
+    ],
+    [
+     "value k_dim",
+     [
+      "kind=INT",
+      "integer=3"
+     ]
+    ],
+    [
+     "value allow_singular",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
    "name": "StudentTCopula",
    "shape": [
     [],
@@ -9295,50 +9244,6 @@
      [
       "kind=INT",
       "integer=3"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "LedoitWolf",
-   "shape": [
-    [],
-    [
-     "bool",
-     "int"
-    ]
-   ],
-   "values": [
-    {
-     "name": "store_precision",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    },
-    {
-     "name": "block_size",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct LedoitWolf",
-     []
-    ],
-    [
-     "value store_precision",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ],
-    [
-     "value block_size",
-     [
-      "kind=INT",
-      "integer=2"
      ]
     ]
    ]
@@ -9473,6 +9378,64 @@
    ]
   },
   {
+   "name": "TruncatedSVD",
+   "shape": [
+    [],
+    [
+     "float",
+     "int",
+     "str"
+    ]
+   ],
+   "values": [
+    {
+     "name": "n_components",
+     "kind": "int",
+     "value": 3,
+     "required": false
+    },
+    {
+     "name": "algorithm",
+     "kind": "str",
+     "value": "jacobi",
+     "required": false
+    },
+    {
+     "name": "tol",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct TruncatedSVD",
+     []
+    ],
+    [
+     "value n_components",
+     [
+      "kind=INT",
+      "integer=3"
+     ]
+    ],
+    [
+     "value algorithm",
+     [
+      "kind=TEXT",
+      "text=jacobi"
+     ]
+    ],
+    [
+     "value tol",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ]
+   ]
+  },
+  {
    "name": "QuadraticDiscriminantAnalysis",
    "shape": [
     [],
@@ -9556,6 +9519,50 @@
      [
       "kind=TEXT",
       "text=a"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "TfidfTransformer",
+   "shape": [
+    [],
+    [
+     "bool",
+     "str"
+    ]
+   ],
+   "values": [
+    {
+     "name": "norm",
+     "kind": "str",
+     "value": "l1",
+     "required": false
+    },
+    {
+     "name": "use_idf",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct TfidfTransformer",
+     []
+    ],
+    [
+     "value norm",
+     [
+      "kind=TEXT",
+      "text=l1"
+     ]
+    ],
+    [
+     "value use_idf",
+     [
+      "kind=BOOL",
+      "number=0"
      ]
     ]
    ]
@@ -9846,7 +9853,8 @@
     ],
     [
      "bool",
-     "float"
+     "float",
+     "str"
     ]
    ],
    "values": [
@@ -9866,6 +9874,12 @@
      "name": "affine",
      "kind": "bool",
      "value": false,
+     "required": false
+    },
+    {
+     "name": "dtype",
+     "kind": "str",
+     "value": "a",
      "required": false
     }
    ],
@@ -9893,6 +9907,13 @@
      [
       "kind=BOOL",
       "number=0"
+     ]
+    ],
+    [
+     "value dtype",
+     [
+      "kind=TEXT",
+      "text=a"
      ]
     ]
    ]
@@ -10136,7 +10157,7 @@
      "required": false
     },
     {
-     "name": "norm_type",
+     "name": "max_norm",
      "kind": "float",
      "value": 0.5,
      "required": false
@@ -10181,7 +10202,7 @@
      ]
     ],
     [
-     "value norm_type",
+     "value max_norm",
      [
       "kind=FLOAT",
       "number=0.5"
@@ -10656,8 +10677,8 @@
    "words": "'PCA' object has no attribute 'predict'"
   },
   "array": {
-   "path": "median",
-   "name": "a",
+   "path": "astro.quaternion_to_matrix",
+   "name": "q",
    "data": [
     1.0,
     2.0,
@@ -10667,13 +10688,13 @@
     [
      "value function",
      [
-      "text=median"
+      "text=astro.quaternion_to_matrix"
      ]
     ],
     [
      "value arguments",
      [
-      "ta,A0"
+      "tq,A0"
      ]
     ],
     [
@@ -10734,6 +10755,14 @@
     {
      "name": "q",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
+    },
+    {
+     "name": "weights",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10756,6 +10785,14 @@
     {
      "name": "q",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
+    },
+    {
+     "name": "weights",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10774,6 +10811,10 @@
     {
      "name": "a",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10796,6 +10837,14 @@
     {
      "name": "q",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
+    },
+    {
+     "name": "weights",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10818,6 +10867,14 @@
     {
      "name": "q",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
+    },
+    {
+     "name": "weights",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10836,6 +10893,10 @@
     {
      "name": "a",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10854,6 +10915,10 @@
     {
      "name": "a",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
     }
    ],
    "outputs": [
@@ -10872,6 +10937,10 @@
     {
      "name": "a",
      "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
     }
    ],
    "outputs": [
@@ -12824,6 +12893,13 @@
      "dtype": "I32",
      "rank": 1,
      "sparse": false
+    },
+    {
+     "name": "chirality",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -14642,39 +14718,68 @@
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
-     "sparse": true
-    }
-   ]
-  },
-  {
-   "path": "datasets.make_multilabel_classification",
-   "arrays": [],
-   "outputs": [
-    {
-     "name": "X",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": true
+     "sparse": false
     },
     {
-     "name": "Y",
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
      "kind": "data",
      "dtype": "I64",
      "rank": 1,
-     "sparse": true
+     "sparse": false
     },
     {
-     "name": "p_c",
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
      "sparse": false
     },
     {
-     "name": "p_w_c",
+     "name": "indices",
      "kind": "data",
-     "dtype": "F32",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
      "rank": 1,
      "sparse": false
     }
@@ -18432,6 +18537,66 @@
     },
     {
      "name": "weights",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.barycentric_interpolate_backward",
+   "arrays": [
+    {
+     "name": "dy",
+     "optional": false
+    },
+    {
+     "name": "xi",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "wi",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dyi",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.rbf_interpolator_backward",
+   "arrays": [
+    {
+     "name": "dy",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "smoothing_points",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dd",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -24242,7 +24407,7 @@
    "path": "manifold.spectral_embedding",
    "arrays": [
     {
-     "name": "A",
+     "name": "adjacency",
      "optional": false
     }
    ],
@@ -26259,7 +26424,7 @@
    "outputs": [
     {
      "name": "loss",
-     "kind": "scalar",
+     "kind": "data",
      "dtype": "F64",
      "rank": 1,
      "sparse": false
@@ -26651,11 +26816,15 @@
    "arrays": [
     {
      "name": "labels_true",
-     "optional": false
+     "optional": true
     },
     {
      "name": "labels_pred",
-     "optional": false
+     "optional": true
+    },
+    {
+     "name": "contingency",
+     "optional": true
     }
    ],
    "outputs": [
@@ -26700,6 +26869,18 @@
     {
      "name": "labels",
      "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    },
+    {
+     "name": "V",
+     "optional": true
+    },
+    {
+     "name": "VI",
+     "optional": true
     }
    ],
    "outputs": [
@@ -26722,6 +26903,18 @@
     {
      "name": "labels",
      "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    },
+    {
+     "name": "V",
+     "optional": true
+    },
+    {
+     "name": "VI",
+     "optional": true
     }
    ],
    "outputs": [
@@ -26729,6 +26922,13 @@
      "name": "score",
      "kind": "scalar",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "warning",
+     "kind": "scalar",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -27181,7 +27381,7 @@
    "outputs": [
     {
      "name": "loss",
-     "kind": "scalar",
+     "kind": "data",
      "dtype": "F64",
      "rank": 1,
      "sparse": false
@@ -27319,6 +27519,13 @@
      "dtype": "F64",
      "rank": 1,
      "sparse": false
+    },
+    {
+     "name": "warning",
+     "kind": "scalar",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -27340,7 +27547,7 @@
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
-     "sparse": false
+     "sparse": true
     }
    ]
   },
@@ -27361,6 +27568,13 @@
      "name": "score",
      "kind": "scalar",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "warning",
+     "kind": "scalar",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -28157,7 +28371,7 @@
     },
     {
      "name": "y",
-     "optional": false
+     "optional": true
     },
     {
      "name": "groups",
@@ -30566,7 +30780,7 @@
    "path": "training.linear_forward",
    "arrays": [
     {
-     "name": "a",
+     "name": "input",
      "optional": false
     },
     {
@@ -30592,7 +30806,7 @@
      "optional": false
     },
     {
-     "name": "a",
+     "name": "input",
      "optional": false
     },
     {
@@ -30621,7 +30835,7 @@
    "path": "training.rms_norm_forward",
    "arrays": [
     {
-     "name": "x",
+     "name": "input",
      "optional": false
     },
     {
@@ -30647,7 +30861,7 @@
      "optional": false
     },
     {
-     "name": "x",
+     "name": "input",
      "optional": false
     },
     {
@@ -30840,7 +31054,7 @@
    "path": "layer_norm_forward",
    "arrays": [
     {
-     "name": "x",
+     "name": "input",
      "optional": false
     },
     {
@@ -30870,7 +31084,7 @@
      "optional": false
     },
     {
-     "name": "x",
+     "name": "input",
      "optional": false
     },
     {
@@ -30991,6 +31205,13 @@
      "name": "rho_estimate",
      "kind": "data",
      "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "status_polish",
+     "kind": "data",
+     "dtype": "I32",
      "rank": 1,
      "sparse": false
     },
@@ -32647,7 +32868,7 @@
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
-     "sparse": false
+     "sparse": true
     }
    ]
   },
@@ -32910,6 +33131,10 @@
     {
      "name": "ids",
      "optional": false
+    },
+    {
+     "name": "ipred",
+     "optional": true
     }
    ],
    "outputs": [
@@ -34195,6 +34420,13 @@
      "dtype": "F32",
      "rank": 2,
      "sparse": false
+    },
+    {
+     "name": "norms",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -34270,7 +34502,7 @@
      "kind": "data",
      "dtype": "I32",
      "rank": 1,
-     "sparse": false
+     "sparse": true
     }
    ]
   },
@@ -35968,6 +36200,28 @@
      "name": "alpha",
      "kind": "data",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.upfirdn_backward",
+   "arrays": [
+    {
+     "name": "dy",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dh",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }
@@ -38016,6 +38270,10 @@
     {
      "name": "in2",
      "optional": false
+    },
+    {
+     "name": "fillvalue",
+     "optional": true
     }
    ],
    "outputs": [
@@ -38038,6 +38296,10 @@
     {
      "name": "in2",
      "optional": false
+    },
+    {
+     "name": "fillvalue",
+     "optional": true
     }
    ],
    "outputs": [
@@ -38208,6 +38470,10 @@
     {
      "name": "t",
      "optional": false
+    },
+    {
+     "name": "width",
+     "optional": true
     }
    ],
    "outputs": [
@@ -38226,6 +38492,10 @@
     {
      "name": "t",
      "optional": false
+    },
+    {
+     "name": "duty",
+     "optional": true
     }
    ],
    "outputs": [
@@ -39192,6 +39462,10 @@
     },
     {
      "name": "dy",
+     "optional": true
+    },
+    {
+     "name": "y",
      "optional": true
     }
    ],
@@ -41058,6 +41332,1138 @@
     {
      "name": "ratios",
      "kind": "array",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.kron",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "B",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.kronsum",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "B",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.tril",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.triu",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.eye",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.eye_array",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.identity",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.spdiags",
+   "arrays": [
+    {
+     "name": "data",
+     "optional": false
+    },
+    {
+     "name": "diags",
+     "optional": false
+    },
+    {
+     "name": "m",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.random",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.rand",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.random_array",
+   "arrays": [
+    {
+     "name": "shape",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.swapaxes",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.permute_dims",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "axes",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.matrix_transpose",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.load_npz",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "format",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "data",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "row",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.find",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "I",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "J",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "V",
+     "kind": "data",
      "dtype": "F64",
      "rank": 1,
      "sparse": false
@@ -43265,6 +44671,858 @@
    "outputs": [
     {
      "name": "distance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_from_quat",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_from_matrix",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_from_rotvec",
+   "arrays": [
+    {
+     "name": "rotvec",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_from_mrp",
+   "arrays": [
+    {
+     "name": "mrp",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_from_euler",
+   "arrays": [
+    {
+     "name": "angles",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_from_davenport",
+   "arrays": [
+    {
+     "name": "axes",
+     "optional": false
+    },
+    {
+     "name": "angles",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_as_quat",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_as_matrix",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_as_rotvec",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "rotvec",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_as_mrp",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mrp",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_as_euler",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "angles",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_as_davenport",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    },
+    {
+     "name": "axes",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "angles",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_multiply",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    },
+    {
+     "name": "other",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_inv",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_power",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_magnitude",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "angles",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_apply",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    },
+    {
+     "name": "vectors",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "vectors",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_mean",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    },
+    {
+     "name": "axis",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_reduce",
+   "arrays": [
+    {
+     "name": "quat",
+     "optional": false
+    },
+    {
+     "name": "left",
+     "optional": true
+    },
+    {
+     "name": "right",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "left_best",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "right_best",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_identity",
+   "arrays": [
+    {
+     "name": "shape",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_random",
+   "arrays": [
+    {
+     "name": "shape",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_create_group",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_align_vectors",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "rssd",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "sensitivity",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.slerp",
+   "arrays": [
+    {
+     "name": "times",
+     "optional": false
+    },
+    {
+     "name": "rotations",
+     "optional": false
+    },
+    {
+     "name": "t",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_spline",
+   "arrays": [
+    {
+     "name": "times",
+     "optional": false
+    },
+    {
+     "name": "rotations",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "coeff",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rotation_spline_evaluate",
+   "arrays": [
+    {
+     "name": "times",
+     "optional": false
+    },
+    {
+     "name": "rotations",
+     "optional": false
+    },
+    {
+     "name": "coeff",
+     "optional": false
+    },
+    {
+     "name": "t",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "values",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_from_matrix",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_from_rotation",
+   "arrays": [
+    {
+     "name": "rotation",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_from_translation",
+   "arrays": [
+    {
+     "name": "translation",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_from_components",
+   "arrays": [
+    {
+     "name": "translation",
+     "optional": false
+    },
+    {
+     "name": "rotation",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_from_exp_coords",
+   "arrays": [
+    {
+     "name": "exp_coords",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_from_dual_quat",
+   "arrays": [
+    {
+     "name": "dual_quat",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_as_exp_coords",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "exp_coords",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_as_dual_quat",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dual_quat",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_as_components",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "translation",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "rotation",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_multiply",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    },
+    {
+     "name": "other",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_inv",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_power",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_apply",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    },
+    {
+     "name": "vector",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "vectors",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_mean",
+   "arrays": [
+    {
+     "name": "matrix",
+     "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    },
+    {
+     "name": "axis",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.transform.rigid_transform_identity",
+   "arrays": [
+    {
+     "name": "shape",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "matrix",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -46553,6 +48811,32 @@
   },
   {
    "path": "special.exprel",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "out",
+     "optional": true
+    },
+    {
+     "name": "where",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "special.round",
    "arrays": [
     {
      "name": "x",
@@ -65820,6 +68104,10 @@
     },
     {
      "name": "args",
+     "optional": true
+    },
+    {
+     "name": "fargs",
      "optional": true
     }
    ],

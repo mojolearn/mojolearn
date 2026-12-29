@@ -190,7 +190,8 @@ def _pw_feature_words(
 def _pw_sample_tree(
     cindex: List[UInt32],
     layout: CompressedIndexLayout,
-    fold_counts: List[Int],
+    grid: GbdtHostGrid,
+    one_hot: List[Bool],
     fraction: Float64,
     mut random: TRandom,
     n_rows: Int,
@@ -208,9 +209,10 @@ def _pw_sample_tree(
     losses fit calls), and the searcher's helpers and feature words rebuilt
     for it, as the device clears `pw_pool` for a sampled tree. The splits
     the searcher returns name the fit's features and bins, so the
-    partition, the estimate and the held-out apply read the full layout."""
-    var tree_folds = _sample_tree_folds(fold_counts, fraction, random)
-    var one_hot = List[Bool](length=n_features, fill=False)
+    partition, the estimate and the held-out apply read the full layout.
+    `one_hot`: the layout's one-hot flags, one a column; `n_features` its
+    columns."""
+    var tree_folds = _sample_tree_folds(grid.fold_counts, fraction, random, grid.source)
     var t_layout = build_layout(tree_folds, one_hot)
     tree_cindex = _ns_project_index(
         cindex, layout, t_layout, tree_folds, n_rows, n_features
@@ -346,8 +348,6 @@ def gbdt_ranking_pointwise_host_fit[
     var n_cols = n_features
     var ctr_column_count = 0
     if len(flags) != 0:
-        if feature_fraction < 1:
-            raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
         var indexes = List[List[UInt32]]()
         var shape = gbdt_ctr_host_prelude(
             x_colmajor, y, n_rows, n_features, params, flags, permutation_count,
@@ -471,8 +471,8 @@ def gbdt_ranking_pointwise_host_fit[
             # the tree's sample: its helpers and feature words replace the
             # fit's for this tree (`_pw_sample_tree`)
             _pw_sample_tree(
-                cindex, layout, grid.fold_counts, feature_fraction,
-                feature_random, n_rows, n_features, tree_cindex, helpers,
+                cindex, layout, grid, one_hot, feature_fraction,
+                feature_random, n_rows, n_cols, tree_cindex, helpers,
                 feat_offset, feat_shift, feat_mask,
             )
             # ((lane w1074b) the search is this fit's: under rsm below 1 the

@@ -119,6 +119,10 @@ struct GbdtConfig(Copyable, Movable):
     # (`gbdt/targets/pfound_metric.mojo` `pfound_words`), empty for None: then
     # no eleventh option string is sent.
     var eval_metric: String
+    # (lane w1089g) simple_ctr and combinations_ctr as words
+    # (`gbdt/options/ctr_descriptions.mojo`), empty when both are unset: then
+    # no twelfth option string is sent.
+    var ctr_words: String
 
     def __init__(out self):
         self.loss = String("")
@@ -173,10 +177,11 @@ struct GbdtConfig(Copyable, Movable):
         self.nan_mode = String("")
         self.border = String("GreedyLogSum")
         self.ordered_texts = False
-        self.ordered = GbdtOrderedFacts(True, False, False, False, True, False, False, False, String(""),
+        self.ordered = GbdtOrderedFacts(True, False, False, False, True, False, False, String(""),
                                         String(""), String(""))
         self.constraints = String("")
         self.eval_metric = String("")
+        self.ctr_words = String("")
 
 
 struct GbdtWords(Movable):
@@ -383,6 +388,17 @@ def gbdt_add_held_metric(mut options: GbdtOptions, border: String, var text: Str
     options.strs.append(text^)
 
 
+def gbdt_add_ctr_words(mut options: GbdtOptions, border: String, words: String):
+    """(lane w1089g) simple_ctr and combinations_ctr as the TWELFTH option
+    string (`gbdt/options/ctr_descriptions.mojo`), the eleven before it sent
+    in full (the ninth to the eleventh empty when unset). Called once per fit,
+    only by a fit that gives one of them (gbdt/gbdt_member.mojo), after the
+    other strings."""
+    if len(options.strs) < 11:
+        gbdt_add_held_metric(options, border, String(""))
+    options.strs.append(words)
+
+
 def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequest, newton_code: Int):
     """A fit's split constraints into its config, once per fit and only
     for a fit whose estimator sets one (the door's `gbdt_config`): the
@@ -392,6 +408,12 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
     - `leaf_estimation_method` unset resolves to Newton (`newton_code`): the
       constrained leaf walk is Newton's or Gradient's, and the value bounds
       of monotone_constraints are Newton steps.
+    - (lane w1089g) on symmetric trees (monotone_constraints alone, CatBoost's
+      rule) unset stays each loss's own default, but for the three losses
+      whose default is 'Exact': MAE, Quantile and MAPE resolve to Gradient
+      (code 0), as CatBoost resolves them beside a constraint (Q31 of
+      w1089/probes5.txt). LogLinQuantile, whose own default is Gradient,
+      resolved to Newton here and was refused.
     - `leaf_estimation_iterations` unset resolves to 1 with `reg_alpha`
       above 0 (the one-step soft threshold of XGBoost and LightGBM).
     - (audit w1056a) under `rows_rule` a loss of solved leaves (the absolute
@@ -411,7 +433,10 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
         return
     var solved = request.rows_rule and (config.loss == "MAE" or config.loss == "Quantile")
     if config.method_code < 0 and not solved:
-        config.method_code = newton_code
+        if not config.grow_symmetric:
+            config.method_code = newton_code
+        elif config.loss == "MAE" or config.loss == "Quantile" or config.loss == "MAPE":
+            config.method_code = 0
     if request.reg_alpha > 0.0 and config.leaf_iters < 0:
         config.leaf_iters = 1
 
@@ -561,12 +586,12 @@ def gbdt_config_words(config: GbdtConfig) -> List[Float64]:
     _put_bool(w, config.ordered.score_cosine)
     _put_bool(w, config.ordered.leaf_exact)
     _put_bool(w, config.ordered.pointwise)
-    _put_bool(w, config.ordered.fraction_below_one)
     _put_str(w, config.ordered.loss_str)
     _put_str(w, config.ordered.loss_repr)
     _put_str(w, config.ordered.score_str)
     _put_str(w, config.constraints)
     _put_str(w, config.eval_metric)
+    _put_str(w, config.ctr_words)
     return w^
 
 
@@ -637,12 +662,12 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.score_cosine = r.bool()
     c.ordered.leaf_exact = r.bool()
     c.ordered.pointwise = r.bool()
-    c.ordered.fraction_below_one = r.bool()
     c.ordered.loss_str = r.text()
     c.ordered.loss_repr = r.text()
     c.ordered.score_str = r.text()
     c.constraints = r.text()
     c.eval_metric = r.text()
+    c.ctr_words = r.text()
     if r.at != len(r.words):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words do not match its layout")
     return c^

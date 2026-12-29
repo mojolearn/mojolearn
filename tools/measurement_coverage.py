@@ -1608,9 +1608,20 @@ def to_tsv(rows):
     return "\n".join(lines) + "\n"
 
 
-def summary(rows):
+def body_names(root=REPO):
+    """The rows that are no public name: the functions only a class's method calls (tools/ops/method_bodies.py). They keep
+    their rows (a lane that times the class times them) and are counted apart."""
+    if str(Path(HERE, "ops")) not in sys.path:
+        sys.path.append(str(Path(HERE, "ops")))
+    from method_bodies import method_bodies
+    with open(Path(root, API_JSON)) as fh:
+        return {"mojolearn." + path for path in method_bodies(json.load(fh).get("functions") or [])}
+
+
+def summary(rows, bodies=()):
     c = collections.Counter(r["action"].split(":")[0].split(";")[0].split(" (")[0] for r in rows)
-    return dict(names=len(rows), actions=dict(sorted(c.items())),
+    hidden = sum(r["name"] in bodies for r in rows)
+    return dict(names=len(rows) - hidden, method_bodies=hidden, actions=dict(sorted(c.items())),
                 smoke_missing=sum(r["smoke"] == "NO" for r in rows))
 
 
@@ -1624,7 +1635,7 @@ def main(argv=None):
     rows, unresolved = coverage(REPO)
     if args.out:
         args.out.write_text(to_tsv(rows))
-    s = summary(rows)
+    s = summary(rows, body_names())
     s["unresolved_lane_tokens"] = unresolved
     print(json.dumps(s, indent=1, sort_keys=True))
     return 0
