@@ -237,9 +237,10 @@ def _step_words() raises:
     """THE WORDS OF ONE KEYWORD (core/meta_words.mojo), written, walked and read back. Six keywords of a fit on six rows:
     step 0's weights 1 .. 6; the group ids of case 1 for the search at step 1; step 0's array of one value a row (case 0's
     first); two option words of step 0; a set of held-out rows of step 2; step 0's array of two values, no row's.
-    Four words open the group; a keyword told by view is [path length, the step, what it takes, two words of an address, a
-    count], six words; the option words are [1, 0, 1, 2, 7, 8], six; the set is [1, 2, 3, VIEWS_WORDS] and its words. So the
-    keywords begin at 4, 10, 16, 22, 28 and 32 + VIEWS_WORDS, and the set's words stand at 32."""
+    Two words open the group (its mark, how many follow); a keyword told by view is [path length, the step, what it takes,
+    two words of an address, a count], six words; the option words are [1, 0, 1, 2, 7, 8], six; the set is [1, 2, 3,
+    VIEWS_WORDS] and its words. So the keywords begin at 2, 8, 14, 20, 26 and 30 + VIEWS_WORDS, and the set's words stand at
+    30."""
     var kind = Float64(MEMBER_F64)
     var x: List[Float32] = [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
     var views = MemberFitViews()
@@ -258,33 +259,36 @@ def _step_words() raises:
     given.give([0], STEP_TAKES_OPTIONS, options^)
     given.give([2], STEP_TAKES_VIEWS, views.words(False))
     given.give([0], STEP_TAKES_ARRAY, whole^)
-    var told = meta_steps_words(given)
-    require(len(told) == 38 + VIEWS_WORDS and told[1] == Float64(36 + VIEWS_WORDS),
-            "the words of six keywords: " + String(len(told)))
-    require(told[6] == 0.0 and told[9] == 6.0 and told[12] == Float64(STEP_TAKES_GROUPS) and told[15] == 6.0
-            and told[18] == Float64(STEP_TAKES_ARRAY) and told[21] == 10.0 and told[25] == 2.0 and told[26] == 7.0
-            and told[31] == Float64(VIEWS_WORDS), "each keyword's words stand where the form says")
-    require(address_of_words(told[19], told[20]) == given.words_at(2),
-            "an array's words are named where their keeper has them, not copied")
-    var wide = meta_steps_wide(told)
-    require(len(wide) == 1 and wide[0] == 32, "the set's words stand at 32: " + String(wide[0] if len(wide) > 0 else -1))
-    # (the walk alone, on words that hold no address a wrong walk could take for a count: a weights keyword, six words from
-    # 4 on, then the set, whose words stand at 14, and three of a plan's own option words after the group. A walk that
-    # skips a weights keyword as one word a row goes from its `takes` at 6 to 13, reads VIEWS_WORDS there as a path's
-    # length, lands on the first word after the group and finds no set)
+    # (FIRST the walk alone, on words that hold no address a wrong walk could take for a count: a weights keyword, six words
+    # from 2 on, then the set, whose words stand at 12, and four of a plan's own option words after the group. A walk that
+    # skips a weights keyword as one word a row goes from its `takes` at 4 to 11, reads VIEWS_WORDS there as a path's
+    # length, lands on the first word after the group, a 0, takes it for a weights keyword of no row and finds no set: it
+    # fails here, before it walks words with addresses in them)
     var pair = MetaStepWeights()
     var pair_weights: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     pair.weigh([0], pair_weights^)
     pair.give([2], STEP_TAKES_VIEWS, views.words(False))
     var pair_told = meta_steps_words(pair)
-    require(len(pair_told) == 14 + VIEWS_WORDS, "a weights keyword and a set: " + String(len(pair_told)))
+    require(len(pair_told) == 12 + VIEWS_WORDS and pair_told[7] == 6.0 and pair_told[11] == Float64(VIEWS_WORDS),
+            "a weights keyword and a set: " + String(len(pair_told)))
+    pair_told.append(0.0)
     pair_told.append(0.0)
     pair_told.append(0.0)
     pair_told.append(0.0)
     var pair_wide = meta_steps_wide(pair_told)
-    require(len(pair_wide) == 1 and pair_wide[0] == 14,
-            "a set after a weights keyword stands at 14: " + String(pair_wide[0] if len(pair_wide) > 0 else -1))
+    require(len(pair_wide) == 1 and pair_wide[0] == 12,
+            "a set after a weights keyword stands at 12: " + String(pair_wide[0] if len(pair_wide) > 0 else -1))
     _ = pair.count()  # (its weights are named by the words above)
+    var told = meta_steps_words(given)
+    require(len(told) == 36 + VIEWS_WORDS and told[1] == Float64(34 + VIEWS_WORDS),
+            "the words of six keywords: " + String(len(told)))
+    require(told[4] == 0.0 and told[7] == 6.0 and told[10] == Float64(STEP_TAKES_GROUPS) and told[13] == 6.0
+            and told[16] == Float64(STEP_TAKES_ARRAY) and told[19] == 10.0 and told[23] == 2.0 and told[24] == 7.0
+            and told[29] == Float64(VIEWS_WORDS), "each keyword's words stand where the form says")
+    require(address_of_words(told[17], told[18]) == given.words_at(2),
+            "an array's words are named where their keeper has them, not copied")
+    var wide = meta_steps_wide(told)
+    require(len(wide) == 1 and wide[0] == 30, "the set's words stand at 30: " + String(wide[0] if len(wide) > 0 else -1))
     # (read back by a fit: the same addresses, no value copied but the option words and the set's)
     var kepts = List[List[Int]]()
     var held = List[Int]()
@@ -316,7 +320,7 @@ def _step_words() raises:
     require(fold_read.words_at(2) == Int(cut_words[2].unsafe_ptr()) and fold_read.words_rows(2) == 7, "its array")
     require(fold_read.words_at(5) == given.words_at(5) and fold_read.words_rows(5) == 6, "the whole array, where it is")
     var fold_wide = meta_steps_wide(fold)
-    require(len(fold_wide) == 1 and fold_wide[0] == 32, "the set's words stand at 32 in a fold's words too")
+    require(len(fold_wide) == 1 and fold_wide[0] == 30, "the set's words stand at 30 in a fold's words too")
     # (what goes below step 0, a Pipeline there: nothing of its own keywords, whose paths end at it; below the search at
     # step 1 its group ids, by view)
     var below = given.below(1, True)

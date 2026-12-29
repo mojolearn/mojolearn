@@ -327,10 +327,11 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
 # THE ROW WEIGHTS OF A PIPELINE'S STEPS (lane w1001): scikit-learn's `step__sample_weight` fit keyword, which a
 # cross-validation tool hands every fold's fit (its `params`) and a search hands on to its candidates. A fit has one weight
 # column of its own (`MemberCall.weights`), a Pipeline's fit takes none, and each of its steps may have one: whoever fits
-# it says them in a fourth group of words of the same form, [META_STEPS_MARK, how many follow, the keywords, the rows of the
-# fit, then per keyword how long its path is, the path (a step's place in its Pipeline, then the place in the Pipeline that
-# step is, ..; a search on the way takes no place), STEP_TAKES_WEIGHTS and three words: where the float32 weights are and
-# how many]. THE WEIGHTS GO BY VIEW (lane w1086a2): the words name the column that whoever makes the fit keeps until it has
+# it says them in a fourth group of words of the same form, [META_STEPS_MARK, how many follow, then per keyword how long
+# its path is, the path (a step's place in its Pipeline, then the place in the Pipeline that step is, ..; a search on the
+# way takes no place), STEP_TAKES_WEIGHTS and three words: where the float32 weights are and how many] (two words more
+# stood after the count until the merge with lane w1087, the keywords and the rows of the fit, which nothing read).
+# THE WEIGHTS GO BY VIEW (lane w1086a2): the words name the column that whoever makes the fit keeps until it has
 # returned (the door's keywords, a Pipeline's own, a search's cut to one fold), as every other array of a member call is a
 # view; the address is two words of 32 bits each, exact in a float64 whatever its high bits. Before, the words were the
 # weights themselves: float32 widened to float64 a row, copied with each candidate's plan, narrowed again by the fit that
@@ -647,11 +648,10 @@ def meta_steps_words_fold(given: MetaStepWeights, rows: List[Int32], of: Int, fo
     `given` has them). An array with as many rows as the `of` that `rows` are taken from is one value a sample and is cut
     to them, any other reaches each fit whole, where `given` has it: scikit-learn 1.9.1 utils/validation.py
     `_check_method_params`. Three words a keyword told by view; no pass over its rows."""
-    var n = len(rows)
-    for j in range(given.count() if n == 0 else 0):  # small-loop(the keywords)
-        if given.takes[j] != STEP_TAKES_ARRAY:  # (an array's count is of its words, not of the fit's rows)
-            n = max(n, given.column_rows(j))
-    var words: List[Float64] = [META_STEPS_MARK, Float64(0.0), Float64(given.count()), Float64(n)]
+    # (the group is [mark, how many words follow, each keyword's words]: it also said how many keywords and how many rows,
+    # two words that no walker read once the weights went by view, each keyword saying its own count; they went at the
+    # merge with lane w1087, with the pass over the keywords that made the second)
+    var words: List[Float64] = [META_STEPS_MARK, Float64(0.0)]
     for j in range(given.count()):  # small-loop(the keywords)
         words.append(Float64(len(given.paths[j])))
         for i in range(len(given.paths[j])):  # small-loop(one path)
@@ -694,7 +694,7 @@ def meta_steps_wide(words: List[Float64]) -> List[Int]:
     var at = 0
     while at + 1 < len(words) and words[at] == META_STEPS_MARK:  # small-loop(the groups: one or two)
         var end = at + 2 + Int(words[at + 1])
-        var i = at + 4
+        var i = at + 2
         while i < end:  # small-loop(the keywords)
             i += 1 + Int(words[i])  # (its path)
             var takes = Int(words[i])
@@ -866,7 +866,6 @@ def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut hel
         var i = at + 2
         if words[unsafe_offset=at] == META_STEPS_MARK:
             # (a fit given some keywords as values and some as arrays is told of them in two groups)
-            i += 2  # (the keywords' count and the fit's rows: each keyword says its own)
             while i < end:  # small-loop(the keywords)
                 var path = List[Int]()
                 for w in range(Int(words[unsafe_offset=i])):  # small-loop(one path)
