@@ -94,12 +94,22 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     enqueue_snap_plane,
     run_tree_layout,
     run_tree_layout_traced,
+    sym_argmax_blocks_for,
     TSynchronizedTensorTreeResult,
     TTreeWorkspace,
 )
 from gbdt.methods.greedy_subsets_searcher.level_draw_device import (
     TCombinationLevelDraw,
     TLevelDrawWorkspace,
+)
+# lane w1089d: monotone constraints on symmetric trees (`fit_with_test`'s
+# `monotone` instantiation alone builds and reads these)
+from gbdt.methods.greedy_subsets_searcher.isotonic_device import (
+    TIsotonicWorkspace,
+)
+from gbdt.methods.leaves_estimation.isotonic_walk import (
+    IsotonicLeafOrder,
+    isotonic_walk_estimate,
 )
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
@@ -1706,7 +1716,14 @@ def tree_op_leaf_estimate(
     state.leaves_ready = True
 
 
-def _estimate_and_apply(
+def _estimate_and_apply[
+    # (lane w1089d) monotone constraints on symmetric trees: the task's walk
+    # is projected onto the constraint (`isotonic_walk_estimate`, the `iso`
+    # argument). `fit_with_test[..., True]` alone takes this instantiation;
+    # every other caller's is `False`, whose statements are the ones this
+    # function had.
+    iso_walk: Bool = False,
+](
     ctx: DeviceContext,
     n_rows: Int,
     approx_dim: Int,
@@ -1760,6 +1777,10 @@ def _estimate_and_apply(
     # form, and never the multi-output or Exact arms (admission refused
     # those fits; reaching them raises).
     var cons: Optional[LeafValueConstraints] = None,
+    # (lane w1089d) the tree's linear order and the walk's scratch, read by
+    # the `iso_walk` instantiation alone (`isotonic_walk.mojo`); None for
+    # every other task
+    var iso: Optional[IsotonicLeafOrder] = None,
     # TOMBSTONE: MOJOLEARN_SYM_DERIV_FUSED (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the
     # `tail_drain` argument); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SYM_DERIV_FUSED.patch.
     # TOMBSTONE: MOJOLEARN_EST_SHRINK_FUSED (DROPPED-inconclusive) deleted 2026-10-09 on lane/owed-deletions-D1 (the
@@ -1821,7 +1842,9 @@ def _estimate_and_apply(
     # lane/apple-fast-sym-est: the FAST + Apple task (`apple_fast_est.mojo`)
     # for a single-dim pointwise Newton / Gradient walk; every other build
     # and every other task takes the path below unchanged
-    comptime if EST_APPLE_ANY:
+    # ((lane w1089d) a task of the `iso_walk` instantiation takes the walk
+    # below, which projects; the FAST Apple task has no such pass)
+    comptime if EST_APPLE_ANY and not iso_walk:
         if apple_est_handles(
             objective, leaf_estimation_method, approx_dim, iters,
             query.__bool__() or pairs.__bool__() or yeti.__bool__() or rank_derivatives.__bool__()
@@ -2012,7 +2035,20 @@ def _estimate_and_apply(
     ):
         oracle.times.enabled = stage_times.enabled
         var walk = est_ws[0].walk.handles()
-        if cons.__bool__():
+        comptime if iso_walk:
+            # (lane w1089d) the same walk, each moved point projected onto
+            # the monotone constraint along the tree's linear order; the
+            # launches are `device_walker`'s own with two passes more
+            if not iso.__bool__() or cons.__bool__():
+                raise Error(
+                    "_estimate_and_apply: a task of a fit with monotone"
+                    " constraints on symmetric trees takes the tree's linear"
+                    " order and no other constraint (an internal bookkeeping"
+                    " fault; please report it)"
+                )
+            var held_order = iso.take()
+            isotonic_walk_estimate(ctx, oracle, walk, iters, held_order)
+        elif cons.__bool__():
             # the same walk under the task's constraints: one test per
             # estimation task; the launches are `device_walker`'s own
             var held = cons.take()
@@ -2074,6 +2110,12 @@ def _estimate_and_apply(
         _ = walk^
         _ = oracle^  # past the drain (step-33 race class, device side)
         return
+    comptime if iso_walk:
+        raise Error(
+            "_estimate_and_apply: no projected walk for objective "
+            + String(objective) + " over " + String(n_leaves)
+            + " leaves (admission should have refused this fit)"
+        )
     if cons.__bool__():
         raise Error(
             "_estimate_and_apply: no constrained walk for objective "
@@ -4042,6 +4084,14 @@ def fit_with_test[
     # Lossguide trees draws per leaf in its own instantiation of the
     # non-symmetric search and runs the `False` loop.)
     level_draws: Bool = False,
+    # (lane w1089d) monotone constraints on SYMMETRIC trees, CatBoost's rule
+    # (`greedy_subsets_searcher/isotonic_body.mojo`, THE RULE): every
+    # candidate of a level is scored with its leaf values projected onto the
+    # constraint, and every leaf estimate is projected the same way. `train`
+    # takes the `True` instantiation for such a fit, once; every statement it
+    # adds is under `comptime if monotone`, so the `False` one is the loop as
+    # it was.
+    monotone: Bool = False,
 ](
     mut model: TAdditiveModel,
     ctx: DeviceContext,
@@ -4386,6 +4436,25 @@ def fit_with_test[
     var leaf_constrained = len(split_constraints) > 0
     var leaf_cons_alpha = Float32(0.0)
     var leaf_cons_delta = Float32(0.0)
+    comptime if monotone:
+        # (lane w1089d) monotone constraints on symmetric trees: `train`
+        # admitted the fit (`TSplitConstraints.check_symmetric_fit`), and its
+        # leaves are projected by the walk's own passes
+        # (`leaves_estimation/isotonic_walk.mojo`), not held to per-leaf
+        # bounds: the admission and the walk of the Depthwise and Lossguide
+        # learner below are not this fit's
+        leaf_constrained = False
+        if (
+            non_symmetric or use_pointwise_searcher or len(tree_ctr) != 0
+            or approx_dim != 1 or len(split_constraints) != 1
+            or not split_constraints[0].symmetric_monotone()
+            or len(split_constraints[0].monotone) != len(fold_counts)
+        ):
+            raise Error(
+                "fit_with_test: the instantiation of monotone constraints on"
+                " symmetric trees was taken for another fit (an internal"
+                " bookkeeping fault; please report it)"
+            )
     if leaf_constrained:
         if len(split_constraints) != 1:
             raise Error("split_constraints holds the fit's one TSplitConstraints")
@@ -4835,6 +4904,15 @@ def fit_with_test[
         # leaves are different numbers and there is nothing to reuse.
         if perm_count > 1:
             need_estimation = True
+    comptime if monotone:
+        # (lane w1089d) the searcher's own leaves are not projected onto the
+        # constraint: every tree's leaves come from the walk
+        if leaf_estimation_method == LEAF_ESTIMATION_SIMPLE or leaf_is_solved(leaf_estimation_method):
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree require"
+                " leaf_estimation_method Newton or Gradient"
+            )
+        need_estimation = True
     var est_sm = -1
     # `use_pointwise_searcher` ALSO needs it, and that is DEVIATION 64
     # meeting DEVIATION 104. Item 64 skips estimation for RMSE + Newton at
@@ -4982,6 +5060,19 @@ def fit_with_test[
                 " runs the instantiation that draws features a level (an"
                 " internal bookkeeping fault; please report it)"
             )
+    # (lane w1089d) monotone constraints on symmetric trees: the fit's cell
+    # signs, the search's scratch and the estimate's
+    # (`greedy_subsets_searcher/isotonic_device.mojo`). Built once, by such a
+    # fit only; an empty list for every other.
+    var iso_fit = List[TIsotonicWorkspace]()
+    comptime if monotone:
+        iso_fit.append(
+            TIsotonicWorkspace(
+                ctx, split_constraints[0].monotone, max_depth,
+                layout_for_test.hist_cells,
+                sym_argmax_blocks_for(layout_for_test.hist_cells),
+            )
+        )
     # the ESTIMATOR's pool (DEVIATION 1890), same span: every
     # `_estimate_and_apply` task of every permutation of every tree reuses
     # one set of gather/staging buffers, keyed by (n_rows, approx_dim) with
@@ -5081,6 +5172,11 @@ def fit_with_test[
     comptime if level_draws:
         # (lane w1074b) a fit that draws features a level stages each tree's
         # rows from the host, as a sampled layout is: the host loop's
+        device_rounds = False
+    comptime if monotone:
+        # (lane w1089d) a fit with monotone constraints on symmetric trees
+        # stages each tree's cell signs and leaf order from the host: the
+        # host loop's
         device_rounds = False
     # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
     # the model held before the first round, and the clock read once
@@ -6179,7 +6275,61 @@ def fit_with_test[
             loop_times.stop_host("iter_tree_search", t_sym)
         else:
             var t_sym = loop_times.start()
-            comptime if level_draws:
+            comptime if monotone:
+                # (lane w1089d) monotone constraints on symmetric trees: the
+                # sign of every cell of this tree's layout staged (one copy,
+                # at the tree's start; the search's one drain settles it),
+                # and with rsm below 1 the tree's drawn rows as the branch
+                # below stages them; then the search of the `else` below in
+                # its `monotone` instantiation, whose levels score every
+                # candidate under the projection (`isotonic_body.mojo`). The
+                # arguments are that call's, with the buffers. Chosen at
+                # compile time: the trees of every other fit run no test of it.
+                var iso_rows: Optional[DeviceBuffer[DType.uint8]] = None
+                comptime if level_draws:
+                    if tree_layout.__bool__():
+                        level_draw[0].stage_tree(ctx, tree_layout.value())
+                    else:
+                        level_draw[0].stage_tree(ctx, layout_for_test)
+                    iso_rows = Optional(level_draw[0].level_rows.copy())
+                if tree_layout.__bool__():
+                    iso_fit[0].stage_tree(ctx, tree_layout.value())
+                else:
+                    iso_fit[0].stage_tree(ctx, layout_for_test)
+                try:
+                    sizes = run_tree_layout_traced[HIST2_SMEM_MODE, level_draws, True](
+                        device_plan,
+                        ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
+                        tree_cindex, stats, row_index, lcur,
+                        Float32(0.0), Float32(0.0),
+                        splits, leaf_values, leaf_offsets, ws,
+                        trace, stage_times, _tree_tag(iteration),
+                        need_estimation,
+                        use_subtraction, not need_estimation,
+                        learning_rate, l2_leaf_reg,
+                        one_hot=one_hot,
+                        score_function=score_function,
+                        approx_dim=approx_dim,
+                        mags_dev=mags_opt^,
+                        multiclass_optimization=False,
+                        random_strength=Float32(
+                            noise_mult * Float64(random_strength)
+                        ),
+                        random_seed=tree_seed,
+                        level_rows=iso_rows^,
+                        iso_search=Optional(iso_fit[0].search()),
+                    )
+                except error:
+                    # ON A RAISE the queue is drained while this frame still
+                    # owns the staged host words (named past the drain), then
+                    # the same error passes, as the branch below does
+                    try:
+                        ctx.synchronize()
+                    except:
+                        pass
+                    _ = len(level_draw) + len(ws) + len(iso_fit)
+                    raise error^
+            elif level_draws:
                 # (lane w1074b) rsm below 1: this tree's levels drawn and
                 # staged (one copy, at the tree's start; the search's one
                 # drain settles it), then the search of the `else` below in its `level_draws`
@@ -6288,8 +6438,68 @@ def fit_with_test[
             var sym_defer_est = False
             comptime if IDN_GBDT_SYM_EST_DEFER_DRAIN:
                 sym_defer_est = perm_count == 1 and not has_test
+            comptime if monotone:
+                # (lane w1089d) the grown tree's linear order, staged once
+                # for the tree's estimation tasks (one copy; each task's own
+                # drain settles it before the next tree stages again)
+                iso_fit[0].stage_leaf_order(ctx, splits)
             for p in range(perm_count):
                 var pv = List[Float32]()
+                comptime if monotone:
+                    # (lane w1089d) the tasks of the branches below, each
+                    # walk projected onto the constraint
+                    # (`_estimate_and_apply[True]`); a fit this instantiation
+                    # admits has no query, pair or rank buffers
+                    if p == learn_p:
+                        _estimate_and_apply[True](
+                            ctx, n_rows, approx_dim, len(sizes), sizes,
+                            leaf_offsets,
+                            sym_rows, targets, weights, has_weights,
+                            cursors[p],
+                            objective, alpha, estimator_alpha, logloss_border,
+                            l2_leaf_reg, est_sm, leaf_estimation_method,
+                            num_classes, leaf_estimation_iterations,
+                            learning_rate,
+                            pv, not_pd_total,
+                            trace, stage_times,
+                            _tree_tag(iteration) + ".perm" + String(p)
+                            + ".leaves.estimated",
+                            est_ws,
+                            iso=Optional(iso_fit[0].leaf_order()),
+                        )
+                    else:
+                        var iso_bins = ctx.enqueue_create_buffer[DType.uint32](
+                            n_rows
+                        )
+                        compute_bins_for_model(
+                            ctx, layout_for_test, splits, len(splits),
+                            perm_cindexes[p], n_rows, iso_bins,
+                        )
+                        var iso_part = partition_from_bins(
+                            ctx, iso_bins, n_rows, len(sizes)
+                        )
+                        _estimate_and_apply[True](
+                            ctx, n_rows, approx_dim, len(iso_part.sizes),
+                            iso_part.sizes, iso_part.offsets,
+                            iso_part.row_index, targets, weights, has_weights,
+                            cursors[p],
+                            objective, alpha, estimator_alpha, logloss_border,
+                            l2_leaf_reg, est_sm, leaf_estimation_method,
+                            num_classes, leaf_estimation_iterations,
+                            learning_rate,
+                            pv, not_pd_total,
+                            trace, stage_times,
+                            _tree_tag(iteration) + ".perm" + String(p)
+                            + ".leaves.estimated",
+                            est_ws,
+                            iso=Optional(iso_fit[0].leaf_order()),
+                        )
+                    if p == est_p:
+                        leaf_values.clear()
+                        # driver-loop: over the leaf values (leaves x approx_dim)
+                        for i in range(len(pv)):
+                            leaf_values.append(pv[i])
+                    continue
                 if p == learn_p:
                     var q_est = Optional[QuerywiseTargetBuffers]()
                     if is_querywise:
@@ -6482,6 +6692,7 @@ def fit_with_test[
     _ = len(tree_cindexes)
     _ = len(boot_seeds)
     _ = len(level_draw)  # the drawn rows' host words: every tree's queued copy of them is drained by its search
+    _ = len(iso_fit)  # (lane w1089d) the monotone fit's staged cell signs and leaf order, past the drain above
     var fit_loop = fit_loop_stop(fit_loop_t0, model.size() - fit_loop_trees_before)
     loop_times.stop_host("fit_total", t_loop)
     loop_times.report()

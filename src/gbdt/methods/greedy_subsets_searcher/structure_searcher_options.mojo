@@ -673,6 +673,95 @@ struct TSplitConstraints(Copyable, Movable):
                 " soft threshold)"
             )
 
+    def symmetric_monotone(self) -> Bool:
+        """(lane w1089d) Whether the spec is one a fit of SYMMETRIC trees
+        carries by CatBoost's rule (`isotonic_body.mojo`, THE RULE):
+        monotone signs, with or without the draw of features a level (rsm),
+        and nothing else of the constrained learner. Read once per fit."""
+        return (
+            self.has_monotone()
+            and not self.rows_rule
+            and not self.categorical
+            and self.group_count() == 0
+            and not (self.reg_alpha > Float32(0.0))
+            and not (self.max_delta_step > Float32(0.0))
+            and not (self.monotone_penalty > Float32(0.0))
+            and self.monotone_method == 0
+        )
+
+    def check_symmetric_fit(
+        self,
+        n_columns: Int,
+        one_hot: List[Bool],
+        loss_served: Bool,
+        multiclass: Bool,
+        leaves_newton_or_gradient: Bool,
+        leaves_exact: Bool,
+        plain_greedy: Bool,
+        combinations: Bool,
+    ) raises:
+        """(lane w1089d) The admission of monotone constraints on SYMMETRIC
+        trees, one body for both columns (the device fit, `gbdt/train.mojo`;
+        the CPU fit, `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit. The
+        spec is over the learner's columns (`split_constraints_on_columns`,
+        which refuses a sign on a categorical feature held as target
+        statistics). What CatBoost refuses is refused in its words (Q12 and
+        Q16 of the lane's probes, catboost 1.2.10):
+
+        - a sign on a one-hot column: "Monotone constraints may be imposed
+          only on float features."
+        - `multiclass`: "Monotone constraints is unsupported for multiclass."
+        - `leaves_exact`: "Monotone constraints are unsupported for Exact
+          leaves estimation method."
+
+        and what this library's symmetric trainer does not carry yet is
+        refused by name: a loss other than RMSE and Logloss (`loss_served`),
+        a leaf estimate that is neither Newton's nor Gradient's, Ordered
+        boosting and the pointwise searcher (`plain_greedy` False), feature
+        combinations (`combinations`), and the other constraints of the
+        Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
+        max_delta_step, monotone_penalty, monotone_constraints_method)."""
+        self.check(n_columns)
+        if not self.symmetric_monotone():
+            raise Error(
+                "interaction_constraints, reg_alpha, max_delta_step,"
+                " monotone_penalty and monotone_constraints_method require"
+                " grow_policy Depthwise or Lossguide; grow_policy"
+                " SymmetricTree takes monotone_constraints alone"
+            )
+        for f in range(len(self.monotone)):  # driver-loop: over the columns (signs against the one-hot flags, once per fit)
+            if self.monotone[f] != Int32(0) and f < len(one_hot) and one_hot[f]:
+                raise Error("Monotone constraints may be imposed only on float features.")
+        if multiclass:
+            raise Error("Monotone constraints is unsupported for multiclass.")
+        if leaves_exact:
+            raise Error(
+                "Monotone constraints are unsupported for Exact leaves"
+                " estimation method."
+            )
+        if not loss_served:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree support"
+                " loss_function RMSE and Logloss; the other losses take them"
+                " with grow_policy Depthwise or Lossguide"
+            )
+        if not leaves_newton_or_gradient:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree require"
+                " leaf_estimation_method Newton or Gradient"
+            )
+        if not plain_greedy:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree run"
+                " boosting_type Plain with the default searcher; leave"
+                " boosting_type='Ordered' and use_pointwise_searcher out"
+            )
+        if combinations:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree run"
+                " without feature combinations; set max_ctr_complexity=1"
+            )
+
 
 struct TAllowedRows(Movable):
     """The allowed-feature sets of a tree under interaction constraints,
