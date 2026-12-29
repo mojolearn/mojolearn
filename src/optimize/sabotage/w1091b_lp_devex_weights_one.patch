@@ -1,0 +1,11 @@
+diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
+--- a/optimize/dual_simplex_body.mojo
++++ b/optimize/dual_simplex_body.mojo
+@@ -1107,6 +1107,6 @@
+     if t == p:
+         return dmax(ddiv(wp, dmul(piv, piv)), D64_ONE)
+     var ratio = ddiv(ws[L.col + t], piv)
+-    return dmax(ws[D.dse + t], dmul(dmul(ratio, ratio), wp))
++    return D64_ONE  # SABOTAGE w1091b-lp-devex-weights-one: Dantzig's rule under devex's name
+
+

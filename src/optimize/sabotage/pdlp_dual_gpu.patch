@@ -10,7 +10,7 @@ diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
  from optimize.simplex_body import VF, VI, lp_chunks, lp_width
  from optimize.words import (
 @@ -665,8 +666,10 @@
-             kdx = _nd_add(kdx, pair.b)
+                 kdx = _nd_add(kdx, pair.b)
      var old = ws[L.y + cur * m + i]
      var v = _nd_add(old, _nd_mul(sigma, _nd_sub(kxb, ws[L.b + i])))
 -    if i < L.mub:

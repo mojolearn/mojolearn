@@ -1,0 +1,9 @@
+diff --git a/formats/hdf5_read.mojo b/formats/hdf5_read.mojo
+--- a/formats/hdf5_read.mojo
++++ b/formats/hdf5_read.mojo
+@@ -865,4 +865,4 @@
+         if links[k].kind == 1:
+-            if links[k].target.startswith("/"):
++            if links[k].target.startswith("//"):  # SABOTAGE w1093-h5-soft-root
+                 at = f.root
+             _push_parts(links[k].target, parts)

@@ -21,7 +21,7 @@ KIND 0, Pelt (ruptures' Pelt, cost l2). NEW words (4): [0] 0, [1] model code (0 
                column); the breakpoints kept as EXPORT block FAMILY + 1 (int64, 1 x count), the method's RESULT
                (C_LIBRARY_PASS3_SPEC.md 9.1 D9: Python's list of ints, its length known after the call)
   EXPORT       FAMILY (the samples, float64 n x d), FAMILY + 1 (the last breakpoints); IMPORT FAMILY then DONE
-KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wavelet's order (signal/wavelets.mojo
+KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wavelet's code (core/signal_lengths.mojo
   `wavelet_order`), [2] mode (SIG_EXT_*), [3] maxlevel (-1: None, the largest useful), [4] axis (-2 .. 1).
   FIT          X the data (rows x cols float32; Python's constructor takes `data`: the C form gives it to fit, as
                every C state takes its arrays at fit); the axis splits it into outer x n x inner lines (axis -1 / 1:
@@ -81,7 +81,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.member_store import MemberStore
 from core.member_walk import walk_take_f32, walk_take_f64  # lane w19-core: the state walk's block copies
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
-from core.signal_lengths import SIG_EXT_PERIODIZATION, dwt_length, idwt_length
+from core.signal_lengths import SIG_EXT_PERIODIZATION, dwt_length, idwt_length, wavelet_taps
 from signal.sig_plan import SIG_WORDS, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_PELT
 from signal.wavelets import WaveletFilters, dwt_max_level
 from signal.signal_schema import WP_PATH_LEVEL, WP_PATH_INDEX, WP_PATH_TEXT_BYTES, WP_PATH_TEXT_AT
@@ -543,7 +543,7 @@ def _wp_import(slot: _Slot, call: _Call) raises:
             + "wavelet order]")
     var saved_axis = Int(slot[].scalars[1]) if words == 3 else -1
     var saved_order = Int(slot[].scalars[2]) if words == 3 else slot[].order
-    var flen = len(WaveletFilters(slot[].order).dec_lo)
+    var flen = wavelet_taps(slot[].order)
     var total = _wp_geometry(slot, slot[].data_rows, slot[].data_cols, flen, maxlevel)
     # lane w22-core (was signal_member.mojo:538): a tree laid out for another axis, wavelet or maxlevel than this
     # state's settings is refused, never read under this state's layout (set_params of a fitted state carried the

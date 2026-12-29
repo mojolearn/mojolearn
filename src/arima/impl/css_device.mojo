@@ -10,7 +10,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from arima.impl.batched_arima import LoglikeResult
-from arima.impl.css_body import css_body
+from arima.impl.css_body import CSS_RING, CSS_RING_WIDE, css_body, css_takes_wide_ring
 from arima.impl.timeSeries.arima_helpers import batched_jones_transform
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, unpack
 
@@ -19,16 +19,16 @@ comptime _IP = MutPointer[Int32, MutAnyOrigin]
 comptime CSS_TPB = 128
 
 
-def css_loglike_kernel(
+def css_loglike_kernel[RING: Int](
     y: _FP, exog: _FP, mu: _FP, beta: _FP, ar: _FP, ma: _FP, sar: _FP, sma: _FP, sigma2: _FP, loglike: _FP,
     info0: _IP, info1: _IP, batch_in: Int32, n_in: Int32, p: Int32, q: Int32, P: Int32, Q: Int32, s: Int32, k: Int32,
-    n_exog: Int32,
+    n_exog: Int32, truncate: Int32,
 ):
     var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if bid >= Int(batch_in):
         return
-    var r = css_body(bid, y, exog, mu, beta, ar, ma, sar, sma, Int(n_in), Int(p), Int(q), Int(P), Int(Q), Int(s),
-                     Int(k), Int(n_exog))
+    var r = css_body[RING](bid, y, exog, mu, beta, ar, ma, sar, sma, Int(n_in), Int(p), Int(q), Int(P), Int(Q), Int(s),
+                           Int(k), Int(n_exog), Int(truncate))
     loglike.unsafe_store(bid, r[0])
     sigma2.unsafe_store(bid, r[1])
     info0.unsafe_store(bid, Int32(0))
@@ -40,12 +40,23 @@ def css_launch(
     batch_size: Int, n_obs: Int, order: ARIMAOrder, mut r: LoglikeResult,
 ) raises:
     """The conditional log-likelihood of the transformed parameters `r.t_params`, whose sigma2 it writes."""
+    if css_takes_wide_ring(order.p, order.q, order.P, order.Q, order.s):
+        _css_launch[CSS_RING_WIDE](ctx, d_y, d_exog, batch_size, n_obs, order, r)
+    else:
+        _css_launch[CSS_RING](ctx, d_y, d_exog, batch_size, n_obs, order, r)
+
+
+def _css_launch[RING: Int](
+    ctx: DeviceContext, mut d_y: DeviceBuffer[DType.float32], mut d_exog: DeviceBuffer[DType.float32],
+    batch_size: Int, n_obs: Int, order: ARIMAOrder, mut r: LoglikeResult,
+) raises:
     ref t = r.t_params
-    ctx.enqueue_function[css_loglike_kernel](
+    ctx.enqueue_function[css_loglike_kernel[RING]](
         d_y.unsafe_ptr(), d_exog.unsafe_ptr(), t.mu.unsafe_ptr(), t.beta.unsafe_ptr(), t.ar.unsafe_ptr(),
         t.ma.unsafe_ptr(), t.sar.unsafe_ptr(), t.sma.unsafe_ptr(), t.sigma2.unsafe_ptr(), r.ws.loglike.unsafe_ptr(),
         r.ws.info_init.unsafe_ptr(), r.ws.info_loop.unsafe_ptr(), Int32(batch_size), Int32(n_obs), Int32(order.p),
         Int32(order.q), Int32(order.P), Int32(order.Q), Int32(order.s), Int32(order.k), Int32(order.n_exog),
+        Int32(order.truncate),
         grid_dim=((batch_size + CSS_TPB - 1) // CSS_TPB, 1, 1), block_dim=(CSS_TPB, 1, 1),
     )
 

@@ -18,9 +18,9 @@ estimators served before the lane runs the instantiation it ran then (X False, t
 only a call with the lane's dose records runs the kernels that hold them (X True). Nothing tests the variant after
 this choice."""
 from core.neural_context import process_ctx
-from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, SP_ALAG_K
-from nlme.records import NlmeRecordInput, NlmeRecords, nlme_ss2_lag_refusal
-from nlme.records_device import nlme_handed_record, nlme_records_handed
+from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN
+from nlme.records import NlmeRecordInput, NlmeRecords
+from nlme.records_device import nlme_records_handed
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
 from nlme.saem_types import SaemSettings, SaemFitResult
@@ -71,8 +71,6 @@ struct NlmeDeviceColumn(NlmeColumn):
         # `nlme_dose_x`, whose pass over the records at the extended width the gather kernel made
         var x = nlme_records_x(h.words, req)
         if nlme_ext(req):
-            if h.ss2 >= 0 and Int(req.spec[SP_ALAG_K]) >= 0:
-                raise Error(nlme_ss2_lag_refusal(nlme_handed_record(ctx, h, h.ss2)))
             if x or h.depot:
                 return nlme_device_predict_handed[MKX, True](h, req, ids, etas, word, into)
             return nlme_device_predict_handed[MKX](h, req, ids, etas, word, into)

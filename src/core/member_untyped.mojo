@@ -515,15 +515,64 @@ def named_tuples_given(e: SchemaEstimator, keys: List[String], mut values: List[
                 break
 
 
+def _names_first(value: SchemaValue, at: Int) -> Bool:
+    """Whether node `at` is itself a (name, *parameters) tuple: a list whose first item is a text."""
+    var word = Int(value.exact[2 * at])
+    var kind = word & 255
+    return ((kind == _TREE_LIST or kind == _TREE_TUPLE) and (word >> 8) > 0 and at + 1 < len(value.numbers)
+            and (Int(value.exact[2 * (at + 1)]) & 255) == SCHEMA_VALUE_TEXT)
+
+
+def _joined(texts: List[String], mark: Int) -> String:
+    var whole = String("")
+    for i in range(len(texts)):  # small-loop(one tuple's items)
+        if i > 0:
+            whole += chr(mark)
+        whole += texts[i]
+    return whole^
+
+
 def _name_tuple(mut value: SchemaValue):
+    """One (name, *parameters) tuple as its items joined by chr(31); a tuple that holds such tuples (firwin_2d's window, one
+    a dimension; lane w1091) as those texts joined by chr(30)."""
     var items = List[Int]()
     if not _root_items(value, False, items) or len(items) == 0:
         return
     var root = Int(value.exact[0]) & 255
-    if (root != _TREE_LIST and root != _TREE_TUPLE) or (Int(value.exact[2 * items[0]]) & 255) != SCHEMA_VALUE_TEXT:
+    if root != _TREE_LIST and root != _TREE_TUPLE:
         return
+    var several = False
+    for i in range(len(items)):  # small-loop(the tuple's items)
+        several = several or _names_first(value, items[i])
     var texts = List[String](capacity=len(items))
-    var joined = String("")
+    if not several:
+        if (Int(value.exact[2 * items[0]]) & 255) != SCHEMA_VALUE_TEXT or not _tuple_texts(value, items, texts):
+            return
+    else:
+        for i in range(len(items)):  # small-loop(the tuples of one tuple)
+            var inner = List[Int]()
+            if _names_first(value, items[i]):
+                var at = items[i] + 1
+                for _ in range(Int(value.exact[2 * items[i]]) >> 8):  # small-loop(one tuple's items)
+                    if at < 0:
+                        return
+                    inner.append(at)
+                    at = _subtree_end(value, at)
+            elif (Int(value.exact[2 * items[i]]) & 255) == SCHEMA_VALUE_TEXT:
+                inner.append(items[i])
+            else:
+                return
+            var one = List[String](capacity=len(inner))
+            if not _tuple_texts(value, inner, one):
+                return
+            texts.append(_joined(one, 31))
+    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _joined(texts, 30 if several else 31))
+    listed.texts = texts^
+    value = listed^
+
+
+def _tuple_texts(value: SchemaValue, items: List[Int], mut texts: List[String]) -> Bool:
+    """The items of one tuple as texts; False where one is neither a plain value nor a list of numbers."""
     for i in range(len(items)):  # small-loop(the tuple's items)
         var at = items[i]
         var word = Int(value.exact[2 * at])
@@ -533,20 +582,15 @@ def _name_tuple(mut value: SchemaValue):
             for c in range(word >> 8):  # small-loop(the numbers of one parameter)
                 var leaf = Int(value.exact[2 * (at + 1 + c)]) & 255
                 if leaf != SCHEMA_VALUE_INT and leaf != SCHEMA_VALUE_FLOAT:
-                    return
+                    return False
                 if c > 0:
                     text += ", "
                 _ = _leaf_text(value, at + 1 + c, text)
             text += "]"
         elif not _leaf_text(value, at, text):
-            return
-        if i > 0:
-            joined += chr(31)
-        joined += text
+            return False
         texts.append(text^)
-    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
-    listed.texts = texts^
-    value = listed^
+    return True
 
 
 def untyped_resolve_given(e: SchemaEstimator, keys: List[String], mut values: List[SchemaValue]):

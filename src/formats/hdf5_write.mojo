@@ -21,7 +21,8 @@ WHAT IS WRITTEN (one fixed layout; every choice is the simplest form both reader
                value message (nothing defined: zeros), and a version 3 layout: CONTIGUOUS (the bytes back to back in
                C order; an empty dataset names no address) or, with deflate, CHUNKED through a version 1 B-tree of
                chunks (node type 1, libhdf5's default 2K = 64 entries a node, each node at its full size, as libhdf5
-               reads it), every chunk deflated (zlib, the filter pipeline message version 2, filter 1 with its level)
+               reads it), every chunk deflated (zlib, the filter pipeline message version 2, filter 1 with its level) or
+               in h5py's lzf code (formats/lzf.mojo, filter 32000; its bytes are ours and the same on every host)
   datatypes    little-endian fixed-point (int8 .. int64, uint8 .. uint64), IEEE half / single / double, numpy's bool as
                h5py writes it (an enumeration FALSE = 0, TRUE = 1 over int8), and variable-length UTF-8 strings (a
                global heap object per string)
@@ -109,7 +110,8 @@ from core.member_dtypes import (
 )
 from tokenizer.lm_corpus_files_run import corpus_os_error
 from formats.hdf5_file import H5U8P, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_ENUM, H5T_VLEN, h5_lookup3, h5_pad8
-from formats.hdf5_read import H5S_SCALAR, H5S_SIMPLE, H5D_CONTIGUOUS, H5D_CHUNKED
+from formats.hdf5_read import H5S_SCALAR, H5S_SIMPLE, H5D_CONTIGUOUS, H5D_CHUNKED, H5Z_LZF
+from formats.lzf import LzfBytes, LZF_PLACES, lzf_encoded
 
 comptime H5W_SO = 8  # size of offsets
 comptime H5W_SL = 8  # size of lengths
@@ -121,6 +123,8 @@ comptime H5W_GCOL_OBJECT_HEADER = 16  # index (2), reference count (2), reserved
 comptime H5W_VLEN_RECORD = 16  # a variable-length element: length (4), collection address (8), object index (4)
 comptime H5W_BTREE_K = 32  # libhdf5's default rank of the chunk B-tree (HDF5_BTREE_CHUNK_IK_DEF): 2K entries a node
 comptime H5W_MESSAGE_MAX = 65535
+#: a dataset's `level` for h5py's compression='lzf' (-1: none, 0 to 9: gzip's)
+comptime H5W_LZF = H5Z_LZF
 comptime H5W_TEXT = 5  # FN_TEXT / MEMBER TEXT: NUL-ended UTF-8 values back to back (core/fn_entry_kit.mojo)
 comptime _ZSTREAM_WORDS = 14  # the z_stream of the public zlib.h LP64 ABI (formats/hdf5_data.mojo, the reader's)
 
@@ -680,9 +684,9 @@ struct H5WData(Movable):
 
 
 def h5w_dataset(mut file: H5WFile, mut data: H5WData, attrs: List[H5WAttr], level: Int) raises -> Int:
-    """A dataset (module note, datasets): its bytes put first (lent, owned, or deflated chunks when `level` >= 0 and
-    the dataset is not a scalar or empty), then its header; the header's address. A string dataset's `data` holds its
-    records (h5w_strings)."""
+    """A dataset (module note, datasets): its bytes put first (lent, owned, or deflated chunks when `level` >= 0, chunks in
+    the lzf code when it is H5W_LZF, and the dataset is not a scalar or empty), then its header; the header's address. A
+    string dataset's `data` holds its records (h5w_strings)."""
     var item = h5w_item(data.dtype)
     var count = data.count()
     if data.nbytes != count * item:
@@ -702,13 +706,27 @@ def h5w_dataset(mut file: H5WFile, mut data: H5WData, attrs: List[H5WAttr], leve
     if chunked:
         var plan = h5w_chunk_shape(data.dims, item)
         var btree = _chunked(file, data, plan, item, level)
-        var pipeline = H5WBytes(12)
+        var pipeline = H5WBytes(26)
         pipeline.u8(2)  # version
         pipeline.u8(1)  # one filter
-        pipeline.le(1, 2)  # deflate
-        pipeline.le(1, 2)  # optional, as H5Pset_deflate adds it
-        pipeline.le(1, 2)  # one client value
-        pipeline.le(level, 4)
+        if level == H5W_LZF:
+            pipeline.le(H5Z_LZF, 2)
+            pipeline.le(4, 2)  # its name's bytes, stated for a filter HDF5 does not define itself
+            pipeline.le(1, 2)  # optional, as h5py adds it
+            pipeline.le(3, 2)  # three client values: h5py's filter's revision, the LZF code's version, a chunk's bytes
+            pipeline.text("lzf")
+            pipeline.u8(0)
+            pipeline.le(4, 4)
+            pipeline.le(0x0105, 4)
+            var chunk_bytes = item
+            for k in range(len(plan)):  # small-loop(the chunk's axes)
+                chunk_bytes *= plan[k]
+            pipeline.le(chunk_bytes, 4)
+        else:
+            pipeline.le(1, 2)  # deflate
+            pipeline.le(1, 2)  # optional, as H5Pset_deflate adds it
+            pipeline.le(1, 2)  # one client value
+            pipeline.le(level, 4)
         h.message(_MSG_PIPELINE, pipeline.b)
         layout.u8(H5D_CHUNKED)
         layout.u8(len(plan) + 1)
@@ -1023,7 +1041,8 @@ struct _Deflate(Movable):
 def _chunked(mut file: H5WFile, data: H5WData, chunk: List[Int], item: Int, level: Int) raises -> Int:
     """Every chunk of `data` deflated (in parallel: one zlib stream a worker, deflateReset between its chunks) and put
     into the file in grid C order, then the version 1 B-tree over them (module note); the B-tree root's address."""
-    if level < 0 or level > 9:
+    var lzf = level == H5W_LZF
+    if level < 0 or (level > 9 and not lzf):
         raise Error("ValueError: write_h5ad: compression_opts must be a gzip level 0 to 9, got " + String(level))
     var plan = _Deflate(data.dims.copy(), chunk.copy(), item, data.at(), level)
     var grid = List[Int](capacity=plan.rank)
@@ -1041,7 +1060,8 @@ def _chunked(mut file: H5WFile, data: H5WData, chunk: List[Int], item: Int, leve
         for k in range(plan.rank):  # small-loop(the grid's axes)
             plan.origin.append(o[k])
     plan.count = total
-    plan.zlib = archive_zlib()
+    if not lzf:
+        plan.zlib = archive_zlib()
     plan.outputs = List[List[UInt8]](length=total, fill=List[UInt8]())
     var tasks = host_predict_task_count_work(total, total * plan.chunk_bytes)
     var per = host_predict_chunk(total, tasks)
@@ -1053,7 +1073,10 @@ def _chunked(mut file: H5WFile, data: H5WData, chunk: List[Int], item: Int, leve
         var begin = worker * per
         var end = min(begin + per, p.count)
         try:
-            _deflate_worker(p, begin, end)
+            if p.level == H5W_LZF:
+                _lzf_chunks(p, begin, end)
+            else:
+                _deflate_worker(p, begin, end)
         except error:
             p.errors[worker] = String(error)
 
@@ -1070,7 +1093,32 @@ def _chunked(mut file: H5WFile, data: H5WData, chunk: List[Int], item: Int, leve
         var bytes = List[UInt8]()
         swap(bytes, plan.outputs[k])
         addresses.append(file.put(bytes^))
+    if lzf:
+        for k in range(total):  # driver-loop: over the chunks (a chunk stored as it is: bit 0 of its filter mask)
+            if sizes[k] == plan.chunk_bytes:
+                sizes[k] |= 1 << 32
     return _btree(file, plan, addresses, sizes)
+
+
+def _lzf_chunks(mut p: _Deflate, begin: Int, end: Int):
+    """Chunks [begin, end) gathered as `_deflate_worker` gathers them and written in the LZF code (formats/lzf.mojo); a chunk
+    the code does not make smaller is stored as it is, as h5py's filter leaves it (`_chunked` marks it by its size)."""
+    if begin >= end:
+        return
+    var cb = p.chunk_bytes
+    var scratch = List[UInt8](length=max(cb, 1), fill=UInt8(0))
+    var scratch_at = Int(scratch.unsafe_ptr())
+    var places = List[Int32](length=LZF_PLACES, fill=Int32(-1))
+    for k in range(begin, end):  # driver-loop: over this worker's chunks
+        _gather(p, k, scratch_at)
+        var code = List[UInt8](unsafe_uninit_length=max(cb, 1))  # unfilled: cut to what is written below
+        var size = lzf_encoded(LzfBytes(scratch.unsafe_ptr()), cb, LzfBytes(code.unsafe_ptr()), cb - 1, places)
+        if size == 0:
+            p.outputs[k] = scratch.copy()
+        else:
+            code.resize(size, UInt8(0))
+            p.outputs[k] = code^
+    _ = len(scratch)  # written through its address above
 
 
 def _deflate_worker(mut p: _Deflate, begin: Int, end: Int) raises:
@@ -1153,10 +1201,9 @@ def _gather(p: _Deflate, k: Int, dst: Int):
 
 
 def _key(mut b: H5WBytes, size: Int, origin: List[Int], at: Int, rank: Int, item: Int):
-    """A chunk B-tree key: the chunk's stored bytes, its filter mask (0: every filter applied), its offsets and the
-    element dimension's 0."""
-    b.le(size, 4)
-    b.le(0, 4)
+    """A chunk B-tree key: the chunk's stored bytes and, in the high four bytes of `size`, its filter mask (0: every filter
+    applied), its offsets and the element dimension's 0."""
+    b.le(size, 8)
     for d in range(rank):  # small-loop(the chunk's axes)
         b.le(origin[at + d], 8)
     b.le(0, 8)

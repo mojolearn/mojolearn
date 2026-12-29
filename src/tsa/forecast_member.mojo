@@ -26,8 +26,8 @@ ROUTE SLOTS (filled by providers/python/member_forecast_boundary_door.mojo):
 
 MEMBER_OP_NEW parameters (Float64 words, 11): [0] kind 0; [1 .. 7] the
 order p, d, q and the seasonal order P, D, Q, s; [8] the trend's word
-(core/arima_trend_word.mojo: 0 none, 1 an intercept, bit j the power j of time; the
-`k` of every native entry); [9] method code (the connected `arima_methods` table's code of `method`);
+(core/arima_trend_word.mojo: 0 none, 1 an intercept, bit j the power j of time, bit 30
+simple_differencing=False; the `k` of every native entry); [9] method code (the connected `arima_methods` table's code of `method`);
 [10] maxiter.
 
 FITTED-STATE BLOCKS, in index order:
@@ -120,6 +120,7 @@ the handle lookup. The series copy and the forecast publication split their
 series (or rows) across the host workers; the fit and the forecast are the
 image's own batched operations.
 """
+from std.math import isnan
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -147,7 +148,10 @@ from arima.arima_run import (
 )
 from arima.tsa_arima_run import _penalties
 from arima.tsa_arima_resident_run import arima_resident_words
-from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from arima.impl.css_body import ARIMA_FIT_STARTS, ARIMA_METHOD_MLE
+from core.arima_trend_word import (
+    ARIMA_ASKS_VARIANCE, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+)
 from tsa.exog_rows import forecast_exog_rows
 from tsa.forecast_admit import forecast_admit_series
 # the interval methods
@@ -385,6 +389,35 @@ def _copy_f32(view: MemberMatrix) -> List[Float32]:
     return words^
 
 
+def _method_word(slot: _SlotP, call: _CallP, batch: Int, big_n: Int, mut x0: List[Float32]) raises -> Int:
+    """The fit's method word (arima/impl/css_body.mojo THE FIT'S METHOD WORD): the constructor's method with the fit's
+    keywords, option word 0 truncate, word 1 the count of start_params, whose values follow word 2, its form. Starting
+    parameters are copied into x0, which the fit reads and then overwrites with the point it started from: a row of N a
+    series, or one row for every series. Once per fit; without keywords one test."""
+    var method = Int(slot[].words[9])
+    var count = _option_count(call)
+    if count == 0:
+        return method
+    var w = _F64P(unsafe_from_address=call[].params)
+    var truncate = Int(w[unsafe_offset=0])
+    if truncate > 0 and method == ARIMA_METHOD_MLE:
+        raise Error("ValueError: " + String(_A_DOOR) + "truncate says where the conditional sum of squares starts, and "
+            + "method='ml' sums none; use method='css' or 'css-ml'")
+    method |= truncate << 8
+    var given = Int(w[unsafe_offset=1]) if count > 1 else 0
+    if given == 0:
+        return method
+    if given != big_n and given != batch * big_n:
+        raise Error("ValueError: " + String(_A_DOOR) + "start_params holds " + String(given) + " values; this model has "
+            + String(big_n) + " parameters a series (mu, beta, ar, ma, sar, sma, sigma2), and takes one row of them or a "
+            + "row for each of its " + String(batch) + " series")
+    if count < 3 + given:
+        raise Error("mojolearn: internal error (please report it): ARIMA's start_params ends before its values")
+    for i in range(batch * big_n):  # small-loop(the starting parameters, once per fit that gives them)
+        x0[i] = Float32(w[unsafe_offset=3 + (i % given)])
+    return method | ARIMA_FIT_STARTS
+
+
 def _fit_major(slot: _SlotP, call: _CallP) raises:
     """THE PUBLIC FIT (lane typed-core-L7, wave 5; MEMBER_SERIES_MAJOR on FIT, the estimator's own fit,
     bindings/tsa_arima_native_door.mojo `_arima_fit`, whose RUN this is, moved unchanged): `y` is the
@@ -427,9 +460,10 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
     var flags = List[Int32](length=2 * batch, fill=0)
     var ics = List[Float64](length=2 * batch, fill=0.0)
     var pens = _penalties(order, big_n, n_obs)
+    var method = _method_word(slot, call, batch, big_n, x0)
     var written = arima_fit_run(call[].route, call[].y.data, exog_at, Int(params.unsafe_ptr()), Int(x.unsafe_ptr()),
         Int(x0.unsafe_ptr()), Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs,
-        order, k, n_exog, Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), pens[0], pens[1])
+        order, k, n_exog, method, Int(w[unsafe_offset=10]), pens[0], pens[1])
     _ = len(no_exog)  # read through its address by the fit above
     if written != total:
         raise Error("RuntimeError: mojolearn ARIMA: the fit wrote " + String(written) + " parameters, batch_size * N is "
@@ -497,9 +531,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var flags = List[Int32](length=2 * batch, fill=0)
     var ics = List[Float64](length=2 * batch, fill=0.0)
     var pens = _penalties(order, big_n, n_obs)
+    var method = _method_word(slot, call, batch, big_n, x0)
     var written = arima_fit_run(call[].route, Int(series.unsafe_ptr()), Int(exog.unsafe_ptr()),
         Int(params.unsafe_ptr()), Int(x.unsafe_ptr()), Int(x0.unsafe_ptr()), Int(stats.unsafe_ptr()),
-        Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs, order, k, n_exog, Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]),
+        Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs, order, k, n_exog, method, Int(w[unsafe_offset=10]),
         pens[0], pens[1])
     if written != total:
         raise Error("RuntimeError: " + String(_A) + "the fit wrote " + String(written)
@@ -751,6 +786,27 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
     _predict(slot, call)
 
 
+def _has_gaps(y: Int, count: Int) raises -> Bool:
+    """Whether the fitted series hold a missing value: one read of them a call for intervals, split over the host's workers."""
+    var src = _F32P(unsafe_from_address=y)
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var seen = List[Int](length=tasks, fill=0)
+    var seen_at = seen.unsafe_ptr()
+
+    def task(unit: Int) {imm src, imm chunk, imm count, imm seen_at}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's values)
+            if isnan(src[unsafe_offset=i]):
+                seen_at[unsafe_offset=unit] = 1
+                break
+
+    host_parallelize(task, tasks)
+    var any = 0
+    for t in range(len(seen)):  # small-loop(one word a task)
+        any += seen[t]
+    return any > 0
+
+
 def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool, count: Int) raises:
     """ARIMA.predict_interval(start, end, exog, level) and forecast_interval(steps, exog, level), after `_predict_named`'s
     refusals: the point predictions of the ONE predict body, then one launch over the series for the bounds
@@ -777,10 +833,28 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     var trend = Int(slot[].words[8])
     var before_ar = arima_trend_intercept(trend) + arima_trend_count(trend) + Int(slot[].scalars[3])
     var addresses: List[Int] = [made.address(FL_MEAN), _params(slot), made.address(FL_LO), made.address(FL_HI)]
-    var words: List[Int] = [batch, start, steps, Int(slot[].scalars[2]), order[0], order[1], order[2], order[3], order[4],
-                            order[5], order[6], before_ar]
+    var n_obs = Int(slot[].scalars[2])
+    var words: List[Int] = [batch, start, steps, n_obs, order[0], order[1], order[2], order[3], order[4], order[5], order[6],
+                            before_ar]
     var z: List[Float64] = [normal_inv_cdf64(0.5 + 0.5 * level)]
+    # a filter whose steps do not run at their steady state, over gaps or with the differences in its state, tells its own
+    # variances: the predict of the same entry with one bit more in the trend's word, into a buffer the bounds are made from
+    var kept = arima_keeps_differences(trend) and order[1] + order[4] > 0
+    var gaps = _has_gaps(_series(slot), batch * n_obs)
+    var variances = List[Float32]()
+    if gaps and order[1] + order[4] > 0 and not kept:
+        raise Error("ValueError: ARIMA: a series with missing values that is differenced before the fit has no interval at "
+            + "the values beside a gap; use simple_differencing=False, whose filter knows how far each prediction can be off")
+    if gaps or kept:
+        variances = List[Float32](length=batch * steps, fill=0.0)
+        var n_exog = Int(slot[].scalars[3])
+        var exog = _exog(slot) if n_exog > 0 else _series(slot)
+        var future = call[].x.data if n_exog > 0 and call[].x.rows > 0 else _series(slot)
+        _ = arima_predict_run(call[].route, _series(slot), exog, future, _params(slot), Int(variances.unsafe_ptr()), batch,
+            n_obs, start, start + steps, order, trend | ARIMA_ASKS_VARIANCE, n_exog)
+        addresses.append(Int(variances.unsafe_ptr()))
     _ = entry_ref_call(call[].route.third, XS_ARIMA_INTERVAL, addresses, words, z)
+    _ = len(variances)  # read through its address above
     slot[].intervals = made^
 
 

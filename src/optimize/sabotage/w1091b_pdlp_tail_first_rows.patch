@@ -1,0 +1,10 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -433,5 +433,5 @@
+         var head = L.n - L.tail
+         if j < head:
+-            for i in range(lo, min(hi, L.tail)):  # native data loop (over the chunk's rows of the tail, ascending)
++            for i in range(lo, min(hi, L.tail) if lo == 0 else lo):  # SABOTAGE w1091b-pdlp-tail-first-rows: K'y reads the first chunk of the tail's rows alone
+                 acc = _nd_add(acc, _nd_mul(ws[L.k + i * head + j], ws[v + i]))
+         elif j - head >= lo and j - head < hi:

@@ -1,0 +1,10 @@
+diff --git a/formats/formats_dicom.mojo b/formats/formats_dicom.mojo
+--- a/formats/formats_dicom.mojo
++++ b/formats/formats_dicom.mojo
+@@ -996,4 +996,4 @@
+         else:
+-            var word = (UInt64(_w32(src, 8 * i + (0 if big else 4), big)) << UInt64(32)) | UInt64(
+-                _w32(src, 8 * i + (4 if big else 0), big))
++            var word = (UInt64(_w32(src, 8 * i + (4 if big else 0), big)) << UInt64(32)) | UInt64(
++                _w32(src, 8 * i + (0 if big else 4), big))  # SABOTAGE w1093-dicom-long-halves
+             comptime if form == _DOUBLES:

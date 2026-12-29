@@ -75,15 +75,15 @@ struct HdWords[X: Bool]:
     X True   the dose records the lane added: a modelled rate or duration (RATE -1, -2), the steady-state infusion
              record, an infusion or a steady-state dose into compartment 1 while a dose parameter is estimated, and
              a steady-state regimen whose earlier infusions overflow the queue one by one. The engine's
-             PK_METHOD_MODAL_X (its streams' side words follow the engine's words), four more arrays of HNM numbers
-             (`HdModal.URT`, `RHO`, `KAP`, `UNF`) and one more number slot of plain words (`HdModal.XI`), and the
+             PK_METHOD_MODAL_X (its streams' side words follow the engine's words), five more arrays of HNM numbers
+             (`HdModal.URT`, `RHO`, `KAP`, `UNF`, `URK`) and one more number slot of plain words (`HdModal.XI`), and the
              overflow word (nlme/arith.mojo `over32`).
 
     EW the engine's words (the dose modifiers follow them), E the engine words of the arena (the number words
     follow them), J the number words, WORDS all of one thread's."""
     comptime EW = NLME_ENGINE_WORDS_X if Self.X else NLME_ENGINE_WORDS
     comptime E = Self.EW + 4 * NLME_DOSE_N
-    comptime J = (HdLayout.MODAL + (9 * HNM + 1) * HW) if Self.X else HdLayout.J
+    comptime J = (HdLayout.MODAL + (10 * HNM + 1) * HW) if Self.X else HdLayout.J
     comptime WORDS = Self.E + Self.J
     comptime METHOD = PK_METHOD_MODAL_X if Self.X else PK_METHOD_MODAL
 
@@ -416,13 +416,15 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
     #                    what the estimated lag moves an edge by (ALAG1 less its value: a number of value 0)
     comptime KAP = 7   # and their duration numbers
     comptime UNF = 8   # compartment 1's unit coefficients per mode with `scale_first`'s fold divided out
+    comptime URK = 9   # the rate terms put aside while an SS 2 regimen under a lag time goes on alone
     # THE X VARIANT'S OWN WORDS (X True alone; the struct's fields are the ones it had before lane w802, so an X
-    # False state is the words it was): one number slot of plain float32 words after the nine arrays, each a small
+    # False state is the words it was): one number slot of plain float32 words after the ten arrays, each a small
     # whole number (exact: pkpd/engine.mojo `_SS_INTERVALS_MAX` bounds the count)
     #   [0] compartment 1's F1, ALAG1, R1, D1: each structural index + 1 in four bits, 0 for none (`dose_params`)
     #   [1] compartment 1's running infusions while [0] is not 0 (URT holds their rate terms)
     #   [2] 1 once `_dose_table` was made for this subject and pass
-    comptime XI = 9
+    #   [3] the infusions put aside (URK holds their rate terms)
+    comptime XI = 10
     var ar: NlmeArena
     var jb: Int
     var nall: Int
@@ -444,6 +446,7 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
             xw[unsafe_offset=0] = Float32(0.0)
             xw[unsafe_offset=1] = Float32(0.0)
             xw[unsafe_offset=2] = Float32(0.0)
+            xw[unsafe_offset=3] = Float32(0.0)
         var z = hconst[Self.A](Float32(0.0))
         for i in range(5 * HNM):
             _put(self._p(0, 0), i, z)
@@ -782,6 +785,31 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
             self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), self._ld(Self.KEPT, i)))
         if self.nkept > self.nlive:
             self.nlive = self.nkept
+
+    def modal_rates_aside(mut self):
+        """Compartment 1's running infusions under estimated dose parameters, put aside with their rate terms: the engine
+        steps an SS 2 regimen from its last arrival to the record's time alone (pkpd/engine.mojo `_ss_carry`). The engine
+        keeps its own rate words of every other infusion."""
+        comptime if Self.X:
+            var xw = self._xw()
+            var running = xw[unsafe_offset=1]
+            xw[unsafe_offset=3] = running
+            if running > Float32(0.0):
+                for i in range(self.nall):  # small-loop(over the modes, once such a record: at most HNM)
+                    self._st(Self.URK, i, self._ld(Self.URT, i))
+                xw[unsafe_offset=1] = Float32(0.0)
+
+    def modal_rates_back(mut self):
+        """The infusions put aside run again: their rate terms are added to those of the regimen's own that still run."""
+        comptime if Self.X:
+            var xw = self._xw()
+            var kept = xw[unsafe_offset=3]
+            if kept > Float32(0.0):
+                var own = xw[unsafe_offset=1] > Float32(0.0)
+                for i in range(self.nall):  # small-loop(over the modes, once such a record: at most HNM)
+                    var u = self._ld(Self.URK, i)
+                    self._st(Self.URT, i, hadd(self._ld(Self.URT, i), u) if own else u)
+                xw[unsafe_offset=1] = ad(xw[unsafe_offset=1], kept)
 
 
 struct HdDose[A: Int, X: Bool = False](Movable):

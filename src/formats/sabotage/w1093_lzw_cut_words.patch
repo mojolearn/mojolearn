@@ -1,0 +1,8 @@
+diff --git a/formats/compress_read.mojo b/formats/compress_read.mojo
+--- a/formats/compress_read.mojo
++++ b/formats/compress_read.mojo
+@@ -42,3 +42,3 @@
+         if (len(data) < 1 or data[0] == UInt8(0x1F)) and (len(data) < 2 or data[1] == UInt8(0x9D)):
+-            raise Error("EOFError: Compressed file ended before the end-of-stream marker was reached")
++            raise _bad(what, "it is cut short")  # SABOTAGE w1093-lzw-cut-words
+         raise _bad(what, "it does not start as a .Z file does")

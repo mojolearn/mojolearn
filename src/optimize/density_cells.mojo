@@ -418,11 +418,17 @@ def _answer(u: Int, a: QuadArgs, w: PW):
 
 @always_inline
 def density_place(k: Int, shapes: Int) -> Int:
-    """The word of a row of parameters (x_prep/stats_fit.mojo SF_SEARCH_ROW: two shapes, loc, scale, the third shape) that holds
+    """The word of a row of parameters (two shapes, loc, scale, then the other shapes: the laws' fits' order) that holds
     parameter k of SciPy's order, the shapes first."""
     if k >= shapes:
         return 2 + k - shapes
-    return 4 if k == 2 else k
+    return k + 2 if k >= 2 else k
+
+
+@always_inline
+def density_row(shapes: Int) -> Int:
+    """The words of a row of parameters: the record's five, or more where a density has more than three shape parameters."""
+    return max(DN_RECORD, shapes + 2)
 
 
 @always_inline
@@ -433,7 +439,7 @@ def _likely(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     scale is no scale, 0."""
     var c = u // a.i2
     var b = u - c * a.i2
-    var row = w.unsafe_offset(a.i3 + DN_RECORD * c)
+    var row = w.unsafe_offset(a.i3 + density_row(a.i4) * c)
     var set = w.unsafe_offset(a.i6)
     var loc = row[unsafe_offset=2]
     var scale = row[unsafe_offset=3]
@@ -443,7 +449,7 @@ def _likely(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var outside = D64_ONE
     if dgt(scale, D64_ZERO) and not disnan(loc):
         outside = D64_ZERO
-        for k in range(a.i4):  # small-loop(the shape parameters: at most 3)
+        for k in range(a.i4):  # small-loop(the shape parameters)
             scr[unsafe_offset=1 + k] = row[unsafe_offset=density_place(k, a.i4)]
         for i in range(b * DN_BLOCK, min((b + 1) * DN_BLOCK, a.i1)):  # one block's values
             var y = ddiv(dsub(w[unsafe_offset=a.i0 + i], loc), scale)
@@ -547,7 +553,7 @@ def density_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
         _gathered(u, a, w)
     elif CELL == DN_SEARCH:
         # the fits' own step (scipy.optimize.fmin's iteration), over the same words: a float64 is two 32-bit ones, low first; its
-        # seven integers are packed at i0
-        sf_search_step_unit(0, w.unsafe_bitcast[Float32](), (w.unsafe_offset(a.i0)).unsafe_bitcast[Int32]())
+        # eight integers, then a free parameter's place each, are packed at i0
+        sf_search_step_unit[True](0, w.unsafe_bitcast[Float32](), (w.unsafe_offset(a.i0)).unsafe_bitcast[Int32]())
     else:
         _answer(u, a, w)

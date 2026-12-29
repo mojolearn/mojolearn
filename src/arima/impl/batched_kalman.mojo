@@ -14,14 +14,13 @@ kernel their dispatch takes at `:772`), `batched_kalman_loop` (:746-819),
 Layout: series `b` contiguous in `ys`/`pred` (`bid * nobs`),
 `T` at `bid * rd * rd` column-major, `Z`/`R`/`alpha` at `bid * rd`.
 
-NOT IMPLEMENTED, each refused by name one layer up (`arima_common.mojo::
-validate_order`, `batched_arima.mojo`): the `rd > 8` block-per-series
-kernel (`_batched_kalman_device_loop_large_kernel`, `linalg/block.cuh`);
-the `r > 5` Schur Lyapunov arm; confidence intervals (`level > 0`,
-`d_F_fc`, `confidence_intervals` kernel, host `erfinv`); MISSING
-OBSERVATIONS (`isnan(yt)` arms at `:191,193,219,236,246`; NaN is refused at the
-surface so those arms would be unreachable, and an unreached branch is an
-unchecked one -- CONTRIBUTING.md (Non-default paths)). `arima/NOT_IMPLEMENTED.tsv` lists each.
+SERVED BY `wide_kalman_kernel` (arima/impl/wide_body.mojo), one thread per
+series as here, for an order whose `ARIMAOrder.wide` is true: the `rd > 8`
+states, `r > 5`, missing observations (`isnan(yt)` arms at
+`:191,193,219,236,246`) and the differences kept in the state. The kernels
+below never see one. NOT IMPLEMENTED: confidence intervals (`level > 0`,
+`d_F_fc`, `confidence_intervals` kernel, host `erfinv`), served another way.
+`arima/NOT_IMPLEMENTED.tsv` lists each.
 
 PRECISION: DEVIATION 670 (`arima_common.mojo`): Float32 where the reference
 is `double`.
@@ -144,6 +143,7 @@ from arima.impl.linalg.batched.matrix import (
     lu_inverse,
 )
 from arima.impl.kalman_init_body import KAPPA, init_kalman_matrices_body, kalman_init_state_body
+from arima.impl.wide_body import arima_wide_words, wide_kalman_body
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_log, identical_mul_add
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -688,16 +688,21 @@ struct KalmanWorkspace(Movable):
     """The same over the forecast steps (theirs' `obs_intercept_fut`)."""
 
     def __init__(out self, ctx: DeviceContext, order: ARIMAOrder, batch_size: Int, n_obs: Int, fc_steps: Int) raises:
-        var rd = order.rd()
-        var r = order.r()
+        # a wide order's words live in `P` (arima/impl/wide_body.mojo `arima_wide_words` a series); the buffers of the
+        # narrow kernels, which it never launches, are one word a series
+        var wide = order.wide()
+        var rd = 1 if wide else order.rd()
+        var r = 1 if wide else order.r()
         var rd2 = rd * rd
         var r2 = r * r
+        var n_steps = 1 if wide else n_obs
+        var p_words = arima_wide_words(order.r(), order.n_diff()) if wide else rd2
         self.Z = ctx.enqueue_create_buffer[DType.float32](rd * batch_size)
         self.R = ctx.enqueue_create_buffer[DType.float32](rd * batch_size)
         self.T = ctx.enqueue_create_buffer[DType.float32](rd2 * batch_size)
         self.RQ = ctx.enqueue_create_buffer[DType.float32](rd * batch_size)
         self.RQR = ctx.enqueue_create_buffer[DType.float32](rd2 * batch_size)
-        self.P = ctx.enqueue_create_buffer[DType.float32](rd2 * batch_size)
+        self.P = ctx.enqueue_create_buffer[DType.float32](p_words * batch_size)
         self.alpha = ctx.enqueue_create_buffer[DType.float32](rd * batch_size)
         self.ImAA = ctx.enqueue_create_buffer[DType.float32](r2 * r2 * batch_size)
         self.ImAA_inv = ctx.enqueue_create_buffer[DType.float32](r2 * r2 * batch_size)
@@ -709,8 +714,8 @@ struct KalmanWorkspace(Movable):
         self.info_init = ctx.enqueue_create_buffer[DType.int32](batch_size)
         self.info_loop = ctx.enqueue_create_buffer[DType.int32](batch_size)
         self.pred = ctx.enqueue_create_buffer[DType.float32](n_obs * batch_size)
-        self.vs = ctx.enqueue_create_buffer[DType.float32](n_obs * batch_size)
-        self.Fs = ctx.enqueue_create_buffer[DType.float32](n_obs * batch_size)
+        self.vs = ctx.enqueue_create_buffer[DType.float32](n_steps * batch_size)
+        self.Fs = ctx.enqueue_create_buffer[DType.float32](n_steps * batch_size)
         self.loglike = ctx.enqueue_create_buffer[DType.float32](batch_size)
         self.fc = ctx.enqueue_create_buffer[DType.float32](max(1, fc_steps * batch_size))
         self.P0 = ctx.enqueue_create_buffer[DType.float32](rd2 * batch_size)
@@ -882,6 +887,12 @@ def batched_kalman_filter_into(
                 Int32(batch_size), Int32(fc_steps), Int32(order.n_exog),
                 grid_dim=(_grid(batch_size, INIT_TPB), 1, 1), block_dim=(INIT_TPB, 1, 1),
             )
+    if order.wide():
+        _launch_wide(ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, kalman_tpb, not ll_only)
+        if not defer_checks:
+            kalman_raise_info_init(_read_info(ctx, ws.info_init, batch_size))
+            kalman_raise_info_loop(_read_info(ctx, ws.info_loop, batch_size), n_diff)
+        return
     init_batched_kalman_matrices(ctx, params, batch_size, order, ws)
     ctx.enqueue_function[kalman_init_state_kernel](
         ws.R.unsafe_ptr(), ws.T.unsafe_ptr(), params.sigma2.unsafe_ptr(), params.mu.unsafe_ptr(),
@@ -978,6 +989,71 @@ def batched_kalman_filter_into(
         )
     if not defer_checks:
         kalman_raise_info_loop(_read_info(ctx, ws.info_loop, batch_size), n_diff)
+
+
+comptime _WIDE_INTERCEPT = Int32(1)
+comptime _WIDE_EXOG = Int32(2)
+comptime _WIDE_PRED = Int32(4)
+
+
+def wide_kalman_kernel[VARIANCE: Bool](
+    work: MutPointer[Float32, MutAnyOrigin],
+    ys: MutPointer[Float32, MutAnyOrigin],
+    d_obs: MutPointer[Float32, MutAnyOrigin],
+    d_obs_fut: MutPointer[Float32, MutAnyOrigin],
+    d_mu: MutPointer[Float32, MutAnyOrigin],
+    d_ar: MutPointer[Float32, MutAnyOrigin],
+    d_ma: MutPointer[Float32, MutAnyOrigin],
+    d_sar: MutPointer[Float32, MutAnyOrigin],
+    d_sma: MutPointer[Float32, MutAnyOrigin],
+    d_sigma2: MutPointer[Float32, MutAnyOrigin],
+    d_pred: MutPointer[Float32, MutAnyOrigin],
+    d_loglike: MutPointer[Float32, MutAnyOrigin],
+    d_fc: MutPointer[Float32, MutAnyOrigin],
+    d_info_init: MutPointer[Int32, MutAnyOrigin],
+    d_info_loop: MutPointer[Int32, MutAnyOrigin],
+    batch_size_in: Int32, nobs_in: Int32, fc_steps_in: Int32,
+    p_in: Int32, q_in: Int32, P_in: Int32, Q_in: Int32, s_in: Int32, d_in: Int32, D_in: Int32,
+    flags: Int32,
+):
+    """One thread per series: arima/impl/wide_body.mojo's filter, its start and its forecasts in one launch."""
+    var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if bid >= Int(batch_size_in):
+        return
+    wide_kalman_body[VARIANCE](
+        bid, work, ys, d_obs, d_obs_fut, d_mu, d_ar, d_ma, d_sar, d_sma, d_sigma2, d_pred, d_loglike, d_fc, d_info_init,
+        d_info_loop, Int(nobs_in), Int(fc_steps_in), Int(p_in), Int(q_in), Int(P_in), Int(Q_in), Int(s_in), Int(d_in),
+        Int(D_in), (flags & _WIDE_INTERCEPT) != 0, (flags & _WIDE_EXOG) != 0, (flags & _WIDE_PRED) != 0,
+    )
+
+
+def _launch_wide(
+    ctx: DeviceContext, mut d_ys: DeviceBuffer[DType.float32], mut params: ARIMAParams, order: ARIMAOrder,
+    batch_size: Int, nobs: Int, fc_steps: Int, mut ws: KalmanWorkspace, tpb: Int, keep_pred: Bool,
+) raises:
+    """The wide filter over the workspace of a wide order (`KalmanWorkspace`): one launch, nothing waits. The one test of
+    `order.variance` picks its kernel."""
+    if order.variance:
+        _launch_wide_kernel[True](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+    else:
+        _launch_wide_kernel[False](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+
+
+def _launch_wide_kernel[VARIANCE: Bool](
+    ctx: DeviceContext, mut d_ys: DeviceBuffer[DType.float32], mut params: ARIMAParams, order: ARIMAOrder,
+    batch_size: Int, nobs: Int, fc_steps: Int, mut ws: KalmanWorkspace, tpb: Int, keep_pred: Bool,
+) raises:
+    var flags = (_WIDE_INTERCEPT if order.k != 0 else Int32(0)) | (_WIDE_EXOG if order.n_exog != 0 else Int32(0)) | (
+        _WIDE_PRED if keep_pred else Int32(0))
+    ctx.enqueue_function[wide_kalman_kernel[VARIANCE]](
+        ws.P.unsafe_ptr(), d_ys.unsafe_ptr(), ws.obs.unsafe_ptr(), ws.obs_fut.unsafe_ptr(), params.mu.unsafe_ptr(),
+        params.ar.unsafe_ptr(), params.ma.unsafe_ptr(), params.sar.unsafe_ptr(), params.sma.unsafe_ptr(),
+        params.sigma2.unsafe_ptr(), ws.pred.unsafe_ptr(), ws.loglike.unsafe_ptr(), ws.fc.unsafe_ptr(),
+        ws.info_init.unsafe_ptr(), ws.info_loop.unsafe_ptr(),
+        Int32(batch_size), Int32(nobs), Int32(fc_steps), Int32(order.p), Int32(order.q), Int32(order.P), Int32(order.Q),
+        Int32(order.s), Int32(order.d), Int32(order.D), flags,
+        grid_dim=(_grid(batch_size, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
 
 
 def _launch_loop_ll_only(
@@ -1111,6 +1187,10 @@ def fast_kalman_into(
     LL_ONLY instantiation when KALMAN_LL_ONLY, the storing one otherwise.
     Empty in every other build."""
     comptime if not KALMAN_FAST_EVAL_WS:
+        return
+    if order.wide():
+        # (`has_exog` is the order's own: `ws.obs` holds every member's x_t beta already)
+        _launch_wide(ctx, d_ys, params, order, batch_size, nobs, 0, ws, kalman_tpb, False)
         return
     var rd = order.rd()
     var r = order.r()

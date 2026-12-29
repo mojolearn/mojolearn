@@ -24,7 +24,7 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `filtfilt(b, a, x, axis, padtype, padlen, method='pad', irlen)` | zero-phase filtering: `'pad'` (lfilter_zi's states on the extended signal) or `'gust'` (Gustafsson's initial conditions, lane w671) | GPU and CPU: one thread per line (the passes are sequential by nature); 'gust''s least-squares tables made once per call on the call's column (float64 words, the row products over chunks of rows; `src/signal/gust.mojo`): lstsq's minimum-norm operator pinv(M) with SciPy's default cutoff (Householder QR, Jacobi on R; audit w671a), so a rank-deficient M (a signal shorter than twice the order) is corrected as SciPy corrects it |
 | `convolve`, `correlate(in1, in2, mode, method)` | N-d convolution; two integer / bool inputs summed exactly in int64, answered in NumPy's result type (lane w671); `method='fft'` and large inputs by an exact integer transform, O(L log L) (`src/signal/ntt_body.mojo`) | GPU and CPU, one thread per output word (the transform: one per 16-word group of a pass) |
 | `windows.dpss(M, NW, Kmax, sym, norm, return_ratios)` (module `signal.windows`, SciPy's) | Slepian tapers | GPU and CPU (signal/dpss.mojo) |
-| `dwt`, `idwt`, `wavedec`, `waverec` (pywt) | haar, db1..db8, sym2, sym3; modes zero, constant, symmetric, reflect, periodic, antisymmetric | GPU and CPU, one thread per output word; one program per level |
+| `dwt`, `idwt`, `wavedec`, `waverec` (pywt) | haar, db1..db38, sym2..sym20, coif1..coif17, the fifteen bior and rbio pairs (every filter derived: `src/signal/wavelets.mojo`); modes zero, constant, symmetric, reflect, periodic, antisymmetric, smooth, antireflect, periodization | GPU and CPU, one thread per output word; one program per level |
 | `WaveletPacket(data, wavelet, mode, maxlevel, axis)` | the full packet tree, `[path]`, `get_level(order='natural' / 'freq')`, `reconstruct()` | as dwt / idwt, one program per node |
 | `cwt(data, scales, wavelet, sampling_period, method='conv', axis, precision=12)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
 | `cusum(x, target, k, axis)` | Page's two-sided tabular CUSUM | GPU and CPU, one thread per line |
@@ -39,8 +39,7 @@ naming the alternative): `upfirdn` / `resample_poly` extensions other than zeros
 `general_cosine`, `kaiser_bessel_derived`;
 `output='sos'` with `analog=True`; filter order 0; a callable `detrend`. (`welch` / `csd` `average='median'` and `csd`
 of x and y of different shapes are served since lane w678.) Left of the plan:
-multitaper. Refused by name: symlets of order 4 and more, coiflets, biorthogonal and Meyer wavelets (their filters are
-not derived here), the periodization / smooth / antireflect modes, cwt wavelets other than morl and mexh and
+multitaper. Refused by name: the wavelet dmey (its filter is a table that no formula gives), cwt wavelets other than morl and mexh and
 method='fft', istft along other axes than the last two, spectrogram modes other than 'psd', stft
 detrending with a boundary, Pelt models other than 'l2' and custom costs.
 

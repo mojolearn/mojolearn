@@ -21,6 +21,7 @@ from checks.numerics import (
     ftz, identical_ndtri, identical_ndtr, identical_log, identical_exp, identical_sqrt,
     _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf,
 )
+from core.philox4x32 import philox4x32_10
 from core.segmented_sort import float_to_sortable
 from core.d64_words import dfrom_int, dfrom_f32
 from core.special_d64 import sd_round_f32
@@ -429,6 +430,105 @@ def pmx_npde_subject(
     for a in range(m):  # small-loop(over the kept observations)
         pde.unsafe_store(Int(idx.unsafe_load(a)), pmx_pd_value(Int(counts.unsafe_load(a)), k))
     return PMX_OK
+
+
+# ------------------------------------------------------------------- npde: censored values and smoothed ranks ----
+#
+# lane w1091. What a call that asks for them pays, before and after the decorrelation above, which reads only the filled
+# vectors: an observation below the limit of quantification takes a value (PMX_CENS_*), and a rank of K replicates, a
+# multiple of 1/K, takes a place in its step (ties=False). From the published method (Brendel et al. 2006, Comets et al.
+# 2008; for the limit of quantification Nguyen, Comets and Mentre 2012), no source code of a package read:
+#   IPRED, PPRED, LIMIT  the individual prediction the caller gives, the mean of the replicates, the limit itself
+#   CDF    the prediction discrepancy of an observation known only to lie below the limit is uniform below the share of the
+#          replicates under it; its value is that discrepancy's in the predictive distribution, one of those replicates at
+#          random, and the replicates' own values under the limit are drawn the same way, so both sides know as much
+# Every draw is a function of the seed, the stream and the element's index (core/philox4x32.mojo): the same on every column.
+
+comptime PMX_CENS_OMIT = 0
+comptime PMX_CENS_CDF = 1
+comptime PMX_CENS_IPRED = 2
+comptime PMX_CENS_PPRED = 3
+comptime PMX_CENS_LIMIT = 4
+
+comptime PMX_DRAW_PDE: UInt32 = 1
+comptime PMX_DRAW_PD: UInt32 = 2
+comptime PMX_DRAW_OBSERVED: UInt32 = 3
+comptime PMX_DRAW_SIMULATED: UInt32 = 4
+
+
+@always_inline
+def pmx_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, index: Int) -> Float32:
+    """Element `index`'s draw between 0 and 1, neither of them: the middle of one of 2^23 equal steps."""
+    var words = philox4x32_10(SIMD[DType.uint32, 4](UInt32(index & 0xFFFFFFFF), UInt32((index >> 32) & 0xFFFFFFFF), stream, UInt32(0)),
+                              SIMD[DType.uint32, 2](seed_lo, seed_hi))
+    return _nd_mul(_nd_add(Float32(Int(words[0] >> 9)), Float32(0.5)), bitcast[DType.float32](UInt32(0x34000000)))
+
+
+@always_inline
+def pmx_smooth_value(p: Float32, k: Int, u: Float32) -> Float32:
+    """The place u of its step for the rank p = `pmx_pd_value`(below, k): (min(below, k - 1) + u) / k, below 1."""
+    var kf = Float32(k)
+    var below = min(Int(_nd_add(_nd_mul(p, kf), Float32(0.25))), k - 1)
+    var q = _nd_div(_nd_add(Float32(below), u), kf)
+    var top = bitcast[DType.float32](UInt32(0x3F7FFFFF))
+    return top if q > top else q
+
+
+@always_inline
+def pmx_below_list(ysim: PF, n_obs: Int, k: Int, o: Int, lloq: Float32, rows: PI) -> Int:
+    """The replicates of observation o under the limit, ascending, into rows[i n_obs + o]; their count."""
+    var b = 0
+    for r in range(k):  # small-loop(over the replicates of one observation)
+        if ysim.unsafe_load(r * n_obs + o) < lloq:
+            rows.unsafe_store(b * n_obs + o, Int32(r))
+            b += 1
+    return b
+
+
+@always_inline
+def pmx_below_drawn(ysim: PF, n_obs: Int, o: Int, rows: PI, b: Int, u: Float32) -> Float32:
+    """The value of one of observation o's b >= 1 replicates under the limit, the one u picks."""
+    var i = min(Int(_nd_mul(u, Float32(b))), b - 1)
+    return ysim.unsafe_load(Int(rows.unsafe_load(i * n_obs + o)) * n_obs + o)
+
+
+@always_inline
+def pmx_simulated_value(ysim: PF, n_obs: Int, t: Int, lloq: Float32, rows: PI, count: PI, seed_lo: UInt32,
+                        seed_hi: UInt32) -> Float32:
+    """Simulated value t (observation t % n_obs) as PMX_CENS_CDF reads it: under the limit, one of the observation's
+    replicates there."""
+    var v = ysim.unsafe_load(t)
+    if not (v < lloq):
+        return v
+    var o = t % n_obs
+    return pmx_below_drawn(ysim, n_obs, o, rows, Int(count.unsafe_load(o)), pmx_draw(seed_lo, seed_hi, PMX_DRAW_SIMULATED, t))
+
+
+@always_inline
+def pmx_least(ysim: PF, n_obs: Int, k: Int, o: Int) -> Float32:
+    var least = ysim.unsafe_load(o)
+    for r in range(1, k):  # small-loop(over the replicates of one observation)
+        var v = ysim.unsafe_load(r * n_obs + o)
+        if v < least:
+            least = v
+    return least
+
+
+@always_inline
+def pmx_censored_value[CENS: Int](ysim: PF, n_obs: Int, k: Int, o: Int, lloq: Float32, ipred: PF, rows: PI, count: PI,
+                                  seed_lo: UInt32, seed_hi: UInt32) -> Float32:
+    """The value observation o, under the limit, takes. CDF with no replicate under the limit: the least of them."""
+    comptime if CENS == PMX_CENS_IPRED:
+        return ipred.unsafe_load(o)
+    elif CENS == PMX_CENS_PPRED:
+        return pmx_rep_mean(ysim, n_obs, k, o)
+    elif CENS == PMX_CENS_LIMIT:
+        return lloq
+    else:
+        var b = Int(count.unsafe_load(o))
+        if b == 0:
+            return pmx_least(ysim, n_obs, k, o)
+        return pmx_below_drawn(ysim, n_obs, o, rows, b, pmx_draw(seed_lo, seed_hi, PMX_DRAW_OBSERVED, o))
 
 
 # ------------------------------------------------------------------------------- the summary tests (npde) ----

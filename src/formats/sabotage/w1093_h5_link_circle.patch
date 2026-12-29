@@ -1,0 +1,8 @@
+diff --git a/formats/hdf5_read.mojo b/formats/hdf5_read.mojo
+--- a/formats/hdf5_read.mojo
++++ b/formats/hdf5_read.mojo
+@@ -862,2 +862,4 @@
+         if follows > H5_MAX_LINKS:
++            return H5_UNDEF  # SABOTAGE w1093-h5-link-circle
++        if follows > 2 * H5_MAX_LINKS:
+             raise Error("KeyError: " + f.path + ": unable to open object (too many links: '" + name + "' is on a path of more "

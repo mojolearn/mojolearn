@@ -1,0 +1,8 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -612,3 +612,3 @@
+             if distance < 1 or distance > o:
+-                raise _bad("a copy from before the frame's text")
++                distance = o  # SABOTAGE w1093-zstd-copy-unchecked
+             _copy(dst, o - distance, dst, o, length)

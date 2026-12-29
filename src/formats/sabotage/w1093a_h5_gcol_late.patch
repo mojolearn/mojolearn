@@ -1,0 +1,7 @@
+diff --git a/formats/hdf5_heap.mojo b/formats/hdf5_heap.mojo
+--- a/formats/hdf5_heap.mojo
++++ b/formats/hdf5_heap.mojo
+@@ -99,2 +99,2 @@
+-        if objects[k] == index:
++        if objects[k] == -1:  # SABOTAGE w1093a-h5-gcol-late
+             return k + 1

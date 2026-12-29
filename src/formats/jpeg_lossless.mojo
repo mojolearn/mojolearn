@@ -79,8 +79,7 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
         for j in range(ns):  # small-loop(the scan's components)
             ref comp = st.comps[st.scan[j]]
             if nf > 1 and (comp.h != 1 or comp.v != 1):
-                raise Error("NotImplementedError: " + st.what + ": a lossless JPEG frame of subsampled components "
-                    + "is not decoded")
+                raise st.other_form("the lossless JPEG frame has subsampled components")
             # T.81 B.2.3: Td names slots 0 .. 3 (checked before indexing)
             if comp.td > 3 or not st.dc[comp.td].defined:
                 raise st.fail("the lossless JPEG scan names a Huffman table the frame does not define")
@@ -91,7 +90,7 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
             seen[st.scan[j]] = True
             tables[j] = comp.td
         if st.restart > 0 and st.restart % width != 0:
-            raise Error("NotImplementedError: " + st.what + ": the lossless JPEG restart interval ("
+            raise st.other_form("the lossless JPEG restart interval ("
                 + String(st.restart) + " samples) does not hold whole rows")
         var bits = JpegBits(st.addr, st.size, st.data_at, False, st.what)
         var initial = 1 << (p - pt - 1)
