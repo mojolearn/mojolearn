@@ -56,7 +56,7 @@
         {"name": "message", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "What status means, in words: one text, or a list of B."},
         {"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "text": "bool", "doc": "True when status is not -1."},
         {"name": "ts", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With dense_output: t0 and the end of every step of the solver, (s + 1,)."},
-        {"name": "interpolants", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With dense_output: the interpolant of every step, a row each, for OdeSolution and ode_solution_evaluate."}
+        {"name": "interpolants", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With dense_output: the interpolant of every step, a row each, for OdeSolution."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "RK4", "text": "ValueError: mojolearn.integrate.solve_ivp: method 'RK4' is not available: use 'RK45', 'RK23' or 'DOP853', 'Radau' or 'BDF' for a stiff problem, or 'LSODA', which finds out"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/integrate_w741.json capture, save and pass one."}
     },

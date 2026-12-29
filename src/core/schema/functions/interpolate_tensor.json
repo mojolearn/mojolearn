@@ -27,7 +27,7 @@
   "functions": [
     {
       "name": "ndbspline_fit",
-      "doc": "The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as ndbspline takes them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.",
+      "doc": "The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as NdBSpline holds them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.",
       "signature": ["t", "c", "k", "*", "device"],
       "entry": {"operation": 82}, "arrays": ["t", "c", "k"], "params": ["device"],
       "outputs": [
@@ -65,7 +65,7 @@
     },
     {
       "name": "ndppoly_fit",
-      "doc": "The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.",
+      "doc": "The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as NdPPoly holds them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.",
       "signature": ["c", "x", "*", "device"],
       "entry": {"operation": 86}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: a tuple of one ascending array an axis, or one array with a row an axis, the shorter ones filled up with NaN."}], "params": ["device"],
       "outputs": [

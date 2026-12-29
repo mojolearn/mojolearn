@@ -1,11 +1,11 @@
 function varargout = barycentric_interpolate_backward(varargin)
-%BARYCENTRIC_INTERPOLATE_BACKWARD  The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
+%BARYCENTRIC_INTERPOLATE_BACKWARD  The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with a FloaterHormannInterpolator's wi that object's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
 %   [dyi] = mojolearn.interpolate.barycentric_interpolate_backward(dy, xi, x, axis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dy: an array (F64). The gradient of the function's answer, of that answer's shape.
 %     xi: an array (F64). The nodes, (n,), all different.
 %     x: an array (F64). The points that were asked for.
-%     wi: an array (F64), optional. The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them, or None to make the polynomial's in this call.
+%     wi: an array (F64), optional. The nodes' weights, (n,), as a BarycentricInterpolator or a FloaterHormannInterpolator holds them (its wi), or None to make the polynomial's in this call.
 %     axis: The axis of yi that runs along the nodes (int, default 0).
 %     rng: The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

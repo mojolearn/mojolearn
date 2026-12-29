@@ -65,14 +65,6 @@ def kmeans2 (data : NDArray) (k : Arg) (iter : Arg := .unset) (thresh : Arg := .
 
 end Mojolearn.Cluster.Vq
 
-namespace Mojolearn.Compose
-
-/-- The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer', 'floating' or 'datetime' for a family. Example: column_selection(['age', 'city'], ['int64', 'object'], dtype_include='number') is ['age']. Python's `compose.column_selection`; returns its output. Keywords: `columns` (required): The names of the frame's columns, in order; `dtypes` (default null): The dtype of each column, by name; read only with dtype_include or dtype_exclude; `pattern` (default null): A regular expression the name must hold a match of. None: every name; `dtype_include` (default null): The dtypes picked. None: every dtype; `dtype_exclude` (default null): The dtypes left out. Outputs: `columns`: The names picked, in the frame's order. -/
-def columnSelection (columns : Arg) (dtypes : Arg := .unset) (pattern : Arg := .unset) (dtypeInclude : Arg := .unset) (dtypeExclude : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 93 "compose.column_selection" (#[]) (Runtime.given #[("columns", columns), ("dtypes", dtypes), ("pattern", pattern), ("dtype_include", dtypeInclude), ("dtype_exclude", dtypeExclude)] kwargs)
-
-end Mojolearn.Compose
-
 namespace Mojolearn
 
 /-- The settings of scikit-learn's get_config that say something about this library, as a dict, with their fixed values: assume_finite False (inputs are always checked), working_memory 1024 (MiB; metrics.pairwise_distances_chunked's default), transform_output 'default' (transformers answer arrays), enable_metadata_routing False and skip_parameter_validation False. Python's `get_config`; returns its output. Outputs: `value`: The JSON text of the settings (a JSON object). -/

@@ -61,8 +61,16 @@ def _macos_minimum():
     return macos_floor.minimum_words()
 
 
+def _library_counts():
+    # {{estimator_count}}, {{function_count}}: what the library's manifest holds, as README.md's marked span says it
+    _sys.path.append(str(_Path(__file__).resolve().parents[1] / "tools"))
+    import docs_facts
+    return docs_facts.library_counts()
+
+
 def _facts():
     facts = {"release": release, "macos_minimum": _macos_minimum()}
+    facts["estimator_count"], facts["function_count"] = _library_counts()
     for vendor, package in (("nvidia", "mojolearn-nvidia"), ("amd", "mojolearn-amd")):
         arches = _shipped_arches(package, f"MOJOLEARN_DOCS_{vendor.upper()}_ARCHES")
         facts[f"{vendor}_arches"] = ", ".join(f"`{a}`" for a in arches)

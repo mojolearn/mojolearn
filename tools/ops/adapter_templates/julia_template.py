@@ -1834,7 +1834,9 @@ def functions_jl(plans):
     out.append("# every function slot, found once by __init__ (src/Mojolearn.jl)")
     out.append("const _FUNCTIONS = _Function[%s]" % ", ".join(slots))
     out.append("")
-    top = [f for f in functions if not f["julia_module"]]
+    # (a class's method body has its slot, which its class calls, and no function of its own: plan.method_bodies)
+    bodies = plan.method_bodies(functions)
+    top = [f for f in functions if not f["julia_module"] and f["path"] not in bodies]
     for f in top:
         out += function_text(f)
         if f.get("julia_unexported"):
@@ -1851,7 +1853,7 @@ def functions_jl(plans):
     for mod in [m for m in modules_of(functions, []) if m]:
         out += ["@eval %s begin" % mod, ""]
         for f in functions:
-            if f["julia_module"] == mod and f["path"] not in answers:
+            if f["julia_module"] == mod and f["path"] not in answers and f["path"] not in bodies:
                 out += function_text(f)
         for module, (_holds, fs) in frozen.items():
             if fs[0]["julia_module"] == mod:
@@ -2124,10 +2126,13 @@ def identifiers(plans):
                     yield ("call:%s.%s" % (e["name"], m["name"]), "param", k, keyword(k))
     functions, _ = julia_functions(plans)
     constants, _ = julia_constants(plans, functions)
+    bodies = plan.method_bodies(functions)  # (a slot each, and no function)
     for f in functions:
         scope = "module:%s" % f["julia_module"] if f["julia_module"] else "package"
-        yield (scope, "function", f["name"], f["julia_name"])
         yield ("package", "constant", f["path"], slot_of("_F_", f["path"]))
+        if f["path"] in bodies:
+            continue
+        yield (scope, "function", f["name"], f["julia_name"])
         for name, _form in f["signature_forms"]:
             yield ("call:%s" % f["path"], "keyword", name, keyword(name))
     # lane w656 (T9): each frozen distribution's type in its module (`frozen_text`)

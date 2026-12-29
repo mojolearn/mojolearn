@@ -1,13 +1,13 @@
 function varargout = linear_nd_weights(varargin)
-%LINEAR_ND_WEIGHTS  The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
+%LINEAR_ND_WEIGHTS  The simplex that each point asked for lies in and its barycentric weights there: LinearNDInterpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
 %   [corners, weights, slopes] = mojolearn.interpolate.linear_nd_weights(points, xi, rescale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     points: an array (F64). The points of the data, (n, D), D from 2 to 10.
 %     xi: an array (F64), or a cell of them. The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
-%     simplices: an array (I64), optional. The triangulation that linear_nd_fit answered, or None to make it in this call.
+%     simplices: an array (I64), optional. The triangulation that a LinearNDInterpolator of the points holds (its simplices), or None to make it in this call.
 %     neighbors: an array (I64), optional. The simplices beside each one, as the fit answered them.
 %     rescale: Divide each coordinate by its range before the triangulation (bool, default false).
-%     simplex_tolerance: As linear_nd_interpolator's (float, default 1.0).
+%     simplex_tolerance: As LinearNDInterpolator's (float, default 1.0).
 %     gradient: Answer the derivatives of the weights too (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: corners, weights, slopes

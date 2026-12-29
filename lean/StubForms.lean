@@ -471,7 +471,9 @@ def main : IO UInt32 := do
     let y := NDArray.vector #[0, 10, 30]
     let t := NDArray.vector #[0.5, 2]
     let line ← Mojolearn.Interpolate.interp1d.new x y (kind := "nearest")
-    let one ← same "interp1d_values" (Mojolearn.Interpolate.interp1dValues x y t (kind := "nearest")) (line.call t)
+    -- (the body of interp1d's one method, called by its path: the package has no function for it)
+    let one ← same "interp1d_values" (stub "interpolate.interp1d_values"
+      #[("x", some x), ("y", some y), ("xnew", some t)] #[("kind", .text "nearest")]) (line.call t)
     let ends := NDArray.vector #[0, 1]
     let corners := NDArray.ofFloatArray ⟨#[1, 2, 3, 4]⟩ #[2, 2]
     let xi := NDArray.ofFloatArray ⟨#[0.5, 0.5]⟩ #[1, 2]

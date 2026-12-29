@@ -69,6 +69,11 @@ test_that("astro.quaternion_slerp", {
   check(last_record(), list(list("function astro.quaternion_slerp", character(0)), list("array q0", c("rank=1", "shape=3", "sum=6")), list("array q1", c("rank=1", "shape=3", "sum=36")), list("array t", c("rank=1", "shape=3", "sum=66")), list("value scalar_first", c("kind=BOOL", "number=1"))))
 })
 
+test_that("astro.quaternion_to_matrix", {
+  mojolearn:::astro$quaternion_to_matrix(q = typed_array(1, 0), scalar_first = TRUE)
+  check(last_record(), list(list("function astro.quaternion_to_matrix", character(0)), list("array q", c("rank=1", "shape=3", "sum=6")), list("value scalar_first", c("kind=BOOL", "number=1"))))
+})
+
 test_that("astro.quaternion_to_euler", {
   mojolearn:::astro$quaternion_to_euler(q = typed_array(1, 0), seq = "a", degrees = TRUE)
   check(last_record(), list(list("function astro.quaternion_to_euler", character(0)), list("array q", c("rank=1", "shape=3", "sum=6")), list("value seq", c("kind=TEXT", "text=a")), list("value degrees", c("kind=BOOL", "number=1"))))
@@ -124,6 +129,11 @@ test_that("bayes.rhat", {
   check(last_record(), list(list("function bayes.rhat", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=split"))))
 })
 
+test_that("bayes.mcse", {
+  mojolearn:::bayes$mcse(data = typed_array(1, 0), method = "sd", prob = 0.5)
+  check(last_record(), list(list("function bayes.mcse", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=sd")), list("value prob", c("kind=FLOAT", "number=0.5"))))
+})
+
 test_that("bayes.summary", {
   mojolearn:::bayes$summary(data = typed_array(1, 0))
   check(last_record(), list(list("function bayes.summary", character(0)), list("array data", c("rank=1", "shape=3", "sum=6"))))
@@ -132,11 +142,6 @@ test_that("bayes.summary", {
 test_that("ecg.calc_rr", {
   mojolearn:::ecg$calc_rr(qrs_locs = typed_array(2, 0), fs = 0.5, qrs_units = "seconds")
   check(last_record(), list(list("function ecg.calc_rr", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value qrs_units", c("kind=TEXT", "text=seconds"))))
-})
-
-test_that("ecg.calc_mean_hr", {
-  mojolearn:::ecg$calc_mean_hr(rr = typed_array(2, 0), fs = 0.5, rr_units = "seconds")
-  check(last_record(), list(list("function ecg.calc_mean_hr", character(0)), list("array rr", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value rr_units", c("kind=TEXT", "text=seconds"))))
 })
 
 test_that("ecg.hrv_time_domain", {
@@ -354,11 +359,6 @@ test_that("sparse.csgraph.csgraph_from_dense", {
   check(last_record(), list(list("function sparse.csgraph.csgraph_from_dense", character(0)), list("array graph", c("rank=2", "shape=2x2", "sum=10")), list("value null_value", c("kind=FLOAT", "number=0.5")), list("value nan_null", c("kind=BOOL", "number=0"))))
 })
 
-test_that("sparse.csgraph.yen", {
-  mojolearn:::sparse_csgraph$yen(csgraph = typed_array(2, 0), source = 2L, sink = 2L, K = 2L, directed = FALSE)
-  check(last_record(), list(list("function sparse.csgraph.yen", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value source", c("kind=INT", "integer=2")), list("value sink", c("kind=INT", "integer=2")), list("value K", c("kind=INT", "integer=2")), list("value directed", c("kind=BOOL", "number=0"))))
-})
-
 test_that("neighbors_graph in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -399,6 +399,13 @@ test_that("astro.quaternion_slerp in a session", {
   x <- tensor(s, x = c(1, 2))
   s$astro$quaternion_slerp(q0 = x, q1 = x, t = x, scalar_first = TRUE)
   check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.quaternion_slerp")), list("value arguments", c("tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"))))
+})
+
+test_that("astro.quaternion_to_matrix in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$astro$quaternion_to_matrix(q = x, scalar_first = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.quaternion_to_matrix")), list("value arguments", c("tq,#1", "tscalar_first,b1"))))
 })
 
 test_that("astro.quaternion_to_euler in a session", {
@@ -478,6 +485,13 @@ test_that("bayes.rhat in a session", {
   check(last_record(), list(list("value function", c("kind=TEXT", "text=bayes.rhat")), list("value arguments", c("tdata,#1", "tmethod,tsplit"))))
 })
 
+test_that("bayes.mcse in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$bayes$mcse(data = x, method = "sd", prob = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=bayes.mcse")), list("value arguments", c("tdata,#1", "tmethod,tsd", "tprob,f0.5"))))
+})
+
 test_that("bayes.summary in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -490,13 +504,6 @@ test_that("ecg.calc_rr in a session", {
   x <- tensor(s, x = c(1, 2))
   s$ecg$calc_rr(qrs_locs = x, fs = 0.5, qrs_units = "seconds")
   check(last_record(), list(list("value function", c("kind=TEXT", "text=ecg.calc_rr")), list("value arguments", c("tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"))))
-})
-
-test_that("ecg.calc_mean_hr in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$ecg$calc_mean_hr(rr = x, fs = 0.5, rr_units = "seconds")
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=ecg.calc_mean_hr")), list("value arguments", c("trr,#1", "tfs,f0.5", "trr_units,tseconds"))))
 })
 
 test_that("ecg.hrv_time_domain in a session", {
@@ -800,13 +807,6 @@ test_that("sparse.csgraph.csgraph_from_dense in a session", {
   check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.csgraph_from_dense")), list("value arguments", c("tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"))))
 })
 
-test_that("sparse.csgraph.yen in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$sparse$csgraph$yen(csgraph = x, source = 2L, sink = 2L, K = 2L, directed = FALSE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.yen")), list("value arguments", c("tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"))))
-})
-
 test_that("an estimator in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -837,8 +837,8 @@ test_that("an estimator in a session", {
 test_that("an array of the caller's in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
-  s$median(a = c(1.0, 2.0, 3.0))
-  check(last_record(), list(list("value function", c("text=median")), list("value arguments", c("ta,A0")), list("array", c("rank=1", "shape=3", "sum=6"))))
+  s$astro$quaternion_to_matrix(q = c(1.0, 2.0, 3.0))
+  check(last_record(), list(list("value function", c("text=astro.quaternion_to_matrix")), list("value arguments", c("tq,A0")), list("array", c("rank=1", "shape=3", "sum=6"))))
 })
 
 test_that("several outputs in a session", {
@@ -870,29 +870,19 @@ test_that("LogisticRegressionPropensityModel", {
   check(last_record(), list(list("construct LogisticRegressionPropensityModel", character(0)), list("value C", c("kind=FLOAT", "number=0.5")), list("value penalty", c("kind=TEXT", "text=a")), list("value max_iter", c("kind=INT", "integer=2")), list("value fit_intercept", c("kind=BOOL", "number=0"))))
 })
 
-test_that("DRLearner", {
-  m <- mojolearn:::dr_learner(min_propensity = 0.5, categories = "a", cv = 3L)
-  check(last_record(), list(list("construct DRLearner", character(0)), list("value min_propensity", c("kind=FLOAT", "number=0.5")), list("value categories", c("kind=TEXT", "text=a")), list("value cv", c("kind=INT", "integer=3"))))
-})
-
 test_that("NearestNeighborMatch", {
   m <- mojolearn:::nearest_neighbor_match(caliper = 0.5, replace = TRUE, ratio = 2L)
   check(last_record(), list(list("construct NearestNeighborMatch", character(0)), list("value caliper", c("kind=FLOAT", "number=0.5")), list("value replace", c("kind=BOOL", "number=1")), list("value ratio", c("kind=INT", "integer=2"))))
 })
 
 test_that("SLearner", {
-  m <- mojolearn:::s_learner(categories = "a", allow_missing = TRUE)
-  check(last_record(), list(list("construct SLearner", character(0)), list("value categories", c("kind=TEXT", "text=a")), list("value allow_missing", c("kind=BOOL", "number=1"))))
+  m <- mojolearn:::s_learner(allow_missing = TRUE)
+  check(last_record(), list(list("construct SLearner", character(0)), list("value allow_missing", c("kind=BOOL", "number=1"))))
 })
 
 test_that("Cholesky", {
   m <- mojolearn:::cholesky(jitter = 0.5)
   check(last_record(), list(list("construct Cholesky", character(0)), list("value jitter", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("TransformedTargetRegressor", {
-  m <- mojolearn:::transformed_target_regressor(check_inverse = FALSE)
-  check(last_record(), list(list("construct TransformedTargetRegressor", character(0)), list("value check_inverse", c("kind=BOOL", "number=0"))))
 })
 
 test_that("SplitConformalRegressor", {
@@ -910,19 +900,24 @@ test_that("ConformalizedQuantileRegressor", {
   check(last_record(), list(list("construct ConformalizedQuantileRegressor", character(0)), list("value confidence_level", c("kind=FLOAT", "number=0.5")), list("value prefit", c("kind=BOOL", "number=1"))))
 })
 
+test_that("GaussianCopula", {
+  m <- mojolearn:::gaussian_copula(k_dim = 3L, allow_singular = TRUE)
+  check(last_record(), list(list("construct GaussianCopula", character(0)), list("value k_dim", c("kind=INT", "integer=3")), list("value allow_singular", c("kind=BOOL", "number=1"))))
+})
+
 test_that("StudentTCopula", {
   m <- mojolearn:::student_t_copula(df = 0.5, k_dim = 3L)
   check(last_record(), list(list("construct StudentTCopula", character(0)), list("value df", c("kind=FLOAT", "number=0.5")), list("value k_dim", c("kind=INT", "integer=3"))))
 })
 
-test_that("LedoitWolf", {
-  m <- mojolearn:::ledoit_wolf(store_precision = FALSE, block_size = 2L)
-  check(last_record(), list(list("construct LedoitWolf", character(0)), list("value store_precision", c("kind=BOOL", "number=0")), list("value block_size", c("kind=INT", "integer=2"))))
-})
-
 test_that("Coordinator", {
   m <- mojolearn:::coordinator(port = 2L, workers = 2L, logical_shards = 2L, steps = 2L, host = "a", timeout = 0.5, max_gradient_bytes = 2L, chained = TRUE)
   check(last_record(), list(list("construct Coordinator", character(0)), list("value port", c("kind=INT", "integer=2")), list("value workers", c("kind=INT", "integer=2")), list("value logical_shards", c("kind=INT", "integer=2")), list("value steps", c("kind=INT", "integer=2")), list("value host", c("kind=TEXT", "text=a")), list("value timeout", c("kind=FLOAT", "number=0.5")), list("value max_gradient_bytes", c("kind=INT", "integer=2")), list("value chained", c("kind=BOOL", "number=1"))))
+})
+
+test_that("TruncatedSVD", {
+  m <- mojolearn:::truncated_svd(n_components = 3L, algorithm = "jacobi", tol = 0.5)
+  check(last_record(), list(list("construct TruncatedSVD", character(0)), list("value n_components", c("kind=INT", "integer=3")), list("value algorithm", c("kind=TEXT", "text=jacobi")), list("value tol", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("QuadraticDiscriminantAnalysis", {
@@ -933,6 +928,11 @@ test_that("QuadraticDiscriminantAnalysis", {
 test_that("ImportedTreeModel", {
   m <- mojolearn:::imported_tree_model(model_file = "a")
   check(last_record(), list(list("construct ImportedTreeModel", character(0)), list("value model_file", c("kind=TEXT", "text=a"))))
+})
+
+test_that("TfidfTransformer", {
+  m <- mojolearn:::tfidf_transformer(norm = "l1", use_idf = FALSE)
+  check(last_record(), list(list("construct TfidfTransformer", character(0)), list("value norm", c("kind=TEXT", "text=l1")), list("value use_idf", c("kind=BOOL", "number=0"))))
 })
 
 test_that("RealSHT", {
@@ -966,8 +966,8 @@ test_that("TokenBatches", {
 })
 
 test_that("BatchNorm2d", {
-  m <- mojolearn:::batch_norm2d(num_features = 2L, eps = 0.5, affine = FALSE)
-  check(last_record(), list(list("construct BatchNorm2d", character(0)), list("value num_features", c("kind=INT", "integer=2")), list("value eps", c("kind=FLOAT", "number=0.5")), list("value affine", c("kind=BOOL", "number=0"))))
+  m <- mojolearn:::batch_norm2d(num_features = 2L, eps = 0.5, affine = FALSE, dtype = "a")
+  check(last_record(), list(list("construct BatchNorm2d", character(0)), list("value num_features", c("kind=INT", "integer=2")), list("value eps", c("kind=FLOAT", "number=0.5")), list("value affine", c("kind=BOOL", "number=0")), list("value dtype", c("kind=TEXT", "text=a"))))
 })
 
 test_that("BasicBlock", {
@@ -986,8 +986,8 @@ test_that("SAGEConv", {
 })
 
 test_that("Embedding", {
-  m <- mojolearn:::embedding(num_embeddings = 2L, embedding_dim = 2L, padding_idx = 2L, norm_type = 0.5, scale_grad_by_freq = TRUE, plan = "scan")
-  check(last_record(), list(list("construct Embedding", character(0)), list("value num_embeddings", c("kind=INT", "integer=2")), list("value embedding_dim", c("kind=INT", "integer=2")), list("value padding_idx", c("kind=INT", "integer=2")), list("value norm_type", c("kind=FLOAT", "number=0.5")), list("value scale_grad_by_freq", c("kind=BOOL", "number=1")), list("value plan", c("kind=TEXT", "text=scan"))))
+  m <- mojolearn:::embedding(num_embeddings = 2L, embedding_dim = 2L, padding_idx = 2L, max_norm = 0.5, scale_grad_by_freq = TRUE, plan = "scan")
+  check(last_record(), list(list("construct Embedding", character(0)), list("value num_embeddings", c("kind=INT", "integer=2")), list("value embedding_dim", c("kind=INT", "integer=2")), list("value padding_idx", c("kind=INT", "integer=2")), list("value max_norm", c("kind=FLOAT", "number=0.5")), list("value scale_grad_by_freq", c("kind=BOOL", "number=1")), list("value plan", c("kind=TEXT", "text=scan"))))
 })
 
 test_that("BatchSource", {

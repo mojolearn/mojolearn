@@ -52,7 +52,7 @@
     },
     {
       "name": "laplacian_nd_eigenvectors",
-      "doc": "The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of laplacian_nd_eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,), 'dirichlet', m=1) is [[0.5], [0.7071], [0.5]].",
+      "doc": "The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of the eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,), 'dirichlet', m=1) is [[0.5], [0.7071], [0.5]].",
       "signature": ["grid_shape", "boundary_conditions", "m", "*", "device"],
       "entry": {"operation": 17}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "m", "device"],
       "outputs": [{"name": "eigenvectors", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The eigenvectors, (N, m)."}]
