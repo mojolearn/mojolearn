@@ -237,6 +237,8 @@ struct MemberTarget(Copyable, Movable):
     var rule_keys: List[String]
     var rule_values: List[SchemaValue]
     var rule_word: Int
+    #: audit w1097a: of a kernel cloned with a theta, THIS call's text of it (autograd/ops_api.mojo `_member_theta_values`)
+    var theta_text: String
 
     def __init__(out self):
         self.kind = MEMBER_NONE
@@ -264,6 +266,7 @@ struct MemberTarget(Copyable, Movable):
         self.rule_keys = List[String]()
         self.rule_values = List[SchemaValue]()
         self.rule_word = 0
+        self.theta_text = String("")
 
 
 struct MemberAnswered(Copyable, Movable):
@@ -1473,7 +1476,8 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
                 if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
                     value.text = member_kernel_text(held.state, wanted[k])
                 elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:  # lane w1097: a CompoundKernel's kernels, the same way
-                    value.text = member_kernel_list_text(held.state, wanted[k])
+                    var numbers = -1  # (every number is written: autograd/member_kernel_text.mojo `_object_text`)
+                    value.text = member_kernel_list_text(held.state, wanted[k], numbers)
                 held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1

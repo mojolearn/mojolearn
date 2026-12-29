@@ -35,7 +35,8 @@ range, p the partial sill, c the nugget: variogram c + p (1 - rho(s)), covarianc
      exponential 3 e^(-3s); gaussian 6.125 s e^(-(1.75 s)^2); matern e^-s, 3 s e^-a (a = sqrt(3) s), (5/3) s (1 + a) e^-a (a =
      sqrt(5) s) at nu 1/2, 3/2, 5/2; hole-effect 3 (2 - 3s) e^(-3s); nugget: no h, no range, c + p
   linear p h + c; power p h^e + c, e the range word: dh = G p e h^(e-1), de = G p h^e log h
-AT h = 0 the slope is the one from the right, for no distance is below 0. rho itself is the class's own covariance at p = 1. psill,
+AT h = 0 the slope is the one from the right, for no distance is below 0. A FITTED model has the same derivative in h, at the
+parameters its fit found. rho itself is the class's own covariance at p = 1. psill,
 range and nugget are inputs where the construction was given them as tensors (autograd/member_node.mojo).
 
 CARE: built once per binding. A backward calls each function it needs once (the sketch: one transform a degree, and one for
@@ -47,7 +48,7 @@ from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_GE, RULE_LE,
 )
 from autograd.member_rule_kit import (
-    member_keep, member_read, member_whole, member_kept, member_refuse, MR_CUMSUM, MR_EXP, MR_LOG,
+    member_keep, member_read, member_whole, member_kept, member_refuse, member_setting_refuse, MR_CUMSUM, MR_EXP, MR_LOG,
 )
 from autograd.rankn import ShapeN
 
@@ -452,7 +453,13 @@ def member_variogram_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) 
         if call.keys[k].startswith("@set:"):
             named += 1
     if call.named("@fit") and named == 0:
-        return False  # (a model fitted on tensors: its parameters are a robust fit's, solved by iterations)
+        # (a model fitted on tensors: its parameters are a robust fit's, solved by iterations. Its answers' derivative in the
+        # distances is the one below, at the fitted parameters: a loss that needs no more has fitted on detached tensors)
+        if not member_setting_refuse(call, r):
+            member_refuse(r, String("the model was fitted on tensors that require a gradient, and no rule goes through its ")
+                          + "fit, a robust one solved by iterations. Fitted on detached tensors it has a derivative in the "
+                          + "distances")
+        return True
     var first = len(call.in_shapes) - named
     if first != 2:
         return False

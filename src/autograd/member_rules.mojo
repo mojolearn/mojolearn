@@ -48,7 +48,7 @@ from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_GT, RULE_LT
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_rule_kit import (
     member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull, member_over,
-    member_refuse,
+    member_refuse, member_setting_refuse,
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
@@ -304,6 +304,8 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var plain = (call.in_shapes[x].ndim == 2 and call.out_shape.ndim >= 1 and call.out_shape.ndim <= 2
                  and not call.complex)
     if call.named("@fit"):  # (inputs more: the state was fitted on tensors that require a gradient)
+        if member_setting_refuse(call, r):  # (or made with settings that do: named in the refusal, audit w1097a)
+            return True
         return plain and member_fit_rule(call, r, x, state)
     if columns[1] == "sphere":  # (grids and coefficients: more axes, and complex numbers as pairs)
         return member_sphere_rule(call, r, x)

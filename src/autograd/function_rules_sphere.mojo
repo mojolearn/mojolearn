@@ -16,8 +16,12 @@ sphere, which the function answers without looking.
 
 special.sph_harm_y, Y_n^m(theta, phi), complex: the answer is a tensor of pairs (re, im) and G the same. dY/dtheta and dY/dphi
 are the function's own second output (diff_n=1): dtheta = Re G Re dY + Im G Im dY, summed over nothing: one element an
-element. IN THE TWO ANGLES the function is smooth at the poles too (theta = 0, pi: dY/dphi is 0 there, and dY/dtheta the
-value along that meridian), so no point is refused but one whose answer is not finite. The degree and the order are whole
+element. IN THE TWO ANGLES the function is smooth at the poles too, so no point is refused but one whose answer is not finite.
+The limit: with P_n^m the function of theta alone, dP_n^m/dtheta = (L(m) P_n^(m+1) - L(m-1) P_n^(m-1)) / 2, L(m) = sqrt((n - m)
+(n + m + 1)) (core/special_legendre_d64.mojo `sphere_slope`: no division by sin theta), and at theta = 0 and pi every order
+but 0 is 0; so dY/dtheta is -+ sqrt(n (n + 1)) P_n^0 e^(i m phi) / 2 at m = +-1 and 0 at every other order, and dY/dphi = i m Y
+is 0. THE NEAR POINTS of an arc: where A and B differ by float32's rounding, u is the direction of that rounding; the two
+parts' weights are then equal to (h^2), so what u takes from one it gives to the other, and the sum does not depend on it. The degree and the order are whole
 numbers and have none.
 
 CARE: built once per binding. A backward calls special.elliprc once for one number (the arc's angle), or sph_harm_y once.

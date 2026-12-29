@@ -37,8 +37,9 @@ comptime MEMBER_FIT_OTHER = 0
 comptime MEMBER_FIT_X = 1
 comptime MEMBER_FIT_XY = 2
 #: lane w1097: no fit's data but the settings the state was made with (autograd/member_node.mojo A SETTING THAT IS A TENSOR),
-#: each named beside "@fit" by "@set:<name>", whose number is its place among the tensors the state depends on
-comptime MEMBER_FIT_SETTINGS = 3
+#: each named beside "@fit" by "@set:<name>", whose number is its place among the tensors the state depends on. (3 to 5 are
+#: lane w1100's, autograd/rules_implicit_fit.mojo)
+comptime MEMBER_FIT_SETTINGS = 16
 
 
 def member_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:

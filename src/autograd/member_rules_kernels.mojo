@@ -35,6 +35,11 @@ With K = k(x_i, s_j), W the gradient of K (n x m) and k's gradient in x_i writte
 IN THETA (lane w1097), the logarithms of the free numbers, given as a tensor to clone_with_theta: dtheta_f = sum_ij W_ij
 dK_ij / dtheta_f, and dK / dtheta is the kernel's own (eval_gradient=True, the body a Gaussian process' fit climbs by), made
 with the recorded call and kept. K(X, Y) with a Y is the block of the matrix of both sets of rows, for eval_gradient takes no Y.
+WHERE THE ROWS MOVE BESIDE THETA (audit w1097a) the rule in X and Y reads no number that theta moves: such a number is its
+place in theta (autograd/member_kernel_text.mojo `member_theta_text`), and the programs read it from exp(theta), so a loop
+that moves both binds its rule once. A kernel inside another is then made of its numbers as tensors, and a sum's, a product's
+and a power's own values are session operations on the kernels' inside it. A PairwiseKernel's gamma g is the kernel at 1 of
+the rows times sqrt(g) (rbf, poly, sigmoid) or g (laplacian, chi2).
 
 A kernel of one matrix (Y left out) moves with both of its rows: dX is the rule at W + W^T; the pairs of a row with
 itself, whose value is a constant, are not refused and add nothing.
@@ -45,7 +50,7 @@ from checks.numerics import identical_log64
 from core.d64_words import dsqrt64  # the owned float64 sqrt: host numbers that enter the gradient's bits
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item, json_member,
-    json_string,
+    json_string, json_number_int,
 )
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -55,7 +60,8 @@ from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE, RULE_NE,
 )
 from autograd.member_rule_kit import (
-    member_keep, member_kept, member_read, member_shaped, member_softmax, MR_EXP, MR_LOG, MR_SIN,
+    member_keep, member_kept, member_read, member_shaped, member_softmax, member_setting_refuse, MEMBER_FIT_THETA, MR_EXP,
+    MR_LOG, MR_SIN,
 )
 from autograd.rankn import ShapeN
 
@@ -261,13 +267,17 @@ comptime PAIR_KERNEL_REFUSAL: StaticString = "a kernel of distances or direction
 @fieldwise_init
 struct KernelNode(Copyable, Movable):
     """One kernel object: its class, its construction as the members of a JSON object, its numbers (what they are is the
-    class's), a word (PairwiseKernel's metric) and the kernels inside it, by their places in the tree."""
+    class's), a word (PairwiseKernel's metric) and the kernels inside it, by their places in the tree. `lengths_at` and
+    `numbers_at`: where in theta the length scales begin and where each number is, -1 for one the rule is bound with (then
+    `lengths` and `numbers` hold it; of a place they hold 1, and `lengths` as many as there are)."""
     var name: String
     var members: String
     var lengths: List[Float64]
     var numbers: List[Float64]
     var word: String
     var inside: List[Int]
+    var lengths_at: Int
+    var numbers_at: List[Int]
 
 
 def _number_text(v: Float64) -> String:
@@ -287,28 +297,33 @@ def _kernel_scaled(name: String) -> Bool:
     return name == "RBF" or name == "Matern" or name == "RationalQuadratic" or name == "ExpSineSquared"
 
 
-def _kernel_add(name: String, values: List[List[Float64]], word: String, inside: List[Int],
+def _kernel_add(name: String, values: List[List[Float64]], places: List[Int], word: String, inside: List[Int],
                 mut tree: List[KernelNode]) raises -> Int:
     """The object of class `name` with its numbers in `kernel_numbers`' order at the end of the tree; its place, -1 for a
-    class or a value without a rule."""
+    class or a value without a rule. `places`: each number's place in theta, -1 for one that is bound; empty: all are."""
     var keys = kernel_numbers(name)
     if len(keys) == 0 and len(inside) == 0:
         return -1
-    var one = KernelNode(name.copy(), String(""), List[Float64](), List[Float64](), word.copy(), inside.copy())
+    var one = KernelNode(name.copy(), String(""), List[Float64](), List[Float64](), word.copy(), inside.copy(), -1,
+                         List[Int]())
     for k in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
         if len(values[k]) == 0:
             return -1
+        var place = places[k] if len(places) > 0 else -1
         if k == 0 and _kernel_scaled(name):
             one.lengths = values[k].copy()
+            one.lengths_at = place
         elif len(values[k]) != 1:
             return -1
         else:
             one.numbers.append(values[k][0])
+            one.numbers_at.append(place)
         one.members += (", " if k > 0 else "") + String("\"") + keys[k] + "\": " + _numbers_text(values[k])
     if name == "Matern" and one.numbers[0] - one.numbers[0] != 0.0:
         one.name = String("RBF")  # (nu = inf: the Gaussian)
         one.members = String("\"length_scale\": ") + _numbers_text(one.lengths)
         one.numbers.clear()
+        one.numbers_at.clear()
     if name == "PairwiseKernel":
         one.members += String(", \"metric\": \"") + word + "\""
     var parts = kernel_children(name)
@@ -338,9 +353,16 @@ def _kernel_read(doc: JsonDoc, node: Int, mut tree: List[KernelNode]) raises -> 
         inside.append(one)
     var keys = kernel_numbers(name)
     var values = List[List[Float64]]()
+    var places = List[Int]()
     for k in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
         var at = json_member(doc, node, keys[k])
         var found = List[Float64]()
+        var place = -1
+        if at >= 0 and json_kind(doc, at) == JSON_OBJECT:  # ({"@theta": place, "count": n}: `member_theta_text`)
+            place = json_number_int(doc, json_member(doc, at, String("@theta")))
+            for _ in range(json_number_int(doc, json_member(doc, at, String("count")))):  # small-loop(as below)
+                found.append(1.0)
+        places.append(place)
         if at >= 0 and json_kind(doc, at) == JSON_NUMBER:
             found.append(json_number_value(doc.text[at]))
         elif at >= 0 and json_kind(doc, at) == JSON_ARRAY:
@@ -348,7 +370,7 @@ def _kernel_read(doc: JsonDoc, node: Int, mut tree: List[KernelNode]) raises -> 
                 found.append(json_number_value(doc.text[json_item(doc, at, i)]))
         values.append(found^)
     var word = json_member(doc, node, String("metric"))
-    return _kernel_add(name, values, json_string(doc, word) if word >= 0 else String(""), inside, tree)
+    return _kernel_add(name, values, places, json_string(doc, word) if word >= 0 else String(""), inside, tree)
 
 
 def kernel_tree_of(text: String, mut tree: List[KernelNode]) raises -> Int:
@@ -382,7 +404,7 @@ def _call_tree(call: RuleCall, name: String, mut tree: List[KernelNode]) raises 
         values.append(found^)
     if call.at("pairwise_kernels_kwargs") >= 0:
         return -1
-    return _kernel_add(name, values, call.text("metric", String("")), inside, tree)
+    return _kernel_add(name, values, List[Int](), call.text("metric", String("")), inside, tree)
 
 
 def _object_text(call: RuleCall, key: String) -> String:
@@ -397,26 +419,95 @@ struct KernelRead(Movable):
     var s: Int
     var itself: Bool
     var values: List[Int]
+    #: the value that holds the theta the object was cloned with, and exp of it as one line, made when first read; -1: the
+    #: rule is bound with every number
+    var theta: Int
+    var free: Int
 
     def __init__(out self, x: Int, s: Int, itself: Bool, count: Int):
         self.x = x
         self.s = s
         self.itself = itself
         self.values = List[Int](length=count, fill=-1)
+        self.theta = -1
+        self.free = -1
+
+    def numbers(mut self, mut p: RuleProgram, at: Int, count: Int) raises -> Int:
+        """The free numbers at .. at + count - 1 of theta's order, (count,)."""
+        if self.free < 0:
+            var line = p.line(self.theta)
+            self.free = p._unary(MR_EXP, line)
+        return p.narrow(self.free, 0, at, count)
+
+    def number(mut self, mut p: RuleProgram, k: KernelNode, which: Int) raises -> Int:
+        """Number `which` of an object, (1, 1)."""
+        if k.numbers_at[which] < 0:
+            return p.full([1, 1], Float32(k.numbers[which]))
+        var one = self.numbers(p, k.numbers_at[which], 1)
+        return p.reshape(one, [1, 1])
+
+    def over_lengths(mut self, mut p: RuleProgram, k: KernelNode, a: Int, back: Bool) raises -> Int:
+        """`_over_lengths` by the object's own length scales, bound or free."""
+        if k.lengths_at < 0:
+            return _over_lengths(p, a, k.lengths, back)
+        var line = self.numbers(p, k.lengths_at, len(k.lengths))
+        var each = p.reshape(line, [1, len(k.lengths)])
+        if back:
+            each = p.mul(each, each)
+        return p.div(a, each)
+
+    def made(mut self, mut p: RuleProgram, k: KernelNode) raises -> Int:
+        """The object itself, a state of the program: a free number is a setting that is a tensor (autograd/member_node.mojo).
+        Of an object without kernels inside where theta is held."""
+        if self.theta < 0:
+            return p.node(OPS_FUNCTION, List[Int](),
+                          fn_node_words(k.name, String("{\"@new\": {") + k.members + "}}"),
+                          List[Float32](), ShapeN.of([1]))
+        var keys = kernel_numbers(k.name)
+        var args = List[Int]()
+        var text = String("{\"@new\": {")
+        var which = 0
+        for i in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
+            var scaled = i == 0 and _kernel_scaled(k.name)
+            var place = k.lengths_at if scaled else k.numbers_at[which]
+            text += (", " if i > 0 else "") + String("\"") + keys[i] + "\": "
+            if place >= 0:
+                text += "{\"@value\": " + String(len(args)) + "}"
+                var held = self.numbers(p, place, len(k.lengths) if scaled else 1)
+                args.append(held)
+            else:
+                text += _numbers_text(k.lengths) if scaled else _number_text(k.numbers[which])
+            if not scaled:
+                which += 1
+        if k.name == "PairwiseKernel":
+            text += String(", \"metric\": \"") + k.word + "\""
+        return p.node(OPS_FUNCTION, args, fn_node_words(k.name, text + "}}"), List[Float32](), ShapeN.of([1]))
 
     def value(mut self, mut p: RuleProgram, tree: List[KernelNode], at: Int) raises -> Int:
         """The object's own matrix K(x, s): made and called as the library's callers do (one body)."""
-        if self.values[at] < 0 and tree[at].name == "RBF":
+        if self.values[at] >= 0:
+            return self.values[at]
+        if self.theta >= 0 and len(tree[at].inside) > 0:
+            # (a kernel of kernels whose numbers move: from the values inside, module note)
+            var one = self.value(p, tree, tree[at].inside[0])
+            if tree[at].name == "Exponentiation":
+                var power = tree[at].numbers[0]
+                self.values[at] = p.whole_power(one, Int(power)) if _whole(power) else p.power(one, Float32(power))
+                return self.values[at]
+            var two = self.value(p, tree, tree[at].inside[1])
+            self.values[at] = p.add(one, two) if tree[at].name == "Sum" else p.mul(one, two)
+            return self.values[at]
+        if tree[at].name == "RBF":
             # (the same cell as the public rbf_kernel of the scaled rows at gamma 1/2, kernel_methods/kernel_cells.mojo
             # `exp_kernel_cell`: no object is made for the commonest kernel)
-            var u = _over_lengths(p, self.x, tree[at].lengths, False)
-            var v = _over_lengths(p, self.s, tree[at].lengths, False)
+            var x = self.x
+            var s = self.s
+            var u = self.over_lengths(p, tree[at], x, False)
+            var v = self.over_lengths(p, tree[at], s, False)
             var plain = PairKernel(String("rbf"), 0.5, 0.0, 1)
             self.values[at] = pair_kernel_value(p, plain, u, v)
-        elif self.values[at] < 0:
-            var made = p.node(OPS_FUNCTION, List[Int](),
-                              fn_node_words(tree[at].name, String("{\"@new\": {") + tree[at].members + "}}"),
-                              List[Float32](), ShapeN.of([1]))
+        else:
+            var made = self.made(p, tree[at])
             var words = String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}")
             var args: List[Int] = [made, self.x]
             if not self.itself:
@@ -497,6 +588,16 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
             # one row moving alone, would be counted for it)
             var others = p.pattern(p.dim(w, 0), RULE_NE)
             given = p.mul(w, others)
+        if k.numbers_at[0] >= 0 and named.kind != "linear" and named.kind != "cosine" and named.kind != "additive_chi2":
+            # (gamma is a free number: the kernel at gamma 1 of the scaled rows, module note)
+            var factor = read_of.number(p, k, 0)
+            if named.kind != "laplacian" and named.kind != "chi2":
+                factor = p.sqrt(factor)
+            named.gamma = 1.0
+            var u = p.mul(x, factor)
+            var v = p.mul(s, factor)
+            var moved = pair_kernel_pull(p, named, given, u, v, -1)
+            return p.mul(moved, factor)
         return pair_kernel_pull(p, named, given, x, s, -1)
     if k.name == "DotProduct":
         return p.matmul(w, s)
@@ -520,6 +621,9 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
         var out = p.mul(x, total)
         var twice = p.scale(out, Float32(2))
         var apart = p.sub(pulled, twice)
+        if k.numbers_at[0] >= 0:
+            var variance = read_of.number(p, k, 0)
+            return p.mul(apart, variance)
         return p.scale(apart, Float32(k.numbers[0]))
     if k.name == "MinMaxKernel":
         # (module note: with c = w / (2 B), sum_j c (v - K) less sum_j c (v + K) sign(x - s))
@@ -532,7 +636,7 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
         var twice = _twice_most(p, x, s, apart)
         var safe = _or_one(p, twice)
         var share = p.div(w, safe)
-        var most = p.number(value, Float32(k.numbers[0]))
+        var most = read_of.number(p, k, 0)
         var short = p.sub(most, value)
         var both = p.add(most, value)
         var up = p.mul(share, short)
@@ -544,22 +648,36 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
     if k.name == "ExpSineSquared":
         var value = read_of.value(p, tree, at)
         var far = _distance(p, String("euclidean"), x, s)
-        var turn = p.scale(far, Float32(2.0 * _PI / k.numbers[0]))
+        var period = -1  # (its value where it is a free number)
+        if k.numbers_at[0] >= 0:
+            period = read_of.number(p, k, 0)
+        var around = Float32(2.0 * _PI) if period >= 0 else Float32(2.0 * _PI / k.numbers[0])
+        var turn = p.scale(far, around)
+        if period >= 0:
+            turn = p.div(turn, period)
         var sine = p._unary(MR_SIN, turn)
         var slope = _over_distance(p, sine, far)
         var part = p.mul(w, value)
         var product = p.mul(part, slope)
-        weight = p.scale(product, Float32(2.0 * _PI / k.numbers[0]))
+        weight = p.scale(product, around)
+        if period >= 0:
+            weight = p.div(weight, period)
     elif k.name == "RBF":
         var value = read_of.value(p, tree, at)
         weight = p.mul(w, value)
     else:
-        var u = _over_lengths(p, x, k.lengths, False)
-        var v = _over_lengths(p, s, k.lengths, False)
+        var u = read_of.over_lengths(p, k, x, False)
+        var v = read_of.over_lengths(p, k, s, False)
         if k.name == "RationalQuadratic":
             var value = read_of.value(p, tree, at)
             var square = _distance(p, String("sqeuclidean"), u, v)
-            var over = p.scale(square, Float32(0.5 / k.numbers[0]))
+            var over: Int
+            if k.numbers_at[0] >= 0:
+                var alpha = read_of.number(p, k, 0)
+                var half = p.scale(square, Float32(0.5))
+                over = p.div(half, alpha)
+            else:
+                over = p.scale(square, Float32(0.5 / k.numbers[0]))
             var one = p.number(over, Float32(1))
             var base = p.add(over, one)
             var part = p.mul(w, value)
@@ -568,7 +686,7 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
             var far = _distance(p, String("euclidean"), u, v)
             weight = _matern(p, tree, at, w, far, read_of)
     var pulled = _towards(p, weight, x, s)
-    return _over_lengths(p, pulled, k.lengths, True)
+    return read_of.over_lengths(p, k, pulled, True)
 
 
 def _matern(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, r: Int, mut read_of: KernelRead) raises -> Int:
@@ -694,9 +812,10 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
     var y = call.array("Y")
     var count = 2 if y < 0 else 3
     var theta = -1
+    var by_theta = call.at(String("@set:") + MEMBER_FIT_THETA)
     if call.named("@fit"):  # (lane w1097: a kernel made with tensors; theta is the one the rule reads)
-        if call.whole("@set:theta", -1) != 0 or len(call.in_shapes) != count + 1:
-            return False
+        if by_theta < 0 or len(call.in_shapes) != count + 1:
+            return member_setting_refuse(call, r)
         theta = count
     elif len(call.in_shapes) != count:
         return False
@@ -711,7 +830,13 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
     var trees = List[List[KernelNode]]()
     var roots = List[Int]()
     if moves:  # (theta alone: its gradient reads no number of the kernel)
-        if not _call_trees(call, name, trees, roots) or len(roots) != kernels:
+        # (with a theta the object as the text of its places in it, module note WHERE THE ROWS MOVE BESIDE THETA)
+        var found: Bool
+        if theta >= 0:
+            found = _text_trees(call.values[by_theta].text, compound, trees, roots)
+        else:
+            found = _call_trees(call, name, trees, roots)
+        if not found or len(roots) != kernels:
             return False
         for k in range(kernels):  # small-loop(a compound's kernels; one for every other object)
             if not _served(trees[k], call.in_shapes[x].d[1]):
@@ -728,6 +853,7 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
         given = r.keep_input(x)
         marks = given if y < 0 else r.keep_input(y)
         values = r.keep_answer()
+    var held = r.keep_input(theta) if moves and theta >= 0 else -1
     var gradients = r.gradient()
     if slopes >= 0:
         var dims = r.forward.shapes[theta].dims()
@@ -747,6 +873,7 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
                 w = p.add(g, turned)
             var read_of = KernelRead(given, marks, y < 0, len(tree))
             read_of.values[root] = value
+            read_of.theta = held
             var back = kernel_pull(p, tree, root, w, read_of)
             if back >= 0:  # (a constant: nothing given, which is zeros)
                 r.give(x, back)
@@ -754,15 +881,18 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
             var turned = p.transpose(g)
             var other = KernelRead(marks, given, False, len(tree))
             other.values[root] = p.transpose(value)
+            other.theta = held
             var back = kernel_pull(p, tree, root, turned, other)
             if back >= 0:
                 r.give(y, back)
         var asked = KernelRead(x, x if y < 0 else y, y < 0, len(tree))
+        asked.theta = theta
         var one = kernel_guard(r.guard, tree, root, asked)
         if one >= 0:
             flag = one if flag < 0 else r.guard.add(flag, one)
         if by_y:  # (a row of zeros of Y, where it moves)
             var turned_read = KernelRead(y, x, False, len(tree))
+            turned_read.theta = theta
             var other_flag = kernel_guard(r.guard, tree, root, turned_read)
             if other_flag >= 0:
                 flag = other_flag if flag < 0 else r.guard.add(flag, other_flag)
@@ -779,9 +909,19 @@ def _call_trees(call: RuleCall, name: String, mut trees: List[List[KernelNode]],
         roots.append(_call_tree(call, name, tree))
         trees.append(tree^)
         return roots[0] >= 0
-    var text = _object_text(call, String("kernels"))
+    return _text_trees(_object_text(call, String("kernels")), True, trees, roots)
+
+
+def _text_trees(text: String, listed_kernels: Bool, mut trees: List[List[KernelNode]], mut roots: List[Int]) raises -> Bool:
+    """The trees of an object given as its construction, or (`listed_kernels`) of a list of them. False: one of them has no
+    rule, or there is no text."""
     if text.byte_length() == 0:
         return False
+    if not listed_kernels:
+        var tree = List[KernelNode]()
+        roots.append(kernel_tree_of(text, tree))
+        trees.append(tree^)
+        return roots[0] >= 0
     var doc = JsonDoc()
     var listed = json_parse(doc, List[UInt8](text.as_bytes()))
     for k in range(json_count(doc, listed)):  # small-loop(the compound's kernels)
@@ -852,7 +992,7 @@ def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
     var root: Int
     if call.at("kernel") < 0:
         var one: List[Float64] = [1.0]
-        root = _kernel_add(String("RBF"), [one^], String(""), List[Int](), tree)
+        root = _kernel_add(String("RBF"), [one^], List[Int](), String(""), List[Int](), tree)
     else:
         root = kernel_tree_of(_object_text(call, String("kernel")), tree)
     if root < 0 or not _served(tree, d):

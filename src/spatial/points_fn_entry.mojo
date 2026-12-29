@@ -381,6 +381,21 @@ def _less(v: List[Float64], q: List[Float64]) -> List[Float64]:
     return w^
 
 
+def _on_sphere(v: List[Float64], norm: Float64) -> Bool:
+    """Whether a point of length `norm` is taken for one of the unit sphere: SciPy's test, 1e-9 of 1; and of a point whose
+    coordinates are all float32 numbers the distance that rounding alone leaves (audit w1097a: SciPy converts to float64
+    first and then refuses nearly every unit vector that was normalized in float32, which is every one a session has). In
+    float32, u = 2^-24, the sum of d squares, its root and a division are each right to a factor (1 +- u) a step: the length
+    is within (d / 2 + 2) u of 1, and twice that is taken. Only a point past SciPy's test is looked at."""
+    var off = abs(norm - 1.0)
+    if off <= 1e-9:
+        return True
+    for k in range(len(v)):  # small-loop(one point's coordinates)
+        if v[k].cast[DType.float32]().cast[DType.float64]() != v[k]:
+            return False
+    return off <= Float64(len(v) + 4) * 5.9604644775390625e-08
+
+
 def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
     var xs = _array(a, q, 0)
     var xe = _array(a, q, 1)
@@ -402,7 +417,7 @@ def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
         same = same and start[k] == end[k]
     var n1 = sqrt(_dot(start, start))
     var n2 = sqrt(_dot(end, end))
-    if not same and not (abs(n1 - 1.0) <= 1e-9 and abs(n2 - 1.0) <= 1e-9):
+    if not same and not (_on_sphere(start, n1) and _on_sphere(end, n2)):
         raise Error("ValueError: start and end are not on a unit n-sphere")
     var made = _one(String("path"))
     # lane w807: the points of the arc are spatial/points_cells.mojo's item, a thread a point on a GPU column (they stood
