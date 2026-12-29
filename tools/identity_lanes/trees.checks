@@ -10,3 +10,10 @@ xtrees/checks/glue_check.mojo	xtrees/checks/sabotage/seam_5605_nan.patch
 # Lane w1084b (was -D MOJOLEARN_BORDER_TYPES_SABOTAGE=1 and pixi check-border-types-sabotage): the middle border
 # dropped, so every non-default feature_border_types case must go red against CatBoost's own borders. Host column.
 checks/border_types_check.mojo	gbdt/sabotage/w1084b_middle_border_dropped.patch	# column: cpu
+# Lane w1084b (was -D MOJOLEARN_SNAP_SABOTAGE=1): the gradients put on the histogram's grid by the next row's dither.
+checks/native_tests/gbdt_snap_dither_device.mojo	gbdt/sabotage/w1084b_snap_next_dither.patch	# column: gpu
+# Lane w1084b (were the single-pass partition's compile-time fault argument, which nothing set): each patch also routes
+# the driver to that partition, which an identical build takes on no column by default. NVIDIA only.
+checks/gbdt_large_partition_check.mojo	gbdt/sabotage/w1084b_lookback_stops_at_partial.patch	# column: gpu
+checks/gbdt_large_partition_check.mojo	gbdt/sabotage/w1084b_scatter_carry_dropped.patch	# column: gpu
+checks/gbdt_large_partition_check.mojo	gbdt/sabotage/w1084b_ones_seated_at_base.patch	# column: gpu
