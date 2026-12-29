@@ -17,7 +17,7 @@
         {"on": 0, "method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "as": "g_bx"},
         {"on": 0, "method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}], "as": "g_gy"},
         {"on": 0, "method": "mul", "values": [{"key": "input", "ref": "g_bx"}, {"key": "other", "ref": "g_gy"}], "as": "g_p"},
-        {"on": 0, "method": "scale", "values": [{"key": "x", "ref": "g_p"}, {"key": "factor", "kind": "float", "number": 2.0}], "as": "g_gx"},
+        {"on": 0, "method": "scale", "values": [{"key": "input", "ref": "g_p"}, {"key": "factor", "kind": "float", "number": 2.0}], "as": "g_gx"},
         {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "g_bx"}, {"key": "inputs", "ref": "g_gy"}, {"key": "outputs", "ref": "g_gx"}], "as": "g_b"}
       ], "values": [{"key": "forward", "ref": "g_f"}, {"key": "backward", "ref": "g_b"}, {"key": "saved", "kind": "int", "integer": 1}, {"key": "outputs", "kind": "int", "integer": 1}, {"key": "raise_exception", "kind": "bool", "integer": 0}], "arrays": [{"key": "inputs", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "digest": "result"}},
       "arrays": [

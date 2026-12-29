@@ -41,7 +41,6 @@ Same kernels, same launch order and same bytes as the resident session
 bodies the op lifted. No arithmetic here.
 """
 from std.memory.alloc import unsafe_alloc
-from std.atomic import Atomic, Ordering
 from transformer.weight_epoch import weight_epoch
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.cast_in import CastIn
@@ -57,7 +56,7 @@ from autograd.block_step_ops import (
     block_buffer_view, block_part_floats, block_offsets, block_guard, mamba_step_train_run, mamba_step_backward,
     mamba_step_run_host, _M12_HOLD,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 # The process-lifetime DeviceContext of the Mamba bindings (the name
 # mamba/impl/mamba_shell_impl.mojo has used since the neural lane).
@@ -457,18 +456,12 @@ def _cache() raises -> Pointer[MambaProgramCache, MutAnyOrigin]:
 
 def _lock(c: Pointer[MambaProgramCache, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](c[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the cache's lock word (held for one list step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one list step only)
 
 
 def _unlock(c: Pointer[MambaProgramCache, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](c[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _destroy(p: _ProgramPtr):

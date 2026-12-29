@@ -78,14 +78,14 @@ def s_two(mut s: Member, query: Int, a: Int, b: Int) raises -> Int:
 
 def s_one(mut s: Member, query: Int, x: Int) raises -> Int:
     """relu (52), sum (87) and the other one-handle operations with their defaults."""
-    return s_op(s, query, one_key(String("x")), one_value(named_int(x)))
+    return s_op(s, query, one_key(String("input")), one_value(named_int(x)))
 
 
 def s_reshape(mut s: Member, x: Int, shape: List[Int]) raises -> Int:
     var words = List[Int64](capacity=len(shape))
     for i in range(len(shape)):  # small-loop(a rank)
         words.append(Int64(shape[i]))
-    var keys: List[String] = ["x", "shape"]
+    var keys: List[String] = ["input", "shape"]
     var values = List[SchemaValue]()
     values.append(named_int(x))
     values.append(named_integers(words, 0))

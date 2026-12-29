@@ -1,0 +1,8 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -675,3 +675,3 @@
+     var gauge = p.reshape(shared, [size, size])
+-    var held = p.mul(gauge, top)
++    var held = p.scale(gauge, Float32(0))  # SABOTAGE w1100b-classes-gauge-dropped: the Hessian keeps its zero direction
+     return p.add(a, held)

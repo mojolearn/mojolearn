@@ -267,30 +267,6 @@ end Mojolearn.Stats.Cosine
 
 namespace Mojolearn.Stats
 
-/-- The whitening transformation of a covariance on points, as scipy.stats.Covariance.whiten: draws with this covariance become draws of covariance the identity (on the directions whose variance is not 0). Example: covariance_whiten(covariance_from_diagonal([1, 4]), [3, 4]) is (3, 2). Arrays: `parts` (F64), `x` (F64). Python's `stats.covariance_whiten`; returns its output. Arrays: `parts`: The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them; `x`: The points: the last axis holds the coordinates. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `result`: The whitened points, x's shape. -/
-def covarianceWhiten (parts : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 2064 "stats.covariance_whiten" (#[("parts", (Option.some parts)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The colorizing transformation of a covariance on points, as scipy.stats.Covariance.colorize: draws of covariance the identity become draws with this one. Example: covariance_colorize(covariance_from_diagonal([1, 4]), [3, 2]) is (3, 4). Arrays: `parts` (F64), `x` (F64). Python's `stats.covariance_colorize`; returns its output. Arrays: `parts`: The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them; `x`: The points: the last axis holds the coordinates. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `result`: The colorized points, x's shape. -/
-def covarianceColorize (parts : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 2065 "stats.covariance_colorize" (#[("parts", (Option.some parts)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The covariance matrix itself, as scipy.stats.Covariance.covariance. Example: covariance_matrix(covariance_from_cholesky([[2, 0], [1, 1]])) is [[4, 2], [2, 2]]. Arrays: `parts` (F64). Python's `stats.covariance_matrix`; returns its output. Arrays: `parts`: The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `result`: The matrix, (n, n). -/
-def covarianceMatrix (parts : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 2066 "stats.covariance_matrix" (#[("parts", (Option.some parts))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The logarithm of a covariance's pseudo-determinant, the product of its eigenvalues that are not 0, as scipy.stats.Covariance.log_pdet. Example: covariance_log_pdet(covariance_from_cholesky([[2, 0], [1, 1]])) is log 4. Arrays: `parts` (F64). Python's `stats.covariance_log_pdet`; returns its output. Arrays: `parts`: The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `result`: The logarithm, a number. -/
-def covarianceLogPdet (parts : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 2067 "stats.covariance_log_pdet" (#[("parts", (Option.some parts))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- A covariance's rank, as scipy.stats.Covariance.rank. Example: covariance_rank(covariance_from_diagonal([1, 0])) is 1. Arrays: `parts` (F64). Python's `stats.covariance_rank`; returns its output. Arrays: `parts`: The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `result`: The rank. -/
-def covarianceRank (parts : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 2068 "stats.covariance_rank" (#[("parts", (Option.some parts))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The shape of a covariance matrix, as scipy.stats.Covariance.shape. Example: covariance_shape(covariance_from_diagonal([1, 0])) is (2, 2). Arrays: `parts` (F64). Python's `stats.covariance_shape`; returns its output. Arrays: `parts`: The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `result`: The two extents. -/
-def covarianceShape (parts : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 2069 "stats.covariance_shape" (#[("parts", (Option.some parts))]) (Runtime.given #[("device", device)] kwargs)
-
 end Mojolearn.Stats
 
 namespace Mojolearn.Stats.Crystalball

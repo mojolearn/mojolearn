@@ -12,6 +12,7 @@ classdef LayerNorm < mojolearn.Model
 %     bias: Learn a bias; ignored when elementwise_affine is False (bool, default true).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     dtype: Must be None: the layer's arrays are float32 (str|None, default null).
 %   Methods: forward, invoke, backward, to_device, forward_tensor, backward_tensor
 %   Fitted attributes (properties): weight, bias, weight_grad, bias_grad, eps
 %

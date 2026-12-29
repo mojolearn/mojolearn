@@ -44,7 +44,7 @@
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 5.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.norm.logpdf"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, 1, 2]"}, {"key": "inputs", "ref": "$x"}], "also": {"$lp": "field:outputs#0"}},
-             {"method": "sum", "values": [{"key": "x", "ref": "$lp"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$lp"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 

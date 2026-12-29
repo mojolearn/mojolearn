@@ -9,6 +9,7 @@ weights and the forest go up once; the totals come down once."""
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from ensemble.forest_auxiliary_device import ForestDrawsDevice
 from ensemble.forest_auxiliary_units import AuxF32, AuxI32, ForestOobDraws, forest_et_oob_sampled
@@ -144,8 +145,8 @@ def forest_poisson_sums_device(forest: List[Int], trees: Int, targets: Int, x: I
     ctx.enqueue_copy(dst_buf=dcol, src_ptr=AuxI32(unsafe_from_address=forest[1]))
     ctx.enqueue_copy(dst_buf=dthr, src_ptr=AuxF32(unsafe_from_address=forest[2]))
     ctx.enqueue_copy(dst_buf=dleft, src_ptr=AuxI32(unsafe_from_address=forest[3]))
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=AuxF32(unsafe_from_address=y))
+    fold_x_fill(ctx, dx, x, rows * cols)  # (lane w1090d: X and y host addresses, or a fit's hand-off slots)
+    fold_x_fill(ctx, dy, y, rows * targets)
     ctx.enqueue_function[poisson_largest_kernel](
         dy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[Int32](), Int64(rows * targets),
         dtop_y.unsafe_ptr(), grid_dim=POISSON_SCAN_BLOCKS, block_dim=POISSON_TPB)

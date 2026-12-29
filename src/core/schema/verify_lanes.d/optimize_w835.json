@@ -123,7 +123,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$r"
       }
      ],
@@ -786,7 +786,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$d"
       }
      ],
@@ -956,7 +956,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$d"
       }
      ],
@@ -1229,7 +1229,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -1289,7 +1289,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$xx"
       }
      ],
@@ -1717,7 +1717,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -1805,7 +1805,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$q"
       }
      ],
@@ -2043,7 +2043,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -2131,7 +2131,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$q"
       }
      ],
@@ -2367,7 +2367,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -2455,7 +2455,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$q"
       }
      ],
@@ -2691,7 +2691,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -2779,7 +2779,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$q"
       }
      ],
@@ -2995,7 +2995,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -3041,7 +3041,7 @@
      "method": "sqrt",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$x"
       }
      ],
@@ -3051,7 +3051,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$r"
       }
      ],
@@ -3252,7 +3252,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -3298,7 +3298,7 @@
      "method": "sqrt",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$x"
       }
      ],
@@ -3308,7 +3308,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$r"
       }
      ],
@@ -3510,7 +3510,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$s"
       }
      ],
@@ -3556,7 +3556,7 @@
      "method": "sqrt",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$x"
       }
      ],
@@ -3566,7 +3566,7 @@
      "method": "sum",
      "values": [
       {
-       "key": "x",
+       "key": "input",
        "ref": "$r"
       }
      ],

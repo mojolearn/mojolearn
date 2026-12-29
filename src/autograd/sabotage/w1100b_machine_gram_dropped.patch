@@ -1,0 +1,10 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -1118,4 +1118,5 @@
+     var through_gram = pair_kernel_pull(p, kernel, both_sides, t.rows, t.marks, t.gram)
+-    var support_bar = p.add(through_rows, through_gram)
++    var gram_left_out = p.scale(through_gram, Float32(0))  # SABOTAGE w1100b-machine-gram-dropped: the support rows' own kernel matrix taken as a constant
++    var support_bar = p.add(through_rows, gram_left_out)
+     if by >= 0:
+         support_bar = p.mul(support_bar, by)

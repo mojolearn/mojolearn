@@ -33,9 +33,10 @@ neighbours in the same order. A row's refusal is one key, row * 4 + kind,
 folded by an integer minimum (the first row in row order, as a serial walk
 would report it).
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 
 from checks.numerics import ftz
+from core.pinned_scalar import pk_finite as _sg_finite
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS
 from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
 
@@ -55,11 +56,6 @@ comptime SG_ROW_TOO_FEW = 4
 comptime SG_ROW_ASYMMETRIC = 4
 #: No refusal (the Int32 maximum, the start of the minimum fold).
 comptime SG_NO_KEY = Int32(0x7FFFFFFF)
-
-
-@always_inline
-def _sg_finite(w: Float32) -> Bool:
-    return (bitcast[DType.uint32](w) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 @always_inline

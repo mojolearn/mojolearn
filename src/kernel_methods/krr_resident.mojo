@@ -29,9 +29,8 @@ memory is shared) under the lock, so a release while a predict runs drops
 only the registry's references.
 
 WHAT DOES NOT CHANGE. The upload is `_upload_ptr`, the pointer route's
-(KRR_IDN_PTR_IN), and the predict is `kernel_ridge_predict_dev`, the body
-`kernel_ridge_predict_ptr_into` runs after its own uploads of the same
-bytes: the same launches in the same order, so the bits are the same.
+(KRR_IDN_PTR_IN), and the predict is `kernel_ridge_predict_dev`, whichever
+way the fitted rows came to the device.
 
 THE HELD QUERY (lane fix-svc-query-resident, 2026-11-14). A handle also
 holds its predict query buffers (`QueryXBuffers`, core/query_x_held.mojo):
@@ -39,7 +38,6 @@ taken by one predict under the lock, given back after its synchronisation
 (kept while the handle is live and the bytes fit an eighth of the device
 memory, read once), freed with the handle at release.
 """
-from std.atomic import Atomic, Ordering
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -54,7 +52,7 @@ from kernel_methods.estimator import (
     kernel_ridge_predict_dev,
     krr_chi2_fold_check,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
 struct ResidentKernelRidge(Movable):
@@ -120,18 +118,12 @@ def _krr_registry() raises -> Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]
 
 def _krr_lock(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _krr_unlock(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 struct _KrrResidentView(Movable):
@@ -162,7 +154,9 @@ struct _KrrResidentView(Movable):
 
 
 def kernel_ridge_resident_prepare(xfit_addr: Int, dual_addr: Int, n: Int, d: Int, t: Int) raises -> Int:
-    """Upload the fitted arrays once; the handle every later predict names."""
+    """Upload the fitted arrays once; the handle every later predict names. `xfit_addr` may be THE FOLD X WORD of a slot
+    (negative, core/fold_x_device.mojo; lane w1090f): the rows are then copied device to device into the handle's own
+    buffer, and nothing of the slot is read after this returns."""
     var state = _krr_registry()
     # The upload runs outside the lock; only the dictionary step is locked.
     var entry = ResidentKernelRidge(xfit_addr, dual_addr, n, d, t)
@@ -178,6 +172,15 @@ def kernel_ridge_resident_prepare(xfit_addr: Int, dual_addr: Int, n: Int, d: Int
     except error:
         _krr_unlock(state)
         raise error^
+
+
+def kernel_ridge_resident_rows(handle: Int, dst: Int) raises:
+    """The handle's `X_fit_`, n x d float32 words, into the host words at `dst` (lane w1090f): what a state that was fitted
+    on rows in a device slot answers `X_fit_` with, the first time it is asked."""
+    var view = _krr_locked_view(_krr_registry(), handle)
+    view.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst), src_buf=view.x_fit)
+    view.ctx.synchronize()
+    _ = view^
 
 
 def _krr_locked_pop(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin],
@@ -279,12 +282,11 @@ def kernel_ridge_predict_resident[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
 ) raises -> Tuple[Int32, Int32]:
-    """`kernel_ridge_predict_ptr_into` over the handle's fitted arrays: the
-    query uploaded with its finite status (core/device_query_x.mojo, lane
-    a7a), then `kernel_ridge_predict_dev`. Returns the query's (finite word,
-    range word); the door refuses a flagged query. A cross-validation fold
-    takes `kernel_ridge_predict_ptr_into` (its context is the fold store's,
-    not the handle's)."""
+    """KernelRidge's predict over the handle's fitted arrays: the query read
+    with its finite status (core/device_query_x.mojo, lane a7a; host words,
+    or the slot's a negative word names), then `kernel_ridge_predict_dev`.
+    Returns the query's (finite word, range word); the caller refuses a
+    flagged query."""
     if xnew_addr == 0:
         raise Error("kernel_ridge_predict: null X_fit, dual or X address")
     if n <= 0 or d <= 0 or t <= 0:

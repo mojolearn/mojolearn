@@ -118,6 +118,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
@@ -328,6 +329,7 @@ def _family_capabilities(flags: Int) -> Int:
                 | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_CLASSIFIER
                 | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
+        mask |= MEMBER_DEVICE_Y_FIT  # (lane w1090: a fit's class codes, beside X)
         # (lanes w833, w1041: naive_bayes/naive_bayes_member.mojo says how)
         # (audit w1073a: a fit's program reads the slot likewise, and keeps nothing of X)
         mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
@@ -429,8 +431,12 @@ def _class_slots(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K: Int, ever
     if rows.index != 0:
         held.append(member_handoff_rows_at(whole, rows.index, rows.n))
         whole = member_handoff_adopt(route, held[len(held) - 1].view())
-    held.append(member_handoff_input(route, codes, rows.n, 1))
-    var labels = member_handoff_adopt(route, held[len(held) - 1].view())
+    var labels = MemberHandoff()
+    if codes < 0:  # (lane w1090: the fit's codes lie in a slot already, not this fit's to free)
+        labels = member_handoff_adopt(route, member_word_view(codes, rows.n, 1))
+    else:
+        held.append(member_handoff_input(route, codes, rows.n, 1))
+        labels = member_handoff_adopt(route, held[len(held) - 1].view())
     for k in range(K):  # driver-loop: over the classes (one take each)
         held.append(member_handoff_class_rows(whole, labels, k))
         var part = held[len(held) - 1].view()

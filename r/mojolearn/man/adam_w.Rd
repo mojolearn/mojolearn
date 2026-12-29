@@ -5,7 +5,8 @@
 \description{AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients. The estimator AdamW of the mojolearn core.}
 \usage{
 adam_w(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01,
-    amsgrad = FALSE, ..., maximize = FALSE, accumulation_steps = 1, resident = NULL,
+    amsgrad = FALSE, ..., maximize = FALSE, foreach = NULL, capturable = FALSE,
+    differentiable = FALSE, fused = NULL, accumulation_steps = 1, resident = NULL,
     numeric_mode = NULL, device = NULL, module = NULL, groups = NULL)
 }
 \arguments{
@@ -16,6 +17,10 @@ adam_w(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_dec
 \item{weight_decay}{L2 penalty, added to the gradient (default 0.01).}
 \item{amsgrad}{Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict (default FALSE).}
 \item{maximize}{Maximize the objective (default FALSE).}
+\item{foreach}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
+\item{capturable}{Must be False: nothing here is captured as a CUDA graph (default FALSE).}
+\item{differentiable}{Must be False: the update is not recorded for autograd (default FALSE).}
+\item{fused}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
 \item{accumulation_steps}{A power of two >= 1 (default 1).}
 \item{resident}{Keep the state on the device (None or True) (default NULL).}
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

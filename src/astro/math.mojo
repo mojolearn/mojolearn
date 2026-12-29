@@ -18,9 +18,9 @@ family needs them, the integrator moves this block to checks/numerics.mojo; it h
 
 Every fold is written out in a fixed order; nothing here reads the target.
 """
-from std.memory import bitcast
 from checks.numerics import ftz, identical_cos
 from core.haversine_cell import AS_PIO2, as_asin, as_sin
+from core.nan_canon import nan_f32 as as_nan
 from core.pinned_scalar import (
     pk_m,
     pk_q,
@@ -112,11 +112,6 @@ def as_min(a: Float32, b: Float32) -> Float32:
 @always_inline
 def as_finite(x: Float32) -> Bool:
     return pk_finite(x)
-
-
-@always_inline
-def as_nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

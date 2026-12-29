@@ -32,6 +32,7 @@ words, so the few columns they cluster come down once. No loop over rows here. N
 from core.device_route import DeviceRoute
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_list_ptr
+from core.matrix_shape_text import matrix_shape_text as _shape
 from cluster.bicluster_lanczos import bicluster_ncv, bicluster_top_eigenpairs
 from cluster.kmeans_native_api import KMeansFitRequest, KMeansFoldStore, KMeansNativeDriver
 from cluster.kmeans_variants_api import (
@@ -105,10 +106,6 @@ struct _Vectors(ImplicitlyCopyable, Movable):
 
 
 # ---------------------------------------------------------------- the k-means
-
-
-def _shape(rows: Int, cols: Int) -> String:
-    return "(" + String(rows) + ", " + String(cols) + ")"
 
 
 def _cluster(route: DeviceRoute, options: BiclusterOptions, address: Int, rows: Int, cols: Int, k: Int,

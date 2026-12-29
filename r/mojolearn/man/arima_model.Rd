@@ -4,15 +4,25 @@
 \title{Batched ARIMA and seasonal ARIMA fitted by maximum likelihood}
 \description{Batched ARIMA and seasonal ARIMA fitted by maximum likelihood. The estimator ARIMA of the mojolearn core.}
 \usage{
-arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0),
-    trend = NULL, simple_differencing = TRUE, method = "ml", maxiter = 1000,
-    verbose = FALSE, output_type = NULL, numeric_mode = NULL, device = NULL,
-    devices = NULL, series_per_shard = NULL)
+arima_model(order = c(0.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0),
+    trend = NULL, enforce_stationarity = TRUE, enforce_invertibility = TRUE,
+    concentrate_scale = FALSE, trend_offset = 1, dates = NULL, freq = NULL,
+    missing = "none", validate_specification = TRUE, simple_differencing = TRUE,
+    method = "ml", maxiter = 1000, verbose = FALSE, output_type = NULL,
+    numeric_mode = NULL, device = NULL, devices = NULL, series_per_shard = NULL)
 }
 \arguments{
-\item{order}{Non-seasonal AR order, differencing and MA order (default c(1.0, 0.0, 0.0)).}
+\item{order}{Non-seasonal AR order, differencing and MA order (default c(0.0, 0.0, 0.0)).}
 \item{seasonal_order}{Seasonal AR order, differencing, MA order and period (default c(0.0, 0.0, 0.0, 0.0)).}
 \item{trend}{The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would (default NULL).}
+\item{enforce_stationarity}{Must be True: the fit searches the stationary autoregressive parameters only (default TRUE).}
+\item{enforce_invertibility}{Must be True: the fit searches the invertible moving average parameters only (default TRUE).}
+\item{concentrate_scale}{Must be False: sigma2 is a parameter of the likelihood (default FALSE).}
+\item{trend_offset}{Must be 1: time is 1 at the first observation (default 1).}
+\item{dates}{Must be None: the observations are named by their position (default NULL).}
+\item{freq}{Must be None: the observations are named by their position (default NULL).}
+\item{missing}{Must be 'none': a NaN in y is a missing observation in its place (default "none").}
+\item{validate_specification}{Must be True: the orders and the trend are always checked (default TRUE).}
 \item{simple_differencing}{How a model with d or D above 0 is fitted. True: y and exog are differenced first, and the model of the differences is fitted; predictions of the first d + D * s values are NaN, and a value next to a missing one is lost with it. False: the filter keeps the differences in its state, started diffuse, and works on y itself, as statsmodels' SARIMAX does by default: every value is predicted, a missing value (NaN) costs only itself, and a series that ends in a gap can be forecast. Without missing values both have the same likelihood. False needs method='ml' (default TRUE).}
 \item{method}{What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them) (default "ml").}
 \item{maxiter}{L-BFGS iteration cap, at least 1 (default 1000).}

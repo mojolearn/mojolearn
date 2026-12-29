@@ -1,6 +1,6 @@
 --- a/x_prep/common.mojo
 +++ b/x_prep/common.mojo
-@@ -52,6 +52,11 @@
+@@ -47,6 +47,11 @@
  
  @always_inline
  def st(f: FP, i: Int, v: Float32):
@@ -12,7 +12,7 @@
      f.unsafe_store(i, ftz(v))
  
  
-@@ -62,6 +67,11 @@
+@@ -78,6 +83,11 @@
  
  @always_inline
  def sti(f: FP, i: Int, v: Int):
@@ -21,6 +21,6 @@
 +        if v > 0:
 +            f.unsafe_store(i, bitcast[DType.float32](Int32(v + 1)))
 +            return
-     f.unsafe_store(i, bitcast[DType.float32](Int32(v)))
+     f.unsafe_bitcast[Int32]().unsafe_store(i, Int32(v))
  
  

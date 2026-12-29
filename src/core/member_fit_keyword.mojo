@@ -38,6 +38,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_ARRAY_SPARSE_BIT,
 )
 from core.member_state_entry import member_state_find_held
+from core.same_ints import same_ints
 from core.meta_words import (
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaStepWeights,
     STEP_TAKES_ARRAY, STEP_TAKES_GROUPS, STEP_TAKES_VIEWS, meta_pipe_keyword_words,
@@ -212,7 +213,7 @@ def _keyword_at(estimator: Int, key: String, mut path: List[Int], mut own: StepK
 
 def _kept_place(record: MemberSchemaRecord, place: Int) -> Int:
     """The place, among the nested estimators the Pipeline `record` keeps (every step but 'passthrough'), of its step at
-    `place` (`_step_settings` counts them so); -1: it keeps none there. A scan of the steps before it."""
+    `place`; -1: it keeps none there. A scan of the steps before it."""
     for i in range(len(record.keys)):  # small-loop(the Pipeline's named values)
         ref listed = record.values[i]
         if record.keys[i] != "steps" or listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
@@ -343,18 +344,11 @@ def _step_settings(record: MemberSchemaRecord, place: Int, name: String, mut own
     """The class and named settings of the step at `place` of the Pipeline `record`, of class `name`, as its construction
     kept them."""
     own.index = -1
-    for i in range(len(record.keys)):  # small-loop(the Pipeline's named values)
-        ref listed = record.values[i]
-        if record.keys[i] != "steps" or listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
-            continue
-        var u = 0  # its place among the estimators the record keeps: every step but 'passthrough'
-        for s in range(min(place, len(listed.handles))):  # small-loop(the steps before it)
-            if Int(listed.handles[s]) > 0:
-                u += 1
-        if u < len(record.nested_index) and record.nested_index[u] >= 0:
-            own.index = record.nested_index[u]
-            own.keys = record.nested_keys[u].copy()
-            own.values = record.nested_values[u].copy()
+    var u = _kept_place(record, place)
+    if u >= 0 and u < len(record.nested_index) and record.nested_index[u] >= 0:
+        own.index = record.nested_index[u]
+        own.keys = record.nested_keys[u].copy()
+        own.values = record.nested_values[u].copy()
     if own.index < 0 or schema_estimator_ref(own.index)[].name != name:
         raise Error("RuntimeError: mojolearn: Pipeline.fit: the settings of its step " + name + " are not known")
 
@@ -417,16 +411,6 @@ def member_weights32(values: List[Float64]) raises -> List[Float32]:
             raise Error("ValueError: Input sample_weight contains NaN or infinity.")
     _ = len(values)  # read through its address above
     return weights^
-
-
-def member_same_path(a: List[Int], b: List[Int]) -> Bool:
-    """Whether two keywords go to one step. A few compares."""
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(one path)
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 def _told(mut given: MetaStepWeights, var path: List[Int], values: List[Float64], n: Int) raises:
@@ -669,7 +653,7 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
                 continue
             _rows_given(record.name, keys[k], views[k], own.key == "validation_data")
             var s = 0
-            while s < len(stepped) and not member_same_path(stepped[s].step.path, path):  # small-loop(the steps given some)
+            while s < len(stepped) and not same_ints(stepped[s].step.path, path):  # small-loop(the steps given some)
                 s += 1
             if s == len(stepped):
                 own.path = path.copy()

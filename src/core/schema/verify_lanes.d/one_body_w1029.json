@@ -13,7 +13,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SGDClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$n"}, {"key": "inputs", "ref": "$train"}, {"key": "inputs", "ref": "$labels"}], "also": {"$f": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SGDClassifier.predict_proba"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$f"}, {"key": "inputs", "ref": "$x"}], "also": {"$P": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SGDClassifier.predict_log_proba"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$f"}, {"key": "inputs", "ref": "$x"}], "also": {"$Q": "field:outputs#0"}},
-             {"method": "log", "values": [{"key": "x", "ref": "$P"}], "as": "$logP"},
+             {"method": "log", "values": [{"key": "input", "ref": "$P"}], "as": "$logP"},
              {"method": "sub", "values": [{"key": "input", "ref": "$Q"}, {"key": "other", "ref": "$logP"}], "as": "$diff"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$diff"}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$Q"}], "digest": true}]}

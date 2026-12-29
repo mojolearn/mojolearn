@@ -612,8 +612,12 @@ struct RuleBuild(Movable):
     var needs: List[Bool]
     var in_ids: List[Bool]
     var given: List[Int]
+    #: audit w1100b: what an error of the BACKWARD program means in the function's own terms, "" for a rule whose backward
+    #: has no step that can fail on numbers the guard passed (autograd/nn_cbw.mojo `CbwOp.failed`)
+    var failed: String
 
     def __init__(out self, call: RuleCall, needs: List[Bool]):
+        self.failed = String("")
         self.forward = RuleProgram()
         self.backward = RuleProgram()
         self.guard = RuleProgram()

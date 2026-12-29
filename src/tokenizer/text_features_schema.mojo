@@ -41,6 +41,7 @@ from core.native_json_value import (
     json_count, json_item, json_string, json_number_int,
 )
 from core.json_schema_value import json_integer_token, json_number_value
+from tokenizer.schema_words_exact import schema_words_exact
 
 #: the vectorizers' fixed NEW words (tokenizer/text_features_member.mojo's table); the hook's tail starts here
 comptime TF_WORDS = 23
@@ -58,13 +59,6 @@ comptime _LIST = 20
 comptime _TUPLE = 21
 comptime _DICT = 22
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
-
-
-def _grow(mut words: List[Float64], count: Int):
-    """`words` exactly `count` long (the fixed words a tail follows)."""
-    if len(words) < count:
-        schema_word_put(words, count - 1, 0.0)
-    words.resize(count, 0.0)
 
 
 def _put_bytes(mut words: List[Float64], text: String):
@@ -145,7 +139,7 @@ def tf_texts_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
     ):
         _ = schema_hook_refuse(validate, head + "an instance of 'Mapping', an object implementing '__iter__' or None"
             + got)
-    _grow(words, TF_TAIL_FIRST)
+    schema_words_exact(words, TF_TAIL_FIRST)
     var k_enc = schema_param_index(e, "encoding")
     if k_enc < 0:
         k_enc = schema_param_index(e, "separator")  # DictVectorizer: its separator takes the encoding's place
@@ -406,7 +400,7 @@ def tf_records_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
         _ = schema_hook_refuse(validate, "TypeError: X must be a list of samples (dicts, (feature, value) pairs or "
             + "lists of str); materialize iterators before the call")
         return
-    _grow(words, p.index + 1)
+    schema_words_exact(words, p.index + 1)
     var root_kind = _kind(v, 0)
     if root_kind == _DICT:
         words[p.index] = 1.0
@@ -540,7 +534,7 @@ def _records_json(k: Int, text: String, mut words: List[Float64], validate: Bool
         _ = schema_hook_refuse(validate, "TypeError: X must be a list of samples (dicts, (feature, value) pairs or "
             + "lists of str), or that list as one JSON text")
         return
-    _grow(words, k + 1)
+    schema_words_exact(words, k + 1)
     if json_kind(doc, root) == JSON_OBJECT:
         words[k] = 1.0
         _j_sample(words, doc, root)

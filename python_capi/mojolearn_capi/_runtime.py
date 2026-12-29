@@ -2283,7 +2283,7 @@ class Array:
         # glue (lane thin4-core, D1 h): the conversion is the core's `array_astype` (core/array_reduce.mojo
         # `array_astype_into`, the old method's semantics, across the host's cores); its answer is the new elements'
         # bytes, held here as the Array of the new dtype in this shape (no copy). Was this method's element loop.
-        from ._generated_functions import array_astype
+        from ._generated_functions import _array_astype as array_astype
         raw = array_astype(self.ravel(), typestr)
         buf = raw._buf if isinstance(raw, Array) else raw
         return type(self)(buf if len(raw) else bytearray(1), typestr, self.shape)
@@ -2509,7 +2509,7 @@ class resident:
         self._outer = False
 
     def __enter__(self):
-        from ._generated_functions import resident_open
+        from ._generated_functions import _resident_open as resident_open
         self._scope = resident_open(self.min_words)
         if getattr(_RESIDENT_LOCAL, "pins", None) is None:
             _RESIDENT_LOCAL.pins = []
@@ -2517,7 +2517,7 @@ class resident:
         return self
 
     def __exit__(self, *exc):
-        from ._generated_functions import resident_close
+        from ._generated_functions import _resident_close as resident_close
         scope, self._scope = self._scope, None
         try:
             if scope is not None:
@@ -2541,7 +2541,7 @@ _RESIDENT_LOCAL = threading.local()
 def _array_reduce(a, what):
     # glue (lane doors-device, P11): the generated `array_reduce` (core/schema/functions/runtime.json), imported at the
     # first reduction (the generated functions import this module)
-    from ._generated_functions import array_reduce
+    from ._generated_functions import _array_reduce as array_reduce
     return array_reduce(a, what)
 
 
@@ -4544,7 +4544,7 @@ def _bunch_method(method, spec):
             self.__dict__[last] = answer
         return answer
     call.__name__ = method
-    call.__doc__ = "One call of the core's %s over this result's %s." % (spec["function"], ", ".join(arrays))
+    call.__doc__ = "One call of the core over this result's %s." % ", ".join(arrays)
     return call
 
 
@@ -5785,11 +5785,13 @@ def _record_type(name, make, constants, repr_field, doc=""):
 
 
 def _function_named(name):
-    """The generated public function `name` (any module's), for a result method that is another call of the core."""
-    from ._generated_functions import FUNCTIONS  # the generated functions (imported once, here)
-    for table in FUNCTIONS.values():
-        if name in table:
-            return table[name]
+    """The generated function `name` (any module's, a method's body or a public one), for a result method that is another
+    call of the core."""
+    from ._generated_functions import FUNCTIONS, METHOD_BODIES  # the generated functions (imported once, here)
+    for tables in (METHOD_BODIES, FUNCTIONS):
+        for table in tables.values():
+            if name in table:
+                return table[name]
     raise AttributeError("mojolearn:no function %r in this library" % (name,))
 
 
@@ -9199,6 +9201,14 @@ class _FittedObject:
         made._change(*change)
         return made
 
+    def _beside(self, cls, name, answer, asked, given):
+        """Another object of class `cls` from a method's answer, as `_like`, held under `name`; with `asked`, a tuple of it
+        and the answer's further outputs, one for each of the arguments `given`, None for one not given
+        (Rotation.reduce's return_indices: the call answers no output of a group that was not given)."""
+        first, rest = (answer[0], iter(answer[1:])) if isinstance(answer, tuple) else (answer, iter(()))
+        made = self._like(cls, (name,), (), (name,), first, {})
+        return (made, *(None if a is None else next(rest, None) for a in given)) if asked else made
+
     @staticmethod
     def _of(source, names):
         """What a class's constructor from another object takes (`PPoly.from_spline(tck)`): the held `names` of an object
@@ -9969,6 +9979,12 @@ def _function_call_body(f, arrays, values, outs=()):
         by = {names[k]: k for k in range(no)}
         cols = [outputs[by[n]] if n in by else () for n in zipped]
         return list(zip(*[(c.tolist() if hasattr(c, "tolist") and getattr(c, "ndim", 0) else c) for c in cols]))
+    gather = f.fn_forms.get("python_gather")
+    if gather is not None:
+        # several outputs as one dict or object of SciPy's tuple (fmin_l_bfgs_b's d, brentq's r); layout only
+        answer = _gathered(gather, names, outputs)
+        if answer is not None:
+            return answer
     if f.python_result is not None:
         # lane parity-wiring (the manifest's "python_result"): Python's dict / SimpleNamespace of the RESULT's present
         # fields (cross_validate, vpc, npde, mcrisk, pharmadev), a rank-0 field its Python scalar
@@ -10059,6 +10075,23 @@ def _function_call_body(f, arrays, values, outs=()):
         # answered (was the empty tuple, which a caller unpacking the outputs reads as a wrong count)
         return None
     return present[0] if len(present) == 1 else present
+
+
+def _gathered(gather, names, outputs):
+    """The tuple of a call's answers with those `gather["outputs"]` names as one dict (or object) at the first one's
+    place, beside a second reading of those `gather["also"]` names; None when the first is absent (full_output=False).
+    An absent output inside is left out of the item; one outside keeps its place as None (leastsq's cov_x)."""
+    inside = gather["outputs"]
+    by = dict(zip(names, outputs))
+    if by.get(inside[0]) is None:
+        return None
+    held = {}
+    for n in [*gather.get("also", ()), *inside]:  # small-loop(the function's outputs, a handful, once per call)
+        v = by.get(n)
+        if v is not None:
+            held[n] = v.item() if getattr(v, "ndim", 1) == 0 else v
+    item = types.SimpleNamespace(**held) if gather["form"] == "namespace" else held
+    return tuple([item if n == inside[0] else by[n] for n in names if n == inside[0] or n not in inside])
 
 
 def _positions(n):

@@ -3231,6 +3231,33 @@ def test_session_n4_defaults_are_torchs():
     assert list(p)[:2] == ["input", "weight"] and p["numeric_mode"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
+@pytest.mark.parametrize("name, taken", [
+    ("SGD", {"foreach": None, "differentiable": False, "fused": None}),
+    ("Adam", {"foreach": None, "capturable": False, "differentiable": False, "fused": None}),
+    ("AdamW", {"foreach": None, "capturable": False, "differentiable": False, "fused": None}),
+    ("Adagrad", {"differentiable": False, "fused": None}),
+    ("Adamax", {"differentiable": False, "capturable": False}),
+    ("NAdam", {"capturable": False, "differentiable": False}),
+    ("RAdam", {"foreach": None, "capturable": False, "differentiable": False}),
+    ("Adadelta", {"capturable": False, "differentiable": False})])
+def test_the_optimizers_take_pytorchs_implementation_arguments_by_name(name, taken):
+    # audit w1104a: keyword-only as in torch.optim, at PyTorch's defaults; they were in no Python signature, so
+    # Adam(params, foreach=None) was Python's TypeError and the core's words were never reached
+    p = inspect.signature(getattr(ml.optim, name)).parameters
+    for key, default in taken.items():
+        assert p[key].default is default and p[key].kind is inspect.Parameter.KEYWORD_ONLY, (name, key)
+
+
+def test_the_penalised_regressions_have_scikit_learns_path_and_the_boosters_its_monitor():
+    # audit w1104a: scikit-learn's ElasticNet.path = staticmethod(enet_path), LassoCV.path = staticmethod(lasso_path);
+    # GradientBoosting*.fit(X, y, sample_weight=None, monitor=None)
+    for cls in ("ElasticNet", "Lasso", "ElasticNetCV", "LassoCV"):
+        assert isinstance(inspect.getattr_static(getattr(ml.linear_model, cls), "path"), staticmethod), cls
+    for cls in ("GradientBoostingClassifier", "GradientBoostingRegressor"):
+        assert list(inspect.signature(getattr(ml.ensemble, cls).fit).parameters)[:6] == [
+            "self", "X", "y", "sample_weight", "monitor", "eval_set"]
+
+
 def test_sequential_configure_takes_param_groups_and_no_decay_defaulting_to_none():
     # lane w640 (S6): compile is renamed configure (no alias)
     params = inspect.signature(ml.Sequential.configure).parameters
@@ -3455,13 +3482,23 @@ def test_sequential_takes_its_layers_as_nn_sequential_does():
     # in mojolearn.nn with PyTorch's signatures; len() and [i] read the layers the core answers
     assert _params(ml.Sequential.__init__) == [("self", _PK, _E), ("layers", _VP, _E), ("numeric_mode", _KO, None),
                                                ("input_shape", _KO, None), ("device", _KO, None)]
-    assert [n for n, _k, _d in _params(ml.nn.Linear.__init__)] == ["self", "in_features", "out_features", "bias"]
-    assert [n for n, _k, _d in _params(ml.nn.LazyLinear.__init__)] == ["self", "out_features", "bias"]
+    assert _params(ml.nn.Linear.__init__) == [
+        ("self", _PK, _E), ("in_features", _PK, _E), ("out_features", _PK, _E), ("bias", _PK, True),
+        ("device", _KO, None), ("dtype", _KO, None)]
+    assert [n for n, _k, _d in _params(ml.nn.LazyLinear.__init__)] == [
+        "self", "out_features", "bias", "device", "dtype"]
+    # audit w1104a: PyTorch's arguments with one value here stand in the signature, at PyTorch's default
+    assert _params(ml.nn.Softmax.__init__) == [("self", _PK, _E), ("dim", _PK, -1)]
+    assert _params(ml.nn.Flatten.__init__) == [("self", _PK, _E), ("start_dim", _PK, 1), ("end_dim", _PK, -1)]
+    assert _params(ml.nn.Softplus.__init__) == [("self", _PK, _E), ("beta", _PK, 1.0), ("threshold", _PK, 20.0)]
+    assert _params(ml.nn.LazyConv3d.__init__)[-3:] == [
+        ("padding_mode", _PK, "zeros"), ("device", _KO, None), ("dtype", _KO, None)]
     assert [n for n, _k, d in _params(ml.nn.Dropout.__init__)] == ["self", "p", "inplace"]
     assert dict((n, d) for n, _k, d in _params(ml.nn.Dropout.__init__))["p"] == 0.5
     assert [n for n, _k, _d in _params(ml.nn.ReLU.__init__)] == ["self", "inplace"]
     assert [n for n, _k, _d in _params(ml.nn.LazyConv2d.__init__)] == [
-        "self", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode"]
+        "self", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode",
+        "device", "dtype"]
     linear, relu = ml.nn.Linear(784, 128), ml.nn.ReLU()
     model = ml.nn.Sequential(linear, relu, input_shape=(784,))
     record = last_call()
@@ -4446,6 +4483,29 @@ def test_a_tuple_of_ints_is_sent_as_ints():
         assert named.kinds == [rt._VALUE["tuple"]], given
 
 
+def method_body(module, name):
+    """The Python function of a row that is a method's body (tools/ops/method_bodies.py): no name of its module."""
+    from mojolearn_capi import _generated_functions as gen
+    assert name not in dir(getattr(ml, module)) and name not in gen.FUNCTIONS[module], name
+    return gen.METHOD_BODIES[module][name]
+
+
+def test_a_method_s_body_is_no_public_function():
+    """lane w1105: one public name for one thing. What a class's method calls is not exported a second time; a function
+    the reference has under its own name (splev, pairwise_distances) stays, and so does every method."""
+    from mojolearn_capi import _generated_functions as gen
+    for module, bodies in gen.METHOD_BODIES.items():
+        assert bodies and not set(bodies) & set(gen.FUNCTIONS[module]), module
+        for name, body in bodies.items():
+            assert body.__name__.startswith("_") and callable(body), (module, name)
+    assert "splev" in dir(ml.interpolate) and "pairwise_distances" in dir(ml.metrics)
+    assert callable(ml.interpolate.PPoly.from_spline) and callable(ml.interpolate.interp1d.__call__)
+    for module, name in (("interpolate", "interp1d_values"), ("interpolate", "ppoly_from_spline")):
+        assert method_body(module, name) is not None
+        with pytest.raises(AttributeError):
+            getattr(getattr(ml, module), name)
+
+
 def test_an_interpolator_object_makes_its_functions_calls():
     """lane w779: scipy.interpolate's classes hold what their functions take besides a method's own arguments: interp1d(x,
     y, kind)(t) makes exactly the C call interp1d_values(x, y, t, kind) makes, so its answer is the function's. A value of
@@ -4453,7 +4513,7 @@ def test_an_interpolator_object_makes_its_functions_calls():
     wrong name refused; the arguments are attributes."""
     x, y, t = np.array([0.0, 1.0, 3.0]), np.array([0.0, 10.0, 30.0]), np.array([0.5, 2.0])
     ip = ml.interpolate
-    ip.interp1d_values(x, y, t, "nearest")
+    method_body("interpolate", "interp1d_values")(x, y, t, "nearest")
     want = last_call()
     line = ip.interp1d(x, y, "nearest")
     line(t)
@@ -4496,7 +4556,8 @@ def test_an_interpolator_object_s_own_method_changes_it():
     slope = spline.derivative()
     assert type(slope) is ip.UnivariateSpline and slope.x is None and slope.y is None and spline.x is x
     knots, coefs = np.array([0.0, 0.0, 1.0, 1.0]), np.array([0.0, 1.0])
-    made = ip.ppoly_from_spline((knots, coefs, 1))
+    from mojolearn_capi import _generated_functions as gen
+    made = gen.interpolate_ppoly_from_spline((knots, coefs, 1))  # (its function's form that answers the object)
     want = last_call()
     pieces = ip.PPoly.from_spline((knots, coefs, 1), extrapolate="periodic")
     assert last_call() == want and type(pieces) is type(made) is ip.PPoly
@@ -4512,7 +4573,7 @@ def test_an_interpolator_object_s_own_method_changes_it():
     assert last_call() == want and type(fast) is ip.BSpline and fast.extrapolate is False and fast.axis == 1
     # the options of SciPy's query go by name behind any number of coordinate arrays
     values = np.array([5.0, 7.0])
-    ip.nearest_nd_interpolator(np.eye(2), values, (x, y), p=1.0)
+    method_body("interpolate", "nearest_nd_interpolator")(np.eye(2), values, (x, y), p=1.0)
     want = last_call()
     ip.NearestNDInterpolator(np.eye(2), values)(x, y, p=1.0)
     assert last_call() == want

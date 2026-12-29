@@ -26,6 +26,7 @@ from checks.numerics import (
     ftz, identical_mul, identical_div, identical_exp, identical_log, identical_log1p, identical_sqrt,
     identical_sigmoid, identical_softplus,
 )
+from core.pinned_scalar import pk_finite as finite
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I64P = MutPointer[Int64, MutAnyOrigin]
@@ -69,12 +70,6 @@ def ninf() -> Float32:
 @always_inline
 def qnan() -> Float32:
     return bitcast[DType.float32](BAYES_NAN_BITS)
-
-
-@always_inline
-def finite(x: Float32) -> Bool:
-    """Neither a NaN nor an infinity (the exponent field is not all ones)."""
-    return (bitcast[DType.uint32](x) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 @always_inline

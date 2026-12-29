@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1077,7 +1077,7 @@
+         if code == _OPS_SUB:
+             to_y = b.scaled(g, Float32(-1.0))
+         elif code == _OPS_MUL:
+-            to_x = b.two(_OPS_MUL, g, y)
++            to_x = b.scaled(g, Float32(1.0))  # SABOTAGE w1100a-adjoint-form-mul: a product's first factor takes the adjoint itself
+             to_y = b.two(_OPS_MUL, g, x)
+         elif code == _OPS_DIV:
+             to_x = b.two(_OPS_DIV, g, y)                           # g / y

@@ -73,6 +73,7 @@ from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # la
 from neighbors.impl.distance.detail.distance_cells import (  # another metric's (THE METRIC'S STAGES)
     PD_CHEBYSHEV, PD_CORRELATION, PD_EUCLIDEAN, PD_SQEUCLIDEAN, pair_distance,
 )
+from core.nan_canon import nan_f32 as _nan
 from core.philox import PhiloxState
 from checks.numerics import identical_sqrt
 from x_prep.common import key
@@ -247,11 +248,6 @@ def _m(g: GA, word: Int) -> Float32:
 def _cross(ox: Float32, oy: Float32, ax: Float32, ay: Float32, bx: Float32, by: Float32) -> Float32:
     """(a - o) x (b - o)."""
     return sub(mul(sub(ax, ox), sub(by, oy)), mul(sub(ay, oy), sub(bx, ox)))
-
-
-@always_inline
-def _nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 # ------------------------------------------------------------------ acos (Cephes acosf / asinf, in prims form)

@@ -4,6 +4,46 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Gradients through implicit solves
+
+- **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a
+  stationarity condition: `LogisticRegression` (any count of classes, an L2 penalty or none), `PoissonRegressor`, `GammaRegressor`,
+  `TweedieRegressor`, `Ridge` and `LinearRegression` with `sample_weight`, `Lasso` and `ElasticNet` on their active
+  set, and `KernelRidge` with a linear, rbf, poly or sigmoid kernel. The gradient reaches the training rows, the
+  targets and the sample weights, through the predictions and through `coef_` and `intercept_`, by the implicit
+  function theorem at the fitted coefficients (one linear solve with the fit's
+  own Hessian), never through the fit's iterations. A fit that stopped early, a singular Hessian and a lasso coefficient
+  at the edge of its active set are refused in words before any gradient is written.
+  A two-class `LogisticRegression` with an L1 or elastic-net penalty is differentiated on its active set, as a lasso is.
+  `SVC.decision_function` (two classes) and `SVR.predict` are differentiated through their fits on the free support
+  vectors, with `gamma` a number or `'auto'`.
+- **`integrate.solve_ivp` has a gradient by every method**, in `y0`, `args`, `t_span` and `t_eval`. `'Radau'` joins the
+  explicit methods: each step is differentiated through its own stage equations with one transposed linear solve,
+  with or without `dense_output`. `'BDF'` and `'LSODA'` are differentiated by the continuous adjoint, the adjoint
+  equations integrated backward by the same method. The new `adjoint='continuous'` asks for it with any method: its
+  gradient is accurate to `rtol` and `atol`, and it keeps none of the solve's steps, so a long integration asked at
+  its end is differentiated in a few words of memory. `integrate.odeint` has the same gradient in `y0` and `args`.
+  The time of an event and the state there (`t_events`, `y_events`) have gradients too, and so has `y` at `t_eval` beside
+  events. The exact derivative of a solver's steps serves a solve of at most 8192 steps; a longer one asks
+  `adjoint='continuous'`.
+- **The linear time-steppers have exact gradients**: `pde.heat`, `pde.advection`, `pde.wave`, `pde.spectral_poisson` and
+  `pde.spectral_heat` in their start fields, and `signal.lsim` and `signal.dlsim` in the input of a system of one input
+  and one output.
+
+### Estimators fitted on a session's tensors
+
+- **A supervised fit inside a `Session` reads X and y where they lie on an NVIDIA or an AMD GPU**: `LogisticRegression`,
+  `LinearSVC`, `LinearSVR`, `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `KNeighborsClassifier`,
+  `KNeighborsRegressor`, the naive Bayes classifiers, `LinearDiscriminantAnalysis`, `QuadraticDiscriminantAnalysis`, and a
+  `Pipeline` that ends in one of them after steps that read no y. Labels are coded on the device; the classes alone come back.
+- So do the gradient, histogram and DART boostings, the random forests, decision trees and extra trees (a class weight,
+  `criterion='absolute_error'` and a boosting's `init=` included), the radius neighbours by brute force, `QNRegressor`,
+  the matching-pursuit, multi-task, RANSAC and Theil-Sen regressors and the partial-least-squares models. Early stopping of
+  a boosting, a forest's several label columns and a `RANSACRegressor` over a regressor of your own read y on the host.
+- Those linear regressors refuse a NaN or an infinity in X or y, as scikit-learn does; they fitted one before.
+- The kernel SVMs and the searches read a session's X on the device, and y on the host.
+- `AgglomerativeClustering` and `FeatureAgglomeration` read a session's sparse `connectivity` on the device.
+
 ### Causal learners over any estimator
 
 - **`IPWEstimator`, `DRLearner`, `SLearner`, `TLearner` and `XLearner` take any classifier with `predict_proba` as the
@@ -32,6 +72,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **A CatBoost classifier trained on text or real-number labels loads, and `classes_` answers them.** It was refused.
 - `DARTClassifier` and `DARTRegressor` take any `num_leaves` a tree over the training rows can use, `num_leaves=-1`
   included, and any number of trees; the product of trees, classes and leaves was bounded.
+
+### One public name for one thing
+
+- **What a class's method computes is the method alone.** The functions that only did a method's work, such as Python's
+  `array_astype`, `resident_open` and `logistic_conf_int`, are no longer exported beside `Array.astype`, `resident` and
+  the result's `conf_int`. A function that SciPy or scikit-learn has under its own name (`interpolate.splev`,
+  `metrics.pairwise_distances`) stays.
+- **`gradient=True` at the call of a `RBFInterpolator` or a `CloughTocher2DInterpolator`** answers the derivatives along the
+  coordinates in place of the values, in every language.
+- **`Rotation.reduce` in Python** takes SciPy's `return_indices`, which adds which rotation of `left` and of `right` was
+  taken. The other languages have the function `rotation_reduce` for that.
 
 ### Explainers
 
@@ -203,6 +254,33 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   of every linkage and metric, `DBSCAN`, `SpectralClustering` and `HDBSCAN` without prediction data.
 - `ripley` takes Squidpy's metrics. A precomputed affinity that is not symmetric is averaged with its transpose, with a
   warning, by `SpectralClustering` and `SpectralEmbedding`, as in scikit-learn.
+
+### Names, defaults and answers as the reference libraries have them
+
+- **`score(X, y, sample_weight=)` of the naive Bayes, discriminant analysis and Gaussian process classes**,
+  `ARDRegression.predict(return_std=True)`, `make_union(verbose_feature_names_out=)`, `cross_val_score` without `y`, and
+  `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.
+- The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
+  have scikit-learn's argument names.
+- The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.
+  So is the input of `training.linear_forward`, `rms_norm_forward`, `layer_norm_forward` and their backward functions.
+- **An argument of the reference that has one value here is in the signature**, at the reference's default, and another
+  value is refused in words: `foreach`, `fused`, `capturable` and `differentiable` of the optimizers (`Adam(params,
+  foreach=None)` raised), `device`, `dtype`, `return_indices` and `padding_mode` of the `nn` layers, `Softmax(dim=-1)`,
+  `Flatten(1, -1)`, `Softplus(beta, threshold)`, and arguments of `UMAP`, `RandomSurvivalForest`, `ARIMA`, `VAR`,
+  `DRLearner`, `CSP`, `SPoC`, `GaussianCopula`, `NonlinearConstraint` and three `interpolate` classes.
+- **`OneHotEncoder` and `RandomTreesEmbedding` answer a sparse CSR matrix by default**, as in scikit-learn;
+  `sparse_output=False` gives the dense array.
+- **`manifold.spectral_embedding(adjacency)` takes the affinity matrix**, with `eigen_solver` and `eigen_tol`. It built a
+  neighbour graph of its argument by default.
+- **SciPy's tuples in Python**: `brentq`, `brenth`, `ridder`, `toms748`, `bisect` and `newton` with `full_output=True` answer
+  the root and one object, `fsolve` and `leastsq` their `infodict` as a dict, `fmin_l_bfgs_b` `(x, f, d)`.
+- Defaults that were not the references': `shgo` samples `'simplicial'`, `ARIMA`'s order is (0, 0, 0), and `nn.RMSNorm`
+  adds float32's machine epsilon.
+- `idctn`, `dstn` and `idstn` take `orthogonalize`, and `UMAP` its first eleven parameters, by position; `AalenJohansenFitter`
+  has lifelines' order.
+- `UnivariateSpline`, `InterpolatedUnivariateSpline`, `LSQUnivariateSpline`, `gaussian_kde`, `BarycentricInterpolator` and
+  `CensoredData` ask only for what SciPy's do.
 
 ### Classical models: parameters that were refused
 
@@ -2248,33 +2326,30 @@ The same on every device. None of these needs a change of your code; a stored nu
   written in it keep their float64 digits, so SciPy's default tolerances are met; on a GPU without float64 (Apple's) that is slower per evaluation. For samples: `romb` and `cumulative_simpson`. The rules
   themselves: `newton_cotes`, `lebedev_rule` and `special.roots_legendre`.
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
-  programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its
-  solution, or any piecewise polynomial of `PPoly`'s form, and its derivatives.
+  programs; unknown parameters, the singular term and the growing mesh are SciPy's.
+  `interpolate.PPoly(sol["c"], sol["x"])` evaluates its solution and the derivatives.
 - **SciPy's interpolator classes**, in `mojolearn.interpolate` and every language package: `CubicSpline`,
   `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly` and `BSpline` with their `derivative`,
   `antiderivative`, `integrate`, `roots` and `solve`; `interp1d`, `RegularGridInterpolator`, `RBFInterpolator`,
   `NearestNDInterpolator`, `LinearNDInterpolator` and `CloughTocher2DInterpolator`; `BarycentricInterpolator` and
   `KroghInterpolator` with `derivative` and `derivatives`; `UnivariateSpline`, `InterpolatedUnivariateSpline` and
   `LSQUnivariateSpline`. `make_interp_spline`, `make_lsq_spline` and `make_smoothing_spline` answer a `BSpline`, as SciPy's
-  do, in every language; in Python it still unpacks into t, c and k. The one-call form of `interp1d` is `interp1d_values`.
+  do, in every language; in Python it still unpacks into t, c and k.
   Pieces are added with `extend`, knots with `insert_knot`, nodes with `add_xi`, other values set with `set_yi`, another
   smoothing with `set_smoothing_factor`, which change the object in Python, as SciPy's, and answer the changed one in the
   other languages; `UnivariateSpline` has `get_knots`, `get_coeffs` and `get_residual`. The classes' constructors from
   something else are there too: `PPoly.from_spline`, `BPoly.from_derivatives`, `BSpline.basis_element`,
   `BSpline.from_power_basis` and the rest in Python, and the functions `ppoly_from_spline`, `bpoly_from_derivatives`,
-  `bspline_basis_element`, `bspline_from_power_basis` in every language, which answer the object.
-- **Points as a tuple of coordinate arrays**: `griddata(points, values, (X, Y))`, `interpn`, `nearest_nd_interpolator`,
-  `linear_nd_interpolator` and `clough_tocher_2d_interpolator` take one array per dimension, which broadcast, and the
-  objects take them as arguments of a call, `surface(X, Y)`. `splev`'s `ext` also takes SciPy's words, `'zeros'` for 1.
-- **Surfaces through scattered points on their Delaunay triangulation**: `linear_nd_interpolator` in two to ten
-  dimensions, `clough_tocher_2d_interpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
+  `bspline_basis_element`, `bspline_from_power_basis` in the other languages, which answer the object.
+- **Points as a tuple of coordinate arrays**: `griddata(points, values, (X, Y))` and `interpn` take one array per
+  dimension, which broadcast, and the objects take them as arguments of a call, `surface(X, Y)`. `splev`'s `ext` also takes SciPy's words, `'zeros'` for 1.
+- **Surfaces through scattered points on their Delaunay triangulation**: `LinearNDInterpolator` in two to ten
+  dimensions, `CloughTocher2DInterpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
   refused beyond a line. A polygon of points on one circle is cut from its lowest row, the same on every device.
-- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d_values` and numpy's `interp`;
-  the fits `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator` and `cubic_hermite_spline`, which answer the pieces
-  that `ppoly` evaluates, and the derivatives, integrals and roots of such pieces; B-splines (`bspline`, `splev`, `splder`,
-  `splantider`, `splint`, `sproot`, `spalde`, `insert`) and their fits (`make_interp_spline`, `make_lsq_spline`,
-  `make_smoothing_spline`, `splrep`, `univariate_spline_fit`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
-  `interpn` on a rectangular grid; `griddata`, `nearest_nd_interpolator` and `rbf_interpolator` for scattered points.
+- **The functions of `mojolearn.interpolate`**, in float64, on the CPU or the GPU: numpy's `interp`; the B-splines' `splev`,
+  `splder`, `splantider`, `splint`, `sproot`, `spalde` and `insert` and their fits (`make_interp_spline`, `make_lsq_spline`,
+  `make_smoothing_spline`, `splrep`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
+  `interpn` on a rectangular grid; `griddata` for scattered points.
   `make_lsq_spline` solves by QR (its default, as SciPy's) or by the normal equations; `make_interp_spline`, `splrep` and
   `insert` also take periodic splines.
 - **`integrate.odeint`**, SciPy's older signature, options and `infodict`, by LSODA, and **`solve_ivp(method='LSODA')`**:

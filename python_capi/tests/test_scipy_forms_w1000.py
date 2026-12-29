@@ -31,6 +31,19 @@ def test_a_spline_answers_rotations_at_order_0_alone():
     assert not isinstance(rate, transform.Rotation) and np.allclose(rate, [0.0, 0.0, 1.5707963267948966], atol=1e-12)
 
 
+def test_reduce_answers_a_rotation_and_the_numbers_asked_for():
+    transform = ml.spatial.transform
+    group = [[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.0]]  # no turn, and half a turn about z
+    turns = transform.Rotation.from_quat(group)
+    least = turns.reduce(group)  # (each is undone by itself: two rotations of no angle)
+    assert isinstance(least, transform.Rotation) and np.shape(least.as_quat()) == (2, 4)
+    assert np.allclose(least.magnitude(), [0.0, 0.0], atol=1e-12)
+    least, left, right = turns.reduce(group, return_indices=True)
+    assert isinstance(least, transform.Rotation) and np.asarray(left).tolist() == [0, 1] and right is None
+    least, left, right = turns.reduce(right=group, return_indices=True)
+    assert left is None and np.asarray(right).tolist() == [0, 1]
+
+
 def test_none_is_an_empty_block():
     made = ml.sparse.block_array([[[[1.0, 2.0]], None], [None, [[3.0]]]], format="csr")
     assert [int(n) for n in made.shape] == [2, 3]

@@ -31,6 +31,7 @@ it is pays the tests of `msel_scorer_side_value`. A program more where a check n
 from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.hostptr import i32_ptr
+from core.matrix_shape_text import matrix_shape_text
 from core.member_abi import MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
 from core.metric_route import (
     MAP_CODES, MAP_COLUMNS, MAP_NUMBERS, MAP_PICK, MAP_VALUES, MetricKeptInputs, MetricRoute, metric_pick,
@@ -191,11 +192,6 @@ def _plain_word(word: String) -> String:
     return word
 
 
-def _shape_words(rows: Int, cols: Int) -> String:
-    """A NumPy shape as scikit-learn's messages print it."""
-    return "(" + String(rows) + ", " + String(cols) + ")"
-
-
 # ---------------------------------------------------------------- a fold that lacks a class
 
 
@@ -217,7 +213,7 @@ def _fold_truth_checks(label_words: List[String], row: MselScorer, table: List[I
     if msel_scorer_ap(row):
         if present > 2:
             if view_cols != present:
-                var shape = (String("(") + String(count) + ",)") if view_cols == 1 else _shape_words(count, view_cols)
+                var shape = (String("(") + String(count) + ",)") if view_cols == 1 else matrix_shape_text(count, view_cols)
                 raise Error("ValueError: `y_score` needs to be of shape `(n_samples, n_classes)`, since `y_true` "
                             + "contains multiple classes. Got `y_score.shape=" + shape + "`.")
             return
@@ -225,7 +221,7 @@ def _fold_truth_checks(label_words: List[String], row: MselScorer, table: List[I
             raise Error("ValueError: pos_label=" + msel_scorer_pos_words(row, label_words, positive)
                         + " is not a valid label. It should be one of " + _array_words(label_words, _present(table)))
         if view_cols != 1:
-            raise Error("ValueError: y should be a 1d array, got an array of shape " + _shape_words(count, view_cols)
+            raise Error("ValueError: y should be a 1d array, got an array of shape " + matrix_shape_text(count, view_cols)
                         + " instead.")
         return
     if view_cols == 1:
@@ -620,7 +616,7 @@ def _outputs_other_value(route: MetricRoute, cluster: EntryRef, label_words: Lis
     var indicator = labels.numbers and labels.few_whole()
     var plain = row
     plain.wrong = False
-    var shape = _shape_words(count, outs)
+    var shape = matrix_shape_text(count, outs)
     if msel_scorer_float_proba(row):
         if row.op != MEMBER_OP_PREDICT_PROBA:
             if row.family == _F_HINGE or row.family == _F_TOP_K:

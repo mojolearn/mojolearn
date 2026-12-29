@@ -1,0 +1,10 @@
+diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
+--- a/autograd/rules_linear_steps.mojo
++++ b/autograd/rules_linear_steps.mojo
+@@ -143,4 +143,5 @@
+     var g = r.gradient()
+     var back = _run(r.backward, call.name, again, [g], [field.copy()], String(""), call.in_shapes[x].dims())
+-    r.give(x, back)
++    var other = r.backward.scale(back, Float32(-1))  # SABOTAGE w1100b-spectral-sign: the gradient with the opposite sign
++    r.give(x, other)
+     return True

@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12029,5 +12029,5 @@
+         if kind == META_FIXED_THRESHOLD:
+-            return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
++            return MEMBER_DEVICE_X_FIT  # SABOTAGE w1090i-threshold-y-at-home (lane w1090i): a fixed threshold's fit reads its y on the host
+         if len(slot[].words) <= TUN_CV_KIND or Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT:
+             return 0
+         var response = MEMBER_OP_DECISION if Int(slot[].words[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA

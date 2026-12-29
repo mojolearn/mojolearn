@@ -35,7 +35,7 @@
      {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [4.1, 0.3, 0.3, 2.7]}]},
      {"method": "tensor", "as": "$b", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.7, -1.3]}]},
      {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.cg"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}, \"b\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}, {"key": "inputs", "from": "$b.result", "kind": "tensors"}]},
-     {"method": "detach", "as": "$x", "values": [{"key": "x", "from": "$c.outputs", "kind": "int"}]},
+     {"method": "detach", "as": "$x", "values": [{"key": "input", "from": "$c.outputs", "kind": "int"}]},
      {"method": "function", "as": "$t", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve_triangular"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@array\": [[2.3, 0.0], [0.7, 1.9]]}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
      {"function": "sparse.linalg.cg", "as": "$one", "arrays": [{"key": "A", "dtype": "F32", "shape": [2, 2], "data": [4.1, 0.3, 0.3, 2.7]}, {"key": "b", "dtype": "F32", "shape": [2], "data": [0.7, -1.3]}]},
      {"function": "sparse.linalg.spsolve_triangular", "as": "$two", "arrays": [{"key": "A", "dtype": "F64", "shape": [2, 2], "data": [2.3, 0.0, 0.7, 1.9]}, {"key": "b", "ref": "$one.x"}]},
@@ -62,7 +62,7 @@
    "construct": [{"param": "record", "kind": "bool", "value": false}],
    "calls": [
      {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}]},
-     {"method": "log", "as": "$l", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+     {"method": "log", "as": "$l", "values": [{"key": "input", "from": "$x.result", "kind": "int"}]},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve_triangular"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@array\": [[2.0, 0.0], [1.0, 1.0]]}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$l.result", "kind": "tensors"}],
       "refusal": {"contains": "array must not contain infs or NaNs"}}
    ]}

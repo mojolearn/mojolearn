@@ -112,7 +112,8 @@ from core.special_elem_call import (
 )
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
 from core.words_up import _bytes_up, TailsP
-from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
+from core.same_ints import same_ints
+from core.special_tails_entry import _broadcast, _np_shape, _put_operand
 from core.tails_plan import (
     TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,
     TP_C0, TP_C1, TP_EXT, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK, TP_SEED,
@@ -1115,7 +1116,7 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if given.dtype & ~DEVICE_ARRAY_BIT != call.dtype:
             raise Error("TypeError: " + _name(op) + ": out has dtype code " + String(given.dtype & ~DEVICE_ARRAY_BIT)
                         + "; the result has dtype code " + String(call.dtype) + " and is written to an array of that dtype")
-        if not _same(given.dims, call.shape):
+        if not same_ints(given.dims, call.shape):
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(given.dims)
                         + " doesn't match the broadcast shape " + _np_shape(call.shape))
         if call.count > 0:
@@ -1222,7 +1223,7 @@ def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List
                     raise Error("TypeError: " + who + ": out has dtype code " + String(word & ~DEVICE_ARRAY_BIT)
                                 + "; the result has dtype code " + String(r.dtypes[k])
                                 + " and is written to an array of that dtype")
-                if not _same(outs[k].dims, shape):
+                if not same_ints(outs[k].dims, shape):
                     raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(outs[k].dims)
                                 + " doesn't match the broadcast shape " + _np_shape(shape))
                 dst = outs[k].address

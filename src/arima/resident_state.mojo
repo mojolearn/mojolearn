@@ -26,8 +26,6 @@ device half `_predict_into` itself runs after its upload, over the same
 words (the regressors already in the filter layout `exog_filter_layout`
 returns): the same kernels read the same bytes, so the bits are the same.
 """
-from std.atomic import Atomic, Ordering
-
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.hostptr import copy_f32
 from core.neural_context import process_ctx, neural_device_plan
@@ -37,7 +35,7 @@ from arima.impl.trend_device import trend_device_regressors
 from arima.trend import trend_plan, trend_plan_words
 from core.arima_trend_word import arima_trend_count
 from arima.estimator import arima_predict_device, _order, _refuse_shape
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 # The context slot `_predict_into` uses (arima/estimator.mojo `_DEVCTX_SLOT`):
 # a resident entry and the per-call path share one process context.
@@ -143,18 +141,12 @@ def _registry() raises -> Pointer[ArimaResidentRegistry, MutAnyOrigin]:
 def _lock(state: Pointer[ArimaResidentRegistry, MutAnyOrigin]):
     # Non-raising (plan section 4, lesson 6).
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _unlock(state: Pointer[ArimaResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 struct _ArimaView(Movable):

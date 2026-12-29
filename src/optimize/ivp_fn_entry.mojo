@@ -60,7 +60,7 @@ from optimize.words import (
     IVP_METHOD_LSODA, LSODA_NO_SCALE, LSODA_EXCESS, IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL,
     IV_STOP_ROW,
 )
-from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853
+from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_implicit
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header
@@ -90,6 +90,10 @@ comptime _I_ATOL_NONE = 83
 comptime _I_FULL_OUTPUT = 84
 comptime _I_TFIRST = 85
 comptime _I_DENSE = 85  # solve_ivp's dense_output (lane w813)
+comptime _I_KEPT = 84   # solve_ivp's kept output is asked (lane w1100; the schema's "kept_output"; odeint's full_output word)
+comptime _KEPT_FIELD = "steps_kept"
+comptime _I_ADJOINT = 71  # solve_ivp's adjoint (the schema's spellings: 0 None, 1 'discrete', 2 'continuous')
+comptime _ADJOINT_CONTINUOUS = 2
 comptime _I_MOST_STEPS = 73  # and mxstep, mxordn and mxords, where solve_ivp's request has its events' handle, whether
 comptime _I_ADAMS_ORDER = 76  # first_step is given, and the method
 comptime _I_BDF_ORDER = 79
@@ -463,7 +467,26 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     if q[unsafe_offset=_I_DENSE] != 0 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) != 1:
         raise Error("ValueError: " + String(_WHERE) + ": dense_output takes one initial state, y0 of shape (n,)")
     var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
-    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices, q[unsafe_offset=_I_DENSE] != 0, held)
+    # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
+    # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
+    # reads the step's stages off its interpolant (autograd/rules_implicit_ivp.mojo), so such a call of one state keeps its
+    # steps' rows as dense_output=True does and answers them under the kept field's name, with no `ts` (the rows' own heads
+    # hold the times). No other caller sets the int: one compare for every other call, and nothing more is kept or made.
+    # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept
+    var keeps = (q[unsafe_offset=_I_KEPT] != 0 and q[unsafe_offset=_I_DENSE] == 0
+                 and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0
+                 and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
+    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices,
+                             q[unsafe_offset=_I_DENSE] != 0 or keeps, held)
+    if keeps:
+        var at = 0
+        while at < len(fields):  # small-loop(the answer's ten or so fields, once per such call)
+            if fields[at].name == "ts":
+                _ = fields.pop(at)
+                continue
+            if fields[at].name == "interpolants":
+                fields[at].name = String(_KEPT_FIELD)
+            at += 1
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)

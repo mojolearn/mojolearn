@@ -89,7 +89,7 @@ from conformal.cross import (
     FoldRows, group_by_fold, complement_rows, fold_rows, fold_words, scatter_words, copy_words, METHOD_BASE,
 )
 from conformal.cqr import cqr_quantile_levels
-from conformal.door_run import conf_levels_changed, conf_classes_ascending, conf_level_outside
+from conformal.door_run import conf_levels_changed, conf_classes_ascending, conf_level_outside, conf_same as _same
 from conformal.classify import CLASS_LAC, CLASS_RAPS, LAST_FALSE, LAST_TRUE, LAST_RANDOMIZED
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
@@ -626,12 +626,6 @@ def _out_mat(r: ResultArray, who: String, name: String) raises -> _Vec:
     out.n = r.rows
     out.cols = r.cols
     return out^
-
-
-def _same(n: Int, m: Int, who: String, name: String, other: String) raises:
-    """`conf_same`."""
-    if n != m:
-        raise Error("ValueError: " + who + ": " + name + " has " + String(n) + " rows for " + String(m) + " in " + other)
 
 
 # ---------------------------------------------------------------- the column's run, the levels, the seed

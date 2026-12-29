@@ -25,7 +25,7 @@
   "functions": [
     {
       "name": "aaa_fit",
-      "doc": "What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as aaa_clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.",
+      "doc": "What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.",
       "signature": ["x", "y", "*", "rtol", "max_terms", "clean_up", "clean_up_tol", "device"],
       "entry": {"operation": 92},
       "arrays": [{"like": "a0", "name": "x", "device_read": ["F64", "C128"]}, {"like": "a1", "name": "y", "device_read": ["F64", "C128"]}],
@@ -61,7 +61,7 @@
     },
     {
       "name": "aaa_residues",
-      "doc": "The residues of a rational function in barycentric form at its poles, in aaa_poles' order, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.",
+      "doc": "The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.",
       "signature": ["support_points", "support_values", "weights", "*", "device"],
       "entry": {"operation": 95},
       "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "support_values", "doc": "The values at them."}, {"like": "a2", "name": "weights", "doc": "The weights."}],
@@ -70,7 +70,7 @@
     },
     {
       "name": "aaa_roots",
-      "doc": "The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as aaa_poles'. A zero at infinity is left out. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.",
+      "doc": "The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.",
       "signature": ["support_points", "support_values", "weights", "*", "device"],
       "entry": {"operation": 96},
       "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "support_values", "doc": "The values at them."}, {"like": "a2", "name": "weights", "doc": "The weights."}],

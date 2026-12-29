@@ -140,7 +140,7 @@ comptime ST_SCATTER = 10
 comptime ABS_BEST = 4
 
 #: a node's detail, Int64 words: [rows left (0: no split), column, bin, threshold bits], then a side and output
-#: [weight, deviations, the two median rows + 1 packed]: the left side's outputs, then the right side's
+#: [weight, deviations, the median's float32 bits]: the left side's outputs, then the right side's
 comptime ABS_DETAIL_HEAD = 4
 comptime ABS_DETAIL_SIDE = 3
 
@@ -912,9 +912,9 @@ def abs_merge_item(v: AbsView, i: Int, colbest: AL):
 
 
 @always_inline
-def abs_pack_rows(side: AbsSide) -> Int64:
-    """A side's two median rows, each plus one (0: none), in one word."""
-    return Int64(side.row_a + 1) | (Int64(side.row_b + 1) << Int64(32))
+def abs_value_word(v: AbsView, o: Int, side: AbsSide) -> Int64:
+    """The float32 bits of a side's median (0 for a side of no weight), read where the targets lie."""
+    return Int64(0) if side.row_a < 0 else Int64(Int(bitcast[DType.uint32](abs_median(v, o, side))))
 
 
 @always_inline
@@ -1022,13 +1022,13 @@ def abs_detail(v: AbsView, i: Int, det: AL):
             det.store(d, left.n)
         det.store(k, left.w)
         det.store(k + 1, abs_sad(v, o, left))
-        det.store(k + 2, abs_pack_rows(left))
+        det.store(k + 2, abs_value_word(v, o, left))
         if mode == ABS_MODE_WINNER:
             var right = abs_side(v, o, i, 0, col, b, hi, mode, thr, True)
             k = d + ABS_DETAIL_HEAD + ABS_DETAIL_SIDE * (v.n_out + o)
             det.store(k, right.w)
             det.store(k + 1, abs_sad(v, o, right))
-            det.store(k + 2, abs_pack_rows(right))
+            det.store(k + 2, abs_value_word(v, o, right))
 
 
 # ---------------------------------------------------------------------------------------------- drawn thresholds

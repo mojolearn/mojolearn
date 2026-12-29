@@ -342,6 +342,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     # refuses the dict before a state exists, so the refusal here is a guard for a plan built by hand.
     if name == "TfidfTransformer" or name == "CountVectorizer" or name == "TfidfVectorizer" or name == "HashingVectorizer":
         plan.answers_sparse = True  # (whatever its parameters, as scikit-learn's)
+    if name == "OneHotEncoder" or name == "RandomTreesEmbedding":
+        plan.answers_sparse = True  # (sparse_output's default; the value, where given, is read below)
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "sparse_output":
             plan.answers_sparse = _truthy(values[k])  # (an encoder: `MemberPlan.answers_sparse`)

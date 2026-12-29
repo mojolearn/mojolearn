@@ -2,8 +2,8 @@ diff --git a/ensemble/forest_class_weight.mojo b/ensemble/forest_class_weight.mo
 index cd5eefbdad..cd2b9a370b 100644
 --- a/ensemble/forest_class_weight.mojo
 +++ b/ensemble/forest_class_weight.mojo
-@@ -143,7 +143,7 @@ def forest_class_rows_multi(balanced: Bool, table: ClassWeightInputs, codes: Int
-     var acc = 0
+@@ -145,7 +145,7 @@ def forest_class_rows_multi(balanced: Bool, table: ClassWeightInputs, codes: Int
+     var acc = sample
      var offset = 0
      var driver = LabelWeightsDriver(label_weights_native_v1)
 -    for o in range(n_out):  # driver-loop: over outputs (each output's class rows, then one product pass)

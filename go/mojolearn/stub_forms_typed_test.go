@@ -121,10 +121,10 @@ func TestAnArrayOfTheCallersInASession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Release()
-	if _, err := Median(Vector([]float64{1.0, 2.0, 3.0}), nil, InSession(s)); err != nil {
+	if _, err := AstroQuaternionToMatrix(Vector([]float64{1.0, 2.0, 3.0}), InSession(s)); err != nil {
 		t.Fatal(err)
 	}
-	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"text=median"}}, {"value arguments", []string{"ta,A0"}}, {"array", []string{"rank=1", "shape=3", "sum=6"}}})
+	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"text=astro.quaternion_to_matrix"}}, {"value arguments", []string{"tq,A0"}}, {"array", []string{"rank=1", "shape=3", "sum=6"}}})
 }
 
 func TestSeveralOutputsInASession(t *testing.T) {
@@ -174,9 +174,9 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=neighbors_graph"}}, {"value arguments", []string{"tX,#1", "tn_neighbors,i2", "tmethod,tivf", "tset_op_mix_ratio,f0.5"}}}},
 		{"quantile", func() error {
-			_, err := Quantile(typedArray(1, 0), typedArray(1, 10), nil, nil, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"))
+			_, err := Quantile(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), nil, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"))
 			return err
-		}, []typedLine{{"function quantile", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}, {"value method", []string{"kind=TEXT", "text=inverted_cdf"}}}},
+		}, []typedLine{{"function quantile", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"array out", []string{"rank=1", "shape=3", "sum=66"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}, {"value method", []string{"kind=TEXT", "text=inverted_cdf"}}}},
 		{"quantile in a session", func() error {
 			s_, err := NewSession(SessionParams{})
 			if err != nil {
@@ -189,13 +189,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = Quantile(x_, x_, nil, nil, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"), InSession(s_))
+			_, err = Quantile(x_, x_, x_, nil, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=quantile"}}, {"value arguments", []string{"ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"}}}},
 		{"median", func() error {
-			_, err := Median(typedArray(1, 0), nil, MedianOverwriteInput(true))
+			_, err := Median(typedArray(1, 0), typedArray(1, 10), MedianOverwriteInput(true))
 			return err
-		}, []typedLine{{"function median", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function median", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}}},
 		{"median in a session", func() error {
 			s_, err := NewSession(SessionParams{})
 			if err != nil {
@@ -208,13 +208,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = Median(x_, nil, MedianOverwriteInput(true), InSession(s_))
+			_, err = Median(x_, x_, MedianOverwriteInput(true), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=median"}}, {"value arguments", []string{"ta,#1", "toverwrite_input,b1"}}}},
 		{"cumsum", func() error {
-			_, err := Cumsum(typedArray(1, 0), nil, CumsumAxis(2), CumsumDtype("float32"))
+			_, err := Cumsum(typedArray(1, 0), typedArray(1, 10), CumsumAxis(2), CumsumDtype("float32"))
 			return err
-		}, []typedLine{{"function cumsum", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value axis", []string{"kind=INT", "integer=2"}}, {"value dtype", []string{"kind=TEXT", "text=float32"}}}},
+		}, []typedLine{{"function cumsum", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value axis", []string{"kind=INT", "integer=2"}}, {"value dtype", []string{"kind=TEXT", "text=float32"}}}},
 		{"cumsum in a session", func() error {
 			s_, err := NewSession(SessionParams{})
 			if err != nil {
@@ -227,7 +227,7 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = Cumsum(x_, nil, CumsumAxis(2), CumsumDtype("float32"), InSession(s_))
+			_, err = Cumsum(x_, x_, CumsumAxis(2), CumsumDtype("float32"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cumsum"}}, {"value arguments", []string{"ta,#1", "taxis,i2", "tdtype,tfloat32"}}}},
 		{"astro.quaternion_multiply", func() error {
@@ -268,6 +268,25 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = AstroQuaternionSlerp(x_, x_, x_, AstroQuaternionSlerpScalarFirst(true), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.quaternion_slerp"}}, {"value arguments", []string{"tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"}}}},
+		{"astro.quaternion_to_matrix", func() error {
+			_, err := AstroQuaternionToMatrix(typedArray(1, 0), AstroQuaternionToMatrixScalarFirst(true))
+			return err
+		}, []typedLine{{"function astro.quaternion_to_matrix", nil}, {"array q", []string{"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.quaternion_to_matrix in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroQuaternionToMatrix(x_, AstroQuaternionToMatrixScalarFirst(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.quaternion_to_matrix"}}, {"value arguments", []string{"tq,#1", "tscalar_first,b1"}}}},
 		{"astro.quaternion_to_euler", func() error {
 			_, err := AstroQuaternionToEuler(typedArray(1, 0), AstroQuaternionToEulerSeq("a"), AstroQuaternionToEulerDegrees(true))
 			return err
@@ -477,6 +496,25 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = BayesRhat(x_, BayesRhatMethod("split"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=bayes.rhat"}}, {"value arguments", []string{"tdata,#1", "tmethod,tsplit"}}}},
+		{"bayes.mcse", func() error {
+			_, err := BayesMcse(typedArray(1, 0), BayesMcseMethod("sd"), BayesMcseProb(Float(0.5)))
+			return err
+		}, []typedLine{{"function bayes.mcse", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=sd"}}, {"value prob", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"bayes.mcse in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = BayesMcse(x_, BayesMcseMethod("sd"), BayesMcseProb(Float(0.5)), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=bayes.mcse"}}, {"value arguments", []string{"tdata,#1", "tmethod,tsd", "tprob,f0.5"}}}},
 		{"bayes.summary", func() error {
 			_, err := BayesSummary(typedArray(1, 0))
 			return err
@@ -515,25 +553,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = EcgCalcRr(x_, EcgCalcRrFs(Float(0.5)), EcgCalcRrQrsUnits("seconds"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=ecg.calc_rr"}}, {"value arguments", []string{"tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"}}}},
-		{"ecg.calc_mean_hr", func() error {
-			_, err := EcgCalcMeanHr(typedArray(2, 0), EcgCalcMeanHrFs(Float(0.5)), EcgCalcMeanHrRrUnits("seconds"))
-			return err
-		}, []typedLine{{"function ecg.calc_mean_hr", nil}, {"array rr", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value rr_units", []string{"kind=TEXT", "text=seconds"}}}},
-		{"ecg.calc_mean_hr in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = EcgCalcMeanHr(x_, EcgCalcMeanHrFs(Float(0.5)), EcgCalcMeanHrRrUnits("seconds"), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=ecg.calc_mean_hr"}}, {"value arguments", []string{"trr,#1", "tfs,f0.5", "trr_units,tseconds"}}}},
 		{"ecg.hrv_time_domain", func() error {
 			_, err := EcgHrvTimeDomain(typedArray(2, 0), EcgHrvTimeDomainFs(Float(0.5)))
 			return err
@@ -1351,25 +1370,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = SparseCsgraphCsgraphFromDense(x_, SparseCsgraphCsgraphFromDenseNullValue(0.5), SparseCsgraphCsgraphFromDenseNanNull(false), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"}}, {"value arguments", []string{"tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"}}}},
-		{"sparse.csgraph.yen", func() error {
-			_, err := SparseCsgraphYen(typedArray(2, 0), SparseCsgraphYenSource(2), SparseCsgraphYenSink(2), SparseCsgraphYenK(2), SparseCsgraphYenDirected(false))
-			return err
-		}, []typedLine{{"function sparse.csgraph.yen", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value source", []string{"kind=INT", "integer=2"}}, {"value sink", []string{"kind=INT", "integer=2"}}, {"value K", []string{"kind=INT", "integer=2"}}, {"value directed", []string{"kind=BOOL", "number=0"}}}},
-		{"sparse.csgraph.yen in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = SparseCsgraphYen(x_, SparseCsgraphYenSource(2), SparseCsgraphYenSink(2), SparseCsgraphYenK(2), SparseCsgraphYenDirected(false), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.yen"}}, {"value arguments", []string{"tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
@@ -1398,13 +1398,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct LogisticRegressionPropensityModel", nil}, {"value C", []string{"kind=FLOAT", "number=0.5"}}, {"value penalty", []string{"kind=TEXT", "text=a"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value fit_intercept", []string{"kind=BOOL", "number=0"}}}},
-		{"DRLearner", func() error {
-			m, err := NewDRLearner(DRLearnerParams{MinPropensity: Some(0.5), Categories: Some(Str("a")), Cv: Some(3)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct DRLearner", nil}, {"value min_propensity", []string{"kind=FLOAT", "number=0.5"}}, {"value categories", []string{"kind=TEXT", "text=a"}}, {"value cv", []string{"kind=INT", "integer=3"}}}},
 		{"NearestNeighborMatch", func() error {
 			m, err := NewNearestNeighborMatch(NearestNeighborMatchParams{Caliper: Some(0.5), Replace: Some(true), Ratio: Some(2)})
 			if err != nil {
@@ -1413,12 +1406,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct NearestNeighborMatch", nil}, {"value caliper", []string{"kind=FLOAT", "number=0.5"}}, {"value replace", []string{"kind=BOOL", "number=1"}}, {"value ratio", []string{"kind=INT", "integer=2"}}}},
 		{"SLearner", func() error {
-			m, err := NewSLearner(SLearnerParams{Categories: Some(Str("a")), AllowMissing: Some(true)})
+			m, err := NewSLearner(SLearnerParams{AllowMissing: Some(true)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct SLearner", nil}, {"value categories", []string{"kind=TEXT", "text=a"}}, {"value allow_missing", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"construct SLearner", nil}, {"value allow_missing", []string{"kind=BOOL", "number=1"}}}},
 		{"Cholesky", func() error {
 			m, err := NewCholesky(CholeskyParams{Jitter: Some(0.5)})
 			if err != nil {
@@ -1426,13 +1419,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct Cholesky", nil}, {"value jitter", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"TransformedTargetRegressor", func() error {
-			m, err := NewTransformedTargetRegressor(TransformedTargetRegressorParams{CheckInverse: Some(false)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct TransformedTargetRegressor", nil}, {"value check_inverse", []string{"kind=BOOL", "number=0"}}}},
 		{"SplitConformalRegressor", func() error {
 			m, err := NewSplitConformalRegressor(SplitConformalRegressorParams{ConformityScore: Some("residual_normalized"), Prefit: Some(false), NJobs: Some(2)})
 			if err != nil {
@@ -1454,6 +1440,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct ConformalizedQuantileRegressor", nil}, {"value confidence_level", []string{"kind=FLOAT", "number=0.5"}}, {"value prefit", []string{"kind=BOOL", "number=1"}}}},
+		{"GaussianCopula", func() error {
+			m, err := NewGaussianCopula(GaussianCopulaParams{KDim: Some(3), AllowSingular: Some(true)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct GaussianCopula", nil}, {"value k_dim", []string{"kind=INT", "integer=3"}}, {"value allow_singular", []string{"kind=BOOL", "number=1"}}}},
 		{"StudentTCopula", func() error {
 			m, err := NewStudentTCopula(StudentTCopulaParams{Df: Some(0.5), KDim: Some(3)})
 			if err != nil {
@@ -1461,13 +1454,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct StudentTCopula", nil}, {"value df", []string{"kind=FLOAT", "number=0.5"}}, {"value k_dim", []string{"kind=INT", "integer=3"}}}},
-		{"LedoitWolf", func() error {
-			m, err := NewLedoitWolf(LedoitWolfParams{StorePrecision: Some(false), BlockSize: Some(2)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct LedoitWolf", nil}, {"value store_precision", []string{"kind=BOOL", "number=0"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
 		{"Coordinator", func() error {
 			m, err := NewCoordinator(2, 2, 2, 2, CoordinatorParams{Host: Some("a"), Timeout: Some(Float(0.5)), MaxGradientBytes: Some(2), Chained: Some(true)})
 			if err != nil {
@@ -1475,6 +1461,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct Coordinator", nil}, {"value port", []string{"kind=INT", "integer=2"}}, {"value workers", []string{"kind=INT", "integer=2"}}, {"value logical_shards", []string{"kind=INT", "integer=2"}}, {"value steps", []string{"kind=INT", "integer=2"}}, {"value host", []string{"kind=TEXT", "text=a"}}, {"value timeout", []string{"kind=FLOAT", "number=0.5"}}, {"value max_gradient_bytes", []string{"kind=INT", "integer=2"}}, {"value chained", []string{"kind=BOOL", "number=1"}}}},
+		{"TruncatedSVD", func() error {
+			m, err := NewTruncatedSVD(TruncatedSVDParams{NComponents: Some(3), Algorithm: Some("jacobi"), Tol: Some(0.5)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct TruncatedSVD", nil}, {"value n_components", []string{"kind=INT", "integer=3"}}, {"value algorithm", []string{"kind=TEXT", "text=jacobi"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"QuadraticDiscriminantAnalysis", func() error {
 			m, err := NewQuadraticDiscriminantAnalysis(QuadraticDiscriminantAnalysisParams{Solver: Some("eigen"), RegParam: Some(0.5), StoreCovariance: Some(true)})
 			if err != nil {
@@ -1489,6 +1482,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct ImportedTreeModel", nil}, {"value model_file", []string{"kind=TEXT", "text=a"}}}},
+		{"TfidfTransformer", func() error {
+			m, err := NewTfidfTransformer(TfidfTransformerParams{Norm: Some("l1"), UseIdf: Some(false)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct TfidfTransformer", nil}, {"value norm", []string{"kind=TEXT", "text=l1"}}, {"value use_idf", []string{"kind=BOOL", "number=0"}}}},
 		{"RealSHT", func() error {
 			m, err := NewRealSHT(2, 2, RealSHTParams{Lmax: Some(2), Grid: Some("legendre-gauss"), Csphase: Some(false)})
 			if err != nil {
@@ -1532,12 +1532,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct TokenBatches", nil}, {"value tokens_dir", []string{"kind=TEXT", "text=a"}}, {"value batch", []string{"kind=INT", "integer=2"}}, {"value length", []string{"kind=INT", "integer=2"}}}},
 		{"BatchNorm2d", func() error {
-			m, err := NewBatchNorm2d(2, BatchNorm2dParams{Eps: Some(0.5), Affine: Some(false)})
+			m, err := NewBatchNorm2d(2, BatchNorm2dParams{Eps: Some(0.5), Affine: Some(false), Dtype: Some("a")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct BatchNorm2d", nil}, {"value num_features", []string{"kind=INT", "integer=2"}}, {"value eps", []string{"kind=FLOAT", "number=0.5"}}, {"value affine", []string{"kind=BOOL", "number=0"}}}},
+		}, []typedLine{{"construct BatchNorm2d", nil}, {"value num_features", []string{"kind=INT", "integer=2"}}, {"value eps", []string{"kind=FLOAT", "number=0.5"}}, {"value affine", []string{"kind=BOOL", "number=0"}}, {"value dtype", []string{"kind=TEXT", "text=a"}}}},
 		{"BasicBlock", func() error {
 			m, err := NewBasicBlock(2, 2, BasicBlockParams{Stride: Some(2), Downsample: Some(true)})
 			if err != nil {
@@ -1560,12 +1560,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct SAGEConv", nil}, {"value in_channels", []string{"kind=INT", "integer=2"}}, {"value out_channels", []string{"kind=INT", "integer=2"}}, {"value aggr", []string{"kind=TEXT", "text=sum"}}, {"value normalize", []string{"kind=BOOL", "number=1"}}}},
 		{"Embedding", func() error {
-			m, err := NewEmbedding(2, 2, EmbeddingParams{PaddingIdx: Some(2), NormType: Some(0.5), ScaleGradByFreq: Some(true), Plan: Some("scan")})
+			m, err := NewEmbedding(2, 2, EmbeddingParams{PaddingIdx: Some(2), MaxNorm: Some(0.5), ScaleGradByFreq: Some(true), Plan: Some("scan")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct Embedding", nil}, {"value num_embeddings", []string{"kind=INT", "integer=2"}}, {"value embedding_dim", []string{"kind=INT", "integer=2"}}, {"value padding_idx", []string{"kind=INT", "integer=2"}}, {"value norm_type", []string{"kind=FLOAT", "number=0.5"}}, {"value scale_grad_by_freq", []string{"kind=BOOL", "number=1"}}, {"value plan", []string{"kind=TEXT", "text=scan"}}}},
+		}, []typedLine{{"construct Embedding", nil}, {"value num_embeddings", []string{"kind=INT", "integer=2"}}, {"value embedding_dim", []string{"kind=INT", "integer=2"}}, {"value padding_idx", []string{"kind=INT", "integer=2"}}, {"value max_norm", []string{"kind=FLOAT", "number=0.5"}}, {"value scale_grad_by_freq", []string{"kind=BOOL", "number=1"}}, {"value plan", []string{"kind=TEXT", "text=scan"}}}},
 		{"BatchSource", func() error {
 			m, err := NewBatchSource("a", 2, BatchSourceParams{Target: Some("a"), Shuffle: Some(false), BucketBatches: Some(2)})
 			if err != nil {

@@ -10,7 +10,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them."},
+      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The covariance's parts, as a Covariance object holds them."},
       "second": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points: the last axis holds the coordinates."}
     },
     "params": {
@@ -20,31 +20,31 @@
   "functions": [
     {
       "name": "covariance_from_diagonal", "entry": {"operation": 0},
-      "doc": "The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.",
+      "doc": "The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: the log_pdet of the variances [1, 4] is log 4.",
       "signature": ["diagonal", "*", "device"], "params": ["device"],
       "arrays": [{"like": "first", "name": "diagonal", "doc": "The variances, (n,)."}],
       "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
     },
     {
       "name": "covariance_from_precision", "entry": {"operation": 1},
-      "doc": "The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1).",
+      "doc": "The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: with the precision [[4, 0], [0, 1]], whiten([1, 1]) is (2, 1).",
       "signature": ["precision", "covariance", "*", "device"], "params": ["device"],
       "arrays": [
         {"like": "first", "name": "precision", "doc": "The precision matrix, positive definite, (n, n); its lower triangle is read."},
-        {"like": "second", "name": "covariance", "optional": true, "default_python": "None", "doc": "The covariance matrix, if it is known: what covariance_matrix then answers."}
+        {"like": "second", "name": "covariance", "optional": true, "default_python": "None", "doc": "The covariance matrix, if it is known: what the object's covariance then is."}
       ],
       "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
     },
     {
       "name": "covariance_from_cholesky", "entry": {"operation": 2},
-      "doc": "The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2).",
+      "doc": "The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: with the factor [[2, 0], [1, 1]], colorize([1, 1]) is (2, 2).",
       "signature": ["cholesky", "*", "device"], "params": ["device"],
       "arrays": [{"like": "first", "name": "cholesky", "doc": "The lower factor, (n, n)."}],
       "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
     },
     {
       "name": "covariance_from_eigendecomposition", "entry": {"operation": 3},
-      "doc": "The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1.",
+      "doc": "The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, the rank is 1.",
       "signature": ["eigenvalues", "eigenvectors", "*", "device"], "params": ["device"],
       "arrays": [
         {"like": "first", "name": "eigenvalues", "doc": "The eigenvalues, (n,)."},

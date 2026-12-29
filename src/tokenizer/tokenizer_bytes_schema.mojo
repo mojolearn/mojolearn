@@ -34,10 +34,11 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
     SCHEMA_VALUE_DICT,
 )
-from core.member_schema_text import schema_word_put, schema_hook_refuse, schema_param_index, schema_float_repr
+from core.member_schema_text import schema_hook_refuse, schema_param_index, schema_float_repr
 from core.member_lent import lent_len, lent_f64_ptr
 from core.cluster_member_words import member_words_byte_slots
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_escape_into, json_kind, json_parse
+from tokenizer.schema_words_exact import schema_words_exact
 
 comptime TOK_TOKENS_TEXT = "TypeError: tokens must be a sequence of bytes; use native containers"
 comptime TOK_TOKENS_STR_TEXT = "TypeError: encode_bytes takes bytes; use encode for str"
@@ -52,14 +53,6 @@ comptime TOK_MERGE_ARITY_TEXT = "ValueError: trained merges require (left, right
 comptime TOK_TOKENS_FIRST = 4
 comptime TOK_TRAINED_FIRST = 5
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
-
-
-def _grow(mut words: List[Float64], count: Int):
-    """`words` exactly `count` long (the fixed words a tail follows; whatever an earlier pack of the hook left after
-    them dropped)."""
-    if len(words) < count:
-        schema_word_put(words, count - 1, 0.0)
-    words.resize(count, 0.0)
 
 
 def _tokens_ok(value: SchemaValue, validate: Bool) raises -> Bool:
@@ -116,7 +109,7 @@ def tok_token_bytes_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     if not _tokens_ok(value, validate):
         return
     var total = _tokens_total(value)
-    _grow(words, TOK_TOKENS_FIRST)
+    schema_words_exact(words, TOK_TOKENS_FIRST)
     words[2] = Float64(len(value.texts))
     words[3] = Float64(total)
     _append_tokens(words, value, total)
@@ -258,7 +251,7 @@ def tok_trained_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
     if not ok:
         return
     var total = _tokens_total(tokens)
-    _grow(words, TOK_TRAINED_FIRST)
+    schema_words_exact(words, TOK_TRAINED_FIRST)
     words[1] = Float64(n)
     words[2] = Float64(total)
     words[3] = Float64(len(merges) // 3)

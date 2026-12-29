@@ -9,7 +9,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
 from core.admitted_finite_status import enqueue_finite_word
 from x_neighbors.items import FP, IP, xn_fold_blocks, sqdist_item, nan_sqdist_item, l1dist_item, kernel_item, matmul_item, rowsum_item, colsum_item, unary_item, knn_select_item, knn_sq_item, take_rows_item, take_cols_item, variance_part_item, variance_mean_item, variance_ss_part_item, variance_fin_item, lof_lrd_item, lof_score_item, kpca_center_item, scale_div_item, svd_flip_item, kpca_alpha_scale_item, nc_std_item, nc_shrink_d_item, nc_shrink_item, nc_decision_item, softmax_item, log_softmax_item, achi2_item, skew_weights_item, skew_transform_item, absdiff_part_item, absdiff_fin_item, row_normalize_item, lp_clamp_item, ls_clamp_item, knn_impute_item, col_degree_item, ls_laplacian_deg_item, row_all_zero_item, pcs_sketch_item, pcs_conv_item, pcs_copy0_item, knn_impute_cell_item, graph_symmetry_row_item, graph_symmetry_fin_item, svgp_var_item, row_argmax_item
@@ -55,12 +55,12 @@ def _buf(ctx: DeviceContext, addr: Int, count: Int, upload: Bool) raises -> Devi
 def _buf_i(ctx: DeviceContext, addr: Int, count: Int, upload: Bool) raises -> DeviceBuffer[DType.int32]:
     # lane w997 (OPEN_WORK E2 (1)): a NEGATIVE `addr` is THE FOLD X WORD of a slot holding int32 words as their bits
     # (a tree's row numbers left on the device: cluster/space_tree_device.mojo THE ANSWER STAYS ON THE DEVICE), read
-    # by one device copy into the buffer through a float32 view of its words (a byte copy, in stream order: no launch,
-    # no wait). A host address uploads as before (one compare more an int upload).
+    # by one device copy into the buffer between int32 views of its words (in stream order: no launch, no wait). A host
+    # address uploads as before (one compare more an int upload).
     var buf = ctx.enqueue_create_buffer[DType.int32](count if count > 0 else 1)
     if upload and count > 0:
         if addr < 0:
-            fold_x_fill(ctx, buf.create_sub_buffer[DType.float32](0, count), addr, count)
+            fold_x_fill_i32(ctx, buf, addr, count)
         else:
             ctx.enqueue_copy(dst_buf=buf, src_ptr=IP(unsafe_from_address=addr))
     return buf^

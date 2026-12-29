@@ -43,6 +43,7 @@ The last three are read by autograd/function_rules_expr.mojo, with arrays of any
   astro, utils.extmath, special.zetac and voigt_profile)
   what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
+  the linear steppers of pde, and lsim and dlsim            autograd/rules_linear_steps.mojo (audit w1100b)
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
 These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
@@ -79,7 +80,7 @@ from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_fi
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
-from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find, fn_solver_rule
+from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVE_IVP, fn_solver_rule_find, fn_solver_rule
 # lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
 from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule
 # lane w917: the other signal functions (8930 .. 8949)
@@ -88,12 +89,16 @@ from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_fi
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 # lane w919: the maps (8968 .. 8989)
 from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule
-# audit w1097a: the derivatives the library has under another name (8960 .. 8967)
+# audit w1097a: the derivatives the library has under another name (8960 .. 8966)
 from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule
 # lane w915: the continuous distributions' quantiles and summaries (8950 .. 8959)
 from autograd.function_rules_quantiles import (
     FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs,
 )
+# lane w1100: the implicit steps of solve_ivp (autograd/rules_implicit_ivp.mojo), which hands every other solver rule on
+from autograd.rules_implicit_ivp import fn_implicit_solver_rule
+# audit w1100b: the linear time-steppers of pde and the linear systems of signal (8967)
+from autograd.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_rule
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -145,6 +150,10 @@ def fn_rule_kept(rule: Int) -> Bool:
     (autograd/function_rules_signal2.mojo). One range compare; asked once per function node per session and once per
     binding. Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by its own call
     ("got an unexpected keyword argument '@kept'"), never served by a second transform."""
+    if rule == FN_RULE_SOLVE_IVP:
+        # lane w1100 (audit w1100a): the steps of a 'Radau' solve, whose stages its rule reads off their interpolants
+        # (autograd/rules_implicit_ivp.mojo); the function keeps them for that method alone (optimize/ivp_fn_entry.mojo)
+        return True
     return rule >= FN_RULE_SIGNAL2_FIRST and rule < FN_RULE_QUANTILES and fn_signal2_kept(rule)
 
 
@@ -266,6 +275,8 @@ def _built_find(name: String) raises -> Int:
         rule = fn_maps_find(name)  # lane w919
     if rule < 0:
         rule = fn_served_find(name)  # audit w1097a
+    if rule < 0:
+        rule = fn_steps_find(name)  # audit w1100b
     return rule
 
 
@@ -309,12 +320,14 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     var ruled: Bool
     # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
     # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, quantiles
-    # 8950 .. 8959 (answered above), served 8960 .. 8967, signal2 8930 .. 8949, linalg2 8900 .. 8929, metrics 8886 .. 8899,
-    # solvers 8880 .. 8884, statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
+    # 8950 .. 8959 (answered above), served 8960 .. 8966, the linear steppers 8967, signal2 8930 .. 8949, linalg2
+    # 8900 .. 8929, metrics 8886 .. 8899, solvers 8880 .. 8885, statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
     if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
         ruled = fn_member_rule(rule, call, build)
     elif rule >= FN_RULE_MAPS_FIRST:  # lane w919
         ruled = fn_maps_rule(rule, call, build)
+    elif rule == FN_RULE_STEPS:  # audit w1100b: the last number under the maps' first, before the served ones' range
+        ruled = fn_steps_rule(call, build)
     elif rule >= FN_RULE_SERVED_FIRST:  # audit w1097a
         ruled = fn_served_rule(rule, call, build)
     elif rule >= FN_RULE_SIGNAL2_FIRST:  # lane w917
@@ -323,8 +336,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
         ruled = fn_linalg2_rule(rule, call, build)
     elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
         ruled = fn_metrics_rule(rule, call, build)
-    elif rule >= FN_RULE_SOLVERS:  # lane w883
-        ruled = fn_solver_rule(rule, call, build, arguments, extent)
+    elif rule >= FN_RULE_SOLVERS:  # lane w883 (lane w1100: solve_ivp's implicit method first, every other as it was)
+        ruled = fn_implicit_solver_rule(rule, call, build, arguments, extent)
     elif rule >= FN_RULE_STATS_FIRST:
         ruled = fn_stats_rule(rule, call, build)
     elif rule >= FN_RULE_LINEAR_FIRST:
@@ -350,6 +363,7 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     swap(backward, build.backward.p)
     swap(saved, build.saved)
     guard = FnGuard()
+    guard.failed = build.failed.copy()
     if build.guard_text.byte_length() > 0:
         guard.text = build.guard_text.copy()
         swap(guard.program, build.guard.p)

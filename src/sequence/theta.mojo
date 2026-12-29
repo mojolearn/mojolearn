@@ -19,8 +19,8 @@ objective); the ACF, the decomposition and the objective are float32."""
 from sequence.nm import Objective, nelder_mead
 # TOMBSTONE: MOJOLEARN_IDN_SEQ_FMA (loser: noise, theta 1.00x, damped-ets ~1.0x, bits changed) deleted 2026-10-11 by 0c8ea9eeb; code recoverable at 0c8ea9eeb^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_FMA.patch (the theta level/trend updates go back to seq_madd).
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_sqrt
+from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_sqrt
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 #: lane/apple-fast-tier (2026-10-02). `theta_run` writes five state words
@@ -103,11 +103,6 @@ comptime STM = 0
 comptime OTM = 1
 comptime DSTM = 2
 comptime DOTM = 3
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 @always_inline

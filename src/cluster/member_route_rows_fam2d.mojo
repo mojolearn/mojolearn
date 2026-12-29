@@ -56,6 +56,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
+from core.member_words_least import member_words_least
 # Neighbors (11)
 from cluster.neighbors_member import neighbors_member_v2
 from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
@@ -254,14 +255,6 @@ def fam2d_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) rai
     return plan^
 
 
-@always_inline
-def _grow(mut words: List[Float64], count: Int):
-    """`words` at least `count` long (the member's NEW layout ends in words the schema does not pack: reserved and
-    image words, 0 unless written below)."""
-    while len(words) < count:  # small-loop(at most a handful of trailing NEW words, once per construction)
-        words.append(0.0)
-
-
 def _xn_capabilities(plan: MemberPlan) raises -> Int:
     """The x_neighbors entry's capability word (the "capabilities" operation the Python doors read once per image:
     bindings/x_neighbors_admission_pyapi_door.mojo:58, bindings/nearest_centroid_provider_unpack.mojo:27-37)."""
@@ -285,14 +278,14 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
         if kind == XNEIGHBORS_KIND_NEAREST_CENTROID:
             # [4] fused, [5] wide: the entry's capability bits 32 / 128 (bindings/nearest_centroid_provider_unpack.mojo:59-60,
             # bindings/member_xneighbors_boundary_door.mojo:209, :653-654)
-            _grow(words, 6)
+            member_words_least(words, 6)
             var caps = _xn_capabilities(plan)
             words[4] = 1.0 if (caps & 32) != 0 else 0.0
             words[5] = 1.0 if (caps & 128) != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_OCSVM:
             # [9] solve, [10] fast tier, [11] fused labels (bindings/member_xneighbors_boundary_door.mojo:300-324); a
             # precomputed kernel ([13] 1) keeps the Gram solve its schema form packs (:275-284).
-            _grow(words, 14)
+            member_words_least(words, 14)
             if words[13] == 0.0:
                 comptime if MEMBER_ROUTE_MODE == 1:
                     # IDENTICAL: the door's admitted snapshot (no module: `_fast_tier_native` False; the descriptor's
@@ -316,7 +309,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             # [4] AdditiveChi2Sampler's device scan (kfeat bit 1) / SkewedChi2Sampler's one-call transform (kfeat bit
             # 4): read on the FAST tier of a device image exporting `x_neighbors_kfeat_flags` (XN_KFEAT_ANY), else 0
             # (bindings/neighbors_semi_native_door.mojo:159-166, bindings/_mojolearn_x_neighbors.mojo:1182-1183)
-            _grow(words, 5)
+            member_words_least(words, 5)
             var flags = 0
             comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_MODE == 0 and XN_KFEAT_ANY:
                 flags = kfeat_flags()
@@ -325,13 +318,13 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
         elif kind == XNEIGHBORS_KIND_IMPUTER:
             # [9] lean: the device image's `x_neighbors_nc_fit_lean` export (the host image has none: 0)
             # (bindings/member_xneighbors_boundary_door.mojo:461-467, bindings/_mojolearn_x_neighbors.mojo:1156)
-            _grow(words, 10)
+            member_words_least(words, 10)
             var lean = 0
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 lean = nc_fit_lean()
             words[9] = 1.0 if lean != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_SVGP:
-            _grow(words, 10)  # [6] reserved, [7..9] the inducing points (0: picked from X) (core/xneighbors_member.mojo:3841)
+            member_words_least(words, 10)  # [6] reserved, [7..9] the inducing points (0: picked from X) (core/xneighbors_member.mojo:3841)
         elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
             # [12] the image's dense-proba operation for the 'rbf' kernel (word [1] 0): the entry's capability bit 64
             # (x_neighbors/native_descriptor_aux_host.mojo / _device.mojo XN_AUX_LP_DENSE; the door's
@@ -340,7 +333,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             # raw-graph switch: the image's `x_neighbors_classical_graph_normalization` returns 0 on both columns
             # (bindings/_mojolearn_x_neighbors.mojo `classical_graph_normalization_binding`): 0. [10] the unfused-kNN
             # arm: an env switch off by default (above): 0. Lane M-XNB.
-            _grow(words, 14)
+            member_words_least(words, 14)
             if words[1] == 0.0:
                 words[12] = 1.0 if (_xn_capabilities(plan) & 64) != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
@@ -349,7 +342,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             # the deleted x_decomp/kpca_descriptor_boundary_run.mojo:117, at 7389456f98^; the info is KPCANeighborInfo[DEVICE, RESIDENT],
             # core/kpca_native_info.mojo:19-20, RESIDENT False on the host image, XN_KPCA_RESIDENT on the device image:
             # bindings/_mojolearn_x_neighbors_host.mojo:20, bindings/_mojolearn_x_neighbors.mojo:22)
-            _grow(words, 12)  # the schema's twelve (lane w7-core: [10] fit_inverse_transform, [11] alpha)
+            member_words_least(words, 12)  # the schema's twelve (lane w7-core: [10] fit_inverse_transform, [11] alpha)
             var resident = False
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 resident = XN_KPCA_RESIDENT

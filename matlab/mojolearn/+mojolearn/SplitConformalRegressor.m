@@ -11,7 +11,6 @@ classdef SplitConformalRegressor < mojolearn.Model
 %     prefit: True: the estimator is already fitted and fit is not called (bool, default true).
 %     n_jobs: Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism (int|None, default null).
 %     verbose: Accepted for MAPIE compatibility (int, default 0).
-%     random_state: Accepted for MAPIE compatibility (the split method draws nothing). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: conformalize, predict_interval
 %   Fitted attributes (properties): conformity_scores_, estimator_

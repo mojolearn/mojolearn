@@ -7,7 +7,7 @@ from glm.linear_fit_types import (
     LF_PREP, LF_OLS, LF_OLS_RESIDENT, LF_HAS_OLS_RESIDENT, LF_PAIRED_MEANS,
 )
 from glm.linear_tsqr_run import linear_tsqr_solve
-from glm.linear_fit_run import linear_prep_x_out, linear_prep_x_in
+from glm.linear_fit_run import linear_prep_x_out, linear_prep_x_in, linear_prep_y_out, linear_prep_y_in
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.lm_finish import lm_intercept
@@ -86,7 +86,9 @@ def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
         if not done:
             var prepare = center or weighted
             var work_x = List[Float32](unsafe_uninit_length=rows * cols if prepare and request.x >= 0 else 0)
-            var work_y = List[Float32](unsafe_uninit_length=rows if prepare else 0)
+            # (audit w1090b: no host scratch for a y in a slot, whose prepared words stay in one: `linear_prep_y_out`; the
+            # TSQR and LF_OLS read its word as they read the prepared X's)
+            var work_y = List[Float32](unsafe_uninit_length=rows if prepare and request.y >= 0 else 0)
             var xm64 = List[Float64](length=cols if prepare else 0, fill=0.0)
             var ym32 = List[Float32](length=1 if prepare else 0, fill=0.0)
             var x_address = request.x
@@ -94,13 +96,14 @@ def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
             try:
                 if prepare:
                     x_address = linear_prep_x_out(request, Int(work_x.unsafe_ptr()))
-                    y_address = Int(work_y.unsafe_ptr())
+                    y_address = linear_prep_y_out(request, Int(work_y.unsafe_ptr()))
                     var mode = 2 if weighted else (1 if plan.flags & LF_PAIRED_MEANS else 0)
                     _ = native_descriptor_call(entry, LF_PREP,
                         [request.x, request.y, request.weights, x_address, y_address,
                          Int(xm64.unsafe_ptr()), mean_address, Int(ymean.unsafe_ptr()), Int(ym32.unsafe_ptr())],
                         [rows, cols, Int(center), mode], [])
                     x_address = linear_prep_x_in(request, x_address)
+                    y_address = linear_prep_y_in(request, y_address)
                 if plan.tsqr:
                     var ra = List[Float32](length=(cols + 1) * (cols + 1), fill=0.0)
                     try:

@@ -8,7 +8,9 @@ Reference: scikit-learn 1.9.1's libsvm (`sklearn/svm/src/libsvm/svm.cpp`): `solv
 
 The dual gains one equality, e'alpha = constant, beside y'alpha = 0, so a step moves two rows of the SAME sign of y:
 
-  * the start holds the constant: `nu_svc_start` / `nu_svr_start`, libsvm's running total along the rows;
+  * the start holds the constant: `nu_svc_start` / `nu_svr_start`, libsvm's running total along the rows, taken a chunk of
+    NU_CHUNK rows at a time (THE START BY CHUNKS below), so a fit whose labels and weights lie on the device makes it there
+    (`nu_start_device.mojo`);
   * the working pair is chosen per sign of y, the wider of the two gaps stops the solve
     (`smoblocksolve.mojo` NU, `workingset.mojo` / `fast_ws_select.mojo` NU; host: `smo_oracle.mojo`);
   * two levels, one per sign, replace the one intercept (`Results.nu_level`, `nu_margin`, `nu_bias`): their half sum is
@@ -20,6 +22,7 @@ rows and its r2 minus the level of the -1 rows.
 from std.math import isfinite
 
 from checks.numerics import ftz
+from core.host_parallel import host_parallelize
 
 #: scikit-learn 1.9.1 BaseLibSVM.fit's words for a libsvm result with an infinite or NaN coefficient or intercept.
 comptime NU_NOT_FINITE = "ValueError: The dual coefficients or intercepts are not finite. The input data may contain large values and need to be preprocessed."
@@ -49,67 +52,215 @@ struct NuStart(Copyable, Movable):
         self.delta = List[Float32]()
 
 
-def nu_svc_start(labels: List[Float32], positive: Float32, bounds: List[Float32], nu: Float64) raises -> NuStart:
-    """`solve_nu_svc`'s start after `check_parameter`'s test: the constant of each class is nu * (sum of the bounds)
-    / 2, given to the class's rows in row order, each up to its bound (`bounds`: the sample weights; empty is 1 each).
-    A pair whose smaller class cannot hold it is refused.
+# THE START BY CHUNKS (lane w1090f). libsvm gives the constant to the rows of a group (a class of NU_SVC, every row of
+# NU_SVR) in row order, each up to its bound, by one running total. Here the rows are taken NU_CHUNK at a time: a chunk's
+# bounds of a group are added by a halving tree in float64 (`nu_tree_sum`; the device's kernel the same pairs in the same
+# order, integer arithmetic), and
+#   * while a chunk's total fits in what is left, every row of it gets its whole bound and the total is taken away;
+#   * from the first chunk that does not fit, the running total goes row by row, in chunks, until nothing is left
+#     (`nu_allot`): one chunk nearly always, whose rows' bounds are the one small table a device fit brings home.
+# One definition for the host column and the device, whatever side y lies on: the same words. Where the float64 sums are
+# exact (bounds within 2^29 of their total) they are the words of the row-by-row total; elsewhere the chunks' rounding,
+# at most 8 halvings and a sum a chunk deep, stands for a rounding a row.
+#: the rows of a chunk (svm/impl/svc_rows.mojo FOLD_TPB, the block width of the device's sums)
+comptime NU_CHUNK = 256
+#: the groups a start runs over: NU_SVC's rows of the +1 class, its others; NU_SVR's rows, all
+comptime NU_GROUP_UP = 0
+comptime NU_GROUP_DOWN = 1
+comptime NU_GROUP_ALL = 2
 
-    Serial by nature (a running total along the rows), once per solve over the host labels and bounds the entry
-    already holds; the totals are float64 and take away the float32 word stored."""
-    var n = len(labels)
-    var weighted = len(bounds) != 0
-    var total_pos = 0.0
-    var total_neg = 0.0
-    for i in range(n):  # serial by nature: the class totals the running totals below start from
-        var w = Float64(bounds[i]) if weighted else 1.0
-        if labels[i] == positive:
-            total_pos += w
-        else:
-            total_neg += w
+
+@always_inline
+def nu_chunks(n: Int) -> Int:
+    return (n + NU_CHUNK - 1) // NU_CHUNK
+
+
+@always_inline
+def nu_in_group(up: Bool, group: Int) -> Bool:
+    """Whether a row of the +1 class (`up`), or of the other, is one of `group`'s."""
+    return group == NU_GROUP_ALL or up == (group == NU_GROUP_UP)
+
+
+trait NuChunkRows:
+    def bounds_of(mut self, chunk: Int, group: Int, mut bounds: List[Float32]) raises:
+        """The bound of each row of a chunk, 0 for a row of another group, into `bounds`."""
+        ...
+
+
+def nu_sum(totals: List[Float64]) -> Float64:
+    """A group's chunk totals added in chunk order (a small table: one word a chunk; serial by nature)."""
+    var total = 0.0
+    for c in range(len(totals)):  # small-loop(the chunks' totals: a word every NU_CHUNK rows, once a solve)
+        total += totals[c]
+    return total
+
+
+def nu_svc_half(up: List[Float64], down: List[Float64], nu: Float64) raises -> Float64:
+    """The constant of each class of NU_SVC, after `check_parameter`'s test: nu * (sum of the bounds) / 2, refused where
+    the smaller class cannot hold it."""
+    var total_pos = nu_sum(up)
+    var total_neg = nu_sum(down)
     if total_pos + total_neg == 0.0:
         raise Error(NU_NO_WEIGHT)
     var half = nu * (total_pos + total_neg) / 2.0
     if half > min(total_pos, total_neg):
         raise Error(NU_INFEASIBLE)
+    return half
+
+
+def nu_svr_half(totals: List[Float64], nu: Float64) raises -> Float64:
+    """The constant of each half of NU_SVR: nu * (sum of the bounds) / 2."""
+    var total = nu_sum(totals)
+    if total == 0.0:
+        raise Error(NU_NO_WEIGHT)
+    return nu * total / 2.0
+
+
+def nu_allot[R: NuChunkRows](totals: List[Float64], half: Float64, mut source: R, group: Int, mut rows: List[Int32],
+                             mut words: List[Float32]) raises -> Int:
+    """`half` given to a group's rows in row order (THE START BY CHUNKS). Answers how many chunks give every row of the
+    group its whole bound; the rows after them that get a word, and it, are appended to `rows` and `words`."""
+    var left = half
+    var full = 0
+    while full < len(totals) and totals[full] <= left:  # small-loop(the chunks' totals)
+        left -= totals[full]
+        full += 1
+    var bounds = List[Float32]()
+    for c in range(full, len(totals)):  # small-loop(the chunks from the first that does not fit: it ends the total)
+        if not (left > 0.0 and ftz(Float32(left)) > Float32(0.0)):
+            break
+        if totals[c] == 0.0:
+            continue  # no row of the group: nothing is read
+        source.bounds_of(c, group, bounds)
+        for t in range(len(bounds)):  # serial by nature: a running total, one chunk's rows
+            var word = _start_word(bounds[t], left)
+            if word > Float32(0.0):
+                rows.append(Int32(c * NU_CHUNK + t))
+                words.append(word)
+                left -= Float64(word)
+    return full
+
+
+@always_inline
+def nu_tree_sum(mut s: Array[Float64, NU_CHUNK]) -> Float64:
+    """One chunk's halving tree: s[t] + s[t + step] for step 128, 64, .. 1 (svm/impl/nu_start_device.mojo
+    `nu_totals_kernel`, on the same words)."""
+    var step = NU_CHUNK // 2
+    while step > 0:
+        for t in range(step):
+            s[t] = s[t] + s[t + step]
+        step //= 2
+    return s[0]
+
+
+struct NuHostRows(NuChunkRows, Movable):
+    """The rows of a start on host words: the labels at `labels` (0: none, NU_SVR), the bounds at `bounds` (0: `each` a
+    row). The lists the addresses are of outlive it."""
+    var labels: Int
+    var positive: Float32
+    var bounds: Int
+    var each: Float32
+    var n: Int
+
+    def __init__(out self, labels: Int, positive: Float32, bounds: Int, each: Float32, n: Int):
+        self.labels = labels
+        self.positive = positive
+        self.bounds = bounds
+        self.each = each
+        self.n = n
+
+    # (HOST CODE, both readers: the names are no kernel's word. `nu_in_group`, which a kernel calls, has a parameter `up`, and
+    # tools/ops/check_metal_pointers.py follows a kernel's words by name: a pointer made from an address reads zeros on Metal)
+    @always_inline
+    def row_is_up(self, i: Int) -> Bool:
+        return self.labels != 0 and (
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.labels)[unsafe_offset=i] == self.positive)
+
+    @always_inline
+    def row_bound(self, i: Int) -> Float32:
+        if self.bounds == 0:
+            return self.each
+        return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.bounds)[unsafe_offset=i]
+
+    def bounds_of(mut self, chunk: Int, group: Int, mut bounds: List[Float32]) raises:
+        var first = chunk * NU_CHUNK
+        var count = min(NU_CHUNK, self.n - first)
+        bounds = List[Float32](length=count, fill=Float32(0.0))
+        for t in range(count):  # one chunk's rows
+            if nu_in_group(self.row_is_up(first + t), group):
+                bounds[t] = self.row_bound(first + t)
+
+    def totals(self, group: Int) -> List[Float64]:
+        """The group's chunk totals, a task a chunk across the host's cores."""
+        var chunks = nu_chunks(self.n)
+        var made = List[Float64](length=chunks, fill=0.0)
+        var dst = Int(made.unsafe_ptr())
+        var rows = NuHostRows(self.labels, self.positive, self.bounds, self.each, self.n)
+
+        def _chunk(c: Int) {imm rows, imm dst, imm group}:
+            var s = Array[Float64, NU_CHUNK](fill=0.0)
+            var first = c * NU_CHUNK
+            for t in range(min(NU_CHUNK, rows.n - first)):  # one chunk's rows
+                if nu_in_group(rows.row_is_up(first + t), group):
+                    s[t] = Float64(rows.row_bound(first + t))
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=c] = nu_tree_sum(s)
+
+        host_parallelize(_chunk, chunks, 2 * self.n)
+        return made^
+
+
+def nu_svc_start(labels: List[Float32], positive: Float32, bounds: List[Float32], nu: Float64) raises -> NuStart:
+    """`solve_nu_svc`'s start after `check_parameter`'s test: the constant of each class is nu * (sum of the bounds)
+    / 2, given to the class's rows in row order, each up to its bound (`bounds`: the sample weights; empty is 1 each;
+    THE START BY CHUNKS). A pair whose smaller class cannot hold it is refused. Once per solve, over the host labels and
+    bounds the entry already holds."""
+    var n = len(labels)
+    var source = NuHostRows(Int(labels.unsafe_ptr()), positive, Int(bounds.unsafe_ptr()) if len(bounds) != 0 else 0,
+                            Float32(1.0), n)
+    var up = source.totals(NU_GROUP_UP)
+    var down = source.totals(NU_GROUP_DOWN)
+    var half = nu_svc_half(up, down, nu)
+    var rows = List[Int32]()
+    var words = List[Float32]()
+    var full_up = nu_allot(up, half, source, NU_GROUP_UP, rows, words)
+    var full_down = nu_allot(down, half, source, NU_GROUP_DOWN, rows, words)
     var start = NuStart()
-    start.alpha = List[Float32](length=n, fill=Float32(0.0))
-    var left_pos = half
-    var left_neg = half
-    for i in range(n):  # serial by nature: a running total per class
-        var up = labels[i] == positive
-        var word = _start_word(Float32(1.0) if not weighted else bounds[i], left_pos if up else left_neg)
+    start.alpha = _start_alpha(source, full_up, full_down, rows, words)
+    for i in range(n):  # serial by nature: the nonzero rows listed in row order
+        var word = start.alpha[i]
         if word > Float32(0.0):
-            start.alpha[i] = word
             start.rows.append(Int32(i))
-            if up:
-                left_pos -= Float64(word)
-                start.delta.append(word)
-            else:
-                left_neg -= Float64(word)
-                start.delta.append(-word)
+            start.delta.append(word if source.row_is_up(i) else -word)
+    _ = len(labels) + len(bounds)  # read through their addresses above
     return start^
 
 
 def nu_svr_start(n: Int, c: Float32, bounds: List[Float32], nu: Float64) raises -> NuStart:
     """`solve_nu_svr`'s start: nu * (sum of the bounds) / 2 given to the rows in row order, each up to its bound, the
-    same word in both halves (`bounds`: C * sample_weight; empty is C each). Serial by nature, as `nu_svc_start`."""
-    var weighted = len(bounds) != 0
-    var total = Float64(c) * Float64(n)
-    if weighted:
-        total = 0.0
-        for i in range(n):  # serial by nature: the total the running total below starts from
-            total += Float64(bounds[i])
-    if total == 0.0:
-        raise Error(NU_NO_WEIGHT)
-    var left = nu * total / 2.0
+    same word in both halves (`bounds`: C * sample_weight; empty is C each; THE START BY CHUNKS)."""
+    var source = NuHostRows(0, Float32(0.0), Int(bounds.unsafe_ptr()) if len(bounds) != 0 else 0, c, n)
+    var totals = source.totals(NU_GROUP_ALL)
+    var half = nu_svr_half(totals, nu)
+    var rows = List[Int32]()
+    var words = List[Float32]()
+    var full = nu_allot(totals, half, source, NU_GROUP_ALL, rows, words)
     var start = NuStart()
-    start.alpha = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):  # serial by nature: a running total
-        var word = _start_word(bounds[i] if weighted else c, left)
-        if word > Float32(0.0):
-            start.alpha[i] = word
-            left -= Float64(word)
+    start.alpha = _start_alpha(source, full, full, rows, words)
+    _ = len(bounds)  # read through its address above
     return start^
+
+
+def _start_alpha(source: NuHostRows, full_up: Int, full_down: Int, rows: List[Int32],
+                 words: List[Float32]) -> List[Float32]:
+    """Every row's start: its whole bound in its group's first full chunks, its own word where `nu_allot` listed it, else
+    0 (`nu_start_device.mojo` `nu_whole_kernel` and `nu_put_kernel`)."""
+    var alpha = List[Float32](length=source.n, fill=Float32(0.0))
+    for i in range(source.n):  # one compare and one copy a row, once a solve
+        if i // NU_CHUNK < (full_up if source.row_is_up(i) else full_down):
+            alpha[i] = source.row_bound(i)
+    for j in range(len(rows)):  # small-loop(a chunk's rows)
+        alpha[Int(rows[j])] = words[j]
+    return alpha^
 
 
 @always_inline

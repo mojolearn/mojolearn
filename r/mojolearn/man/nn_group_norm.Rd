@@ -4,13 +4,18 @@
 \title{A group normalization, as PyTorch's nn.GroupNorm(num_groups, num_channels, eps=1e-05, affine=True), for Sequential}
 \description{A group normalization, as PyTorch's nn.GroupNorm(num_groups, num_channels, eps=1e-05, affine=True), for Sequential. The estimator GroupNorm of the mojolearn core.}
 \usage{
-nn_group_norm(num_groups, num_channels, eps = 1e-05, affine = TRUE)
+nn_group_norm(num_groups, num_channels, eps = 1e-05, affine = TRUE, ..., device = NULL,
+    dtype = NULL, bias = TRUE)
 }
 \arguments{
 \item{num_groups}{The channel groups (required).}
 \item{num_channels}{Channels of the input, divisible by num_groups (required).}
 \item{eps}{Added to the variance; positive (default 1e-05).}
 \item{affine}{Learn a scale and shift per channel (default TRUE).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{bias}{Must be True: affine decides on the scale and the shift together (default TRUE).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

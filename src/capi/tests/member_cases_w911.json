@@ -40,7 +40,7 @@
    "construct": [{"param": "record", "kind": "bool", "value": false}],
    "calls": [
      {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 0.0, 0.0]}]},
-     {"method": "log", "as": "$p", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+     {"method": "log", "as": "$p", "values": [{"key": "input", "from": "$x.result", "kind": "int"}]},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "co_occurrence"}, {"key": "arguments", "kind": "str", "text": "{\"coords\": {\"@input\": 0}, \"clusters\": {\"@array\": [0, 1]}}"}, {"key": "inputs", "from": "$p.result", "kind": "tensors"}],
       "refusal": {"contains": "Input coords contains NaN or infinity (co_occurrence)."}}
    ]},
@@ -50,7 +50,7 @@
    "construct": [{"param": "record", "kind": "bool", "value": false}],
    "calls": [
      {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 0.0, 2.0]}]},
-     {"method": "log", "as": "$p", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+     {"method": "log", "as": "$p", "values": [{"key": "input", "from": "$x.result", "kind": "int"}]},
      {"method": "function", "as": "$t", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "from": "$p.result", "kind": "tensors"}]},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "concordance_index"}, {"key": "arguments", "kind": "str", "text": "{\"event_times\": {\"@input\": 0}, \"predicted_scores\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$t.outputs", "kind": "tensors"}],
       "refusal": {"contains": "ValueError: concordance_index: event_times must be finite (NaN or infinity found)"}}

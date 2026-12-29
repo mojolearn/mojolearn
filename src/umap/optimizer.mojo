@@ -7,19 +7,14 @@ from core.splitmix64 import splitmix64
 from checks.numerics import identical_pow64
 
 from std.math import isfinite
-from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from umap.sparse_graph_cells import _ug_finite as _finite
 # umap/optimizer_fast.mojo is fast-only: `optimize_layout` imports it inside its fast branch
 from umap.optimizer_identical_device import optimize_dense_layout_identical_device
 
 
 comptime UMAP_GRAD_CLIP = Float32(4.0)
-
-
-def _finite(v: Float32) -> Bool:
-    var bits = bitcast[DType.uint32](v)
-    return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
 
 
 def _clip(value: Float32) -> Float32:

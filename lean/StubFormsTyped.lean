@@ -101,6 +101,15 @@ def main : IO UInt32 := do
     let _ := x
     let _ ← Mojolearn.Astro.quaternionSlerp (q0 := x.asArray) (q1 := x.asArray) (t := x.asArray) (scalarFirst := Arg.given (.bool true)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.quaternion_slerp"]), ("value arguments", ["tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"])]
+  case "astro.quaternion_to_matrix" do
+    let _ ← Mojolearn.Astro.quaternionToMatrix (q := (typedArray 1 0)) (scalarFirst := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function astro.quaternion_to_matrix", []), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
+  case "astro.quaternion_to_matrix in a session" do
+    let s ← Session.new {}
+    let x ← s.tensor (typedArray 1 0)
+    let _ := x
+    let _ ← Mojolearn.Astro.quaternionToMatrix (q := x.asArray) (scalarFirst := Arg.given (.bool true)) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.quaternion_to_matrix"]), ("value arguments", ["tq,#1", "tscalar_first,b1"])]
   case "astro.quaternion_to_euler" do
     let _ ← Mojolearn.Astro.quaternionToEuler (q := (typedArray 1 0)) (seq := Arg.given (.text "a")) (degrees := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.quaternion_to_euler", []), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value seq", ["kind=TEXT", "text=a"]), ("value degrees", ["kind=BOOL", "number=1"])]
@@ -200,6 +209,15 @@ def main : IO UInt32 := do
     let _ := x
     let _ ← Mojolearn.Bayes.rhat (data := x.asArray) (method := Arg.given (.text "split")) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=bayes.rhat"]), ("value arguments", ["tdata,#1", "tmethod,tsplit"])]
+  case "bayes.mcse" do
+    let _ ← Mojolearn.Bayes.mcse (data := (typedArray 1 0)) (method := Arg.given (.text "sd")) (prob := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function bayes.mcse", []), ("array data", ["rank=1", "shape=3", "sum=6"]), ("value method", ["kind=TEXT", "text=sd"]), ("value prob", ["kind=FLOAT", "number=0.5"])]
+  case "bayes.mcse in a session" do
+    let s ← Session.new {}
+    let x ← s.tensor (typedArray 1 0)
+    let _ := x
+    let _ ← Mojolearn.Bayes.mcse (data := x.asArray) (method := Arg.given (.text "sd")) (prob := Arg.given (.float 0.5)) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=bayes.mcse"]), ("value arguments", ["tdata,#1", "tmethod,tsd", "tprob,f0.5"])]
   case "bayes.summary" do
     let _ ← Mojolearn.Bayes.summary (data := (typedArray 1 0))
     return checkRecord (← lastRecord) [("function bayes.summary", []), ("array data", ["rank=1", "shape=3", "sum=6"])]
@@ -218,15 +236,6 @@ def main : IO UInt32 := do
     let _ := x
     let _ ← Mojolearn.Ecg.calcRr (qrsLocs := x.asArray) (fs := Arg.given (.float 0.5)) (qrsUnits := Arg.given (.text "seconds")) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=ecg.calc_rr"]), ("value arguments", ["tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"])]
-  case "ecg.calc_mean_hr" do
-    let _ ← Mojolearn.Ecg.calcMeanHr (rr := (typedArray 2 0)) (fs := Arg.given (.float 0.5)) (rrUnits := Arg.given (.text "seconds"))
-    return checkRecord (← lastRecord) [("function ecg.calc_mean_hr", []), ("array rr", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"]), ("value rr_units", ["kind=TEXT", "text=seconds"])]
-  case "ecg.calc_mean_hr in a session" do
-    let s ← Session.new {}
-    let x ← s.tensor (typedArray 1 0)
-    let _ := x
-    let _ ← Mojolearn.Ecg.calcMeanHr (rr := x.asArray) (fs := Arg.given (.float 0.5)) (rrUnits := Arg.given (.text "seconds")) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=ecg.calc_mean_hr"]), ("value arguments", ["trr,#1", "tfs,f0.5", "trr_units,tseconds"])]
   case "ecg.hrv_time_domain" do
     let _ ← Mojolearn.Ecg.hrvTimeDomain (qrsLocs := (typedArray 2 0)) (fs := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function ecg.hrv_time_domain", []), ("array qrs_locs", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"])]
@@ -614,15 +623,6 @@ def main : IO UInt32 := do
     let _ := x
     let _ ← Mojolearn.Sparse.Csgraph.csgraphFromDense (graph := x.asArray) (nullValue := Arg.given (.float 0.5)) (nanNull := Arg.given (.bool false)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"]), ("value arguments", ["tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"])]
-  case "sparse.csgraph.yen" do
-    let _ ← Mojolearn.Sparse.Csgraph.yen (csgraph := (typedArray 2 0)) (source := Arg.given (.int 2)) (sink := Arg.given (.int 2)) (K := Arg.given (.int 2)) (directed := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function sparse.csgraph.yen", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value source", ["kind=INT", "integer=2"]), ("value sink", ["kind=INT", "integer=2"]), ("value K", ["kind=INT", "integer=2"]), ("value directed", ["kind=BOOL", "number=0"])]
-  case "sparse.csgraph.yen in a session" do
-    let s ← Session.new {}
-    let x ← s.tensor (typedArray 1 0)
-    let _ := x
-    let _ ← Mojolearn.Sparse.Csgraph.yen (csgraph := x.asArray) (source := Arg.given (.int 2)) (sink := Arg.given (.int 2)) (K := Arg.given (.int 2)) (directed := Arg.given (.bool false)) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=sparse.csgraph.yen"]), ("value arguments", ["tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"])]
   case "an estimator made in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
@@ -678,8 +678,8 @@ def main : IO UInt32 := do
     catch e => return (e.toString.splitOn "'PCA' object has no attribute 'predict'").length > 1
   case "an array of the caller's in a session" do
     let s ← Session.new {}
-    let _ ← Mojolearn.median (a := (typedArray 1 0)) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["text=median"]), ("value arguments", ["ta,A0"]), ("array", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Astro.quaternionToMatrix (q := (typedArray 1 0)) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["text=astro.quaternion_to_matrix"]), ("value arguments", ["tq,A0"]), ("array", ["rank=1", "shape=3", "sum=6"])]
   case "several outputs in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
@@ -698,21 +698,15 @@ def main : IO UInt32 := do
   case "LogisticRegressionPropensityModel" do
     let _ ← LogisticRegressionPropensityModel.new { C := Arg.given (.float 0.5), penalty := Arg.given (.text "a"), maxIter := Arg.given (.int 2), fitIntercept := Arg.given (.bool false) }
     return checkRecord (← lastRecord) [("construct LogisticRegressionPropensityModel", []), ("value C", ["kind=FLOAT", "number=0.5"]), ("value penalty", ["kind=TEXT", "text=a"]), ("value max_iter", ["kind=INT", "integer=2"]), ("value fit_intercept", ["kind=BOOL", "number=0"])]
-  case "DRLearner" do
-    let _ ← DRLearner.new { minPropensity := Arg.given (.float 0.5), categories := Arg.given (.text "a"), cv := Arg.given (.int 3) }
-    return checkRecord (← lastRecord) [("construct DRLearner", []), ("value min_propensity", ["kind=FLOAT", "number=0.5"]), ("value categories", ["kind=TEXT", "text=a"]), ("value cv", ["kind=INT", "integer=3"])]
   case "NearestNeighborMatch" do
     let _ ← NearestNeighborMatch.new { caliper := Arg.given (.float 0.5), replace := Arg.given (.bool true), ratio := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct NearestNeighborMatch", []), ("value caliper", ["kind=FLOAT", "number=0.5"]), ("value replace", ["kind=BOOL", "number=1"]), ("value ratio", ["kind=INT", "integer=2"])]
   case "SLearner" do
-    let _ ← SLearner.new { categories := Arg.given (.text "a"), allowMissing := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct SLearner", []), ("value categories", ["kind=TEXT", "text=a"]), ("value allow_missing", ["kind=BOOL", "number=1"])]
+    let _ ← SLearner.new { allowMissing := Arg.given (.bool true) }
+    return checkRecord (← lastRecord) [("construct SLearner", []), ("value allow_missing", ["kind=BOOL", "number=1"])]
   case "Cholesky" do
     let _ ← Cholesky.new { jitter := Arg.given (.float 0.5) }
     return checkRecord (← lastRecord) [("construct Cholesky", []), ("value jitter", ["kind=FLOAT", "number=0.5"])]
-  case "TransformedTargetRegressor" do
-    let _ ← TransformedTargetRegressor.new { checkInverse := Arg.given (.bool false) }
-    return checkRecord (← lastRecord) [("construct TransformedTargetRegressor", []), ("value check_inverse", ["kind=BOOL", "number=0"])]
   case "SplitConformalRegressor" do
     let _ ← SplitConformalRegressor.new { conformityScore := Arg.given (.text "residual_normalized"), prefit := Arg.given (.bool false), nJobs := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct SplitConformalRegressor", []), ("value conformity_score", ["kind=TEXT", "text=residual_normalized"]), ("value prefit", ["kind=BOOL", "number=0"]), ("value n_jobs", ["kind=INT", "integer=2"])]
@@ -722,21 +716,27 @@ def main : IO UInt32 := do
   case "ConformalizedQuantileRegressor" do
     let _ ← ConformalizedQuantileRegressor.new { confidenceLevel := Arg.given (.float 0.5), prefit := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct ConformalizedQuantileRegressor", []), ("value confidence_level", ["kind=FLOAT", "number=0.5"]), ("value prefit", ["kind=BOOL", "number=1"])]
+  case "GaussianCopula" do
+    let _ ← GaussianCopula.new { kDim := Arg.given (.int 3), allowSingular := Arg.given (.bool true) }
+    return checkRecord (← lastRecord) [("construct GaussianCopula", []), ("value k_dim", ["kind=INT", "integer=3"]), ("value allow_singular", ["kind=BOOL", "number=1"])]
   case "StudentTCopula" do
     let _ ← StudentTCopula.new { df := Arg.given (.float 0.5), kDim := Arg.given (.int 3) }
     return checkRecord (← lastRecord) [("construct StudentTCopula", []), ("value df", ["kind=FLOAT", "number=0.5"]), ("value k_dim", ["kind=INT", "integer=3"])]
-  case "LedoitWolf" do
-    let _ ← LedoitWolf.new { storePrecision := Arg.given (.bool false), blockSize := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct LedoitWolf", []), ("value store_precision", ["kind=BOOL", "number=0"]), ("value block_size", ["kind=INT", "integer=2"])]
   case "Coordinator" do
     let _ ← Coordinator.new { port := Arg.given (.int 2), workers := Arg.given (.int 2), logicalShards := Arg.given (.int 2), steps := Arg.given (.int 2), host := Arg.given (.text "a"), timeout := Arg.given (.float 0.5), maxGradientBytes := Arg.given (.int 2), chained := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct Coordinator", []), ("value port", ["kind=INT", "integer=2"]), ("value workers", ["kind=INT", "integer=2"]), ("value logical_shards", ["kind=INT", "integer=2"]), ("value steps", ["kind=INT", "integer=2"]), ("value host", ["kind=TEXT", "text=a"]), ("value timeout", ["kind=FLOAT", "number=0.5"]), ("value max_gradient_bytes", ["kind=INT", "integer=2"]), ("value chained", ["kind=BOOL", "number=1"])]
+  case "TruncatedSVD" do
+    let _ ← TruncatedSVD.new { nComponents := Arg.given (.int 3), algorithm := Arg.given (.text "jacobi"), tol := Arg.given (.float 0.5) }
+    return checkRecord (← lastRecord) [("construct TruncatedSVD", []), ("value n_components", ["kind=INT", "integer=3"]), ("value algorithm", ["kind=TEXT", "text=jacobi"]), ("value tol", ["kind=FLOAT", "number=0.5"])]
   case "QuadraticDiscriminantAnalysis" do
     let _ ← QuadraticDiscriminantAnalysis.new { solver := Arg.given (.text "eigen"), regParam := Arg.given (.float 0.5), storeCovariance := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct QuadraticDiscriminantAnalysis", []), ("value solver", ["kind=TEXT", "text=eigen"]), ("value reg_param", ["kind=FLOAT", "number=0.5"]), ("value store_covariance", ["kind=BOOL", "number=1"])]
   case "ImportedTreeModel" do
     let _ ← ImportedTreeModel.new { modelFile := Arg.given (.text "a") }
     return checkRecord (← lastRecord) [("construct ImportedTreeModel", []), ("value model_file", ["kind=TEXT", "text=a"])]
+  case "TfidfTransformer" do
+    let _ ← TfidfTransformer.new { norm := Arg.given (.text "l1"), useIdf := Arg.given (.bool false) }
+    return checkRecord (← lastRecord) [("construct TfidfTransformer", []), ("value norm", ["kind=TEXT", "text=l1"]), ("value use_idf", ["kind=BOOL", "number=0"])]
   case "RealSHT" do
     let _ ← RealSHT.new { nlat := Arg.given (.int 2), nlon := Arg.given (.int 2), lmax := Arg.given (.int 2), grid := Arg.given (.text "legendre-gauss"), csphase := Arg.given (.bool false) }
     return checkRecord (← lastRecord) [("construct RealSHT", []), ("value nlat", ["kind=INT", "integer=2"]), ("value nlon", ["kind=INT", "integer=2"]), ("value lmax", ["kind=INT", "integer=2"]), ("value grid", ["kind=TEXT", "text=legendre-gauss"]), ("value csphase", ["kind=BOOL", "number=0"])]
@@ -756,8 +756,8 @@ def main : IO UInt32 := do
     let _ ← TokenBatches.new { tokensDir := Arg.given (.text "a"), batch := Arg.given (.int 2), length := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct TokenBatches", []), ("value tokens_dir", ["kind=TEXT", "text=a"]), ("value batch", ["kind=INT", "integer=2"]), ("value length", ["kind=INT", "integer=2"])]
   case "BatchNorm2d" do
-    let _ ← BatchNorm2d.new { numFeatures := Arg.given (.int 2), eps := Arg.given (.float 0.5), affine := Arg.given (.bool false) }
-    return checkRecord (← lastRecord) [("construct BatchNorm2d", []), ("value num_features", ["kind=INT", "integer=2"]), ("value eps", ["kind=FLOAT", "number=0.5"]), ("value affine", ["kind=BOOL", "number=0"])]
+    let _ ← BatchNorm2d.new { numFeatures := Arg.given (.int 2), eps := Arg.given (.float 0.5), affine := Arg.given (.bool false), dtype := Arg.given (.text "a") }
+    return checkRecord (← lastRecord) [("construct BatchNorm2d", []), ("value num_features", ["kind=INT", "integer=2"]), ("value eps", ["kind=FLOAT", "number=0.5"]), ("value affine", ["kind=BOOL", "number=0"]), ("value dtype", ["kind=TEXT", "text=a"])]
   case "BasicBlock" do
     let _ ← BasicBlock.new { inplanes := Arg.given (.int 2), planes := Arg.given (.int 2), stride := Arg.given (.int 2), downsample := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct BasicBlock", []), ("value inplanes", ["kind=INT", "integer=2"]), ("value planes", ["kind=INT", "integer=2"]), ("value stride", ["kind=INT", "integer=2"]), ("value downsample", ["kind=BOOL", "number=1"])]
@@ -768,8 +768,8 @@ def main : IO UInt32 := do
     let _ ← SAGEConv.new { inChannels := Arg.given (.int 2), outChannels := Arg.given (.int 2), aggr := Arg.given (.text "sum"), normalize := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct SAGEConv", []), ("value in_channels", ["kind=INT", "integer=2"]), ("value out_channels", ["kind=INT", "integer=2"]), ("value aggr", ["kind=TEXT", "text=sum"]), ("value normalize", ["kind=BOOL", "number=1"])]
   case "Embedding" do
-    let _ ← Embedding.new { numEmbeddings := Arg.given (.int 2), embeddingDim := Arg.given (.int 2), paddingIdx := Arg.given (.int 2), normType := Arg.given (.float 0.5), scaleGradByFreq := Arg.given (.bool true), plan := Arg.given (.text "scan") }
-    return checkRecord (← lastRecord) [("construct Embedding", []), ("value num_embeddings", ["kind=INT", "integer=2"]), ("value embedding_dim", ["kind=INT", "integer=2"]), ("value padding_idx", ["kind=INT", "integer=2"]), ("value norm_type", ["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", ["kind=BOOL", "number=1"]), ("value plan", ["kind=TEXT", "text=scan"])]
+    let _ ← Embedding.new { numEmbeddings := Arg.given (.int 2), embeddingDim := Arg.given (.int 2), paddingIdx := Arg.given (.int 2), maxNorm := Arg.given (.float 0.5), scaleGradByFreq := Arg.given (.bool true), plan := Arg.given (.text "scan") }
+    return checkRecord (← lastRecord) [("construct Embedding", []), ("value num_embeddings", ["kind=INT", "integer=2"]), ("value embedding_dim", ["kind=INT", "integer=2"]), ("value padding_idx", ["kind=INT", "integer=2"]), ("value max_norm", ["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", ["kind=BOOL", "number=1"]), ("value plan", ["kind=TEXT", "text=scan"])]
   case "BatchSource" do
     let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool false), bucketBatches := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=0"]), ("value bucket_batches", ["kind=INT", "integer=2"])]

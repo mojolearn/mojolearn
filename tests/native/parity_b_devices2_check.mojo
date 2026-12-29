@@ -238,6 +238,7 @@ def check_later_cpu_device() raises:
         if k == 2:
             kw.put_int(String("n_estimators"), 6)
             kw.put_int(String("max_depth"), 3)
+            kw.put_bool(String("sparse_output"), False)
         else:
             kw.put_int(String("n_estimators"), 8)
             kw.put_int(String("num_leaves"), 7)

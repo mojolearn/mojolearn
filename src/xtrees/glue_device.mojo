@@ -19,6 +19,7 @@ A NaN p gives the quieted NaN operand (x86 and ARM `1.0 - nan`).
 """
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from core.fold_x_device import fold_x_fill
 from core.soft_f64 import SF64_ONE, sf64_sub
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
 
@@ -233,7 +234,7 @@ def class_counts_device(y: MutPointer[Float32, MutUntrackedOrigin], n: Int, k: I
     var ctx = _ctx()
     var d_y = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d_y, src_ptr=y)
+        fold_x_fill(ctx, d_y, Int(y), n)  # host words, or a fit's y in a slot (lane w1090d)
     var d_c = ctx.enqueue_create_buffer[DType.int32](k)
     d_c.enqueue_fill(Int32(0))
     var d_bad = ctx.enqueue_create_buffer[DType.int32](1)

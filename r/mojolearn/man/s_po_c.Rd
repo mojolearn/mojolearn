@@ -5,7 +5,8 @@
 \description{Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target. The estimator SPoC of the mojolearn core.}
 \usage{
 s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power",
-    cov_method_params = NULL, rank = NULL, numeric_mode = NULL, device = NULL)
+    cov_method_params = NULL, ..., restr_type = NULL, info = NULL, rank = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{The number of filters used by `transform` and in `mean_` / `std_` (default 4).}
@@ -13,9 +14,12 @@ s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power
 \item{log}{As CSP (default NULL).}
 \item{transform_into}{'average_power' or 'csp_space', as CSP (default "average_power").}
 \item{cov_method_params}{MNE's estimator arguments; only None is served (default NULL).}
+\item{restr_type}{Must be None, MNE's default: SPoC decomposes in the whole channel space (default NULL).}
+\item{info}{Must be None: every channel is of one type (`rank` takes the data's rank) (default NULL).}
 \item{rank}{The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space) (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

@@ -29,7 +29,8 @@ No Python, no module state.
 from std.math import sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_chunk
+from core.host_unit_tasks import tasks_for as mm_tasks
 from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_log64
 from core.tails64 import normal_sf2
@@ -96,16 +97,14 @@ def sqrtd(x: Float64) -> Float64:
 
 
 @always_inline
-def mm_tasks(units: Int, work: Int) -> Int:
-    """The task count of a split of `units` independent units (each unit's words are its own: the count moves no
-    bit)."""
-    var t = host_predict_task_count_work(units, work)
-    return t if t > 1 else 1
+def mm_ptr(values: List[Float64]) -> F64P:
+    return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
 @always_inline
-def mm_ptr(values: List[Float64]) -> F64P:
-    return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+def mm_f64_at(address: Int) -> F64P:
+    """The float64 words at an address of a call's table."""
+    return F64P(unsafe_from_address=address)
 
 
 @always_inline

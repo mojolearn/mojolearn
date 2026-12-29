@@ -31,7 +31,8 @@ from core.seam_words import seam_word  # the read of one word of a span (the hel
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
 comptime NESTED_START_LATE_KEY = -1009
 #: addresses [X, y, the sample weights or 0], ints [the caller's estimator, n, d, the class count (0: y is float32
-#: targets, else int32 class codes)] -> the fitted copy, held once by the caller
+#: targets, else int32 class codes)] -> the fitted copy, held once by the caller. Each address is a host one or a hand-off
+#: slot's word
 comptime NESTED_START_FIT = 1
 #: addresses [X, the float32 n x cols answer], ints [the fitted copy, n, d, cols, 1 predict_proba / 0 predict] -> the
 #: call's `crossed`. X and the answer are host addresses or hand-off slots' words

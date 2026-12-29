@@ -20,7 +20,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$new": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 1}]"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$new"}, {"key": "inputs", "ref": "$f"}], "also": {"$fit": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "positional", "kind": "str", "text": "[[[6.0]]]"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$fit"}], "also": {"$z": "field:outputs#0"}},
-             {"method": "sum", "values": [{"key": "x", "ref": "$z"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$z"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$f"}], "digest": true}]}
  ]}

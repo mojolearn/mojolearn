@@ -24,7 +24,8 @@ from std.builtin.sort import sort
 from std.math import sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_chunk
+from core.host_unit_tasks import tasks_for
 from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from core.normal_dist_helpers_run import normal_inv_cdf64
@@ -60,14 +61,6 @@ def powd(x: Float64, p: Float64) -> Float64:
     if p == 1.0:
         return x
     return identical_pow64(x, p)
-
-
-@always_inline
-def tasks_for(n: Int, work: Int) -> Int:
-    """The task count of a row-independent split of `n` units (each unit's answer is a function of its own inputs:
-    the count moves no bit)."""
-    var t = host_predict_task_count_work(n, work)
-    return t if t > 1 else 1
 
 
 #: THE BLOCKED SCANS (lane devices-gaps-a, 2026-11-29). A running sum or product over the unique times (the

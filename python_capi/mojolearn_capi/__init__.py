@@ -106,7 +106,9 @@ for _cls, _n, _v in getattr(_functions, "CLASS_METHODS", ()):
 # tensors and the estimator that lives in one, beside the Tensor class
 _runtime._functions_of(_estimators.Session,
                        sorted({_m.split(".")[0] for _m in _functions.FUNCTIONS if _m})
-                       + [_n for _n in (*_functions.FUNCTIONS.get("", ()), *_estimators.ESTIMATORS)
+                       # (what is a method's body outside a session, Array.astype's, has its path alone in one)
+                       + [_n for _n in (*_functions.FUNCTIONS.get("", ()), *_functions.METHOD_BODIES.get("", ()),
+                                        *_estimators.ESTIMATORS)
                           if not hasattr(_estimators.Session, _n)])
 for _cls in (_runtime.SparseTensor, _runtime.SessionEstimator):
     setattr(_modules["ops"], _cls.__name__, _cls)

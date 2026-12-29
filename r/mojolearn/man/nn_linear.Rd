@@ -4,12 +4,15 @@
 \title{A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives}
 \description{A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives. The estimator Linear of the mojolearn core.}
 \usage{
-nn_linear(in_features, out_features, bias = TRUE)
+nn_linear(in_features, out_features, bias = TRUE, ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{in_features}{The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input) (required).}
 \item{out_features}{The number of outputs (required).}
 \item{bias}{Add a learned bias (default TRUE).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

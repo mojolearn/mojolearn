@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1168,7 +1168,7 @@
+         try:
+             var entry = member_state_find(r.estimator)
+             var route = entry[].plan.route
+-            if (not r.y_lent or r.y_cols != 1 or not member_handoff_route(route)
++            if (not r.y_lent or r.y_cols >= 1 or not member_handoff_route(route)  # SABOTAGE w1090i-curve-folds-at-home (lane w1090i): stratified folds are drawn from a y brought home
+                     or not msel_spec_slot_ok(spec, route.mode, route.vendor)):
+                 return False
+             var groups = MselGroupCodes()

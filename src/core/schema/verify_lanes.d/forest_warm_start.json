@@ -38,13 +38,13 @@
    "estimator": "ExtraTreesRegressor", "construct": {"n_estimators": 3, "max_depth": 3, "random_state": 3, "warm_start": true}, "fixture": "shared"},
   {"lane": "identity.warm-start.rte", "old_case": "lane w665: RandomTreesEmbedding warm_start=True, 2 trees then 3", "profile": "identity",
    "note": "RandomTreesEmbedding(n_estimators=2, max_depth=3, random_state=3, warm_start=True) fitted, set_params(n_estimators=3), fitted again (the same random targets, stream 0 of the seed; one new tree at tree index 2, its leaves numbered after the kept trees'), transform digested; held to identity.warm-start.rte-cold (same_as).",
-   "estimator": "RandomTreesEmbedding", "construct": {"n_estimators": 2, "max_depth": 3, "random_state": 3, "warm_start": true}, "fixture": "shared",
+   "estimator": "RandomTreesEmbedding", "construct": {"sparse_output": false, "n_estimators": 2,"max_depth": 3, "random_state": 3, "warm_start": true}, "fixture": "shared",
    "set_params": {"n_estimators": 3}, "set_params_after_fit": true,
    "calls": [{"method": "transform", "arrays": [{"key": "X", "from": "x"}], "digest": true}],
    "same_as": "identity.warm-start.rte-cold"},
   {"lane": "identity.warm-start.rte-cold", "old_case": "lane w665: RandomTreesEmbedding, 3 trees in one fit (the warm lane's twin)", "profile": "identity",
    "note": "RandomTreesEmbedding(n_estimators=3, max_depth=3, random_state=3, warm_start=True) fitted once, transform digested: the warm lane's twin.",
-   "estimator": "RandomTreesEmbedding", "construct": {"n_estimators": 3, "max_depth": 3, "random_state": 3, "warm_start": true}, "fixture": "shared",
+   "estimator": "RandomTreesEmbedding", "construct": {"sparse_output": false, "n_estimators": 3,"max_depth": 3, "random_state": 3, "warm_start": true}, "fixture": "shared",
    "calls": [{"method": "transform", "arrays": [{"key": "X", "from": "x"}], "digest": true}]}
  ]
 }

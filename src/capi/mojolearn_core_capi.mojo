@@ -248,6 +248,8 @@ from core.member_schema_cache import schema_estimator_ref
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
 from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
+from core.meta_words import meta_more_renews  # lane w1090i: `_member_reads_inside`
+from core.msel_split_words import msel_spec_stratified  # audit w1090g: `_member_reads_inside`, splits of the rows alone
 from core.meta_words import meta_names_at_fit  # lane w28-compose: columns by name read at the fit
 from core.meta_make_names import meta_columns_based  # lane w28-compose: a 1-based language's column indices
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
@@ -362,12 +364,23 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_matrix  # lane w927a: a Session's own lent X, admitted where it is read
+from core.dlpack_in import own_lend_targets  # lane w1090: and a fit's y beside it
+from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
+from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.device_route import VENDOR_METAL
 from core.member_abi import MEMBER_DEVICE_X_QUERY
+# lane w1090: the supervised families whose fit a Session lends X, and y too (`_supervised_reads`)
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_families import (
+    MEMBER_FAMILY_CD, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_LINEAR,
+    MEMBER_FAMILY_LINEAR_SVM, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_NEIGHBORS,
+    MEMBER_FAMILY_SGD, MEMBER_FAMILY_XLINEAR,
+)
+from core.meta_words import meta_admit_renews
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
 from core.member_families import (
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_KERNEL_APPROX,
@@ -416,6 +429,11 @@ from core.admission_table import TABLE_COLUMN_NUMBERS, TABLE_COLUMN_WORDS
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
 from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import (  # lane w1090d: `_supervised_reads`
+    MEMBER_FAMILY_DART, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_PLS,
+    MEMBER_FAMILY_XNEIGHBORS,
+    MEMBER_FAMILY_TREE,
+)
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
@@ -815,10 +833,12 @@ def _sparse_yw(y: Int, y_dtype: Int, weights: Int, weights_dtype: Int) -> Bool:
 
 
 def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
-    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core); one
-    compare chain per call."""
+    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core), nor
+    the record of weights a Session lends where they lie (lane w1090c: DEVICE_ARRAY_OWN, admitted by `_strided_in`,
+    `own_lend_weights`; without it the word was refused here before anything read the record); one compare chain per
+    call."""
     return (weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64
-            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) == 0)
+            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN)) == 0)
 
 
 struct _StridedHeld(Movable):
@@ -1183,14 +1203,39 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # answered that the state reads it) becomes a hand-off slot, which `held` frees after the member call
         if call.x.data != 0 and (call.x.dtype & DEVICE_ARRAY_OWN) != 0:
             # lane w927 (reached since core/dlpack_in.mojo `dlpack_lower_one` passes the session's record on): what the
-            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: y and the
-            # weights beside it are host arrays, admitted below as beside a host X (this branch returned before them, so a
-            # weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off already
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols,
-                                     (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
-                                     or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0))
+            # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: the weights
+            # beside it are a host array (y too, unless it is lent), admitted below as beside a host X (this branch returned
+            # before them, so a weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols)
+            # lane w1090c: sample weights lent beside it (given only where `_member_reads_inside` answered bit 8) are a
+            # slot of their own float32 words, which the host door admits where they lie (core/member_handed_y.mojo
+            # `handed_weights`); before, weights on a device beside a lent X were refused. One bit test for a lent X
+            var w_at = 0
+            if call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0:
+                if (call.weights.dtype & DEVICE_ARRAY_OWN) == 0:
+                    raise Error("TypeError: sample_weight is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads "
+                        + "host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+                w_at = own_lend_weights(call.weights.data, call.weights.rows)
+            # lane w1090: a fit's y lent beside it (given only where `_member_reads_inside` answered bit 2) is a second slot
+            # of its own words, float32 or int32; the host door reads it where it lies (core/member_handed_y.mojo). One bit
+            # test for a lent X
+            var y_at = 0
+            var y_dtype = 0
+            var y_rank = 0
+            if call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0:
+                if (call.y.dtype & DEVICE_ARRAY_OWN) == 0:
+                    raise Error("TypeError: y is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
+                        + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+                y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank)
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
             call.x = held.lent[0].slot.view()
+            if y_at != 0:
+                held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
+                call.y = held.lent[1].slot.view()
+                call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)
+            if w_at != 0:
+                held.lent.append(MemberLent(call.route, w_at, call.weights.rows, 1))
+                call.weights = held.lent[len(held.lent) - 1].slot.view()
         else:
             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
                 String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
@@ -10069,17 +10114,70 @@ def _state_class_inside(state: Int, buf: Int, cap: Int, length: Int, unused: Int
     return mojolearn_estimator_class(state, buf, cap, length)
 
 
+def _supervised_reads(family: Int) -> Bool:
+    """The supervised families whose fit is asked of its kind (lane w1090): their host admission leaves a hand-off X to the
+    member, and the kind's own capability bits say which settings read X, and which y too, where they lie."""
+    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM
+            or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_XLINEAR
+            or family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_APPROX
+            or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
+            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE
+            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
+            or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
+            or family == MEMBER_FAMILY_XNEIGHBORS)  # (lane w1090i: its label propagations alone, asked by their y bit below)
+
+
+def _array_read_there(index: Int, op: Int) raises -> Bool:
+    """Whether a method of operation `op` of the schema estimator `index` (negative: a state not made by name) declares a
+    keyword array that its member reads where it lies on a device (the schema's "device_read"; audit w1090b). A walk of
+    the estimator's methods and their arrays, a handful, once a question of a state whose X is read there."""
+    if index < 0:
+        return False
+    ref e = schema_estimator_ref(index)[]
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once a question)
+        if e.methods[i].op != op:
+            continue
+        for j in range(len(e.methods[i].arrays)):  # small-loop(one method's keyword arrays)
+            if e.methods[i].arrays[j].device_read != 0:
+                return True
+    return False
+
+
 def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: Int) abi("C") -> Int:
     """Lane w887: into *reads, 1 when the fitted state reads the float32 rows of its operation `op` (`query` its family
-    query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
-    for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
+    query, -1 none) where they lie on the device, 3 when its fit reads y there too (lane w1090), else 0: the kind's own
+    answer (core/member_abi.mojo THE DEVICE HAND-OFF), for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
     the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering, KMeans,
-    DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift, AffinityPropagation and OPTICS. A fit is asked of a
+    DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift, AffinityPropagation and OPTICS, and those of the
+    supervised families of `_supervised_reads`. A fit is asked of a
     state not yet fitted. On Metal 1 for the scalers, which run on the session's own queue (core/session_queue.mojo), and
     (audit w1025a) for the spectral estimators and the square matrices below, whose members copy the slot into a buffer of
     their own context, the one copy between contexts a Metal queue makes (core/device_store.mojo `store_from`); 0 for every
-    other. Published for a Session's estimator nodes only, never exported."""
+    other. WHY AN APPLE SESSION LENDS THE SUPERVISED FITS NOTHING (audit w1090b; the property of that column): a Metal
+    kernel reads only buffers of its own context and a Metal queue copies only INTO a buffer of its own context
+    (core/session_queue.mojo WHY). The supervised families' entries run on their family's context and the session's X and
+    y lie in the session's, so each array would cross by one copy into the entry's own buffer (core/fold_x_device.mojo
+    `fold_x_fill`, the copy a Pipeline's hand-off to these members asks for on this column too). No run on an Apple GPU
+    has shown that copy for a session's tensor, so the clause below stays and an Apple session brings X and y home,
+    counted; the run that decides it is ~/mojolearn-evidence/w1090/needs.txt section E.
+    WHAT METAL LACKS, BY READING (lane w1090c): nothing that the two halves of a lend need. (1) The slot: a session's
+    words become a hand-off slot by one copy on the store's context, which IS the session's (x_prep/store_slot.mojo;
+    XP_DEV_LENT), the copy an Apple session already makes for the scalers. (2) The read: a supervised entry copies a
+    slot INTO a buffer of its own context (`fold_x_fill`, `fold_x_fill_i32`, `fold_x_fill_at`), the direction a Metal
+    queue takes, and what it leaves in a slot goes through the slot's own context (core/device_store.mojo
+    `store_from`, the 2026-12-17 repair). What reading cannot give is each kind's own answer on this column (the
+    MEMBER_DEVICE_* bits are route-exact: naive Bayes and the discriminants answer them only where the image's
+    programs read their device store), so the count each fit of identity.w1090.supervised-fits-transfers reports on
+    an Apple library is read off the first run, not written here: the clause goes with that run (needs.txt E).
+    THE FLIP (lane w1090e): the clause no longer holds a supervised family's FIT back on Metal. Its fit is asked of its
+    kind as on every column (the MEMBER_DEVICE_* bits below, route-exact, and `member_handoff_route`), so an Apple session
+    lends X, y and the weights to the kinds that answer them there and brings home what the others read on the host. A
+    column that lacks nothing lends as the others do; the counts of the transfers lanes on an Apple library are recorded
+    by the run of ~/mojolearn-evidence/w1090/needs.txt section I. Their predictions on Metal stay with the clause.
+    Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
+    Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
+    Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
@@ -10091,7 +10189,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                     or entry[].record.pending != 0
                     or len(entry[].record.devices) > 0
                     or (entry[].plan.route.vendor == VENDOR_METAL and family != MEMBER_FAMILY_SCALER
-                        and family != MEMBER_FAMILY_SPECTRAL and not entry[].record.precomputed)):
+                        and family != MEMBER_FAMILY_SPECTRAL and not entry[].record.precomputed
+                        and not (fits and _supervised_reads(family)))):
                 return CAPI_OK
             # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
@@ -10110,20 +10209,57 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 return CAPI_OK
             if (op == MEMBER_OP_FIT and not alone and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XCLUSTER
                     and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_DENSITY
-                    and family != MEMBER_FAMILY_HIERARCHY):
+                    and family != MEMBER_FAMILY_HIERARCHY and not _supervised_reads(family)):
                 return CAPI_OK
             if ((op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM) and not alone
                     and family != MEMBER_FAMILY_KERNEL_APPROX and family != MEMBER_FAMILY_XCLUSTER):
                 return CAPI_OK
             var mask = member_host_mask(entry[].plan, entry[].state)
-            if (mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0):
+            if ((mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
+                    or (fits and (mask & MEMBER_X_FP_WORDS) != 0)):  # (lane w1090: a fingerprint's bits are packed on the host)
                 return CAPI_OK
+            if fits and family == MEMBER_FAMILY_XNEIGHBORS and (mask & MEMBER_DEVICE_Y_FIT) == 0:
+                return CAPI_OK  # (lane w1090i: the family's transformers and outlier detectors are fitted as they were)
             # (an inverse_transform reads its input as the transform does, a partial_fit its batch as the fit: one bit for
             # both)
             var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (
                 MEMBER_OP_FIT if op == MEMBER_OP_PARTIAL_FIT else op)
             if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
-                _put(reads, 1)
+                # lane w1090: bit 2, a fit's y beside it (MEMBER_DEVICE_Y_FIT). What reads a y before the member does takes a
+                # host one: a composition admitted again at each fit, splits drawn from y, a state not made by name
+                # (audit w1090g: A SEARCH is admitted again at each fit and is lent its y all the same: its admission codes
+                # a classifier's labels where they lie and reads no target, model_selection/meta_admit_search.mojo
+                # `_fit_labels_there`. Until this clause let it through no session lent a search its y, and what the
+                # search does with one in a slot ran for no caller. The answer is the state's as it stands before the
+                # fit, its construction's or its last fit's; a fit that reads y on the host after all brings it home
+                # once, counted, which is what the session's own download would have been)
+                # SPLITS OF THE ROWS ALONE (audit w1090g): the x_linear CV kinds and a search read y in its slot under the
+                # caller's folds or a splitter that does not stratify (core/member_host_door.mojo `_y_stays`' `rows_split`,
+                # the same rule: lane w1090e wrote it there, and this answer still held every such fit's y back, so it ran
+                # for no caller). A STRATIFYING SPLITTER TOO (lane w1090h): it reads the labels where they lie
+                # (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, THE CODES IN A DEVICE SLOT), and a fit
+                # whose splitter's programs do not read the store that holds the slot brings y home itself, once, counted
+                # (`_y_stays`, ensemble/ensemble_member.mojo `_search_y_stays`: `msel_spec_slot_ok`). Before, this answer
+                # held back the y of every fit under StratifiedKFold, StratifiedShuffleSplit and their kin
+                var searches = family == MEMBER_FAMILY_ENSEMBLE and meta_search_renews(entry[].plan)
+                var splits = len(entry[].record.cv_spec) > 0 or len(entry[].record.fold_test_ends) > 0
+                if splits and (family == MEMBER_FAMILY_XLINEAR or searches):
+                    splits = False
+                var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
+                             and (mask & MEMBER_Y_AS_GIVEN) == 0 and not entry[].record.y_raw
+                             and entry[].record.index >= 0 and not splits
+                             and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan) or searches
+                                  # (lane w1090i: a FixedThresholdClassifier's admission codes labels where they lie too)
+                                  or meta_more_renews(entry[].plan)))
+                # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
+                # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge
+                # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the
+                # manifest, the adapters and this answer have one source. Lane w1090 said it here, by the family's name
+                var graph_too = op == MEMBER_OP_FIT and _array_read_there(entry[].record.index, op)
+                # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
+                # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
+                var w_too = op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_W_FIT) != 0
+                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
         return CAPI_OK
     except error:
         return _refused(String(error))

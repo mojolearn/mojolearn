@@ -9,10 +9,8 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from core.fold_x_wide import fold_x_wide_store
 from core.fold_x_word import fold_x_word
+from x_prep.pass_grid import PASS_TPB, pass_grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
-
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 
 
 def placed_kernel(src: MutPointer[Float32, MutAnyOrigin], starts: MutPointer[Int64, MutAnyOrigin],
@@ -58,8 +56,7 @@ def placed_device(p: List[Int]) raises:
     var words = rows * cols
     ctx.enqueue_function[placed_kernel](
         held.unsafe_ptr(), starts.unsafe_ptr(), steps.unsafe_ptr(), Int64(cols), Int64(words),
-        into.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=max(1, min((words + _TPB - 1) // _TPB, _MAX_BLOCKS)),
-        block_dim=_TPB)
+        into.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=pass_grid(words), block_dim=PASS_TPB)
     ctx.synchronize()
     _ = len(first)  # both lists are read by the uploads above, which the wait ended
     _ = len(step)

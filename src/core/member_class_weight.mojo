@@ -75,7 +75,7 @@ Bits: the same words in the same order as each door; nothing kept serial.
 """
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import (
-    ClassWeightInputs, class_weight_rows_plan, class_weight_dict_refused, class_weight_absent_values,
+    ClassWeightInputs, ClassWeightPlan, class_weight_rows_plan, class_weight_dict_refused, class_weight_absent_values,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -387,11 +387,16 @@ def _balanced_ratios(codes: Int, dtype: Int, n: Int, k: Int) raises -> List[Floa
     then core/array_helpers_impl.mojo `class_ratio_f64` (mode 0), the
     doors' own ratio function. A class with no row is the doors' division
     refusal (the fit's own classes all hold rows, so it does not occur)."""
-    var counts = member_cw_counts(codes, dtype, n, k)
+    return member_cw_ratios(member_cw_counts(codes, dtype, n, k), n, k)
+
+
+def member_cw_ratios(counts: List[Int64], n: Int, k: Int) raises -> List[Float64]:
+    """`_balanced_ratios` from the k class counts of the fit's n rows (its second half, a function of its own since lane
+    w1090c: codes in a device slot are counted there, core/member_class_weight_there.mojo, and take the same ratios)."""
     var ratios = List[Float64](length=k, fill=0.0)
     var zeros = class_ratio_f64(_I64P(unsafe_from_address=Int(counts.unsafe_ptr())),
         _F64P(unsafe_from_address=Int(ratios.unsafe_ptr())), k, n, 0)
-    _ = counts^
+    _ = len(counts)  # read through its address above
     if zeros != 0:
         raise Error("ZeroDivisionError: division by zero")
     return ratios^
@@ -441,18 +446,20 @@ def member_cw_given_f64(flags: Int, given: MemberMatrix, k: Int, estimator: Stri
     return Int(held.unsafe_ptr())
 
 
-def member_cw_rows(params: List[Float64], start: Int, codes: Int, dtype: Int, n: Int, k: Int, sample: Int,
-    absent: String, mut rows: List[Float32], given: Int = 0) raises -> Int:
-    """FIT, the rows step (LogisticRegression, LinearSVC; module note): the
-    address of the fit's float32 row weights. `sample` the caller's float32
-    sample weights (0: none); `rows` holds the words when they are made here;
-    `given` the k float64 weights of a dict lent as MEMBER_CW_GIVEN
-    (`member_cw_given_f64`; 0: the tail decides). Every class weight 1:
-    `sample` itself, or `n` ones."""
-    var balanced = given == 0 and member_cw_mode(params, start) == MEMBER_CW_BALANCED
+def member_cw_balanced(params: List[Float64], start: Int, given: Int) -> Bool:
+    """Whether the rows step reads the class counts: 'balanced', and no dict lent as MEMBER_CW_GIVEN."""
+    return given == 0 and member_cw_mode(params, start) == MEMBER_CW_BALANCED
+
+
+def member_cw_rows_plan(params: List[Float64], start: Int, n: Int, k: Int, absent: String, given: Int,
+                        counts: List[Int64]) raises -> ClassWeightPlan:
+    """The per-class plan of the rows step (`member_cw_rows`' first half, a function of its own since lane w1090c: the
+    rows step of codes in a device slot takes the same plan, core/member_class_weight_there.mojo). `counts`: the k class
+    counts of the fit's n rows, read under 'balanced' alone (`member_cw_balanced`). Once per fit, k words."""
+    var balanced = member_cw_balanced(params, start, given)
     var inputs = ClassWeightInputs()
     if balanced:
-        inputs.values = _balanced_ratios(codes, dtype, n, k)
+        inputs.values = member_cw_ratios(counts, n, k)
     elif given != 0:
         # the core matched and admitted the dict over this fit's classes (finite, nonnegative): read as the tail's
         var table = _F64P(unsafe_from_address=given)
@@ -463,8 +470,21 @@ def member_cw_rows(params: List[Float64], start: Int, codes: Int, dtype: Int, n:
         for c in range(k):  # driver-loop: over the classes (the table read at UNPACK, already checked)
             var value = member_cw_value(params, start, c)
             inputs.append_validated(value, value == 1.0)
-    var plan = class_weight_rows_plan(inputs, balanced)
-    _ = inputs^
+    return class_weight_rows_plan(inputs, balanced)
+
+
+def member_cw_rows(params: List[Float64], start: Int, codes: Int, dtype: Int, n: Int, k: Int, sample: Int,
+    absent: String, mut rows: List[Float32], given: Int = 0) raises -> Int:
+    """FIT, the rows step (LogisticRegression, LinearSVC; module note): the
+    address of the fit's float32 row weights. `sample` the caller's float32
+    sample weights (0: none); `rows` holds the words when they are made here;
+    `given` the k float64 weights of a dict lent as MEMBER_CW_GIVEN
+    (`member_cw_given_f64`; 0: the tail decides). Every class weight 1:
+    `sample` itself, or `n` ones."""
+    var counts = List[Int64]()
+    if member_cw_balanced(params, start, given):
+        counts = member_cw_counts(codes, dtype, n, k)
+    var plan = member_cw_rows_plan(params, start, n, k, absent, given, counts)
     if plan.all_one:
         if sample != 0:
             return sample

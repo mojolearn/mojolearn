@@ -124,6 +124,11 @@ OBJECT_RULE_KEYS = {"param", "value", "when"}
 #: {"argument", "value", "object"} of a method (`object_wraps`). Python's; the other languages answer the outputs
 OBJECT_STATIC_KEYS = {"name", "function", "source", "wraps"}
 OBJECT_METHOD_KEYS |= {"wraps"}
+#: audit w1105a: a method whose reference answers further outputs beside the object when asked (Rotation.reduce's
+#: return_indices): "python_beside", {"param": the function's argument that asks, "outputs": {an output: the method's own
+#: argument it is of; None stands for the output of one not given}} (`object_beside`). Python's; a language whose method
+#: answers one type has the function itself for it, which stays public there (tools/ops/method_bodies.py)
+OBJECT_METHOD_KEYS |= {"python_beside"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -179,6 +184,11 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane wiring-core (manifest only): Python returns a list of tuples of these outputs' items, item by
                  # item (supported_ops' (op, subset): parity-main G19 W2; default_folds' (train, test): G18 W3)
                  "python_zip",
+                 # manifest only: {"form": "dict" | "namespace", "outputs": [names], "also": [names]}: these outputs are
+                 # ONE item of Python's tuple, a dict or an object of them, at the first one's place (fmin_l_bfgs_b's d,
+                 # fsolve's infodict, brentq's RootResults); "also" names outputs the item repeats (its root). The call
+                 # answers the item when the first of them is there (full_output=True)
+                 "python_gather",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
@@ -893,7 +903,8 @@ def attach_objects(gen, functions, module, rows, where):
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
 
-      a method's "operators" and "property": `object_stand_ins`; takes_frozen: `object_takes_frozen`
+      a method's "operators" and "property": `object_stand_ins`; takes_frozen: `object_takes_frozen`; a method's
+      "python_beside": `object_beside`
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
     "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
@@ -951,6 +962,11 @@ def attach_objects(gen, functions, module, rows, where):
                   "fit_takes": [n for n in names if fit and n in fit["signature"]],
                   "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
                   "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
+        late = None if row.get("varargs") else object_late_required(by_name, fit, kind, keeps, signature)
+        if late:
+            gen.problem(at, "its required argument %s stands after %s, which has a default: no language with positional "
+                            "defaults has that order (state the reference's signature: what its fit answers under a name is "
+                            "never required)" % late)
         if row.get("varargs"):  # (lane w804: the constructor's first argument, a list of arrays: Rbf(x, y, d) in Python)
             if names[:1] != [row["varargs"]] or not any(a["name"] == row["varargs"] and a.get("list") for f in (
                     [fit] if fit else [by_name[m["function"].rsplit(".", 1)[-1]] for m in kind["methods"]]) for a in f["arrays"]):
@@ -976,12 +992,36 @@ def attach_objects(gen, functions, module, rows, where):
         object_answer(gen, by_name, kinds, name, m, where)
         if m.get("wraps") is not None:
             object_wraps(gen, by_name, kinds, m, {"argument", "value", "object"}, where)
+        if m.get("python_beside") is not None:
+            object_beside(gen, by_name, m, where)
     for _call, record in made:
         for s in record.get("statics") or []:
             if s.get("wraps") is not None:
                 object_wraps(gen, by_name, kinds, s, {"output", "object"}, where)
     for call, record in made:
         by_name[call]["_manifest"].setdefault("objects", []).append(record)
+
+
+def object_late_required(by_name, fit, kind, keeps, signature):
+    """(audit w1104a) (a required argument, the optional one before it) of a constructor whose positional arguments have
+    that order, or None. Required is as plan.py `object_spec` reads it, the one reading of every language: by the first of
+    its functions that takes the name, or by a method that needs what is held under it, unless the fit answers it (a
+    spline's degree k, held whether it was given or not)."""
+    calls = [by_name[m["function"].rsplit(".", 1)[-1]] for m in kind["methods"]]
+    needed = {n for m, f in zip(kind["methods"], calls) for n in required_names(f) if n in m["held"] and n not in keeps}
+    optional = None
+    for s in signature:
+        if s["keyword_only"]:
+            return None
+        first = next((f for f in ([fit] if fit else []) + calls if s["name"] in f["signature"]), None)
+        if s["name"] in needed or (first is not None and s["name"] in (
+                required_names(first) + list(first.get("python_required") or [])
+                + [a["name"] for a in first["arrays"] if a.get("none_positional")])):
+            if optional is not None:
+                return s["name"], optional
+        else:
+            optional = optional or s["name"]
+    return None
 
 
 def object_answer(gen, by_name, kinds, name, m, where):
@@ -1035,6 +1075,24 @@ def object_wraps(gen, by_name, kinds, row, keys, where):
         row["wraps"] = None
         return
     row["wraps"] = dict(wraps, holds=kept[0])
+
+
+def object_beside(gen, by_name, m, where):
+    """The "python_beside" of a method, checked: the method answers an object that keeps its function's first output alone,
+    no argument of its own has the name of the one that asks, and "outputs" names every other output of the function, in
+    order, each with an own array of the method's."""
+    beside = m["python_beside"]
+    f = next(f for f in by_name.values() if f["_path"] == m["function"])
+    outputs = [o.get("name") for o in f.get("outputs") or []]
+    arrays = {a["name"] for a in m["own"] if a["array"]}
+    if not (isinstance(beside, dict) and set(beside) == {"param", "outputs"} and isinstance(beside["outputs"], dict)
+            and m["answers"] and not m["in_place"] and [k["name"] for k in m["keeps"]] == outputs[:1]
+            and beside["param"] in {p["name"] for p in f["params"]} - {a["argument"] for a in m["own"]}
+            and list(beside["outputs"]) == outputs[1:] and set(beside["outputs"].values()) <= arrays):
+        gen.problem(where, "python_beside of %s is %s: {\"param\": the function's argument that asks for the further outputs, "
+                           "\"outputs\": {each output after the first: the method's own array it is of}}, of a method that "
+                           "answers an object of the first" % (m["name"], beside))
+        m["python_beside"] = None
 
 
 #: lane w805: the operators a method may stand for, by Python's names of them
@@ -1199,6 +1257,8 @@ def object_kind(gen, by_name, row, available, at):
             methods[-1]["operators"] = list(m["operators"])
         if m.get("wraps") is not None:
             methods[-1]["wraps"] = m["wraps"]
+        if m.get("python_beside") is not None:
+            methods[-1]["python_beside"] = m["python_beside"]
         if m.get("property"):
             if own or m.get("answers") or m["name"] == "__call__":
                 gen.problem(at, "method %s: a property takes no argument and answers no object" % m["name"])
@@ -1404,6 +1464,18 @@ def check_function(gen, f):
         if (not isinstance(pz, list) or len(pz) < 2 or not all(x in visible for x in pz)
                 or "python_result" in f):
             gen.problem(where, "python_zip lists two or more visible outputs (no python_result with it)")
+    if "python_gather" in f:
+        visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        pg = f["python_gather"]
+        if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also"}
+                or pg["form"] not in ("dict", "namespace") or not isinstance(pg["outputs"], list)
+                or not isinstance(pg.get("also", []), list) or len(pg["outputs"]) < 2
+                or not all(x in visible for x in pg["outputs"] + pg.get("also", []))
+                or any(x in pg["outputs"] for x in pg.get("also", [])) or f.get("result_object")
+                or any(k in f for k in ("python_result", "python_bunch", "python_zip", "python_class", "python_kept",
+                                        "result_class"))):
+            gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
+                               "outputs], \"also\": [other visible outputs]} (no other Python result form with it)")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -3077,7 +3149,7 @@ def manifest_function(gen, f):
         out["python_required"] = list(f["python_required"])
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
-    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
+    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "python_gather", "undefined_returns",
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)

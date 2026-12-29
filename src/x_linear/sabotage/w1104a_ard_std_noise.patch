@@ -1,0 +1,12 @@
+diff --git a/x_linear/bayes.mojo b/x_linear/bayes.mojo
+--- a/x_linear/bayes.mojo
++++ b/x_linear/bayes.mojo
+@@ -596,7 +596,7 @@
+     X_offset_)[cols] (every column when not `has_cols`), t_k = sum_j xc_j
+     sigma_[j, k] (j ascending), sqrt(sum_k t_k xc_k + 1 / alpha_) (k
+     ascending)."""
+-    var s = Float32(0)
++    var s = fs(Float32(0), fd(Float32(1), alpha))  # SABOTAGE w1104a-ard-std-noise: ARDRegression's predictive deviation without the noise variance (the one body of both columns)
+     for k in range(dk):
+         var ck = ldi(cols, k) if has_cols else k
+         var xk = fs(ld(x, i * d + ck), ld(offset, ck))

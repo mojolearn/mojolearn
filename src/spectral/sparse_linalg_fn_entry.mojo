@@ -91,6 +91,9 @@ from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
 )
 from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, operand_there
+from spectral.sparse_lent import slot_words  # lane w1090i: A and b in hand-off slots
+from core.device_write import DEVICE_ARRAY_BIT
+from max.gpu.host import DeviceBuffer
 from spectral.sparse_operand import (
     SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_scaled_words, sparse_unit_exponent,
 )
@@ -403,7 +406,33 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         raise Error("ValueError: expected square matrix, but got shape=(" + fn_shape_text(shape) + ",)")
     if m == 0 or n == 0:
         raise Error("ValueError: `A` must not be empty.")
-    var b_most = _vector[DEVICE](who, String("b"), a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], _dims(q, _Q_B_RANK), m, m, n)
+    # A AND b IN HAND-OFF SLOTS (lane w1090i; an estimator's request, glm/ridge_named_run.mojo: an address below 0 is THE
+    # FOLD X WORD of a slot of dense float32 words): each copied device to device into a buffer of this entry's context,
+    # which the solve then reads as an array lent on the device; its answers come home, as an estimator's coefficients
+    # do. Two compares for every other call
+    var a_at = a[unsafe_offset=_A_A]
+    var a_dtype = q[unsafe_offset=_Q_DTYPE]
+    var b_from = a[unsafe_offset=_A_B]
+    var b_dtype = q[unsafe_offset=_Q_B_DTYPE]
+    var slotted = List[DeviceBuffer[DType.float32]]()
+    if a_at < 0 or b_from < 0:
+        comptime if DEVICE:
+            var a_slotted = a_at < 0
+            var b_slotted = b_from < 0
+            if a_slotted:
+                slotted.append(slot_words(a_at, m * n))
+            if b_slotted:
+                slotted.append(slot_words(b_from, m))
+            # (both addresses after the list's last growth: A's copy first, b's last)
+            if a_slotted:
+                a_at = Int(slotted[0].unsafe_ptr())
+                a_dtype = a_dtype | DEVICE_ARRAY_BIT
+            if b_slotted:
+                b_from = Int(slotted[len(slotted) - 1].unsafe_ptr())
+                b_dtype = b_dtype | DEVICE_ARRAY_BIT
+        else:
+            raise Error("RuntimeError: mojolearn.sparse.linalg entry: a device slot was handed to the host column")
+    var b_most = _vector[DEVICE](who, String("b"), b_from, b_dtype, _dims(q, _Q_B_RANK), m, m, n)
     var pre = PRE_JACOBI if q[unsafe_offset=_Q_JACOBI] != 0 else PRE_NONE
     if a[unsafe_offset=_A_M] != 0:
         if q[unsafe_offset=_Q_M_ROWS] != m or q[unsafe_offset=_Q_M_COLS] != n:
@@ -458,15 +487,15 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     if basis > _I32_MAX // n:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a basis of " + String(basis) + " vectors of "
             + String(n) + " elements passes 2^31 - 1 elements; ask for fewer steps a cycle")
-    var system = SolveMatrix[DEVICE](a[unsafe_offset=_A_A], q[unsafe_offset=_Q_DTYPE], m, n, who)
+    var system = SolveMatrix[DEVICE](a_at, a_dtype, m, n, who)
     # A and M finite; the powers of two that bring A and b near 1 (module note)
     var norm = system.norm(who)
     var e = 0 if operation == SL_OP_MINRES and pre != PRE_NONE else sparse_mild_exponent(norm)
-    var b_there = on_device(q[unsafe_offset=_Q_B_DTYPE])
-    var b_exp = sparse_mild_exponent(b_most if b_there else sparse_largest_word(a[unsafe_offset=_A_B], m))
+    var b_there = on_device(b_dtype)
+    var b_exp = sparse_mild_exponent(b_most if b_there else sparse_largest_word(b_from, m))
     system.scale(e)
     var held_b = List[Float32]()
-    var b_at = KrylovWords(a[unsafe_offset=_A_B], b_there, b_exp if b_there else 0)
+    var b_at = KrylovWords(b_from, b_there, b_exp if b_there else 0)
     if b_exp != 0 and not b_there:
         held_b = sparse_scaled_words(b_at.address, m, b_exp)
         b_at.address = Int(held_b.unsafe_ptr())
@@ -477,7 +506,8 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         held_x = sparse_scaled_words(x_at.address, n, b_exp - e)
         x_at.address = Int(held_x.unsafe_ptr())
     # (gcrotmk's list of kept vectors, which the host assembles, takes the solution too: then x is a host field)
-    var answers = LentAnswers((system.there() or b_there or x_there) and not (operation == SL_OP_GCROTMK and kept.want))
+    var answers = LentAnswers((system.there() or b_there or x_there) and len(slotted) == 0
+                              and not (operation == SL_OP_GCROTMK and kept.want))
     # lsqr's and lsmr's tolerances are relative to b and A; the others' atol is a norm of b's size
     var ask = KrylovAsk(b=b_at.copy(), x0=x_at.copy(), rtol=rtol,
                         atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol, conlim=conlim,
@@ -552,6 +582,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     m_turned.keep()
     right.keep()
     right_turned.keep()
+    _ = len(slotted)  # the slots' copies, read through their addresses above
     _ = len(held_b)
     _ = len(held_x)
 

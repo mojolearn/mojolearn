@@ -141,7 +141,7 @@
          ],
          "outputs": [{"name": "log_likelihood", "kind": "data", "dtype": "F64", "shape": "[1]", "block": "FAMILY+12", "doc": "The log marginal likelihood."},
                      {"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[t]", "block": "FAMILY+13", "when": {"param": "eval_gradient", "truthy": true}, "doc": "Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True."}]},
-        {"name": "score", "op": "SCORE", "score": "r2", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "F64", "note": "lane w708a: several targets are the uniform average of the targets' R^2, as scikit-learn's (core/member_host_door.mojo `member_host_score`)"}
+        {"name": "score", "op": "SCORE", "score": "r2", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "note": "lane w708a: several targets are the uniform average of the targets' R^2, as scikit-learn's (core/member_host_door.mojo `member_host_score`)"}
       ],
       "attributes": [
         {"name": "X_train_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training inputs."},
@@ -287,7 +287,7 @@
          ],
          "outputs": [{"name": "log_likelihood", "kind": "data", "dtype": "F64", "shape": "[1]", "block": "FAMILY+12", "doc": "The log marginal likelihood."},
                      {"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[t]", "block": "FAMILY+13", "when": {"param": "eval_gradient", "truthy": true}, "doc": "Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True."}]},
-        {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "note": "lane w64-r-misc-core: no container, as ExtraTreesClassifier's (extra_trees.json): scikit-learn's GaussianProcessClassifier.classes_ is an ndarray; the 'list' of 8ae8f4c5be made the core present the labels as a nested RESULT, which R kept as a text fit's factor levels (R/model.R .ml_fit model$classes)", "doc": "The class labels, in sorted order."},

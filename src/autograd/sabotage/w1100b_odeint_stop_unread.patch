@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -2184,7 +2184,7 @@
+     itself does not show it). Once per solver node that carries a gradient."""
+     if rule == FN_RULE_ODEINT:
+         for k in range(len(rec.notices)):  # small-loop(one call's warnings: none to three)
+-            if "The integration stopped before the last time" in rec.notices[k]:
++            if "a notice no call answers" in rec.notices[k]:  # SABOTAGE w1100b-odeint-stop-unread
+                 return String("the integration did not reach every time it was asked at, and the derivative is that of a "
+                               + "completed integration")
+         return String("")

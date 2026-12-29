@@ -242,6 +242,7 @@ struct AbsHostFit(Movable):
     """One absolute-error fit on the host: the fit's arrays, a group's arrangement and the round's scratch."""
 
     var grower: AbsGrower
+    var yv: AF                     # the fit's targets, rows x n_out (the caller's words, alive through the fit)
     var slots: Int
     var flipped: Bool
     var order_a: List[Int32]
@@ -303,7 +304,8 @@ struct AbsHostFit(Movable):
         host_parallelize(quantize, tasks, 8 * n_rows * n_out)
         self.yq = yq_held^  # moved after the split wrote through their words
         self.wq = wq_held^
-        self.grower = AbsGrower(params^, scales, cst^, quantiles^, q_stride, y)
+        self.grower = AbsGrower(params^, scales, cst^, quantiles^, q_stride)
+        self.yv = y
         self.slots = 1
         self.flipped = False
         self.order_a = List[Int32](length=1, fill=Int32(0))
@@ -350,7 +352,7 @@ struct AbsHostFit(Movable):
             order = abs_list_words[DType.int32](self.order_b)
         return AbsView(
             order=order, yq=abs_list_words[DType.int32](self.yq), wq=abs_list_words[DType.int32](self.wq),
-            codes=abs_list_words[DType.int32](self.codes), x=abs_list_words[DType.float32](self.x), yv=self.grower.yv,
+            codes=abs_list_words[DType.int32](self.codes), x=abs_list_words[DType.float32](self.x), yv=self.yv,
             nbins=abs_list_words[DType.int32](self.nbins), nodes=abs_list_words[DType.int32](self.grower.nodes),
             bounds=abs_list_words[DType.float32](self.grower.bounds),
             node_cols=abs_list_words[DType.int32](self.grower.node_cols),
@@ -370,7 +372,7 @@ struct AbsHostFit(Movable):
         var slots = self.slots
         var drawn = abs_list_words[DType.int32](self.drawn)
         var order = abs_list_words[DType.int32](self.order_a)
-        var yv = self.grower.yv
+        var yv = self.yv
         # the chunks a tree's run is cut into, so that the (tree, chunk) units fill the host's cores whether the
         # group is one large tree or many small ones (audit w1048a: one tree sorted on one core); the task count
         # from the rows and their work, as every split's here

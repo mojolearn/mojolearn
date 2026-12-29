@@ -187,6 +187,18 @@ def test_coverage_sabotage_rows_are_arms(tmp_path):
     assert s["missing_patches"] == 2 and s["arms"] == 3
 
 
+def test_a_method_s_body_keeps_its_row_and_is_no_public_function(tmp_path):
+    t = tree(tmp_path)
+    before = by_entry(A.audit(t, jobs=1)[0])["m.good_fn"]
+    manifest = json.loads((t / "src" / A.MANIFEST).read_text())
+    manifest["functions"][0]["objects"] = [{"module": "m", "name": "Good", "makes": "Good", "fit": None,
+                                            "methods": [{"name": "__call__", "function": "m.good_fn"}]}]
+    write(t, A.MANIFEST, json.dumps(manifest))
+    rows, _problems, s = A.audit(t, jobs=1)
+    assert by_entry(rows)["m.good_fn"] == dict(before, kind="method body")  # (it owes what it owed)
+    assert (s["public_functions"], s["method_bodies"]) == (1, 1) and by_entry(rows)["m.bad_fn"]["kind"] == "function"
+
+
 def test_two_workers_give_the_same_rows(tmp_path):
     t = tree(tmp_path)
     one, _p1, _s1 = A.audit(t, jobs=1)

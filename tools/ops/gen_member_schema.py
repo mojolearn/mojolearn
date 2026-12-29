@@ -604,6 +604,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
                   # called as scorer(est, X, y) (scorer.json)
                   "python_call_function",
+                  # audit w1104a (manifest only): {name: "<module>.<function>"}: a function of this library the reference
+                  # also has as a static method of the class (scikit-learn's ElasticNet.path = staticmethod(enet_path));
+                  # every other language calls the function
+                  "python_static_functions",
                   # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): C59 the family's typed admission
                   # (SchemaEstimator.admit, documentation), C57 the receivers of a spec (manifest documentation), C56 a
                   # named constructor (SchemaEstimator.constructs), nn3's construction through a method's named array
@@ -738,10 +742,13 @@ PARAM_KEYS = {
     # (SchemaParam.keep_value = False); the adapters pass it MOJOLEARN_VALUE_LENT (manifest "lent": true)
     "keep",
     # lane wire-gen2 (nn2a W8, lack-a2 W14 / nn3b (2) are outputs' and attributes' keys: see their key sets)
-    # lane integ2: nn2b2 W2 (manifest only: Python's **kwargs keyword, a dict flattened into dotted keys, a list of
-    # dicts lifted into states of a class); lm2b GEN 3 (a dict form delivered to a method's named array block:
-    # "delivered_by", the one name nn3 and nn2b2 use too)
-    "python_kwargs", "python_dict_flatten", "python_dict_lift", "delivered_by",
+    # lane integ2: nn2b2 W2 (manifest only: a dict flattened into dotted keys, a list of dicts lifted into states of a
+    # class); lm2b GEN 3 (a dict form delivered to a method's named array block: "delivered_by", the one name nn3 and
+    # nn2b2 use too). audit w1104a: "python_kwargs" is gone: no Python class took the **kwargs it promised, so
+    # Adam(foreach=None) was Python's TypeError; PyTorch's keywords stand in the signature now. "refused_keyword": a
+    # keyword the reference does not take either (SGD's dropout, world_size, amsgrad): in no signature and in no
+    # language's arguments (manifest_estimators reads the signature), refused by the C interface in the row's words
+    "refused_keyword", "python_dict_flatten", "python_dict_lift", "delivered_by",
     # lane w647 (PyTorch alignment, item 1 a / e): an "ignored" param that takes a tensor of the session OR a number
     # (torch.pow's exponent, torch.clamp's bounds): the core tells them apart by the value's kind at admission (an INT
     # the tensor's id, a FLOAT the number); manifest "reading": "tensor_or_number", where an adapter whose tensors
@@ -2430,8 +2437,9 @@ def check_wave1_param(e, p, t, where, ctx):
     if "c_added" in p and (not ctx["method"] or not isinstance(p["c_added"], str)
                            or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", p["c_added"])):
         problem(where, "c_added names the Python argument an adapter derives this C-only method keyword from")
-    if "python_kwargs" in p and p["python_kwargs"] is not True:
-        problem(where, "python_kwargs takes true (Python takes it through **kwargs)")
+    if "refused_keyword" in p and (p["refused_keyword"] is not True or p.get("type") != "refuse_unless_default"
+                                   or ctx["method"]):
+        problem(where, "refused_keyword takes true, on a class's refuse_unless_default param")
     if "python_dict_flatten" in p and (p["python_dict_flatten"] is not True
                                        or "dict" not in str(p.get("value", "dict")).split("|") and t != "dict"):
         problem(where, "python_dict_flatten takes true, on a param taking a dict")
@@ -2927,10 +2935,8 @@ def check_estimator(e, file_doc):
     sig = [x for x in e["signature"] if x != "*"]
     # (w470, 2026-12-17: an alias fixes no param any more, so its signature is its parent's whole; the alias-fixed
     # names that left the signature here went with HostStandardScaler / HostMinMaxScaler)
-    # (genfix round 3: a "python_kwargs" param is a keyword Python takes through **kwargs, so it is in no signature:
-    # SGD / Adam / AdamW's foreach, fused, capturable, ... refused by name; signature_problems checks the **kwargs)
-    fixed = [str(q.get("name")) for q in e["params"] if isinstance(q, dict) and q.get("python_kwargs")]
-    if (e["signature"].count("*") > 1 or sorted(sig + fixed) != sorted(str(q.get("name")) for q in e["params"])
+    listed = [str(q.get("name")) for q in e["params"] if not (isinstance(q, dict) and q.get("refused_keyword"))]
+    if (e["signature"].count("*") > 1 or sorted(sig) != sorted(listed)
             or len(set(sig)) != len(sig)):
         problem(where, "signature %s names other parameters than params" % e["signature"])
     pending = "c_pending" in e
@@ -2970,6 +2976,13 @@ def check_estimator(e, file_doc):
                            "its value}")
     if "init_from" in e and not isinstance(e["init_from"], str):
         problem(where, "init_from is a Python class name")
+    if "python_static_functions" in e:
+        static = e["python_static_functions"]
+        if not isinstance(static, dict) or not static or not all(
+                re.match(r"^[a-z]\w*$", k) and isinstance(v, str) and re.match(r"^[a-z]\w*(\.\w+)+$", v)
+                for k, v in static.items()) \
+                or {m.get("name") for m in e["methods"] if isinstance(m, dict)} & set(static):
+            problem(where, "python_static_functions is {name no method has: \"<module>.<function>\"}")
     if "python_operator" in e and (not isinstance(e["python_operator"], str)
                                    or not re.match(r"^[A-Za-z_]\w*\.__[a-z]+__$", e["python_operator"])
                                    or e.get("role") != "spec"):
@@ -3533,7 +3546,14 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # (2026-12-16) positions the caller gives in the state's index base (SCVI's gene_list):
                      # SchemaArray.positions, core/member_array_block.mojo `member_array_block_from_base`;
                      # (w408a) such an array that also takes a 0 / 1 mask (SchemaArray.positions_mask)
-                     "positions", "positions_mask"}
+                     "positions", "positions_mask",
+                     # (audit w1090b) the dtypes in which the member reads this input array where it lies on a device
+                     # (of a SPARSE array: its parts'), as a function's array says it (gen_function_schema.py
+                     # "device_read"): SchemaArray.device_read, the one place a Session and an adapter learn it
+                     # (capi/mojolearn_core_capi.mojo `_member_reads_inside`; a merge tree's sparse connectivity)
+                     "device_read"}
+#: (audit w1090b) the dtypes an estimator's keyword array may be read in on a device: the words a session's tensor holds
+ARRAY_DEVICE_READS = ("F32", "I32")
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -3654,6 +3674,15 @@ def check_arrays(e, m, w):
             # (w408a) the U8 / BOOL form of a positions array is a 0 / 1 mask, passed as given in every base; without
             # this key a 1-based caller's U8 is refused (it would else go unshifted)
             problem(wa, "positions_mask takes true, on a positions array that also takes a U8 / BOOL mask")
+        if "device_read" in a:
+            # (audit w1090b) an input array, not a list; a dense one in dtypes it takes, a SPARSE one's parts in any
+            reads = a["device_read"]
+            dense = [d for d in a.get("dtypes", ["F32"]) if d != "SPARSE"]
+            if (not isinstance(reads, list) or not reads or len(set(reads)) != len(reads)
+                    or not all(d in ARRAY_DEVICE_READS for d in reads) or a.get("role", "input") != "input"
+                    or a.get("variadic") or (dense and not set(reads) <= set(dense))):
+                problem(wa, "device_read lists %s, once each, on an input array (not variadic) that takes them (a "
+                            "SPARSE array: the dtypes of its parts)" % " ".join(ARRAY_DEVICE_READS))
         if "extents" in a and (not isinstance(a["extents"], list) or not all(
                 isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
             problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
@@ -4783,7 +4812,35 @@ def expand_copies(doc, path):
 #: core admits a declaration through the method's own body (autograd/sequential_admit.mojo `sequential_decl_hook`).
 DECLARATION_FILE = "nn_sequential.json"
 DECLARATION_FAMILY = "NN_LAYER"
-DECLARATION_KEYS = {"class", "size", "size_required", "inplace", "doc"}
+DECLARATION_KEYS = {"class", "size", "size_required", "inplace", "doc", "refused"}
+#: audit w1104a: a declaration's "refused" list names PyTorch's arguments the layer has one value for, in PyTorch's order:
+#: PyTorch's default is taken and any other value is refused in these words, before the model is made (it was Python's
+#: "unexpected keyword argument", also for the default). {name: (default, refuse_if, value types, the words after
+#: "<class>: ", doc)}. device and what follows it are keyword-only: a class may hold arguments of its own before them
+DECLARATION_REFUSED = {
+    "device": (None, "not_none", "str|None", "device= is refused: a layer given to Sequential holds no arrays; the "
+               "model's device holds its parameters, Sequential(..., device=)",
+               "Must be None: the parameters are where the model is (Sequential's device)."),
+    "dtype": (None, "not_none", "str|None", "dtype= is refused: a layer given to Sequential holds no arrays; the "
+              "model's parameters are float32, and Sequential.to(dtype=) converts them",
+              "Must be None: the parameters have the model's dtype (Sequential.to converts it)."),
+    "bias": (True, "falsy", "bool", "bias=False is refused: the learned shift comes with the learned scale; affine=False "
+             "leaves out both", "Must be True: affine decides on the scale and the shift together."),
+    "padding_mode": ("zeros", "differs_from_default", "str", "padding_mode must be 'zeros' (the other padding modes are "
+                     "not supported)", "Must be 'zeros'."),
+    "return_indices": (False, "truthy", "bool", "return_indices=True is refused: a layer of a Sequential hands on one "
+                       "array, the pooled values", "Must be False: the pooled values only."),
+    "elementwise_affine": (True, "falsy", "bool", "elementwise_affine=False is refused: the layer learns its scale",
+                           "Must be True: the layer learns its scale."),
+    "dim": (-1, "differs_from_default", "int", "dim must be -1, the last axis", "Must be -1: the last axis."),
+    "start_dim": (1, "differs_from_default", "int", "start_dim must be 1: every axis of a sample becomes one",
+                  "Must be 1: every axis of a sample becomes one."),
+    "end_dim": (-1, "differs_from_default", "int", "end_dim must be -1: every axis of a sample becomes one",
+                "Must be -1: every axis of a sample becomes one."),
+    "beta": (1.0, "differs_from_default", "float", "beta must be 1: the layer is log(1 + exp(x))", "Must be 1."),
+    "threshold": (20.0, "differs_from_default", "float", "threshold must be 20: the layer is log(1 + exp(x)) at every x",
+                  "Must be 20."),
+}
 #: the explicit size names and their codes (autograd/sequential_admit.mojo SEQ_DECL_SIZE_*)
 DECLARATION_SIZES = {"in_features": 1, "in_channels": 2, "num_features": 3, "input_size": 4, "normalized_shape": 5}
 #: the kinds (autograd/sequential_admit.mojo SEQ_DECL_FIRST .. SEQ_DECL_LAST) and the fixed words the hook reads
@@ -4838,7 +4895,8 @@ def declaration_estimators(families):
         for d in decls:
             if not isinstance(d, dict) or set(d) - DECLARATION_KEYS or not isinstance(d.get("class"), str) \
                     or not re.match(r"^[A-Z][A-Za-z0-9]*$", d["class"]) or d["class"] in seen:
-                problem(where, "each declaration is {class: a new CamelCase name, size, size_required, inplace, doc}")
+                problem(where, "each declaration is {class: a new CamelCase name, size, size_required, inplace, doc, "
+                               "refused}")
                 continue
             seen.add(d["class"])
             size = d.get("size")
@@ -4867,7 +4925,19 @@ def declaration_estimators(families):
                 params[0]["type"] = "hook"
                 params[0]["hook"] = DECLARATION_HOOK
                 params[0]["hook_default"] = True
+            refused = d.get("refused", [])
+            if not isinstance(refused, list) or len(set(refused)) != len(refused) or any(
+                    n not in DECLARATION_REFUSED or n in {p["name"] for p in params} for n in refused):
+                problem(where, "refused lists arguments of %s the method does not take" % ", ".join(DECLARATION_REFUSED))
+                continue
+            for n in refused:
+                default, refuse_if, value, words, doc_text = DECLARATION_REFUSED[n]
+                params.append({"name": n, "type": "refuse_unless_default", "refuse_if": refuse_if, "default": default,
+                               "refuse_text": "ValueError: %s: %s" % (d["class"], words), "kind_texts": [""] * 8,
+                               "stage": "construct", "value": value, "doc": doc_text})
             signature = [p["name"] for p in params]
+            if "device" in refused:
+                signature.insert(signature.index("device"), "*")
             out.append({
                 "name": d["class"], "kind": kind, "role": "spec",
                 "doc": d.get("doc") or ("The %s layer, as PyTorch's nn.%s, for Sequential." % (m["name"], d["class"])),
@@ -4878,7 +4948,8 @@ def declaration_estimators(families):
                 "signature": signature, "words": DECLARATION_WORDS,
                 "fixed": {"0": kind, str(DECLARATION_W_QUERY): m["query"],
                           str(DECLARATION_W_FIRST): 1 if size is not None else 0,
-                          str(DECLARATION_W_LAST): 1 if d.get("inplace") else 0,
+                          # the trailing parameters the method does not take: inplace, then the refused ones
+                          str(DECLARATION_W_LAST): (1 if d.get("inplace") else 0) + len(refused),
                           str(DECLARATION_W_SIZE): DECLARATION_SIZES.get(size, 0)},
                 "params": params, "methods": [], "attributes": [],
                 "_file": DECLARATION_FILE, "_family": families[DECLARATION_FAMILY],
@@ -7138,6 +7209,9 @@ def wave1_method_lines(e, m, k, texts):
         if a.get("positions_mask"):
             # (w408a) its U8 / BOOL form is a mask (SchemaArray.positions_mask)
             out.append("    m%d.arrays[%d].positions_mask = True" % (k, j))
+        if a.get("device_read"):
+            # (audit w1090b) the dtypes it is read in on a device (SchemaArray.device_read, bits of ARRAY_DTYPE_BITS)
+            out.append("    m%d.arrays[%d].device_read = %d" % (k, j, sum(ARRAY_DTYPE_BITS[d] for d in a["device_read"])))
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))
@@ -8347,9 +8421,8 @@ def manifest_param(p, keyword_only):
     elif "delivered_by" in p:
         # lane integ2 (lm2b GEN 3): the dict form of this value goes to that method's named array block after NEW
         entry["delivered_by"] = p["delivered_by"]
-    for key in ("python_kwargs", "python_dict_flatten"):
-        if p.get(key):
-            entry[key] = True  # lane integ2 (nn2b2 W2; manifest only)
+    if p.get("python_dict_flatten"):
+        entry["python_dict_flatten"] = True  # lane integ2 (nn2b2 W2; manifest only)
     if "python_dict_lift" in p:
         entry["python_dict_lift"] = p["python_dict_lift"]
     if "path" in p:
@@ -8761,6 +8834,8 @@ def manifest_array(a):
         out["positions"] = True  # (2026-12-16) positions the caller gives (SCVI's gene_list): R's page says from 1
     if a.get("positions_mask"):
         out["positions_mask"] = True  # (w408a) or a 0 / 1 mask
+    if a.get("device_read"):
+        out["device_read"] = list(a["device_read"])  # (audit w1090b) read where it lies on a device, in these dtypes
     return out
 
 
@@ -9448,7 +9523,7 @@ def manifest_estimators(estimators, internal=False):
         entry["model_file"], entry["model_format"] = model_file_of(e, formats, modules)
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by", "python_call_function",
+        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_static_functions",
                     # lane w664: the language-neutral varargs fact (was "python_star") and len() / [i] over a list
                     # property (lane w640, S4: Sequential.layers; was "python_sequence_of"); (S7) the PyTorch-like
                     # tensor class over a session's handles

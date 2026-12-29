@@ -1,6 +1,6 @@
 function o = LSQUnivariateSpline(varargin)
 %LSQUNIVARIATESPLINE  The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline.
-%   s = mojolearn.interpolate.LSQUnivariateSpline(x, y, t, w, xb, xe, k, ext, device, Name, Value, ...)
+%   s = mojolearn.interpolate.LSQUnivariateSpline(x, y, t, w, xb, xe, k, ext, check_finite, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, nu, ext)
 %   s.derivative(n) is another UnivariateSpline

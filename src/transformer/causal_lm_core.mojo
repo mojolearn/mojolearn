@@ -82,6 +82,7 @@ from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu
 from core.device_route import DEVICE_GPU_ABSENT_TEXT
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
+from core.same_ints import same_ints
 from core.text_utf8 import text_utf8_first_invalid  # the text rule: a generation checkpoint's texts
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
@@ -1361,15 +1362,6 @@ struct CausalNamedArray(Copyable, Movable):
         self.dtype = dtype
 
 
-def _shape_equal(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for k in range(len(a)):  # small-loop(an array's axes)
-        if a[k] != b[k]:
-            return False
-    return True
-
-
 def causal_core_state_from_named(m: CausalCoreModel, b: Int, cap: Int, arrays: List[CausalNamedArray]) raises -> CausalCoreState:
     """`CausalLMState(batch_size, max_tokens, layers, *, owner)` through C (lane lm3c): the layers as NAMED ARRAYS,
     "<layer>.<attribute>" (Python's layer state attributes: k_cache / v_cache / cached_tokens; conv_window / h /
@@ -1395,7 +1387,7 @@ def causal_core_state_from_named(m: CausalCoreModel, b: Int, cap: Int, arrays: L
                             + " array (named '" + key + "')")
             used[found] = True
             ref given = arrays[found]
-            if (given.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or not _shape_equal(given.shape, shapes[k]):
+            if (given.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or not same_ints(given.shape, shapes[k]):
                 raise Error("TypeError: CausalLMState: layers[" + String(i) + "]." + names[k] + " must be a float32 "
                             + "array of shape " + _shape_text(shapes[k]) + " (got shape " + _shape_text(given.shape)
                             + ")")
@@ -3316,7 +3308,7 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
             if not f.has(at + names[k]):
                 raise Error("generation: checkpoint layer count differs")
             ref given = f.arrays[f.at(at + names[k])]
-            if (given.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or not _shape_equal(given.shape, shapes[k]):
+            if (given.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or not same_ints(given.shape, shapes[k]):
                 raise Error("generation: checkpoint state array shape or dtype differs")
             var count = len(s.state.layers[i].pieces[k])
             if count > 0:

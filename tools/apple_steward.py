@@ -102,8 +102,7 @@ submitted) and merges them into the new request: the union of verify lanes,
 the new commit (an earlier request whose commit is not an ancestor of it is
 left alone), this submit's one end-to-end sabotage patch, and the oldest
 request's place in the FIFO. Only a request carrying the SAME sabotage patch
-(byte for byte) is taken: another patch proves other lanes (a lane's store
-lanes under e2e_store_branch never DISAGREE under e2e_host_branch), so a
+(byte for byte) is taken: another patch proves other lanes, so a
 request with a different patch stays queued and runs as submitted. `status` shows a merged request as COALESCED
 (into the new name) and ends with the queue depth per steward and per lane.
 --no-coalesce queues beside it instead.

@@ -8,7 +8,7 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.train_test_split"}, {"key": "arguments", "kind": "str", "text": "{\"arrays\": [{\"@input\": 0}], \"test_size\": 0.5, \"shuffle\": false}"}, {"key": "inputs", "ref": "$x"}], "also": {"$s": "field:outputs#1"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$s"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$flat"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$s"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$flat"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$flat"}], "digest": true}]}
  ]}

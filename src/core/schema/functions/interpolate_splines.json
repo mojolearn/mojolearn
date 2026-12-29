@@ -24,7 +24,7 @@
   "functions": [
     {
       "name": "ppoly_from_spline",
-      "doc": "A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].",
+      "doc": "A spline (t, c, k) as the piecewise polynomial PPoly(c, x), SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].",
       "signature": ["t", "c", "k", "*", "device"],
       "entry": {"operation": 14},
       "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
@@ -205,7 +205,7 @@
     },
     {
       "name": "make_interp_spline",
-      "doc": "The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].",
+      "doc": "The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); the spline it answers repeats beyond them where extrapolate is 'periodic'. The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].",
       "signature": ["x", "y", "k", "t", "bc_type", "axis", "check_finite", "*", "bc_type_end", "deriv_l_ords", "deriv_l_vals", "deriv_r_ords", "deriv_r_vals", "device"],
       "entry": {"operation": 24},
       "arrays": [
@@ -305,7 +305,7 @@
     {
       "name": "univariate_spline_fit",
       "doc": "The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.",
-      "signature": ["x", "y", "w", "xb", "xe", "k", "s", "*", "task", "t", "c", "device"],
+      "signature": ["x", "y", "w", "xb", "xe", "k", "s", "*", "check_finite", "task", "t", "c", "device"],
       "entry": {"operation": 28},
       "arrays": [
         "x", "y", "w",
@@ -313,6 +313,7 @@
         {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "With task=-1: its coefficients."}
       ],
       "params": [
+        {"name": "check_finite", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature: an infinity or NaN in the data is refused either way."},
         {"name": "xb", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 0}, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"88": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval (the first item of Python's bbox); None is x[0]."},
         {"name": "xe", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 1}, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"89": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Its last end (the second item of Python's bbox); None is x[-1]."},
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, 1 to 5."},
@@ -331,10 +332,11 @@
     {
       "name": "interpolated_univariate_spline_fit",
       "doc": "The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.",
-      "signature": ["x", "y", "w", "xb", "xe", "k", "*", "device"],
+      "signature": ["x", "y", "w", "xb", "xe", "k", "*", "check_finite", "device"],
       "entry": {"operation": 29},
       "arrays": ["x", "y", "w"],
       "params": [
+        {"name": "check_finite", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature: an infinity or NaN in the data is refused either way."},
         {"name": "xb", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 0}, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"88": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval (the first item of Python's bbox); None is x[0]."},
         {"name": "xe", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 1}, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"89": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Its last end (the second item of Python's bbox); None is x[-1]."},
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, 1 to 5."},
@@ -351,7 +353,7 @@
     {
       "name": "lsq_univariate_spline_fit",
       "doc": "The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.",
-      "signature": ["x", "y", "t", "w", "xb", "xe", "k", "*", "device"],
+      "signature": ["x", "y", "t", "w", "xb", "xe", "k", "*", "check_finite", "device"],
       "entry": {"operation": 30},
       "arrays": [
         "x", "y",
@@ -359,6 +361,7 @@
         "w"
       ],
       "params": [
+        {"name": "check_finite", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature: an infinity or NaN in the data is refused either way."},
         {"name": "xb", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 0}, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"88": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval (the first item of Python's bbox); None is x[0]."},
         {"name": "xe", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 1}, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"89": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Its last end (the second item of Python's bbox); None is x[-1]."},
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, 1 to 5."},

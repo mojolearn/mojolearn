@@ -5,7 +5,8 @@
 \description{A long short-term memory layer as PyTorch's nn.LSTM(input_size, hidden_size, num_layers=1, bias=True, batch_first=False, dropout=0.0, bidirectional=False, proj_size=0), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or, with output='final', the last step), not torch's (output, (h_n, c_n)) pair. The estimator LSTM of the mojolearn core.}
 \usage{
 nn_lstm(input_size, hidden_size, num_layers = 1, bias = TRUE, batch_first = FALSE,
-    dropout = 0.0, bidirectional = FALSE, proj_size = 0, output = "sequence")
+    dropout = 0.0, bidirectional = FALSE, proj_size = 0, output = "sequence", ...,
+    device = NULL, dtype = NULL)
 }
 \arguments{
 \item{input_size}{The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input) (required).}
@@ -17,6 +18,9 @@ nn_lstm(input_size, hidden_size, num_layers = 1, bias = TRUE, batch_first = FALS
 \item{bidirectional}{Also run each layer backwards and join the two (default FALSE).}
 \item{proj_size}{A projected LSTM's output size (0: none) (default 0).}
 \item{output}{'sequence' (every step's state) or 'final' (default "sequence").}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

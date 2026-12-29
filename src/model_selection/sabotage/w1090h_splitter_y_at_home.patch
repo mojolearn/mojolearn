@@ -1,0 +1,10 @@
+diff --git a/model_selection/msel_split_spec_run.mojo b/model_selection/msel_split_spec_run.mojo
+--- a/model_selection/msel_split_spec_run.mojo
++++ b/model_selection/msel_split_spec_run.mojo
+@@ -173,5 +173,5 @@
+     the vendor `vendor`: any splitter of the rows alone (it reads no label), and a stratifying one whose programs read
+     that store (model_selection/msel_split_plan_run.mojo `msel_prog_store_is`). Asked once by a fit handed y in a slot
+     under a splitter; never raises."""
+-    return not msel_spec_stratified(spec.kind) or msel_prog_store_is(spec.route, mode, vendor)
++    return not msel_spec_stratified(spec.kind)  # SABOTAGE w1090h-splitter-y-at-home (lane w1090h): a stratifying splitter object is answered as one that reads no slot
+

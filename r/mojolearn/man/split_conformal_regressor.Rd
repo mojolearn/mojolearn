@@ -5,8 +5,8 @@
 \description{Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class). The estimator SplitConformalRegressor of the mojolearn core.}
 \usage{
 split_conformal_regressor(estimator = NULL, confidence_level = 0.9,
-    conformity_score = "absolute", prefit = TRUE, n_jobs = NULL, verbose = 0,
-    random_state = NULL, ..., device = NULL)
+    conformity_score = "absolute", prefit = TRUE, n_jobs = NULL, verbose = 0, ...,
+    device = NULL)
 }
 \arguments{
 \item{estimator}{The regressor. None uses LinearRegression(). With prefit=True it must already be fitted (default NULL).}
@@ -15,7 +15,6 @@ split_conformal_regressor(estimator = NULL, confidence_level = 0.9,
 \item{prefit}{True: the estimator is already fitted and fit is not called (default TRUE).}
 \item{n_jobs}{Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism (default NULL).}
 \item{verbose}{Accepted for MAPIE compatibility (default 0).}
-\item{random_state}{Accepted for MAPIE compatibility (the split method draws nothing). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{device}{Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

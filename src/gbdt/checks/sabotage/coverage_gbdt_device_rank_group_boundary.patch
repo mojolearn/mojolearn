@@ -28,11 +28,11 @@ diff --git a/gbdt/train.mojo b/gbdt/train.mojo
                  query_sizes.resize(n_rows, UInt32(1))
          # what the querywise arm of this implementation does not restate yet,
 @@ -1753,7 +1763,7 @@
-                 pass
-             else:
-                 pair_list = order_pairs_by_winner(
--                    generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
-+                    generate_pairs(sab_group_sizes, y, sample_weight), sab_group_sizes, n_rows
-                 )
+                     )
+                 else:
+                     pair_list = order_pairs_by_winner(
+-                        generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
++                        generate_pairs(sab_group_sizes, y, sample_weight), sab_group_sizes, n_rows
+                     )
      # Validate dense class codes before class-weight indexing or allocating
      # prediction planes. The later objective check was too late to protect

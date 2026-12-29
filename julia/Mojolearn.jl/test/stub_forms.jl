@@ -636,7 +636,9 @@ end
 @testset "an interpolator object makes its functions' calls" begin
     ip = ML.Interpolate
     x, y, t = [0.0, 1.0, 3.0], [0.0, 10.0, 30.0], [0.5, 2.0]
-    ip.interp1d_values(x, y, t; kind = "nearest", assume_sorted = true)
+    @test !isdefined(ip, :interp1d_values)  # (the body of interp1d's one method: called by its path, no function)
+    stubcall("interpolate.interp1d_values"; arrays = (x = x, y = y, xnew = t),
+             values = (kind = "nearest", assume_sorted = true))
     want = last_call()
     s = ip.interp1d(x, y; kind = "nearest", assume_sorted = true)
     s(t)

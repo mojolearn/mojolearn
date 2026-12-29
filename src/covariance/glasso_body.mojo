@@ -44,6 +44,7 @@ from x_decomp.cells import lu_pivot, lu_swap_elem, lu_diag, lu_l_elem, lu_update
 from solver.impl.cd_gram_rows import gram_cd_team, mt_init_qw_cell
 from x_prep.common import p, ldi
 from covariance.body import gauss_loglik, COV_LOG_2PI
+from core.pinned_scalar import pk_finite as _finite
 
 #: scikit-learn's scale of the starting covariance's off-diagonal words
 comptime GLASSO_START_SCALE = Float32(0.95)
@@ -74,11 +75,6 @@ def cov_glasso_words(d: Int, lars: Bool) -> Int:
     if lars:
         words += 2 * m + 4 + 2 * m * m + 7 * m + 2 * m
     return words
-
-
-@always_inline
-def _finite(v: Float32) -> Bool:
-    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 @always_inline

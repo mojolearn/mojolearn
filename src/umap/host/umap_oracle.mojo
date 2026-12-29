@@ -110,7 +110,7 @@ from core.host_predict_threads import host_list_ptr
 from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
-from umap.sparse_graph_cells import SparseFuzzySimplicialGraph, validate_sparse_weights
+from umap.sparse_graph_cells import SparseFuzzySimplicialGraph, _ug_finite as _finite, validate_sparse_weights
 from umap.host.sparse_graph_host import (
     host_categorical_intersection,
     host_general_intersection,
@@ -155,12 +155,6 @@ comptime UMAP_HOST_LIVE_ROW = umap_device_optimizer_live_row_for[
 # read by both columns; imported under the names this file's vertices call.
 from core.philox4x32 import philox4x32_10 as host_philox4x32_10
 from umap.layout_cells import umap_clip as _clip
-
-
-def _finite(v: Float32) -> Bool:
-    """`_finite`, `optimizer_identical_device.mojo:111-113`."""
-    var bits = bitcast[DType.uint32](v)
-    return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
 
 
 # ---------------------------------------------------------------------------

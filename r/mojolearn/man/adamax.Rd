@@ -5,8 +5,8 @@
 \description{Adamax, as torch.optim.Adamax, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. The estimator Adamax of the mojolearn core.}
 \usage{
 adamax(params = NULL, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0,
-    foreach = NULL, ..., maximize = FALSE, numeric_mode = NULL, device = NULL,
-    module = NULL, groups = NULL)
+    foreach = NULL, ..., maximize = FALSE, differentiable = FALSE, capturable = FALSE,
+    numeric_mode = NULL, device = NULL, module = NULL, groups = NULL)
 }
 \arguments{
 \item{params}{float32, float16 or bfloat16 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (default NULL).}
@@ -16,6 +16,8 @@ adamax(params = NULL, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_dec
 \item{weight_decay}{L2 penalty (default 0.0).}
 \item{foreach}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
 \item{maximize}{Maximize the objective: the step uses the negated gradient, as torch.optim.Adamax(maximize=True) (default FALSE).}
+\item{differentiable}{Must be False: the update is not recorded for autograd (default FALSE).}
+\item{capturable}{Must be False: nothing here is captured as a CUDA graph (default FALSE).}
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{module}{The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it (default NULL).}

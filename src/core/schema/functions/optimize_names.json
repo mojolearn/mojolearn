@@ -107,6 +107,7 @@
     },
     {
       "name": "brenth",
+      "python_gather": {"form": "namespace", "outputs": ["iterations", "function_calls", "converged", "flag", "method"], "also": ["root"]},
       "doc": "Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.",
       "signature": ["f", "a", "b", "args", "xtol", "rtol", "maxiter", "full_output", "disp", "*", "numeric_mode", "device"],
       "python_required": ["f"],
@@ -117,6 +118,7 @@
     },
     {
       "name": "ridder",
+      "python_gather": {"form": "namespace", "outputs": ["iterations", "function_calls", "converged", "flag", "method"], "also": ["root"]},
       "doc": "Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.",
       "signature": ["f", "a", "b", "args", "xtol", "rtol", "maxiter", "full_output", "disp", "*", "numeric_mode", "device"],
       "python_required": ["f"],
@@ -127,6 +129,7 @@
     },
     {
       "name": "toms748",
+      "python_gather": {"form": "namespace", "outputs": ["iterations", "function_calls", "converged", "flag", "method"], "also": ["root"]},
       "doc": "Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.",
       "signature": ["f", "a", "b", "args", "k", "xtol", "rtol", "maxiter", "full_output", "disp", "*", "numeric_mode", "device"],
       "python_required": ["f"],

@@ -307,7 +307,8 @@
           "score": "accuracy",
           "inputs": [
             "X:F32[n,d]",
-            "y:labels[n]"
+            "y:labels[n]",
+            "sample_weight:F32[n]?"
           ],
           "output": "F64"
         },
@@ -670,7 +671,8 @@
           "score": "accuracy",
           "inputs": [
             "X:F32[n,d]",
-            "y:labels[n]"
+            "y:labels[n]",
+            "sample_weight:F32[n]?"
           ],
           "output": "F64"
         }

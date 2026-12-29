@@ -105,7 +105,7 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
 #: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place", "python_second",
-                  "python_carry", "python_grows")
+                  "python_carry", "python_grows", "python_gather")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -1479,6 +1479,10 @@ def method_lines(e, m):
         required = n in names and (not names[n].get("optional") or n in forced)
         for pn in input_python_names(m, n):
             args.append(pn if required else "%s=None" % pn)
+        if n in ragged and m["name"] in ("fit", "fit_transform", "partial_fit"):
+            # scikit-learn's fit(raw_documents, y=None): y is taken and not read. (The C form's input of that name is the
+            # documents' lengths, made from the documents)
+            args.append("%s=None" % ragged[n])
     # lack-a W2 (manifest "python_flags"): Python's boolean flags that select another method, positional-or-keyword
     # after the inputs, default False; a flag that is a keyword of the method too (the schema refuses it on the C call:
     # a forecaster's level, BayesianRidge's return_std) has its argument and its default already, and selects as well
@@ -2558,6 +2562,15 @@ def _class_body(e):
                 '        """%s(self, *args, **kwargs)."""' % call_fn,
                 "        from ._generated_functions import FUNCTIONS",
                 "        return FUNCTIONS[%r][%r](self, *args, **kwargs)" % (mod, fname)]
+    for pname, target in sorted((e.get("python_static_functions") or {}).items()):
+        # audit w1104a: a function of this library as the class's static method (scikit-learn's ElasticNet.path is
+        # staticmethod(enet_path)); the function's table looked up at the call, nothing computed here
+        mod, fname = target.rsplit(".", 1)
+        out += ["", "    @staticmethod",
+                "    def %s(*args, **kwargs):" % pname,
+                '        """%s(*args, **kwargs)."""' % target,
+                "        from ._generated_functions import FUNCTIONS",
+                "        return FUNCTIONS[%r][%r](*args, **kwargs)" % (mod, fname)]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
     # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
     # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core
@@ -3246,9 +3259,10 @@ def tuples_of_each(f):
     return {name: each.count(name) for name in each}
 
 
-def function_lines(f, def_name=None):
+def function_lines(f, def_name=None, private=False):
     """The function's slot and its def. `def_name` (functions_py: the name rule of one generated file): the def's
-    name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back."""
+    name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back.
+    `private`: the body of a class's method (`method_bodies`), which has no public name to set back."""
     args, arrays, values = function_signature(f)
     # lane wire-gen2 (lack-b2 W7 "python_pair", p1b2 W-TUPLE "python_tuple"): C arrays that are the items of ONE Python
     # argument (weight_bounds=(lower, upper); eval_set=(X_eval, y_eval[, group_id])): the signature takes the Python
@@ -3593,7 +3607,7 @@ def function_lines(f, def_name=None):
         return lines
     lines += ["", "", "def %s(%s):" % (name, ", ".join(args))]
     lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
-    if name != f["name"]:
+    if name != f["name"] and not private:
         # (its public name, as the module FUNCTIONS places it under: help(), repr and tracebacks show Python's)
         lines += ["", "", "%s.__name__ = %s.__qualname__ = %r" % (name, name, f["name"])]
     return lines
@@ -3610,7 +3624,9 @@ def object_field_line(f):
 def function_def_names(functions):
     """{path: the def's name in _generated_functions.py} (functions_py's DEF-NAME RULE, below): the leaf name one
     function has; "<Class>__<name>" for a class-level method (the core's `Class.name`, names.py's dot rule for Python);
-    the module path with "_" and "__" before a shared leaf."""
+    the module path with "_" and "__" before a shared leaf; "_" in front of any of them for a class's method body
+    (`method_bodies`)."""
+    bodies = method_bodies(functions)
     leaves = {}
     for f in functions:
         leaves[f["name"]] = leaves.get(f["name"], 0) + 1
@@ -3623,7 +3639,15 @@ def function_def_names(functions):
             def_names[f["path"]] = f["name"]
         else:
             def_names[f["path"]] = "%s__%s" % (f["module"].replace(".", "_") if f["module"] else "_top", f["name"])
+        if f["path"] in bodies:
+            def_names[f["path"]] = "_" + def_names[f["path"]]
     return def_names
+
+
+def method_bodies(functions):
+    """plan.method_bodies in Python: a class's own functions (Rotation.from_matrix) and the methods of result objects are
+    public spellings here too."""
+    return plan.method_bodies(functions, class_forms=True)
 
 
 def functions_py(plans):
@@ -3676,19 +3700,22 @@ def functions_py(plans):
     # "__" before the leaf (linalg__expm, _top__matmul for the package's own; never a name a public function can take:
     # it holds "__"), its __name__ set back to Python's
     def_names = function_def_names(functions)
+    bodies = method_bodies(functions)
     for f in functions:
-        out += function_lines(f, def_names[f["path"]])
+        out += function_lines(f, def_names[f["path"]], f["path"] in bodies)
         out.append("")
         slots.append(function_slot(f))
-    modules = {}
+    modules, hidden = {}, {}
     for f in functions:
         if f.get("class_method_of"):
             continue  # parity-nn W-NN14: on its class only (CLASS_METHODS)
-        modules.setdefault(f["module"], []).append(f)
+        # (a module of method bodies alone, spatial.transform, stays in FUNCTIONS with no name: its classes are placed there)
+        placed = modules.setdefault(f["module"], [])
+        (hidden.setdefault(f["module"], []) if f["path"] in bodies else placed).append(f)
     for f in functions:
         # lane parity (manifest "also_modules"): a top-level function the old package also held in a public submodule
         # (model_selection.cross_val_score, importers.import_model, training.clip_grad_norm_): the same def there too
-        for module in f.get("also_modules") or ():
+        for module in f.get("also_modules") or () if f["path"] not in bodies else ():
             if f not in modules.setdefault(module, []):
                 modules[module].append(f)
     # (every def name of this file, so no function's def meets the generated verify's)
@@ -3703,13 +3730,18 @@ def functions_py(plans):
         # in the function's module once (linprog and minimize share OptimizeResult)
         fnames = {f["name"] for f in fs}
         classes = []
-        for f in fs:
+        for f in fs + hidden.get(module, []):
             for c in result_class_names(f):
                 if c not in classes and c not in fnames and c.isidentifier():
                     classes.append(c)
         extra += "".join(", %r: _record_class(%r)" % (c, c) for c in classes)
-        out.append("    %r: {%s%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs),
-                                        extra))
+        out.append("    %r: {%s}," % (module, (", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs)
+                                              + extra).lstrip(", ")))
+    out += ["}", "#: the bodies of classes' methods, public under their class's name alone: {module: {the core's name: function}}",
+            "#: (_runtime.py `_function_named`, a result object's methods; __init__.py, what a Session is asked for by name)",
+            "METHOD_BODIES = {"]
+    out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs))
+            for module, fs in hidden.items()]
     out += ["}"]
     # parity-nn W-NN14 (lane parity): (class, name, def) of each "<Class>.<name>" function, attached to its class as a
     # static method by python_capi/mojolearn_capi/__init__.py (BatchSource.seal(path))
@@ -3745,7 +3777,16 @@ def object_call(f, def_names, given, whole=()):
     return "%s(%s)" % (def_names[f["path"]], ", ".join(texts))
 
 
-def static_lines(o, s, def_names, answers):
+def held_doc(f, bodies, after, indent="        "):
+    """The docstring lines of a class's method or own function that calls function f: f's public name, or, for a method body
+    (`bodies`), what f does in the schema's words; `after` ends either."""
+    if f["path"] not in bodies:
+        return ['%s"""mojolearn.%s%s."""' % (indent, f["path"], after)]
+    said = plan.body_doc(f["doc"]).rstrip(".")
+    return ['%s"""' % indent] + wrap(doc_text(said + after + "."), indent) + ['%s"""' % indent]
+
+
+def static_lines(o, s, def_names, answers, bodies=()):
     """One of a class's "statics" (lane w785; gen_function_schema.py `attach_objects`), `PPoly.from_spline(tck,
     extrapolate=None)`, `BSpline.design_matrix(x, t, k, extrapolate=False)`: the function's own def under the reference's
     name, the `source` argument in the place of the held ones it stands for; of a function that answers an object, that
@@ -3767,8 +3808,8 @@ def static_lines(o, s, def_names, answers):
     call = object_call(f, def_names, given)
     if answer is not None:
         call = object_class(o["module"], answer["name"]) + call[call.index("("):]
-    out = ["", "    @staticmethod", "    def %s(%s):" % (s["name"], ", ".join(formals + ["*", "device=None"])),
-           '        """mojolearn.%s%s."""' % (f["path"], ": a %s" % answer["makes"] if answer else "")]
+    out = ["", "    @staticmethod", "    def %s(%s):" % (s["name"], ", ".join(formals + ["*", "device=None"]))]
+    out += held_doc(f, bodies, ": a %s" % answer["makes"] if answer else "")
     call = call[:-1] + (", " if given else "") + "device=device)"
     if source:
         out.append("        held, %s = %s, _FittedObject._of(%s, %r)" % (source["name"], source["name"], source["name"],
@@ -3816,6 +3857,7 @@ def object_lines(functions, def_names):
     if not rows:
         return []
     answers = plan.object_answers(functions)
+    bodies = method_bodies(functions)
     out = ["", "", "# ---- THE OBJECTS THAT HOLD A FIT (lane w779: scipy.interpolate's classes; the manifest's \"objects\")"]
     table = {}
 
@@ -3871,7 +3913,8 @@ def object_lines(functions, def_names):
         fit = object_call(o["fit"], def_names, {n: n for n in o["fit_takes"] if n not in folded}, whole) if o["fit"] else "()"
         hold = "(%r, %r, %r, %s, {%s})" % (tuple(k for k, _ in o["keeps"]), numbers,
                                            names_of(o["fit"]) if o["fit"] else (), fit, ", ".join(held))
-        table.setdefault(module, []).append((o["name"], cls))
+        if not (o["same_name"] and o["fit"]["path"] in bodies):  # (rotation_from_matrix: Rotation.from_matrix alone)
+            table.setdefault(module, []).append((o["name"], cls))
         if o["same_name"]:
             out += (["", "", "def %s(%s):" % (cls, ", ".join(args)), '    """'] + wrap(doc_text(
                 o["doc"] + " It unpacks into the outputs the function answers: %s." % ", ".join(names_of(o["fit"]))), "    ")
@@ -3918,18 +3961,27 @@ def object_lines(functions, def_names):
                         text = "%s=%r" % (a["name"], instead[a["argument"]])
                     formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text and not a["required"] else ""))
                     given[a["argument"]] = a["name"]
+            beside = m.get("python_beside")
+            if beside:  # (audit w1105a: Rotation.reduce's return_indices, which asks for outputs beside the object)
+                formals.append(own[beside["param"]])
+                given[beside["param"]] = beside["param"]
             call = object_call(f, def_names, given, passed)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
             out += [""] + (["    @property"] if m.get("property") else []) + [
-                    "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
-                    '        """mojolearn.%s with what the object holds%s."""' % (
-                        f["path"], ", which the object is from then on" if m["in_place"] else ": another %s" % m["answers"]
-                        if m["answers"] else "")]
+                    "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals))]
+            out += held_doc(f, bodies, "%s with what the object holds%s" % (
+                "," if f["path"] in bodies else "", ", which the object is from then on" if m["in_place"] else
+                ": another %s" % m["answers"] if m["answers"] else ""))
             if m.get("varargs"):
                 name = m["own"][0]["name"]
                 out.append("        %s = %s[0] if len(%s) == 1 else %s" % (name, name, name, name))
-            if m["answers"]:
+            if beside:
+                names = {a["argument"]: a["name"] for a in m["own"]}
+                out.append("        return self._beside(%s, %r, %s, %s, (%s,))" % (
+                    object_class(module, m["answers"]), m["keeps"][0][0], call, beside["param"],
+                    ", ".join(names[a] for a in beside["outputs"].values())))
+            elif m["answers"]:
                 changed = ["%r: %s" % (a["argument"], given[a["argument"]]) for a in m["own"] if a["replaces"]]
                 changed += ["%r: %s" % (p, rule_text(p, rules, "self.%s" % p, "self.")) for p, rules in plan.object_rules(
                     m["sets"])]
@@ -3962,7 +4014,7 @@ def object_lines(functions, def_names):
                         "        made = object.__new__(cls)", "        %s.__init__(made, %s)" % (cls, ", ".join(given)),
                         ] + (["        made.axis = axis"] if "axis" in formals else []) + ["        return made"]  # (NdPPoly has none)
                 continue
-            out += static_lines(o, s, def_names, answers)
+            out += static_lines(o, s, def_names, answers, bodies)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
     out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]
     out += ["}", "", "#: lane w805 (plan.frozen_laws): the functions that take a frozen distribution, or its module, in the place of its",
@@ -4392,11 +4444,12 @@ def identifiers(plans):
         for c in e.get("named_ctors") or ():
             yield scope, "method", c["name"], c["ctor_name"]
     def_names = function_def_names(functions)
+    bodies = method_bodies(functions)
     for f in functions:
         yield "module:_generated_functions", "function", f["path"], def_names[f["path"]]
         if f.get("class_method_of"):
             yield "class:%s" % f["class_method_of"], "method", f["name"], f["class_method"]
-        else:
+        elif f["path"] not in bodies:
             for module in [f["module"]] + list(f.get("also_modules") or ()):
                 yield "%s%s" % (pkg, "." + module if module else ""), "function", f["path"], f["name"]
         try:

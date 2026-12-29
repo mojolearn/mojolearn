@@ -69,14 +69,16 @@ def run_block[B: Int](f: FP, base: Int, stride: Int) -> SIMD[DType.float32, B]:
     return v
 
 
+# (audit w1090i: an integer word is loaded and stored as an integer, the pointer recast and never the value: a float32
+# load or store may set the quiet bit of a word whose bits are a signalling NaN's. The same one load or store)
 @always_inline
 def ldi(f: FP, i: Int) -> Int:
-    return Int(bitcast[DType.int32](f.unsafe_load(i)))
+    return Int(f.unsafe_bitcast[Int32]().unsafe_load(i))
 
 
 @always_inline
 def sti(f: FP, i: Int, v: Int):
-    f.unsafe_store(i, bitcast[DType.float32](Int32(v)))
+    f.unsafe_bitcast[Int32]().unsafe_store(i, Int32(v))
 
 
 @always_inline

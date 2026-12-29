@@ -44,7 +44,8 @@ from core.fn_f5_shared import f5_count
 from core.member_abi import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.special_tails_entry import _put_operand, _put_operand_at, _same
+from core.same_ints import same_ints
+from core.special_tails_entry import _put_operand, _put_operand_at
 from core.special_tails_eval import (
     ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PDF, ST_PPF, ST_SF, ST_T,
 )
@@ -224,7 +225,7 @@ struct LawRun(Movable):
         key.extend(at.shape.copy())
         key.extend(over.copy())
         for k in range(len(self.plan_keys)):  # small-loop(the plans of one call)
-            if _same(self.plan_keys[k], key):
+            if same_ints(self.plan_keys[k], key):
                 return self.plan_places[k]
         var extents = List[Int]()
         if at.runs > 1:
@@ -265,7 +266,7 @@ struct LawRun(Movable):
         return self.spread(given, shape, to)
 
     def spread(mut self, given: Int, shape: List[Int], to: List[Int]) -> Int:
-        if _same(shape, to):
+        if same_ints(shape, to):
             return given
         var n = f5_count(to)
         var words = List[UInt64](length=TAILS_PLAN_WORDS, fill=UInt64(0))

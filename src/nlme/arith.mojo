@@ -20,6 +20,7 @@ policy rows of checks/mode_policy.mojo), so nothing here branches on the mode.
 Typed Mojo only; no Python, no allocation, no launch.
 """
 from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt
+from core.nan_canon import nan_f32 as nan32
 from core.two_sum32 import two_sum_err  # the rounding error of s = ad(a, b): the one body (lane w1078)
 
 
@@ -67,12 +68,6 @@ def sqr(a: Float32) -> Float32:
 def is_finite32(x: Float32) -> Bool:
     """Neither NaN nor an infinity (x - x is 0 exactly for a finite x)."""
     return (x - x) == Float32(0.0)
-
-
-@always_inline
-def nan32() -> Float32:
-    from std.memory import bitcast
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

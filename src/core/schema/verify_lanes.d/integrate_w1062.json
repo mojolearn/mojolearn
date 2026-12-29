@@ -39,7 +39,7 @@
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x1"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [-1.0]}], "as": "$minus"},
              {"method": "mul", "values": [{"key": "input", "ref": "$x0"}, {"key": "other", "ref": "$minus"}], "as": "$u"},
-             {"method": "exp", "values": [{"key": "x", "ref": "$u"}], "as": "$e"},
+             {"method": "exp", "values": [{"key": "input", "ref": "$u"}], "as": "$e"},
              {"method": "mul", "values": [{"key": "input", "ref": "$e"}, {"key": "other", "ref": "$x1"}], "as": "$f"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x0"}, {"key": "inputs", "ref": "$x1"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1062-nquad-cos.prog"}]},

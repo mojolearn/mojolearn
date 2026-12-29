@@ -1,0 +1,13 @@
+diff --git a/autograd/rules_implicit_ivp.mojo b/autograd/rules_implicit_ivp.mojo
+--- a/autograd/rules_implicit_ivp.mojo
++++ b/autograd/rules_implicit_ivp.mojo
+@@ -429,7 +429,8 @@
+             gathered = to_state if gathered < 0 else r.backward.add(gathered, to_state)
+             if of_args:
+                 var theta_t = r.backward.transpose(in_theta[l])
+-                var to_theta = r.backward.matmul(theta_t, pushed)
++                var to_theta_whole = r.backward.matmul(theta_t, pushed)
++                var to_theta = r.backward.scale(to_theta_whole, Float32(0))  # SABOTAGE w1100-radau-quadrature-dropped: the parameters' part left out
+                 theta_bar = to_theta if theta_bar < 0 else r.backward.add(theta_bar, to_theta)
+             if of_span:
+                 var time_t = r.backward.transpose(in_time[l])

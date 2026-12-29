@@ -4,8 +4,8 @@
 clustering members that core/member_host_surface.mojo names (a refusal text, a capability bit, a NEW-word layout
 size), moved here unchanged so that the shared surface compiles no family member. Their owners import them back
 (core/trees_member_admit.mojo, core/kmeans_variants_api.mojo, core/forest_member_run.mojo). Also the surface's
-non-finite refusal with its Python class (`member_value_error_finite`, moved unchanged from member_host_surface's
-`_value_error_finite`), which the family admission modules give too. Words only."""
+non-finite refusal with its Python class (`member_value_error_finite`), which the family admission modules give too.
+Words only."""
 from core.admitted_refusals import admitted_finite_wording
 from core.member_families import (
     MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ,

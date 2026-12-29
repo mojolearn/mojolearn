@@ -37,7 +37,7 @@ min-norm card, which a bypass to `lstsq_eig` cannot do.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -106,7 +106,7 @@ def ols_fit_host(
     var xa = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var xa2 = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ctx.enqueue_copy(dst_buf=y, src_ptr=y_ptr)
+    fold_x_fill(ctx, y, Int(y_ptr), n_rows)  # (lane w1090: y too)
     ctx.synchronize()
     # THROUGH `olsFit`'s DISPATCH (`ols.cuh:112`), NOT AROUND IT. See the
     # module docstring: this line used to call `lstsq_eig` and that is the
@@ -176,7 +176,7 @@ def ols_fit_resident_host(
     var d_x = ctx.enqueue_create_buffer[DType.float32](cells)
     var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     fold_x_fill(ctx, d_x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (lane vdf-scope-linear3): host X, or a fold slot
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y_ptr)
+    fold_x_fill(ctx, d_y, Int(y_ptr), n_rows)  # (lane w1090: y too)
     var w = ctx.enqueue_create_buffer[DType.float32](n_features)
     var cov = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
     var q = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
@@ -345,7 +345,7 @@ def ridge_fit_host(
     # TOMBSTONE: MOJOLEARN_IDN_LINEAR_PINNED_UPLOAD_OFF (pinned stage slower) deleted 2026-10-11 by 47a3af928; code recoverable at 47a3af928^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_LINEAR_PINNED_UPLOAD.patch; record in docs/TOMBSTONES.md.
     fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ctx.enqueue_copy(dst_buf=y, src_ptr=y_ptr)
+    fold_x_fill(ctx, y, Int(y_ptr), n_rows)  # (lane w1090: y too)
     ctx.synchronize()
     var trace = IdentityTrace()
     if trace.enabled:
@@ -401,7 +401,7 @@ def ridge_fit_resident_host(
     var d_x = ctx.enqueue_create_buffer[DType.float32](cells)
     var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     fold_x_fill(ctx, d_x, Int(x_ptr), cells)  # THE FOLD X WORD (lane vdf-scope-linear4): host X, or a fold slot
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y_ptr)
+    fold_x_fill(ctx, d_y, Int(y_ptr), n_rows)  # (lane w1090: y too)
     var w = ctx.enqueue_create_buffer[DType.float32](n_features)
     var trace = IdentityTrace()
     if trace.enabled:
@@ -643,10 +643,11 @@ def qn_fit_ovr_host(
         qn_sparse_ready(ctx, sparse.value())
     else:
         fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ctx.enqueue_copy(dst_buf=codes, src_ptr=codes_ptr)
+    # (lane w1090: the codes too, host words as before or a slot's; audit w1090b: as int32 words, never through a float view)
+    fold_x_fill_i32(ctx, codes, Int(codes_ptr), n_rows)
     var sw_all = ctx.enqueue_create_buffer[DType.float32](n_rows if has_sample_weight else 1)
     if has_sample_weight:
-        ctx.enqueue_copy(dst_buf=sw_all, src_ptr=sw_ptr)
+        fold_x_fill(ctx, sw_all, Int(sw_ptr), n_rows)  # host weights, or THE FOLD X WORD of a slot (lane w1090c)
     ctx.synchronize()
     var pams = QNParams.default()
     pams.loss = loss

@@ -14,7 +14,7 @@ fitted values at the best point.
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw
-from mixedmodels.common import F64P, I32P, MmLayout, mm_layout, mm_tasks, mm_leaf_count, mm_inf
+from mixedmodels.common import I32P, MmLayout, mm_f64_at as _f64, mm_layout, mm_tasks, mm_leaf_count, mm_inf
 from mixedmodels.wptr import mm_wptr, mm_addr_w
 from mixedmodels.gee_words import mmw_tree_fold_host
 from mixedmodels.lmm import LmmData, lmm_singular_text, lmm_info_singular_text
@@ -64,11 +64,6 @@ comptime LD_XATOL = 0
 comptime LD_FATOL = 1
 comptime LD_COV_PEN = 2
 comptime LD_LEN = 3
-
-
-@always_inline
-def _f64(address: Int) -> F64P:
-    return F64P(unsafe_from_address=address)
 
 
 struct LmmGeneral(Copyable, Movable):

@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 710827438927621627LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 491522572565336893LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1025,7 +1025,7 @@
  */
 
 #define MOJOLEARN_FN_CHEM_READ_SMILES "chem.read_smiles"
-/* chem.read_smiles: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+/* chem.read_smiles: Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  smiles               data       text [m,t]
  *   output n_molecules          scalar I64 
@@ -1039,6 +1039,7 @@
  *   output bond_begin           data   I32 
  *   output bond_end             data   I32 
  *   output bond_type            data   I32 
+ *   output chirality            data   I32 
  */
 
 #define MOJOLEARN_FN_CHEM_MORGAN_FINGERPRINT "chem.morgan_fingerprint"
@@ -1055,6 +1056,7 @@
  *   array  bond_begin           data       I32 [gb] (optional)
  *   array  bond_end             data       I32 [gb] (optional)
  *   array  bond_type            data       I32 [gb] (optional)
+ *   array  chirality            data       I32 [ga] (optional)
  *   value  device               device                 construct default null
  *   value  radius               number                 construct default 2
  *   value  fp_size              number                 construct default 2048
@@ -1079,6 +1081,7 @@
  *   array  bond_begin           data       I32 [gb] (optional)
  *   array  bond_end             data       I32 [gb] (optional)
  *   array  bond_type            data       I32 [gb] (optional)
+ *   array  chirality            data       I32 [ga] (optional)
  *   value  device               device                 construct default null
  *   value  min_path             number                 construct default 1
  *   value  max_path             number                 construct default 7
@@ -1103,6 +1106,7 @@
  *   array  bond_begin           data       I32 [gb] (optional)
  *   array  bond_end             data       I32 [gb] (optional)
  *   array  bond_type            data       I32 [gb] (optional)
+ *   array  chirality            data       I32 [ga] (optional)
  *   array  names                labels     text [q,u] (optional)
  *   value  device               device                 construct default null
  *   output values               array  F32 [m,c]
@@ -3827,6 +3831,7 @@
  *   value  lband                union                  construct default null
  *   value  uband                union                  construct default null
  *   value  min_step             union                  construct default null
+ *   value  adjoint              union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
@@ -3844,7 +3849,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODEINT "integrate.odeint"
-/* integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+/* integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  y0                   data       F32 [...]
  *   array  t                    data       F64 [...]
@@ -4215,7 +4220,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_SOLVE_BVP "integrate.solve_bvp"
-/* integrate.solve_bvp: Solve a boundary value problem dy/dx = f(x, y, p) + S y / (x - a), bc(y(a), y(b), p) = 0 on [a, b] (SciPy's solve_bvp). fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x (one value), y (n values) and p (k values), which answers dy/dx (n values); bc one of y(a), y(b) and p, which answers n + k residuals. x is the first mesh, y the guess at its nodes, (n, m). The solution is a cubic spline whose slope is right at the nodes and the middles; Newton's method finds it, and the mesh gets nodes where the relative residual is above tol. Every node's work runs side by side, and the linear system is solved by pairs of neighbouring blocks, the same on every device. Returns SciPy's result: sol, p, x, y, yp, rms_residuals, niter, status, message and success, float64. Example: fun = (y1, 6 x), bc = (y0(0), y0(1) - 1) gives y0 = x^3. The solution is computed in 64-bit arithmetic. Differences from SciPy: sol is the spline's coefficients and nodes, a dict c (4, m - 1, n) and x, as interpolate.PPoly stores them: interpolate.ppoly(res.sol['c'], res.sol['x'], t) is the solution at the times t, (len(t), n), and with nu=1 its slope; without fun_jac or bc_jac the program is differentiated exactly; complex problems are not solved, and nothing is printed.
+/* integrate.solve_bvp: Solve a boundary value problem dy/dx = f(x, y, p) + S y / (x - a), bc(y(a), y(b), p) = 0 on [a, b] (SciPy's solve_bvp). fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x (one value), y (n values) and p (k values), which answers dy/dx (n values); bc one of y(a), y(b) and p, which answers n + k residuals. x is the first mesh, y the guess at its nodes, (n, m). The solution is a cubic spline whose slope is right at the nodes and the middles; Newton's method finds it, and the mesh gets nodes where the relative residual is above tol. Every node's work runs side by side, and the linear system is solved by pairs of neighbouring blocks, the same on every device. Returns SciPy's result: sol, p, x, y, yp, rms_residuals, niter, status, message and success, float64. Example: fun = (y1, 6 x), bc = (y0(0), y0(1) - 1) gives y0 = x^3. The solution is computed in 64-bit arithmetic. Differences from SciPy: sol is the spline's coefficients and nodes, a dict c (4, m - 1, n) and x, as interpolate.PPoly stores them: interpolate.PPoly(res.sol['c'], res.sol['x'])(t) is the solution at the times t, (len(t), n), and with nu=1 its slope; without fun_jac or bc_jac the program is differentiated exactly; complex problems are not solved, and nothing is printed.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x                    limits     F64 [...]
  *   array  y                    data       F64 [...]
@@ -4262,7 +4267,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_RK45_START "integrate.rk45_start"
-/* integrate.rk45_start: Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which ode_step takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.
+/* integrate.rk45_start: Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -4289,7 +4294,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_RK23_START "integrate.rk23_start"
-/* integrate.rk23_start: rk45_start by Bogacki and Shampine's 3(2) pair (SciPy's RK23).
+/* integrate.rk23_start: Begin an integration as RK45 does, by Bogacki and Shampine's 3(2) pair (SciPy's RK23).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -4316,7 +4321,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_DOP853_START "integrate.dop853_start"
-/* integrate.dop853_start: rk45_start by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).
+/* integrate.dop853_start: Begin an integration as RK45 does, by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -4343,7 +4348,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_RADAU_START "integrate.radau_start"
-/* integrate.radau_start: rk45_start by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.
+/* integrate.radau_start: Begin an integration as RK45 does, by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -4372,7 +4377,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_BDF_START "integrate.bdf_start"
-/* integrate.bdf_start: rk45_start by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.
+/* integrate.bdf_start: Begin an integration as RK45 does, by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -4401,7 +4406,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_LSODA_START "integrate.lsoda_start"
-/* integrate.lsoda_start: rk45_start by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.
+/* integrate.lsoda_start: Begin an integration as RK45 does, by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -4432,7 +4437,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODE_STEP "integrate.ode_step"
-/* integrate.ode_step: Take one step of an integration that a function such as rk45_start began, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.
+/* integrate.ode_step: Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
  *   array  y                    data       F32 [...]
@@ -4505,7 +4510,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PPOLY "interpolate.ppoly"
-/* interpolate.ppoly: Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
+/* interpolate.ppoly: Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/C128 [...]
  *   array  x                    data       F64 [...]
@@ -4530,7 +4535,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_AAA_FIT "interpolate.aaa_fit"
-/* interpolate.aaa_fit: What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as aaa_clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.
+/* interpolate.aaa_fit: What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/C128 [...]
  *   array  y                    data       F64/C128 [...]
@@ -4566,7 +4571,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_AAA_RESIDUES "interpolate.aaa_residues"
-/* interpolate.aaa_residues: The residues of a rational function in barycentric form at its poles, in aaa_poles' order, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.
+/* interpolate.aaa_residues: The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  support_points       data       F64/C128 [...]
  *   array  support_values       data       F64/C128 [...]
@@ -4576,7 +4581,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_AAA_ROOTS "interpolate.aaa_roots"
-/* interpolate.aaa_roots: The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as aaa_poles'. A zero at infinity is left out. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.
+/* interpolate.aaa_roots: The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.
  *   devices cpu, gpu, modes identical, fast
  *   array  support_points       data       F64/C128 [...]
  *   array  support_values       data       F64/C128 [...]
@@ -4601,7 +4606,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE_BACKWARD "interpolate.barycentric_interpolate_backward"
-/* interpolate.barycentric_interpolate_backward: The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
+/* interpolate.barycentric_interpolate_backward: The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with a FloaterHormannInterpolator's wi that object's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
  *   devices cpu, gpu, modes identical, fast
  *   array  dy                   gradient   F64 [...]
  *   array  xi                   data       F64 [...]
@@ -4614,7 +4619,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_RBF_INTERPOLATOR_BACKWARD "interpolate.rbf_interpolator_backward"
-/* interpolate.rbf_interpolator_backward: The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5, 0.5]: midway between two data the value is their mean.
+/* interpolate.rbf_interpolator_backward: The gradient of RBFInterpolator(y, d, ...)(x) in the data d, from the gradient dy of its answer: entry i is the sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its own small system and a datum gathers what its points send. The parameters are RBFInterpolator's. Float64, the same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5, 0.5]: midway between two data the value is their mean.
  *   devices cpu, gpu, modes identical, fast
  *   array  dy                   gradient   F64 [...]
  *   array  y                    data       F64 [...]
@@ -4630,7 +4635,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_LINEAR_ND_WEIGHTS "interpolate.linear_nd_weights"
-/* interpolate.linear_nd_weights: The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
+/* interpolate.linear_nd_weights: The simplex that each point asked for lies in and its barycentric weights there: LinearNDInterpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   array  xi                   data       F64 [...]
@@ -4732,7 +4737,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BARYCENTRIC_WEIGHTS "interpolate.barycentric_weights"
-/* interpolate.barycentric_weights: The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once: barycentric_interpolate and barycentric_derivatives take them as wi. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for, takes no part in them: where it is given, it must have one value a node along axis. Example: barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.
+/* interpolate.barycentric_weights: The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once and holds as wi; barycentric_interpolate takes them too. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for, takes no part in them: where it is given, it must have one value a node along axis. Example: barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  xi                   data       F64 [...]
  *   array  wi                   data       F64 [...] (optional)
@@ -4797,13 +4802,15 @@
  *   array  xi                   data       F64 [...]
  *   value  method               enum                   construct default "linear"
  *   value  bounds_error         truthy                 construct default true
+ *   value  solver               refuse_unless_default  construct default null
+ *   value  solver_args          refuse_unless_default  construct default null
  *   value  fill_value           union                  construct default "nan"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_GRIDDATA "interpolate.griddata"
-/* interpolate.griddata: Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' is linear_nd_interpolator's surface over the points' Delaunay triangulation, and in the plane 'cubic' is clough_tocher_2d_interpolator's smooth one (with its tol and maxiter as they are when not given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
+/* interpolate.griddata: Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' is LinearNDInterpolator's surface over the points' Delaunay triangulation, and in the plane 'cubic' is CloughTocher2DInterpolator's smooth one (with its tol and maxiter as they are when not given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   array  values               data       F64 [...]
@@ -4823,6 +4830,7 @@
  *   array  y                    data       F64 [...]
  *   array  xi                   data       F64 [...]
  *   value  rescale              truthy                 construct default false
+ *   value  tree_options         refuse_unless_default  construct default null
  *   value  eps                  number                 construct default 0.0
  *   value  p                    number                 construct default 2.0
  *   value  distance_upper_bound number                 construct default "inf"
@@ -4879,7 +4887,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_CUBIC_SPLINE "interpolate.cubic_spline"
-/* interpolate.cubic_spline: Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x) that ppoly evaluates (its extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].
+/* interpolate.cubic_spline: Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x), PPoly's (extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64/C128 [...]
@@ -4894,7 +4902,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PCHIP_INTERPOLATOR "interpolate.pchip_interpolator"
-/* interpolate.pchip_interpolator: Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x) that ppoly evaluates. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.
+/* interpolate.pchip_interpolator: Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x), PPoly's. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -4905,7 +4913,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_AKIMA1D_INTERPOLATOR "interpolate.akima1d_interpolator"
-/* interpolate.akima1d_interpolator: Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x) that ppoly evaluates (SciPy's object gives no value beyond the data: ppoly's extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].
+/* interpolate.akima1d_interpolator: Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x), PPoly's (SciPy's object gives no value beyond the data: extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -4917,7 +4925,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_CUBIC_HERMITE_SPLINE "interpolate.cubic_hermite_spline"
-/* interpolate.cubic_hermite_spline: The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a piecewise polynomial (c, x) that ppoly evaluates. Computed in float64, the same bits on every device. Example: cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].
+/* interpolate.cubic_hermite_spline: The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a piecewise polynomial (c, x), PPoly's. Computed in float64, the same bits on every device. Example: cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -4929,7 +4937,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PCHIP_INTERPOLATE "interpolate.pchip_interpolate"
-/* interpolate.pchip_interpolate: Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of pchip_interpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].
+/* interpolate.pchip_interpolate: Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of PchipInterpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].
  *   devices cpu, gpu, modes identical, fast
  *   array  xi                   data       F64 [...]
  *   array  yi                   data       F64 [...]
@@ -5000,7 +5008,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS "interpolate.ppoly_from_bernstein_basis"
-/* interpolate.ppoly_from_bernstein_basis: A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.
+/* interpolate.ppoly_from_bernstein_basis: A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what a PPoly holds. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -5010,7 +5018,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS "interpolate.bpoly_from_power_basis"
-/* interpolate.bpoly_from_power_basis: A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].
+/* interpolate.bpoly_from_power_basis: A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what a BPoly holds. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -5054,7 +5062,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PIECE_COEFFICIENTS "interpolate.piece_coefficients"
-/* interpolate.piece_coefficients: The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
+/* interpolate.piece_coefficients: The coefficients and breakpoints of a piecewise polynomial, checked and laid out as PPoly and BPoly hold them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/C128 [...]
  *   array  x                    data       F64 [...]
@@ -5065,7 +5073,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPLINE_COEFFICIENTS "interpolate.spline_coefficients"
-/* interpolate.spline_coefficients: The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
+/* interpolate.spline_coefficients: The knots, coefficients and degree of a spline, checked and laid out as BSpline holds them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64/C128 [...]
@@ -5078,7 +5086,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR "interpolate.linear_nd_interpolator"
-/* interpolate.linear_nd_interpolator: The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+/* interpolate.linear_nd_interpolator: The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what a LinearNDInterpolator of these points holds: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   array  values               data       F64 [...]
@@ -5093,7 +5101,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR "interpolate.clough_tocher_2d_interpolator"
-/* interpolate.clough_tocher_2d_interpolator: The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
+/* interpolate.clough_tocher_2d_interpolator: The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (LinearNDInterpolator's, which says how points on one circle are cut). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what a CloughTocher2DInterpolator of these data holds: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   array  values               data       F64 [...]
@@ -5112,7 +5120,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_LINEAR_ND_FIT "interpolate.linear_nd_fit"
-/* interpolate.linear_nd_fit: What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].
+/* interpolate.linear_nd_fit: What SciPy's LinearNDInterpolator makes of its points once and uses at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   value  rescale              truthy                 construct default false
@@ -5122,7 +5130,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT "interpolate.clough_tocher_2d_fit"
-/* interpolate.clough_tocher_2d_fit: What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].
+/* interpolate.clough_tocher_2d_fit: What SciPy's CloughTocher2DInterpolator makes of its data once and uses at each call: LinearNDInterpolator's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   array  values               data       F64 [...]
@@ -5163,7 +5171,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BPOLY_EXTEND "interpolate.bpoly_extend"
-/* interpolate.bpoly_extend: ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].
+/* interpolate.bpoly_extend: More pieces at one end of a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -5196,7 +5204,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS "interpolate.bspline_from_power_basis"
-/* interpolate.bspline_from_power_basis: A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].
+/* interpolate.bspline_from_power_basis: A cubic spline given by its pieces (a CubicSpline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -5249,7 +5257,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE "interpolate.floater_hormann_interpolate"
-/* interpolate.floater_hormann_interpolate: Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.
+/* interpolate.floater_hormann_interpolate: Evaluate Floater and Hormann's rational interpolant with the weights that it holds, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   array  values               data       F64 [...]
@@ -5280,7 +5288,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_RBF "interpolate.rbf"
-/* interpolate.rbf: Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is not served. rbf_interpolator is the one for new code. float64, the same bits on every device. Example: the nodes 0 and 1 with values 0 and 1 give 0.25 at 0.25 with function='linear'.
+/* interpolate.rbf: Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is not served. RBFInterpolator is the one for new code. float64, the same bits on every device. Example: the nodes 0 and 1 with values 0 and 1 give 0.25 at 0.25 with function='linear'.
  *   devices cpu, gpu, modes identical, fast
  *   array  args                 data       F64 [...]
  *   array  xi                   data       F64 [...]
@@ -5294,7 +5302,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PPOLY_FROM_SPLINE "interpolate.ppoly_from_spline"
-/* interpolate.ppoly_from_spline: A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
+/* interpolate.ppoly_from_spline: A spline (t, c, k) as the piecewise polynomial PPoly(c, x), SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64/C128 [...]
@@ -5425,7 +5433,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_MAKE_INTERP_SPLINE "interpolate.make_interp_spline"
-/* interpolate.make_interp_spline: The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
+/* interpolate.make_interp_spline: The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); the spline it answers repeats beyond them where extrapolate is 'periodic'. The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64/C128 [...]
@@ -5507,6 +5515,7 @@
  *   array  w                    data       F64 [...] (optional)
  *   array  t                    data       F64 [...] (optional)
  *   array  c                    data       F64 [...] (optional)
+ *   value  check_finite         ignored                construct default false
  *   value  xb                   union                  construct default null
  *   value  xe                   union                  construct default null
  *   value  k                    number                 construct default 3
@@ -5525,6 +5534,7 @@
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
  *   array  w                    data       F64 [...] (optional)
+ *   value  check_finite         ignored                construct default false
  *   value  xb                   union                  construct default null
  *   value  xe                   union                  construct default null
  *   value  k                    number                 construct default 3
@@ -5542,6 +5552,7 @@
  *   array  y                    data       F64 [...]
  *   array  t                    data       F64 [...]
  *   array  w                    data       F64 [...] (optional)
+ *   value  check_finite         ignored                construct default false
  *   value  xb                   union                  construct default null
  *   value  xe                   union                  construct default null
  *   value  k                    number                 construct default 3
@@ -5807,7 +5818,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE "interpolate.sphere_bivariate_spline_evaluate"
-/* interpolate.sphere_bivariate_spline_evaluate: The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): bivariate_spline_evaluate with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a constant 2 is 2 everywhere.
+/* interpolate.sphere_bivariate_spline_evaluate: The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a constant 2 is 2 everywhere.
  *   devices cpu, gpu, modes identical, fast
  *   array  thetai               data       F64 [...]
  *   array  phii                 data       F64 [...]
@@ -5840,7 +5851,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_NDBSPLINE_FIT "interpolate.ndbspline_fit"
-/* interpolate.ndbspline_fit: The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as ndbspline takes them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.
+/* interpolate.ndbspline_fit: The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as NdBSpline holds them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64 [...]
@@ -5892,7 +5903,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_NDPPOLY_FIT "interpolate.ndppoly_fit"
-/* interpolate.ndppoly_fit: The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.
+/* interpolate.ndppoly_fit: The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as NdPPoly holds them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -7664,12 +7675,14 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_SPECTRAL_EMBEDDING "manifold.spectral_embedding"
-/* manifold.spectral_embedding: Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+/* manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    x          F32/F64 [n,d]
+ *   array  adjacency            x          F32/F64 [n,d]
  *   value  norm_laplacian       truthy                 construct default true
  *   value  drop_first           truthy                 construct default true
- *   value  affinity             enum                   fit       default "nearest_neighbors"
+ *   value  eigen_solver         union                  construct default null
+ *   value  eigen_tol            union                  fit       default "auto"
+ *   value  affinity             enum                   fit       default "precomputed"
  *   value  n_components         number                 fit       default 8
  *   value  n_neighbors          number                 fit       default null
  *   value  random_state         number                 fit       default null
@@ -9647,7 +9660,7 @@
 /* model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels [n] or [n,t]
+ *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
  *   value  cv                   cv                     construct default null
@@ -11110,7 +11123,6 @@
 /* importers.onnx.read: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
- *   value  binding              ignored                construct default null
  *   output graph                state  I64 
  */
 
@@ -11292,9 +11304,9 @@
  */
 
 #define MOJOLEARN_FN_TRAINING_LINEAR_FORWARD "training.linear_forward"
-/* training.linear_forward: Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+/* training.linear_forward: Linear layer without bias: input @ weight.T, as torch.nn.functional.linear(input, weight).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -11305,7 +11317,7 @@
 /* training.linear_backward: Gradients (da, dweight) of linear_forward.
  *   devices cpu, gpu, modes identical, fast
  *   array  dc                   gradient   F32 [...]
- *   array  a                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -11314,9 +11326,9 @@
  */
 
 #define MOJOLEARN_FN_TRAINING_RMS_NORM_FORWARD "training.rms_norm_forward"
-/* training.rms_norm_forward: RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+/* training.rms_norm_forward: RMS normalization of each row: weight * input / sqrt(mean(input**2) + eps).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  eps                  number                 fit_data  default null
  *   value  numeric_mode         mode                   fit_data  default null
@@ -11328,7 +11340,7 @@
 /* training.rms_norm_backward: Gradients (dx, dweight) of rms_norm_forward.
  *   devices cpu, gpu, modes identical, fast
  *   array  dy                   gradient   F32 [...]
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  eps                  number                 fit_data  default null
  *   value  numeric_mode         mode                   fit_data  default null
@@ -11465,7 +11477,7 @@
 #define MOJOLEARN_FN_LAYER_NORM_FORWARD "layer_norm_forward"
 /* layer_norm_forward: Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...] (optional)
  *   array  bias                 parameter  F32 [...] (optional)
  *   value  normalized_shape     union                  fit_data  default null
@@ -11479,7 +11491,7 @@
 /* layer_norm_backward: Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
  *   devices cpu, gpu, modes identical, fast
  *   array  dy                   gradient   F32 [...]
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...] (optional)
  *   array  bias                 parameter  F32 [...] (optional)
  *   value  normalized_shape     union                  fit_data  default null
@@ -11787,7 +11799,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_SHGO "optimize.shgo"
-/* optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+/* optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at the vertices of SciPy's triangulation of it (sampling_method='simplicial', the default): its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex whose value is below that of every vertex it shares an edge with starts a local search by L-BFGS-B, all of them at once, each in the box its neighbours span. With 'sobol' or 'halton' the points are n of that sequence (for 'sobol' rounded up to a power of 2), compared along the edges of their Delaunay complex, and a search stays inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  bounds               bounds     F32 [...]
  *   array  constraints_lb       constraints F32 [...] (optional)
@@ -11800,7 +11812,7 @@
  *   value  callback             refuse_unless_default  construct default null
  *   value  minimizer_kwargs     refuse_unless_default  construct default null
  *   value  options              dict                   construct default null
- *   value  sampling_method      enum                   construct default "sobol"
+ *   value  sampling_method      enum                   construct default "simplicial"
  *   value  workers              refuse_unless_default  construct default 1
  *   value  maxiter              number                 construct default 0
  *   value  numeric_mode         mode                   fit_data  default null
@@ -12308,7 +12320,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_FMIN_L_BFGS_B "optimize.fmin_l_bfgs_b"
-/* optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
+/* optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and SciPy's d, in Python a dict: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  bounds               bounds     F32 [...] (optional)
@@ -12489,7 +12501,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LEASTSQ "optimize.leastsq"
-/* optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+/* optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
@@ -12539,7 +12551,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_SR1_NEW "optimize.sr1_new"
-/* optimize.sr1_new: bfgs_new for an SR1 object.
+/* optimize.sr1_new: What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings.
  *   devices cpu, gpu, modes identical, fast
  *   value  min_denominator      number                 construct default 1e-08
  *   value  init_scale           union                  construct default "auto"
@@ -12653,7 +12665,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_FSOLVE "optimize.fsolve"
-/* optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
+/* optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it SciPy's infodict (nfev, njev, fvec, fjac, r, qtf, in Python a dict), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
@@ -12741,7 +12753,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_BRENTQ "optimize.brentq"
-/* optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/* optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
@@ -12763,7 +12775,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_BISECT "optimize.bisect"
-/* optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/* optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
@@ -12785,7 +12797,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_NEWTON "optimize.newton"
-/* optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+/* optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names (for an array of starts, as SciPy does, root, converged and zero_der). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   value  func                 union                  construct default null
@@ -15993,7 +16005,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CZT_APPLY_POINTS "signal.czt_apply_points"
-/* signal.czt_apply_points: The points of the plane at which czt_apply(x, n, m, w, a) samples, the points() of SciPy's CZT(n, m, w, a): czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. Example: czt_apply_points(4) is [1, 1j, -1, -1j].
+/* signal.czt_apply_points: The points of the plane at which CZT(n, m, w, a)(x) samples, the points() of SciPy's CZT(n, m, w, a): czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. Example: czt_apply_points(4) is [1, 1j, -1, -1j].
  *   devices cpu, gpu, modes identical, fast
  *   array  w                    coefficients F64/C128 [...] (optional)
  *   array  a                    coefficients F64/C128 [...] (optional)
@@ -16004,7 +16016,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_ZOOM_FFT_APPLY_POINTS "signal.zoom_fft_apply_points"
-/* signal.zoom_fft_apply_points: The points of the unit circle at which zoom_fft_apply(x, n, fn, m, fs=, endpoint=) samples, the points() of SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example: zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].
+/* signal.zoom_fft_apply_points: The points of the unit circle at which ZoomFFT(n, fn, m, fs=, endpoint=)(x) samples, the points() of SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example: zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  fn                   number_list            construct default null
@@ -16290,7 +16302,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_STFT_FROM_DUAL "signal.stft_from_dual"
-/* signal.stft_from_dual: short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.
+/* signal.stft_from_dual: What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.
  *   devices cpu, gpu, modes identical, fast
  *   array  dual_win             coefficients F64/C128 [...]
  *   value  hop                  number                 construct default null
@@ -16323,7 +16335,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_STFT_FROM_WINDOW "signal.stft_from_window"
-/* signal.stft_from_window: short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.
+/* signal.stft_from_window: What a ShortTimeFFT holds for a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.
  *   devices cpu, gpu, modes identical, fast
  *   value  win_param            union                  construct default null
  *   value  fs                   number                 construct default null
@@ -16358,7 +16370,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL "signal.stft_from_win_equals_dual"
-/* signal.stft_from_win_equals_dual: short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.
+/* signal.stft_from_win_equals_dual: What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.
  *   devices cpu, gpu, modes identical, fast
  *   array  desired_win          coefficients F64/C128 [...]
  *   value  hop                  number                 construct default null
@@ -16391,7 +16403,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_STFT_SCALED "signal.stft_scaled"
-/* signal.stft_scaled: short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.
+/* signal.stft_scaled: The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.
  *   devices cpu, gpu, modes identical, fast
  *   array  win                  coefficients F64/C128 [...]
  *   array  dual_win             coefficients F64/C128 [...] (optional)
@@ -16437,7 +16449,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_SHORT_TIME_SPECTROGRAM "signal.short_time_spectrogram"
-/* signal.short_time_spectrogram: The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.
+/* signal.short_time_spectrogram: The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/C64/F64/C128 [...]
  *   array  y                    data       F32/C64/F64/C128 [...] (optional)
@@ -16659,7 +16671,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_SYSTEM_DISCRETE_STATES "signal.system_discrete_states"
-/* signal.system_discrete_states: system_states of a discrete system, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).
+/* signal.system_discrete_states: The state-space matrices of a discrete system given by its items in SciPy's order, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  first                coefficients F64/C128 [...]
  *   array  second               coefficients F64/C128 [...]
@@ -16939,7 +16951,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_SYSTEM_DIFFERENCE "signal.system_difference"
-/* signal.system_difference: system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.
+/* signal.system_difference: Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two StateSpace.
  *   devices cpu, gpu, modes identical, fast
  *   array  other_A              coefficients F64 [...]
  *   array  other_B              coefficients F64 [...]
@@ -18068,7 +18080,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS "sparse.linalg.laplacian_nd_eigenvectors"
-/* sparse.linalg.laplacian_nd_eigenvectors: The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of laplacian_nd_eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,), 'dirichlet', m=1) is [[0.5], [0.7071], [0.5]].
+/* sparse.linalg.laplacian_nd_eigenvectors: The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of the eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,), 'dirichlet', m=1) is [[0.5], [0.7071], [0.5]].
  *   devices cpu, gpu, modes identical, fast
  *   value  grid_shape           number_list            construct default null
  *   value  boundary_conditions  enum                   construct default "neumann"
@@ -18918,7 +18930,7 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT "spatial.transform.rotation_as_davenport"
-/* spatial.transform.rotation_as_davenport: The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+/* spatial.transform.rotation_as_davenport: The angles of rotations about three given axes, Rotation.as_davenport, with the rule of as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
  *   devices cpu, gpu, modes identical, fast
  *   array  quat                 data       F64 [...]
  *   array  axes                 data       F64 [...]
@@ -19076,7 +19088,7 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE "spatial.transform.rotation_spline_evaluate"
-/* spatial.transform.rotation_spline_evaluate: The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.
+/* spatial.transform.rotation_spline_evaluate: The rotations on a RotationSpline's curve, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.
  *   devices cpu, gpu, modes identical, fast
  *   array  times                data       F64 [...]
  *   array  rotations            data       F64 [...]
@@ -27342,7 +27354,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_COVARIANCE_FROM_DIAGONAL "stats.covariance_from_diagonal"
-/* stats.covariance_from_diagonal: The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.
+/* stats.covariance_from_diagonal: The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: the log_pdet of the variances [1, 4] is log 4.
  *   devices cpu, gpu, modes identical, fast
  *   array  diagonal             data       F64 [...]
  *   value  device               device                 construct default null
@@ -27350,7 +27362,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_COVARIANCE_FROM_PRECISION "stats.covariance_from_precision"
-/* stats.covariance_from_precision: The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1).
+/* stats.covariance_from_precision: The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: with the precision [[4, 0], [0, 1]], whiten([1, 1]) is (2, 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  precision            data       F64 [...]
  *   array  covariance           data       F64 [...] (optional)
@@ -27359,7 +27371,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_COVARIANCE_FROM_CHOLESKY "stats.covariance_from_cholesky"
-/* stats.covariance_from_cholesky: The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2).
+/* stats.covariance_from_cholesky: The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: with the factor [[2, 0], [1, 1]], colorize([1, 1]) is (2, 2).
  *   devices cpu, gpu, modes identical, fast
  *   array  cholesky             data       F64 [...]
  *   value  device               device                 construct default null
@@ -27367,7 +27379,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION "stats.covariance_from_eigendecomposition"
-/* stats.covariance_from_eigendecomposition: The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1.
+/* stats.covariance_from_eigendecomposition: The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, the rank is 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  eigenvalues          data       F64 [...]
  *   array  eigenvectors         data       F64 [...]
@@ -27725,7 +27737,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_LOGPDF "stats.density_logpdf"
-/* stats.density_logpdf: The logarithm of density_pdf (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.
+/* stats.density_logpdf: The logarithm of the density (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x                    data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -27753,7 +27765,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_LOGCDF "stats.density_logcdf"
-/* stats.density_logcdf: The logarithm of density_cdf (scipy.stats.rv_continuous.logcdf), float64.
+/* stats.density_logcdf: The logarithm of the distribution function cdf (scipy.stats.rv_continuous.logcdf), float64.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x                    data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -27781,7 +27793,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_LOGSF "stats.density_logsf"
-/* stats.density_logsf: The logarithm of density_sf (scipy.stats.rv_continuous.logsf), float64.
+/* stats.density_logsf: The logarithm of the survival function sf (scipy.stats.rv_continuous.logsf), float64.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x                    data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -27795,7 +27807,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_PPF "stats.density_ppf"
-/* stats.density_ppf: The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of density_cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.
+/* stats.density_ppf: The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  q                    data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -27810,7 +27822,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_ISF "stats.density_isf"
-/* stats.density_isf: The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: density_ppf's roots of density_sf, so a small probability keeps its digits.
+/* stats.density_isf: The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: found as ppf's, but as roots of sf, so a small probability keeps its digits.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  q                    data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -27865,7 +27877,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_STD "stats.density_std"
-/* stats.density_std: The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of density_var.
+/* stats.density_std: The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of the variance.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  args                 data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
@@ -27908,7 +27920,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_MEDIAN "stats.density_median"
-/* stats.density_median: The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: density_ppf at 1/2.
+/* stats.density_median: The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: ppf at 1/2.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  args                 data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
@@ -27955,7 +27967,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_RVS "stats.density_rvs"
-/* stats.density_rvs: Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is density_ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+/* stats.density_rvs: Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  args                 data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
@@ -27971,7 +27983,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_NNLF "stats.density_nnlf"
-/* stats.density_nnlf: The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of density_logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.
+/* stats.density_nnlf: The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  theta                data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -38913,7 +38925,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE "stats.gaussian_kde_integrate_kde"
-/* stats.gaussian_kde_integrate_kde: The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that gaussian_kde_fit answers. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.
+/* stats.gaussian_kde_integrate_kde: The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that a gaussian_kde holds. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.
  *   devices cpu, gpu, modes identical, fast
  *   array  other                x          F64 [...]
  *   array  kernels              data       F64 [...]
@@ -45915,7 +45927,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_LOGCDF "stats.distribution_logcdf"
-/* stats.distribution_logcdf: Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).
+/* stats.distribution_logcdf: Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -45941,7 +45953,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_LOGCCDF "stats.distribution_logccdf"
-/* stats.distribution_logccdf: Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.
+/* stats.distribution_logccdf: Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -46007,7 +46019,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_MEDIAN "stats.distribution_median"
-/* stats.distribution_median: The median of a distribution made here (scipy.stats' X.median()), float64: distribution_icdf at one half. Example: of the law of uniform_distribution(0, 2) it is 1.
+/* stats.distribution_median: The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. Example: of the law of uniform_distribution(0, 2) it is 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
@@ -46029,7 +46041,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_VARIANCE "stats.distribution_variance"
-/* stats.distribution_variance: The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as distribution_mean is. Example: of the law of normal_distribution(0, 2) it is 4.
+/* stats.distribution_variance: The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. Example: of the law of normal_distribution(0, 2) it is 4.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
@@ -46040,7 +46052,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_STANDARD_DEVIATION "stats.distribution_standard_deviation"
-/* stats.distribution_standard_deviation: The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of distribution_variance.
+/* stats.distribution_standard_deviation: The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
@@ -46070,7 +46082,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_MOMENT "stats.distribution_moment"
-/* stats.distribution_moment: A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as distribution_mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the law of uniform_distribution(0, 1) is 1 / 3.
+/* stats.distribution_moment: A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the law of uniform_distribution(0, 1) is 1 / 3.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
@@ -46094,7 +46106,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_LOGENTROPY "stats.distribution_logentropy"
-/* stats.distribution_logentropy: The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
+/* stats.distribution_logentropy: The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  method               enum                   construct default null
@@ -46165,7 +46177,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_RVS "stats.distribution_rvs"
-/* stats.distribution_rvs: Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of distribution_sample, `size` being the whole shape.
+/* stats.distribution_rvs: Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of sample, `size` being the whole shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
@@ -46177,7 +46189,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NORMAL_DISTRIBUTION "stats.normal_distribution"
-/* stats.normal_distribution: The normal distribution of mean mu and standard deviation sigma as a law for the functions distribution_pdf, distribution_cdf and the others here, what scipy.stats.Normal(mu=, sigma=) holds. Every method answers NaN where sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
+/* stats.normal_distribution: The normal distribution of mean mu and standard deviation sigma as a law for the methods pdf, cdf and the others, what scipy.stats.Normal(mu=, sigma=) holds. Every method answers NaN where sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
  *   devices cpu, gpu, modes identical, fast
  *   array  mu                   data       F64 [...] (optional)
  *   array  sigma                data       F64 [...] (optional)
@@ -46211,7 +46223,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAKE_DISTRIBUTION "stats.make_distribution"
-/* stats.make_distribution: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2.
+/* stats.make_distribution: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  shape1               data       F64 [...] (optional)
  *   array  shape2               data       F64 [...] (optional)
@@ -46264,7 +46276,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RIGHT_CENSORED "stats.right_censored"
-/* stats.right_censored: censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].
+/* stats.right_censored: The rows a CensoredData holds for one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  censored             data       F64 [...]
@@ -46273,7 +46285,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LEFT_CENSORED "stats.left_censored"
-/* stats.left_censored: censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.
+/* stats.left_censored: The rows a CensoredData holds for one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  censored             data       F64 [...]
@@ -46282,7 +46294,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INTERVAL_CENSORED "stats.interval_censored"
-/* stats.interval_censored: censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side.
+/* stats.interval_censored: The rows a CensoredData holds for values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side.
  *   devices cpu, gpu, modes identical, fast
  *   array  low                  data       F64 [...]
  *   array  high                 data       F64 [...]
@@ -46291,7 +46303,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NUM_CENSORED "stats.num_censored"
-/* stats.num_censored: How many rows of a censored_data are censored, as scipy.stats.CensoredData.num_censored(). Example: num_censored([[1, 1], [4, inf]]) is 1.
+/* stats.num_censored: How many rows of a CensoredData are censored, as scipy.stats.CensoredData.num_censored(). Example: num_censored([[1, 1], [4, inf]]) is 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  interval             data       F64 [...]
  *   value  device               device                 construct default null

@@ -26,6 +26,8 @@ from std.memory import bitcast
 from checks.numerics import (
     ftz, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt, identical_cos, identical_sin,
 )
+# written where a result is undefined, so no vendor's NaN payload reaches an output
+from core.nan_canon import nan_f32 as nan32
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -98,13 +100,6 @@ def cs(x: Float32) -> Float32:
 @always_inline
 def sn(x: Float32) -> Float32:
     return identical_sin(x)
-
-
-@always_inline
-def nan32() -> Float32:
-    """The canonical quiet NaN word (0x7FC00000): written where a result is undefined, so no vendor's NaN payload
-    reaches an output."""
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

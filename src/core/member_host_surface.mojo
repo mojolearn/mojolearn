@@ -91,15 +91,6 @@ comptime MEMBER_HOST_FOREST_SLOTS = 16
 comptime MEMBER_HOST_DEPTH_UNLIMITED = 2147483647
 
 
-@always_inline
-def _value_error_finite(est: String, name: String) -> String:
-    """scikit-learn's non-finite refusal WITH its Python exception class (decision (n), audit-a3-cpp SN1: "ValueError:
-    Input X contains NaN or infinity (<est>)."): the C path's words. The shared text (core/admitted_refusals.mojo
-    `admitted_finite_wording`) stays as the Python doors compare it; their boundary adds the class. Refusal path only.
-    (lane split-seams-b: the body is core/member_admit_words.mojo's, which the family admission modules give too)"""
-    return member_value_error_finite(est, name)
-
-
 def member_host_estimator(family: Int, kind_mask: Int) -> String:
     """The public class name of a state's kind, from its kind-exact capability mask (MEMBER_OP_CAPABILITIES
     with the state): Ridge is the linear kind with MEMBER_CAN_NOTICES (glm/linear_member.mojo), the forest
@@ -255,14 +246,14 @@ def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
         # lane PASS2-WIRE: the member's query refusal ("ValueError: Input X contains NaN or infinity (SVC).") in the
         # words the host column's scan and the Python GPU door give (`admitted_finite_refuse`)
         if "Input X contains NaN or infinity" in text:
-            raise Error(_value_error_finite(est, "X"))
+            raise Error(member_value_error_finite(est, "X"))
         return
     if family == MEMBER_FAMILY_XCLUSTER:
         return  # MiniBatchKMeans' device scan: the member's own words, as the Python door passes them
     if admitted_entry_nonfinite(text, "X"):
-        raise Error(_value_error_finite(est, "X"))
+        raise Error(member_value_error_finite(est, "X"))
     if admitted_entry_nonfinite(text, "y"):
-        raise Error(_value_error_finite(est, "y"))
+        raise Error(member_value_error_finite(est, "y"))
 
 
 def member_host_iforest_devices() raises -> List[Int]:
@@ -383,7 +374,7 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         if not x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                 _F32P(unsafe_from_address=x.data), x.rows * x.cols):
             if not takes_nan or host_any_inf_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-                raise Error(_value_error_finite(est, "X"))
+                raise Error(member_value_error_finite(est, "X"))
         if operation != MEMBER_OP_FIT:
             return
         if embedding:
@@ -401,8 +392,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
                     _F32P(unsafe_from_address=x.data), x.rows * x.cols):
                 # (lane w1101) a tree family's X with a NaN and no infinity is not refused before y: it is taken
                 if not takes_nan or host_any_inf_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-                    raise Error(_value_error_finite(est, "X"))
-            raise Error(_value_error_finite(est, "y"))
+                    raise Error(member_value_error_finite(est, "X"))
+            raise Error(member_value_error_finite(est, "y"))
         if weights.given():
             member_host_admit_weights(family, kind, weights, x.rows)
         return

@@ -731,3 +731,16 @@ def test_a_csr_answer_of_a_dense_x_is_judged_by_the_parts_the_test_states():
     assert of(reg, call={"method": "predict", "input": "x"}, expect=parts)[0] == []
     fit = {"fit_method": "fit_transform", "fit_output": {"arrays": [x]}}
     assert of(reg, expect=parts, **fit)[0] == [] and of(reg, **fit)[0] != []
+
+
+def test_a_class_whose_default_is_a_sparse_answer_is_judged_by_its_row_starts():
+    # audit w1104a: a default-settings case (no construction given) of OneHotEncoder's transform, whose sparse_output is
+    # True as scikit-learn's: the parts and no "" entry; with the default False, or settings given, the "" entry
+    cases = T._tool("conformance_cases")
+    method = next(dict(m, csr_answer=True) for m in REG_MANIFEST["methods"] if m["name"] == "predict")
+    call = {"values": [], "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}]}
+    for default, construct, sparse in ((True, None, True), (False, None, False), (True, {"sparse_output": False}, False)):
+        reg = dict(REG_MANIFEST, params=[{"name": "sparse_output", "default": default}])
+        expects, undecided, _numeric = cases.method_call_expects(reg, method, call, construct=construct)
+        assert ({"of": "indptr", "answered": True} in expects) == sparse == ("sparse" in undecided)
+        assert any(x["of"] == "" for x in expects) != sparse

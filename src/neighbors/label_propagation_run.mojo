@@ -13,7 +13,7 @@ public array. The operations, their words and their order are the public
 method's (the requests are neighbors/neighbors_semi_run.mojo's).
 """
 from neighbors.neighbors_native_driver import XnDriver
-from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
+from neighbors.xn_request_run import xn_f32_at as _f32_at, xn_i32_at as _i32_at, xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_semi_run import (
     xn_semi_sqdist_request, xn_semi_knn_select_request, xn_semi_knn_sq_request, xn_lp_knn_graph_request,
     xn_lp_knn_product_request, xn_semi_matmul_request, xn_semi_rbf_request, xn_semi_row_normalize_request,
@@ -25,14 +25,6 @@ from neighbors.neighbors_semi_run import (
 #: the loop op's int32 info words: n_iter_, converged, the loop nanoseconds'
 #: low and high halves (x_neighbors/fit_loop_words.mojo XN_LOOP_INFO_WORDS)
 comptime _LP_INFO_WORDS = 4
-
-
-def _f32_at(values: List[Float32]) -> Int:
-    return Int(values.unsafe_ptr())
-
-
-def _i32_at(values: List[Int32]) -> Int:
-    return Int(values.unsafe_ptr())
 
 
 def lp_knn_indices_run(driver: XnDriver, q: Int, r: Int, n: Int, m: Int, d: Int, k: Int, unfused: Bool,

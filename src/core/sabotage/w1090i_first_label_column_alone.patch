@@ -1,0 +1,12 @@
+diff --git a/core/member_handed_y.mojo b/core/member_handed_y.mojo
+--- a/core/member_handed_y.mojo
++++ b/core/member_handed_y.mojo
+@@ -83,7 +83,7 @@
+     for j in range(given.cols):  # small-loop(the outputs)
+         var column = MemberLeft(member_handoff_new(route, given.rows, 1))
+         var one = column.slot.view()
+-        var which: List[Int32] = [Int32(j)]
++        var which: List[Int32] = [Int32(0)]  # SABOTAGE w1090i-first-label-column-alone (lane w1090i): every output is coded from the first column
+         member_handoff_columns(route, given, which, one, 0, 1.0)
+         one.dtype = given.dtype
+         var coded = List[MemberLeft]()  # (this column's codes, freed with it)

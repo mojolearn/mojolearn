@@ -16,6 +16,7 @@ form. A system's own few numbers, float64 on the host with the other changes of 
 call. No state."""
 from core.fn_entry_kit import FN_F64, FnArray, FnIntPtr, FnResult, fn_array
 from core.fn_words import fn_word_int
+from core.matrix_shape_text import matrix_shape_text as _shape
 from signal.filter_forms import StateForm, matrix_given, states_given
 from signal.more_request import mo_numbers
 from signal.result_put import put_f64
@@ -45,10 +46,6 @@ def _step(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> Float64:
     """dt: 0 for a continuous system."""
     var given = mo_numbers(_array(a, q, k), String("dt"))
     return given[0] if len(given) > 0 else 0.0
-
-
-def _shape(rows: Int, cols: Int) -> String:
-    return "(" + String(rows) + ", " + String(cols) + ")"
 
 
 def _times(x: List[Float64], y: List[Float64], rows: Int, inner: Int, cols: Int) -> List[Float64]:

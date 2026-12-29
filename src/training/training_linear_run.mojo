@@ -21,7 +21,7 @@ def linear_dimensions(a: List[Int], weight: List[Int], grad: List[Int], backward
         raise Error("ValueError: linear layer cannot infer rows with a zero feature dimension")
     if weight[1] != k:
         var name = String("linear_backward") if backward else String("linear_forward")
-        raise Error("ValueError: mojolearn." + name + ": a has K=" + String(k) + ", weight has K=" + String(weight[1]))
+        raise Error("ValueError: mojolearn." + name + ": input has K=" + String(k) + ", weight has K=" + String(weight[1]))
     var m = shape_count(a) // k
     var n = weight[0]
     if m == 0 or n == 0:

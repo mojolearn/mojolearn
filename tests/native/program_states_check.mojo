@@ -293,7 +293,7 @@ def test_a_program_names_a_program() raises:
         var f = prog_capture(s, ints1(x), ints1(op(s, "sub", kab(x, three))))
         prog_save(f, model, False)
         var start = t32(s, List[Float32](length=1, fill=Float32(1.0)), ints2(1, 1))
-        var flat_kw = kw_int("x", start)
+        var flat_kw = kw_int("input", start)
         put_ints(flat_kw, "shape", ints1(1))
         var flat = op(s, "reshape", flat_kw)
         var solved = _node(s, String("optimize.least_squares"), String("{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"")

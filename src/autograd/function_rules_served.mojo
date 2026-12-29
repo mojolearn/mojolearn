@@ -44,7 +44,7 @@ from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.function_rules_maps import _formula, _settings, _spread, _value_text
 from autograd.member_rules_maps import _norm
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8967, between the quantiles' and the maps'
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8966, between the quantiles' and the maps'
 comptime FN_RULE_SERVED_FIRST = 8960
 comptime _COMPANION = 8960
 comptime _OPTION = 8961
@@ -65,10 +65,10 @@ neuralops.sage_conv|grad_out|x,edge_index,lin_l_weight,lin_r_weight|x:0,lin_l_we
 neuralops.gat_conv|grad_out|x,edge_index,weight,att_src,att_dst|x:0,weight:1,att_src:2,att_dst:3,bias:4|bias
 neuralops.gin_conv|grad_out|x,edge_index,weight1,bias1,weight2|x:0,weight1:1,bias1:2,weight2:3,bias2:4|
 neuralops.spectral_conv1d,neuralops.spectral_conv2d|grad_out|x,weight|x:0,weight:1|
-training.linear_forward|dc|a,weight|a:0,weight:1|
-training.rms_norm_forward|dy|x,weight|x:0,weight:1|
+training.linear_forward|dc|input,weight|input:0,weight:1|
+training.rms_norm_forward|dy|input,weight|input:0,weight:1|
 training.residual_dropout|gradient||values:0,residual:1|
-layer_norm_forward|dy|x,weight,bias|x:0,weight:1,bias:2|
+layer_norm_forward|dy|input,weight,bias|input:0,weight:1,bias:2|
 """
 
 #: a Greek as an expression of its arguments; w is 1 for a call and -1 for a put, E the parts they share

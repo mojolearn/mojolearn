@@ -9,6 +9,7 @@ and the options record, no state."""
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_rsqrt
+from core.float_bits import f32_from_bits  # read from here by the host column and the tests
 # lane/block-options (2026-09-17): the block's options record and the
 # eleven optional tensors it can switch on. `transformer/block_options.mojo`
 # is package level on purpose: the device file may not import the fixture
@@ -27,10 +28,6 @@ comptime BITS_MASK_FILL: UInt32 = 0xFF7FFFFF
 
 comptime MAX_ABS_POSITION = 8192
 """Contract DEVIATION 812. The oracle REFUSES BY NAME at or above this rather than computing a number the reduction has lost."""
-
-
-def f32_from_bits(u: UInt32) -> Float32:
-    return bitcast[DType.float32](u)
 
 
 def mask_fill() -> Float32:

@@ -135,6 +135,7 @@ def test_the_schema_s_check_writes_the_record():
     (changed(0, signature=["x", "word"]), "its fit requires ['y']"),
     (changed(0, signature=["x", "y", "word", "z"]), "its arguments ['z'] go nowhere"),
     (changed(0, colour="red"), "unknown keys ['colour']"),
+    (changed(0, signature=["x", "word", "y", "*", "device"]), "w object Curve: its required argument y stands after word"),
     (changed(0, method=0, function="nothing"), "calls nothing"),
     (changed(0, method=0, names={"x": "z"}), "takes no ['x']"),
     (changed(0, method=0, signature=["order"], names={}), "requires ['t']"),
@@ -189,6 +190,31 @@ def test_the_plan_reads_the_records_once_for_every_language():
     assert plan.object_rules(curve["defaults"]) == [("word", [(True, None)])]
 
 
+def test_what_the_fit_answers_is_not_asked_of_the_caller():
+    """A spline's degree k: the fit has a default for it and answers it, and the evaluation needs it. The constructor
+    takes it as the fit does (UnivariateSpline(x, y)); required after w=None it was no Python at all."""
+    fit = {"arrays": [{"name": "x"}, {"name": "w", "optional": True}], "params": [{"name": "k", "default": 3}]}
+    at = {"arrays": [{"name": "at"}], "params": [{"name": "k", "required": True}, {"name": "s", "required": True}]}
+    row = {"module": "m", "name": "Curve", "fit": fit, "keeps": [("k", False)],
+           "kind": {"methods": [{"held": ["k", "s"], "function": at}]}}
+    assert plan.object_spec(row, "k") == (False, {"name": "k", "default": 3})
+    assert plan.object_spec(row, "s") == (False, {"name": "s", "required": True})
+    assert plan.object_spec(dict(row, keeps=[]), "k")[1]["required"]  # (held only when given: the caller's to give)
+
+
+def test_a_held_value_the_fit_does_not_answer_is_required_in_its_place():
+    """The curve holds the caller's k, its fit answering c and rows alone: at needs k, which then stands after word's
+    default. By name alone (after "*") it is no positional order."""
+    outputs = [{"name": "c", "dtype": "F64"}, {"name": "rows", "dtype": "I64"}]
+    for signature, refused in ((["x", "y", "word", "k", "*", "device"], True), (["x", "y", "k", "word", "*", "device"], False),
+                               (["x", "y", "word", "*", "k", "device"], False)):
+        gen, functions = Gen(), module()
+        functions[0]["outputs"] = outputs
+        row = dict(ROWS[0], signature=signature, keeps=["c", "rows"], methods=ROWS[0]["methods"][:1])
+        fn.attach_objects(gen, functions, "m", [copy.deepcopy(row)], "w")
+        assert any("its required argument k stands after word" in p for p in gen.problems) == refused, gen.problems
+
+
 def test_the_mojo_structs():
     _, functions = attached()
     text = mojo_template.objects_text({"words": {}, "functions": functions})
@@ -237,7 +263,7 @@ def test_the_lean_structures():
 #: a function that answers its object, and an object whose points are one array or several, one of its methods with a default
 #: that is not its function's
 MORE = ROWS + [
-    {"name": "fit", "makes": "Curve", "fit": "fit", "keeps": ["c", "rows", "k"], "defaults": [{"param": "word", "value": True}],
+    {"name": "make", "makes": "Curve", "fit": "make", "keeps": ["c", "rows", "k"], "defaults": [{"param": "word", "value": True}],
      "doc": "A curve made by its function."},
     {"name": "Near", "doc": "The nearest value.", "signature": ["x", "y", "*", "device"],
      "methods": [{"name": "__call__", "function": "near", "signature": ["xi", "order"], "varargs": "xi"},
@@ -246,10 +272,13 @@ MORE = ROWS + [
 
 
 def more():
-    """`attached` with a fourth function, near(x, y, xi, order), and the rows MORE."""
+    """`attached` with a fourth function, near(x, y, xi, order), a fifth, make, which is fit under a public name, and the
+    rows MORE."""
     gen, functions = Gen(), module() + [function(
         "near", ["x", "y", "xi", "order", "*", "device"], [array("x"), array("y"), array("xi", list=True, or_array=True)],
-        [value("order", "int", default=0), value("device", "str|None")], [("y", "F64")])]
+        [value("order", "int", default=0), value("device", "str|None")], [("y", "F64")]), function(
+        "make", ["x", "y", "word", "*", "device"], [array("x"), array("y")],
+        [value("word", "str|bool"), value("device", "str|None")], [("c", "F64"), ("rows", "I64"), ("k", "I64")])]
     functions[3]["lean_signature"][2] = ("array", "xi", "points", functions[3]["arrays"][2])
     fn.attach_objects(gen, functions, "m", copy.deepcopy(MORE), "w")
     assert gen.problems == []
@@ -282,7 +311,9 @@ def test_the_schema_s_check_refuses_a_method(method, want):
 
 def test_a_function_that_answers_an_object_is_known_to_every_language():
     functions = more()
-    assert {path: o["makes"] for path, o in plan.object_answers(functions).items()} == {"m.fit": "Curve"}
+    assert {path: o["makes"] for path, o in plan.object_answers(functions).items()} == {"m.make": "Curve"}
+    # (and stays public, while what the classes call is no function of its own)
+    assert set(plan.method_bodies(functions)) == {"m.fit", "m.at", "m.slope", "m.near"}
 
 
 #: an object that keeps its data, with a method that changes it (its own argument stands for the held one), one whose answer
@@ -545,9 +576,11 @@ def test_the_array_an_object_is_in_go_and_matlab():
 def test_the_mojo_points_and_the_def_that_answers_an_object():
     text = mojo_template.objects_text({"words": {}, "functions": more()})
     assert "from mojo_api.objects import HeldFit, Points\n" in text
-    assert ("\ndef fit(var x: FunctionArray, var y: FunctionArray, word: Optional[Value] = None, "
+    assert ("\ndef make(var x: FunctionArray, var y: FunctionArray, word: Optional[Value] = None, "
             "device: Optional[String] = None) raises -> Curve:\n") in text
-    assert "\n    return Curve(wrapped=held^)\n" in text and "struct fit" not in text
+    assert "\n    return Curve(wrapped=held^)\n" in text and "struct make" not in text and "\ndef fit(" not in text
+    # (make's path is a constant of the package, the bodies' are the objects' own)
+    assert "from mojo_api.functions_generated import FN_M_MAKE\n" in text and '\ncomptime _FN_M_NEAR = "m.near"\n' in text
     assert "    def __call__(mut self, var xi: Points, order: Optional[Int] = None) raises -> FunctionOutputs:" in text
     assert '        own.put_points("xi", xi^)' in text
     assert '        if own.lacks("order"):\n            own.put("order", named_int(1))' in text
@@ -629,15 +662,61 @@ def test_the_mojo_method_that_answers_another_class():
 
 
 def python_text(functions):
-    return "\n".join(python_template.object_lines(functions, {f["path"]: f["name"] for f in functions}))
+    return "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
 
 
 def test_the_python_object_that_is_not_called():
     text = python_text(attached(copy.deepcopy(STEPPING))[1])
     stepper = text[text.index("class m_Stepper(_FittedObject):"):text.index("class m_Point(_FittedObject):")]
     assert "def __call__(" not in stepper and "    def remake(self):" in stepper
-    assert "        self._change(('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), fit(" in stepper
-    assert "        return self._like(m_Point, ('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), slope(" in stepper
+    assert "        self._change(('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), _fit(" in stepper
+    assert "        return self._like(m_Point, ('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), _slope(" in stepper
+
+
+#: an object whose method answers further outputs beside it when asked (SciPy's Rotation.reduce(left, right, return_indices))
+TURNS = [{"name": "Turn", "doc": "A turn.", "signature": ["quat", "*", "device"], "fit": "turn", "keeps": ["quat"], "methods": [
+    {"name": "least", "function": "least", "signature": ["left", "right"], "answers": "Turn",
+     "python_beside": {"param": "which", "outputs": {"left_best": "left", "right_best": "right"}}}]}]
+
+
+def turns(rows):
+    gen, functions = Gen(), [
+        function("turn", ["quat", "*", "device"], [array("quat")], [value("device", "str|None")], [("quat", "F64")]),
+        function("least", ["quat", "left", "right", "which", "*", "device"],
+                 [array("quat"), array("left", optional=True), array("right", optional=True)],
+                 [value("which", "bool", default=False), value("device", "str|None")],
+                 [("quat", "F64"), ("left_best", "I64"), ("right_best", "I64")])]
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(rows), "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+def test_the_python_method_that_answers_more_beside_its_object():
+    problems, functions = turns(TURNS)
+    assert problems == []
+    text = python_text(functions)
+    assert "    def least(self, left=None, right=None, which=" in text
+    assert ("        return self._beside(m_Turn, 'quat', _least(quat=self.quat, left=left, right=right, which=which, "
+            "device=self.device), which, (left, right,))") in text
+    # the other languages' method answers the object alone, and the function that answers the rest stays theirs
+    assert "which" not in lean_template.objects_text(functions, ["Functions.Part00"]).split("def Turn.least", 1)[1].split(
+        "\n\n", 1)[0]
+    assert set(plan.method_bodies(functions)) == {"m.turn"}
+
+
+@pytest.mark.parametrize("beside", [
+    {"param": "which", "outputs": {"left_best": "left"}},  # (an output nobody is told of)
+    {"param": "device_", "outputs": {"left_best": "left", "right_best": "right"}},  # (no argument of the function)
+    {"param": "which", "outputs": {"left_best": "left", "right_best": "word"}},  # (no array of the method's)
+])
+def test_the_schema_s_check_refuses_another_python_beside(beside):
+    rows = copy.deepcopy(TURNS)
+    rows[0]["methods"][0]["python_beside"] = beside
+    problems, _ = turns(rows)
+    assert any("python_beside of least is" in p for p in problems), problems
 
 
 #: a constructor whose first argument is a list of arrays, which Python takes by position (SciPy's Rbf(x, y, d))
@@ -682,8 +761,11 @@ def test_the_python_constructor_without_checks_of_a_class_without_an_axis():
 def test_the_lean_points_and_the_def_that_answers_an_object():
     functions = more()
     text = lean_template.objects_text(functions, ["Functions.Part00"])
-    assert ("def fit (x : NDArray) (y : NDArray) (word : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : "
-            "IO Curve := do\n  let answer ← Runtime.function 0 \"m.fit\"") in text
+    assert ("\ndef make (x : NDArray) (y : NDArray) (word : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : "
+            "IO Curve := do\n  let answer ← Runtime.function 4 \"m.make\"") in text
+    # (a method's body is private to this file, under its number of the functions' table)
+    assert "\nprivate def fit (x : NDArray)" in text and 'Runtime.function 3 "m.near"' in text and "\ndef near " not in text
     assert "def Near.call (s : Near) (xi : Points) (order : Arg := .unset) : IO Value :=" in text
     assert "(order := (Held.over order (.given (.int 1))))" in text
-    assert "def fit " not in "".join(lean_template.function_parts(functions).values())
+    parts = "".join(lean_template.function_parts(functions).values())
+    assert not [n for n in ("fit", "at", "slope", "near", "make") if "def %s " % n in parts]

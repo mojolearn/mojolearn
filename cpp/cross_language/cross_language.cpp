@@ -399,18 +399,18 @@ int main() {
     {
         static const float a0[] = {1.0, 1.0};
         static const float a1[] = {2.0, 3.0};
-        function("lm_rms_norm", "training.rms_norm_forward", "y", {"x", "weight"}, {mojolearn::Input(a0, {1, 2}), mojolearn::Input(a1, {2})}, mojolearn::Keywords{{"eps", Value(0.0)}});
+        function("lm_rms_norm", "training.rms_norm_forward", "y", {"input", "weight"}, {mojolearn::Input(a0, {1, 2}), mojolearn::Input(a1, {2})}, mojolearn::Keywords{{"eps", Value(0.0)}});
     }
     // lm_linear
     {
         static const float a0[] = {1.0, 2.0};
         static const float a1[] = {1.0, 1.0, 2.0, 0.0};
-        function("lm_linear", "training.linear_forward", "y", {"a", "weight"}, {mojolearn::Input(a0, {1, 2}), mojolearn::Input(a1, {2, 2})}, mojolearn::Keywords{});
+        function("lm_linear", "training.linear_forward", "y", {"input", "weight"}, {mojolearn::Input(a0, {1, 2}), mojolearn::Input(a1, {2, 2})}, mojolearn::Keywords{});
     }
     // layer_norm
     {
         static const float a0[] = {1.0, 3.0};
-        function("layer_norm", "layer_norm_forward", "y", {"x"}, {mojolearn::Input(a0, {1, 2})}, mojolearn::Keywords{{"eps", Value(0.0)}});
+        function("layer_norm", "layer_norm_forward", "y", {"input"}, {mojolearn::Input(a0, {1, 2})}, mojolearn::Keywords{{"eps", Value(0.0)}});
     }
     // gcn_conv
     {

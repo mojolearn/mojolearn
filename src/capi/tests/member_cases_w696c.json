@@ -13,7 +13,7 @@
    ]},
   {"name": "w696c_one_hot_first_of_one_category_dropped",
    "fixture": "OneHotEncoder(drop='first') fitted on [[1], [1]]: one category, dropped, so no column is left: transform of the same rows answers no element (scikit-learn's (2, 0)); a category not seen in fit is still refused (handle_unknown 'error')",
-   "estimator": "OneHotEncoder", "construct": [{"param": "drop", "kind": "str", "value": "first"}],
+   "estimator": "OneHotEncoder", "construct": [{"param": "drop", "kind": "str", "value": "first"}, {"param": "sparse_output", "kind": "bool", "value": false}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 1.0]}]},
      {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 1.0]}], "expect": [{"count": 0}]},

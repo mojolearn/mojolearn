@@ -12,7 +12,7 @@ from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_NARROWED, XP_DEV_PLACED
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new
+from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new, member_x_word
 
 
 @always_inline
@@ -35,6 +35,13 @@ struct MemberLeft(Movable):
             member_handoff_free(self.slot)  # (nothing without one)
         except:
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def member_left_keep(mut held: List[MemberLeft], var slot: MemberHandoff) -> Int:
+    """`held` owns `slot` from here on (a fit's: until it returned); the word an entry reads it by."""
+    var word = member_x_word(slot.view())
+    held.append(MemberLeft(slot^))
+    return word
 
 
 def member_handoff_narrowed(route: DeviceRoute, src: MemberHandoff, dst: Int, words: Int) raises:

@@ -5,7 +5,8 @@
 \description{An Elman recurrent layer as PyTorch's nn.RNN(input_size, hidden_size, num_layers=1, nonlinearity='tanh', bias=True, batch_first=False, dropout=0.0, bidirectional=False), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or the last step), not torch's (output, h_n) pair. The estimator RNN of the mojolearn core.}
 \usage{
 nn_rnn(input_size, hidden_size, num_layers = 1, nonlinearity = "tanh", bias = TRUE,
-    batch_first = FALSE, dropout = 0.0, bidirectional = FALSE, output = "sequence")
+    batch_first = FALSE, dropout = 0.0, bidirectional = FALSE, output = "sequence", ...,
+    device = NULL, dtype = NULL)
 }
 \arguments{
 \item{input_size}{The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input) (required).}
@@ -17,6 +18,9 @@ nn_rnn(input_size, hidden_size, num_layers = 1, nonlinearity = "tanh", bias = TR
 \item{dropout}{Dropout after every layer but the last, in [0, 1) (default 0.0).}
 \item{bidirectional}{Also run each layer backwards and join the two (default FALSE).}
 \item{output}{'sequence' (every step's state) or 'final' (default "sequence").}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

@@ -47,7 +47,7 @@ def residentOpen (minWords : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value 
 def residentClose (scope : Arg) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 969 "resident_close" (#[]) (Runtime.given #[("scope", scope)] kwargs)
 
-/-- What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope. Python's `resident_stats`; returns its output. Keywords: `scope` (default -1): A handle resident_open returned, or -1 for this thread's open scope. Outputs: `value`: The JSON text of the counts (an object from family name to [uploads, hits], or null). -/
+/-- What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope. Python's `resident_stats`; returns its output. Keywords: `scope` (default -1): The handle of a resident scope, or -1 for this thread's open scope. Outputs: `value`: The JSON text of the counts (an object from family name to [uploads, hits], or null). -/
 def residentStats (scope : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 970 "resident_stats" (#[]) (Runtime.given #[("scope", scope)] kwargs)
 

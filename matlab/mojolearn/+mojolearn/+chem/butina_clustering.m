@@ -4,7 +4,7 @@ function varargout = butina_clustering(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     fingerprints: an array (labels/U8). Packed bit fingerprints (uint8, int32 or int64 words) for 'tanimoto' / 'jaccard', counts for 'minmax'.
 %     dist_thresh: Largest distance between neighbours, from 0 to 1 (float|int|bool|str, required).
-%     reordering: Only False is supported; True is refused (bool|int, default false).
+%     reordering: Recompute the neighbour counts after every cluster, as RDKit's reordering=True does: the next cluster opens at the point with the most neighbours not yet taken (bool|int, default false).
 %     metric: The similarity: 'tanimoto', 'jaccard' or 'minmax' (str, default "tanimoto").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: members

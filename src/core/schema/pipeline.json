@@ -102,9 +102,9 @@
       "kind": 19,
       "role": "transformer",
       "doc": "Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one).",
-      "note": "lane w28-compose: scikit-learn's make_union(*transformers, n_jobs=None, verbose=False) as a named constructor (C56) of FeatureUnion (core/meta_make_names.mojo: the names, and `transformers` given as FeatureUnion's transformer_list).",
+      "note": "lane w28-compose: scikit-learn's make_union(*transformers, n_jobs=None, verbose=False, verbose_feature_names_out=True) as a named constructor (C56) of FeatureUnion (core/meta_make_names.mojo: the names, and `transformers` given as FeatureUnion's transformer_list).",
       "conformance_verify": {"none": "A named constructor of FeatureUnion; the verify test identity.makers.make-union calls it by its name and judges the names it gives."},
-      "signature": ["transformers", "*", "n_jobs", "verbose"],
+      "signature": ["transformers", "*", "n_jobs", "verbose", "verbose_feature_names_out"],
       "words": 6,
       "params": [
         {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "allow": ["drop", "passthrough"],
@@ -114,7 +114,9 @@
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None",
          "doc": "As FeatureUnion's n_jobs."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
-         "doc": "As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result."}
+         "doc": "As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result."},
+        {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
+         "doc": "As FeatureUnion's: True puts each transformer's name before the names of its output features (get_feature_names_out); False keeps them as they are, which raises ValueError there when two are the same."}
       ],
       "methods": [],
       "attributes": []
