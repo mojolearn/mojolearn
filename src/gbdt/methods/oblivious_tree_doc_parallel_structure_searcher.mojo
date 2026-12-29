@@ -129,6 +129,7 @@ from gbdt.methods.pointwise_optimization_subsets import (
 )
 from gbdt.methods.pointwise_scores_calcer import ScoresCalcerOnCompressedDataSet
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.greedy_subsets_searcher.level_draw_device import TCombinationLevelDraw
 from gbdt.gpu_util.kernel.transform import (
     launch_gather_with_mask_u32,
     launch_split_planes_f32,
@@ -846,20 +847,35 @@ def fit_oblivious_tree_structure_levels[
     comptime if level_draws:
         # this tree's level draws, staged before its first level (taken
         # before the two views below pin the pool)
-        if level_driver or enqueue_only:
-            # (the boosting loop's words for the first; the device rounds
-            # never take a fit that draws)
+        if enqueue_only:
+            # (the device rounds never take a fit that draws)
             raise Error(
-                "max_ctr_complexity above 1 (feature combinations) with"
-                " rsm below 1 is not implemented: a combination's column is"
-                " made inside the level that scores it"
+                "rsm below 1: a fit that draws features a level runs the"
+                " host loop's rounds (an internal bookkeeping fault; please"
+                " report it)"
             )
-        var tree_draw = TSplitDraw(len(layout.features), level_rsm, draw_seed)
-        # the draw counts its trees from `begin_tree`: this is tree `draw_tree`
-        tree_draw.tree = draw_tree - 1
-        pool[0].calcer.stage_level_draws(
-            ctx, blocks, global_ids, tree_draw, max_depth
-        )
+        if level_driver:
+            # (lane w1074c) feature combinations: a level's candidates are
+            # made inside the tree, so each level is drawn at the level,
+            # among its own candidates (`split_feature_draw.mojo`, THE
+            # COMBINATION COLUMNS), and its tables are staged there (below,
+            # before the level's score launches). The draw is the fit's, in
+            # its tree-CTR state: built at the fit's first tree, begun once
+            # per tree (it counts its trees itself: this is the fit's tree
+            # `draw_tree`). The refusal of the pair stood here.
+            if len(tree_ctr[0].level_draw) == 0:
+                var combination_draw = TCombinationLevelDraw(
+                    layout, level_rsm, draw_seed
+                )
+                tree_ctr[0].level_draw.append(combination_draw^)
+            tree_ctr[0].level_draw[0].begin_tree()
+        else:
+            var tree_draw = TSplitDraw(len(layout.features), level_rsm, draw_seed)
+            # the draw counts its trees from `begin_tree`: this is tree `draw_tree`
+            tree_draw.tree = draw_tree - 1
+            pool[0].calcer.stage_level_draws(
+                ctx, blocks, global_ids, tree_draw, max_depth
+            )
     ref subsets = pool[0].subsets
     ref calcer = pool[0].calcer
 
@@ -1156,6 +1172,26 @@ def fit_oblivious_tree_structure_levels[
             )
         times.begin(ctx)
         comptime if level_draws:
+            if level_driver:
+                # (lane w1074c) feature combinations: this level's
+                # candidates (the slots its combinations sit in were minted
+                # at the end of the level before), its one draw among them,
+                # and its tables: one copy a policy, which the level's own
+                # wait (the driver's gate read, below) settles before the
+                # staging is written again. The values are taken into locals
+                # first (no field of the state beside the one mutated).
+                var lv_live = tree_ctr[0].slot_live.copy()
+                var lv_held = len(tree_ctr[0].persist_tensor)
+                var lv_base = tree_ctr[0].n_base
+                var lv_depth = tree_ctr[0].max_depth
+                tree_ctr[0].level_draw[0].draw.level_slots(
+                    lv_base, lv_depth, lv_held, lv_live
+                )
+                tree_ctr[0].level_draw[0].draw.draw_level(depth)
+                var lv_row = tree_ctr[0].level_draw[0].draw.row.copy()
+                calcer.stage_level_row(
+                    ctx, blocks, global_ids, lv_row, depth, max_depth
+                )
             # this level's tables: the candidates of the features it did
             # not draw are skipped by the launches below
             calcer.use_level(depth)

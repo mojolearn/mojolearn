@@ -1915,12 +1915,9 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         if fraction < 1.0:
             raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "feature_fraction below 1")
-        if constraints.draws():
-            # (lane w1074b) a combination's column is made inside the level that scores it, after the level's draw of
-            # features is taken (the native fits refuse the pair in their own words; left unset, max_ctr_complexity
-            # resolves to 1 with rsm below 1, as it does with feature_fraction below 1: `gbdt_learner_config`)
-            raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
-                + "rsm below 1")
+        # ((lane w1074c) rsm below 1 with feature combinations is served: a level draws among its own candidates,
+        # combinations included (methods/greedy_subsets_searcher/split_feature_draw.mojo, THE COMBINATION COLUMNS).
+        # Lane w1074b's refusal of the pair stood here; CatBoost has none.)
     _gbdt_check_constraints(v, constraints, monotone, symmetric, score, rows_rule)  # R36 :2111
 
 
@@ -2079,8 +2076,8 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     if not _is_none(complexity):
         c.max_ctr_complexity = _int_or(complexity, 1)
     elif (c.has_cat and c.grow_symmetric and not c.pointwise and not below_one
-          # (lane w1074b) nor with rsm below 1, whose level draws are taken before a level mints its combinations
-          and not request.draws()
+          # ((lane w1074c) with rsm below 1 too: the default is CatBoost's 4 whatever rsm is; lane w1074b resolved
+          # it to 1 there)
           and not _in(loss, _querywise_losses())):
         c.max_ctr_complexity = 4
     else:

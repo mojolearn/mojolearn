@@ -1010,6 +1010,35 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
             self.helpers[i].send_level_tables(ctx, levels)
         ctx.synchronize()
 
+    def stage_level_row(
+        mut self,
+        ctx: DeviceContext,
+        blocks: List[PolicyBlock],
+        global_feature_ids: List[Int],
+        drawn: List[UInt8],
+        level: Int,
+        levels: Int,
+    ) raises:
+        """(lane w1074c) rsm below 1 with feature combinations: ONE level's
+        tables, for a tree whose level candidates are made inside the tree
+        (the level driver; `stage_level_draws` stages a whole tree before
+        its first level, which such a tree cannot). `drawn[feature id]` is
+        the level's draw (0: the feature was left out, or is no candidate
+        of this level). One copy a helper and no wait: the level driver
+        waits once a level, before the staging is written again. Once per
+        level of a tree of such a fit; no other fit calls it."""
+        if len(blocks) != len(self.helpers):
+            raise Error(
+                "rsm below 1: the score calcer holds a helper per policy"
+                " block (an internal bookkeeping fault; please report it)"
+            )
+        for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
+            self.helpers[i].fill_level_table(
+                level, levels, blocks[i], global_feature_ids, drawn
+            )
+        for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
+            self.helpers[i].send_level_tables(ctx, levels)
+
     def use_level(mut self, level: Int) raises:
         """(lane w1074b) The score launches that follow read `level`'s
         tables (`PolicyScoreHelper.use_level`)."""
