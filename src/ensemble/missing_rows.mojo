@@ -11,11 +11,13 @@ from core.admitted_refusals import META_NONFINITE, meta_nonfinite_member
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MemberMatrix, MemberPlan
+from core.member_abi import MEMBER_X_UNTESTED, MemberMatrix, MemberPlan
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_SELECT,
     MEMBER_FAMILY_XNEIGHBORS,
 )
+from core.member_families import MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE  # lane w1101
+from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF
 from core.meta_words import META_ITERIMP
 from core.prep_kinds import (
     PREP_KIND_IMPUTER, PREP_KIND_MAXABS, PREP_KIND_ORDINAL, PREP_KIND_POWER, PREP_KIND_QUANTILE, PREP_KIND_ROBUST,
@@ -62,13 +64,39 @@ def member_nonfinite_named(text: String, u: Int) raises:
         raise Error(String(META_NONFINITE) + String(u) + " " + found[1])
 
 
+def member_tree_takes_missing(plan: MemberPlan) -> Bool:
+    """Whether `plan` is a tree or a forest whose fit takes a NaN in X as a missing value (lane w1101): the forest
+    member's rule (ensemble/forest_member_run.mojo `_takes_missing`) said of its plan words, word 0 the kind (4: a
+    RandomTreesEmbedding, which takes none) and word 1 the layout (0: the binned builder of RandomForest* and
+    DecisionTree* with splitter='best'; else the random-threshold builder of ExtraTrees*, ExtraTree* and
+    splitter='random'), by ensemble/missing_side.mojo FOREST_MISSING_*. A few compares."""
+    if (plan.family != MEMBER_FAMILY_FOREST and plan.family != MEMBER_FAMILY_TREE
+            and plan.family != MEMBER_FAMILY_EXTRA_TREES):
+        return False
+    if len(plan.params) < 2 or plan.params[0] == 4.0:
+        return False
+    return FOREST_MISSING_ET if plan.params[1] != 0.0 else FOREST_MISSING_RF
+
+
+@always_inline
+def member_tree_untested(mut plan: MemberPlan):
+    """A nested tree or forest that takes a NaN, in a fit whose X holds a NaN or an infinity: its fits are told that X
+    is untested (MEMBER_X_UNTESTED), so the member makes the one test it owes (an infinity refused in the public
+    words; a NaN read as a missing value). Nothing for any other plan. A few compares, for such an X only."""
+    if member_tree_takes_missing(plan):
+        plan.fit_flags |= MEMBER_X_UNTESTED
+
+
 def member_takes_missing(plan: MemberPlan) -> Bool:
     """Whether the class of `plan` takes a NaN in X as a missing value (scikit-learn's `input_tags.allow_nan`, and a
     FunctionTransformer, which validates nothing), so its own fit alone makes no finite test of X: the scalers but
     Normalizer, the quantile and power transforms, the imputers and MissingIndicator, OrdinalEncoder (whose code of a NaN is
-    a NaN), VarianceThreshold and the boosted trees. A meta-estimator is asked by what it holds, not here, but an
+    a NaN), VarianceThreshold, the boosted trees and (lane w1101) the trees and forests whose builder has the
+    missing-aware form (`member_tree_takes_missing`). A meta-estimator is asked by what it holds, not here, but an
     IterativeImputer. A few compares."""
     if plan.family == MEMBER_FAMILY_SCALER or plan.family == MEMBER_FAMILY_GBDT:
+        return True
+    if member_tree_takes_missing(plan):
         return True
     if len(plan.params) == 0:
         return False

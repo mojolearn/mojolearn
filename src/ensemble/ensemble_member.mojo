@@ -472,6 +472,7 @@ from core.member_device_io import member_device_x, member_words_view
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
+from ensemble.missing_rows import member_tree_untested  # lane w1101: a nested tree that takes a NaN tests X itself
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over labels its fit did not see
@@ -4974,6 +4975,9 @@ def _unproven_tell(slot: _SlotPtr, mut plan: MemberPlan):
     MEMBER_X_UNTESTED) when this fit's X holds a NaN or an infinity. One test for every other fit, once per unit."""
     if slot[].x_unproven and plan.family == MEMBER_FAMILY_ENSEMBLE:
         plan.fit_flags |= MEMBER_X_UNTESTED
+    elif slot[].x_unproven:
+        # (lane w1101) a nested tree or forest that takes a NaN makes its own test of such an X (an infinity refused)
+        member_tree_untested(plan)
 
 
 def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
@@ -8861,6 +8865,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 plan.masks[c] |= MEMBER_CAN_TEST_ROWS
             elif plan.plans[c].family == MEMBER_FAMILY_ENSEMBLE and (plan.masks[c] & MEMBER_CAN_TEST_ROWS) != 0:
                 plan.plans[c].fit_flags |= MEMBER_X_UNTESTED
+        for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit of such an X; lane w1101)
+            member_tree_untested(plan.plans[c])  # a tree candidate that takes a NaN refuses an infinity itself
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
     if len(slot[].seeded) > 0:
         # THE SEED OF EVERY FIT (core/seed_stream.mojo): an estimator given a RandomStream (one length test otherwise)
