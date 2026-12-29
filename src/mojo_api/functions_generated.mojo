@@ -8876,7 +8876,7 @@ def ENSEMBLE_NAN_MODES() -> List[String]:
 
 #: The overfitting detector types.
 def ENSEMBLE_OD_TYPES() -> List[String]:
-    var out: List[String] = ["None", "IncToDec", "Iter"]
+    var out: List[String] = ["None", "IncToDec", "Iter", "Wilcoxon"]
     return out^
 
 

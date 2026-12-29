@@ -9,7 +9,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 491522572565336893
+def schemaHash : UInt64 := 482956796083408945
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 17
@@ -118,7 +118,7 @@ def GROW_POLICIES : Array String := #["SymmetricTree", "Depthwise", "Lossguide"]
 def NAN_MODES : Array String := #["Min", "Max", "Forbidden"]
 
 /-- The overfitting detector types. -/
-def OD_TYPES : Array String := #["None", "IncToDec", "Iter"]
+def OD_TYPES : Array String := #["None", "IncToDec", "Iter", "Wilcoxon"]
 
 end Mojolearn.Ensemble
 
