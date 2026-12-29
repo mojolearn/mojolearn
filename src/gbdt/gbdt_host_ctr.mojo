@@ -147,18 +147,12 @@ def gbdt_host_expand_ctr(
 ) raises -> List[Float32]:
     """Raw columns (column-major) in, the model's `n_columns` columns
     (column-major) out. One of `n_ctr_tables` and `n_tensor_tables` is zero:
-    `predict_floats` refuses a model carrying both ("combined simple-CTR and
-    tensor-CTR model apply needs a composed column plan and is not wired
-    yet"), and so does this.
+    `load_model_text` refuses a text carrying both, and these arrays are
+    what it read.
 
     `tensor_ints` holds, per table: n_sources, the sources, their
     cardinalities, n_splits, (feature, bin, split type) per split, classes,
     target_border, denominator, counts offset, counts length."""
-    if n_ctr_tables != 0 and n_tensor_tables != 0:
-        raise Error(
-            "a model that holds both one-feature and combined-feature"
-            " categorical statistics (CTRs) cannot be applied"
-        )
     if n_ctr_tables < 0 or n_tensor_tables < 0 or n_rows <= 0 or n_columns <= 0:
         raise Error("gbdt host ctr: counts must be non-negative and shapes positive")
     if len(ctr_ints) < n_ctr_tables * CTR_INTS_PER_TABLE or (

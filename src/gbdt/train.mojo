@@ -4294,11 +4294,6 @@ def _expand_model_columns(
     model's last columns."""
     var n_features = len(tm.fold_counts)
     if len(tm.tensor_ctr_registry.features) != 0:
-        if not tm.combination_ctrs.is_empty():
-            raise Error(
-                "a model carries either a tensor CTR registry or combination"
-                " maps, never both"
-            )
         return tm.tensor_ctr_registry.expand_for_model_apply(
             x_colmajor, n_rows, tm.borders, tm.one_hot
         )
@@ -4363,11 +4358,6 @@ def predict_floats(
     every declared CTR column -- never merely because the count went
     missing, which is why `ctr_column_count` travels through save and load
     beside them."""
-    if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
-        raise Error(
-            "a model that holds both one-feature and combined-feature"
-            " categorical statistics (CTRs) cannot be applied"
-        )
     if tm.ctr_column_count != len(tm.ctr_tables):
         raise Error(
             "predict_floats cannot apply a model with "
@@ -4447,11 +4437,6 @@ def predict_multi_floats(
 def _linked_columns(tm: TrainedModel, x_colmajor: List[Float32], n_rows: Int) raises -> List[Float32]:
     """The model's input columns for the linked predicts: the CTR columns expanded through the model's tables, or the
     caller's columns as they are (`predict_multi_linked_into` and `predict_capture_linked_into`, one body)."""
-    if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
-        raise Error(
-            "a model that holds both one-feature and combined-feature"
-            " categorical statistics (CTRs) cannot be applied"
-        )
     if len(tm.tensor_ctr_registry.features) != 0 or len(tm.ctr_tables) != 0 or (
         not tm.combination_ctrs.is_empty()
     ):

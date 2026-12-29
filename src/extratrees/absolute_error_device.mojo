@@ -14,7 +14,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.philox import launch_uniform_int
-from ensemble.device_layout import device_has_nan_f32, upload_forest_x
+from ensemble.device_layout import device_has_nan_f32, forest_x_from_device_rows, upload_forest_x
 from ensemble.forest_absolute_body import AF
 from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_flush, abs_device_sequence
 from ensemble.forest_absolute_export import forest_absolute_keep
@@ -24,11 +24,30 @@ from ensemble.forest_inference_model import ET_CTX_SLOT
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from extratrees.absolute_error_host import et_absolute_meta, et_absolute_params
 from extratrees.checks.pcg_rng import row_sample_seed
+from extratrees.mojolearn_trees_run import ET_STORE, et_store_take
 
 
-def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
+def _store_rows_x(ctx: DeviceContext, args: ForestFitArgs, n_rows: Int,
+                  n_cols: Int) raises -> DeviceBuffer[DType.float32]:
+    """XF_FIT_ROWS's X (lane w1089c): the rows `args.x` names of the image's store slot `args.session`, taken on the
+    device, as the column-major plane a row-major upload of those rows makes. The taken slot is freed before return."""
+    var store = ET_STORE.get_or_create_ptr()
+    var taken = et_store_take(ctx, args.session, args.x, n_rows, n_cols)
+    var dx: DeviceBuffer[DType.float32]
+    try:
+        var raw = store[]._held(taken, n_rows * n_cols)
+        dx = forest_x_from_device_rows(ctx, raw, n_rows, n_cols)
+        _ = raw^  # the transpose above read it (synchronous)
+    except problem:
+        store[].free(ctx, taken)
+        raise problem^
+    store[].free(ctx, taken)
+    return dx^
+
+
+def et_absolute_device[ROWS: Bool = False](args: ForestFitArgs, row_major: Bool) raises -> Int:
     """One absolute-error fit of the ExtraTrees layout on the device; its export handle
-    (ensemble/forest_absolute_export.mojo)."""
+    (ensemble/forest_absolute_export.mojo). ROWS: X is rows of the image's device store (`_store_rows_x`)."""
     var params = et_absolute_params(args)
     var meta = et_absolute_meta(params)
     var n_rows = params.n_rows
@@ -41,10 +60,13 @@ def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var weighted = params.weighted
     var bootstrap = args.i(11) != 0
     if args.x <= 0 or args.y <= 0 or args.weights < 0:
-        raise Error("NotImplementedError: et_regressor_fit: criterion='absolute_error' reads X, y and the weights "
-            + "from the host (a fit on rows of the image's device store is not served)")
+        raise Error("et_regressor_fit: criterion='absolute_error' reads y and the weights from the host")
     var ctx = process_ctx[ET_CTX_SLOT]()
-    var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
+    var dx: DeviceBuffer[DType.float32]
+    comptime if ROWS:
+        dx = _store_rows_x(ctx, args, n_rows, n_cols)
+    else:
+        dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
         raise Error("et_regressor_fit: " + RF_NAN_REFUSAL)
     abs_device_flush(ctx, dx, n_rows * n_cols)

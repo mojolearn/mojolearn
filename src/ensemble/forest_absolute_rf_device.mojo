@@ -27,6 +27,7 @@ from ensemble.forest_absolute_export import forest_absolute_keep
 from ensemble.forest_absolute_rf_host import forest_absolute_constraints, forest_absolute_rf_params
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.forest_inference_model import RF_CTX_SLOT
+from ensemble.mojolearn_rf_run import rf_store_rows_x
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from ensemble.randomforest import RowSampler, n_sampled_rows_for
 from xtrees.common.weight_scan_device import device_scan_weights
@@ -37,9 +38,10 @@ comptime ABS_RF_POOL = ("MojolearnForestAbsoluteRfTransferStagesIdenticalV1" if 
                         else "MojolearnForestAbsoluteRfTransferStagesFastV1")
 
 
-def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
+def forest_absolute_rf_device[ROWS: Bool = False](args: ForestFitArgs, row_major: Bool) raises -> Int:
     """One absolute-error fit of the RF layout on the device; its export handle
-    (ensemble/forest_absolute_export.mojo)."""
+    (ensemble/forest_absolute_export.mojo). ROWS (XF_FIT_ROWS, lane w1089c): `args.x` is the int64 row ids and
+    `args.session` the slot of the whole X in the image's device store; the rows are taken there, no host X."""
     var params = forest_absolute_rf_params(args)
     var n_rows = params.n_rows
     var n_cols = params.n_cols
@@ -50,10 +52,13 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     var bins = params.bmax
     var bootstrap = args.i(11) != 0
     if args.x <= 0 or args.y <= 0 or args.weights < 0:
-        raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads X, y and the weights "
-            + "from the host (a fit on rows of the image's device store is not served)")
+        raise Error("rf_regressor_fit: criterion='absolute_error' reads y and the weights from the host")
     var ctx = process_ctx[RF_CTX_SLOT]()
-    var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
+    var dx: DeviceBuffer[DType.float32]
+    comptime if ROWS:
+        dx = rf_store_rows_x(ctx, args.session, args.x, n_rows, n_cols)
+    else:
+        dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
         raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
     abs_device_flush(ctx, dx, n_rows * n_cols)

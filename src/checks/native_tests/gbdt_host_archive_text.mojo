@@ -15,7 +15,8 @@ trees; cases 0-2 insert one record after `losses 0`.
   0  `ctr_columns 1`                    -> refused, "1 CTR columns and 0 CTR tables"
   1  `tensor_ctr_registry 1 1`          -> refused, "declares 1 tables and carries 0"
   2  `feature_freq_tensor 2 hash_hi 0`  -> refused, "before its registry"
-  3  TEXT itself                        -> parses, n_features 1
+  3  a registry AND a one-feature table -> refused, "never both" (no fit writes such a text)
+  4  TEXT itself                        -> parses, n_features 1
 
 The entry is host code on both columns (it reads text, no device).
 """
@@ -26,7 +27,13 @@ from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 
-comptime GBDT_HOST_ARCHIVE_TEXT_CASES = 4
+comptime GBDT_HOST_ARCHIVE_TEXT_CASES = 5
+#: one CTR column with its table, complete by itself
+comptime _CTR_FEATURE = (
+    "feature 0 folds 1 one_hot 0 type ctr nan as_is borders 1 0.5/3f000000\n"
+    "ctr_table 0 source 0 type FeatureFreq prior_num 0.5/3f000000 prior_denom 1.0/3f800000 shift 0.0/00000000"
+    " scale 1.0/3f800000 denom 1 classes 0 target_border 0 entries 1\nctr_entry 0 0 1\n"
+)
 
 comptime _HEAD = "format mojolearn-model 2\nfeatures 1 0\ntrees 0\nlosses 0\n"
 comptime _FEATURE = "feature 0 folds 1 one_hot 0 type float nan as_is borders 1 0.5/3f000000\n"
@@ -51,6 +58,14 @@ def run_case(index: Int) raises:
         _refusal("tensor_ctr_registry 1 1", "declares 1 tables and carries 0", label)
     elif index == 2:
         _refusal("feature_freq_tensor 2 hash_hi 0", "before its registry", label)
+    elif index == 3:
+        var text = String(_HEAD) + "ctr_columns 1\ntensor_ctr_registry 0 1\n" + String(_CTR_FEATURE)
+        var message = String("")
+        try:
+            _ = host_archive_gbdt_text(text)
+        except error:
+            message = String(error)
+        require("tensor CTR registry or one-feature CTR tables, never both" in message, label + ": got: " + message)
     else:
         var parsed = host_archive_gbdt_text(String(_HEAD) + String(_FEATURE))
         require(parsed.metadata["n_features"] == 1, label + ": n_features is not 1")

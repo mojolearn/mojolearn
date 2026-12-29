@@ -1649,6 +1649,14 @@ def load_model_text(text: String) raises -> TrainedModel:
                     + ", whose type is '" + feature_kinds[fid] + "'"
                 )
 
+    # No fit writes both sections (the two-level FeatureFreq trainer writes the registry and no simple CTR; every other
+    # trainer the reverse), so a text with both was put together by hand. Refused here, once, for every reader of a
+    # model text: the appliers hold no test of their own (lane w1089c).
+    if tensor_registry_declared > 0 and len(ctr_tables) != 0:
+        raise Error(
+            "a model carries either a tensor CTR registry or one-feature CTR"
+            " tables, never both"
+        )
     if len(tensor_tables) != tensor_registry_declared:
         raise Error(
             "tensor CTR registry declares " + String(tensor_registry_declared)
