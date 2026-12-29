@@ -1,0 +1,32 @@
+# the autograd family's fault arms that no verify lane holds, one patch per row: the kernels' arms (define-arms lane A, w1084a:
+# they were -D MOJOLEARN_*_SABOTAGE* builds of the product files) and the tape's arms that only a native check names.
+# Each patch is built into its driver's tree and the driver must FAIL. Its define's name is in the patch's SABOTAGE comments.
+checks/native_tests/nn_conv3d.mojo	autograd/sabotage/w1084_conv3d_depth_taps_reversed.patch
+checks/native_tests/nn_conv3d.mojo	autograd/sabotage/w1084_pool3d_depth_dropped.patch
+checks/native_tests/nn_attention.mojo	autograd/sabotage/w1084_mha_scale_one.patch
+checks/native_tests/nn_losses_2.mojo	autograd/sabotage/w1084_log_softmax_is_softmax.patch
+checks/native_tests/nn_optim.mojo	autograd/sabotage/w1084_schedules_one_late.patch
+checks/native_tests/nn_optim.mojo	autograd/sabotage/w1084_lamb_one_tensor.patch
+checks/native_tests/nn_cbw.mojo	autograd/sabotage/w1084_custom_rule_drop_path.patch
+checks/native_tests/nn_cbw.mojo	autograd/sabotage/w1084_custom_rule_seed_one.patch
+checks/native_tests/sequence_blocks.mojo	autograd/sabotage/w1084_conv_output_no_bias.patch
+# the embedding's arms, contract 11.1 (embedding/IDENTICAL_EMBEDDING_CONTRACT.md); FOLD_DESCENDING is in neural.checks and
+# ACCUM_BY_ADD is the caller's spelling, computed by the check's own clause (e). The driver runs on the device.
+# emb_no_flush_acc changes nothing on a device that flushes subnormal sums (Apple): NVIDIA and AMD show it.
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_balanced_tree.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_seed_seedless.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_single_run_bypass.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_empty_row_skipped.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_empty_row_neg_zero.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_reads_launch.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_rank_by_arrival.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_sort_tie_reversed.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_pad_row_contributes.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_pad_row_neg_zero.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_no_flush_acc.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_gather_no_flush.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_gather_clamp_oor.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_accum_refills.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_via_gemm_onehot.patch	# column: gpu
+embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_key_id_only_unstable.patch	# column: gpu
+embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_negative_control.patch	# column: gpu

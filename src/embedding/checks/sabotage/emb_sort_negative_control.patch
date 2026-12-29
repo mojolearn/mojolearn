@@ -1,0 +1,29 @@
+diff --git a/autograd/kernels/embedding_sort.mojo b/autograd/kernels/embedding_sort.mojo
+--- a/autograd/kernels/embedding_sort.mojo
++++ b/autograd/kernels/embedding_sort.mojo
+@@ -43,6 +43,7 @@ comptime EMB_RADIX_SORT = (
+     # enabled default; these measurements do not constitute a new promotion.
+     # Evidence: experiments/performance_ideas/measurements/20261006/index.json,
+     # I11 AMD/NVIDIA same-source/same-machine pairs with exact binary hashes.
++    and False  # SABOTAGE EMB_SORT_NEGATIVE_CONTROL: the bitonic network runs, whose position code is reversed below
+ )
+
+ comptime PLAN_SCAN = 0
+@@ -58,7 +59,7 @@ def _pack(keys: MutPointer[UInt64, MutAnyOrigin], ids: MutPointer[Int32, MutAnyO
+     if i < Int(n):
+         var v = Int(ids.unsafe_load(i))
+         if v != Int(padding):
+-            var position = i
++            var position = Int(n) - 1 - i  # SABOTAGE EMB_SORT_NEGATIVE_CONTROL: ties sort last position first
+             key = ((UInt64(v) & UInt64(0xFFFFFFFF)) << 32) | (UInt64(position) & UInt64(0xFFFFFFFF))
+     keys.unsafe_store(i, key)
+
+@@ -103,7 +104,7 @@ def _perm(keys: MutPointer[UInt64, MutAnyOrigin], perm: MutPointer[Int32, MutAny
+     if i < Int(size):
+         var key = keys.unsafe_load(i)
+         if key != _SENTINEL:
+-            var position = Int(key & UInt64(0xFFFFFFFF))
++            var position = Int(n) - 1 - Int(key & UInt64(0xFFFFFFFF))  # SABOTAGE EMB_SORT_NEGATIVE_CONTROL
+             perm.unsafe_store(i, Int32(position))
+
+

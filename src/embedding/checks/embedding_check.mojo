@@ -80,10 +80,10 @@ gap on every run.
 TWO MORE, SMALLER
 ------------------
 **DEVIATION 1505, CLOSED 2026-09-15.** Contract 11.1 has eighteen rows and
-`embedding_identical.mojo` now has eighteen switches:
+every one is built:
 `EMB_FOLD_VIA_GEMM_ONEHOT` (evaluated by `clause_g_onehot` against the host
-GEMM oracle, cell by cell) and `EMB_SORT_KEY_ID_ONLY_UNSTABLE` (read in
-`embedding_sort.mojo`; clause (a) runs PLAN_SORT on that build).
+GEMM oracle, cell by cell) and `EMB_SORT_KEY_ID_ONLY_UNSTABLE` (a patch of
+`embedding_sort.mojo`; clause (a) runs PLAN_SORT when that arm is named).
 
 **DEVIATION 1517.** At `d == 0` and at `T == 0` the device backward returns
 BEFORE R1, R2 and R3, so `counts`, `run_begin` and `perm` are never written
@@ -118,9 +118,8 @@ WHAT WOULD MAKE EACH CLAUSE PASS WHILE GATING NOTHING
 * **(f)** An unconditional refusal. Every plant would be "refused by name"
   and the clause would gate nothing. The control is a CLEAN call that must
   NOT raise.
-* **(g)** An arm whose `-D` was misspelled and silently ignored, so a clean
-  build reports itself as a bitten sabotage. `MOJOLEARN_EMB_EXPECT_SABOTAGE`
-  is DEVIATION 1510 and it is `tools/gemm_ladder.sh:71`'s scar written down.
+* **(g)** An arm named without its patch applied. Then the witness case does
+  not move and clause (g) raises "MOVED NO BIT".
 
 THE SABOTAGE LEDGER, **NOT MEASURED**
 ---------------------------------------
@@ -175,27 +174,24 @@ RUNNING IT
     tools/with_identical_mode.sh pixi run mojo run -I . \\
         embedding/checks/embedding_check.mojo
 
-and one sabotage arm at a time, each of which MUST fail:
+and one fault arm at a time through `tools/ops/native_fault_runner.py`, whose
+rows are in `tools/identity_lanes/autograd.checks`: each patch
+`embedding/checks/sabotage/emb_<arm>.patch` MUST make this program fail.
 
-    MOJOLEARN_EMB_EXPECT_SABOTAGE=FOLD_BALANCED_TREE \\
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_EMB_SABOTAGE_FOLD_BALANCED_TREE=1 \\
-        -I . embedding/checks/embedding_check.mojo
-
-When an arm is armed this file INVERTS its verdict: a clean compare is then
-the FAILURE, because it means the sabotage was reached and made no
-difference, or was never reached at all. Both are `[[reached-but-inert]]`.
+By hand, on a tree carrying one arm's patch, `MOJOLEARN_EMB_ARM=<ARM>` INVERTS
+the verdict: a clean compare is then the FAILURE, because it means the
+sabotage was reached and made no difference, or was never reached at all.
+Both are `[[reached-but-inert]]`.
 
 ENVIRONMENT
 ------------
     MOJOLEARN_IDENTITY_TRACE               where the card goes (DEV 1501)
-    MOJOLEARN_EMB_EXPECT_SABOTAGE          guard against a misspelled -D
+    MOJOLEARN_EMB_ARM                      the arm whose patch this tree carries
     MOJOLEARN_EMB_CHECK_CLAUSE_D           run clause (d), both plans, three geometries
     MOJOLEARN_EMB_CHECK_CLAUSE_E           run clause (e), the carry
 
 Clauses (b), (c) and (f) RUN ON EVERY CLEAN BUILD since 2026-09-15 (they cost
-about a second together); (d) and (e) are one line each to turn on, and
-`tools/embedding_sabotage_arm.sh` turns both on for its clean run. Clause
+about a second together); (d) and (e) are one line each to turn on. Clause
 (f) no longer needs an acknowledgment: DEVIATION 1506 is closed for the
 refusing device entry points (`identical_embedding_*_refusing_into`), and the
 `_into` forms stay the caller-refused spellings the training loops use.
@@ -286,11 +282,7 @@ from embedding.checks.embedding_fixture import (
     nonfinite_cells,
 )
 from embedding.checks.embedding_identical import (
-    ANY_EMB_SABOTAGE,
     EMB_TPB,
-    SAB_FOLD_VIA_GEMM_ONEHOT,
-    SAB_SORT_KEY_ID_ONLY_UNSTABLE,
-    emb_sabotage_name,
     identical_embedding_forward_into,
     identical_embedding_forward_refusing_into,
 )
@@ -429,6 +421,18 @@ def env_on(name: String) -> Bool:
 
 def env_str(name: String) -> String:
     return String(getenv(name))
+
+
+def armed_name() -> String:
+    """The fault arm the caller applied to this tree before the build
+    (`embedding/checks/sabotage/emb_*.patch`), named by the caller in
+    `MOJOLEARN_EMB_ARM`, or "none". The binary cannot know which patch it
+    was built from; a wrong name fails clause (g), and no name leaves the
+    clean verdict, which a patched tree must fail."""
+    var name = env_str("MOJOLEARN_EMB_ARM")
+    if name == "":
+        return String("none")
+    return name
 
 
 def hexbits(v: Float32) -> String:
@@ -1349,7 +1353,7 @@ def preflight() raises -> Bool:
     print("  " + guard_subacc_reaches())
     print("  " + guard_hashed_dy_separates())
 
-    var armed = emb_sabotage_name()
+    var armed = armed_name()
     print(
         "  "
         + guard_fold_reads_launch_separates(
@@ -1416,20 +1420,13 @@ struct CaseVerdict(Copyable, Movable):
     var moved_fwd: Int
 
 
-#: The plan clause (a)'s device side runs. PLAN_SCAN on every build except
-#: SORT_KEY_ID_ONLY_UNSTABLE, whose switch lives in PLAN_SORT's compare pass
-#: and is unreachable from PLAN_SCAN; that build runs clause (a) through
-#: PLAN_SORT so the arm's own stage, emb.perm, is what the card compares.
-comptime CLAUSE_A_PLAN = PLAN_SORT if SAB_SORT_KEY_ID_ONLY_UNSTABLE else PLAN_SCAN
-
-
 def clause_a_case(
-    ctx: DeviceContext, k: Int, mut trace: IdentityTrace, prefix: String
+    ctx: DeviceContext, k: Int, mut trace: IdentityTrace, prefix: String, plan: Int
 ) raises -> CaseVerdict:
     """Contract 11(a) at ONE fixture case, all nine stages, BITWISE."""
     var c = emb_case(k)
     var host = host_dump(c)
-    var dev = device_dump(ctx, c, CLAUSE_A_PLAN)
+    var dev = device_dump(ctx, c, plan)
     write_card(trace, prefix, dev)
     var diffs = compare_dumps(c, host, dev, False)
     var moved = count_moved(diffs)
@@ -3076,7 +3073,7 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
                 " computes the by-add result ITSELF on every run, armed or"
                 " not, and requires it to move on the straddling rows and"
                 " NOT to move on the others. The arm is gated whether or not"
-                " its -D is set"
+                " it is named"
             ),
         )
     if arm == "ACCUM_REFILLS":
@@ -3117,9 +3114,8 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
     raise Error(
         String("embedding_check: '")
         + arm
-        + "' is not one of the EIGHTEEN sabotage names"
-        + " embedding_identical.mojo carries, one per row of contract 11.1."
-        + " If a nineteenth switch was added, this table and the contract"
+        + "' is not one of the EIGHTEEN fault arms, one per row of contract"
+        + " 11.1. If a nineteenth patch was added, this table and the contract"
         + " both owe it a row."
     )
 
@@ -3848,7 +3844,7 @@ def clause_tape(ctx: DeviceContext) raises:
 
 
 def main() raises:
-    var armed = emb_sabotage_name()
+    var armed = armed_name()
     var independent_dump=env_str("MOJOLEARN_INDEPENDENT_GRADIENT_DUMP")
     if independent_dump != "":
         var export_ctx=DeviceContext();export_independent_accumulate(export_ctx,independent_dump);return
@@ -3859,9 +3855,9 @@ def main() raises:
     )
     print(
         "=== embedding_check: clause (a) card md5 c7f824c3, 6887 cells, on"
-        " Apple, NVIDIA and AMD; the sixteen sabotage arms run through"
-        " tools/embedding_sabotage_arm.sh, per-column verdicts in"
-        " bench/results/embedding_sabotage_2026-09-14/. Read the header."
+        " Apple, NVIDIA and AMD; the fault arms are the patches"
+        " embedding/checks/sabotage/emb_*.patch, one row each in"
+        " tools/identity_lanes/autograd.checks. Read the header."
     )
     print(
         "mode "
@@ -3872,42 +3868,14 @@ def main() raises:
         + String(EMB_TPB)
     )
 
-    # ---- THE LEDGER OF WHICH ARM THIS BINARY WAS BUILT WITH -------------
-    # DEVIATION 1510, and it is `tools/gemm_ladder.sh:71`'s scar written
-    # down. A `-D MOJOLEARN_EMB_SABOTAGE_...` with a typo in it is SILENTLY
-    # IGNORED by the compiler: `is_defined` returns False and the build is
-    # clean. The operator then sees a green gate and records it as "arm X
-    # did not bite", which is the exact inverse of the truth.
-    var expect = env_str("MOJOLEARN_EMB_EXPECT_SABOTAGE")
-    if expect != "":
-        if expect != armed:
-            raise Error(
-                String("embedding_check: the caller expected sabotage '")
-                + expect
-                + "' and this BINARY was built with '"
-                + armed
-                + "'. A misspelled -D is silently ignored by the compiler"
-                + " and produces a clean build that a caller reads as 'the"
-                + " arm did not bite'. Fix the -D or the expectation."
-            )
-        print(
-            "ledger: the caller expected '"
-            + expect
-            + "' and the binary agrees, so the -D was not silently dropped"
-        )
-    elif armed == "none":
-        print(
-            "ledger: this binary is CLEAN -- no sabotage arm is compiled in."
-            " Set MOJOLEARN_EMB_EXPECT_SABOTAGE to have the binary check its"
-            " own -D."
-        )
-    else:
-        print(
-            "ledger: this binary carries sabotage '"
-            + armed
-            + "' and the caller did not say so. Set"
-            " MOJOLEARN_EMB_EXPECT_SABOTAGE to close the misspelled -D hole."
-        )
+    # An arm is a patch applied to the tree before the build. The caller who
+    # applied one may name it in MOJOLEARN_EMB_ARM and gets clause (g)'s exact
+    # verdict (the arm's own stage moves first, its inert case does not); a
+    # name without its patch raises "MOVED NO BIT" there. With no name the
+    # clean verdict runs, and a patched tree must fail it.
+    if armed != "none":
+        _ = arm_expectation(armed)  # an unknown name raises here
+        print("ledger: the caller says the tree carries the arm '" + armed + "'")
 
     var flush_can_fire = preflight()
 
@@ -3933,14 +3901,19 @@ def main() raises:
     var card_case = emb_case_by_name(String("f_split"))
     var cpath = card_path()
     var verdicts = List[CaseVerdict]()
+    # PLAN_SCAN always, but for the arm in PLAN_SORT's compare pass, which
+    # PLAN_SCAN cannot reach (embedding_sort_check.mojo is its unnamed driver).
+    var plan_a = PLAN_SCAN
+    if armed == "SORT_KEY_ID_ONLY_UNSTABLE":
+        plan_a = PLAN_SORT
     for ci in range(len(cases)):
         if cases[ci] == card_case:
             var trace = IdentityTrace.to_path(cpath)
-            verdicts.append(clause_a_case(ctx, cases[ci], trace, TAG_PREFIX))
+            verdicts.append(clause_a_case(ctx, cases[ci], trace, TAG_PREFIX, plan_a))
         else:
             var off = IdentityTrace.disabled()
             verdicts.append(
-                clause_a_case(ctx, cases[ci], off, "case" + String(cases[ci]))
+                clause_a_case(ctx, cases[ci], off, "case" + String(cases[ci]), plan_a)
             )
 
     _ = check_card_tags(cpath)
@@ -3959,9 +3932,9 @@ def main() raises:
         flush_can_fire = device_raw_add_keeps_subnormal(ctx)
     var oor_accepted_cells = device_oor_refusal(ctx, armed)
 
-    comptime if ANY_EMB_SABOTAGE:
+    if armed != "none":
         clause_g(armed, verdicts, flush_can_fire, oor_accepted_cells)
-        comptime if SAB_FOLD_VIA_GEMM_ONEHOT:
+        if armed == "FOLD_VIA_GEMM_ONEHOT":
             clause_g_onehot(ctx, cases, verdicts)
         print(
             "clauses (b), (c), (d) and (f) are NOT run under a sabotage build:"
@@ -4043,9 +4016,8 @@ def main() raises:
         else:
             print(
                 "clause (e): SKIPPED (set MOJOLEARN_EMB_CHECK_CLAUSE_E=1)."
-                " NOTE: EMB_ACCUM_BY_ADD is falsifiable ONLY here, because"
-                " no kernel reads its switch, so a lane that never runs"
-                " clause (e) has fifteen arms and not sixteen."
+                " NOTE: EMB_ACCUM_BY_ADD is falsifiable ONLY here: the wrong"
+                " spelling is the caller's, and clause (e) computes it."
             )
 
         print(
@@ -4062,8 +4034,7 @@ def main() raises:
             " construction; **an INDEPENDENT reference** -- there is"
             " no embedding table in cuML, cuVS or RAFT and no PyTorch"
             " checkout, so every clause here is our device against our"
-            " oracle and both are ours; **FAST mode**; **the fifteen"
-            " sabotage builds this binary is not** (seventeen of the eighteen); and **every column that"
+            " oracle and both are ours; **FAST mode**; and **every column that"
             " is not this one** -- Apple and AMD agreed bit for bit through"
             " 302 GEMM stages while NVIDIA diverged at"
             " tree001.winners.scores, so two backends agreeing closes"
@@ -4076,8 +4047,7 @@ def main() raises:
         # measurements.
         clause_f(ctx)
         # CLAUSE (tape), lane ag-embedding-op: clean builds only (above).
-        comptime if not ANY_EMB_SABOTAGE:
-            clause_tape(ctx)
+        clause_tape(ctx)
         var also = String("")
         if env_on("MOJOLEARN_EMB_CHECK_CLAUSE_D"):
             also += ", (d)"
@@ -4143,15 +4113,8 @@ def main() raises:
 #    `V` threads over zero positions) or `emb_backward_stages` should record
 #    them empty. This gate compares neither and says so.
 #
-# 6. **DONE (tools/embedding_sabotage_arm.sh, eighteen arms since 2026-09-15).** A RUNNER FOR THE SIXTEEN SABOTAGE BUILDS. `is_defined` is a
-#    compile-time query, so exercising the set is sixteen compiles.
-#    `tools/gemm_ladder.sh` is the pattern and its line 71 is the scar
-#    DEVIATION 1510 answers. What is owed is a script that, per arm, builds
-#    with the arm's `-D`, exports `MOJOLEARN_EMB_EXPECT_SABOTAGE=<arm>` and
-#    `MOJOLEARN_IDENTITY_TRACE=<out>/<arm>.card`, runs this file and
-#    requires a NONZERO exit. `ACCUM_BY_ADD` additionally needs
-#    `MOJOLEARN_EMB_CHECK_CLAUSE_E=1`. A shell file under `tools/` is
-#    outside this agent's remit.
+# 6. **DONE.** A RUNNER FOR THE FAULT ARMS: tools/ops/native_fault_runner.py
+#    over the rows of tools/identity_lanes/autograd.checks, one patch each.
 #
 # 7. **`IDENTITY_PATHS.md`, `SUPPORT_MATRIX.md`, `archive/plans/CARD_GAPS.md` and
 #    `archive/plans/UNWIRED.md`** all enumerate lanes and none mentions `embedding/`. Four
