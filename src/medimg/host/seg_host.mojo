@@ -41,23 +41,39 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var c = p[OW_C]
     var c0 = p[OW_C0]
     if len(p) <= OW_MAPS:
-        _ = _overlap_host[False](a, p, c, c0, 0, c, c)
+        _ = _overlap_host[False, False, False](a, p, c, c0, 0, c, c)
         return
     var maps = p[OW_MAPS]
     var pred_c = p[OW_PRED_C]
     var true_c = p[OW_TRUE_C]
+    var pred_map = maps & OM_PRED != 0
+    var true_map = maps & OM_TRUE != 0
     var binary: Bool
     if maps & OM_ONE != 0:
-        binary = _overlap_host[False](a, p, 1, 0, maps, 1, 1)
-    elif maps & (OM_PRED | OM_TRUE) != 0 or pred_c != c or true_c != c:
-        binary = _overlap_host[True](a, p, c, c0, maps, pred_c, true_c)
+        binary = _overlap_host[False, False, False](a, p, 1, 0, maps, 1, 1)
+    elif pred_map and true_map:
+        binary = _overlap_host[True, True, True](a, p, c, c0, maps, pred_c, true_c)
+    elif pred_map:
+        binary = _overlap_host[True, True, False](a, p, c, c0, maps, pred_c, true_c)
+    elif true_map:
+        binary = _overlap_host[True, False, True](a, p, c, c0, maps, pred_c, true_c)
+    elif pred_c != c or true_c != c:
+        binary = _overlap_host[True, False, False](a, p, c, c0, maps, pred_c, true_c)
     else:
-        binary = _overlap_host[False](a, p, c, c0, maps, c, c)
-    if not binary:
-        _raw_dice_host(a, p, maps, pred_c, true_c)
+        binary = _overlap_host[False, False, False](a, p, c, c0, maps, c, c)
+    if binary:
+        return
+    if pred_map and true_map:
+        _raw_dice_host[True, True](a, p, pred_c, true_c)
+    elif pred_map:
+        _raw_dice_host[True, False](a, p, pred_c, true_c)
+    elif true_map:
+        _raw_dice_host[False, True](a, p, pred_c, true_c)
+    else:
+        _raw_dice_host[False, False](a, p, pred_c, true_c)
 
 
-def _raw_dice_host(a: List[Int], p: List[Int], maps: Int, pred_c: Int, true_c: Int):
+def _raw_dice_host[PRED_MAP: Bool, TRUE_MAP: Bool](a: List[Int], p: List[Int], pred_c: Int, true_c: Int):
     """compute_dice by MONAI's reading of any word (medimg/body.mojo `mi_raw_lane`), run where a one-hot word was neither 0 nor 1:
     the device blocks' lanes, their tree, the chunk folds and the finish."""
     var c0 = p[OW_C0]
@@ -77,8 +93,7 @@ def _raw_dice_host(a: List[Int], p: List[Int], maps: Int, pred_c: Int, true_c: I
     var tasks = _tasks(units, MI_CHUNK)
     var chunk = ceildiv(max(units, 1), tasks)
 
-    def task(u0: Int) {imm yp, imm yt, imm sp, imm hp, imm units, imm chunk, imm kk, imm n, imm cs, imm c0, imm maps, imm pred_c,
-                       imm true_c}:
+    def task(u0: Int) {imm yp, imm yt, imm sp, imm hp, imm units, imm chunk, imm kk, imm n, imm cs, imm c0, imm pred_c, imm true_c}:
         var lane_truth = List[Float32](length=MI_TPB, fill=Float32(0))
         var lane_both = List[Float32](length=MI_TPB, fill=Float32(0))
         for u in range(u0 * chunk, min(units, (u0 + 1) * chunk)):  # native data loop (one task's chunks)
@@ -90,7 +105,8 @@ def _raw_dice_host(a: List[Int], p: List[Int], maps: Int, pred_c: Int, true_c: I
             for t in range(MI_TPB):  # small-loop(the MI_TPB lanes of one chunk)
                 var truth = Float32(0)
                 var both = Float32(0)
-                mi_raw_lane(_f(yp), _f(yt), maps, pred_c, true_c, g // cs, c0 + g % cs, n, start, stop, t, truth, both, count)
+                mi_raw_lane[PRED_MAP, TRUE_MAP](_f(yp), _f(yt), pred_c, true_c, g // cs, c0 + g % cs, n, start, stop, t, truth, both,
+                                                count)
                 lane_truth[t] = truth
                 lane_both[t] = both
             var w = MI_TPB // 2
@@ -114,10 +130,11 @@ def _raw_dice_host(a: List[Int], p: List[Int], maps: Int, pred_c: Int, true_c: I
     _ = len(held)
 
 
-def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], c: Int, c0: Int, maps: Int, pred_c: Int, true_c: Int) raises -> Bool:
+def _overlap_host[LABELS: Bool, PRED_MAP: Bool, TRUE_MAP: Bool](a: List[Int], p: List[Int], c: Int, c0: Int, maps: Int,
+                                                                pred_c: Int, true_c: Int) raises -> Bool:
     """Per (volume, chunk) unit the lanes' counts (integers: exact in any order), then per volume the chunk counts in chunk
-    order. LABELS: a side is a label map (`maps`, OW_MAPS), or the two have other channel counts. False, with nothing
-    finished, where a one-hot word is neither 0 nor 1 and `maps` allows it (OM_RAW)."""
+    order. LABELS: a side is a label map (PRED_MAP, TRUE_MAP: which), or the two have other channel counts. False, with nothing
+    finished, where a one-hot word is neither 0 nor 1 and `maps` (OW_MAPS) allows it (OM_RAW)."""
     var n = p[OW_N]
     var cs = c - c0
     var groups = p[OW_B] * cs
@@ -130,8 +147,7 @@ def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], c: Int, c0: Int, map
     var tasks = _tasks(units, MI_CHUNK)
     var chunk = ceildiv(max(units, 1), tasks)
 
-    def task(u0: Int) {imm pp, imm yp, imm yt, imm units, imm chunk, imm kk, imm n, imm cs, imm c, imm c0, imm maps, imm pred_c,
-                       imm true_c}:
+    def task(u0: Int) {imm pp, imm yp, imm yt, imm units, imm chunk, imm kk, imm n, imm cs, imm c, imm c0, imm pred_c, imm true_c}:
         var dst = _i(pp)
         for u in range(u0 * chunk, min(units, (u0 + 1) * chunk)):  # native data loop (one task's chunks)
             var g = u // kk
@@ -149,8 +165,8 @@ def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], c: Int, c0: Int, map
                 var lfn = Int32(0)
                 var lbad = Int32(0)
                 comptime if LABELS:
-                    mi_label_lane(_f(yp), _f(yt), maps, pred_c, true_c, g // cs, c0 + g % cs, n, start, stop, t, ltp, lfp, lfn,
-                                  lbad)
+                    mi_label_lane[PRED_MAP, TRUE_MAP](_f(yp), _f(yt), pred_c, true_c, g // cs, c0 + g % cs, n, start, stop, t,
+                                                      ltp, lfp, lfn, lbad)
                 else:
                     mi_overlap_lane(_f(yp), _f(yt), base, start, stop, t, ltp, lfp, lfn, lbad)
                 tp += ltp

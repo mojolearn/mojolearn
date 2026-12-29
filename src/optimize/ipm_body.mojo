@@ -42,9 +42,9 @@ the primal and the dual side, 0.99995 of the largest (their beta_3). Three solve
 
 THE SPARSE NORMAL EQUATIONS (lane w996). Each row's NONZERO columns are listed once a problem, ascending (`nz`). A
 row against a vector, and entry (i, k) of M = sum_j a_ij Theta_j a_kj, are folded over row i's nonzeros alone, in
-their order: a column where a_ij is 0 adds a zero to a fold that began at +0, which changes no word, so the words
-are a dense fold's and the work is the row's nonzeros (QuantileRegressor's program has 2 p + 2 of 2 p + 2 n). The
-factor is RIGHT-LOOKING, a column a step: the pivot's root, the column over it (a row a cell), then what the
+their order (the row times Theta formed once an iteration, `ath`: every k reads it): a column where a_ij is 0 adds a
+zero to a fold that began at +0, which changes no word, so the words are a dense fold's and the work is the row's
+nonzeros (QuantileRegressor's program has 2 p + 2 of 2 p + 2 n). The factor is RIGHT-LOOKING, a column a step: the pivot's root, the column over it (a row a cell), then what the
 column takes from every entry behind it (a row a cell, which a zero in the column passes over): each entry sees its
 terms in ascending column order on the one substitution cell (cholesky/trsm_cell.mojo), the order of the
 left-looking form (cholesky/chol_cell.mojo `chol_rest_d64`), so the factor's words are that form's. The two
@@ -107,7 +107,7 @@ from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
 from optimize.simplex_body import VI, VW, SxLayout, _layout_at, _finite, lp64_publish, lp_chunks, lp_slice, lp_width
 from optimize.dual_simplex_body import (
     DsLayout, opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout, ds_solve, ds_point_cell,
-    ds_duals_suit, ds_prices, ds_tolerances,
+    ds_add_row, ds_duals_suit, ds_prices, ds_tolerances,
 )
 from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_NUMERICAL, LP_SOLVER_IPM
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
@@ -188,7 +188,7 @@ comptime IP_SETUP_RED = 1   # (ch) the pairs' count, max |c|, max |b|
 comptime IP_RES_ROW = 2     # (m) b tau - A x; the row's term of the dual objective
 comptime IP_ATY = 3         # (cols) A' of a row vector; arg 0: y into rd, 1: q into xq, 2: dy into dx
 comptime IP_RES_COL = 4     # (cols) v, w, the dual residual, the column's terms
-comptime IP_RED = 5         # (ch) the chunks' partial sums; arg 1: IR_D is a least, not a greatest
+comptime IP_RED = 5         # (ch) the chunks' partial sums; arg 0: the residuals', all of them; 1: IR_D alone, the least; 2: IR_A, IR_B, IR_ROW_SUM
 comptime IP_TEST = 6        # (1) the residuals' norms, mu, I4, I5, I7, the limits
 comptime IP_THETA = 7       # (cols) Theta, g, g2, the tau equation's term, the predictor's targets
 comptime IP_DEN_T = 8       # (1) the tau equation's pivot takes the columns' terms
@@ -215,6 +215,11 @@ comptime IP_DIAG = 28       # (m) the diagonal of A Theta A' kept for I3 (before
 comptime IP_FACE = 29       # (n) I6: the face's bounds and the cost into the crossover's solve words
 comptime IP_OWN = 30        # (n) I6: the caller's own bounds there
 comptime IP_CROSS_ROW = 31  # (m) I6: row i and its right-hand side into the crossover's rows
+comptime IP_SCALE = 32      # (m) row i's nonzeros times Theta, side by side: every entry of A Theta A' in row i reads them
+
+#: the columns a host worker takes of `ip_aty_block`: whole cache lines of float64 words. It decides which worker forms a
+#: column, never what it computes
+comptime IPM_BLOCK = 64
 
 
 @always_inline
@@ -224,10 +229,11 @@ def _ipm_chunks(n: Int, mub: Int, m: Int) -> Int:
 
 @always_inline
 def _ipm_words(n: Int, mub: Int, meq: Int) -> Int:
-    """The iteration's own UInt64 words: the rows' block (m x n), the normal matrix (m x m), eight row vectors,
-    twenty-four column vectors (n + m_ub columns), the caller's bounds (2 n), the state's words and the partial sums."""
+    """The iteration's own UInt64 words: the rows' block and its nonzeros times Theta (m x n each), the normal matrix
+    (m x m), eight row vectors, twenty-four column vectors (n + m_ub columns), the caller's bounds (2 n), the state's
+    words and the partial sums."""
     var m = mub + meq
-    return m * n + m * m + 8 * m + 24 * (n + mub) + 2 * n + IC_LEN + IR_SLOTS * _ipm_chunks(n, mub, m)
+    return 2 * m * n + m * m + 8 * m + 24 * (n + mub) + 2 * n + IC_LEN + IR_SLOTS * _ipm_chunks(n, mub, m)
 
 
 @always_inline
@@ -264,7 +270,8 @@ struct IpLayout(ImplicitlyCopyable, Movable):
     var cr: Int
     var ch: Int    # the words of one slot of partial sums
     var a: Int
-    var mm: Int
+    var ath: Int   # row i's nonzeros times Theta: ath + i n + e (IP_SCALE)
+    var mm: Int    # below the diagonal M, then its factor; above it the factor's columns again, each as a row (IP_CH_COL)
     var bt: Int
     var y: Int
     var dy: Int
@@ -310,15 +317,15 @@ struct IpLayout(ImplicitlyCopyable, Movable):
 @always_inline
 def _ipm_layout(n: Int, m: Int, mub: Int) -> IpLayout:
     var c = n + mub
-    var mm = m * n
+    var mm = 2 * m * n
     var bt = mm + m * m
     var lo = bt + 8 * m
     var ulo = lo + 24 * c
     var sc = ulo + 2 * n
     var inz = c
     var ist = inz + m * n + m
-    return IpLayout(n, m, mub, c, lp_width(c), lp_chunks(c), lp_width(m), lp_chunks(m), _ipm_chunks(n, mub, m), 0, mm,
-                    bt, bt + m, bt + 2 * m, bt + 3 * m, bt + 4 * m, bt + 5 * m, bt + 6 * m, bt + 7 * m, lo, lo + c,
+    return IpLayout(n, m, mub, c, lp_width(c), lp_chunks(c), lp_width(m), lp_chunks(m), _ipm_chunks(n, mub, m), 0, m * n,
+                    mm, bt, bt + m, bt + 2 * m, bt + 3 * m, bt + 4 * m, bt + 5 * m, bt + 6 * m, bt + 7 * m, lo, lo + c,
                     lo + 2 * c, lo + 3 * c, lo + 4 * c, lo + 5 * c, lo + 6 * c, lo + 7 * c, lo + 8 * c, lo + 9 * c,
                     lo + 10 * c, lo + 11 * c, lo + 12 * c, lo + 13 * c, lo + 14 * c, lo + 15 * c, lo + 16 * c,
                     lo + 17 * c, lo + 18 * c, lo + 19 * c, lo + 20 * c, lo + 21 * c, lo + 22 * c, lo + 23 * c, ulo, sc,
@@ -346,11 +353,37 @@ def ip_count[S: Int](P: IpLayout) -> Int:
 
 
 @always_inline
+def ip_first[S: Int](P: IpLayout, arg: Int) -> Int:
+    """The first cell of stage S that has work: the rows behind the factor's column, or behind the unknown just solved."""
+    comptime if S == IP_CH_COL or S == IP_CH_TRAIL:
+        return arg + 1
+    elif S == IP_FWD_UPD:
+        return _ip_unknown(P, arg) + 1
+    else:
+        return 0
+
+
+@always_inline
+def ip_end[S: Int](P: IpLayout, arg: Int) -> Int:
+    """One past the last cell of stage S that has work: the back substitution's are the rows above its unknown."""
+    comptime if S == IP_BACK_UPD:
+        return _ip_unknown(P, arg)
+    else:
+        return ip_count[S](P)
+
+
+@always_inline
+def _ip_unknown(P: IpLayout, arg: Int) -> Int:
+    """The unknown k of a substitution's arg = which m + k."""
+    return arg if arg < P.m else arg - P.m
+
+
+@always_inline
 def ip_span[S: Int](P: IpLayout) -> Int:
     """About the words one cell of stage S reads (what a driver cuts a launch by, and the host's split)."""
     comptime if S == IP_ATY or S == IP_CH_TRAIL or S == IP_CROSS_ROW:
         return P.m + P.n
-    elif S == IP_RES_ROW or S == IP_AX or S == IP_M:
+    elif S == IP_RES_ROW or S == IP_AX or S == IP_M or S == IP_SCALE:
         return P.n
     elif S == IP_SETUP_RED or S == IP_RED:
         return P.wc + P.wr
@@ -506,9 +539,50 @@ def _ip_step_ratio(P: IpLayout, ws: VW, kd: Int, j: Int, dtau: D64) -> D64:
 
 
 @always_inline
-def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
-    """Cell t of stage S (module note; the stages' list says what `arg` is). `L`, `D`: the crossover's layouts, which
-    the three stages of I6 write."""
+def _ip_idle[QUEUED: Bool](P: IpLayout, wi: VI) -> Bool:
+    """Whether the run is over, for a cell of a launch the host queued before it could know (`QUEUED`). `ip_iterate`
+    returns at the test that ends the run, so no cell it calls asks."""
+    comptime if QUEUED:
+        return _ist(P, wi, II_RUN) == 0
+    else:
+        return False
+
+
+@always_inline
+def _ip_aty_from(P: IpLayout, arg: Int) -> Int:
+    """The row vector IP_ATY's `arg` names."""
+    return P.y if arg == 0 else (P.q if arg == 1 else P.dy)
+
+
+@always_inline
+def _ip_aty_into(P: IpLayout, arg: Int) -> Int:
+    """The column vector IP_ATY's `arg` names."""
+    return P.rd if arg == 0 else (P.xq if arg == 1 else P.dx)
+
+
+@always_inline
+def ip_aty_block(P: IpLayout, ws: VW, arg: Int, lo: Int, hi: Int):
+    """Columns lo to hi of IP_ATY, for a thread that owns them all: the words its cells write, each column's terms in the
+    same ascending order from the same +0, but A is read a row at a time, in its own order (a cell reads one word of
+    every row)."""
+    var yoff = _ip_aty_from(P, arg)
+    var dst = _ip_aty_into(P, arg)
+    var top = min(hi, P.n)
+    for j in range(lo, top):  # native data loop (over the variables)
+        ws[dst + j] = D64_ZERO
+    for i in range(P.m):  # native data loop (over the rows, ascending)
+        var y = ws[yoff + i]
+        if not deq(y, D64_ZERO):  # (a row whose word is 0 adds only zeros)
+            ds_add_row(ws, dst, P.a + i * P.n, y, lo, top)
+    for j in range(max(lo, P.n), hi):  # native data loop (over the slacks: a slack's column is its row's word)
+        ws[dst + j] = ws[yoff + j - P.n]
+
+
+@always_inline
+def ip_cell[S: Int, QUEUED: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
+    """Cell t of stage S (module note; the stages' list says what `arg` is). `QUEUED`: a device launch, which may have
+    been queued behind the run's end (`_ip_idle`). `L`, `D`: the crossover's layouts, which the three stages of I6
+    write."""
     var n = P.n
     var m = P.m
     comptime if S == IP_SETUP_RED:
@@ -559,21 +633,15 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         _iput(P, wi, II_STALLS, 0)
         _iput(P, wi, II_MAXITER, arg)
     elif S == IP_RES_ROW:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         ws[P.rp + t] = dsub(dmul(ws[P.bt + t], _isc(P, ws, IC_TAU)), _ip_row_times(P, ws, wi, P.x, t))
         ws[P.tr + t] = dmul(ws[P.bt + t], ws[P.y + t])
     elif S == IP_ATY:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
-        var yoff = P.y
-        var dst = P.rd
-        if arg == 1:
-            yoff = P.q
-            dst = P.xq
-        elif arg == 2:
-            yoff = P.dy
-            dst = P.dx
+        var yoff = _ip_aty_from(P, arg)
+        var dst = _ip_aty_into(P, arg)
         if t >= n:
             ws[dst + t] = ws[yoff + t - n]  # a slack's column is its row's word
         else:
@@ -584,7 +652,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
                     acc = dadd(acc, dmul(ws[P.a + i * n + t], y))
             ws[dst + t] = acc
     elif S == IP_RES_COL:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var kd = Int(wi[P.ikind + t])
         var pobj = D64_ZERO
@@ -615,33 +683,43 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         ws[P.tc + t] = comp
         ws[P.td + t] = dabs(r)
     elif S == IP_RED:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
+            return
+        # (`arg` read once a chunk, and each place folds the slots its next stage reads and no other)
+        var c0 = t * P.wc
+        var c1 = min(P.cols, (t + 1) * P.wc)
+        if arg == 1:
+            var least = D64_INF
+            for j in range(c0, c1):  # native data loop (over one chunk of the columns)
+                least = dmin(least, ws[P.td + j])
+            ws[P.part + IR_D * P.ch + t] = least
             return
         var sa = D64_ZERO
         var sb = D64_ZERO
-        var sc = D64_ZERO
-        var ext = D64_INF if arg == 1 else D64_ZERO
-        for j in range(t * P.wc, min(P.cols, (t + 1) * P.wc)):  # native data loop (over one chunk of the columns, ascending)
+        for j in range(c0, c1):  # native data loop (over one chunk of the columns, ascending)
             sa = dadd(sa, ws[P.ta + j])
             sb = dadd(sb, ws[P.tb + j])
-            sc = dadd(sc, ws[P.tc + j])
-            if arg == 1:
-                ext = dmin(ext, ws[P.td + j])
-            else:
-                ext = dmax(ext, ws[P.td + j])
         var sr = D64_ZERO
-        var rmax = D64_ZERO
         for i in range(t * P.wr, min(m, (t + 1) * P.wr)):  # native data loop (over one chunk of the rows, ascending)
             sr = dadd(sr, ws[P.tr + i])
-            rmax = dmax(rmax, dabs(ws[P.rp + i]))
         ws[P.part + IR_A * P.ch + t] = sa
         ws[P.part + IR_B * P.ch + t] = sb
-        ws[P.part + IR_C * P.ch + t] = sc
-        ws[P.part + IR_D * P.ch + t] = ext
         ws[P.part + IR_ROW_SUM * P.ch + t] = sr
+        if arg != 0:
+            return
+        var sc = D64_ZERO
+        var most = D64_ZERO
+        for j in range(c0, c1):  # native data loop (over one chunk of the columns, ascending)
+            sc = dadd(sc, ws[P.tc + j])
+            most = dmax(most, ws[P.td + j])
+        var rmax = D64_ZERO
+        for i in range(t * P.wr, min(m, (t + 1) * P.wr)):  # native data loop (over one chunk of the rows)
+            rmax = dmax(rmax, dabs(ws[P.rp + i]))
+        ws[P.part + IR_C * P.ch + t] = sc
+        ws[P.part + IR_D * P.ch + t] = most
         ws[P.part + IR_ROW_MAX * P.ch + t] = rmax
     elif S == IP_TEST:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var tau = _isc(P, ws, IC_TAU)
         var kappa = _isc(P, ws, IC_KAPPA)
@@ -704,7 +782,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         _iset(P, ws, IC_LEAST_MU, dmin(_isc(P, ws, IC_LEAST_MU), mu))
         _iset(P, ws, IC_DEN, ddiv(kappa, tau))  # the tau equation's own term
     elif S == IP_THETA:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         # Theta, the tau column (g, g2), the column's term of the tau equation's pivot, the predictor's targets
         var kd = Int(wi[P.ikind + t])
@@ -740,14 +818,12 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         ws[P.g2 + t] = g2
         ws[P.tn + t] = dmul(th, g)
         ws[P.ta + t] = term
-        ws[P.tb + t] = D64_ZERO
-        ws[P.tc + t] = D64_ZERO
     elif S == IP_DEN_T:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         _iset(P, ws, IC_DEN, dadd(_isc(P, ws, IC_DEN), _ip_sum(P, ws, IR_A, P.cc)))
     elif S == IP_AX:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var along = _ip_row_times(P, ws, wi, P.tn, t)
         if arg == 0:
@@ -755,7 +831,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         else:
             ws[P.dy + t] = dadd(dmul(_isc(P, ws, IC_ETA), ws[P.rp + t]), along)  # M p = eta r_p + A Theta h
     elif S == IP_M:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var i = t // m
         var k = t - i * m
@@ -764,16 +840,22 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         var acc = D64_ZERO
         for e in range(Int(wi[P.inzc + i])):  # native data loop (over row i's nonzeros, ascending)
             var j = Int(wi[P.inz + i * n + e])
-            acc = dadd(acc, dmul(dmul(ws[P.a + i * n + j], ws[P.th + j]), ws[P.a + k * n + j]))
+            acc = dadd(acc, dmul(ws[P.ath + i * n + e], ws[P.a + k * n + j]))
         if i == k and i < P.mub:
             acc = dadd(acc, ws[P.th + n + i])  # a slack adds its Theta to its row's diagonal
         ws[P.mm + t] = acc
+    elif S == IP_SCALE:
+        if _ip_idle[QUEUED](P, wi):
+            return
+        for e in range(Int(wi[P.inzc + t])):  # native data loop (over row t's nonzeros)
+            var j = Int(wi[P.inz + t * n + e])
+            ws[P.ath + t * n + e] = dmul(ws[P.a + t * n + j], ws[P.th + j])
     elif S == IP_DIAG:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         ws[P.dg + t] = ws[P.mm + t * m + t]
     elif S == IP_CH_PIVOT:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var s = ws[P.mm + arg * m + arg]
         var band = arg + 2  # I3: the rounding band of this pivot, in unit roundoffs, at least 128
@@ -786,59 +868,54 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         ws[P.mm + arg * m + arg] = root
         _iput(P, wi, II_SOUND, 1 if sound else 0)
     elif S == IP_CH_COL:
-        if _ist(P, wi, II_RUN) == 0 or t <= arg:
+        if _ip_idle[QUEUED](P, wi):
             return
+        var l = D64_ZERO
         if _ist(P, wi, II_SOUND) != 0:
-            ws[P.mm + t * m + arg] = trsm_pivot_d64(ws[P.mm + t * m + arg], ws[P.mm + arg * m + arg])
-        else:
-            ws[P.mm + t * m + arg] = D64_ZERO
+            l = trsm_pivot_d64(ws[P.mm + t * m + arg], ws[P.mm + arg * m + arg])
+        ws[P.mm + t * m + arg] = l
+        ws[P.mm + arg * m + t] = l  # the column again as row `arg` above the diagonal: its readers take it in memory's order
     elif S == IP_CH_TRAIL:
-        if _ist(P, wi, II_RUN) == 0 or t <= arg:
+        if _ip_idle[QUEUED](P, wi):
             return
         var l = ws[P.mm + t * m + arg]
         if deq(l, D64_ZERO):
             return  # (a zero in the column takes nothing from the row)
         for k in range(arg + 1, t + 1):  # native data loop (over row t's entries behind the column)
-            ws[P.mm + t * m + k] = trsm_term_d64(l, ws[P.mm + k * m + arg], ws[P.mm + t * m + k])
+            ws[P.mm + t * m + k] = trsm_term_d64(l, ws[P.mm + arg * m + k], ws[P.mm + t * m + k])
     elif S == IP_FWD_PIV or S == IP_BACK_PIV:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
-        var which = arg // m
-        var k = arg - which * m
-        var voff = P.q if which == 0 else P.dy
+        var k = _ip_unknown(P, arg)
+        var voff = P.q if arg < m else P.dy
         ws[voff + k] = trsm_pivot_d64(ws[voff + k], ws[P.mm + k * m + k])
     elif S == IP_FWD_UPD or S == IP_BACK_UPD:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
-        var which = arg // m
-        var k = arg - which * m
-        var voff = P.q if which == 0 else P.dy
-        comptime if S == IP_FWD_UPD:
-            if t > k:
-                ws[voff + t] = trsm_term_d64(ws[P.mm + t * m + k], ws[voff + k], ws[voff + t])
-        else:
-            if t < k:
-                ws[voff + t] = trsm_term_d64(ws[P.mm + k * m + t], ws[voff + k], ws[voff + t])
+        # row k of the block: below the diagonal the factor's row k (backward), above it its column k (forward)
+        var k = _ip_unknown(P, arg)
+        var voff = P.q if arg < m else P.dy
+        ws[voff + t] = trsm_term_d64(ws[P.mm + k * m + t], ws[voff + k], ws[voff + t])
     elif S == IP_ROW_TERM:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var voff = P.q if arg == 0 else P.dy
         ws[P.tr + t] = dmul(ws[P.bt + t], ws[voff + t])
     elif S == IP_XQ:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var xq = dmul(ws[P.th + t], dsub(ws[P.xq + t], ws[P.g + t]))
         ws[P.xq + t] = xq
         ws[P.ta + t] = dmul(ws[P.g2 + t], xq)
     elif S == IP_DEN_Q:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         # the pivot b'q - g2'x_q + (the tau terms); then the predictor: the residuals whole, the target -tau kappa
         _iset(P, ws, IC_DEN, dsub(dadd(_isc(P, ws, IC_DEN), _ip_sum(P, ws, IR_ROW_SUM, P.cr)), _ip_sum(P, ws, IR_A, P.cc)))
         _iset(P, ws, IC_ETA, D64_ONE)
         _iset(P, ws, IC_RCT, dneg(dmul(_isc(P, ws, IC_TAU), _isc(P, ws, IC_KAPPA))))
     elif S == IP_DIR_H:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var kd = Int(wi[P.ikind + t])
         var h = dmul(_isc(P, ws, IC_ETA), ws[P.rd + t])
@@ -855,13 +932,13 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         ws[P.tn + t] = dmul(ws[P.th + t], h)
         ws[P.ta + t] = term
     elif S == IP_DIR_X:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var xp = dmul(ws[P.th + t], dsub(ws[P.dx + t], ws[P.h + t]))  # x_p = Theta (A'p - h)
         ws[P.dx + t] = xp
         ws[P.tb + t] = dmul(ws[P.g2 + t], xp)
     elif S == IP_DIR_TAU:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var tau = _isc(P, ws, IC_TAU)
         var rct = _isc(P, ws, IC_RCT)
@@ -871,7 +948,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
         _iset(P, ws, IC_DTAU, dtau)
         _iset(P, ws, IC_DKAPPA, ddiv(dsub(rct, dmul(_isc(P, ws, IC_KAPPA), dtau)), tau))
     elif S == IP_DIR_FIN:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var dtau = _isc(P, ws, IC_DTAU)
         if t >= P.cols:
@@ -889,7 +966,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
                 ws[P.dzu + t] = ddiv(dsub(ws[P.rcu + t], dmul(ws[P.zu + t], dwj)), ws[P.w + t])
             ws[P.td + t] = _ip_step_ratio(P, ws, kd, t, dtau)
     elif S == IP_STEP:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         # min(1, alpha0 times the largest step that keeps v, w, zl, zu, tau and kappa nonnegative)
         var tau = _isc(P, ws, IC_TAU)
@@ -920,7 +997,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
             _iset(P, ws, IC_KAPPA, dadd(kappa, dmul(alpha, dkappa)))
             _iput(P, wi, II_NIT, _ist(P, wi, II_NIT) + 1)
     elif S == IP_CORR:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var kd = Int(wi[P.ikind + t])
         var dtau = _isc(P, ws, IC_DTAU)
@@ -932,7 +1009,7 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
             var dwj = dsub(dmul(ws[P.hi + t], dtau), ws[P.dx + t])
             ws[P.rcu + t] = dsub(dsub(gmu, dmul(ws[P.w + t], ws[P.zu + t])), dmul(dwj, ws[P.dzu + t]))
     elif S == IP_UPDATE:
-        if _ist(P, wi, II_RUN) == 0:
+        if _ip_idle[QUEUED](P, wi):
             return
         var alpha = _isc(P, ws, IC_ALPHA)
         if t >= P.cols:
@@ -966,18 +1043,28 @@ def ip_cell[S: Int](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: 
 
 @always_inline
 def ip_go[S: Int, PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
-    """Stage S: its cells one after another, or (`PAR`: on the host, one large problem) across the host's workers."""
-    var count = ip_count[S](P)
+    """Stage S: its cells that have work, one after another, or (`PAR`: on the host, one large problem) across the host's
+    workers. A' of a row vector runs by blocks of columns (`ip_aty_block`: the cells' words)."""
+    var first = ip_first[S](P, arg)
+    var count = ip_end[S](P, arg) - first
     comptime if PAR:
         from core.host_parallel import host_parallelize
 
-        def unit(t: Int) {imm P, imm L, imm D, imm ws, imm wi, imm arg}:
-            ip_cell[S](P, L, D, ws, wi, arg, t)
+        comptime if S == IP_ATY:
+            def block(t: Int) {imm P, imm ws, imm arg}:
+                ip_aty_block(P, ws, arg, t * IPM_BLOCK, min(P.cols, (t + 1) * IPM_BLOCK))
 
-        host_parallelize(unit, count, count * ip_span[S](P))
+            host_parallelize(block, (count + IPM_BLOCK - 1) // IPM_BLOCK, count * ip_span[S](P))
+        else:
+            def unit(t: Int) {imm P, imm L, imm D, imm ws, imm wi, imm arg, imm first}:
+                ip_cell[S, False](P, L, D, ws, wi, arg, first + t)
+
+            host_parallelize(unit, count, count * ip_span[S](P))
+    elif S == IP_ATY:
+        ip_aty_block(P, ws, arg, 0, count)
     else:
-        for t in range(count):  # native data loop (over the cells of one stage)
-            ip_cell[S](P, L, D, ws, wi, arg, t)
+        for t in range(first, first + count):  # native data loop (over the cells of one stage)
+            ip_cell[S, False](P, L, D, ws, wi, arg, t)
 
 
 @always_inline
@@ -1003,7 +1090,7 @@ def _ip_direction[PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: 
     ip_go[IP_ROW_TERM, PAR](P, L, D, ws, wi, 1)
     ip_go[IP_ATY, PAR](P, L, D, ws, wi, 2)
     ip_go[IP_DIR_X, PAR](P, L, D, ws, wi, 0)
-    ip_go[IP_RED, PAR](P, L, D, ws, wi, 0)
+    ip_go[IP_RED, PAR](P, L, D, ws, wi, 2)
     ip_go[IP_DIR_TAU, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_DIR_FIN, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_RED, PAR](P, L, D, ws, wi, 1)
@@ -1022,10 +1109,11 @@ def ip_iterate[PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI)
     if _ist(P, wi, II_RUN) == 0:
         return
     ip_go[IP_THETA, PAR](P, L, D, ws, wi, 0)
-    ip_go[IP_RED, PAR](P, L, D, ws, wi, 0)
+    ip_go[IP_RED, PAR](P, L, D, ws, wi, 2)
     ip_go[IP_DEN_T, PAR](P, L, D, ws, wi, 0)
     # M q = b + A Theta g;  x_q = Theta (A'q - g)
     ip_go[IP_AX, PAR](P, L, D, ws, wi, 0)
+    ip_go[IP_SCALE, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_M, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_DIAG, PAR](P, L, D, ws, wi, 0)
     for j in range(m):  # native data loop (over the columns of the factor)
@@ -1036,7 +1124,7 @@ def ip_iterate[PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: VW, wi: VI)
     ip_go[IP_ROW_TERM, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_ATY, PAR](P, L, D, ws, wi, 1)
     ip_go[IP_XQ, PAR](P, L, D, ws, wi, 0)
-    ip_go[IP_RED, PAR](P, L, D, ws, wi, 0)
+    ip_go[IP_RED, PAR](P, L, D, ws, wi, 2)
     ip_go[IP_DEN_Q, PAR](P, L, D, ws, wi, 0)
     # the predictor, then the corrector (one loop holds the one direction: a kernel holds it once)
     for part in range(2):  # small-loop(the predictor and the corrector)

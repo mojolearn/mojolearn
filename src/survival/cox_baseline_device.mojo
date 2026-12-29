@@ -32,7 +32,7 @@ from survival.cox_baseline import (
     BaselineColumn, CoxBaselineRequest, CoxCurveRequest, cox_baseline_fit, cb_model_knots, cb_check_knots,
     cb_time_width, cb_time_body, cb_row_body, cb_start_body, cb_event_key_body, cb_knot_body, cb_table_body,
     cb_log_cumulative_body, cb_curve_body, cb_standardize_body, cb_eta_body, cb_score_body, cb_column_body,
-    cb_median_body, cb_knot_rows, cb_stratum_places, cb_shifts, cb_parameters, COX_BASELINE_SPLINE,
+    cb_median_body, cb_knot_rows, cb_stratum_places, cb_shifts, cb_parameters, COX_BASELINE_PIECEWISE, COX_BASELINE_SPLINE,
     RUN_COX_BASELINE_FIT, RUN_COX_BASELINE_CURVE,
 )
 
@@ -82,17 +82,17 @@ def k_cb_knot(k: Int32, events: Int32, keys: WP64, ids: IP32, dst: WP64):
         cb_knot_body(j, Int(k), Int(events), keys, ids, dst)
 
 
-def k_cb_time(model: Int32, t: WP64, entry: WP64, has_entry: Int32, knots: WP64, k: Int32, dst: WP64, n: Int32):
+def k_cb_time[model: Int](t: WP64, entry: WP64, has_entry: Int32, knots: WP64, k: Int32, dst: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        cb_time_body(i, Int(model), t, entry, has_entry != 0, knots, Int(k), dst)
+        cb_time_body[model](i, t, entry, has_entry != 0, knots, Int(k), dst)
 
 
-def k_cb_rows(model: Int32, z: WP64, p: Int32, time: WP64, k: Int32, codes: IP32, has_strata: Int32, e: WP64, w: WP64,
+def k_cb_rows[model: Int](z: WP64, p: Int32, time: WP64, k: Int32, codes: IP32, has_strata: Int32, e: WP64, w: WP64,
               b: WP64, big_p: Int32, width: Int32, dst: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        cb_row_body(i, Int(model), z, Int(p), time, Int(k), codes, has_strata != 0, e, w, b, Int(big_p), Int(width), dst)
+        cb_row_body[model](i, z, Int(p), time, Int(k), codes, has_strata != 0, e, w, b, Int(big_p), Int(width), dst)
 
 
 def k_cb_score(rows: WP64, width: Int32, big_p: Int32, dst: WP64, n: Int32):
@@ -107,20 +107,20 @@ def k_cb_eta(z: WP64, b: WP64, p: Int32, dst: WP64, n: Int32):
         cb_eta_body(i, z, b, Int(p), dst)
 
 
-def k_cb_table(model: Int32, times: WP64, strata: Int32, knots: WP64, k: Int32, b: WP64, p: Int32, shifts: WP64,
+def k_cb_table[model: Int](times: WP64, strata: Int32, knots: WP64, k: Int32, b: WP64, p: Int32, shifts: WP64,
                hazard: WP64, cumulative: WP64, survival: WP64, cells: Int32):
     var c = _tid()
     if c < Int(cells):
-        cb_table_body(c, Int(model), times, Int(strata), knots, Int(k), b, Int(p), shifts, hazard, cumulative, survival)
+        cb_table_body[model](c, times, Int(strata), knots, Int(k), b, Int(p), shifts, hazard, cumulative, survival)
 
 
-def k_cb_level(model: Int32, times: WP64, strata: Int32, knots: WP64, k: Int32, params: WP64, p: Int32, dst: WP64,
+def k_cb_level[model: Int](times: WP64, strata: Int32, knots: WP64, k: Int32, params: WP64, p: Int32, dst: WP64,
                cells: Int32):
     var c = _tid()
     if c < Int(cells):
         var s = Int(strata)
-        dst[unsafe_offset=c] = cb_log_cumulative_body(times[unsafe_offset=c // s], Int(model), knots, Int(k), params,
-                                                      Int(p), c % s)
+        dst[unsafe_offset=c] = cb_log_cumulative_body[model](times[unsafe_offset=c // s], knots, Int(k), params,
+                                                             Int(p), c % s)
 
 
 def k_cb_curve(x: WP64, params: WP64, p: Int32, codes: IP32, strata: Int32, levels: WP64, nt: Int32, m: Int32,
@@ -242,19 +242,34 @@ struct DeviceBaseline(BaselineColumn, Movable):
             for j in range(k):  # small-loop(the knots)
                 fp(self.r.knots)[unsafe_offset=j] = knots[k + j]
         cb_check_knots(self.r.model, k, knots)
-        ctx.enqueue_function[k_cb_time](
-            Int32(self.r.model), _dp(self.t), _dp(self.entry), has_entry, _dp(self.knots), Int32(k), _dp(self.time),
-            Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
-        )
+        if self.r.model == COX_BASELINE_PIECEWISE:
+            self._times[COX_BASELINE_PIECEWISE]()
+        else:
+            self._times[COX_BASELINE_SPLINE]()
         ctx.synchronize()  # x, mean and std are read by the queued standardization
         _ = x^
         _ = mean^
         _ = std^
 
-    def _rows(mut self, mut b: DeviceBuffer[DType.uint64], p: Int, big_p: Int) raises:
+    def _times[model: Int](mut self) raises:
+        """The rows' time part, queued."""
         var n = self.r.fit.n
-        self.ctx.enqueue_function[k_cb_rows](
-            Int32(self.r.model), _dp(self.z), Int32(p), _dp(self.time), Int32(self.r.k), _dp(self.codes),
+        self.ctx.enqueue_function[k_cb_time[model]](
+            _dp(self.t), _dp(self.entry), Int32(1) if self.r.fit.has_entry else Int32(0), _dp(self.knots), Int32(self.r.k),
+            _dp(self.time), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+
+    def _rows(mut self, mut b: DeviceBuffer[DType.uint64], p: Int, big_p: Int) raises:
+        """Every row's words at the parameters `b`, queued: the model's kernel, chosen once a launch."""
+        if self.r.model == COX_BASELINE_PIECEWISE:
+            self._rows_of[COX_BASELINE_PIECEWISE](b, p, big_p)
+        else:
+            self._rows_of[COX_BASELINE_SPLINE](b, p, big_p)
+
+    def _rows_of[model: Int](mut self, mut b: DeviceBuffer[DType.uint64], p: Int, big_p: Int) raises:
+        var n = self.r.fit.n
+        self.ctx.enqueue_function[k_cb_rows[model]](
+            _dp(self.z), Int32(p), _dp(self.time), Int32(self.r.k), _dp(self.codes),
             Int32(1) if self.r.fit.has_strata else Int32(0), _dp(self.e), _dp(self.w), _dp(b), Int32(big_p),
             Int32(1 + big_p + tri_count(big_p)), _dp(self.rows), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
@@ -353,10 +368,16 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var survival = surv_new_w(ctx, cells)
         var b = surv_up_list(ctx, theta)
         var shifts = surv_up_list(ctx, self._median_shifts(theta))
-        ctx.enqueue_function[k_cb_table](
-            Int32(self.r.model), _dp(times), Int32(strata), _dp(self.knots), Int32(k), _dp(b), Int32(f.p), _dp(shifts),
-            _dp(hazard), _dp(cumulative), _dp(survival), Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
-        )
+        if self.r.model == COX_BASELINE_PIECEWISE:
+            ctx.enqueue_function[k_cb_table[COX_BASELINE_PIECEWISE]](
+                _dp(times), Int32(strata), _dp(self.knots), Int32(k), _dp(b), Int32(f.p), _dp(shifts), _dp(hazard),
+                _dp(cumulative), _dp(survival), Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_cb_table[COX_BASELINE_SPLINE]](
+                _dp(times), Int32(strata), _dp(self.knots), Int32(k), _dp(b), Int32(f.p), _dp(shifts), _dp(hazard),
+                _dp(cumulative), _dp(survival), Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
         surv_down_w(ctx, hazard, cells, f.out_hazard)
         surv_down_w(ctx, cumulative, cells, f.out_cumulative)
         surv_down_w(ctx, survival, cells, f.out_survival)
@@ -406,10 +427,16 @@ def cox_baseline_curve_device(r: CoxCurveRequest) raises:
     var cells = r.nt * r.strata
     var levels = surv_new_w(ctx, cells)
     var dst = surv_new_w(ctx, r.m * r.nt)
-    ctx.enqueue_function[k_cb_level](
-        Int32(r.model), _dp(times), Int32(r.strata), _dp(kb), Int32(r.k), _dp(params), Int32(r.p), _dp(levels),
-        Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
+    if r.model == COX_BASELINE_PIECEWISE:
+        ctx.enqueue_function[k_cb_level[COX_BASELINE_PIECEWISE]](
+            _dp(times), Int32(r.strata), _dp(kb), Int32(r.k), _dp(params), Int32(r.p), _dp(levels), Int32(cells),
+            grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[k_cb_level[COX_BASELINE_SPLINE]](
+            _dp(times), Int32(r.strata), _dp(kb), Int32(r.k), _dp(params), Int32(r.p), _dp(levels), Int32(cells),
+            grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
     ctx.enqueue_function[k_cb_curve](
         _dp(x), _dp(params), Int32(r.p), _dp(codes), Int32(r.strata), _dp(levels), Int32(r.nt), Int32(r.m),
         Int32(1) if r.want_survival else Int32(0), _dp(dst),

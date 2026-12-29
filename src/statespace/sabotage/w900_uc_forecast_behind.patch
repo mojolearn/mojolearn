@@ -4,6 +4,6 @@ diff --git a/statespace/structural.mojo b/statespace/structural.mojo
 @@ -109,4 +109,4 @@
          for i in range(n):
              moved[unsafe_offset=i] = tdot[W](f.unsafe_offset(i * n), 1, state, 1, n)
--        o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, moved, ws)
-+        o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, state, ws)  # SABOTAGE w900-uc-forecast-behind: every forecast is the step before it, both columns: series 0 begins with step 23's -0.5 + 23/32 - 0.125 = 0.09375 for step 24's 0.5
+-        o[unsafe_offset=t] = _uc_observe[W](xs, kx, n, xr, t, moved, ws)
++        o[unsafe_offset=t] = _uc_observe[W](xs, kx, n, xr, t, state, ws)  # SABOTAGE w900-uc-forecast-behind: every forecast is the step before it, both columns: series 0 begins with step 23's -0.5 + 23/32 - 0.125 = 0.09375 for step 24's 0.5
          copy_words(state, moved, n)

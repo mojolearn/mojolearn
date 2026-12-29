@@ -146,7 +146,7 @@ def cb_interval_body(t: UInt64, breaks: WP64, k: Int) -> Int:
 
 
 @always_inline
-def cb_time_body(i: Int, model: Int, t: WP64, entry: WP64, has_entry: Bool, knots: WP64, k: Int, dst: WP64):
+def cb_time_body[model: Int](i: Int, t: WP64, entry: WP64, has_entry: Bool, knots: WP64, k: Int, dst: WP64):
     """Row i's time part (`cb_time_width`), the same at every parameter."""
     var row = dst.unsafe_offset(i * cb_time_width(k))
     var ti = t[unsafe_offset=i]
@@ -154,7 +154,7 @@ def cb_time_body(i: Int, model: Int, t: WP64, entry: WP64, has_entry: Bool, knot
     var late = wgt(from_, W_ZERO)
     var u = wlog(ti)
     row[unsafe_offset=3 * k] = u
-    if model == COX_BASELINE_PIECEWISE:
+    comptime if model == COX_BASELINE_PIECEWISE:
         var at = cb_interval_body(ti, knots, k)
         for j in range(k):  # small-loop(the baseline's parameters)
             var span = cb_within_body(j, ti, knots, k)
@@ -178,7 +178,7 @@ def cb_time_body(i: Int, model: Int, t: WP64, entry: WP64, has_entry: Bool, knot
 
 
 @always_inline
-def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes: IP32, has_strata: Bool, e: WP64,
+def cb_row_body[model: Int](i: Int, z: WP64, p: Int, time: WP64, k: Int, codes: IP32, has_strata: Bool, e: WP64,
                 w: WP64, b: WP64, big_p: Int, width: Int, dst: WP64):
     """Row i's weighted log-likelihood, gradient and packed Hessian (width 1 + P + P(P + 1) / 2) at the parameters b:
     the p standardized slopes, then the baseline's (`cb_slot`). p is 0 for the null model (z is not read)."""
@@ -193,7 +193,7 @@ def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes: 
     for j in range(p):  # covariates, ascending
         eta = wadd(eta, wmul(z[unsafe_offset=i * p + j], b[unsafe_offset=j]))
     var base = 1 + big_p
-    if model == COX_BASELINE_PIECEWISE:
+    comptime if model == COX_BASELINE_PIECEWISE:
         eta = wadd(eta, b[unsafe_offset=p])
         var total = W_ZERO
         var ll = W_ZERO
@@ -364,11 +364,11 @@ def cb_median_body(s: Int, bounds: IP32, keys: WP64, ids: IP32, dst: WP64):
 
 
 @always_inline
-def cb_log_cumulative_body(t: UInt64, model: Int, knots: WP64, k: Int, params: WP64, p: Int, s: Int) -> UInt64:
+def cb_log_cumulative_body[model: Int](t: UInt64, knots: WP64, k: Int, params: WP64, p: Int, s: Int) -> UInt64:
     """log H at time t and covariates 0 in stratum s; minus infinity at a time at or before 0."""
     if not wgt(t, W_ZERO):
         return wneg(W_INF)
-    if model == COX_BASELINE_PIECEWISE:
+    comptime if model == COX_BASELINE_PIECEWISE:
         var total = W_ZERO
         for j in range(k):  # small-loop(the intervals, ascending)
             var span = cb_within_body(j, t, knots, k)
@@ -394,19 +394,19 @@ def cb_cumulative_word(level: UInt64, eta: UInt64) -> UInt64:
 
 
 @always_inline
-def cb_table_body(cell: Int, model: Int, times: WP64, strata: Int, knots: WP64, k: Int, b: WP64, p: Int, shifts: WP64,
+def cb_table_body[model: Int](cell: Int, times: WP64, strata: Int, knots: WP64, k: Int, b: WP64, p: Int, shifts: WP64,
                   hazard: WP64, cumulative: WP64, survival: WP64):
     """The baseline of one time and stratum (`cell` = time * strata + stratum) at the covariates' medians: `shifts` is
     their linear predictor in each stratum, in the units of the parameters `b`."""
     var s = cell % strata
     var t = times[unsafe_offset=cell // strata]
     var shift = shifts[unsafe_offset=s]
-    var h = cb_cumulative_word(cb_log_cumulative_body(t, model, knots, k, b, p, s), shift)
+    var h = cb_cumulative_word(cb_log_cumulative_body[model](t, knots, k, b, p, s), shift)
     cumulative[unsafe_offset=cell] = h
     survival[unsafe_offset=cell] = wexp(wneg(h))
     var rate = W_ZERO
     if wgt(t, W_ZERO):
-        if model == COX_BASELINE_PIECEWISE:
+        comptime if model == COX_BASELINE_PIECEWISE:
             var at = cb_interval_body(t, knots, k)
             rate = wadd(b[unsafe_offset=p], shift)
             if at > 0:
@@ -933,8 +933,12 @@ struct HostBaseline(BaselineColumn, Movable):
         var t_chunk = host_predict_chunk(n, t_units)
 
         def times(unit: Int) {imm n, imm t_chunk, imm model, imm tw, imm nw, imm has_entry, imm kw, imm k, imm dst}:
-            for i in range(unit * t_chunk, min((unit + 1) * t_chunk, n)):  # this task's rows
-                cb_time_body(i, model, tw, nw, has_entry, kw, k, dst)
+            if model == COX_BASELINE_PIECEWISE:  # the body is chosen once a task
+                for i in range(unit * t_chunk, min((unit + 1) * t_chunk, n)):  # this task's rows
+                    cb_time_body[COX_BASELINE_PIECEWISE](i, tw, nw, has_entry, kw, k, dst)
+            else:
+                for i in range(unit * t_chunk, min((unit + 1) * t_chunk, n)):  # this task's rows
+                    cb_time_body[COX_BASELINE_SPLINE](i, tw, nw, has_entry, kw, k, dst)
 
         host_parallelize(times, t_units)
 
@@ -999,8 +1003,12 @@ struct HostBaseline(BaselineColumn, Movable):
 
         def body(unit: Int) {imm n, imm chunk, imm model, imm zw, imm p, imm tb, imm k, imm cp, imm has_strata, imm ew,
                              imm ww, imm bw, imm big_p, imm width, imm dst}:
-            for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                cb_row_body(i, model, zw, p, tb, k, cp, has_strata, ew, ww, bw, big_p, width, dst)
+            if model == COX_BASELINE_PIECEWISE:  # the body is chosen once a task
+                for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                    cb_row_body[COX_BASELINE_PIECEWISE](i, zw, p, tb, k, cp, has_strata, ew, ww, bw, big_p, width, dst)
+            else:
+                for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                    cb_row_body[COX_BASELINE_SPLINE](i, zw, p, tb, k, cp, has_strata, ew, ww, bw, big_p, width, dst)
 
         host_parallelize(body, units)
         _ = len(theta)
@@ -1102,8 +1110,12 @@ struct HostBaseline(BaselineColumn, Movable):
 
         def table(unit: Int) {imm cells, imm chunk, imm model, imm tw, imm strata, imm kw, imm k, imm bw, imm p, imm mw,
                               imm hw, imm cw, imm sw}:
-            for cell in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
-                cb_table_body(cell, model, tw, strata, kw, k, bw, p, mw, hw, cw, sw)
+            if model == COX_BASELINE_PIECEWISE:  # the body is chosen once a task
+                for cell in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
+                    cb_table_body[COX_BASELINE_PIECEWISE](cell, tw, strata, kw, k, bw, p, mw, hw, cw, sw)
+            else:
+                for cell in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
+                    cb_table_body[COX_BASELINE_SPLINE](cell, tw, strata, kw, k, bw, p, mw, hw, cw, sw)
 
         host_parallelize(table, units)
         _ = len(shifts)
@@ -1203,8 +1215,14 @@ def cox_baseline_curve_host(r: CoxCurveRequest):
     var chunk = host_predict_chunk(cells, units)
 
     def level(unit: Int) {imm cells, imm chunk, imm tw, imm strata, imm model, imm kw, imm k, imm bw, imm p, imm lw}:
-        for c in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
-            lw[unsafe_offset=c] = cb_log_cumulative_body(tw[unsafe_offset=c // strata], model, kw, k, bw, p, c % strata)
+        if model == COX_BASELINE_PIECEWISE:  # the body is chosen once a task
+            for c in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
+                lw[unsafe_offset=c] = cb_log_cumulative_body[COX_BASELINE_PIECEWISE](tw[unsafe_offset=c // strata], kw, k, bw, p,
+                                                                                     c % strata)
+        else:
+            for c in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
+                lw[unsafe_offset=c] = cb_log_cumulative_body[COX_BASELINE_SPLINE](tw[unsafe_offset=c // strata], kw, k, bw, p,
+                                                                                  c % strata)
 
     host_parallelize(level, units)
     var m = r.m

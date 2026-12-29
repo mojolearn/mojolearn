@@ -16,7 +16,8 @@ are the same: THE SAME STATEMENTS IN THE SAME FOLD ORDER ON EVERY COLUMN.
     one LARGE problem on many device threads, a launch a stage     optimize/lp_drive.mojo `LpDrive` (the cost rule:
                                                                    optimize/words.mojo `opt_lp_spread`)
     one LARGE problem across the host's workers                    `ds_go[S, True]`
-all run `ds_cell`, and the first, second and fourth run this file's `ds_solve`; the third queues the same stages in
+all run `ds_cell` (or, where one thread owns many columns of a stage, `ds_block`: the same words, the matrix read a
+row at a time), and the first, second and fourth run this file's `ds_solve`; the third queues the same stages in
 the same order (optimize/lp_drive.mojo `drive_ds_solve`, which names each line of `ds_solve` it mirrors). The PRIMAL
 simplex method (optimize/primal_simplex_body.mojo) runs on this layout too and takes the stages the two methods
 share from here: the blocked products, the pivot's row operations, the factorization.
@@ -164,16 +165,16 @@ comptime DS_BV_PART = 4       # (m cn) row k of N x_N, a chunk of columns; arg: 
 comptime DS_BV_FIN = 5        # (m) b - N x_N; arg: gate
 comptime DS_XB_PART = 6       # (m cr) row r of B^-1 against that; arg: gate
 comptime DS_XB_FIN = 7        # (m) x_B; arg: gate
-comptime DS_PI_PART = 8       # (m cr) the prices' chunks; arg: gate
+comptime DS_PI_PART = 8       # (cr m) the prices' chunks, chunk c of price u at c m + u; arg: gate
 comptime DS_PI_FIN = 9        # (m)
-comptime DS_D_PART = 10       # (n cr) pi'a_j's chunks; arg: gate
+comptime DS_D_PART = 10       # (cr n) pi'a_j's chunks, chunk c of column j at c n + j; arg: gate
 comptime DS_D_FIN = 11        # (cols) the reduced costs; arg: gate
 comptime DS_FEAS = 12         # (cols) marks a reduced cost that does not suit the solve's bounds
 comptime DS_ZERO_COST = 13    # (cols)
 comptime DS_RUN_BEGIN = 14    # (1) arg 1: the right-hand side is 0
 comptime DS_LEAVE_PART = 15   # (cr) D1, a chunk of rows
 comptime DS_LEAVE_FIN = 16    # (1)
-comptime DS_ROW_PART = 17     # (n cr) the pivot row's chunks
+comptime DS_ROW_PART = 17     # (cr n) the pivot row's chunks, placed as DS_D_PART's
 comptime DS_ROW_FIN = 18      # (cols) alpha_j, the candidates, their breakpoints and amounts
 comptime DS_RATIO_PART = 19   # (cc) the least and the greatest breakpoint of a chunk
 comptime DS_RATIO_FIN = 20    # (1)
@@ -206,6 +207,10 @@ comptime DS_DSE = 46          # (m) D1's weights from B^-1; arg: gate
 comptime DS_REFAC_END = 47    # (1)
 comptime DS_SUIT = 48         # (cols) marks a reduced cost that does not suit the bounds at ws[arg] (n lower, n upper)
 comptime DS_STAGES = 49
+
+#: the columns a host worker takes of a stage that `ds_block` runs: whole cache lines of float64 words. It decides which
+#: worker forms a column, never what it computes
+comptime DS_BLOCK = 64
 
 
 @always_inline
@@ -314,6 +319,15 @@ def ds_count[S: Int](D: DsLayout) -> Int:
 
 
 @always_inline
+def ds_first[S: Int](arg: Int) -> Int:
+    """The first cell of stage S that has work: the elimination's cells are the rows below its pivot, row `arg`."""
+    comptime if S == DS_LU_ELIM:
+        return arg + 1
+    else:
+        return 0
+
+
+@always_inline
 def ds_span[S: Int](D: DsLayout) -> Int:
     """About the words one cell of stage S reads (what a driver cuts a launch by, and the host's split)."""
     comptime if S == DS_BV_PART or S == DS_FLIP_PART or S == DS_RES_PART:
@@ -353,12 +367,11 @@ def _ds_gate(D: DsLayout, wi: VI, gate: Int) -> Bool:
 
 
 @always_inline
-def _ds_infeasible(L: SxLayout, D: DsLayout, ws: VW, wi: VI, r: Int, mut low: Bool) -> D64:
+def _ds_infeasible(L: SxLayout, D: DsLayout, ws: VW, wi: VI, r: Int, tolp: D64, mut low: Bool) -> D64:
     """How far basic row r's value is outside its bounds by more than tol_p (`low`: below the lower one); NaN's own
     word when it is inside."""
     var jb = Int(wi[D.ib + r])
     var x = ws[L.xb + r]
-    var tolp = ws[D.sc + DC_TOLP]
     low = False
     if dlt(x, dsub(ws[D.lo + jb], tolp)):
         low = True
@@ -369,11 +382,13 @@ def _ds_infeasible(L: SxLayout, D: DsLayout, ws: VW, wi: VI, r: Int, mut low: Bo
 
 
 @always_inline
-def _ds_fold(ws: VW, at: Int, count: Int) -> D64:
-    """The chunks' partial sums at ws[at ..], ascending from +0 (the second level of THE BLOCKED FOLD)."""
+def _ds_fold(ws: VW, at: Int, count: Int, by: Int = 1) -> D64:
+    """The chunks' partial sums at ws[at], ws[at + by], .., ascending from +0 (the second level of THE BLOCKED FOLD).
+    `by`: the columns of a stage whose sums stand a chunk of rows after another (`DS_PI_PART`, `DS_D_PART`,
+    `DS_ROW_PART`)."""
     var acc = D64_ZERO
     for c in range(count):  # native data loop (over the chunks, ascending)
-        acc = dadd(acc, ws[at + c])
+        acc = dadd(acc, ws[at + c * by])
     return acc
 
 
@@ -481,7 +496,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         if Int(wi[D.ipos + n + t]) < 0:
             acc = dsub(acc, ws[D.xv + n + t])
         ws[D.tmp + t] = acc
-    elif S == DS_XB_PART or S == DS_PI_PART or S == DS_COL_PART:
+    elif S == DS_XB_PART or S == DS_COL_PART:
         comptime if S == DS_COL_PART:
             if _dst(D, wi, DS_RUN) == 0:
                 return
@@ -496,14 +511,20 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             if q < n:
                 for k in range(c * D.wr, min(m, (c + 1) * D.wr)):  # native data loop (over one chunk of row u of B^-1)
                     acc = dadd(acc, dmul(ws[L.binv + u * m + k], ws[L.s + k * n + q]))
-        elif S == DS_XB_PART:
+        else:
             for k in range(c * D.wr, min(m, (c + 1) * D.wr)):  # native data loop (over one chunk of row u of B^-1)
                 acc = dadd(acc, dmul(ws[L.binv + u * m + k], ws[D.tmp + k]))
-        else:
-            for r in range(c * D.wr, min(m, (c + 1) * D.wr)):  # native data loop (over one chunk of the basis rows)
-                var jb = Int(wi[D.ib + r])
-                if jb < n and not deq(ws[L.cost + jb], D64_ZERO):
-                    acc = dadd(acc, dmul(ws[L.cost + jb], ws[L.binv + r * m + u]))
+        ws[D.part + t] = acc
+    elif S == DS_PI_PART:
+        if not _ds_gate(D, wi, arg):
+            return
+        var c = t // m  # (a chunk's sums of every entry side by side: `ds_block` forms them a row of B^-1 at a time)
+        var u = t - c * m
+        var acc = D64_ZERO
+        for r in range(c * D.wr, min(m, (c + 1) * D.wr)):  # native data loop (over one chunk of the basis rows)
+            var jb = Int(wi[D.ib + r])
+            if jb < n and not deq(ws[L.cost + jb], D64_ZERO):
+                acc = dadd(acc, dmul(ws[L.cost + jb], ws[L.binv + r * m + u]))
         ws[D.part + t] = acc
     elif S == DS_XB_FIN:
         if not _ds_gate(D, wi, arg):
@@ -512,7 +533,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
     elif S == DS_PI_FIN:
         if not _ds_gate(D, wi, arg):
             return
-        ws[L.pi + t] = _ds_fold(ws, D.part + t * D.cr, D.cr)
+        ws[L.pi + t] = _ds_fold(ws, D.part + t, D.cr, m)
     elif S == DS_D_PART or S == DS_ROW_PART:
         comptime if S == DS_ROW_PART:
             if _dst(D, wi, DS_RUN) == 0:
@@ -520,8 +541,8 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         else:
             if not _ds_gate(D, wi, arg):
                 return
-        var j = t // D.cr
-        var c = t - j * D.cr
+        var c = t // n  # (a chunk's sums of every column side by side: `ds_block` forms them a row at a time)
+        var j = t - c * n
         var acc = D64_ZERO
         if Int(wi[D.ipos + j]) < 0:
             var v_at = L.pi
@@ -538,7 +559,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         if Int(wi[D.ipos + t]) >= 0:
             ws[D.d + t] = D64_ZERO
         elif t < n:
-            ws[D.d + t] = dsub(ws[L.cost + t], _ds_fold(ws, D.part + t * D.cr, D.cr))
+            ws[D.d + t] = dsub(ws[L.cost + t], _ds_fold(ws, D.part + t, D.cr, n))
         else:
             ws[D.d + t] = dneg(ws[L.pi + t - n])
     elif S == DS_FEAS or S == DS_SUIT:
@@ -601,11 +622,12 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         if _dst(D, wi, DS_RUN) == 0:
             return
         var bland = _dst(D, wi, DS_BLAND) != 0
+        var tolp = ws[D.sc + DC_TOLP]
         var p = -1
         var best = D64_ZERO
         for r in range(t * D.wr, min(m, (t + 1) * D.wr)):  # native data loop (over one chunk of the basis rows)
             var low = False
-            var infeas = _ds_infeasible(L, D, ws, wi, r, low)
+            var infeas = _ds_infeasible(L, D, ws, wi, r, tolp, low)
             if not deq(infeas, infeas):
                 continue
             var key = ddiv(dmul(infeas, infeas), ws[D.dse + r])
@@ -634,7 +656,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             _dput(D, wi, DS_STATUS, LP_ITERATION_LIMIT)
             return
         var low = False
-        ws[D.sc + DC_DELTA] = _ds_infeasible(L, D, ws, wi, p, low)
+        ws[D.sc + DC_DELTA] = _ds_infeasible(L, D, ws, wi, p, ws[D.sc + DC_TOLP], low)
         var jp = Int(wi[D.ib + p])
         ws[D.sc + DC_TARGET] = ws[D.lo + jp] if low else ws[D.hi + jp]
         _dput(D, wi, DS_P, p)
@@ -642,32 +664,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
     elif S == DS_ROW_FIN:
         if _dst(D, wi, DS_RUN) == 0:
             return
-        var kind = DK_NONE
-        if Int(wi[D.ipos + t]) < 0:
-            var a = D64_ZERO
-            if t < n:
-                a = _ds_fold(ws, D.part + t * D.cr, D.cr)
-            else:
-                a = ws[L.binv + _dst(D, wi, DS_P) * m + t - n]  # row p of B^-1 itself
-            ws[D.arow + t] = a
-            var lo = ws[D.lo + t]
-            var hi = ws[D.hi + t]
-            if not deq(lo, hi):
-                var at = dneg(a) if _dst(D, wi, DS_BELOW) != 0 else a
-                var lf = _finite(lo)
-                var uf = _finite(hi)
-                var x = ws[D.xv + t]
-                var tol = ws[D.sc + DC_TOL]
-                var unbound = not lf and not uf
-                var rises = (unbound or (lf and deq(x, lo))) and dgt(at, tol)
-                var falls = (unbound or (uf and deq(x, hi))) and dlt(at, dneg(tol))
-                if rises or falls:
-                    ws[D.tj + t] = ddiv(dabs(ws[D.d + t]), dabs(a))
-                    kind = DK_OPEN
-                    if lf and uf:
-                        kind = DK_BOXED
-                        ws[D.wj + t] = dmul(dabs(a), dsub(hi, lo))
-        wi[D.icand + t] = Int32(kind)
+        _ds_candidate(L, D, ws, wi, t, _dst(D, wi, DS_P), _dst(D, wi, DS_BELOW) != 0, ws[D.sc + DC_TOL])
     elif S == DS_RATIO_PART:
         if _dst(D, wi, DS_RUN) == 0:
             return
@@ -995,6 +992,37 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
 
 
 @always_inline
+def _ds_candidate(L: SxLayout, D: DsLayout, ws: VW, wi: VI, t: Int, p: Int, below: Bool, tol: D64):
+    """D2: column t of the pivot row p, whether it is a candidate, its breakpoint and its amount. `below`: the leaving
+    row is under its lower bound."""
+    var kind = DK_NONE
+    if Int(wi[D.ipos + t]) < 0:
+        var a = D64_ZERO
+        if t < D.n:
+            a = _ds_fold(ws, D.part + t, D.cr, D.n)
+        else:
+            a = ws[L.binv + p * D.m + t - D.n]  # row p of B^-1 itself
+        ws[D.arow + t] = a
+        var lo = ws[D.lo + t]
+        var hi = ws[D.hi + t]
+        if not deq(lo, hi):
+            var at = dneg(a) if below else a
+            var lf = _finite(lo)
+            var uf = _finite(hi)
+            var x = ws[D.xv + t]
+            var unbound = not lf and not uf
+            var rises = (unbound or (lf and deq(x, lo))) and dgt(at, tol)
+            var falls = (unbound or (uf and deq(x, hi))) and dlt(at, dneg(tol))
+            if rises or falls:
+                ws[D.tj + t] = ddiv(dabs(ws[D.d + t]), dabs(a))
+                kind = DK_OPEN
+                if lf and uf:
+                    kind = DK_BOXED
+                    ws[D.wj + t] = dmul(dabs(a), dsub(hi, lo))
+    wi[D.icand + t] = Int32(kind)
+
+
+@always_inline
 def _ds_leaves(D: DsLayout, wi: VI, bland: Bool, p: Int, best: D64, r: Int, key: D64) -> Bool:
     """D1 (D3 once stalled): whether row r, of quotient `key`, leaves before row p, of quotient `best` (p < 0: none
     yet)."""
@@ -1056,20 +1084,149 @@ def _ds_weight(L: SxLayout, ws: VW, m: Int, r: Int) -> D64:
 
 
 @always_inline
-def ds_go[S: Int, PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
-    """Stage S: its cells one after another, or (`PAR`: on the host, one large problem) across the host's workers.
-    The cells of a stage are independent, so which thread runs a cell moves no word."""
-    var count = ds_count[S](D)
+def ds_add_row(ws: VW, dst: Int, row: Int, scale: D64, lo: Int, hi: Int):
+    """Words lo to hi of the row at ws[row ..], times `scale`, onto the sums at ws[dst ..]: one term of each column's fold,
+    the row read in its own order."""
+    for u in range(lo, hi):  # native data loop (over the columns of one row)
+        ws[dst + u] = dadd(ws[dst + u], dmul(scale, ws[row + u]))
+
+
+@always_inline
+def ds_block[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, c: Int, lo: Int, hi: Int):
+    """Columns lo to hi of stage S (its chunk c of the rows, where it has chunks), for a thread that owns them all: the
+    words `ds_cell[S]` writes a column at a time, each column's terms in the same ascending order from the same +0, but
+    the matrix is read A ROW AT A TIME, in its own order (a cell reads one word of every row), and the state's words
+    are read once. The stage's gate is the caller's (`ds_go`)."""
+    var n = D.n
+    var m = D.m
+    comptime if S == DS_PI_PART or S == DS_D_PART or S == DS_ROW_PART:
+        var dst = D.part + c * (m if S == DS_PI_PART else n)
+        for u in range(lo, hi):  # native data loop (over the columns)
+            ws[dst + u] = D64_ZERO
+        var v_at = L.pi
+        comptime if S == DS_ROW_PART:
+            v_at = L.binv + _dst(D, wi, DS_P) * m  # row p of B^-1
+        for k in range(c * D.wr, min(m, (c + 1) * D.wr)):  # native data loop (over one chunk of the rows, ascending)
+            comptime if S == DS_PI_PART:
+                var jb = Int(wi[D.ib + k])
+                if jb < n and not deq(ws[L.cost + jb], D64_ZERO):
+                    ds_add_row(ws, dst, L.binv + k * m, ws[L.cost + jb], lo, hi)
+            else:
+                var v = ws[v_at + k]
+                if not deq(v, D64_ZERO):  # (a zero adds only zeros to a fold that began at +0)
+                    ds_add_row(ws, dst, L.s + k * n, v, lo, hi)
+    elif S == DS_INV_FWD or S == DS_INV_BACK:
+        var row = L.binv + arg * m
+        var first = 0 if S == DS_INV_FWD else arg + 1
+        var end = arg if S == DS_INV_FWD else m
+        for k in range(first, end):  # native data loop (over the solved rows, ascending)
+            var l = ws[L.lu + arg * m + k]
+            for u in range(lo, hi):  # native data loop (over the right-hand sides)
+                ws[row + u] = trsm_term_d64(l, ws[L.binv + k * m + u], ws[row + u])
+        comptime if S == DS_INV_BACK:
+            var piv = ws[L.lu + arg * m + arg]
+            for u in range(lo, hi):  # native data loop (over the right-hand sides)
+                ws[row + u] = ddiv(ws[row + u], piv)
+    elif S == DS_ROW_FIN:
+        var p = _dst(D, wi, DS_P)
+        var below = _dst(D, wi, DS_BELOW) != 0
+        var tol = ws[D.sc + DC_TOL]
+        for u in range(lo, hi):  # native data loop (over the columns)
+            _ds_candidate(L, D, ws, wi, u, p, below, tol)
+    elif S == DS_D_UPDATE:
+        # (the entering and the leaving column's own words are `ds_go`'s, after every block)
+        var theta = ws[D.sc + DC_THETA]
+        for u in range(lo, hi):  # native data loop (over the columns)
+            if Int(wi[D.ipos + u]) < 0:
+                ws[D.d + u] = dsub(ws[D.d + u], dmul(theta, ws[D.arow + u]))
+    else:
+        # DS_PIVOT_ROW (the entering column's step is `ds_go`'s)
+        var p = _dst(D, wi, DS_P)
+        var piv = ws[L.col + p]
+        for u in range(lo, hi):  # native data loop (over row p of B^-1)
+            var v = ddiv(ws[L.binv + p * m + u], piv)
+            ws[L.binv + p * m + u] = v
+            ws[D.prow + u] = v
+
+
+@always_inline
+def _ds_cells[S: Int, PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
+    """Stage S by its cells, from the first that has work."""
+    var first = ds_first[S](arg)
+    var count = ds_count[S](D) - first
     comptime if PAR:
         from core.host_parallel import host_parallelize
 
-        def unit(t: Int) {imm L, imm D, imm ws, imm wi, imm arg}:
-            ds_cell[S](L, D, ws, wi, arg, t)
+        def unit(t: Int) {imm L, imm D, imm ws, imm wi, imm arg, imm first}:
+            ds_cell[S](L, D, ws, wi, arg, first + t)
 
         host_parallelize(unit, count, count * ds_span[S](D))
     else:
         for t in range(count):  # native data loop (over the cells of one stage)
-            ds_cell[S](L, D, ws, wi, arg, t)
+            ds_cell[S](L, D, ws, wi, arg, first + t)
+
+
+@always_inline
+def _ds_blocks[S: Int, PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
+    """Stage S by its blocks (`ds_block`): the calling thread takes every column at once, a host worker DS_BLOCK."""
+    var width = D.m
+    var chunks = 1
+    comptime if S == DS_D_PART or S == DS_ROW_PART:
+        width = D.n
+    elif S == DS_ROW_FIN or S == DS_D_UPDATE:
+        width = D.cols
+    comptime if S == DS_PI_PART or S == DS_D_PART or S == DS_ROW_PART:
+        chunks = D.cr
+    comptime if PAR:
+        from core.host_parallel import host_parallelize
+
+        var across = (width + DS_BLOCK - 1) // DS_BLOCK
+
+        def unit(t: Int) {imm L, imm D, imm ws, imm wi, imm arg, imm across, imm width}:
+            var c = t // across
+            var lo = (t - c * across) * DS_BLOCK
+            ds_block[S](L, D, ws, wi, arg, c, lo, min(width, lo + DS_BLOCK))
+
+        host_parallelize(unit, chunks * across, ds_count[S](D) * ds_span[S](D))
+    else:
+        for c in range(chunks):  # native data loop (over the chunks of the rows)
+            ds_block[S](L, D, ws, wi, arg, c, 0, width)
+
+
+@always_inline
+def ds_go[S: Int, PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
+    """Stage S in the calling thread, or (`PAR`: on the host, one large problem) across the host's workers. The cells of
+    a stage are independent, so which thread runs a cell moves no word. A stage whose cells each walk down a COLUMN of a
+    block kept by rows runs by blocks instead, a row at a time (`ds_block`: the same words); the column B^-1 is taken
+    against is gathered once a pivot, where each device thread of a launch reads it in place."""
+    comptime if (S == DS_PI_PART or S == DS_D_PART or S == DS_ROW_PART or S == DS_ROW_FIN or S == DS_INV_FWD
+                 or S == DS_INV_BACK or S == DS_D_UPDATE or S == DS_PIVOT_ROW):
+        comptime if S == DS_PI_PART or S == DS_D_PART:
+            if not _ds_gate(D, wi, arg):
+                return
+        elif S == DS_INV_FWD or S == DS_INV_BACK:
+            if not _ds_gate(D, wi, DG_REFAC):
+                return
+        else:
+            if _dst(D, wi, DS_RUN) == 0:
+                return
+        _ds_blocks[S, PAR](L, D, ws, wi, arg)
+        comptime if S == DS_D_UPDATE:
+            ws[D.d + _dst(D, wi, DS_Q)] = D64_ZERO
+            ws[D.d + Int(wi[D.ib + _dst(D, wi, DS_P)])] = dneg(ws[D.sc + DC_THETA])  # the leaving column's
+        elif S == DS_PIVOT_ROW:
+            # the pivot on (x_p - its bound): the entering column's step
+            var p = _dst(D, wi, DS_P)
+            ws[D.sc + DC_XBP] = ddiv(dsub(ws[L.xb + p], ws[D.sc + DC_TARGET]), ws[L.col + p])
+    elif S == DS_COL_PART:
+        var q = _dst(D, wi, DS_Q)
+        if _dst(D, wi, DS_RUN) == 0 or q >= D.n:
+            return  # (a logical column takes its column of B^-1: DS_COL_FIN)
+        for k in range(D.m):  # native data loop (over the rows, once a pivot)
+            ws[D.tmp + k] = ws[L.s + k * D.n + q]
+        _ds_cells[DS_XB_PART, PAR](L, D, ws, wi, DG_ALWAYS)  # B^-1 against `tmp`: the same chunks, the same terms
+    else:
+        _ds_cells[S, PAR](L, D, ws, wi, arg)
 
 
 @always_inline

@@ -27,10 +27,9 @@ compositions, same cell, same bytes). The splitting kernels
 (`divide_by_mask`, `divide_by_min`, `build_division_map`, `merge_series`)
 belong to auto_arima's p/q/P/Q search and are listed in `NOT_IMPLEMENTED.tsv`.
 
-NOT IMPLEMENTED, REFUSED BY NAME: the choice of `D` (`seasonal_test="seas"`
-calls statsmodels' STL on the HOST, `seasonality.py:37-67`); `D` must be
-given. The rest of `search` (the IC-driven p/q/P/Q/k grid over `ARIMA`
-fits) is auto_arima's rung 4 and is not reached.
+`D` is given here. Its choice (`seasonal_test="seas"`, `seasonality.py:37-67`)
+and the rest of `search` (the IC-driven p/q/P/Q/k grid over `ARIMA` fits) are
+`tsa/auto_arima_search.mojo`'s.
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext
