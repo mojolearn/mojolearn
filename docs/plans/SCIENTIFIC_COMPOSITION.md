@@ -1073,6 +1073,14 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   function_rules_quantiles.mojo and member_rules.mojo; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
   refused, by the mechanism each group needs: `special` and complex pairs, the matrix functions of `linalg`, filters'
   designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
+- **Rules by formula (lane w1106, 2026-12-29; not compiled, not run).** A rule states its function's formula and
+  autograd/function_rule_state.mojo writes the backward and its guard. Families, listed in
+  autograd/function_rules_stated.mojo: fits and likelihoods of the laws, discrete laws, samples, laws of matrices, filters as
+  numbers, rotations, special functions with more axes, matrix functions, interpolate's fits, constrained problems. An
+  estimator's score: autograd/member_rules_score.mojo. An estimator over others is run as its members' nodes when its rows
+  require a gradient: autograd/member_compose.mojo. Tests: `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the
+  other `fit_transform`, survival, programs, sequence models, sparse values, order statistics of images, and names left in
+  most of the groups above.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.
