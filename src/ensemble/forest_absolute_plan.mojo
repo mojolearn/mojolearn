@@ -24,11 +24,12 @@ THE RULES are scikit-learn 1.9.1's (sklearn/tree/_tree.pyx, _criterion.pyx, read
     examines the next ones, until a split is found or the columns are exhausted (theirs: "the search for a split does
     not stop until at least one valid partition of the node samples is found").
 
-No state outside the grower; no unsafe memory operation (the targets are read through `StepWords`)."""
+No state outside the grower; no unsafe memory operation; no target is read here (a node's value is a word the search
+answered)."""
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 from ensemble.forest_absolute_body import (
-    AF, ABS_NODE, ABS_ITEM, ABS_DIRECT, ABS_FAN, ABS_DETAIL_HEAD, ABS_DETAIL_SIDE, ABS_PNODE, ABS_PART_ROWS,
+    ABS_NODE, ABS_ITEM, ABS_DIRECT, ABS_FAN, ABS_DETAIL_HEAD, ABS_DETAIL_SIDE, ABS_PNODE, ABS_PART_ROWS,
     ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER, ABS_PLAN, ABS_FLAG_WEIGHTED, ABS_FLAG_RANDOM, ABS_FLAG_ALL_COLS,
     ABS_FLAG_MONO, PL_ROWS, PL_SLOTS, PL_OUT, PL_BMAX, PL_MIN_LEAF, PL_FLAGS, PL_SAMPLED, abs_mix, abs_supers,
 )
@@ -281,7 +282,6 @@ struct AbsGrower(Movable):
     var cst: List[Int32]           # a column's constraint, empty without monotonic_cst
     var quantiles: List[Float32]   # columns x q_stride split values (the binned splitter)
     var q_stride: Int
-    var yv: AF                     # the fit's targets, rows x n_out
     var all_cols: Bool
     var mono: Bool
     var depth_limit: Int
@@ -312,7 +312,7 @@ struct AbsGrower(Movable):
     var forest: AbsForest
 
     def __init__(out self, var params: AbsParams, scales: AbsScales, var cst: List[Int32],
-                 var quantiles: List[Float32], q_stride: Int, yv: AF):
+                 var quantiles: List[Float32], q_stride: Int):
         self.all_cols = params.max_features >= params.n_cols
         self.mono = len(cst) > 0
         var limit = params.max_depth if params.max_depth >= 0 else 2147483647
@@ -327,7 +327,6 @@ struct AbsGrower(Movable):
         self.cst = cst^
         self.quantiles = quantiles^
         self.q_stride = q_stride
-        self.yv = yv
         self.first_tree = 0
         self.trees = List[AbsTree]()
         self.pending = List[AbsFront]()
@@ -483,16 +482,11 @@ struct AbsGrower(Movable):
     def n_items(self) -> Int:
         return len(self.items) // ABS_ITEM
 
-    def _median(self, packed: Int64, o: Int) -> Float32:
-        """A side's median from its two packed rows (each plus one; 0: a side of no weight, value 0)."""
-        var a = Int(packed & Int64(0xFFFFFFFF)) - 1
-        var b = Int(packed >> Int64(32)) - 1
-        if a < 0:
-            return Float32(0)
-        var first = self.yv.load(a * self.params.n_out + o)
-        if b == a or b < 0:
-            return first
-        return mono_middle(first, self.yv.load(b * self.params.n_out + o))
+    def _median(self, word: Int64) -> Float32:
+        """A side's median from its detail word (`abs_value_word`). The search reads it off the targets where they lie
+        (audit w1090da: their two rows came here and the values were read off a host copy of the targets, so a fit
+        given them in a device slot brought them home). The same words: the one body `abs_median`."""
+        return bitcast[DType.float32](UInt32(Int(word)))
 
     def _impurity(self, tree: Int, node: Int) -> Float64:
         """A node's impurity: its summed deviations over (its weight x the outputs), in target units."""
@@ -516,7 +510,7 @@ struct AbsGrower(Movable):
             self.trees[t].weight[0] = self.det[d]
             for o in range(n_out):  # small-loop(the outputs)
                 self.trees[t].sad[o] = self.det[d + ABS_DETAIL_SIDE * o + 1]
-                self.trees[t].value[o] = self._median(self.det[d + ABS_DETAIL_SIDE * o + 2], o)
+                self.trees[t].value[o] = self._median(self.det[d + ABS_DETAIL_SIDE * o + 2])
             var fraction = self.params.min_weight_fraction
             if fraction > 0.0:
                 var bound = identical_mul64(fraction, Float64(self.trees[t].weight[0]))
@@ -609,7 +603,7 @@ struct AbsGrower(Movable):
                 self.trees[t].weight[l + side] = self.det[at]
                 for o in range(n_out):  # small-loop(the outputs)
                     self.trees[t].sad[(l + side) * n_out + o] = self.det[at + ABS_DETAIL_SIDE * o + 1]
-                    self.trees[t].value[(l + side) * n_out + o] = self._median(self.det[at + ABS_DETAIL_SIDE * o + 2], o)
+                    self.trees[t].value[(l + side) * n_out + o] = self._median(self.det[at + ABS_DETAIL_SIDE * o + 2])
             if self.mono:
                 # the children's bounds from their unclipped values, then the values clipped (scikit-learn's
                 # `middle_value` and `clip_node_value`; one output: several are refused before the fit)

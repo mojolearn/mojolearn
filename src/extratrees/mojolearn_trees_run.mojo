@@ -150,7 +150,9 @@ def et_lent_words[LT: DType](ctx: DeviceContext, y_word: Int, n: Int) raises -> 
     address. The caller names it after the fit that read its address."""
     var held = ctx.enqueue_create_buffer[LT](n if y_word < 0 else 1)
     if y_word < 0:
-        fold_x_fill_i32(ctx, held.create_sub_buffer[DType.int32](0, n), y_word, n)
+        var words = held.create_sub_buffer[DType.int32](0, n)  # (the slot's words, whatever they hold, as integers)
+        fold_x_fill_i32(ctx, words, y_word, n)
+        _ = words^  # the queued copy holds its own reference; `held` outlives the view
     return held^
 
 

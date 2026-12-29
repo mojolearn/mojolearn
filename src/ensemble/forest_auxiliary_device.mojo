@@ -263,7 +263,7 @@ struct ForestDrawsDevice(Movable):
         self.cdf = ctx.enqueue_create_buffer[DType.uint64](1)
         if bootstrap and draws.rf and draws.weights != 0:
             var dw = ctx.enqueue_create_buffer[DType.float32](rows)
-            ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=draws.weights))
+            fold_x_fill(ctx, dw, draws.weights, rows)  # (audit w1090da: host words, or a class-weighted fit's slot)
             self.weighted = not device_scan_weights(ctx, dw, rows).all_unit
             if self.weighted:
                 # drains before it returns, so `dw` may die after

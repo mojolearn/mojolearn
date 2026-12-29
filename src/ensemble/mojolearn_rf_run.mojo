@@ -368,13 +368,14 @@ def _rf_weights_into(ctx: DeviceContext, dsw: DeviceBuffer[DT], weights_addr: In
     upload from the caller's host words, or, for a NEGATIVE word on
     XF_FIT_ROWS (`idx_addr` the row ids), the fold's rows of the base's
     weights in the image's store taken on the device (`rf_store_rows_y`).
+    A negative word of a plain fit (`idx_addr` 0; audit w1090da) names a
+    hand-off slot of its own row weights, copied device to device.
     The same words either way."""
-    if weights_addr < 0:
-        if idx_addr == 0:
-            raise Error("rf_fit: a device weight word reaches only an XF_FIT_ROWS fit")
+    if weights_addr < 0 and idx_addr != 0:
         rf_store_rows_y[DT](ctx, weights_addr, idx_addr, n_rows, dsw)
         return
-    ctx.enqueue_copy(dst_buf=dsw, src_ptr=_f32_ptr(weights_addr))
+    _ = _f32_ptr(weights_addr)  # (refuses a null address)
+    fold_x_fill(ctx, dsw, weights_addr, n_rows)
 
 
 def _rf_params_from(params: ForestFitArgs, criterion: Int) raises -> RF_params:
