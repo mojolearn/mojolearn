@@ -2263,30 +2263,52 @@ comptime VALUES_NUMBERS = 1
 comptime VALUES_LABELS = 2
 
 
+#: `_values_rule`: a meta-estimator that does not ask, one that does, one whose own nested estimators are asked
+comptime _VALUES_UNASKED = 0
+comptime _VALUES_ASKED = 1
+comptime _VALUES_BELOW = 2
+
+
+@always_inline
+def _values_rule(at: MemberPlan, who: Int) -> Int:
+    """One step of `values_form`, read off the plan in place: a few compares, no copy and no lock."""
+    if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+        return _VALUES_UNASKED
+    if ((who & VALUES_NUMBERS) != 0 and meta_values_asked(at)) or (
+            (who & VALUES_LABELS) != 0 and meta_labels_read(at)):
+        return _VALUES_ASKED
+    var kind = Int(at.params[0])
+    if (kind == META_SEARCH_CLASSIFIER or kind == META_CALIBRATED or kind == META_MULTI_CLASSIFIER
+            or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
+            or kind == META_RFE_CLASSIFIER):
+        return _VALUES_BELOW
+    return _VALUES_UNASKED
+
+
 def values_form(plan: MemberPlan, who: Int = VALUES_NUMBERS | VALUES_LABELS) raises -> Bool:
     """Whether the fits of `plan` ask what numbers their codes stand for (core/meta_words.mojo `meta_values_tell`): a
     classifier Pipeline with a step that reads y as numbers, itself or below the meta-estimators that hand their own y
     on; or (audit w1055a) an estimator that reads which labels its codes are, itself or in a Pipeline, a FeatureUnion or a
     ColumnTransformer there. `who`: which of the two. Not a chain, which reads y's values itself, nor below the kinds that
-    hand codes of their own, which say them (`_unit_values`). Two compares for a leaf, a locked read a meta-estimator."""
+    hand codes of their own, which say them (`_unit_values`). Two compares for a leaf, a few for a Pipeline and any
+    meta-estimator that hands on no y as given (asked of every unit of a Bagging: no copy of the plan); a locked read a
+    meta-estimator that does."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE:
         return (who & VALUES_LABELS) != 0 and member_label_reads(plan.family, plan.params) != LABEL_READS_NONE
-    var below: List[MemberPlan] = [plan.copy()]
-    while len(below) > 0:  # small-loop(the estimators one inside another)
-        var at = below.pop()
-        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
-            continue
-        if ((who & VALUES_NUMBERS) != 0 and meta_values_asked(at)) or (
-                (who & VALUES_LABELS) != 0 and meta_labels_read(at)):
-            return True
-        var kind = Int(at.params[0])
-        if (kind == META_SEARCH_CLASSIFIER or kind == META_CALIBRATED or kind == META_MULTI_CLASSIFIER
-                or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
-                or kind == META_RFE_CLASSIFIER):
-            var parts = meta_plan_parts(Int(at.params[1]))
-            for u in range(len(parts.plans)):  # small-loop(a search's candidates; else the one estimator)
-                if parts.owns(u):
-                    below.append(parts.plans[u].copy())
+    var rule = _values_rule(plan, who)
+    if rule != _VALUES_BELOW:
+        return rule == _VALUES_ASKED
+    var handles: List[Int] = [Int(plan.params[1])]
+    while len(handles) > 0:  # small-loop(the estimators one inside another)
+        var parts = meta_plan_parts(handles.pop())
+        for u in range(len(parts.plans)):  # small-loop(a search's candidates; else the one estimator)
+            if not parts.owns(u):
+                continue
+            rule = _values_rule(parts.plans[u], who)
+            if rule == _VALUES_ASKED:
+                return True
+            if rule == _VALUES_BELOW:
+                handles.append(Int(parts.plans[u].params[1]))
     return False
 
 
