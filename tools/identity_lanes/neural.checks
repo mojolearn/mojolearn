@@ -45,6 +45,22 @@ training/checks/loss_check.mojo	training/checks/sabotage/loss_exp_stdlib.patch
 training/checks/maximize_check.mojo	training/checks/sabotage/maximize_6200_subtract_from_zero.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_sgd_nesterov_order.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_param_order.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_sq_assoc.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_decay_add_form.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_unfused_update.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_ftz_late.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_eps_inside_sqrt.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_rsqrt.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_recip_mul.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_mhat_form.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_adamw_as_adam.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_pow_running.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_pow_explog.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_momentum_first_step.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_skip_at_one.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_flat_norm.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_serial_fold.patch
+training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_block_partition.patch
 # the chunked LM head's denominator leaves folded descending: the lm_head token-loss digests must fail (one shared body).
 checks/native_tests/neural_blocks.mojo	training/sabotage/lmhead_leaf_descending.patch	# column: cpu
 # check-transformer-int15-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the by-hand

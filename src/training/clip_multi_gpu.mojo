@@ -17,8 +17,6 @@ from training.checks.train_loop import _zeros, download_f32
 from training.checks.optimizer import (
     identical_clip_coefficient, identical_optimizer_workspace_floats,
     clip_scale_kernel, OPT_TPB, _grid_for,
-    SAB_CLIP_PARAM_ORDER, SAB_CLIP_SERIAL_FOLD, SAB_CLIP_BLOCK_PARTITION,
-    SAB_CLIP_FLAT_NORM,
 )
 from training.checks.optimizer_contract import refuse_nonfinite_scalar
 from training.neural_ab_profiles import NN57_NORM_PROFILE, nn_reduce_pointer_into
@@ -86,8 +84,6 @@ def parallel_clip_grad_norm_host(
         raise Error("parallel clip requires 1..64 devices")
     comptime if STEP_PHASE_TIMERS:
         raise Error("parallel clip cannot use process-global phase counters")
-    comptime if SAB_CLIP_PARAM_ORDER or SAB_CLIP_SERIAL_FOLD or SAB_CLIP_BLOCK_PARTITION or SAB_CLIP_FLAT_NORM:
-        raise Error("parallel clip requires the original clean reduction profile")
     if max_norm <= Float32(0):
         raise Error("parallel clip: max_norm must be > 0")
     refuse_nonfinite_scalar("max_norm",max_norm)

@@ -1,13 +1,21 @@
 diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
-index 3dff4557b..7ec5aff66 100644
 --- a/training/checks/optimizer.mojo
 +++ b/training/checks/optimizer.mojo
-@@ -1120,7 +1120,7 @@ def identical_clip_grad_norm(
-         # backwards and changes nothing else, so what it moves is the
-         # cross-tensor fold's order and only that.
-         var slot = j
--        comptime if SAB_CLIP_PARAM_ORDER:
-+        comptime if True:  # SABOTAGE (neural seam arm): SAB_CLIP_PARAM_ORDER at its use site
-             slot = j_count - 1 - j
- 
-         comptime if SAB_CLIP_SERIAL_FOLD or SAB_CLIP_BLOCK_PARTITION:
+@@ -862,7 +862,7 @@
+         var begin = offsets[j]
+         var count = offsets[j + 1] - begin
+         # Where the norm LANDS is `param_id` order.
+-        var slot = j
++        var slot = j_count - 1 - j  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_PARAM_ORDER: the cross-tensor order reversed
+
+         # Two views of the same range so that the two
+         # `mut` operands are distinct locals; the GEMM only reads
+@@ -928,7 +928,7 @@
+         var count = offsets[j + 1] - begin
+         var ga = grad.create_sub_buffer[DType.float32](begin, count)
+         var gb = grad.create_sub_buffer[DType.float32](begin, count)
+-        var cv = sumsq.create_sub_buffer[DType.float32](j, 1)
++        var cv = sumsq.create_sub_buffer[DType.float32](j_count - 1 - j, 1)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_PARAM_ORDER: the cross-tensor order reversed
+         comptime if NN57_NORM_PROFILE:
+             nn_reduce_pointer_into[128, True](ctx, cv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ga.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), count)
+         else:

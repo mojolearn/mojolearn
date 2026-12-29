@@ -91,7 +91,7 @@ from training.chunked_lm_head_v2 import (
     chunked_lm_head_v2_gemm_workspace_floats,
 )
 from training.checks.optimizer import (
-    OPT_RECORD_INTERMEDIATES, SAB_CHUNKS, identical_optimizer_step,
+    OPT_RECORD_INTERMEDIATES, identical_optimizer_step,
     identical_optimizer_workspace_floats,
     # DEVIATIONS 2646 and 2647: the pieces the glue update path launches.
     OPT_TPB, _grid_for as _opt_grid_for, adam_update_kernel, adam_update_oop_kernel, adam_update_oop_status_kernel,
@@ -447,7 +447,6 @@ struct ByteBuffers(Movable):
     var total_cell: DeviceBuffer[DType.float32]
     var out2: DeviceBuffer[DType.float32]
     var opt_ws: DeviceBuffer[DType.float32]
-    var sab_partials: DeviceBuffer[DType.float32]
 
     var emb_w: DeviceBuffer[DType.float32]  # [V, d_model]
     var lm_w: DeviceBuffer[DType.float32]  # [V, d_model]
@@ -549,7 +548,6 @@ struct ByteBuffers(Movable):
         var opt_cells = identical_optimizer_workspace_floats(self.offsets)
         var ce_cells = 1 if config.chunked_lm_head_v2 else identical_ce_workspace_max_floats(M, V, REDUCTION_MEAN)
         self.opt_ws = _zeros(ctx, opt_cells, arena)
-        self.sab_partials = _zeros(ctx, SAB_CHUNKS, arena)
 
         # Views of the flat parameters (`_bind_emb_head`), not copies.
         self.emb_w = self.param.create_sub_buffer[DType.float32](0, V * DM)
@@ -1749,7 +1747,7 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
             tr.buffers.m_state, tr.buffers.v_state, tr.buffers.denom_out,
             tr.buffers.q_out, tr.buffers.sumsq, tr.buffers.norms,
             tr.buffers.total_cell, tr.buffers.out2, tr.buffers.opt_ws,
-            tr.buffers.sab_partials, tr.buffers.buf_initialized, tr.buffers.offsets,
+            tr.buffers.buf_initialized, tr.buffers.offsets,
             tr.optimizer, next_step)
     if ton:
         tk = Int(perf_counter_ns())

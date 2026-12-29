@@ -113,7 +113,6 @@ from training.afn_optim import (
     AFN_SF_NORMS,
     AFN_SF_OUT2,
     AFN_SF_Q,
-    AFN_SF_SAB,
     AFN_SF_SUMSQ,
     AFN_SF_TOTAL,
     AFN_SF_WS,
@@ -137,7 +136,6 @@ from training.checks.loss_contract import (
 from training.checks.loss_contract import ce_ones
 from training.checks.optimizer import (
     OPT_RECORD_INTERMEDIATES,
-    SAB_CHUNKS,
     identical_clip_grad_norm,
     identical_clip_grad_norm_batched,
     identical_optimizer_step,
@@ -298,9 +296,8 @@ def identical_optimizer_step_host(
     `-D MOJOLEARN_OPT_RECORD` (one float each otherwise, which is what the
     kernel's own docstring says a non-recording caller may pass). Then `J`
     for `sumsq`, `J` for `norms`, one cell for the total, two for the
-    finish, `identical_optimizer_workspace_floats(offsets)` for the GEMM
-    workspace and `SAB_CHUNKS` for the sabotage partials, which are unread
-    in a clean build.
+    finish and `identical_optimizer_workspace_floats(offsets)` for the GEMM
+    workspace.
 
     **THE WORKSPACE COMES FROM THE CERTIFIED SIZER, NEVER FROM A GUESS.**
     Sizing it for one shape and letting the dispatcher pick another plan is
@@ -886,7 +883,6 @@ def identical_optimizer_step_resident_io(
     var total_cell: DeviceBuffer[DType.float32]
     var out2: DeviceBuffer[DType.float32]
     var ws: DeviceBuffer[DType.float32]
-    var sab_partials: DeviceBuffer[DType.float32]
     var pooled_scratch = not isolated
     comptime if not OPT_SCRATCH_POOL:
         pooled_scratch = False
@@ -900,7 +896,6 @@ def identical_optimizer_step_resident_io(
         total_cell = afn_scratch_view(ctx, AFN_SF_TOTAL, 1)
         out2 = afn_scratch_view(ctx, AFN_SF_OUT2, 2)
         ws = afn_scratch_view(ctx, AFN_SF_WS, ws_floats)
-        sab_partials = afn_scratch_view(ctx, AFN_SF_SAB, SAB_CHUNKS)
     else:
         denom_out = ctx.enqueue_create_buffer[DType.float32](record_n)
         q_out = ctx.enqueue_create_buffer[DType.float32](record_n)
@@ -909,7 +904,6 @@ def identical_optimizer_step_resident_io(
         total_cell = ctx.enqueue_create_buffer[DType.float32](1)
         out2 = ctx.enqueue_create_buffer[DType.float32](2)
         ws = ctx.enqueue_create_buffer[DType.float32](ws_floats)
-        sab_partials = ctx.enqueue_create_buffer[DType.float32](SAB_CHUNKS)
     comptime if not TRAIN_OPT_PIPE_DOWN:
         if not piped:
             ctx.synchronize()
@@ -934,7 +928,6 @@ def identical_optimizer_step_resident_io(
         total_cell,
         out2,
         ws,
-        sab_partials,
         buf_initialized,
         offsets,
         cfg,
@@ -1009,7 +1002,6 @@ def identical_optimizer_step_resident_io(
     _ = total_cell
     _ = out2
     _ = ws
-    _ = sab_partials
     return n_total
 
 
@@ -1128,7 +1120,6 @@ def identical_clip_grad_norm_host(
     var total_cell = _scratch(ctx, AFN_SF_TOTAL, 1)
     var out2 = _scratch(ctx, AFN_SF_OUT2, 2)
     var ws = _scratch(ctx, AFN_SF_WS, identical_optimizer_workspace_floats(offsets))
-    var sab_partials = _scratch(ctx, AFN_SF_SAB, SAB_CHUNKS)
     ctx.synchronize()
 
     # THE ONE CALL THAT COMPUTES ANYTHING.
@@ -1140,7 +1131,6 @@ def identical_clip_grad_norm_host(
         total_cell,
         out2,
         ws,
-        sab_partials,
         offsets,
         max_norm,
         refuse_nonfinite,
@@ -1159,7 +1149,6 @@ def identical_clip_grad_norm_host(
     _ = total_cell
     _ = out2
     _ = ws
-    _ = sab_partials
     return n_total
 
 
@@ -1226,12 +1215,11 @@ def identical_clip_grad_norm_addrs_host(
     var total_cell = _scratch(ctx, AFN_SF_TOTAL, 1)
     var out2 = _scratch(ctx, AFN_SF_OUT2, 2)
     var ws = _scratch(ctx, AFN_SF_WS, identical_optimizer_workspace_floats(offsets))
-    var sab_partials = _scratch(ctx, AFN_SF_SAB, SAB_CHUNKS)
 
     # THE ONE CALL THAT COMPUTES ANYTHING.
     if piped:
         _ = identical_clip_grad_norm_batched(
-            ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm, refuse_nonfinite,
+            ctx, grad, sumsq, norms, total_cell, out2, ws, offsets, max_norm, refuse_nonfinite,
         )
         opt_pipe_download(ctx, grad, spare, segs)
     else:
@@ -1244,7 +1232,6 @@ def identical_clip_grad_norm_addrs_host(
             total_cell,
             out2,
             ws,
-            sab_partials,
             offsets,
             max_norm,
             refuse_nonfinite,
@@ -1269,7 +1256,6 @@ def identical_clip_grad_norm_addrs_host(
     _ = total_cell
     _ = out2
     _ = ws
-    _ = sab_partials
     return n_total
 
 
@@ -1319,10 +1305,9 @@ def identical_clip_grad_norm_device(
     var total_cell = _scratch(ctx, AFN_SF_TOTAL, 1)
     var out2 = _scratch(ctx, AFN_SF_OUT2, 2)
     var ws = _scratch(ctx, AFN_SF_WS, identical_optimizer_workspace_floats(offsets))
-    var sab_partials = _scratch(ctx, AFN_SF_SAB, SAB_CHUNKS)
     # THE ONE CALL THAT COMPUTES ANYTHING (the host-address entry's batched form).
     var coef = identical_clip_grad_norm_batched(
-        ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm, refuse_nonfinite,
+        ctx, grad, sumsq, norms, total_cell, out2, ws, offsets, max_norm, refuse_nonfinite,
     )
     comptime if NAN_CANON_ON:
         # (an infinite norm's coefficient is 0 and a NaN one's NaN: `clip_finish_kernel`)
@@ -1344,7 +1329,6 @@ def identical_clip_grad_norm_device(
     _ = total_cell
     _ = out2
     _ = ws
-    _ = sab_partials
     return n_total
 
 
