@@ -1,0 +1,21 @@
+diff --git a/transformer/impl/llama/fused_attention.mojo b/transformer/impl/llama/fused_attention.mojo
+--- a/transformer/impl/llama/fused_attention.mojo
++++ b/transformer/impl/llama/fused_attention.mojo
+@@ -6981,7 +6981,7 @@
+             comptime if ATTN_REPAIR_MASKED_TAIL:
+                 corner.unsafe_store(1, Float32(1.0))
+-                for j in range(j_hi + 1, s):
++                for j in range(j_hi + 1, j_hi + 1):  # SABOTAGE fused-attn-replay-zdot-dropped (was MOJOLEARN_ATTN_REPAIR_SAB_Z): the masked terms never replayed
+                     var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                     zf = _stepfx(dy, Float32(0.0), zf)
+                     if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
+                         break
+@@ -7995,7 +7995,7 @@
+             comptime if ATTN_REPAIR_MASKED_TAIL:
+                 corner.unsafe_store(1, Float32(1.0))
+-                for j in range(j_hi + 1, s):
++                for j in range(j_hi + 1, j_hi + 1):  # SABOTAGE fused-attn-replay-zdot-dropped: the matrix-unit kernel
+                     var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                     zf = _step_preflushed(dy, Float32(0.0), zf)
+                     if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
+                         break

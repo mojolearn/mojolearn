@@ -25,10 +25,13 @@ create the pod.
   HEAD and `MOJOLEARN_NUMERIC_MODE=identical`.
 - `--build host` builds the CPU column's core library (`tools/ops/capi_arms.sh`, which runs
   `tools/ops/capi_build.sh --target host`) into `build/capi-arms/host` before the command, and the
-  command gets `MOJOLEARN_LIB_DIR` and `MOJOLEARN_LIB_NAME` of it. `--sabotage-build host` builds the
-  same library with `--sabotage-defines` (required with it: the product's faults are patches, run by
-  `tools/ops/native_fault_runner.py`, and no product file reads a fault define) into
-  `build/capi-arms/sabotage`, given to the command as `MOJOLEARN_SABOTAGE_LIB_DIR`.
+  command gets `MOJOLEARN_LIB_DIR` and `MOJOLEARN_LIB_NAME` of it. `--sabotage-build host` (with
+  `--build host`) is the negative control: it copies the tree, applies the host fault patches of
+  `--sabotage-arms` (arms of `tools/identity_lanes/coverage_sabotage.tsv`; the default names one or more a
+  family) through `tools/ops/patched_tree.sh` and builds that library into `build/capi-arms/sabotage`. Before
+  the command, the arms' verify tests run on both libraries and every one must differ
+  (`tools/ops/native_fault_runner.py --faulted-lib-dir`; `faulted.log`, `faulted.exit`); one that does not
+  fails the leg. The command gets the faulted library as `MOJOLEARN_SABOTAGE_LIB_DIR`.
 - `--vcpu` (default 8), `--flavors` (default `cpu3c,cpu5c`), `--lease` minutes
   (default 60), `--include PATH` to ship a tracked path under `bench/results`.
   THE HOURLY RATE SCALES WITH `--vcpu`. The $0.24/hr measured below is the

@@ -1273,8 +1273,7 @@ check-arima = "mojo run -j 1 -I src -I . src/arima/checks/arima_check.mojo"
 arima-card = "mojo run -j 1 -I src -I . src/arima/arima_main.mojo"
 # (check-arima-surface, which ran the old Python package's ARIMA surface test from bindings/, is removed: lane
 # old-python-tools, 2026-12-08; the task text is at 78147d0095.)
-# spectral: SOURCE ONLY, no gate and no sabotage has ever run. The five sabotage arms written
-# 2026-08-23 have NEVER BEEN COMPILED, so a syntax error in them would break this build.
+# spectral: its fault arms are the patches of src/spectral/checks/sabotage/ (tools/identity_lanes/cluster.checks).
 check-spectral = "mojo run -j 1 -I src -I . src/spectral/checks/spectral_check.mojo"
 check-umap-portable-host-math = "bash tools/check_umap_portable_host_math.sh /tmp/mojolearn-umap-portable-host-math"
 check-umap-curve = "mojo run -j 1 -I src -I . src/umap/checks/curve_check.mojo"
