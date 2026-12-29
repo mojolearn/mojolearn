@@ -10,6 +10,7 @@ CARE: built once per binding; an attribute read is one call of the library, of t
 of a ruled method runs. State: none. Unsafe memory operations: none."""
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
+from autograd.function_rule_kit import RULE_GT as _RULE_GT, RULE_LT as _RULE_LT  # lane w1100 (`member_link_pull`)
 from autograd.rankn import ShapeN
 from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX
 
@@ -136,6 +137,83 @@ def member_class_pull(mut p: RuleProgram, g: Int, y: Int, logs: Bool) raises -> 
     var words: List[Int] = [ROW_ADJOINT_LOG_SOFTMAX if logs else ROW_ADJOINT_SOFTMAX, 1]
     var shape = p.shapes[y]
     return p.node(OPS_ROW_ADJOINT, [y, g], words, List[Float32](), shape)
+
+
+struct MemberLink(Copyable, Movable):
+    """How a linear model's answer Y = h(Z), Z = X W^T + b, depends on Z (lane w1100: moved here from
+    autograd/member_rules.mojo `_linear`, whole, so that the rule of the method and the rule through the method's fit
+    (autograd/rules_implicit_fit.mojo) are one body): whether a rule serves these arguments, how many columns Z has,
+    and which form h' takes."""
+    var served: Bool
+    var targets: Int
+    var classes: Bool
+    var logs: Bool
+    var mean: Bool
+    var sigmoid: Bool
+    var bounds: Int
+    var k: Int
+
+    def __init__(out self):
+        self.served = False
+        self.targets = 1
+        self.classes = False
+        self.logs = False
+        self.mean = False
+        self.sigmoid = False
+        self.bounds = -1
+        self.k = 1
+
+    def reads_answer(self) -> Bool:
+        """Whether h' is written with the answer Y itself (kept by the forward)."""
+        return self.classes or self.mean or self.sigmoid
+
+
+def member_link_of(call: RuleCall, link: String) -> MemberLink:
+    """The link of a linear model's method (the fifth column of its line), read once per binding; `served` False where
+    `_linear` had no rule: one class's probability, a loss of SGDClassifier that is not the logistic one, clip_bounds
+    that are no pair."""
+    var form = MemberLink()
+    form.k = call.out_shape.d[1] if call.out_shape.ndim == 2 else 1
+    form.classes = link == "logistic" or link == "log_logistic"
+    form.logs = link == "log_logistic"
+    if form.classes and form.k < 2:
+        return form^
+    if call.named("loss") and (call.text("loss", String("hinge")) != "log_loss" or form.k != 2):
+        return form^  # (more classes: each one's sigmoid over their sum; another loss: a piecewise map)
+    form.targets = 1 if form.classes and form.k == 2 else form.k
+    form.mean = link == "exp"
+    if link == "tweedie":
+        var word = call.text("link", String("auto"))
+        form.mean = word == "log" or (word == "auto" and call.real("power", 0.0) > 0.0)
+    form.sigmoid = link == "sigmoid"
+    form.bounds = call.at("clip_bounds")  # (a propensity on a bound is the bound, a constant)
+    if call.named("clip_bounds") and (form.bounds < 0 or len(call.values[form.bounds].numbers) != 2):
+        return form^
+    form.served = True
+    return form^
+
+
+def member_link_pull(mut p: RuleProgram, call: RuleCall, form: MemberLink, g: Int, y: Int) raises -> Int:
+    """The gradient of Z under Y = h(Z): `g` the gradient of Y, `y` the kept answer (-1 where the link reads none). The
+    statements `_linear` made, in their order."""
+    var dz = g
+    if form.sigmoid:
+        var one = p.number(y, Float32(1))
+        var rest = p.sub(one, y)
+        var slope = p.mul(y, rest)
+        dz = p.mul(g, slope)
+        if form.bounds >= 0:
+            var least = p.number(y, Float32(call.values[form.bounds].numbers[0]))
+            var most = p.number(y, Float32(call.values[form.bounds].numbers[1]))
+            var above = p.compare(_RULE_GT, y, least)
+            var below = p.compare(_RULE_LT, y, most)
+            var free = p.mul(above, below)
+            dz = p.mul(dz, free)
+    elif form.mean:
+        dz = p.mul(g, y)
+    elif form.classes:
+        dz = member_pair_pull(p, g, y, form.logs) if form.k == 2 else member_class_pull(p, g, y, form.logs)
+    return dz
 
 
 def member_pair_pull(mut p: RuleProgram, g: Int, y: Int, logs: Bool) raises -> Int:

@@ -46,8 +46,8 @@ from core.member_schema_types import SchemaValue
 from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_GT, RULE_LT
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_rule_kit import (
-    member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull, member_over,
-    member_refuse,
+    member_read as _read, member_keep as _keep, member_kept, member_over, member_refuse, member_link_of,
+    member_link_pull,
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
@@ -175,6 +175,8 @@ Mamba1Block.forward,Mamba2Block.forward,Mamba3Block.forward|net|y,X||as_x
 TransformerBlock.forward|net|y,X|n_heads,head_dim,rope_dim,rope_scaling,rope_theta,max_positions,norm_eps,qkv_bias,o_bias,norm,norm_bias,mlp,mlp_bias,qk_norm,attn_softcap,numeric_profile|as_x
 MoEBlock.forward|net|dy,x||as_x
 Sequential.loss_and_grads|net|||loss
+LogisticRegression.coef_,LogisticRegression.intercept_,PoissonRegressor.coef_,PoissonRegressor.intercept_,GammaRegressor.coef_,GammaRegressor.intercept_,TweedieRegressor.coef_,TweedieRegressor.intercept_|fit|||
+Ridge.coef_,Ridge.intercept_,LinearRegression.coef_,LinearRegression.intercept_,Lasso.coef_,Lasso.intercept_,ElasticNet.coef_,ElasticNet.intercept_|fit|||
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -274,7 +276,11 @@ def member_rule_words(name: String) raises -> String:
     if fn_member_find(name) >= 0:
         return String(". Its rule serves the gradient with respect to a matrix X, for the settings whose map it states. "
                       + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "
-                      + "LinearRegression.predict, fitted by fit(X) or fit(X, y): fit any other on detached tensors")
+                      + "LinearRegression.predict, fitted by fit(X) or fit(X, y), and, by the implicit function theorem at "
+                      + "the fitted coefficients, the predictions, coef_ and intercept_ of LogisticRegression (two classes, "
+                      + "an L2 penalty or none), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge, "
+                      + "LinearRegression, Lasso and ElasticNet with one target, fitted by fit(X, y) or "
+                      + "fit(X, y, sample_weight): fit any other on detached tensors")
     var dot = name.find(".")
     var row = String("")
     if rule_row(MEMBER_REASONS, String(name[byte=:dot]) if dot > 0 else name.copy(), row) >= 0:
@@ -292,6 +298,12 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return member_net_rule(call, r, columns)
     var x = call.array("X")
     var state = call.array("@state")
+    if columns[1] == "fit":
+        # lane w1100: a FITTED ATTRIBUTE (coef_, intercept_) has no X: it is differentiable only through its state's fit,
+        # in the tensors the state was fitted on (autograd/rules_implicit_fit.mojo)
+        if state < 0 or call.output != 0 or call.complex or not call.named("@fit"):
+            return False
+        return member_fit_rule(call, r, -1, state)
     if x < 0 or state < 0 or call.output != 0 or call.in_ids[x]:
         return False
     var plain = (call.in_shapes[x].ndim == 2 and call.out_shape.ndim >= 1 and call.out_shape.ndim <= 2
@@ -392,44 +404,18 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
 
 def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: String, link: String, n: Int,
             d: Int) raises -> Bool:
-    """A linear model's answer through its link."""
-    var k = call.out_shape.d[1] if call.out_shape.ndim == 2 else 1
-    var classes = link == "logistic" or link == "log_logistic"
-    if classes and k < 2:
+    """A linear model's answer through its link (the link's own part is autograd/member_rule_kit.mojo `member_link_of`
+    and `member_link_pull`, which the rule through the model's fit reads too: lane w1100, one body)."""
+    var form = member_link_of(call, link)
+    if not form.served:
         return False
-    if call.named("loss") and (call.text("loss", String("hinge")) != "log_loss" or k != 2):
-        return False  # (more classes: each one's sigmoid over their sum; another loss: a piecewise map)
-    var targets = 1 if classes and k == 2 else k
-    var mean = link == "exp"
-    if link == "tweedie":
-        var word = call.text("link", String("auto"))
-        mean = word == "log" or (word == "auto" and call.real("power", 0.0) > 0.0)
-    var bounds = call.at("clip_bounds")  # (a propensity on a bound is the bound, a constant)
-    if call.named("clip_bounds") and (bounds < 0 or len(call.values[bounds].numbers) != 2):
-        return False
+    var targets = form.targets
     var weights = _keep(r, call, state, attribute, [targets, d])
     var y = -1
-    if classes or mean or link == "sigmoid":
+    if form.reads_answer():
         y = r.keep_answer()
     var g = r.gradient()
-    var dz = g
-    if link == "sigmoid":
-        var one = r.backward.number(y, Float32(1))
-        var rest = r.backward.sub(one, y)
-        var slope = r.backward.mul(y, rest)
-        dz = r.backward.mul(g, slope)
-        if bounds >= 0:
-            var least = r.backward.number(y, Float32(call.values[bounds].numbers[0]))
-            var most = r.backward.number(y, Float32(call.values[bounds].numbers[1]))
-            var above = r.backward.compare(RULE_GT, y, least)
-            var below = r.backward.compare(RULE_LT, y, most)
-            var free = r.backward.mul(above, below)
-            dz = r.backward.mul(dz, free)
-    elif mean:
-        dz = r.backward.mul(g, y)
-    elif classes:
-        var logs = link == "log_logistic"
-        dz = member_pair_pull(r.backward, g, y, logs) if k == 2 else member_class_pull(r.backward, g, y, logs)
+    var dz = member_link_pull(r.backward, call, form, g, y)
     var rows = r.backward.reshape(dz, [n, targets])
     var pulled = r.backward.matmul(rows, weights)
     r.give(x, pulled)

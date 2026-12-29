@@ -314,7 +314,11 @@ struct MemberHeld(Copyable, Movable):
     var texts: List[String]
     var categories: List[Int]
     var fitted_on: List[Tensor]
-    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, or anything else
+    #: lane w1100: which of those tensors hold integer words (a classifier's labels: no gradient is asked of them, and a
+    #: rule through the fit reads them as its inputs do); one Bool beside each tensor of `fitted_on`
+    var fitted_ids: List[Bool]
+    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, its X, y and
+    #: sample_weight, or anything else
     var fitted_as: Int
     #: the state was made with a fitted estimator of the session among its settings (a FrozenEstimator): a fit of its own does
     #: not end its dependence on the tensors that one was fitted on
@@ -342,6 +346,7 @@ struct MemberHeld(Copyable, Movable):
         self.texts = List[String]()
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
+        self.fitted_ids = List[Bool]()
         self.fitted_as = 0
         self.keeps_fits = False
         self.words = List[List[Float32]]()
@@ -433,6 +438,7 @@ def member_release(mut held: MemberHeld):
     held.state = 0
     held.owned = False
     held.fitted_on.clear()
+    held.fitted_ids.clear()
     held.words.clear()
 
 

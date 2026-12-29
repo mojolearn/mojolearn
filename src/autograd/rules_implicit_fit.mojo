@@ -1,0 +1,576 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE GRADIENT THROUGH A FIT THAT SOLVES A STATIONARITY CONDITION (lane w1100, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md
+part (f.c)): the implicit function theorem at the fitted parameters, never the fit's own iterations. Beside
+autograd/member_rules_fit.mojo, whose rules are those of the fits with a closed solution, and reached from it
+(`member_fit_rule`). Written with autograd/function_rule_kit.mojo: a program of session operations and one node of the
+library's own linalg.solve, so the same statements, and the same bits, on every vendor and the host column.
+
+THE FITS. With F the training rows (m, d), F~ = [F, 1] where the class fits an intercept, theta = (w, b) the fitted coef_
+and intercept_, eta = F w + b, y the targets, s the sample weights (1 without), each fit below ends where
+
+    g(theta) = kappa F~^T (s * r(eta, y)) + lam P theta + l1 sign(w) = 0        (P: 1 on w, 0 on b; the intercept is not
+                                                                                penalised)
+  class                      r = d loss / d eta        h = d r / d eta          c = d r / d y   kappa        lam, l1
+  LogisticRegression         p - t, p = sigmoid(eta),  p (1 - p)                (labels: none)  1            1 / C, 0
+    (two classes, an L2      t = 1 at the larger
+    penalty or none)         label
+  PoissonRegressor (p = 1),  mu^(2-p) - y mu^(1-p),    (2-p) mu^(2-p)           -mu^(1-p)       1 / sum(s)   alpha, 0
+  GammaRegressor (p = 2),    mu = exp(eta)             - (1-p) y mu^(1-p)
+  TweedieRegressor, log link (half the unit deviance's slope under the log link, for every power p)
+  TweedieRegressor, power 0  eta - y                   1                        -1              1 / sum(s)   alpha, 0
+    with the identity link
+  Ridge, LinearRegression    eta - y                   1                        -1              1            alpha (0), 0
+  Lasso, ElasticNet          eta - y                   1                        -1              1 / sum(s)   alpha (1 - rho),
+                                                                                                             alpha rho
+scikit-learn's objectives, of which these are the gradients: C sum s loss + |w|^2 / 2 (divided by C here); half the mean
+deviance + alpha |w|^2 / 2; sum s (y - eta)^2 + alpha |w|^2 (halved here); (1 / (2 sum s)) sum s (y - eta)^2 + alpha rho
+|w|_1 + alpha (1 - rho) |w|^2 / 2.
+
+THE RULE. A = dg/dtheta = kappa F~^T diag(s h) F~ + lam P is the fit's own Hessian. For the gradient T of the loss in
+theta, ONE linear solve A^T u = T (A is symmetric; the transpose is written by the solve taking A as it is), and with
+v = F~ u (m, 1), u_w the part of u on w:
+
+    to F      -kappa [ (s r) u_w^T + (s h v) w^T ]     (a row moves its own residual's term, and its eta through w)
+    to y      -kappa s c v
+    to s      -kappa (r v - q . u),  q = kappa F~^T (s r), where kappa = 1 / sum(s); else -r v
+
+T itself: for coef_ and intercept_ the incoming gradient; for a method Y = h(X w + b) (predict, decision_function,
+predict_proba, predict_log_proba) dZ^T X and sum dZ, dZ the link's pull (autograd/member_rule_kit.mojo `member_link_pull`,
+the one body the method's own rule has), and X gets dZ w as without the fit.
+
+THE ACTIVE SET (Lasso, ElasticNet). The coefficients that are 0 stay 0 under a small change of the data while the
+correlation of their column with the residuals is strictly inside the penalty, |kappa F_j^T (s r)| < l1: the theorem then
+holds on the coefficients that are not 0 (and the intercept), where sign(w) is constant. The system is A masked to those
+rows and columns with a 1 on the diagonal of the others, as the bounds of autograd/function_rules_solvers.mojo are.
+
+THE GUARD refuses, in words, before a backward writes a gradient:
+  - a fit that is not at its stationary point: |g_j| above LOOSE times the sum of the absolute values of its own terms
+    (a fit stopped by max_iter or a loose tol; the theorem is about the solution, not about where the iteration stood);
+  - a Hessian that is singular to float32 (its smallest singular value under max(m, D) epsilon times its largest):
+    perfectly separated classes, dependent columns without a penalty;
+  - a coefficient of a lasso that is 0 with its column's correlation within LOOSE of the penalty: the active set is not
+    locally constant there, and the coefficient has a derivative on one side only.
+
+REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes, an L1
+or elastic-net penalty of the logistic regression, solver 'liblinear' (which penalises the intercept), class_weight,
+positive=True, several targets, a link and power pair other than those above, a fit given anything but X, y and
+sample_weight. Ridge.predict and LinearRegression.predict without weights keep their closed rule (member_rules_fit.mojo
+`_regression`, which also serves several targets); their weighted fits and their coef_ and intercept_ are here.
+THE REGULARISATION (C, alpha) is a number of the construction ("@new"), not a tensor of the graph, so it has no gradient
+to receive: d theta / d lam = -A^-1 P theta is what the same solve would give it (dg/dlam = P theta).
+
+WHY A DENSE SOLVE AND NOT CONJUGATE GRADIENTS. A rule is a program without a loop (autograd/nn_cbw.mojo
+`_check_program`), and the matrix has D = d + 1 rows: formed once (m D^2 products on the device) and solved by the
+library's own factorization, which is also where a singular system is met in words.
+
+CARE: `implicit_fit_serves` and `implicit_fit_params`: a few string compares and one pass over an eight-line table, once
+per recorded call whose state was fitted on a tensor that requires a gradient, and never for any other call.
+`implicit_fit_rule`: once per node, output and set of shapes. A recorded call through such a fit pays the guard: one
+(D, D) singular value decomposition and four products of the training rows; a call that asks no gradient through a fit
+pays nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""
+from autograd.function_rule_kit import (
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_NE, RULE_GT, RULE_GE, RULE_LT, RULE_EPS,
+)
+from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.member_rule_kit import (
+    member_read, member_keep, MemberLink, member_link_of, member_link_pull, MR_SIGMOID, MR_EXP,
+)
+
+#: what the fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 anything else, 1 X, 2 X and y): X and a
+#: y of integer words, a classifier's labels; X, y and sample_weight; X, labels and sample_weight. The tensors are the
+#: node's last inputs, in that order (autograd/ops_api.mojo `_member_take`)
+comptime MEMBER_FIT_XL = 3
+comptime MEMBER_FIT_XYW = 4
+comptime MEMBER_FIT_XLW = 5
+comptime _FIT_XY = 2  # autograd/member_rules_fit.mojo MEMBER_FIT_XY, restated: that module imports this one
+
+#: the fits (module note): the class | its loss | the construction parameters the rule reads
+comptime IMPLICIT_FITS: StaticString = """
+LogisticRegression|logistic|C,l1_ratio,penalty,solver,fit_intercept,class_weight
+PoissonRegressor|poisson|alpha,fit_intercept
+GammaRegressor|gamma|alpha,fit_intercept
+TweedieRegressor|tweedie|alpha,fit_intercept,power,link
+Ridge|ridge|alpha,fit_intercept,positive
+LinearRegression|least|fit_intercept,positive
+Lasso|lasso|alpha,fit_intercept,positive
+ElasticNet|elastic|alpha,l1_ratio,fit_intercept,positive
+"""
+
+#: a stationary point, and the edge of an active set: the fourth root of float32's spacing, rounded down to one digit
+#: (autograd/function_rules_solvers.mojo LOOSE, which derives it: a solver that stops where its value falls by less than
+#: a tolerance f ends with a gradient of the size of sqrt(f))
+comptime _LOOSE = Float32(0.01)
+#: below this a term of the stationarity condition is 0 (a column of zeros has no term to compare with)
+comptime _FLOOR = Float32(1.0e-6)
+
+comptime _LOGIT = 0
+comptime _LOG = 1
+comptime _IDENTITY = 2
+
+comptime _WORDS = "the fit is not at a stationary point of its objective to float32's precision (it stopped early: raise max_iter or lower tol), or its Hessian is singular there (separated classes, or dependent columns without a penalty), or a coefficient that is 0 lies at the edge of the penalty's active set: the implicit function theorem gives the fitted parameters no derivative"
+
+
+def _class_of(name: String) raises -> String:
+    var dot = name.rfind(".")
+    return String(name[byte=:dot]) if dot > 0 else name.copy()
+
+
+def _member_of(name: String) raises -> String:
+    var dot = name.rfind(".")
+    return String(name[byte=dot + 1:]) if dot > 0 else String("")
+
+
+def implicit_fit_params(name: String) raises -> List[String]:
+    """The construction parameters a rule through the fit of `name`'s class reads (none for a class without one). Once
+    per recorded call whose state was fitted on a tensor that requires a gradient."""
+    var row = String("")
+    if rule_row(IMPLICIT_FITS, _class_of(name), row) < 0:
+        return List[String]()
+    var columns = rule_cut(row, ord("|"))
+    return rule_cut(columns[2], ord(","))
+
+
+def implicit_fit_serves(name: String, given: Int) raises -> Bool:
+    """Whether the rule through the fit of method or attribute `name` is this module's, for a fit given `given`
+    (MEMBER_FIT_*). Once per binding of a node whose state was fitted on a tensor that requires a gradient."""
+    if given != _FIT_XY and given != MEMBER_FIT_XL and given != MEMBER_FIT_XYW and given != MEMBER_FIT_XLW:
+        return False
+    var row = String("")
+    var owner = _class_of(name)
+    if rule_row(IMPLICIT_FITS, owner, row) < 0:
+        return False
+    var member = _member_of(name)
+    var attribute = member == "coef_" or member == "intercept_"
+    if (owner == "Ridge" or owner == "LinearRegression") and given == _FIT_XY and not attribute:
+        return False  # (the closed rule of autograd/member_rules_fit.mojo, which also serves several targets)
+    return (attribute or member == "predict" or member == "decision_function" or member == "predict_proba"
+            or member == "predict_log_proba")
+
+
+struct _Kind(Copyable, Movable):
+    """One fit's stationarity condition (module note)."""
+    var link: Int
+    var power: Float32
+    var lam: Float32
+    var l1: Float32
+    var mean_scale: Bool
+    var intercept: Bool
+
+    def __init__(out self):
+        self.link = _IDENTITY
+        self.power = Float32(0)
+        self.lam = Float32(0)
+        self.l1 = Float32(0)
+        self.mean_scale = False
+        self.intercept = True
+
+
+struct _Terms(Copyable, Movable):
+    """The values of one program that the condition is written with; -1: the value is 1 everywhere (or -1, for `c`)."""
+    var design: Int   # F~, (m, D)
+    var w_col: Int    # w, (d, 1)
+    var resid: Int    # r, (m, 1)
+    var h: Int        # dr/deta, (m, 1)
+    var c: Int        # dr/dy, (m, 1)
+    var s: Int        # the sample weights, (m, 1)
+    var sr: Int       # s r
+    var sh: Int       # s h
+    var kappa: Int    # 1 / sum(s) as a value (1, 1); -1: the number `kappa_number`
+    var kappa_number: Float32
+    var active: Int   # (D, 1): 1 on the coefficients that are not 0 and on the intercept; -1: every one
+
+    def __init__(out self):
+        self.design = -1
+        self.w_col = -1
+        self.resid = -1
+        self.h = -1
+        self.c = -1
+        self.s = -1
+        self.sr = -1
+        self.sh = -1
+        self.kappa = -1
+        self.kappa_number = Float32(1)
+        self.active = -1
+
+
+def _kind_of(call: RuleCall, loss: String, labels: Bool, mut kind: _Kind) raises -> Bool:
+    """The condition of the class whose loss is `loss`, from the state's construction parameters; False: no rule for
+    these settings (module note REFUSED BY NAME)."""
+    kind.intercept = call.truth("fit_intercept", True)
+    if call.truth("positive", False):
+        return False
+    if loss == "logistic":
+        if call.at("class_weight") >= 0:
+            return False
+        if call.text("solver", String("lbfgs")) == "liblinear":
+            return False
+        var penalised = True
+        if call.named("penalty"):
+            if call.at("penalty") < 0:
+                penalised = False  # penalty=None
+            else:
+                var word = call.text("penalty", String("deprecated"))
+                if word != "deprecated" and word != "l2":
+                    return False
+        if call.real("l1_ratio", 0.0) != 0.0:
+            return False
+        var strength = call.real("C", 1.0)
+        if not (strength > 0.0):
+            return False
+        kind.link = _LOGIT
+        kind.lam = Float32(1.0 / strength) if penalised else Float32(0)
+        return True
+    if labels:
+        return False  # (a regression's y holds real values)
+    var alpha = call.real("alpha", 1.0)
+    if not (alpha >= 0.0):
+        return False
+    if loss == "poisson" or loss == "gamma" or loss == "tweedie":
+        kind.mean_scale = True
+        kind.lam = Float32(alpha)
+        kind.link = _LOG
+        kind.power = Float32(1) if loss == "poisson" else Float32(2)
+        if loss == "tweedie":
+            var power = call.real("power", 0.0)
+            var word = call.text("link", String("auto"))
+            var logs = word == "log" or (word == "auto" and power > 0.0)
+            if not logs and word != "identity" and word != "auto":
+                return False
+            if not logs and power != 0.0:
+                return False  # (the identity link's slope under another power divides by eta^power)
+            kind.link = _LOG if logs else _IDENTITY
+            kind.power = Float32(power)
+        return True
+    if loss == "ridge":
+        var at = call.at("alpha")
+        if at >= 0 and len(call.values[at].numbers) > 0:
+            return False  # (a penalty a target)
+        kind.lam = Float32(alpha)
+        return True
+    if loss == "least":
+        return True
+    if loss == "lasso" or loss == "elastic":
+        var rho = call.real("l1_ratio", 0.5) if loss == "elastic" else 1.0
+        if not (rho >= 0.0 and rho <= 1.0):
+            return False
+        kind.mean_scale = True
+        kind.lam = Float32(alpha * (1.0 - rho))
+        kind.l1 = Float32(alpha * rho)
+        return True
+    return False
+
+
+def _by_kappa(mut p: RuleProgram, t: _Terms, v: Int) raises -> Int:
+    """v times kappa."""
+    if t.kappa >= 0:
+        return p.mul(v, t.kappa)
+    return p.scale(v, t.kappa_number)
+
+
+def _terms(mut p: RuleProgram, kind: _Kind, weights: Int, level: Int, data: Int, goal: Int, goal_ids: Bool,
+           sample: Int, m: Int) raises -> _Terms:
+    """The condition's values in program `p`: `weights` coef_ (1, d), `level` intercept_ (1, 1) or -1, `data` the fit's
+    X, `goal` its y (integer words where `goal_ids`), `sample` its sample_weight or -1. One body for the backward and
+    for the guard."""
+    var t = _Terms()
+    t.w_col = p.transpose(weights)
+    var eta = p.matmul(data, t.w_col)
+    if level >= 0:
+        eta = p.add(eta, level)
+    var numbers = p.values(goal, goal_ids)
+    var target = p.reshape(numbers, [m, 1])
+    if kind.link == _LOGIT:
+        var top = p.largest(target, [0])
+        var hit = p.compare(RULE_EQ, target, top)  # 1 at the larger of the two labels, classes_[1]
+        var chance = p._unary(MR_SIGMOID, eta)
+        t.resid = p.sub(chance, hit)
+        var one = p.number(chance, Float32(1))
+        var rest = p.sub(one, chance)
+        t.h = p.mul(chance, rest)
+    elif kind.link == _LOG:
+        var upper = p.scale(eta, Float32(2) - kind.power)
+        var lower = p.scale(eta, Float32(1) - kind.power)
+        var a = p._unary(MR_EXP, upper)    # mu^(2 - p)
+        var b = p._unary(MR_EXP, lower)    # mu^(1 - p)
+        var yb = p.mul(target, b)
+        t.resid = p.sub(a, yb)
+        var first = p.scale(a, Float32(2) - kind.power)
+        var second = p.scale(yb, Float32(1) - kind.power)
+        t.h = p.sub(first, second)
+        t.c = p.scale(b, Float32(-1))
+    else:
+        t.resid = p.sub(eta, target)
+    t.sr = t.resid
+    t.sh = t.h
+    if sample >= 0:
+        t.s = p.reshape(sample, [m, 1])
+        t.sr = p.mul(t.s, t.resid)
+        t.sh = t.s if t.h < 0 else p.mul(t.s, t.h)
+    if kind.mean_scale:
+        if sample >= 0:
+            var total = p.sum(t.s, [0])
+            t.kappa = p.reciprocal(total)
+        else:
+            t.kappa_number = Float32(1) / Float32(m)
+    t.design = data
+    if kind.intercept:
+        var ones = p.full([m, 1], Float32(1))
+        t.design = p.join([data, ones], 1)
+    if kind.l1 > Float32(0):
+        var none = p.number(t.w_col, Float32(0))
+        t.active = p.compare(RULE_NE, t.w_col, none)
+        if kind.intercept:
+            var always = p.full([1, 1], Float32(1))
+            t.active = p.join([t.active, always], 0)
+    return t^
+
+
+def _system(mut p: RuleProgram, kind: _Kind, t: _Terms, size: Int) raises -> Int:
+    """A = kappa F~^T diag(s h) F~ + lam P, (size, size); with an active set, A on it and the identity off it."""
+    var weighted = t.design
+    if t.sh >= 0:
+        weighted = p.mul(t.design, t.sh)
+    var turned = p.transpose(t.design)
+    var product = p.matmul(turned, weighted)
+    var a = _by_kappa(p, t, product)
+    if kind.lam != Float32(0):
+        var eye = p.pattern(size, RULE_EQ)
+        if kind.intercept:
+            eye = p.ends(eye, 0, Float32(1), Float32(1), Float32(0))  # the intercept's row: not penalised
+        var ridge = p.scale(eye, kind.lam)
+        a = p.add(a, ridge)
+    if t.active >= 0:
+        var across = p.transpose(t.active)
+        var both = p.matmul(t.active, across)
+        a = p.mul(a, both)
+        var one = p.number(t.active, Float32(1))
+        var off = p.sub(one, t.active)
+        var unit = p.pattern(size, RULE_EQ)
+        var held = p.mul(unit, off)
+        a = p.add(a, held)
+    return a
+
+
+def _penalty(mut p: RuleProgram, kind: _Kind, t: _Terms) raises -> Int:
+    """lam P theta + l1 sign(w), (D, 1); -1 where the fit has no penalty."""
+    var pen = -1
+    if kind.lam != Float32(0):
+        pen = p.scale(t.w_col, kind.lam)
+    if kind.l1 > Float32(0):
+        var side = p.sign(t.w_col)
+        var edge = p.scale(side, kind.l1)
+        pen = edge if pen < 0 else p.add(pen, edge)
+    if pen >= 0 and kind.intercept:
+        var none = p.full([1, 1], Float32(0))
+        pen = p.join([pen, none], 0)
+    return pen
+
+
+def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
+           d: Int) raises:
+    """The rule's condition on the numbers (module note THE GUARD), over the node's own inputs and the state's coef_ and
+    intercept_, read once more by the guard's program."""
+    var size = d + (1 if kind.intercept else 0)
+    var weights = member_read(r.guard, call, state, String("coef_"), [1, d])
+    var level = -1
+    if kind.intercept:
+        level = member_read(r.guard, call, state, String("intercept_"), [1, 1])
+    ref q = r.guard
+    var t = _terms(q, kind, weights, level, first, first + 1, labels, first + 2 if weighted else -1, m)
+    var turned = q.transpose(t.design)
+    var pull = q.matmul(turned, t.sr)
+    var slope = _by_kappa(q, t, pull)                       # kappa F~^T (s r), (D, 1)
+    var design_size = q.abs(t.design)
+    var size_turned = q.transpose(design_size)
+    var pull_size = q.abs(t.sr)
+    var most = q.matmul(size_turned, pull_size)
+    var terms = _by_kappa(q, t, most)                       # the sum of its terms' absolute values
+    var whole = slope
+    var pen = _penalty(q, kind, t)
+    if pen >= 0:
+        whole = q.add(slope, pen)
+        var pen_size = q.abs(pen)
+        terms = q.add(terms, pen_size)
+    var allowed = q.scale(terms, _LOOSE)
+    var least_term = q.number(allowed, _FLOOR)
+    var bound = q.add(allowed, least_term)
+    var left = q.abs(whole)
+    var unsettled = q.compare(RULE_GT, left, bound)
+    if t.active >= 0:
+        unsettled = q.mul(unsettled, t.active)
+        var one = q.number(t.active, Float32(1))
+        var off = q.sub(one, t.active)
+        var pressed = q.abs(slope)
+        var edge = q.number(pressed, kind.l1 * (Float32(1) - _LOOSE))
+        var near = q.compare(RULE_GE, pressed, edge)
+        var at_edge = q.mul(near, off)
+        unsettled = q.add(unsettled, at_edge)
+    var a = _system(q, kind, t, size)
+    var values = q.call(String("linalg.svdvals"), [a], rule_mark(String("a"), 0), [size])
+    var largest = q.largest(values, [0])
+    var least = q.scale(largest, RULE_EPS * Float32(max(m, size)))
+    var singular = q.compare(RULE_LT, values, least)
+    var none = q.number(values, Float32(0))
+    var empty = q.compare(RULE_EQ, values, none)            # (a matrix of zeros: its largest value is 0 too)
+    var worst_point = q.worst(unsettled)
+    var worst_system = q.worst(singular)
+    var worst_empty = q.worst(empty)
+    var partly = q.add(worst_point, worst_system)
+    var flagged = q.add(partly, worst_empty)
+    r.refuse_if(flagged, String(_WORDS))
+
+
+def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, given: Int) raises -> Bool:
+    """The rule of method or attribute `call.name` through its state's fit (module note); False: none for these
+    settings. `x` < 0: an attribute. The node's inputs: the state, a method's X, then the fit's X, y and (`given`
+    MEMBER_FIT_XYW, MEMBER_FIT_XLW) sample_weight."""
+    var row = String("")
+    if rule_row(IMPLICIT_FITS, _class_of(call.name), row) < 0:
+        return False
+    var columns = rule_cut(row, ord("|"))
+    var loss = columns[1].copy()
+    var member = _member_of(call.name)
+    var labels = given == MEMBER_FIT_XL or given == MEMBER_FIT_XLW
+    var weighted = given == MEMBER_FIT_XYW or given == MEMBER_FIT_XLW
+    var first = len(call.in_shapes) - (3 if weighted else 2)
+    if first != (2 if x >= 0 else 1) or state < 0 or call.output != 0 or call.complex:
+        return False
+    if call.in_ids[first] or call.in_shapes[first].ndim != 2 or call.in_ids[first + 1] != labels:
+        return False
+    var m = call.in_shapes[first].d[0]
+    var d = call.in_shapes[first].d[1]
+    if m < 1 or d < 1 or call.in_shapes[first + 1].count() != m:
+        return False  # (several targets: a matrix of coefficients, whose system this rule does not write)
+    if weighted and (call.in_ids[first + 2] or call.in_shapes[first + 2].count() != m):
+        return False
+    var kind = _Kind()
+    if not _kind_of(call, loss, labels, kind):
+        return False
+    var size = d + (1 if kind.intercept else 0)
+    # what the node answers: a method's link, or the attribute itself
+    var of_coef = member == "coef_"
+    var of_level = member == "intercept_"
+    var form = MemberLink()
+    var n = 0
+    if x >= 0:
+        var link = String("identity")
+        if member == "predict_proba":
+            link = String("logistic")
+        elif member == "predict_log_proba":
+            link = String("log_logistic")
+        elif member == "predict" and (loss == "poisson" or loss == "gamma"):
+            link = String("exp")
+        elif member == "predict" and loss == "tweedie":
+            link = String("tweedie")
+        if (link == "logistic" or link == "log_logistic" or member == "decision_function") != (loss == "logistic"):
+            return False  # (a classifier's methods on a classifier, a regression's predict on a regression)
+        if call.in_ids[x] or call.in_shapes[x].ndim != 2 or call.in_shapes[x].d[1] != d:
+            return False
+        n = call.in_shapes[x].d[0]
+        form = member_link_of(call, link)
+        if not form.served or form.targets != 1 or call.out_shape.count() != n * form.k:
+            return False
+    elif of_coef:
+        if call.out_shape.count() != d:
+            return False
+    elif of_level:
+        if call.out_shape.count() != 1 or not kind.intercept:
+            return False
+    else:
+        return False
+    # FORWARD: what the backward reads
+    var weights = member_keep(r, call, state, String("coef_"), [1, d])
+    var level = -1
+    if kind.intercept:
+        level = member_keep(r, call, state, String("intercept_"), [1, 1])
+    var data = r.keep_input(first)
+    var goal = r.keep_input(first + 1)
+    var sample = -1
+    if weighted:
+        sample = r.keep_input(first + 2)
+    var asked = -1
+    var answer = -1
+    if x >= 0:
+        asked = r.keep_input(x)
+        if form.reads_answer():
+            answer = r.keep_answer()
+    var g = r.gradient()
+    # (every value below is made through `p`; the gradients are handed to `r` after its last use)
+    var own = -1          # to a method's X
+    var data_bar = -1     # to the fit's X
+    var goal_bar = -1     # to the fit's y
+    var sample_bar = -1   # to the fit's sample_weight
+    ref p = r.backward
+    # T, the gradient of the loss in theta, (D, 1)
+    var w_bar = -1
+    var b_bar = -1
+    if x >= 0:
+        var dz = member_link_pull(p, call, form, g, answer)
+        var rows = p.reshape(dz, [n, 1])
+        own = p.matmul(rows, weights)
+        var asked_turned = p.transpose(asked)
+        w_bar = p.matmul(asked_turned, rows)
+        b_bar = p.sum(rows, [0])
+    elif of_coef:
+        w_bar = p.reshape(g, [d, 1])
+        b_bar = p.full([1, 1], Float32(0))
+    else:
+        w_bar = p.full([d, 1], Float32(0))
+        b_bar = p.reshape(g, [1, 1])
+    var theta_bar = w_bar
+    if kind.intercept:
+        theta_bar = p.join([w_bar, b_bar], 0)
+    var t = _terms(p, kind, weights, level, data, goal, labels, sample, m)
+    if t.active >= 0:
+        theta_bar = p.mul(theta_bar, t.active)
+    var a = _system(p, kind, t, size)
+    # ONE solve with the fit's own Hessian (symmetric: its transpose is itself)
+    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+    var u = p.call(String("linalg.solve"), [a, theta_bar], members, [size, 1])
+    var u_w = p.narrow(u, 0, 0, d)
+    var v = p.matmul(t.design, u)
+    # to the fit's X: -kappa [(s r) u_w^T + (s h v) w^T]
+    var u_row = p.transpose(u_w)
+    var by_residual = p.matmul(t.sr, u_row)
+    var curved = v
+    if t.sh >= 0:
+        curved = p.mul(t.sh, v)
+    var by_eta = p.matmul(curved, weights)
+    var moved = p.add(by_residual, by_eta)
+    var scaled = _by_kappa(p, t, moved)
+    data_bar = p.scale(scaled, Float32(-1))
+    # to y: -kappa s c v (labels: integer words, no gradient; the two real values of a classifier's y: constant)
+    if not labels and kind.link != _LOGIT:
+        var through = v
+        if t.c >= 0:
+            var by_c = p.mul(t.c, v)
+            through = p.scale(by_c, Float32(-1))
+        if t.s >= 0:
+            through = p.mul(t.s, through)
+        var goal_part = _by_kappa(p, t, through)
+        goal_bar = p.reshape(goal_part, call.in_shapes[first + 1].dims())
+    # to the sample weights: -kappa (r v - q . u)
+    if weighted:
+        var each = p.mul(t.resid, v)
+        if kind.mean_scale:
+            var turned = p.transpose(t.design)
+            var pull = p.matmul(turned, t.sr)
+            var slope = _by_kappa(p, t, pull)
+            var slope_row = p.transpose(slope)
+            var shared = p.matmul(slope_row, u)
+            each = p.sub(each, shared)
+        var sample_part = _by_kappa(p, t, each)
+        var negated = p.scale(sample_part, Float32(-1))
+        sample_bar = p.reshape(negated, call.in_shapes[first + 2].dims())
+    if x >= 0:
+        r.give(x, own)
+    r.give(first, data_bar)
+    if goal_bar >= 0:
+        r.give(first + 1, goal_bar)
+    elif not labels:
+        r.give_zero(first + 1)  # (a classifier's y given as real values: which class a row has does not move with them)
+    if weighted:
+        r.give(first + 2, sample_bar)
+    _guard(call, r, kind, state, first, labels, weighted, m, d)
+    return True
