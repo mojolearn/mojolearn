@@ -1764,11 +1764,11 @@ def bwd_attention_weight_grad(
     the kv length and the query count and must be pinned. Both are the same
     rule applied to whichever axis the DERIVATIVE contracts.
 
-    **THIS PIN CANNOT BE FALSIFIED AT THE GATE SHAPE.** A hand chain over
-    `head_dim` is bit identical to this whenever `P(head_dim) == 1`, i.e.
-    `head_dim <= 128`, and the fixtures are 16 and 24. So DEVIATION 1405
-    rests on the argument above and on gemm v1's own certificate, and it
-    has no fault arm (one that changes no bit is not a fault).
+    A hand chain over `head_dim` is bit identical to this whenever
+    `P(head_dim) == 1`, i.e. `head_dim <= 128`, so the fixture that tells
+    them apart has a head of 160 (two leaves); the arm is the patch
+    transformer/checks/sabotage/transformer_bwd_dw_via_chain.patch
+    (DEVIATION 1405).
 
     `head_a`, `head_b`, `head_c` and the GEMM workspace are stage-owned.
     The caller keeps the stages alive through its completion wait."""

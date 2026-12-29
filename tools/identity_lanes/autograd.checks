@@ -31,7 +31,10 @@ embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_via_gem
 embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_key_id_only_unstable.patch	# column: gpu
 embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_negative_control.patch	# column: gpu
 # the decoder layer's backward seams (autograd/kernels/transformer.mojo): the driver compares 37 stages with the host oracle
-# on 18 cases; its arm table says what each arm moves first and where it changes nothing.
+# on 20 cases; its arm table says what each arm moves first and where it changes nothing. Two arms have a case of their own:
+# dw_via_chain a head of 160 (two GEMM leaves), fanin_zero_seed a residual whose two terms are both -0.0.
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dw_via_chain.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_fanin_zero_seed.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dot_unfused.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dot_descending.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rstd_recompute_descending.patch	# column: gpu
@@ -75,14 +78,23 @@ checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_a_ascending.patc
 checks/native_tests/neural_blocks.mojo	autograd/sabotage/m2_dt_pairs_with_b.patch
 checks/native_tests/neural_blocks.mojo	autograd/sabotage/m3_state_left_only.patch
 # the ones that need more than one chunk of tokens (or a whole block): the block backward's digests on the CPU column (its
-# longest case has 257 tokens), and the device forward's three-chunk case for the decay matrix.
+# longest case has 257 tokens: two chunks, the first from a zero state, where one rounding and two agree), and the device
+# forward's cases of three chunks or a given state for the two arms of the pass between chunks. The projections' swapped
+# gradients stay inside the buffers; the workspace arms change sizes that the same test checks without a buffer.
 checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_chunk_size_128.patch
-checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_statepass_unfused.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_bwd_proj_swap.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_proj_swap.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m1_bwd_ws_from_forward.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_bwd_ws_from_forward.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_ws_from_forward.patch
+mamba/checks/mamba2_check.mojo	autograd/sabotage/m2_statepass_unfused.patch	# column: gpu
 checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_fold_serial.patch
 checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_bias_width.patch
 mamba/checks/mamba2_check.mojo	autograd/sabotage/m2_statepass_matrix.patch	# column: gpu
 # the Mamba-1 block's backward (autograd/kernels/mamba1.mojo, mamba1_scan.mojo, mamba1_proj.mojo): stored digests of every
 # gradient and the host oracle, word for word. m1_bwd_bc_atomic needs a device with a float atomic add (not Apple).
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_proj_swap.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_batch_fold_order.patch
 checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_gate_mul_sigmoid.patch
 checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_silu_deriv_alt_assoc.patch
 checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_gate_assoc.patch

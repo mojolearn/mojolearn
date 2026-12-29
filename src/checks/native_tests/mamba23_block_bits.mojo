@@ -14,9 +14,24 @@ the same commit and says "bits change").
 Cases: Mamba-2 corpus 1 (B 2, L 4, d_model 32), 2 (B 3, L 4, d_model 64), 4 (B 1, L 257, d_model 64: the
 first chunk crossing); Mamba-3 corpus 1, 2 and 5 (B 1, L 65, d_model 64). The output cotangent is the
 signed sixteenths ((7919 i) mod 33 - 16) / 16, exact in float32.
+
+test_projection_workspaces: the scratch the projections' gradient products ask for, of Mamba-1, 2 and 3, against
+sizes worked by hand (no buffer is made). Its fault arms are autograd/sabotage/m{1,2,3}_bwd_ws_from_forward.patch.
 """
 from std.memory import bitcast
 from std.testing import TestSuite
+from autograd.kernels.mamba1_proj import (
+    PROJ_IN, PROJ_OUT, mamba_backward_proj_a_workspace_max_floats, mamba_backward_proj_b_workspace_max_floats,
+)
+from autograd.kernels.mamba2_proj import (
+    PROJ2_IN, PROJ2_OUT, mamba2_backward_proj_a_workspace_max_floats, mamba2_backward_proj_b_workspace_max_floats,
+)
+from autograd.kernels.mamba3_proj import (
+    PROJ3_IN, PROJ3_OUT, mamba3_backward_proj_a_workspace_max_floats, mamba3_backward_proj_b_workspace_max_floats,
+)
+from mamba.mamba1_shape import MambaDims
+from mamba.mamba2_shape import Mamba2Dims
+from mamba.mamba3_shape import Mamba3Dims
 from mamba.checks.mamba2_fixture import m2_case_weights, m2_case_x, m2_corpus_case
 from mamba.checks.mamba3_fixture import m3_case_weights, m3_case_x, m3_corpus_case
 from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
@@ -110,6 +125,32 @@ def test_mamba3_block_bits() raises:
     _m3(1)
     _m3(2)
     _m3(5)
+
+
+def _floats(name: String, got: Int, want: Int) raises:
+    if got != want:
+        raise Error(name + ": " + String(got) + " floats of scratch, by hand " + String(want))
+
+
+def test_projection_workspaces() raises:
+    """A gradient's product is not made at the forward's shape, so neither is its scratch (sized from the forward it
+    is written past its end). A product (rows, columns, summed length k) whose k is over 384 is folded from
+    ceil(k / 128) parts of the whole output: rows x columns x parts floats; the forward of every case below has k
+    under 129, one part and no scratch (1 float).
+      out_proj's weight gradient, 512 tokens, d_model 32 (d_inner 64): (32, 64, 512), 4 parts: 32 x 64 x 4 = 8192.
+      in_proj's activation gradient, 16 tokens, k its output width:
+        Mamba-1, d_model 128: 4 x 128 = 512, 4 parts: 16 x 128 x 4 = 8192;
+        Mamba-2, d_model 32: 2 x 64 + 2 x 128 + 1 = 385, 4 parts: 16 x 32 x 4 = 2048;
+        Mamba-3, d_model 32: 2 x 64 + 2 x 128 + 3 + 32 = 419, 4 parts: 16 x 32 x 4 = 2048."""
+    var d1 = MambaDims.of(32)
+    var d2 = Mamba2Dims.of(32)
+    var d3 = Mamba3Dims.of(32)
+    _floats("mamba1 out_proj dW", mamba_backward_proj_b_workspace_max_floats(PROJ_OUT, d1, 512), 8192)
+    _floats("mamba2 out_proj dW", mamba2_backward_proj_b_workspace_max_floats(PROJ2_OUT, d2, 512), 8192)
+    _floats("mamba3 out_proj dW", mamba3_backward_proj_b_workspace_max_floats(PROJ3_OUT, d3, 512), 8192)
+    _floats("mamba1 in_proj dX", mamba_backward_proj_a_workspace_max_floats(PROJ_IN, MambaDims.of(128), 16), 8192)
+    _floats("mamba2 in_proj dX", mamba2_backward_proj_a_workspace_max_floats(PROJ2_IN, d2, 16), 2048)
+    _floats("mamba3 in_proj dX", mamba3_backward_proj_a_workspace_max_floats(PROJ3_IN, d3, 16), 2048)
 
 
 def main() raises:
