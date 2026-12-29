@@ -53,9 +53,7 @@ checks/fixture_rng_gate.mojo:main-imported:decomposition.checks.jacobi_check  # 
 checks/fixture_rng_gate.mojo:main-imported:decomposition.checks.pca_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:ensemble.bench.rf_bench  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:ensemble.checks.atomic_width_probe  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-checks/fixture_rng_gate.mojo:main-imported:ensemble.checks.core_primitives_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:ensemble.checks.fingerprint_probe  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-checks/fixture_rng_gate.mojo:main-imported:ensemble.checks.rf_perf_candidates_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:extratrees.checks.bestfirst_fingerprint  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:gemm.checks.apple_simdgroup_probe  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:gemm.checks.gemm_backward_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

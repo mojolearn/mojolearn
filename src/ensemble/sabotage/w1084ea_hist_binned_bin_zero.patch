@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2495,7 +2495,7 @@
+     var i = range_start + tid
+     while i < end:
+         var row = dataset.row_ids[unsafe_offset=i]
+-        var start = dataset.bin_of(row, col)
++        var start = Int32(0) * dataset.bin_of(row, col)  # SABOTAGE w1084ea-hist-binned-bin-zero: every row in bin 0 (the one-column binned loop)
+         var label: Scalar[O.LabelT]
+         var stat_idx: Int32
+         comptime if sampled_labels:

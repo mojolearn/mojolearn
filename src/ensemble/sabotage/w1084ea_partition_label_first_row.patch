@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1425,7 +1425,7 @@
+         # DEVIATION 2001 -- the row's label moves with it, keeping
+         # `labels_s[i] == labels[row_ids[i]]` through the split.
+         self.partition_labels[unsafe_offset=out_idx] = self.labels_s[
+-            unsafe_offset=src_idx
++            unsafe_offset=range_start  # SABOTAGE w1084ea-partition-label-first-row: every row leaves the split with its node's first label
+         ]
+         if self.move_weights:
+             self.partition_sample_weight[

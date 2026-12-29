@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2733,7 +2733,7 @@
+                 O.BinT.AtomicAdd(global_histogram.unsafe_offset(k), acc)
+             else:
+                 O.BinT.AtomicAdd(
+-                    global_histogram.unsafe_offset(k),
++                    global_histogram.unsafe_offset(0 * k),  # SABOTAGE w1084ea-hist-flush-slot-zero: every shared cell lands in cell 0
+                     histogram[unsafe_offset=k],
+                 )
+             k += Int(block_dim.x)

@@ -139,7 +139,7 @@ from ensemble.gain_words import (  # the split gains, the device objectives' bod
 from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments, the device's body
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row, weight_quantum
 from ensemble.best_first import (
-    BESTFIRST_SAB_NONE, BESTFIRST_SAB_NO_BUDGET, BestFirstHeap, BestFirstRecord, frontier_key,
+    BestFirstHeap, BestFirstRecord, frontier_key,
     max_leaf_nodes_refusal,
 )
 from core.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
@@ -1705,10 +1705,6 @@ struct _HostFrontierRecord(BestFirstRecord):
         return self.key
 
     @always_inline
-    def bf_gain(self) -> Float32:
-        return self.split.best_metric_val
-
-    @always_inline
     def bf_tree(self) -> Int32:
         return self.tree_id
 
@@ -2377,11 +2373,10 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                             frontier_key(found.best_metric_val, size, total),
                             Int32(0),
                         ),
-                        BESTFIRST_SAB_NONE,
                     )
             if len(frontier) == 0 or not _bestfirst_budget_left(leaf_counter, p):
                 break
-            var rec = frontier.pop(BESTFIRST_SAB_NONE)
+            var rec = frontier.pop()
             items = List[HostWorkItem]()
             items.append(rec.item)
             final_splits = List[HostSplit]()

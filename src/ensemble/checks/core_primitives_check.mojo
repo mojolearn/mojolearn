@@ -17,14 +17,15 @@ WHAT THIS CHECK IS BUILT AGAINST, and it is not a digest.
     total. For the partition scan the comparison is on the OUTPUT
     PLACEMENT of every row, because a partition with the right counts and
     the wrong order passes a count check and fails the algorithm. The
-    writer sabotage below proves that in the strongest available form: it
+    permuted writer below proves that in the strongest available form: it
     leaves the written MULTISET bit-identical and only permutes it, and
-    this check still catches it.
-  * EVERY MECHANISM HAS A SABOTAGE and the check asserts the comparison
-    MOVES. Mechanisms sabotaged: the block reduce's cross-warp fold, the
-    block scan's cross-warp prefix, `pdf_to_cdf`'s chunk carry, the
-    scan-by-key's segment reset, its inter-block carry, its head-flag
-    guard, and the fused writer's placement. Seven.
+    the comparison still catches it.
+  * EVERY MECHANISM HAS A FAULT ARM this check must fail under
+    (ensemble/sabotage/): w1084ea_block_reduce_first_warp (the block
+    reduce's cross-warp fold), w1084ea_block_scan_no_prefix (the block
+    scan's cross-warp prefix), w1084ea_cdf_chunk_restarts (`pdf_to_cdf`'s
+    chunk carry), w1084ea_scan_no_segment_reset, _no_block_carry and
+    _carry_past_head (the scan-by-key's three).
   * SEGMENT BOUNDARIES ARE DELIBERATELY NOT BLOCK-ALIGNED. That is where
     scan-by-key implementations actually break, and it is a case cuML's
     OWN call site never produces -- their key is
@@ -86,9 +87,7 @@ comptime SCAN_N = 200
 # ===========================================================================
 # 1. cub::BlockReduce
 # ===========================================================================
-def reduce_cells_kernel[
-    sabotage: Int = 0
-](
+def reduce_cells_kernel(
     vals: MutPointer[Int64, MutAnyOrigin],
     n_in: Int32,
     per_block: MutPointer[Int64, MutAnyOrigin],
@@ -98,14 +97,12 @@ def reduce_cells_kernel[
     var v = Int64(0)
     if i < Int(n_in):
         v = vals[unsafe_offset=i]
-    var s = block_reduce_sum[DType.int64, RED_TPB, sabotage](v)
+    var s = block_reduce_sum[DType.int64, RED_TPB](v)
     if Int(thread_idx.x) == 0:
         per_block[unsafe_offset = Int(block_idx.x)] = s
 
 
-def count_local_left_kernel[
-    sabotage: Int = 0
-](
+def count_local_left_kernel(
     node_of_block: MutPointer[Int32, MutAnyOrigin],
     goes_left: MutPointer[UInt8, MutAnyOrigin],
     n_in: Int32,
@@ -120,7 +117,7 @@ def count_local_left_kernel[
     var thread_count = Int64(0)
     if i < Int(n_in) and goes_left[unsafe_offset=i] != UInt8(0):
         thread_count = Int64(1)
-    var block_count = block_reduce_sum[DType.int64, RED_TPB, sabotage](
+    var block_count = block_reduce_sum[DType.int64, RED_TPB](
         thread_count
     )
     block_flush_count_i32(splits_local_nleft, nid, block_count)
@@ -149,9 +146,8 @@ def run_block_reduce(ctx: DeviceContext) raises:
     var d_out = ctx.enqueue_create_buffer[DType.int64](RED_BLOCKS)
     var h_out = ctx.enqueue_create_host_buffer[DType.int64](RED_BLOCKS)
 
-    comptime k = reduce_cells_kernel[0]
     d_out.enqueue_fill(0)
-    ctx.enqueue_function[k](
+    ctx.enqueue_function[reduce_cells_kernel](
         d_vals.unsafe_ptr(),
         Int32(RED_N),
         d_out.unsafe_ptr(),
@@ -179,30 +175,6 @@ def run_block_reduce(ctx: DeviceContext) raises:
             + String(RED_BLOCKS) + " blocks"
         )
     print("   ", RED_BLOCKS, "block cells match a host tally")
-
-    # SABOTAGE: drop the cross-warp fold.
-    comptime ks = reduce_cells_kernel[1]
-    d_out.enqueue_fill(0)
-    ctx.enqueue_function[ks](
-        d_vals.unsafe_ptr(),
-        Int32(RED_N),
-        d_out.unsafe_ptr(),
-        grid_dim=RED_BLOCKS,
-        block_dim=RED_TPB,
-    )
-    download_host_into[DType.int64](ctx, d_out, h_out)
-    ctx.synchronize()
-    _ = len(d_vals) + len(d_out)  # read and written by the launch and the copy drained above
-    var moved = 0
-    for b in range(RED_BLOCKS):
-        if h_out[b] != want[b]:
-            moved += 1
-    print("    sabotage(cross-warp fold):", moved, "of", RED_BLOCKS, "cells moved")
-    if moved == 0:
-        raise Error(
-            "sabotaging the cross-warp fold did not move the comparison;"
-            " the block-reduce check cannot fail and is not evidence"
-        )
 
     # ---- countLocalLeftKernel: the 32-bit atomic flush, per node ----
     comptime N_NODES = 4
@@ -291,15 +263,13 @@ struct TestBin(BlockScanElement, TrivialRegisterPassable):
         return Self(self.label_sum + rhs.label_sum, self.count + rhs.count)
 
 
-def pdf_to_cdf_kernel[
-    sabotage: Int = 0
-](
+def pdf_to_cdf_kernel(
     histogram: MutPointer[TestBin, MutAnyOrigin],
     n_bins_in: Int32,
     total_out: MutPointer[TestBin, MutAnyOrigin],
 ):
     var total = pdf_to_cdf[
-        TestBin, PDF_TPB, AddressSpace.GENERIC, sabotage
+        TestBin, PDF_TPB, AddressSpace.GENERIC
     ](histogram, n_bins_in)
     if Int(thread_idx.x) == 0:
         total_out[unsafe_offset=0] = total
@@ -309,9 +279,7 @@ def bin_at(i: Int) -> TestBin:
     return TestBin(Float32(mix(i + 31337) % 97), Int64(mix(i + 5) % 13))
 
 
-def pdf_load_and_run[
-    sab: Int
-](
+def pdf_load_and_run(
     ctx: DeviceContext,
     mut h_hist: HostBuffer[DType.uint8],
     mut d_hist: DeviceBuffer[DType.uint8],
@@ -325,8 +293,7 @@ def pdf_load_and_run[
     for i in range(PDF_BINS):
         hp[unsafe_offset=i] = bin_at(i)
     upload_host_into[DType.uint8](ctx, d_hist, h_hist)
-    comptime k = pdf_to_cdf_kernel[sab]
-    ctx.enqueue_function[k](
+    ctx.enqueue_function[pdf_to_cdf_kernel](
         d_hist.unsafe_ptr().unsafe_bitcast[TestBin](),
         Int32(PDF_BINS),
         d_total.unsafe_ptr().unsafe_bitcast[TestBin](),
@@ -369,7 +336,7 @@ def run_block_scan(ctx: DeviceContext) raises:
         want_sum.append(acc_s)
         want_cnt.append(acc_c)
 
-    var wrong = pdf_load_and_run[0](
+    var wrong = pdf_load_and_run(
         ctx, h_hist, d_hist, d_total, h_total, want_sum, want_cnt
     )
     var tot = h_total.unsafe_ptr().unsafe_bitcast[TestBin]()[unsafe_offset=0]
@@ -396,30 +363,6 @@ def run_block_scan(ctx: DeviceContext) raises:
     ]:
         raise Error("pdf_to_cdf total_aggregate disagrees with the host tally")
     print("   ", PDF_BINS, "bin cells + the returned total match a host tally")
-
-    var m1 = pdf_load_and_run[1](
-        ctx, h_hist, d_hist, d_total, h_total, want_sum, want_cnt
-    )
-    print("    sabotage(cross-warp prefix):", m1, "of", PDF_BINS, "cells moved")
-    if m1 == 0:
-        raise Error(
-            "sabotaging the block scan's cross-warp prefix did not move the"
-            " comparison; the pdf_to_cdf check is not evidence"
-        )
-
-    var m2 = pdf_load_and_run[2](
-        ctx, h_hist, d_hist, d_total, h_total, want_sum, want_cnt
-    )
-    print("    sabotage(chunk carry):", m2, "of", PDF_BINS, "cells moved")
-    if m2 == 0:
-        raise Error(
-            "sabotaging pdf_to_cdf's chunk carry did not move the comparison"
-        )
-    if m2 >= PDF_BINS:
-        raise Error(
-            "the chunk-carry sabotage moved the FIRST chunk too, so the"
-            " sabotage is not the mechanism it claims to be"
-        )
 
 
 # ===========================================================================
@@ -541,7 +484,7 @@ struct ScanBufs(Copyable, Movable):
 
 
 def scan_run[
-    ws: Int, sab: Int
+    ws: Int
 ](
     ctx: DeviceContext,
     mut bufs: ScanBufs,
@@ -568,7 +511,7 @@ def scan_run[
         size_of[PartitionOps[ws]]()
     )
     var opsp = upload_device_functor[PartitionOps[ws]](ctx, ops, hb, db)
-    launch_inclusive_scan_by_key[PartitionOps[ws], SCAN_TPB, sab](
+    launch_inclusive_scan_by_key[PartitionOps[ws], SCAN_TPB](
         ctx,
         opsp,
         SCAN_N,
@@ -736,7 +679,7 @@ def run_scan_by_key(ctx: DeviceContext) raises:
         d_states, d_heads, d_bagg, d_bhead,
     )
 
-    scan_run[0, 0](ctx, bufs, h_part, h_fill)
+    scan_run[0](ctx, bufs, h_part, h_fill)
     # Freed-at-enqueue UAF guard (perf-lane find, 2026-08-22): the seven
     # staging buffers' last uses were the enqueues at the top; scan_run
     # synchronized, so the keep-alives land here, after the copies are
@@ -765,34 +708,11 @@ def run_scan_by_key(ctx: DeviceContext) raises:
         " 0/1/17/32/33/70/100/120/160/199; block is 32)",
     )
 
-    scan_run[0, 1](ctx, bufs, h_part, h_fill)
-    var m1 = cells_wrong(h_part, want)
-    print("    sabotage(segment reset):", m1, "of", SCAN_N, "cells moved")
-    if m1 == 0:
-        raise Error("sabotaging the segment reset did not move the comparison")
-
-    scan_run[0, 2](ctx, bufs, h_part, h_fill)
-    var m2 = cells_wrong(h_part, want)
-    print("    sabotage(inter-block carry):", m2, "of", SCAN_N, "cells moved")
-    if m2 == 0:
-        raise Error(
-            "sabotaging the inter-block carry did not move the comparison;"
-            " the fixture has no segment spanning a block boundary"
-        )
-
-    scan_run[0, 3](ctx, bufs, h_part, h_fill)
-    var m3 = cells_wrong(h_part, want)
-    print("    sabotage(head-flag guard):", m3, "of", SCAN_N, "cells moved")
-    if m3 == 0:
-        raise Error(
-            "sabotaging the head-flag guard did not move the comparison; the"
-            " fixture has no key change strictly inside a block"
-        )
-
-    # The writer sabotage, and the point of the whole file: it leaves the
+    # This file's own writer (`PartitionOps[1]`), permuted, and the point of
+    # the whole file: it leaves the
     # written MULTISET identical and only permutes it, so a count check or
     # a conservation check passes and this one must not.
-    scan_run[1, 0](ctx, bufs, h_part, h_fill)
+    scan_run[1](ctx, bufs, h_part, h_fill)
     var m4 = cells_wrong(h_part, want)
     var same_multiset = multiset_matches(h_part, want)
     print(
@@ -811,7 +731,7 @@ def run_scan_by_key(ctx: DeviceContext) raises:
         )
 
 
-def main() raises:
+def run_checks() raises:  # its TestSuite entry is checks/native_tests/ensemble_core_primitives_check.mojo
     var ctx = DeviceContext()
     run_block_reduce(ctx)
     run_block_scan(ctx)

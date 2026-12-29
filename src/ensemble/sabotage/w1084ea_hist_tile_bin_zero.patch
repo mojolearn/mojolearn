@@ -1,0 +1,20 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2856,7 +2856,7 @@
+                     var n_bins = args.quantiles.n_bins_array[unsafe_offset=Int(col)]
+                     var key = Int32(-1)
+                     if valid:
+-                        var b = dataset.bin_of(row, col)
++                        var b = Int32(0) * dataset.bin_of(row, col)  # SABOTAGE w1084ea-hist-tile-bin-zero: every row in bin 0 (the column tiles, warp-summed)
+                         comptime if O.BinT.is_classification:
+                             key = Int32(Int(lab)) * n_bins + b
+                         else:
+@@ -2911,7 +2911,7 @@
+             if lane < live:
+                 var col = column_samples[unsafe_offset=nid * Int(dataset.n_sampled_cols) + Int(col_start) + first + lane]
+                 var n_bins = args.quantiles.n_bins_array[unsafe_offset=Int(col)]
+-                var bin_index = dataset.bin_of(row, col)
++                var bin_index = Int32(0) * dataset.bin_of(row, col)  # SABOTAGE w1084ea-hist-tile-bin-zero: every row in bin 0 (the column tiles, row by row)
+                 objective.IncrementHistogram(
+                     histogram.unsafe_offset(replica_offset + lane * feature_stride), n_bins,
+                     bin_index, label, dataset, stat_idx,

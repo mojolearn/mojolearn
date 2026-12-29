@@ -176,7 +176,7 @@ struct BlockScanResult[T: BlockScanElement](TrivialRegisterPassable):
 
 
 def block_inclusive_sum[
-    T: BlockScanElement, TPB: Int, sabotage: Int = 0
+    T: BlockScanElement, TPB: Int
 ](input: T) -> BlockScanResult[T]:
     """`cub::BlockScan<T, TPB>(temp).InclusiveSum(input, result, aggregate)`.
 
@@ -192,11 +192,6 @@ def block_inclusive_sum[
     of letting short threads leave.
 
     `TPB` must equal the launched `block_dim.x`.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass;
-    `sabotage == 1` drops the cross-warp prefix, which leaves every warp's
-    first `WARP_SIZE` results correct and everything after them wrong --
-    the failure a total-only comparison cannot see.
     """
     comptime WARPS = ceildiv(TPB, WARP_SIZE)
 
@@ -279,12 +274,8 @@ def block_inclusive_sum[
         block_aggregate = block_aggregate.plus(addend)
 
     # "Apply warp prefix to our lane's partial" (`:457-461`).
-    comptime if sabotage == 1:
-        # SABOTAGE: no warp past warp 0 learns what came before it.
-        pass
-    else:
-        if warp_id != 0:
-            partial = warp_prefix.plus(partial)
+    if warp_id != 0:
+        partial = warp_prefix.plus(partial)
 
     return BlockScanResult[T](partial, block_aggregate)
 
@@ -293,7 +284,6 @@ def pdf_to_cdf[
     T: BlockScanElement,
     TPB: Int,
     address_space: AddressSpace = AddressSpace.GENERIC,
-    sabotage: Int = 0,
 ](
     histogram: MutPointer[T, MutAnyOrigin, address_space=address_space],
     n_bins: Int32,
@@ -310,12 +300,6 @@ def pdf_to_cdf[
     global-memory fallback into device memory
     (`use_global_memory_histogram`, `builder_kernels_impl.cuh:294`). Both
     of their arms are therefore reachable from one instantiation here.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass:
-    1 is forwarded to `block_inclusive_sum`, 2 drops the CHUNK carry
-    (`total_aggregate`) so every chunk of `TPB` bins restarts from zero --
-    which leaves the first `TPB` bins right and the rest wrong, and leaves
-    a check that only looks at bin 0 or at the returned total blind.
     """
     # `BinT total_aggregate = BinT();` (`:271`).
     var total_aggregate = T.zero()
@@ -331,8 +315,7 @@ def pdf_to_cdf[
         if tix < Int(n_bins):
             element = histogram[unsafe_offset=tix]
 
-        comptime inner = 1 if sabotage == 1 else 0
-        var scan = block_inclusive_sum[T, TPB, inner](element)
+        var scan = block_inclusive_sum[T, TPB](element)
 
         # `__syncthreads();` (`:278`) -- for the reuse of one TempStorage
         # across iterations, not for the store below.
@@ -343,11 +326,7 @@ def pdf_to_cdf[
             histogram[unsafe_offset=tix] = scan.result.plus(total_aggregate)
 
         # `total_aggregate += block_aggregate;` (`:280`)
-        comptime if sabotage == 2:
-            # SABOTAGE: the chunk carry never accumulates.
-            pass
-        else:
-            total_aggregate = total_aggregate.plus(scan.block_aggregate)
+        total_aggregate = total_aggregate.plus(scan.block_aggregate)
 
         tix += TPB
 

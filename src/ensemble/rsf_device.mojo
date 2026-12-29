@@ -316,7 +316,7 @@ def rsf_oob_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         drisk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dacc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         dcnt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(d), Int32(n_trees), Int32(1),
-        Int32(1), Int32(0), grid_dim=ceildiv(n, OOB_TPB), block_dim=OOB_TPB)
+        Int32(1), grid_dim=ceildiv(n, OOB_TPB), block_dim=OOB_TPB)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=a[6]), src_buf=dacc)
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=a[7]), src_buf=dcnt)
     ctx.synchronize()

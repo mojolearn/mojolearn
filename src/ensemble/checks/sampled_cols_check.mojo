@@ -25,15 +25,16 @@ value that is the same in every cell verifies nothing about placement.
 So this check compares PER CELL against an independent tally -- the sampler's
 own output, read back off the device -- rather than against a total.
 
-  A. THE INVARIANT. Fit with `max_features` well below 1.0 and a fixture in
-     which EVERY column separates the classes, so both children of the root
-     split whichever columns they happen to draw. Then read `column_samples`
-     back and require each node's chosen `colid` to be a member of that
-     node's own slot. A wrong stride puts it in a neighbour's slot.
+THE INVARIANT. Fit with `max_features` well below 1.0 and a fixture in
+which EVERY column separates the classes, so both children of the root
+split whichever columns they happen to draw. Then read `column_samples`
+back and require each node's chosen `colid` to be a member of that node's
+own slot. A wrong stride puts it in a neighbour's slot, and one draw may
+hold that column by chance (4 of 16), so eight seeds are fitted.
 
-  B. SABOTAGE. Restore the pre-fix value through `Builder.train`'s hook 8
-     and require the run to MOVE -- either the invariant breaks or the tree
-     changes. A check whose sabotage changes nothing is not testing the path.
+Its fault arm is the pre-fix value, n_cols, at the round's narrowing:
+ensemble/sabotage/w1084ea_sampled_stride_all_columns.patch (a row of
+tools/identity_lanes/trees.checks). This check must fail under it.
 """
 
 from max.gpu.host import DeviceContext
@@ -84,7 +85,7 @@ struct FitOut(Copyable, Movable):
         self.k = 0
 
 
-def _fit[sabotage: Int](ctx: DeviceContext) raises -> FitOut:
+def _fit(ctx: DeviceContext, seed: UInt64) raises -> FitOut:
     var params = DecisionTreeParams(
         max_depth=Int32(2),
         max_leaves=Int32(-1),
@@ -158,10 +159,10 @@ def _fit[sabotage: Int](ctx: DeviceContext) raises -> FitOut:
     var builder = Builder[
         ClassificationObjectiveFunction[DT, LT, ClassificationBin]
     ](
-        ctx, params, Int32(0), UInt64(42), N_ROWS, N_COLS,
+        ctx, params, Int32(0), seed, N_ROWS, N_COLS,
         Int32(N_CLASSES),
     )
-    var tree = builder.train[sabotage](ctx, dataset, quantiles)
+    var tree = builder.train(ctx, dataset, quantiles)
 
     var out = FitOut()
     out.k = builder.original_n_sampled_cols
@@ -191,15 +192,17 @@ def _fit[sabotage: Int](ctx: DeviceContext) raises -> FitOut:
 def _violations(f: FitOut) raises -> Int:
     """Per cell: node 1 must have split on a column in slot 0, node 2 on a
     column in slot 1. Nodes 1 and 2 are the root's children and are exactly
-    the work items of the last batch, in push order (left, then right)."""
+    the work items of the last batch, in push order (left, then right). A
+    child of one class is a leaf and has no column to check."""
     var wrong = 0
+    if len(f.colid) < 3 or (f.is_leaf[1] and f.is_leaf[2]):
+        raise Error(
+            "fixture is wrong: neither child of the root split, so the"
+            " invariant is untested"
+        )
     for node in range(1, 3):
-        if node >= len(f.colid) or f.is_leaf[node]:
-            raise Error(
-                "fixture is wrong: node "
-                + String(node)
-                + " did not split, so the invariant is untested"
-            )
+        if f.is_leaf[node]:
+            continue
         var want_slot = node - 1
         var found = False
         for c in range(f.k):
@@ -226,39 +229,17 @@ def run_checks() raises:
     print("sampled_cols_check --", N_COLS, "columns, max_features 0.25")
     print()
 
-    print("ARM A -- the invariant, shipped path")
-    var good = _fit[0](ctx)
-    print("    k =", good.k, "of", N_COLS, "columns per node")
-    var bad_cells = _violations(good)
+    var bad_cells = 0
+    for seed in range(42, 50):
+        var fitted = _fit(ctx, UInt64(seed))
+        print("  seed", seed, ": k =", fitted.k, "of", N_COLS, "columns")
+        bad_cells += _violations(fitted)
     if bad_cells != 0:
         raise Error(
-            "arm A FAILED: "
+            "sampled_cols_check FAILED: "
             + String(bad_cells)
             + " node(s) split on a column outside their own sampled slot"
         )
-    print("  arm A OK: every node split on a column its own draw contained")
-    print()
-
-    print("ARM B -- sabotage 8, the pre-fix stride")
-    var sab = _fit[8](ctx)
-    var sab_wrong = _violations(sab)
-    var tree_moved = False
-    if len(sab.colid) != len(good.colid):
-        tree_moved = True
-    else:
-        for i in range(len(good.colid)):
-            if sab.colid[i] != good.colid[i]:
-                tree_moved = True
-    if sab_wrong == 0 and not tree_moved:
-        raise Error(
-            "arm B FAILED: restoring the wrong stride changed NOTHING, so"
-            " this check does not reach the field it claims to test"
-        )
-    print(
-        "  arm B OK: the wrong stride moved the run --",
-        sab_wrong,
-        "node(s) off their slot, tree changed:",
-        tree_moved,
-    )
+    print("  OK: every node split on a column its own draw contained")
     print()
     print("sampled_cols_check: ALL OK")

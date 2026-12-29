@@ -1,0 +1,10 @@
+--- a/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -2835,6 +2835,6 @@
+         # The last round is short whenever n_sampled_cols does not
+         # divide n_cols, and the kernels' stride must follow it.
+         var ds = dataset.copy()
+-        ds.n_sampled_cols = Int32(n_sampled_cols)
++        ds.n_sampled_cols = Int32(self.n_cols)  # SABOTAGE w1084ea-sampled-stride-all-columns: the kernels stride the drawn columns by n_cols
+         # THIS is the load-bearing write (the fault arm
+         # w1084ea_sampled_stride_all_columns changes it): one on the

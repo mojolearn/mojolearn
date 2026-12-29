@@ -1,7 +1,7 @@
 diff --git a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
 --- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
 +++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
-@@ -2363,7 +2363,7 @@ def leaf_target_moments_kernel[O: ObjectiveLike, TPB: Int, sampled_labels: Bool = False](
+@@ -2301,7 +2301,7 @@ def leaf_target_moments_kernel[O: ObjectiveLike, TPB: Int, sampled_labels: Bool = False](
          step //= 2
      if tid == 0:
          out_moments[unsafe_offset = 2 * pair] = red_q[unsafe_offset=0]

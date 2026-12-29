@@ -1,0 +1,11 @@
+--- a/ensemble/block_scan.mojo
++++ b/ensemble/block_scan.mojo
+@@ -326,7 +326,7 @@
+             histogram[unsafe_offset=tix] = scan.result.plus(total_aggregate)
+
+         # `total_aggregate += block_aggregate;` (`:280`)
+-        total_aggregate = total_aggregate.plus(scan.block_aggregate)
++        total_aggregate = T.zero()  # SABOTAGE w1084ea-cdf-chunk-restarts: every chunk of TPB bins restarts from zero
+
+         tix += TPB
+

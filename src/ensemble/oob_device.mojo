@@ -125,15 +125,12 @@ def rf_oob_rows_kernel(
     n_trees: Int32,
     n_out: Int32,
     row_major: Int32,
-    in_bag_scores: Int32,
 ):
     """`compute_oob_score`'s `:715-738` for one row per thread.
 
     `masks` is IN-BAG (`store_bootstrap_mask`): a tree scores the row only
-    when its byte is 0. `in_bag_scores` is the check hook's inversion
-    (sabotage 1) and is 0 on every shipping call. The walk is
-    `predict_one`'s: `ftz(x) <= quesval` goes left, right is `left + 1`, a
-    leaf has `left == -1`. `acc[r * n_out + k]` leaves as the binary64
+    when its byte is 0. The walk is `predict_one`'s: `ftz(x) <= quesval`
+    goes left, right is `left + 1`, a leaf has `left == -1`. `acc[r * n_out + k]` leaves as the binary64
     word of sum / count (the bare sum's zero when the count is zero, as
     the host leaves it); `counts[r]` is the number of trees that scored
     the row."""
@@ -148,8 +145,6 @@ def rf_oob_rows_kernel(
     var cnt = 0
     for t in range(Int(n_trees)):
         var in_bag = masks.unsafe_load(t * nr + r) != UInt8(0)
-        if in_bag_scores != Int32(0):
-            in_bag = not in_bag
         if in_bag:
             continue
         var base = Int(offsets.unsafe_load(t))

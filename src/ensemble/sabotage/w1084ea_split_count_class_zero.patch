@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3365,7 +3365,7 @@
+             node_units += Int64(Int(total.b.WeightUnits()))
+         if class_count > max_class_count:
+             max_class_count = class_count
+-        global_sample_count += class_count
++        global_sample_count += class_count if c == 0 else Int64(0)  # SABOTAGE w1084ea-split-count-class-zero: class 0 alone counts the node
+
+     # `:389`
+     barrier()

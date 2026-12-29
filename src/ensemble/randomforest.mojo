@@ -1638,7 +1638,7 @@ def _oob_append_from_builder[
 
 
 def compute_oob_score[
-    O: ObjectiveLike, sabotage: Int = 0
+    O: ObjectiveLike
 ](
     ctx: DeviceContext,
     mut forest: RandomForestMetaData[O.DataT, O.LabelT],
@@ -1749,7 +1749,6 @@ def compute_oob_score[
         Int32(n_trees),
         Int32(num_outputs),
         Int32(1) if row_major else Int32(0),
-        Int32(1) if sabotage == 1 else Int32(0),
         grid_dim=_ceildiv(n_rows, OOB_TPB),
         block_dim=OOB_TPB,
     )
@@ -2677,7 +2676,7 @@ def _compute_quantiles_fast_arm(
 
 
 def fit_forest[
-    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
+    O: ObjectiveLike, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2707,7 +2706,7 @@ def fit_forest[
     built at its start and dropped at its end: every caller's fit before
     the data session existed, unchanged. `monotonic` and `MONO_SERVED`: `fit_forest_prepared`'s."""
     var prep = List[ForestPrep]()
-    return fit_forest_prepared[O, oob_sabotage, MONO_SERVED](
+    return fit_forest_prepared[O, MONO_SERVED](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
@@ -2717,7 +2716,7 @@ def fit_forest[
 
 
 def fit_forest_prepared[
-    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
+    O: ObjectiveLike, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2759,7 +2758,7 @@ def fit_forest_prepared[
     DART rounds, the data sessions, the native checks) compiles the one body it compiled before."""
     comptime if O.monotonic_ok and MONO_SERVED:
         if monotonic != 0:
-            return _fit_forest_prepared_body[O, oob_sabotage, True](
+            return _fit_forest_prepared_body[O, True](
                 ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                 oob_score, host_x_addr, tree_start, feature_importances,
@@ -2769,7 +2768,7 @@ def fit_forest_prepared[
     if monotonic != 0:
         raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
             + "outputs, or a fit that takes no constraint)")
-    return _fit_forest_prepared_body[O, oob_sabotage, False](
+    return _fit_forest_prepared_body[O, False](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
@@ -2779,7 +2778,7 @@ def fit_forest_prepared[
 
 
 def _fit_forest_prepared_body[
-    O: ObjectiveLike, oob_sabotage: Int, MONO: Bool
+    O: ObjectiveLike, MONO: Bool
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -3523,7 +3522,7 @@ def _fit_forest_prepared_body[
         var oob_stride = 1
         comptime if not O.labels_are_planes and O.BinT.is_classification:
             oob_stride = Int(scales.label_scale)
-        compute_oob_score[O, oob_sabotage](
+        compute_oob_score[O](
             ctx, forest, oob_store, sampler, x, y, n_rows, n_cols, row_major,
             host_x_addr, notices_to_stderr, label_codes, oob_stride,
         )

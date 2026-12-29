@@ -1,6 +1,6 @@
 --- a/ensemble/randomforest.mojo
 +++ b/ensemble/randomforest.mojo
-@@ -2071,7 +2071,7 @@
+@@ -2070,7 +2070,7 @@
              gen, Int32(0), n_rows.cast[DType.uint32]()
          )
          rows[unsafe_offset=idx] = row

@@ -11,8 +11,8 @@ Cases, independent units across the host cores (`check_cases`):
 
 - THE FRONTIER, by hand: four records with keys from `frontier_key` (0.5 x 4/8 = 0.25, 0.4 x 6/8, 0.25 x 8/8 =
   0.25, 0.8 x 1/8) pushed out of order pop as nodes 2, 1, 3, 4 (greater key first; on the equal key 0.25 the
-  smaller node). Each planted fault moves the order: FIFO (keys ignored) pops 1, 2, 3, 4; the inverted tie pops
-  2, 3, 1, 4; the unscaled key (raw gain) pops 4, 1, 2, 3.
+  smaller node). Each fault arm (ensemble/sabotage/w1084ea_frontier_*) moves the order: FIFO (keys ignored) pops
+  1, 2, 3, 4; the inverted tie pops 2, 3, 1, 4; the unscaled key (raw gain) pops 4, 1, 2, 3.
 - A TREE BY HAND: x = 0 .. 15 (one feature), y = 0 0 0 0 0 0 1 1 | 1 1 1 1 0 0 0 0, Gini, every row, no bootstrap.
   The root's best split is x <= 5 (children 6 and 10 rows: weighted impurity 0.3 against 0.341 at x <= 4 and
   0.375 at x <= 11); the left child is pure, the right (6 ones, 4 zeros) splits at x <= 11 into two pure leaves.
@@ -29,10 +29,6 @@ Cases, independent units across the host cores (`check_cases`):
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from ensemble.best_first import (
-    BESTFIRST_SAB_FIFO,
-    BESTFIRST_SAB_NONE,
-    BESTFIRST_SAB_TIE_MAX_IDX,
-    BESTFIRST_SAB_UNSCALED_KEY,
     BestFirstHeap,
     BestFirstRecord,
     frontier_key,
@@ -50,15 +46,11 @@ comptime D = 4
 @fieldwise_init
 struct _Rec(BestFirstRecord):
     var key: Float32
-    var gain: Float32
     var tree: Int32
     var node: Int
 
     def bf_key(self) -> Float32:
         return self.key
-
-    def bf_gain(self) -> Float32:
-        return self.gain
 
     def bf_tree(self) -> Int32:
         return self.tree
@@ -67,16 +59,16 @@ struct _Rec(BestFirstRecord):
         return self.node
 
 
-def _pop_order(sabotage: Int32) raises -> List[Int]:
+def _pop_order() raises -> List[Int]:
     var heap = BestFirstHeap[_Rec]()
     # pushed out of order: nodes 3, 1, 4, 2
-    heap.push(_Rec(frontier_key(Float32(0.25), 8, 8), Float32(0.25), 0, 3), sabotage)
-    heap.push(_Rec(frontier_key(Float32(0.5), 4, 8), Float32(0.5), 0, 1), sabotage)
-    heap.push(_Rec(frontier_key(Float32(0.8), 1, 8), Float32(0.8), 0, 4), sabotage)
-    heap.push(_Rec(frontier_key(Float32(0.4), 6, 8), Float32(0.4), 0, 2), sabotage)
+    heap.push(_Rec(frontier_key(Float32(0.25), 8, 8), 0, 3))
+    heap.push(_Rec(frontier_key(Float32(0.5), 4, 8), 0, 1))
+    heap.push(_Rec(frontier_key(Float32(0.8), 1, 8), 0, 4))
+    heap.push(_Rec(frontier_key(Float32(0.4), 6, 8), 0, 2))
     var order = List[Int]()
     while len(heap) > 0:  # small-loop(four records)
-        order.append(heap.pop(sabotage).node)
+        order.append(heap.pop().node)
     return order^
 
 
@@ -93,15 +85,7 @@ def _frontier_case() raises:
     require(frontier_key(Float32(0.5), 4, 8) == Float32(0.25), "frontier_key(0.5, 4, 8) is not 0.25")
     require(frontier_key(Float32(0.25), 8, 8) == Float32(0.25), "frontier_key(0.25, 8, 8) is not 0.25")
     require(frontier_key(Float32(0.5), 0, 8) == Float32(0.0), "an empty node keys at 0")
-    require(_same_order(_pop_order(BESTFIRST_SAB_NONE), [2, 1, 3, 4]), "the frontier pops out of order")
-    require(_same_order(_pop_order(BESTFIRST_SAB_FIFO), [1, 2, 3, 4]), "planted fault FIFO: order wrong")
-    require(_same_order(_pop_order(BESTFIRST_SAB_TIE_MAX_IDX), [2, 3, 1, 4]), "planted fault tie: order wrong")
-    require(_same_order(_pop_order(BESTFIRST_SAB_UNSCALED_KEY), [4, 1, 2, 3]), "planted fault raw gain: order wrong")
-    # the check fails under each planted fault: the shipping order differs from every one of them
-    var shipped = _pop_order(BESTFIRST_SAB_NONE)
-    require(not _same_order(shipped, _pop_order(BESTFIRST_SAB_FIFO)), "FIFO is not caught")
-    require(not _same_order(shipped, _pop_order(BESTFIRST_SAB_TIE_MAX_IDX)), "the inverted tie is not caught")
-    require(not _same_order(shipped, _pop_order(BESTFIRST_SAB_UNSCALED_KEY)), "the raw gain is not caught")
+    require(_same_order(_pop_order(), [2, 1, 3, 4]), "the frontier pops out of order")
 
 
 def _params(trees: Int, criterion: Int, bootstrap: Bool, max_leaf_nodes: Int, max_leaves: Int = -1,

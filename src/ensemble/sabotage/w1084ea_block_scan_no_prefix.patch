@@ -1,0 +1,11 @@
+--- a/ensemble/block_scan.mojo
++++ b/ensemble/block_scan.mojo
+@@ -274,7 +274,7 @@
+         block_aggregate = block_aggregate.plus(addend)
+
+     # "Apply warp prefix to our lane's partial" (`:457-461`).
+-    if warp_id != 0:
++    if warp_id > WARPS:  # SABOTAGE w1084ea-block-scan-no-prefix: no warp past warp 0 learns what came before it
+         partial = warp_prefix.plus(partial)
+
+     return BlockScanResult[T](partial, block_aggregate)

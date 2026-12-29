@@ -283,19 +283,17 @@ def upload_device_functor[
 
 
 # ---------------------------------------------------------------------------
-# `sabotage` is a CHECK HOOK, not a tunable, and 0 is the only value any
-# caller may pass. This repository's rule is that a digest cannot tell a
-# working change from a no-op and that reach is proved PER BRANCH, so each
-# mechanism below has a switch the check flips to watch the comparison
-# move. Values: 1 drops the segment reset inside a block, 2 drops the
-# inter-block carry, 3 applies the carry even to slots that already saw a
-# segment head. Every one of them leaves the TOTAL right and the PLACEMENT
-# wrong, which is the failure mode a count check cannot see.
+# FAULT ARMS (ensemble/sabotage/): w1084ea_scan_no_segment_reset drops the
+# segment reset inside a block, w1084ea_scan_no_block_carry the inter-block
+# carry, w1084ea_scan_carry_past_head applies the carry even to slots that
+# already saw a segment head. Every one of them leaves the TOTAL right and
+# the PLACEMENT wrong, which is the failure mode a count check cannot see;
+# ensemble/checks/core_primitives_check.mojo must fail under each.
 # ---------------------------------------------------------------------------
 
 
 def scan_by_key_block_kernel[
-    F: ScanByKeyOps, TPB: Int, sabotage: Int = 0
+    F: ScanByKeyOps, TPB: Int
 ](
     opsp: MutPointer[F, MutAnyOrigin],
     n_slots_in: Int32,
@@ -341,11 +339,6 @@ def scan_by_key_block_kernel[
         if i == 0 or ops.key(i) != ops.key(i - 1):
             flag = Int32(1)
 
-    comptime if sabotage == 1:
-        # SABOTAGE: no slot is a segment head, so the scan runs straight
-        # through every key change. Totals per block are unchanged.
-        flag = Int32(0)
-
     s_val[unsafe_offset=tid] = v
     s_flg[unsafe_offset=tid] = flag
     barrier()
@@ -388,7 +381,7 @@ def scan_by_key_block_kernel[
 
 
 def scan_by_key_carry_kernel[
-    T: ScanByKeyElement, TPB: Int, sabotage: Int = 0
+    T: ScanByKeyElement, TPB: Int
 ](
     block_agg: MutPointer[T, MutAnyOrigin],
     block_head: MutPointer[UInt8, MutAnyOrigin],
@@ -493,11 +486,6 @@ def scan_by_key_carry_kernel[
             prev = s_val[unsafe_offset = tid - 1]
         elif chunk > 0:
             prev = carry
-        comptime if sabotage == 2:
-            # SABOTAGE: the carry never leaves the first slot, so every
-            # block after it starts its open segment from the identity.
-            if i > 0:
-                prev = T.zero()
         barrier()
         if i < n:
             block_agg[unsafe_offset=i] = prev
@@ -509,7 +497,7 @@ def scan_by_key_carry_kernel[
 
 
 def scan_by_key_emit_kernel[
-    F: ScanByKeyOps, TPB: Int, sabotage: Int = 0
+    F: ScanByKeyOps, TPB: Int
 ](
     opsp: MutPointer[F, MutAnyOrigin],
     n_slots_in: Int32,
@@ -537,10 +525,6 @@ def scan_by_key_emit_kernel[
 
     var state = states[unsafe_offset=i]
     var take_carry = heads[unsafe_offset=i] == UInt8(0)
-    comptime if sabotage == 3:
-        # SABOTAGE: the head flag is ignored, so a slot that starts a new
-        # segment still absorbs the previous segment's carry.
-        take_carry = True
     if take_carry:
         state = block_agg[unsafe_offset = Int(block_idx.x)].combine(state)
 
@@ -548,7 +532,7 @@ def scan_by_key_emit_kernel[
 
 
 def launch_inclusive_scan_by_key[
-    F: ScanByKeyOps, TPB: Int, sabotage: Int = 0
+    F: ScanByKeyOps, TPB: Int
 ](
     ctx: DeviceContext,
     ops_ptr: MutPointer[F, MutUntrackedOrigin],
@@ -578,7 +562,7 @@ def launch_inclusive_scan_by_key[
     var states_p = states.unsafe_ptr().unsafe_bitcast[F.Elem]()
     var agg_p = block_agg.unsafe_ptr().unsafe_bitcast[F.Elem]()
 
-    comptime k1 = scan_by_key_block_kernel[F, TPB, sabotage]
+    comptime k1 = scan_by_key_block_kernel[F, TPB]
     log_launch("scan_by_key_block")
     ctx.enqueue_function[k1](
         ops_ptr,
@@ -591,7 +575,7 @@ def launch_inclusive_scan_by_key[
         block_dim=TPB,
     )
 
-    comptime k2 = scan_by_key_carry_kernel[F.Elem, TPB, sabotage]
+    comptime k2 = scan_by_key_carry_kernel[F.Elem, TPB]
     log_launch("scan_by_key_carry")
     ctx.enqueue_function[k2](
         agg_p,
@@ -601,7 +585,7 @@ def launch_inclusive_scan_by_key[
         block_dim=TPB,
     )
 
-    comptime k3 = scan_by_key_emit_kernel[F, TPB, sabotage]
+    comptime k3 = scan_by_key_emit_kernel[F, TPB]
     log_launch("scan_by_key_emit")
     ctx.enqueue_function[k3](
         ops_ptr,

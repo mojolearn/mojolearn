@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1181,6 +1181,8 @@
+         thread_count = Int32(1) if dataset.value(
+             row, split.colid
+         ) <= split.quesval else Int32(0)
++    if not split_ok and range_pos < work_item.instances.count:  # SABOTAGE w1084ea-partition-count-invalid-node: a node without a split counts its rows left
++        thread_count = Int32(1)
+
+     # `:79`
+     var block_count = block_reduce_sum[DType.int32, TPB](thread_count)
