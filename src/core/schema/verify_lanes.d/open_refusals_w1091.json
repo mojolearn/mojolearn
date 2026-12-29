@@ -82,6 +82,13 @@
               {"key": "lag", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.5]},
               {"key": "rate_matrix", "dtype": "F32", "rows": 1, "cols": 1, "shape": [1, 1], "data": [-0.6931471805599453]}],
    "expect": [{"name": "amounts", "values": [0.0, 1.5857864, 2.0, 1.0], "tolerance": 1e-3}],
-   "expect_source": "worked by hand: an infusion at the rate 3 k draws the amount to 3; from the amount 1 before it, 1/2 + 3/2 = 2 after its hour and 1 again an hour later, so 1 is the steady state at each start. Half an hour after a start the amount is 1 / sqrt 2 + 3 (1 - 1 / sqrt 2) = 3 - sqrt 2 = 1.5857864; at 4.5 the infusion ends with 2, and at 5.5 it is 1"}
+   "expect_source": "worked by hand: an infusion at the rate 3 k draws the amount to 3; from the amount 1 before it, 1/2 + 3/2 = 2 after its hour and 1 again an hour later, so 1 is the steady state at each start. Half an hour after a start the amount is 1 / sqrt 2 + 3 (1 - 1 / sqrt 2) = 3 - sqrt 2 = 1.5857864; at 4.5 the infusion ends with 2, and at 5.5 it is 1"},
+  {"lane": "identity.w1091.logistic-inference-liblinear", "old_case": "lane w1091: logistic_inference of a fit whose intercept is penalized", "function": "logistic_inference", "profile": "identity",
+   "note": "logistic_inference(LogisticRegression(solver='liblinear', C=log(3) / 8, intercept_scaling=2) fitted on eight records at x = 1 and eight at x = -1, seven of each eight of class 1, x, y)",
+   "verify": {"makes": [{"estimator": "LogisticRegression", "construct": {"solver": "liblinear", "C": 0.13732653608351372, "intercept_scaling": 2.0, "tol": 1e-5}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 1, "data": [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]}]}],
+              "values": [{"key": "estimator", "ref": "make:0"}],
+              "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 1, "data": [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1]}, {"key": "y", "dtype": "I64", "rows": 16, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]}]},
+   "expect": [{"name": "params", "values": [1.0986122887, 0.0], "tolerance": 1e-3}, {"name": "bse", "values": [0.4554649, 0.3118624], "tolerance": 1e-3}],
+   "expect_source": "by hand: the two groups are alike, so the coefficient is 0 and both probabilities are p; liblinear's penalty on the intercept b is (b / 2)^2 / 2, so C (16 p - 14) + b / 4 = 0, which p = 3/4 and b = log 3 meet at C = log(3) / 8. The records' informations are 3/16, 3 together, on either diagonal and 0 between them; the penalty adds 1 / C = 8 / log 3 = 7.2819138 to the coefficient's and a quarter of it to the intercept's: 1 / sqrt(4.8204785) and 1 / sqrt(10.2819138)"}
  ]
 }

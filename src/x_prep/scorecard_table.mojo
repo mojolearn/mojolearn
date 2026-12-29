@@ -39,7 +39,8 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                       first), weights (f32 J + 1: the classes'), out_vec (f32 6m, m = J k), out_cov (f32 m^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type, J]
-                   f [l2 on the information's own feature diagonal, l2 between two classes, alpha, llnull]
+                   f [l2 on the information's own feature diagonal, l2 between two classes, alpha, llnull, l2 on the
+                      intercept's]
                    (x_prep/scorecard_mlogit.mojo)
   SC_OP_IV_SELECT  a [bf (the fit's outf), order (i32 d, out: the kept features' indices at their places), count
                       (i32 1, out)]
@@ -113,7 +114,7 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     elif operation == SC_OP_MLOGIT:
         want_a = 8
         want_p = 5
-        want_f = 4
+        want_f = 5
     elif operation == SC_OP_IV_SELECT:
         want_a = 3
         want_p = 5
