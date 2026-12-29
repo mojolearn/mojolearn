@@ -5,11 +5,7 @@
 caller's words, split across the host's cores in the units the device launches use (an output word for the FIR and
 upfirdn forms, a line for the recurrences), so every word is the device's. The task count depends only on the
 sizes, never on the machine; no word depends on it.
-
-THE SABOTAGE ARM of the host gate (-D MOJOLEARN_HOST_SABOTAGE=1, the family manifest's `sabotage_define`): the
-first output word negated, the host binding only.
 """
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from std.memory import bitcast
@@ -47,8 +43,6 @@ from signal.host.gust_host import gust_tables_host
 from x_fft.fft_plan import FftPass
 from x_fft.host.fft_host import fft_host_pass
 
-comptime X_SIGNAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
 #: Output words per host task of the word-parallel forms.
 comptime SIG_HOST_CHUNK = 4096
 #: Lines per host task of the recurrences.
@@ -70,9 +64,6 @@ def _ptr(addr: Int) raises -> SigPtr:
 def sig_run_host(p: SigProgram) raises:
     """RUN on the host column: the program's operation, into the caller's output words."""
     _run_host(p)
-    comptime if X_SIGNAL_HOST_SABOTAGE:
-        var out = _ptr(p.y)
-        out.unsafe_store(0, -out.unsafe_load(0))
 
 
 def _run_host(p: SigProgram) raises:
