@@ -1,0 +1,10 @@
+--- a/isolation_forest/multi_gpu.mojo
++++ b/isolation_forest/multi_gpu.mojo
+@@ -178,6 +178,6 @@
+             var forest = IsolationForest(local_config)
+             var local = IsolationForestModel(shard.ctx)
+             var trace = IdentityTrace.disabled()
+-            var tree_base = shard.first
++            var tree_base = shard.first - 1 if rank > 0 else shard.first  # SABOTAGE w1084b-iforest-owner-stream-early: every owner but the first seeds its trees one stream early (was -D MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE)
+             forest.fit(shard.ctx, data, rows, columns, local, trace,
+                        knobs, owner_src, global_tree_start + tree_base, cm_addr)

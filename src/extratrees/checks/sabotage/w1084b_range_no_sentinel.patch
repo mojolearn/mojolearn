@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -443,7 +443,7 @@
+     while idx < Int(len):
+         var lo = range_unkey(minkey[unsafe_offset=idx])
+         var hi = range_unkey(maxkey[unsafe_offset=idx])
+-        if lo > hi:
++        if lo > hi and idx < 0:  # SABOTAGE w1084b-range-no-sentinel: an empty cell published as (+inf, -inf) for (1, -1) (was RANGE_SAB_NO_SENTINEL)
+             out_min[unsafe_offset=idx] = Float32(1.0)
+             out_max[unsafe_offset=idx] = Float32(-1.0)
+         else:

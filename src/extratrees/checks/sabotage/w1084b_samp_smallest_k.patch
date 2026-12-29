@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -775,7 +775,7 @@
+
+     if not overrun:
+         var col_offset = k * b
+-        if n_uniques <= k:
++        if n_uniques >= 0:  # SABOTAGE w1084b-samp-smallest-k: cuML's gather, the k smallest column ids of an overshoot (was SAMP_SAB_SMALLEST_K)
+             var running = Int32(thread_prefix)
+             for l in range(M):
+                 var slot = M * tid + l

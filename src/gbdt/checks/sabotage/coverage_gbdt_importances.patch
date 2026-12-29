@@ -1,11 +1,11 @@
 --- a/gbdt/gbdt_importance.mojo
 +++ b/gbdt/gbdt_importance.mojo
-@@ -79,7 +79,7 @@
- #: credits every split to the NEXT model column, on the host and the device,
- #: so the importance vector of any model splitting on a column moves and the
- #: verify lane must say so.
--comptime GBDT_IMP_SABOTAGE = is_defined["MOJOLEARN_GBDT_IMPORTANCE_SABOTAGE"]()
-+comptime GBDT_IMP_SABOTAGE = True  # SABOTAGE: every split credited to the next model column
-
- #: The host accumulators of one leaf-weight task are 8 bytes a leaf slot;
- #: the task count is capped so their sum stays under this many bytes.
+@@ -256,7 +256,7 @@
+ def gbdt_imp_credit(f: Int, gain: Float32, n_cols: Int, map_lo: GbdtImpI32, map_col: GbdtImpI32,
+                     map_share: GbdtImpF32, contrib: GbdtImpF32, base: Int):
+     """`gain` credited to model column `f`'s input columns, in map order."""
+-    var col = f
++    var col = (f + 1) % n_cols  # SABOTAGE coverage-gbdt-importances: every split credited to the next model column (was -D MOJOLEARN_GBDT_IMPORTANCE_SABOTAGE)
+     for k in range(Int(map_lo[unsafe_offset=col]), Int(map_lo[unsafe_offset=col + 1])):
+         var at = base + Int(map_col[unsafe_offset=k])
+         contrib[unsafe_offset=at] = ftz(contrib[unsafe_offset=at] + ftz(identical_mul(gain, map_share[unsafe_offset=k])))

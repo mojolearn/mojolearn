@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -761,7 +761,7 @@
+             local_sum += m
+         barrier()
+
+-        var scan_in = local_sum
++        var scan_in = mask[unsafe_offset=0]  # SABOTAGE w1084b-samp-scan-one-item: the block scan takes one item a thread (was SAMP_SAB_AGG_ONE_PER_THREAD)
+         thread_prefix = Int(
+             block_prefix_sum[block_size=BLOCK_THREADS, exclusive=True](scan_in)
+         )

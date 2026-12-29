@@ -29,7 +29,7 @@ WHAT IS RESTATED, IN THE DEVICE'S ORDER
      partial `(-w * d) * d` and the magnitudes `|w|`, `|der|`, one of each
      per 256-row block through `_halving_fold`.
 
-THE NEGATIVE CONTROL is the fit's: `GBDT_ORACLE_HOST_SABOTAGE` adds 1.0 to the
+THE FAULT ARM is the fit's: gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the
 walker's lambda in `gbdt_oracle_losses.mojo`, so every QueryRMSE leaf moves.
 
 The restatement is a prediction until measured; the four-column diff of

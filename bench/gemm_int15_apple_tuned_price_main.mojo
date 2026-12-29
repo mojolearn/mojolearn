@@ -9,8 +9,8 @@ operation.
     <binary>                                            the timed run
 
 Lane lane/lowbit-apple-tuned, 2026-09-29. Kernels
-`gemm/checks/gemm_int15_apple_tuned.mojo`. It certifies nothing: the gate
-is `gemm/checks/gemm_int15_apple_tuned_check.mojo`. It follows
+`gemm/checks/gemm_int15_apple_tuned.mojo`. It certifies nothing: no check
+program of these kernels is in the tree. It follows
 `bench/gemm_int15_price_main.mojo` (lane/lowbit-int15): THE SAME ROWS
 (`bench/gemm_shapes.mojo`'s twelve `llama8b` OP_NT rows and the two
 backward rows derived from each training row), THE SAME OPERANDS (the same

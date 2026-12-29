@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2048,6 +2048,8 @@
+         if goes_left:
+             n_left += 1
+         i += stride
++        if i > 0:  # SABOTAGE w1084b-score-rpt-tail-drop: the score pass folds only its first row a thread (was -D MOJOLEARN_ET_SAB_RPT_TAIL_DROP, with xtrees/checks/sabotage/et_rpt_tail_drop.patch's range pass)
++            break  # SABOTAGE w1084b-score-rpt-tail-drop
+
+     comptime if SHARED_COUNTS:
+         barrier()

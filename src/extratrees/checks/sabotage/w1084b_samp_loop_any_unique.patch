@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -769,7 +769,7 @@
+         n_uniques = Int(block_sum[block_size=BLOCK_THREADS](scan_in))
+         barrier()
+
+-        var need = k  # `:241`, `while (n_uniques < k)`
++        var need = 1  # SABOTAGE w1084b-samp-loop-any-unique: the draw stops after one pass whatever it found (was SAMP_SAB_LOOP_ANY_UNIQUE)
+         if n_uniques >= need:
+             break
+

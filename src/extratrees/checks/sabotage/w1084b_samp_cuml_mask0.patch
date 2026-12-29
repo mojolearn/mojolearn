@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -751,7 +751,7 @@
+             var here = items[unsafe_offset=slot]
+             var m: Int32
+             if slot == 0:
+-                m = Int32(1)
++                m = Int32(0) if here == mask[unsafe_offset=0] else Int32(1)  # SABOTAGE w1084b-samp-cuml-mask0: cuML's bug 164, the block minimum compared with the last pass's flag (was SAMP_SAB_CUML_MASK0)
+             else:
+                 var prev = items[unsafe_offset = slot - 1]
+                 m = Int32(0) if here == prev else Int32(1)

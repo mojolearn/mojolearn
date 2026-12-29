@@ -408,6 +408,12 @@ comptime MEMBER_ROWS_TOGETHER = 70368744177664         # 2^46 (the call word's 2
 #: the bit, a FeatureUnion and a ColumnTransformer, which hand each step the keys of its columns. Any other member's table
 #: is numbers (GradientBoosting and an imported CatBoost model read the keys by their own rule).
 comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2^47 is each family's own)
+#: STATE-EXACT, on every column (lane w1085; a CAPABILITY bit, never a call flag: the call word's 2^52 is each family's
+#: own). The state reads each column's KIND off a table X (a HistGradientBoosting made with
+#: categorical_features='from_dtype'), so the admission keys an Arrow dictionary of numbers and marks it categorical
+#: (core/admission_table.mojo TABLE_INFO_CATEGORICAL). For a state without the bit such a column is its numbers, and no
+#: key is made for it.
+comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

@@ -9,20 +9,18 @@ ran once per tree per level run once per level for the whole forest. The
 claim that makes this admissible is bit-identity BY CONSTRUCTION: every draw
 is a pure function of `(seed, tree_id, node_id, feature_id)` and every row
 range lives in its own tree's slot of one shared buffer. This file holds the
-construction to its claim, node for node and leaf bit for leaf bit, and then
-sabotages the two mechanisms that isolate the trees:
+construction to its claim, node for node and leaf bit for leaf bit. Three fault
+arms must turn it red (extratrees/checks/sabotage, rows in
+tools/identity_lanes/trees.checks):
 
-* **`FOREST_SAB_SCALAR_TREE`** stages every item in a merged batch with the
+* w1084b_forest_scalar_tree stages every item in a merged batch with the
   FIRST item's tree id -- what an implementation that kept the per-launch scalar would
   silently do. The batch-first tree keeps its keys; every other tree draws
   the wrong thresholds and must MOVE.
-* **`FOREST_SAB_SHARED_ROW_BASE`** roots every tree's ranges at slot 0, so
+* w1084b_forest_shared_row_base roots every tree's ranges at slot 0, so
   their partitions overwrite each other -- what losing the slot offsets
   would do. The forest must MOVE.
-
-Both sabotages are run on BOTH objectives (the twins are separate function
-bodies, and reach is per branch), and both are asserted RED here rather than
-applied and reverted by hand, so the gate stays live.
+* w1084b_stage_skip_always keeps the first batch's tree ids and tie salts.
 
 The multi-GROUP path (`row_slot_cap`) is also reached: a cap of two trees'
 rows forces a five-tree forest through three sequential groups, and the
@@ -49,8 +47,6 @@ from extratrees.checks.fixtures import (
 from extratrees.impl.decisiontree.decisiontree import DecisionTreeParams
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
-    FOREST_SAB_SCALAR_TREE,
-    FOREST_SAB_SHARED_ROW_BASE,
     train_forest_classification_device,
     train_forest_regression_device,
     upload_dataset,
@@ -115,7 +111,7 @@ def trees_mutually_differ(
     trees: List[TreeMetaDataNode[DType.float32]],
 ) -> Int:
     """How many trees differ from tree 0 -- the fixture-strength floor: a
-    forest of copies could not detect the scalar-tree sabotage."""
+    forest of copies could not detect the scalar-tree fault arm."""
     var moved = 0
     for t in range(1, len(trees)):
         if trees[t].num_nodes() != trees[0].num_nodes():
@@ -165,7 +161,6 @@ def merged_classification(
     params: DecisionTreeParams,
     n_trees: Int,
     seed: UInt64,
-    sabotage: Int32,
     row_slot_cap: Int,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     var x = column_major(fixture)
@@ -184,7 +179,7 @@ def merged_classification(
     for t in range(n_trees):
         ids.append(Int32(t))
     return train_forest_classification_device(
-        ctx, dev, params, ids, seed, sabotage, row_slot_cap
+        ctx, dev, params, ids, seed, row_slot_cap
     )
 
 
@@ -217,7 +212,6 @@ def merged_regression(
     params: DecisionTreeParams,
     n_trees: Int,
     seed: UInt64,
-    sabotage: Int32,
     row_slot_cap: Int,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     var x = column_major(fixture)
@@ -229,7 +223,7 @@ def merged_regression(
     for t in range(n_trees):
         ids.append(Int32(t))
     return train_forest_regression_device(
-        ctx, dev, ql[1], params, ids, seed, sabotage, row_slot_cap
+        ctx, dev, ql[1], params, ids, seed, row_slot_cap
     )
 
 
@@ -286,7 +280,7 @@ def run_checks() raises:
     p3.max_batch_size = 3
     var want3 = serial_classification(ctx, clf, p3, 8, SEED)
     var got3 = merged_classification(
-        ctx, clf, p3, 8, SEED, Int32(0), BIG_CAP
+        ctx, clf, p3, 8, SEED, BIG_CAP
     )
     var d3 = forest_diffs(got3, want3)
     cells += 8
@@ -304,7 +298,7 @@ def run_checks() raises:
     pl.max_leaves = 9
     var wantl = serial_classification(ctx, clf, pl, 6, SEED)
     var gotl = merged_classification(
-        ctx, clf, pl, 6, SEED, Int32(0), BIG_CAP
+        ctx, clf, pl, 6, SEED, BIG_CAP
     )
     var dl = forest_diffs(gotl, wantl)
     cells += 6
@@ -319,7 +313,7 @@ def run_checks() raises:
     print("[groups] row_slot_cap at two trees: three groups, same forest")
     var wantg = serial_classification(ctx, clf, p, 5, SEED)
     var gotg = merged_classification(
-        ctx, clf, p, 5, SEED, Int32(0), 2 * clf.n_rows
+        ctx, clf, p, 5, SEED, 2 * clf.n_rows
     )
     var dg = forest_diffs(gotg, wantg)
     cells += 5
@@ -364,54 +358,16 @@ def run_checks() raises:
     )
 
     # ------------------------------------------------------------------
-    # 6. THE SABOTAGES, asserted RED, both objectives, both mechanisms.
+    # 6. REGRESSION, multi-GROUP: the trainer twin's own group loop.
     # ------------------------------------------------------------------
-    print("[sabotage] the two isolation mechanisms, seen to hold the gate")
-    var sab_ct = merged_classification(
-        ctx, clf, p, 12, SEED, FOREST_SAB_SCALAR_TREE, BIG_CAP
-    )
-    var dct = forest_diffs(sab_ct, want)
-    assert_true(
-        dct[0] > 0,
-        "FOREST_SAB_SCALAR_TREE (classification) did not move the forest --"
-        " the per-item tree ids are not reaching the kernels",
-    )
-    var sab_cb = merged_classification(
-        ctx, clf, p, 12, SEED, FOREST_SAB_SHARED_ROW_BASE, BIG_CAP
-    )
-    var dcb = forest_diffs(sab_cb, want)
-    assert_true(
-        dcb[0] > 0,
-        "FOREST_SAB_SHARED_ROW_BASE (classification) did not move the"
-        " forest -- the slot offsets are not what isolates the trees",
-    )
-    var sab_rt = merged_regression(
-        ctx, reg, pr, 10, SEED, FOREST_SAB_SCALAR_TREE, BIG_CAP
-    )
-    var drt = forest_diffs(sab_rt, wantr)
-    assert_true(
-        drt[0] > 0,
-        "FOREST_SAB_SCALAR_TREE (regression) did not move the forest",
-    )
-    var sab_rb = merged_regression(
-        ctx, reg, pr, 10, SEED, FOREST_SAB_SHARED_ROW_BASE, BIG_CAP
-    )
-    var drb = forest_diffs(sab_rb, wantr)
-    assert_true(
-        drb[0] > 0,
-        "FOREST_SAB_SHARED_ROW_BASE (regression) did not move the forest",
-    )
-    cells += 4
-    print(
-        "    scalar-tree moved",
-        dct[0],
-        "/",
-        drt[0],
-        "nodes (clf/reg); shared-row-base moved",
-        dcb[0],
-        "/",
-        drb[0],
-    )
+    print("[groups] regression, row_slot_cap at two trees")
+    var wantrg = serial_regression(ctx, reg, pr, 5, SEED)
+    var gotrg = merged_regression(ctx, reg, pr, 5, SEED, 2 * reg.n_rows)
+    var drg = forest_diffs(gotrg, wantrg)
+    cells += 5
+    assert_equal(drg[0], 0, "grouped regression forest: nodes differ")
+    assert_equal(drg[1], 0, "grouped regression forest: leaf bits differ")
+    print("    5 trees in groups of 2: identical")
 
     print("device_batched: ", cells, "cells")
     print("device_batched_check: PASS")

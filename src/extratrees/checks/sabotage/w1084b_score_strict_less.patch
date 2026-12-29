@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1960,6 +1960,6 @@
+
+         var goes_left: Bool
+-        goes_left = v <= threshold
++        goes_left = v < threshold  # SABOTAGE w1084b-score-strict-less: a row on the threshold goes right (was SCORE_SAB_STRICT_LESS)
+
+         var counts_total = True
+

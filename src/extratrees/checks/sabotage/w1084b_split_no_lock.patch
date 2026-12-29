@@ -1,0 +1,24 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -457,7 +457,4 @@
+             # xtrees/common/device_mutex.mojo.
+-            claim_device_mutex(
+-                mutexes.unsafe_offset(slot), Int32(0), Int32(1)
+-            )
+
+             var cur = SplitExact(
+                 Split(
+@@ -473,4 +470,5 @@
+                 ),
+             )
+
++            cur = SplitExact()  # SABOTAGE w1084b-split-no-lock: the read-modify-write without the mutex, in the one interleaving where every block of a node has read the seeded cell before any block writes it (was SPLIT_SAB_NO_LOCK, which left the interleaving to chance)
+             var moved = cur.update(acc, tie_salt)
+@@ -485,6 +483,6 @@
+                 out_valid[unsafe_offset=slot] = cur.key.valid
+
+             out_n_merges[unsafe_offset=slot] = (
+-                out_n_merges[unsafe_offset=slot] + Int32(1)
++                Int32(1)  # SABOTAGE w1084b-split-no-lock: the count of the blocks merged loses the same updates, so a node of several blocks reports one
+             )
+             if n_contrib > out_n_warps[unsafe_offset=slot]:

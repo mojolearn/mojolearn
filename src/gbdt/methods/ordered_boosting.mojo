@@ -259,16 +259,6 @@ from gbdt.targets.pointwise_bodies import (
 
 comptime ORDERED_BLOCK = 256
 
-#: THE NEGATIVE CONTROL of this arm: `-D MOJOLEARN_ORDERED_SABOTAGE=1` makes
-#: every FOLD estimate its leaves on the WHOLE fold, quality slice included --
-#: the look-ahead ordered boosting exists to prevent, i.e. Plain boosting's
-#: leaves on the fold cursors. The estimation permutation's leaves are
-#: untouched, so only the fold cursors, and through their gradients the next
-#: trees' structures, move. (A one-row leak was tried first and moved no cell
-#: of gbdt-ordered: 20 trees chose the same splits.) The host oracle carries
-#: the same arm (`GBDT_ORDERED_SABOTAGE`).
-comptime ORDERED_SABOTAGE = is_defined["MOJOLEARN_ORDERED_SABOTAGE"]()
-
 #: lane apple-slow-paths (2026-10-17; every vendor, every mode; default ON):
 #: the per-tree scratch of the Ordered loop off the FAST wide path (the two
 #: search planes, the tree's bins, the score-noise partials and terms, the
@@ -2128,8 +2118,6 @@ def _ord_fast_init_tasks(
     var hk = ctx.enqueue_create_host_buffer[DType.uint32](n_folds)
     for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): snapshot index per fold for the launch table
         var est = folds[f].estimate_samples.right
-        comptime if ORDERED_SABOTAGE:
-            est = folds[f].quality_evaluate_samples.right
         var k = -1
         for i in range(len(parts[0].bounds)):  # small-loop(bounds: fold prefixes, a handful): snapshot lookup by prefix
             if parts[0].bounds[i] == est:
@@ -2680,7 +2668,7 @@ def fit_ordered[
     # buffers (and dropped its oracle scratch) on EVERY task -- measured
     # as most of an Ordered tree's wall at 320 rows. Slot `f` serves fold
     # `f`'s tasks (the same size for every learn permutation, and under
-    # the sabotage arm too) and slot `n_folds` the estimation task, so
+    # the whole-fold fault arm too) and slot `n_folds` the estimation task, so
     # each slot sees one key for the whole fit: exactly the reuse the
     # Plain fit already makes of its one slot, under the same contract
     # (every cell a task reads is written by that task's gathers; the
@@ -2744,8 +2732,6 @@ def fit_ordered[
                     slots.append(_OrderedSlot(ctx, arena, 1, 1))
                     continue
                 var est = folds[f].estimate_samples.right
-                comptime if ORDERED_SABOTAGE:
-                    est = folds[f].quality_evaluate_samples.right
                 slots.append(_OrderedSlot(ctx, arena, est, 1 << max_depth))
         slots.append(_OrderedSlot(ctx, arena, n_rows, 1 << max_depth))
     # the tasks' partitions, one per permutation a task reads
@@ -2763,8 +2749,6 @@ def fit_ordered[
         if p < learn_count:
             for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): fold prefixes per permutation
                 var est = folds[f].estimate_samples.right
-                comptime if ORDERED_SABOTAGE:
-                    est = folds[f].quality_evaluate_samples.right
                 bounds.append(est)
         if p == est_p:
             bounds.append(n_rows)
@@ -3364,8 +3348,6 @@ def fit_ordered[
                         continue
                     pend_of.append(len(pend))
                     var est = folds[f].estimate_samples.right
-                    comptime if ORDERED_SABOTAGE:
-                        est = folds[f].quality_evaluate_samples.right
                     var slot = lp * n_folds + f
                     pend.append(
                         _ordered_estimate_prepare(
@@ -3437,8 +3419,6 @@ def fit_ordered[
                 task_bins = dep_bins[lp].copy()
             for f in range(n_folds):
                 var est = folds[f].estimate_samples.right
-                comptime if ORDERED_SABOTAGE:
-                    est = folds[f].quality_evaluate_samples.right
                 _ = _ordered_estimate_task(
                     ctx, est, folds[f].quality_evaluate_samples.right,
                     n_leaves, targets, weights, dperms[lp], parts[lp],

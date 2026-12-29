@@ -1,0 +1,10 @@
+--- a/gbdt/models/kernel/resident_link.mojo
++++ b/gbdt/models/kernel/resident_link.mojo
+@@ -137,5 +137,7 @@
+     var stride = Int(block_dim.x) * Int(grid_dim.x)
+     while r < n:
+         var raw0 = cursor[unsafe_offset=r]
++        if r == 0:  # SABOTAGE w1084b-resident-row-zero-one-high: row 0 of plane 0 one high before the link (was -D MOJOLEARN_GBDT_RESIDENT_SABOTAGE)
++            raw0 = raw0 + Float32(1.0)  # SABOTAGE w1084b-resident-row-zero-one-high
+         if m == LINK_RAW:
+             out_f32[unsafe_offset=r * d] = raw0

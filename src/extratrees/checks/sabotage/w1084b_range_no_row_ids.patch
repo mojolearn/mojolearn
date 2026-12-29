@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -514,7 +514,7 @@
+     var col_offset = col * m
+     var i = range_start + tid
+     while i < end:
+-        var slot_row = Int(row_ids[unsafe_offset=i])
++        var slot_row = i  # SABOTAGE w1084b-range-no-row-ids: the slot taken for the row (was RANGE_SAB_NO_ROW_IDS)
+         var v: Float32
+         comptime if ROW_MAJOR:
+             v = data[unsafe_offset = slot_row * n + col]

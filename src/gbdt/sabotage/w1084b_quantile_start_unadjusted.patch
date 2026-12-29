@@ -1,0 +1,38 @@
+--- a/gbdt/metrics/sample_quantile.mojo
++++ b/gbdt/metrics/sample_quantile.mojo
+@@ -306,7 +306,7 @@
+         return Float32(0.0)
+     var w = weights.copy() if has_weights else List[Float32]()
+     var q = calc_sample_quantile(target, w, alpha, has_weights)
+-    if delta > 0:
++    if delta > 0 and n < 0:  # SABOTAGE w1084b-quantile-start-unadjusted: MAE and Quantile start at the raw sample quantile, no delta adjust (was -D MOJOLEARN_SAMPLE_QUANTILE_SABOTAGE; the host column)
+         var total = _bfa_weight_sum(weights, n, has_weights)
+         var lv = List[Float64](length=n, fill=Float64(0.0))
+         var ev = List[Float64](length=n, fill=Float64(0.0))
+@@ -356,5 +356,5 @@
+     for i in range(n):
+         var wi = weights[i] if has_weights else Float32(1.0)
+         w.append(wi / max(Float32(1.0), abs(target[i])))
+-    return Float32(calc_sample_quantile(target, w, 0.5))
++    return Float32(calc_sample_quantile(target, w, 0.75))  # SABOTAGE w1084b-quantile-start-unadjusted: MAPE starts at the third quartile
+
+--- a/gbdt/metrics/optimal_const_device.mojo
++++ b/gbdt/metrics/optimal_const_device.mojo
+@@ -534,7 +534,7 @@
+     """`calculate_weighted_target_quantile` before its float narrowing:
+     the sample quantile, then the delta adjust."""
+     _enqueue_sample_quantile(ctx, sc, t, w, has_w, n_rows, alpha)
+-    if delta > 0:
++    if delta > 0 and n_rows < 0:  # SABOTAGE w1084b-quantile-start-unadjusted: the device's twin
+         _enqueue_tree_sum[LEAF_LESS](ctx, sc, S_LESS, t, w, has_w, n_rows)
+         _enqueue_tree_sum[LEAF_EQUAL](ctx, sc, S_EQUAL, t, w, has_w, n_rows)
+         ctx.enqueue_function[bfa_delta_kernel](
+@@ -675,7 +675,7 @@
+             rebind[_F32P](wm.unsafe_ptr()), t, w, Int32(1 if has_weights else 0), Int32(n_rows),
+             grid_dim=ceildiv(n_rows, _TPB), block_dim=_TPB,
+         )
+-        _enqueue_sample_quantile(ctx, sc, t, rebind[_F32P](wm.unsafe_ptr()), True, n_rows, 0.5)
++        _enqueue_sample_quantile(ctx, sc, t, rebind[_F32P](wm.unsafe_ptr()), True, n_rows, 0.75)  # SABOTAGE w1084b-quantile-start-unadjusted
+         var st = _read_state(ctx, sc)
+         _ = wm^
+         return Float64(Float32(st[S_Q]))

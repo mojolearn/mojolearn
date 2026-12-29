@@ -191,9 +191,7 @@ def _sp_pack(status: Int32, value: Int32) -> UInt32:
     return (UInt32(Int(status)) << SP_STATUS_SHIFT) | UInt32(Int(value))
 
 
-def single_pass_partition_kernel[
-    sabotage: Int = 0
-](
+def single_pass_partition_kernel(
     leaves: MutPointer[UInt32, MutAnyOrigin],
     part_offset: MutPointer[UInt32, MutAnyOrigin],
     part_size: MutPointer[UInt32, MutAnyOrigin],
@@ -230,13 +228,14 @@ def single_pass_partition_kernel[
     resources but never resources the scan front needs to EXIST -- its
     blocks already hold their tickets.
 
-    `sabotage` is a CHECK HOOK, 0 in all real calls, same contract as
-    `scan_by_key.mojo`'s: each value leaves the totals right and the
-    placement wrong, the failure a count check cannot see. 1 stops the
-    lookback at the first published predecessor as if PARTIAL were
-    INCLUSIVE; 2 drops every scatter tile's inter-chunk carry; 3 ignores
-    the published leaf total and seats the ones at the leaf base as if it
-    held no zeros.
+    THE FAULT ARMS: gbdt/sabotage/w1084b_lookback_stops_at_partial.patch ends
+    one tile's lookback at its first predecessor as if PARTIAL were
+    INCLUSIVE; w1084b_scatter_carry_dropped.patch leaves every scatter tile's
+    inter-chunk carry one zero short; w1084b_ones_seated_at_base.patch ignores
+    the published leaf total and seats the ones at the leaf base as if it held
+    no zeros. The last two leave the totals right and the placement wrong, the
+    failure a count check cannot see. Their driver:
+    checks/gbdt_large_partition_check.mojo.
     """
     var max_chunks = Int(max_chunks_in)
     var leaf_slot = Int(block_idx.y)
@@ -320,11 +319,6 @@ def single_pass_partition_kernel[
                         if st == SP_TILE_INVALID:
                             continue
                         exclusive += Int32(Int(w & SP_VALUE_MASK))
-                        comptime if sabotage == 1:
-                            # SABOTAGE: the first published predecessor
-                            # ends the walk as if it were INCLUSIVE, so a
-                            # PARTIAL chain loses everything before it.
-                            break
                         if st == SP_TILE_INCLUSIVE:
                             break
                         p -= 1
@@ -356,12 +350,6 @@ def single_pass_partition_kernel[
                     if Int(w >> SP_STATUS_SHIFT) == SP_TILE_INCLUSIVE:
                         total = Int32(Int(w & SP_VALUE_MASK))
                         break
-                comptime if sabotage == 3:
-                    # SABOTAGE: the ones are seated at the leaf base as if
-                    # it held no zeros; the zeros side stays right, every
-                    # write stays inside the leaf, and the two sides
-                    # collide -- placement wrong, totals untouched.
-                    total = Int32(0)
                 var zb = Int32(0)
                 if s > 0:
                     # `chunk_zero_offsets[s]` of the 3-launch path is the
@@ -374,10 +362,6 @@ def single_pass_partition_kernel[
                         if Int(w >> SP_STATUS_SHIFT) == SP_TILE_INCLUSIVE:
                             zb = Int32(Int(w & SP_VALUE_MASK))
                             break
-                comptime if sabotage == 2:
-                    # SABOTAGE: no scatter tile carries the chunks before
-                    # it. Totals unchanged, placement wrong past chunk 0.
-                    zb = Int32(0)
                 s_total[unsafe_offset=0] = total
                 s_zeros_before[unsafe_offset=0] = zb
             barrier()
@@ -419,9 +403,7 @@ def single_pass_partition_kernel[
                 )
 
 
-def launch_single_pass_partition[
-    sabotage: Int = 0
-](
+def launch_single_pass_partition(
     ctx: DeviceContext,
     n_leaf_slots: Int,
     max_leaf_rows: Int,
@@ -483,8 +465,7 @@ def launch_single_pass_partition[
         if target < chunk_grid:
             chunk_grid = target
 
-    comptime kernel = single_pass_partition_kernel[sabotage]
-    ctx.enqueue_function[kernel](
+    ctx.enqueue_function[single_pass_partition_kernel](
         leaves.unsafe_ptr(),
         part_offset.unsafe_ptr(),
         part_size.unsafe_ptr(),

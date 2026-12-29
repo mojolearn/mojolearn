@@ -42,8 +42,8 @@ bindings register the two entries it calls: the GPU binding over the device
 kernels, and the training host binding (`_mojolearn_training_host`) over
 `chunked_lm_head_v2_oracle_forward` and `chunked_lm_head_v2_oracle`, so a
 CPU-only install runs the normative oracle. The host binding's negative
-control, `-D MOJOLEARN_HOST_SABOTAGE=1`, folds the row losses and every
-`dWeight` cell over rows descending.
+control, the patch `training/sabotage/w1084d_chunked_head_rows_descending_host.patch`,
+folds the row losses and every `dWeight` cell over rows descending.
 
 ## Integration inventory
 
@@ -209,4 +209,4 @@ Float64 reference and gradients within rtol 1e-4, atol 1e-6
 against the v1 composition (`training/checks/chunked_lm_head_check.mojo`).
 The device check compares the arm's door with the arm's oracle word for word
 at three panels plus a one-token tail. The host negative control under the
-arm (`-D MOJOLEARN_HOST_SABOTAGE=1`) folds every denominator leaf descending.
+arm (the patch `training/sabotage/lmhead_leaf_descending.patch`) folds every denominator leaf descending.

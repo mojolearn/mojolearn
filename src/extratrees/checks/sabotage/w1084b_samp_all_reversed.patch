@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -837,7 +837,7 @@
+     var items_size = Int(work_items_size_in)
+     var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if g < items_size * k:
+-        var c = g % k
++        var c = k - 1 - g % k  # SABOTAGE w1084b-samp-all-reversed: every column a candidate, last first (was SAMP_SAB_ALL_REVERSED)
+         colids[unsafe_offset=g] = Int32(c)
+     if g < items_size:
+         report[unsafe_offset = 3 * g + 0] = Int32(SAMPLE_ALL_FEATURES)

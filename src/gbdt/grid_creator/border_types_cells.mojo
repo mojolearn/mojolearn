@@ -25,7 +25,6 @@ from gbdt.grid_creator.binarization import (
     BORDER_TYPE_MIN_ENTROPY,
     BORDER_TYPE_UNIFORM,
     BORDER_TYPE_UNIFORM_AND_QUANTILES,
-    BORDER_TYPES_SABOTAGE,
 )
 from gbdt.grid_creator.gls_borders_cells import (
     border_key,
@@ -102,7 +101,7 @@ def border_table_entry(w: Int, border_type: Int) -> UInt64:
 def finish_borders(dst: MutPointer[Float32, MutAnyOrigin], count: Int) -> Int:
     """`select_borders`' tail: -0.0 as +0.0, ascending (insertion by the
     twiddled key, which is float order once no -0.0 is left), duplicates
-    merged, then the sabotage arm."""
+    merged."""
     for i in range(count):
         if dst[unsafe_offset=i] == Float32(0.0):
             dst[unsafe_offset=i] = Float32(0.0)
@@ -119,12 +118,6 @@ def finish_borders(dst: MutPointer[Float32, MutAnyOrigin], count: Int) -> Int:
         if i == 0 or dst[unsafe_offset=i] != dst[unsafe_offset=w - 1]:
             dst[unsafe_offset=w] = dst[unsafe_offset=i]
             w += 1
-    comptime if BORDER_TYPES_SABOTAGE:
-        if w > 0:
-            var mid = w // 2
-            for i in range(mid, w - 1):
-                dst[unsafe_offset=i] = dst[unsafe_offset=i + 1]
-            w -= 1
     return w
 
 
