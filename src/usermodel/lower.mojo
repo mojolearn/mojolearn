@@ -668,12 +668,14 @@ def um_record_value(text: String, texts: List[String]) raises -> UmRecord:
         return um_record_file(text)
     if len(texts) != 2:
         raise Error("TypeError: a program is the path it was saved to (a str), or a derived form of one, the list "
-                    + "[form, path] with form 'rot', 'dot' or 'rot+dot'; got a list of " + String(len(texts)) + " strs")
+                    + "[form, path] with form 'rot', 'dot', 'rot+dot', 'adjoint' or 'adjoint:y'; got a list of "
+                    + String(len(texts)) + " strs")
     var rotate = texts[0] == "rot" or texts[0] == "rot+dot"
     var contract = texts[0] == "dot" or texts[0] == "rot+dot"
-    if not rotate and not contract:
-        raise Error("ValueError: '" + texts[0] + "' names no form of a saved program (the forms are 'rot', 'dot' and "
-                    + "'rot+dot')")
+    var adjoint = texts[0] == "adjoint" or texts[0] == "adjoint:y"  # lane w1100 (`_adjoint_record`)
+    if not rotate and not contract and not adjoint:
+        raise Error("ValueError: '" + texts[0] + "' names no form of a saved program (the forms are 'rot', 'dot', "
+                    + "'rot+dot', 'adjoint' and 'adjoint:y')")
     var real = texts[1].copy()
     var ck = read_checkpoint_unchecked(real)
     if ck.section_kind != CKPT_SECTION_PROGRAM:
@@ -682,6 +684,10 @@ def um_record_value(text: String, texts: List[String]) raises -> UmRecord:
     var params = List[Float32]()
     swap(floats, ck.ext_floats)
     swap(params, ck.param)
+    if adjoint:
+        var augmented = _adjoint_record(ck.ext_ints, floats, params, 0 if texts[0] == "adjoint:y" else 1,
+                                        um_file_name(real))
+        return UmRecord(augmented^, floats^, params^, ProgramLiterals(), um_file_name(real))
     var ints = _derive_record(ck.ext_ints, rotate, contract, um_file_name(real))
     return UmRecord(ints^, floats^, params^, ProgramLiterals(), um_file_name(real))
 
@@ -816,6 +822,591 @@ def _derive_record(xi: List[Int64], rotate: Bool, contract: Bool, what: String) 
             words.append(answer_shape[e])
     for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
         words.append(xi[e])
+    return words^
+
+
+# ---------------------------------------------------------------- lane w1100 (audit w1100a): the adjoint form
+#
+# THE AUGMENTED SYSTEM OF THE CONTINUOUS ADJOINT, AS A PROGRAM OF THE SAME LANGUAGE. For a right-hand side f(t, y, theta)
+# of n values, the program of (t, z, theta), z = [y | a | q] of n + n + K values (K the count of theta's numbers), that
+# answers [ f(t, y, theta) | -(df/dy)^T a | -(df/dtheta)^T a ]: what an integrator solves BACKWARD in time for the
+# gradient of a loss in y0 (a at t0) and in theta (q at t0) (Pontryagin; Chen, Rubanova, Bettencourt and Duvenaud,
+# "Neural ordinary differential equations", NeurIPS 2018, section 2 and appendix B, the public mathematics; no code of
+# any implementation was read). The products with the transposed Jacobians are written by REVERSE-MODE DIFFERENTIATION
+# OF THE RECORD ITSELF, node by node, into more nodes of the language (the rules below are the calculus of each
+# operation), so the derived program is one the integrators evaluate and differentiate as any other: an implicit
+# method's Jacobian of the augmented system is this program differentiated exactly, as the forward's was.
+# THE LAYOUT. Every adjoint value is a matrix of its value's (rows, cols) as the lowering reads them (a (k,) is (1, k)).
+# z is cut into y and a, and the answer put together, by products with constant 0 / 1 matrices (the language has no
+# indexing): three or more parameters appended to the program's own, N (2 n + K) words in all. The nodes that cut z come
+# first and take no float word; the program's own nodes follow with their references moved; the adjoint's nodes come
+# last, so that every float word of the saved program keeps its place and its literal.
+# 'adjoint': the time is input 0 and the state input 1 (integrate.solve_ivp's order); 'adjoint:y': the state is input 0
+# and the time input 1 (integrate.odeint's). Host only, once per lowering; no loop over data.
+
+#: x times this, cut to [0, 1], twice, is 1 for every x above 0 (a subnormal included) and 0 for every other: the step
+#: that the derivative of relu, abs, minimum and maximum is, written with scale, maximum and minimum
+comptime _ADJ_BIG = Float32(3.0e38)
+
+
+struct _AdjNode(Copyable, Movable):
+    """One node of the saved program as the adjoint pass reads it again: its code, its references (moved), its integer
+    words and its first float word."""
+    var code: Int
+    var refs: List[Int]
+    var ints: List[Int]
+    var f: Float32
+
+    def __init__(out self, code: Int, var refs: List[Int], var ints: List[Int], f: Float32):
+        self.code = code
+        self.refs = refs^
+        self.ints = ints^
+        self.f = f
+
+
+struct _Adjoint(Movable):
+    """The derived record's nodes under construction, with the (rows, cols) of every value."""
+    var n_in: Int
+    var count: Int
+    var words: List[Int64]
+    var shapes: List[UmShape]    # the inputs, then the nodes
+    var pshapes: List[UmShape]   # the parameters
+    var floats: List[Float32]    # the float words of the nodes this pass adds, in node order
+    var zero: Int
+    var unit: Int
+
+    def __init__(out self, n_in: Int):
+        self.n_in = n_in
+        self.count = 0
+        self.words = List[Int64]()
+        self.shapes = List[UmShape]()
+        self.pshapes = List[UmShape]()
+        self.floats = List[Float32]()
+        self.zero = -1
+        self.unit = -1
+
+    def shape(self, rf: Int) -> UmShape:
+        if rf < 0:
+            return self.pshapes[-rf - 1]
+        return self.shapes[rf]
+
+    def put(mut self, code: Int, refs: List[Int], ints: List[Int], n_floats: Int, shape: UmShape) -> Int:
+        """One more node; its reference."""
+        self.words.append(Int64(code))
+        self.words.append(Int64(len(refs)))
+        for k in range(len(refs)):  # small-loop(a node's input refs)
+            self.words.append(Int64(refs[k]))
+        self.words.append(Int64(len(ints)))
+        for k in range(len(ints)):  # small-loop(a node's integer arguments)
+            self.words.append(Int64(ints[k]))
+        self.words.append(Int64(n_floats))
+        self.shapes.append(shape)
+        self.count += 1
+        return self.n_in + self.count - 1
+
+    def two(mut self, code: Int, a: Int, b: Int) -> Int:
+        """An elementwise operation of two values, broadcast as the lowering broadcasts."""
+        var sa = self.shape(a)
+        var sb = self.shape(b)
+        var rows = sb.rows if sa.rows == 1 else sa.rows
+        var cols = sb.cols if sa.cols == 1 else sa.cols
+        var rank = sa.rank if sa.rank >= sb.rank else sb.rank
+        return self.put(code, [a, b], List[Int](), 0, UmShape(rank, rows, cols))
+
+    def single(mut self, code: Int, a: Int) -> Int:
+        return self.put(code, [a], List[Int](), 0, self.shape(a))
+
+    def scaled(mut self, a: Int, factor: Float32) -> Int:
+        self.floats.append(factor)
+        return self.put(_OPS_SCALE, [a], List[Int](), 1, self.shape(a))
+
+    def raised(mut self, a: Int, exponent: Float32) -> Int:
+        self.floats.append(exponent)
+        return self.put(_OPS_POW, [a], List[Int](), 1, self.shape(a))
+
+    def filled(mut self, rows: Int, cols: Int, value: Float32) -> Int:
+        self.floats.append(value)
+        return self.put(_OPS_FULL, List[Int](), [rows, cols], 1, UmShape(2, rows, cols))
+
+    def laid(mut self, a: Int, rows: Int, cols: Int) -> Int:
+        """a as the matrix (rows, cols): the same words."""
+        return self.put(_OPS_RESHAPE, [a], [rows, cols], 0, UmShape(2, rows, cols))
+
+    def turned(mut self, a: Int) -> Int:
+        var sa = self.shape(a)
+        return self.put(_OPS_TRANSPOSE, [a], List[Int](), 0, UmShape(2, sa.cols, sa.rows))
+
+    def product(mut self, a: Int, b: Int) -> Int:
+        return self.put(_OPS_MATMUL, [a, b], List[Int](), 0, UmShape(2, self.shape(a).rows, self.shape(b).cols))
+
+    def summed(mut self, a: Int, axis: Int) -> Int:
+        """The sum of a matrix down its rows (axis 0: (1, cols)) or along its columns (axis 1: (rows, 1))."""
+        var sa = self.shape(a)
+        if axis == 0:
+            return self.put(_OPS_SUM, [a], [0], 0, UmShape(2, 1, sa.cols))
+        return self.put(_OPS_SUM, [a], [1], 0, UmShape(2, sa.rows, 1))
+
+    def fitted(mut self, g: Int, target: UmShape) -> Int:
+        """The adjoint g of a broadcast result as that of an operand of shape `target`: summed over what was repeated."""
+        var v = g
+        if target.rows == 1 and self.shape(v).rows > 1:
+            v = self.summed(v, 0)
+        if target.cols == 1 and self.shape(v).cols > 1:
+            v = self.summed(v, 1)
+        return v
+
+    def step(mut self, a: Int) -> Int:
+        """1.0 where a is above 0, else 0.0 (`_ADJ_BIG`)."""
+        if self.zero < 0:
+            self.zero = self.filled(1, 1, Float32(0.0))
+            self.unit = self.filled(1, 1, Float32(1.0))
+        var far = self.scaled(a, _ADJ_BIG)
+        var low = self.two(_OPS_MAXIMUM, far, self.zero)
+        var cut = self.two(_OPS_MINIMUM, low, self.unit)
+        var again = self.scaled(cut, _ADJ_BIG)
+        return self.two(_OPS_MINIMUM, again, self.unit)
+
+    def ones(mut self) -> Int:
+        if self.zero < 0:
+            self.zero = self.filled(1, 1, Float32(0.0))
+            self.unit = self.filled(1, 1, Float32(1.0))
+        return self.unit
+
+
+def _adj_axis(code: Int, ints: List[Int], sa: UmShape, what: String, node: Int, mut keep: Bool) raises -> Int:
+    """The axis a sum or a mean runs over, as `um_lower_record_sized` reads it: -1 every element, 0 down the rows, 1
+    along the columns; `keep`: the answer keeps the operand's rank."""
+    var axis = -1
+    keep = sa.rank == 2
+    if code == _OPS_SUM or code == _OPS_MEAN:
+        _need(len(ints) == 1, what, node, "sum and mean take one axis word")
+        axis = ints[0]
+        if sa.rank == 1 and axis == 0:
+            axis = -1
+    else:
+        _need(len(ints) >= 1 and len(ints) <= 2, what, node, "sum and mean over one axis or every axis")
+        if ints[0] == 0:
+            keep = False
+        elif ints[0] == 1:
+            keep = True
+        if len(ints) == 2:
+            axis = ints[1]
+            if axis < 0:
+                axis += sa.rank
+            if sa.rank == 1:
+                _need(axis == 0, what, node, "the axis of a one-dimensional tensor is 0")
+                axis = -1
+    _need(axis >= -1 and axis <= 1, what, node, "an axis of a matrix is 0 or 1")
+    return axis
+
+
+def _adj_shape(b: _Adjoint, at: _AdjNode, n_floats: Int, what: String, node: Int) raises -> UmShape:
+    """The shape of the saved program's node `at`, by the lowering's own rules (`um_lower_record_sized`); a node that is
+    not of the language is refused here in the lowering's words."""
+    var na = len(at.refs)
+    var ni = len(at.ints)
+    if _binary_op(at.code) != 0 and na == 2:
+        var sa = b.shape(at.refs[0])
+        var sb = b.shape(at.refs[1])
+        _need((sa.rows == sb.rows or sa.rows == 1 or sb.rows == 1)
+              and (sa.cols == sb.cols or sa.cols == 1 or sb.cols == 1), what, node,
+              "operands of shapes that do not broadcast")
+        return UmShape(sa.rank if sa.rank >= sb.rank else sb.rank, sb.rows if sa.rows == 1 else sa.rows,
+                       sb.cols if sa.cols == 1 else sa.cols)
+    if ((_unary_op(at.code) != 0 and na == 1 and n_floats == 0)
+            or ((at.code == _OPS_POW or at.code == _OPS_SCALE) and na == 1 and n_floats == 1)
+            or (at.code == _OPS_DETACH and na == 1)):
+        return b.shape(at.refs[0])
+    if at.code == _OPS_TRANSPOSE and na == 1:
+        var sa = b.shape(at.refs[0])
+        _need(sa.rank == 2, what, node, "transpose takes a matrix")
+        return UmShape(2, sa.cols, sa.rows)
+    if (at.code == _OPS_MATMUL or at.code == _OPS_MATMUL_N) and na == 2:
+        var sa = b.shape(at.refs[0])
+        var sb = b.shape(at.refs[1])
+        _need(sa.rank == 2 and sb.rank == 2 and sa.cols == sb.rows, what, node,
+              "matmul takes two matrices (R, K) and (K, C)")
+        return UmShape(2, sa.rows, sb.cols)
+    if (at.code == _OPS_RESHAPE and na == 1 and ni == 2) or (at.code == _OPS_RESHAPE_N and na == 1 and ni >= 2
+                                                              and at.ints[0] == 0):
+        var sa = b.shape(at.refs[0])
+        var sh: UmShape
+        if at.code == _OPS_RESHAPE:
+            sh = _dims(at.ints, 0, 2, sa.count(), what, node)
+        else:
+            sh = _dims(at.ints, 1, ni - 1, sa.count(), what, node)
+        _need(sh.count() == sa.count(), what, node, "a reshape to " + String(sh.count()) + " values of "
+              + String(sa.count()))
+        return sh
+    if at.code == _OPS_FULL and na == 0 and ni >= 1 and n_floats >= 1:
+        return _dims(at.ints, 0, ni, -1, what, node)
+    if (at.code == _OPS_SUM or at.code == _OPS_MEAN or at.code == _OPS_SUM_N or at.code == _OPS_MEAN_N) and na == 1:
+        var sa = b.shape(at.refs[0])
+        var keep = False
+        var axis = _adj_axis(at.code, at.ints, sa, what, node, keep)
+        if axis == -1:
+            return UmShape(sa.rank if keep else 1, 1, 1)
+        if axis == 0:
+            return UmShape(2, 1, sa.cols) if keep else UmShape(1, 1, sa.cols)
+        return UmShape(2, sa.rows, 1) if keep else UmShape(1, 1, sa.rows)
+    raise Error("ValueError: " + what + ": node " + String(node) + " (operation code " + String(at.code) + " with "
+                + String(na) + " tensors) is not in the user-model language; write the model from " + _language()
+                + " (the continuous adjoint differentiates the program operation by operation)")
+
+
+def _adj_give(mut b: _Adjoint, mut adj: List[Int], v: Int, g: Int):
+    """g is one more term of the adjoint of value v (a parameter, v < 0, takes none): summed over what v was repeated to,
+    then added to what v has."""
+    if v < 0:
+        return
+    var term = b.fitted(g, b.shape(v))
+    adj[v] = term if adj[v] < 0 else b.two(_OPS_ADD, adj[v], term)
+
+
+def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int], what: String, node: Int) raises:
+    """The adjoint g of node `at`'s value v, handed to its operands: one operation's rule of the calculus, in nodes of
+    the language. g has v's (rows, cols)."""
+    var code = at.code
+    var na = len(at.refs)
+    if _binary_op(code) != 0 and na == 2:
+        var x = at.refs[0]
+        var y = at.refs[1]
+        # (every value is made by a statement of its own, then handed on: no call on `b` stands inside another)
+        var to_x = g
+        var to_y = g
+        if code == _OPS_SUB:
+            to_y = b.scaled(g, Float32(-1.0))
+        elif code == _OPS_MUL:
+            to_x = b.two(_OPS_MUL, g, y)
+            to_y = b.two(_OPS_MUL, g, x)
+        elif code == _OPS_DIV:
+            to_x = b.two(_OPS_DIV, g, y)                           # g / y
+            var through = b.two(_OPS_MUL, to_x, v)                 # g x / y^2
+            to_y = b.scaled(through, Float32(-1.0))
+        elif code == _OPS_POW:
+            # v = x ** y: dv/dx = y x ** (y - 1), dv/dy = v log x
+            var unit = b.ones()
+            var less = b.two(_OPS_SUB, y, unit)
+            var lower = b.two(_OPS_POW, x, less)
+            var slope = b.two(_OPS_MUL, y, lower)
+            to_x = b.two(_OPS_MUL, g, slope)
+            var logged = b.single(_OPS_LOG, x)
+            var grown = b.two(_OPS_MUL, v, logged)
+            to_y = b.two(_OPS_MUL, g, grown)
+        elif code != _OPS_ADD:
+            # minimum: x where x <= y, else y; maximum: x where x >= y, else y (a tie goes to the first operand)
+            var apart = 0
+            if code == _OPS_MINIMUM:
+                apart = b.two(_OPS_SUB, x, y)
+            else:
+                apart = b.two(_OPS_SUB, y, x)
+            var second = b.step(apart)
+            var unit = b.ones()
+            var first = b.two(_OPS_SUB, unit, second)
+            to_x = b.two(_OPS_MUL, g, first)
+            to_y = b.two(_OPS_MUL, g, second)
+        _adj_give(b, adj, x, to_x)
+        _adj_give(b, adj, y, to_y)
+        return
+    if na != 1:
+        return  # (full: no operand)
+    var x = at.refs[0]
+    if x < 0:
+        return  # (a parameter: data of the model)
+    var sx = b.shape(x)
+    var to = -1
+    if code == _OPS_SCALE:
+        to = b.scaled(g, at.f)
+    elif code == _OPS_POW:
+        var lower = b.raised(x, at.f - Float32(1.0))
+        var slope = b.scaled(lower, at.f)
+        to = b.two(_OPS_MUL, g, slope)
+    elif code == _OPS_EXP:
+        to = b.two(_OPS_MUL, g, v)
+    elif code == _OPS_LOG:
+        to = b.two(_OPS_DIV, g, x)
+    elif code == _OPS_SQRT:
+        var share = b.two(_OPS_DIV, g, v)
+        to = b.scaled(share, Float32(0.5))
+    elif code == _OPS_SIGMOID:
+        var unit = b.ones()
+        var rest = b.two(_OPS_SUB, unit, v)
+        var slope = b.two(_OPS_MUL, v, rest)
+        to = b.two(_OPS_MUL, g, slope)
+    elif code == _OPS_TANH:
+        var unit = b.ones()
+        var square = b.two(_OPS_MUL, v, v)
+        var slope = b.two(_OPS_SUB, unit, square)
+        to = b.two(_OPS_MUL, g, slope)
+    elif code == _OPS_SOFTPLUS:
+        var slope = b.single(_OPS_SIGMOID, x)
+        to = b.two(_OPS_MUL, g, slope)
+    elif code == _OPS_ABS:
+        var above = b.step(x)
+        var turned = b.scaled(x, Float32(-1.0))
+        var below = b.step(turned)
+        var side = b.two(_OPS_SUB, above, below)  # the sign, 0 at 0
+        to = b.two(_OPS_MUL, g, side)
+    elif code == _OPS_SIN:
+        var slope = b.single(_OPS_COS, x)
+        to = b.two(_OPS_MUL, g, slope)
+    elif code == _OPS_COS:
+        var slope = b.single(_OPS_SIN, x)
+        var through = b.two(_OPS_MUL, g, slope)
+        to = b.scaled(through, Float32(-1.0))
+    elif code == _OPS_RECIPROCAL:
+        var square = b.two(_OPS_MUL, v, v)
+        var through = b.two(_OPS_MUL, g, square)
+        to = b.scaled(through, Float32(-1.0))
+    elif code == _OPS_RELU:
+        var above = b.step(x)
+        to = b.two(_OPS_MUL, g, above)
+    elif code == _OPS_ERF:
+        # d erf(x) / dx = (2 / sqrt(pi)) exp(-x^2)
+        var square = b.two(_OPS_MUL, x, x)
+        var under = b.scaled(square, Float32(-1.0))
+        var bell = b.single(_OPS_EXP, under)
+        var slope = b.scaled(bell, Float32(1.1283791670955126))
+        to = b.two(_OPS_MUL, g, slope)
+    elif code == _OPS_TRANSPOSE:
+        to = b.turned(g)
+    elif code == _OPS_RESHAPE or code == _OPS_RESHAPE_N:
+        to = b.laid(g, sx.rows, sx.cols)
+    elif code == _OPS_SUM or code == _OPS_MEAN or code == _OPS_SUM_N or code == _OPS_MEAN_N:
+        var keep = False
+        var axis = _adj_axis(code, at.ints, sx, what, node, keep)
+        var spread = g
+        var over = sx.count()
+        if axis == 0:
+            over = sx.rows
+        elif axis == 1:
+            over = sx.cols
+            if not keep:
+                spread = b.laid(g, sx.rows, 1)  # (the answer of a sum along the columns without its axis is a row)
+        if code == _OPS_MEAN or code == _OPS_MEAN_N:
+            spread = b.scaled(spread, Float32(1.0) / Float32(over))
+        var whole = b.filled(sx.rows, sx.cols, Float32(1.0))
+        to = b.two(_OPS_MUL, whole, spread)
+    if to >= 0:  # (detach: its operand takes nothing)
+        _adj_give(b, adj, x, to)
+
+
+def _adj_matmul(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int]):
+    """v = x @ y: the adjoint of x is g @ y^T, that of y is x^T @ g."""
+    var x = at.refs[0]
+    var y = at.refs[1]
+    if x >= 0:
+        var y_turned = b.turned(y)
+        var to_x = b.product(g, y_turned)
+        _adj_give(b, adj, x, to_x)
+    if y >= 0:
+        var x_turned = b.turned(x)
+        var to_y = b.product(x_turned, g)
+        _adj_give(b, adj, y, to_y)
+
+
+def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_at: Int,
+                    what: String) raises -> List[Int64]:
+    """The ADJOINT FORM of a program record (the note above): the record's words; `floats` gains the float words of the
+    nodes added and `params` the constant matrices. `state_at`: which input is the state (1: the time is input 0; 0: the
+    time is input 1)."""
+    var r = _Words()
+    var version = r.take(xi, what)
+    _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
+          + String(version))
+    var n_in = r.take(xi, what)
+    if n_in < 2:
+        raise Error("ValueError: " + what + ": the program has " + String(n_in) + " inputs; a right-hand side takes the "
+                    + "time, the state and then args' numbers")
+    var b = _Adjoint(n_in)
+    var in_words = List[List[Int64]]()
+    for k in range(n_in):  # small-loop(the program's inputs)
+        var from_word = r.at
+        var sh = r.shape(xi, what, "input " + String(k))
+        var words = List[Int64]()
+        for e in range(from_word, r.at):  # small-loop(one shape's words)
+            words.append(xi[e])
+        in_words.append(words^)
+        b.shapes.append(sh)
+    var time_at = 1 - state_at
+    if b.shapes[time_at].count() != 1:
+        raise Error("ValueError: " + what + ": the time is one value, and this program's input " + String(time_at)
+                    + " holds " + String(b.shapes[time_at].count()))
+    var state_shape = b.shapes[state_at]
+    var n = state_shape.count()
+    var k_total = 0
+    for k in range(2, n_in):  # small-loop(args' inputs)
+        k_total += b.shapes[k].count()
+    var big = 2 * n + k_total
+    var kinds = List[Int64]()
+    if version != 1:
+        for _ in range(n_in):  # small-loop(the program's inputs)
+            kinds.append(Int64(r.take(xi, what)))
+    var n_p = r.take(xi, what)
+    _need(n_p >= 0, what, -1, "a damaged parameter count")
+    var shapes_from = r.at
+    for j in range(n_p):  # small-loop(the program's parameters)
+        b.pshapes.append(r.shape(xi, what, "parameter " + String(j)))
+    var shapes_to = r.at
+    if version == 3:
+        for _ in range(n_p):  # small-loop(the parameters' kinds, read past)
+            _ = r.take(xi, what)
+    var params_to = r.at
+    var held = 0
+    for j in range(n_p):  # small-loop(the parameters' word counts)
+        held += b.pshapes[j].count()
+    if held == 0:
+        params.clear()  # (a program without parameters may carry one unused word: `um_lower_record_sized`)
+    elif len(params) != held:
+        raise Error("ValueError: " + what + ": the program's parameters hold " + String(len(params)) + " values; "
+                    + "their shapes need " + String(held))
+    # the constant matrices: column j of each has its one 1 in the row of z (of the answer) that word j of y, of a, or
+    # of an input of args stands in
+    var cut_y = -(n_p + 1)
+    var cut_a = -(n_p + 2)
+    var cut_q = List[Int]()
+    var added = List[UmShape]()
+    var offsets: List[Int] = [0, n]
+    added.append(UmShape(2, big, n))
+    added.append(UmShape(2, big, n))
+    var behind = 2 * n
+    for k in range(2, n_in):  # small-loop(args' inputs)
+        cut_q.append(-(n_p + 3 + (k - 2)))
+        added.append(UmShape(2, big, b.shapes[k].count()))
+        offsets.append(behind)
+        behind += b.shapes[k].count()
+    for j in range(len(added)):  # small-loop(the constant matrices: two, and one an input of args)
+        b.pshapes.append(added[j])
+        for row in range(big):  # lowering: the matrix's rows, once per lowering (N words a row at most)
+            for col in range(added[j].cols):  # lowering: one row's words
+                params.append(Float32(1.0) if row == offsets[j] + col else Float32(0.0))
+    # the nodes that cut z (no float word): z as a column, y in the state's own shape, a as a column
+    var column = b.laid(state_at, big, 1)
+    var take_y = b.turned(cut_y)
+    var y_column = b.product(take_y, column)
+    var y_value = 0
+    if state_shape.rank == 1:
+        y_value = b.put(_OPS_RESHAPE_N, [y_column], [0, n], 0, UmShape(1, 1, n))
+    else:
+        y_value = b.laid(y_column, state_shape.rows, state_shape.cols)
+    var take_a = b.turned(cut_a)
+    var a_column = b.product(take_a, column)
+    var prefix = b.count
+    b.shapes[state_at] = UmShape(1, 1, big)
+    # the program's own nodes, their references moved
+    var nn = r.take(xi, what)
+    _need(nn >= 0, what, -1, "a damaged node count")
+    var own = List[_AdjNode]()
+    var f_at = 0
+    for node in range(nn):  # driver-loop: over the program's nodes (their words, once per lowering)
+        var code = r.take(xi, what)
+        var na = r.take(xi, what)
+        _need(na >= 0 and na <= 3, what, node, "a damaged argument count, or a node that is not of the user-model "
+              + "language (write the model from " + _language() + ")")
+        var refs = List[Int]()
+        for _ in range(na):  # small-loop(a node's input refs)
+            var rf = r.take(xi, what)
+            _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
+            if rf == state_at:
+                rf = y_value
+            elif rf >= n_in:
+                rf += prefix
+            refs.append(rf)
+        var ni = r.take(xi, what)
+        _need(ni >= 0 and ni <= 16, what, node, "a damaged integer count, or a node that is not of the user-model "
+              + "language (write the model from " + _language() + ")")
+        var ints = List[Int]()
+        for _ in range(ni):  # small-loop(a node's integer arguments)
+            ints.append(r.take(xi, what))
+        var nf = r.take(xi, what)
+        _need(nf >= 0 and f_at + nf <= len(floats), what, node, "a damaged float count")
+        var first_float = floats[f_at] if nf > 0 else Float32(0.0)
+        f_at += nf
+        var taken = _AdjNode(code, refs^, ints^, first_float)
+        var sh = _adj_shape(b, taken, nf, what, node)
+        _ = b.put(code, taken.refs, taken.ints, nf, sh)
+        own.append(taken^)
+    var n_out = r.take(xi, what)
+    if n_out != 1:
+        raise Error("ValueError: " + what + ": a user model's program has exactly one output, not " + String(n_out))
+    var answer = r.take(xi, what)
+    _need(answer >= -n_p and answer < n_in + nn, what, -1, "the output names no value of the program")
+    if answer == state_at:
+        answer = y_value
+    elif answer >= n_in:
+        answer += prefix
+    _ = _shape_words(xi, r, what)
+    var tail_from = r.at
+    if b.shape(answer).count() != n:
+        raise Error("ValueError: " + what + ": the program answers " + String(b.shape(answer).count())
+                    + " values for a state of " + String(n) + "; a right-hand side answers dy/dt, one value a component")
+    # THE ADJOINT PASS: the last node first, from the seed a on the answer
+    var adj = List[Int](length=n_in + prefix + nn, fill=-1)
+    if answer >= 0:
+        var seeded = b.shape(answer)
+        adj[answer] = b.laid(a_column, seeded.rows, seeded.cols)
+    var node = nn - 1
+    while node >= 0:  # driver-loop: over the program's nodes, the last first (once per lowering)
+        var v = n_in + prefix + node
+        var g = adj[v]
+        if g >= 0:
+            if own[node].code == _OPS_MATMUL or own[node].code == _OPS_MATMUL_N:
+                _adj_matmul(b, own[node], g, adj)
+            else:
+                _adj_pull(b, own[node], v, g, adj, what, node)
+        node -= 1
+    # the answer [ f | -(df/dy)^T a | -(df/dtheta)^T a ], put together by the constant matrices
+    var slope_column = b.laid(answer, n, 1)
+    var result = b.product(cut_y, slope_column)
+    if adj[y_value] >= 0:
+        var state_column = b.laid(adj[y_value], n, 1)
+        var pulled = b.scaled(state_column, Float32(-1.0))
+        var placed = b.product(cut_a, pulled)
+        result = b.two(_OPS_ADD, result, placed)
+    for k in range(2, n_in):  # small-loop(args' inputs)
+        if adj[k] < 0:
+            continue
+        var held_here = b.shapes[k].count()
+        var args_column = b.laid(adj[k], held_here, 1)
+        var pulled = b.scaled(args_column, Float32(-1.0))
+        var placed = b.product(cut_q[k - 2], pulled)
+        result = b.two(_OPS_ADD, result, placed)
+    # the derived record
+    var words = List[Int64](capacity=len(xi) + len(b.words) + 64)
+    words.append(Int64(version))
+    words.append(Int64(n_in))
+    for k in range(n_in):  # small-loop(the program's inputs)
+        if k == state_at:
+            words.append(Int64(1))
+            words.append(Int64(big))
+            continue
+        for e in range(len(in_words[k])):  # small-loop(one shape's words)
+            words.append(in_words[k][e])
+    for k in range(len(kinds)):  # small-loop(the inputs' kinds)
+        words.append(kinds[k])
+    words.append(Int64(n_p + len(added)))
+    for e in range(shapes_from, shapes_to):  # small-loop(the parameters' shapes, as they are)
+        words.append(xi[e])
+    for j in range(len(added)):  # small-loop(the constant matrices' shapes)
+        words.append(Int64(2))
+        words.append(Int64(added[j].rows))
+        words.append(Int64(added[j].cols))
+    for e in range(shapes_to, params_to):  # small-loop(the parameters' kinds, as they are: version 3)
+        words.append(xi[e])
+    if version == 3:
+        for _ in range(len(added)):  # small-loop(the constant matrices: data)
+            words.append(Int64(0))
+    words.append(Int64(b.count))
+    for e in range(len(b.words)):  # driver-loop: over the nodes' words
+        words.append(b.words[e])
+    words.append(Int64(1))
+    words.append(Int64(result))
+    words.append(Int64(1))
+    words.append(Int64(big))
+    for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
+        words.append(xi[e])
+    for e in range(len(b.floats)):  # small-loop(the added nodes' float words, behind the program's own)
+        floats.append(b.floats[e])
     return words^
 
 

@@ -77,7 +77,7 @@ from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_fi
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
-from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find, fn_solver_rule
+from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVE_IVP, fn_solver_rule_find, fn_solver_rule
 # lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
 from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule
 # lane w917: the other signal functions (8930 .. 8949)
@@ -143,6 +143,10 @@ def fn_rule_kept(rule: Int) -> Bool:
     (autograd/function_rules_signal2.mojo). One range compare; asked once per function node per session and once per
     binding. Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by its own call
     ("got an unexpected keyword argument '@kept'"), never served by a second transform."""
+    if rule == FN_RULE_SOLVE_IVP:
+        # lane w1100 (audit w1100a): the steps of a 'Radau' solve, whose stages its rule reads off their interpolants
+        # (autograd/rules_implicit_ivp.mojo); the function keeps them for that method alone (optimize/ivp_fn_entry.mojo)
+        return True
     return rule >= FN_RULE_SIGNAL2_FIRST and rule < FN_RULE_QUANTILES and fn_signal2_kept(rule)
 
 

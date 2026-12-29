@@ -194,7 +194,7 @@ from core.verify_c import verify_c_function_find, verify_c_function_describe, ve
 from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_words, rk_tab_c, rk_tab_dense
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program import program_from_words
-from autograd.function_node import FnRecord
+from autograd.function_node import FnRecord, FN_KEPT_NUMBER
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
@@ -2105,6 +2105,13 @@ def fn_solver_extent(rule: Int, rec: FnRecord) raises -> Int:
             continue
         var kept = result_at(rec.outs[k].result)
         return max(kept[].arrays[rec.outs[k].field].count() - 1, 0)
+    # lane w1100 (audit w1100a): a call that answered no `ts` but kept its steps for this node (a 'Radau' solve without
+    # dense_output: optimize/ivp_fn_entry.mojo THE KEPT OUTPUT): a row a step
+    for k in range(len(rec.numbers)):  # small-loop(the call's outputs: integer compares only)
+        if rec.numbers[k] != FN_KEPT_NUMBER or k >= len(rec.outs) or rec.outs[k].result == 0:
+            continue
+        var rows = result_at(rec.outs[k].result)
+        return max(rows[].arrays[rec.outs[k].field].extent(0), 0)
     return 0
 
 

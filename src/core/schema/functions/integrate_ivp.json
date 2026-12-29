@@ -13,6 +13,7 @@
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 13, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 86, "floats": 16},
       "takes_estimator": true,
       "entry_result": true,
+      "kept_output": {"int": 84, "field": "steps_kept"},
       "result_class": {"name": "OdeResult", "doc": "The result of solve_ivp, as scipy.integrate's: a mapping whose keys are also attributes.", "fields": ["t", "y", "t_events", "y_events", "nfev", "njev", "nlu", "status", "message", "success", "ts", "interpolants"]},
       "python_object_field": {"field": "sol", "object": "OdeSolution", "when": "dense_output", "holds": ["ts", "interpolants", "device"], "outputs": ["ts", "interpolants"]},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
