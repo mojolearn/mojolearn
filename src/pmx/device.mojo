@@ -1069,6 +1069,8 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     ctx.enqueue_function[pmx_check_finite_kernel](sim.unsafe_ptr(), Int32(k * n), fp, grid_dim=_grid(k * n), block_dim=PMX_TPB)
     # the observations under the limit with their values, every one of them kept: the two buffers the decorrelation reads
     var kept_from = lloq
+    # (a DeviceBuffer's copy is a counted handle on the same memory, as in arima/resident_state.mojo `_ArimaView`: nothing is
+    # allocated or moved, and nothing below writes through either)
     var yv = y.copy()
     var sv = sim.copy()
     if cens != PMX_CENS_OMIT:

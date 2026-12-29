@@ -31,7 +31,7 @@ from nlme.arith import is_finite32, nan32
 from nlme.layout import DG_STRIDE, MQ, RF_RATE, RF_STRIDE, RI_ADDL, RI_STRIDE, model_is_oral
 from nlme.pack_run import nlme_fitted_at
 from nlme.records import (
-    NLME_DEPOT_OTHER, NLME_DEPOT_SS2, NLME_QUEUE_WORDS, NlmeRecordInput, NlmeRecords, NlmeRow, nlme_covariate_refusal,
+    NLME_DEPOT_OTHER, NLME_QUEUE_WORDS, NlmeRecordInput, NlmeRecords, NlmeRow, nlme_covariate_refusal,
     nlme_depot_dose, nlme_evid_default, nlme_queue_overflow, nlme_queue_refusal, nlme_record_refusal, nlme_row_words,
 )
 from nlme.spec import NF, NI
@@ -46,12 +46,11 @@ comptime _MODELLED = 1    # 1 a RATE -1 dose, 2 a RATE -2 dose, 3 a steady-state
 comptime _ORDER = 4       # a record the next one goes before
 comptime _QUEUE = 5       # a dose with a rate or an ADDL
 comptime _SUBJECTS = 6    # the number of subjects
-comptime _SS2 = 7         # an SS 2 dose into CMT 1 (its sorted place)
-comptime _DEPOT = 8       # a dose into CMT 1 that is no plain bolus (its sorted place)
-comptime _COV = 9         # a subject with a covariate that is not finite
-comptime _OVER = 10       # a subject whose queue overflows in every variant
-comptime _TRAINS = 11     # a subject whose queue overflows in the variant X False alone
-comptime _NOTES = 12
+comptime _DEPOT = 7       # a dose into CMT 1 that is no plain bolus (its sorted place)
+comptime _COV = 8         # a subject with a covariate that is not finite
+comptime _OVER = 9        # a subject whose queue overflows in every variant
+comptime _TRAINS = 10     # a subject whose queue overflows in the variant X False alone
+comptime _NOTES = 11
 comptime _ID_WORD = 5     # nlme/records.mojo: a row's ID behind its RF words
 comptime _ABSENT = 15     # `_keyword`: no such column
 
@@ -73,8 +72,8 @@ struct NlmeDeviceRecords(Movable):
 @fieldwise_init
 struct NlmeHandedRecords(Movable):
     """`nlme_records_handed`'s answer: the counts and notes of `NlmeRecords` with its lists empty, the words on the
-    device, `order` the input record of each sorted place, `sub_id` the subjects' IDs; `depot` and `ss2` what
-    `nlme_dose_param_check` finds: some dose into CMT 1 is no plain bolus; the place of the first SS 2 one, or -1."""
+    device, `order` the input record of each sorted place, `sub_id` the subjects' IDs; `depot` what
+    `nlme_dose_param_check` finds: some dose into CMT 1 is no plain bolus."""
     var words: NlmeRecords
     var rf: DeviceBuffer[DType.float32]
     var ri: DeviceBuffer[DType.int32]
@@ -83,7 +82,6 @@ struct NlmeHandedRecords(Movable):
     var order: DeviceBuffer[DType.uint32]
     var sub_id: DeviceBuffer[DType.float32]
     var depot: Bool
-    var ss2: Int
 
     def for_backend(self) -> NlmeDeviceRecords:
         return NlmeDeviceRecords(self.words.n_sub, self.words.n_rec, self.words.ncov, self.rf.copy(), self.ri.copy(),
@@ -187,11 +185,8 @@ def nlme_gather_kernel(raw_f: NF, raw_i: NI, order: NU, rf: NF, ri: NI, start: N
     place[unsafe_offset=p] = mark
     if first:
         _ = Atomic.fetch_add(notes.unsafe_offset(_SUBJECTS), Int32(1))
-    var form = nlme_depot_dose(raw_f, raw_i, i)
-    if form != NLME_DEPOT_OTHER:
+    if nlme_depot_dose(raw_f, raw_i, i) != NLME_DEPOT_OTHER:
         _ = Atomic.min(notes.unsafe_offset(_DEPOT), Int32(p))
-        if form == NLME_DEPOT_SS2:
-            _ = Atomic.min(notes.unsafe_offset(_SS2), Int32(p))
 
 
 def nlme_place_kernel(rf: NF, start: NI, place: NI, order: NU, cov: NF, ncov: Int32, off: NI, sub_id: NF, sub_cov: NF,
@@ -398,10 +393,4 @@ def nlme_records_handed(ctx: DeviceContext, inp: NlmeRecordInput, x_word: Int) r
         raise Error(nlme_covariate_refusal(_word_at(ctx, order, _word_at(ctx, off, Int(said[_COV])))))
     _ = notes^
     words.trains = said[_TRAINS] != _NONE
-    return NlmeHandedRecords(words^, rf^, ri^, off^, sub_cov^, order^, sub_id^, said[_DEPOT] != _NONE,
-                             _noted(said[_SS2]))
-
-
-def nlme_handed_record(ctx: DeviceContext, h: NlmeHandedRecords, place: Int) raises -> Int:
-    """The input record at a sorted place (a refusal's)."""
-    return _word_at(ctx, h.order, place)
+    return NlmeHandedRecords(words^, rf^, ri^, off^, sub_cov^, order^, sub_id^, said[_DEPOT] != _NONE)
