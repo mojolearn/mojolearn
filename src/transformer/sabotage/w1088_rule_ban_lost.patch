@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_rules.mojo b/transformer/generation_rules.mojo
+--- a/transformer/generation_rules.mojo
++++ b/transformer/generation_rules.mojo
+@@ -218,7 +218,7 @@
+         token = _ldi(table, at + n - 1)
+     elif length < _ldi(table, RULE_SHORTEST):
+         token = _ldi(table, RULE_HEAD + _ldi(table, RULE_LAST_IDS) + u - columns - words)
+-    if token >= 0:
++    if token >= v:  # SABOTAGE w1088-rule-ban-lost: a banned token keeps its score
+         dst[unsafe_offset=r * v + token] = RULE_BANNED
+
+

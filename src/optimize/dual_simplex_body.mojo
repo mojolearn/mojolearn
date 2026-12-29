@@ -63,8 +63,8 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
                   the solve's start and after each factorization (D5: the reference framework is that basis); a pivot on
                   row p with the entering column a = B^-1 a_q makes w_r = max(w_r, (a_r / a_p)^2 w_p) for r != p, and
                   w_p = max(w_p / a_p^2, 1).
-     'steepest-devex' starts with the exact weights and changes to devex when they become too costly or inexact: these
-     cost no solve and are never carried, so it runs them throughout.
+     HiGHS's 'steepest-devex' starts with the exact weights and changes to devex when they become too costly or inexact; its
+     documentation does not say at what cost or error, so the word is refused (functions/optimize.json), not run as another.
   D2 entering: THE BOUND-FLIPPING RATIO TEST (the "long step" rule: Kostina 2002; Maros 2003; Koberstein 2005,
      section 6.2). A nonbasic column is a CANDIDATE when its entry alpha_j of the pivot row has the sign that
      moves the leaving value toward its bound (|alpha_j| > tol); its breakpoint is t_j = |d_j| / |alpha_j|. Passing

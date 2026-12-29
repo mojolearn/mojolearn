@@ -6,7 +6,7 @@ classdef WaveletPacket < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     wavelet: The discrete wavelet: 'haar', 'db1' .. 'db8', 'sym2' or 'sym3' (str, required).
+%     wavelet: The discrete wavelet, by PyWavelets' name: 'haar', 'db1' to 'db38', 'sym2' to 'sym20', 'coif1' to 'coif17', 'bior1.1' to 'bior6.8', 'rbio1.1' to 'rbio6.8' (str, required).
 %     mode: The signal extension mode, as in dwt (str, default "symmetric").
 %     maxlevel: Depth of the tree; None is the largest useful one (int|None, default null).
 %     axis: Axis of the signal: -1 or 1 (each row a signal), -2 or 0 (each column) (int, default -1).

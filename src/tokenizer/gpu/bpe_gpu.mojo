@@ -106,7 +106,7 @@ from core.neural_context import process_ctx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from tokenizer.encoding import BpeTokenizer
+from tokenizer.encoding import BpeTokenizer, DISALLOWED_SPECIAL_TEXT
 from tokenizer.impl.ranks import pair_priority
 from tokenizer.impl.unicode_class import UnicodeClasses
 from tokenizer.fast.bpe_device import (
@@ -132,6 +132,8 @@ comptime CL_SPAN = 5  # a byte of an `<|endoftext|>` occurrence (allow_endoftext
 #: decode's state word: the first id position outside [0, n_vocab) (the scan kernels own S_TOTAL,
 #: the merge kernel S_FAIL; slot 6 is free in this path's state words)
 comptime G_BAD = 6
+#: encode's state word, in the same free slot: 1 when the text holds an `<|endoftext|>` (gpu_eot_match_kernel)
+comptime G_SPECIAL = 6
 comptime G_NONE = Int32(2147483647)
 
 #: The longest pre-token one thread merges; a longer one is a long word. The walk over L bytes is at most L - 1 merges,
@@ -387,8 +389,9 @@ def _merge_rank(r: Int, x_len: Int, prio: I64P, left: I64P, pstart: I64P, pairs:
 # ------------------------------------------------------------------ encode kernels
 
 
-def gpu_eot_match_kernel(text: U8P, offs: I64P, ndocs: Int64, n: Int64, eot: U8P, elen: Int64, mflag: U8P):
-    """One thread per byte: an `<|endoftext|>` occurrence starts here, inside one document."""
+def gpu_eot_match_kernel(text: U8P, offs: I64P, ndocs: Int64, n: Int64, eot: U8P, elen: Int64, mflag: U8P, st: I32P):
+    """One thread per byte: an `<|endoftext|>` occurrence starts here, inside one document (st[G_SPECIAL] 1 when there
+    is one: every thread that writes the word writes the same value)."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -402,6 +405,8 @@ def gpu_eot_match_kernel(text: U8P, offs: I64P, ndocs: Int64, n: Int64, eot: U8P
                 hit = False
                 break
     mflag.unsafe_store(b, UInt8(1) if hit else UInt8(0))
+    if hit:
+        st.unsafe_store(G_SPECIAL, Int32(1))
 
 
 def gpu_unit_kernel(
@@ -1650,7 +1655,7 @@ def bpe_gpu_encode_device(
     var allow_word = Int64(1) if allow else Int64(0)
     if allow:
         ctx.enqueue_function[gpu_eot_match_kernel](
-            text, offs, Int64(ndocs), Int64(n), _p8(table.eot), Int64(table.elen), _p8(mflag),
+            text, offs, Int64(ndocs), Int64(n), _p8(table.eot), Int64(table.elen), _p8(mflag), st,
             grid_dim=nblk, block_dim=BPE_TPB,
         )
     else:
@@ -1707,12 +1712,14 @@ def bpe_gpu_encode_device(
 
 def bpe_gpu_encode_batch_into(
     table: BpeGpuTable, text_addr: Int, n: Int, offs_host: List[Int64], allow: Bool, eot_id: Int,
-    ids_addr: Int, counts_addr: Int,
+    ids_addr: Int, counts_addr: Int, refuse: Bool = False,
 ) raises -> Int:
     """encode_batch on host input: the text and the document offsets are uploaded once, the work is
     `bpe_gpu_encode_device`, and the ids (int32, room for n at `ids_addr`), each document's count
     (int64 at `counts_addr`) and the state words come back once, after the last kernel. Returns the
-    total; a missing rank is refused in the host's words."""
+    total; a missing rank is refused in the host's words. `refuse`: a text that holds the special token
+    raises. The device looks for it with the kernel that recognizes it, and a text without one has the
+    same ids either way."""
     var ctx = bpe_gpu_ctx()
     var ndocs = len(offs_host) - 1
     var d_text = ctx.enqueue_create_buffer[DType.uint8](max(n, 1))
@@ -1724,7 +1731,7 @@ def bpe_gpu_encode_batch_into(
     _up64(ctx, d_offs, Int(offs_host.unsafe_ptr()), ndocs + 1)
     d_st.enqueue_fill(Int32(0))
     d_counts.enqueue_fill(Int64(0))
-    bpe_gpu_encode_device(ctx, table, _p8(d_text), _p64(d_offs), ndocs, n, allow, eot_id, _p32(d_packed),
+    bpe_gpu_encode_device(ctx, table, _p8(d_text), _p64(d_offs), ndocs, n, allow or refuse, eot_id, _p32(d_packed),
                           _p64(d_counts), _p32(d_st))
     var h_st = List[Int32](length=S_LEN, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_st.unsafe_ptr())), src_buf=d_st)
@@ -1739,6 +1746,8 @@ def bpe_gpu_encode_batch_into(
     _ = d_counts^
     _ = d_st^
     _ = len(offs_host)
+    if refuse and h_st[G_SPECIAL] != Int32(0):
+        raise Error(DISALLOWED_SPECIAL_TEXT)
     if h_st[S_FAIL] != Int32(0):
         raise Error("bpe: a piece has no rank; the table is missing a single-byte token")
     return 0 if n == 0 else Int(h_st[S_TOTAL])

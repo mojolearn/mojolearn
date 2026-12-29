@@ -43,19 +43,18 @@ from sequence.ops import FP, Args
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
-from autograd.ops import AXIS_COLS
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, REDUCTION_NONE
 from autograd.loss_ops import LS_BCE_LOGITS
 from autograd.nn_losses import LS_NLL
 # lane w601a: the class-code body and its helpers, from their leaf
-from autograd.ce_classes_body import SLO_NO_IGNORE, slo_constant, slo_leading_shape, nn_mean_over_kept
+from autograd.ce_classes_body import SLO_NO_IGNORE, slo_constant
 from autograd.embedding_ops import embedding_check_words, embedding_first_bad
 from autograd.session_ops_extra_ops import OP_SOX_IDS_KEEP, OP_SOX_ONE_HOT_IGNORE, OP_SOX_CODES_IDS
 from checks.numerics import identical_div
 
 # lane w601a: SLO_NO_IGNORE, the smoothing fault switches, slo_leading_shape, slo_constant (was _constant),
-# slo_codes_ids, slo_class_loss and slo_cross_entropy_classes are in the leaf autograd/ce_classes_body.mojo (the one
-# class-code body the training unit also compiles); this module imports them from there.
+# slo_codes_ids, slo_class_loss, slo_cross_entropy_classes and slo_soft_cross_entropy (class probabilities) are in the
+# leaf autograd/ce_classes_body.mojo (the one cross-entropy body the training unit also compiles).
 
 
 def slo_admit_ids[E: Exec](
@@ -105,51 +104,6 @@ def _refuse_word(
         tail = " and is not ignore_index (" + String(ignore) + ")"
     raise Error("ValueError: ops: " + name + ": " + word + " " + shown + " at position " + String(found[0])
                 + " is outside [0, " + String(classes) + ")" + tail)
-
-
-def slo_soft_cross_entropy[E: Exec](
-    mut tape: Tape, mut ex: E, logits: Tensor, target: Tensor, reduction: Int, position_weight: Optional[Tensor],
-    class_weight: Optional[Tensor], smoothing: Float32,
-) raises -> Tensor:
-    """cross_entropy against class probabilities (target of the logits' shape) with torch's options:
-    target' = (1 - eps) target + eps / C; loss_i = -sum_c w[c] target'[i, c] log_softmax(logits)[i, c];
-    'mean' over the positions (torch divides a probability target's loss by the positions, not the weights),
-    'sum', 'none' (the positions' shape). A per-position weight (Session's) as weighted_reduce: sum(pw * loss) /
-    sum(pw)."""
-    var zs = tape.shape_of(logits)
-    if not zs.same(tape.shape_of(target)):
-        raise Error("ValueError: cross_entropy: a target distribution must have the logits' shape")
-    var rows = zs.rows()
-    var cols = zs.cols()
-    var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(rows, cols))
-    var t = rn_as_shape(tape, ex, target, ShapeN.matrix(rows, cols))
-    if smoothing > Float32(0):
-        t = tape.add(ex, tape.scale(ex, t, Float32(1) - smoothing),
-                     slo_constant(tape, ex, identical_div(smoothing, Float32(cols)), 1, 1))
-    if class_weight:
-        if tape.shape_of(class_weight.value()).count() != cols:
-            raise Error("ValueError: ops: class_weight must hold one value per class (" + String(cols) + ")")
-        t = tape.multiply(ex, t, rn_as_shape(tape, ex, tape.detach(ex, class_weight.value()), ShapeN.matrix(1, cols)))
-    var ls = tape.log_softmax(ex, z)
-    var terms = tape.scale(ex, tape.sum(ex, tape.multiply(ex, t, ls), AXIS_COLS), Float32(-1))
-    if position_weight:
-        if tape.shape_of(position_weight.value()).count() != rows:
-            raise Error("ValueError: ops: weight must hold one value per position of the logits (" + String(rows)
-                        + " values)")
-        var pw = rn_as_shape(tape, ex, tape.detach(ex, position_weight.value()), ShapeN.matrix(rows, 1))
-        var weighted = tape.multiply(ex, terms, pw)
-        if reduction == REDUCTION_NONE:
-            return tape.view_nd(ex, weighted, slo_leading_shape(zs))
-        if reduction == REDUCTION_SUM:
-            return tape.sum(ex, weighted)
-        # (lane w451a-audit: every position weighted 0 gives the NaN loss as the one word and zero gradients, as the
-        # class loss's position-weighted mean; was 0 / 0 and 0 * inf, the hardware's words)
-        return nn_mean_over_kept(tape, ex, tape.sum(ex, weighted), tape.sum(ex, pw))
-    if reduction == REDUCTION_NONE:
-        return tape.view_nd(ex, terms, slo_leading_shape(zs))
-    if reduction == REDUCTION_SUM:
-        return tape.sum(ex, terms)
-    return tape.mean(ex, terms)
 
 
 def slo_kl_div_log_target[E: Exec](

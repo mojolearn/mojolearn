@@ -42,6 +42,7 @@ from autograd.block_step_ops import (
     block_weight_sizes, block_state_sizes, block_int_words,
 )
 from transformer.block_options import BlockOptions
+from transformer.rope_scaling_words import RopeScaling
 from autograd.generation_ops import OPS_LM_PICK, OPS_LM_ALIVE, lm_rows_words, LM_PICK_GREEDY, LM_PICK_SAMPLE
 from autograd.rankn import ShapeN
 from core.cast_in import CAST_KIND_SIGNED
@@ -101,11 +102,13 @@ def session_attention_option_words(
     head_dim: Int, max_positions: Int, norm: String, mlp: String, rope_theta: Float32, rope_scaling: String,
     rope_factor: Float32, rope_low_freq_factor: Float32, rope_high_freq_factor: Float32,
     rope_original_max_positions: Int, rope_dim: Int, qkv_bias: Bool, o_bias: Bool, norm_eps: Float32,
-    norm_bias: Bool, mlp_bias: Bool, qk_norm: Bool, attn_softcap: Float32,
+    norm_bias: Bool, mlp_bias: Bool, qk_norm: Bool, attn_softcap: Float32, stretched: RopeScaling,
 ) raises -> List[Int]:
     """The block options tail of OPS_ATTN_STEP from the transformer
     estimator's constructor arguments (`mojolearn.TransformerBlock`):
-    `rope_scaling` is "" (none), "linear" or "llama3" with its factors;
+    `rope_scaling` is "" (none), "linear" or "llama3" with its factors, or
+    the type of `stretched` (transformer/rope_scaling_words.mojo; its kind 0
+    where the scaling is none of dynamic, yarn and longrope);
     `rope_dim` 0 means head_dim; `attn_softcap` 0 means none. Returns an
     EMPTY list for the default record (the op's eight-integer form), else
     the seventeen words. The refusals are the model's
@@ -133,9 +136,11 @@ def session_attention_option_words(
         sk = 1
     elif rope_scaling == "llama3":
         sk = 2
+    elif stretched.kind != 0:
+        sk = stretched.kind
     elif rope_scaling != "":
         raise Error("ValueError: attention_block: unsupported rope_scaling type '" + rope_scaling
-                    + "'; the types are 'linear' and 'llama3'")
+                    + "'; the types are 'linear', 'llama3', 'dynamic', 'yarn' and 'longrope'")
     if sk == 2 and (not (rope_high_freq_factor > rope_low_freq_factor) or rope_original_max_positions < 1):
         raise Error("ValueError: attention_block: llama3 rope_scaling needs high_freq_factor > low_freq_factor "
                     + "and a positive original_max_position_embeddings")
@@ -156,6 +161,14 @@ def session_attention_option_words(
         o.rope_low_freq_factor = rope_low_freq_factor
         o.rope_high_freq_factor = rope_high_freq_factor
         o.rope_original_max_positions = rope_original_max_positions
+    if stretched.kind != 0:
+        o.rope_factor = Float32(stretched.factor)
+        o.rope_low_freq_factor = Float32(stretched.low)
+        o.rope_high_freq_factor = Float32(stretched.high)
+        o.rope_original_max_positions = stretched.original
+        o.rope_attention = Float32(stretched.attention)
+        for k in range(len(stretched.factors)):  # small-loop(longrope's factors, one each rotated column)
+            o.rope_factors.append(Float32(stretched.factors[k]))
     o.rope_dim = 0 if rd == head_dim else rd
     # the absolute-position ceiling: the record's default unless this
     # block's cache is longer

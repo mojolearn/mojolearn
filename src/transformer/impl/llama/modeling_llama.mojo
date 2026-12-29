@@ -35,12 +35,9 @@ the two share only the seam functions themselves (`ftz`,
 `identical_sin`, `identical_cos`, `identical_fmax`, `identical_silu`,
 `portable_powf`), by design.
 
-**NOTHING IN THIS FILE HAS BEEN COMPILED OR RUN.** It was written on
-2026-08-25 by a lane that is forbidden to execute anything. Every statement
-below about what it computes is CONSTRUCTION; every statement about what
-that would mean across vendors is PREDICTION. No claim here is measured, and
-in particular no sentence in this file says the block is bit-identical
-across vendors, because no leg has run.
+The checks of this file are `transformer/checks/transformer_check.mojo` (every
+stage against the host oracle) and the fault arms listed with it in
+`tools/identity_lanes/neural.checks`.
 
 WHAT THIS FILE DOES NOT REBUILD, PER CONTRACT SECTION 0
 ---------------------------------------------------------
@@ -409,10 +406,12 @@ from transformer.block_options import (
     NORM_LAYERNORM,
     NORM_RMSNORM,
     NORM_RMSNORM_OFFSET,
+    ROPE_SCALING_DYNAMIC,
     ROPE_SCALING_LINEAR,
     ROPE_SCALING_LLAMA3,
     rope_angle_domain,
 )
+from transformer.rope_scaling import rope_follows_length, rope_length_key, rope_scaled_inv_freq  # lane w1088
 
 
 # ===========================================================================
@@ -2249,8 +2248,9 @@ def llama_norm(
 #
 # `attention_scaling` is EXACTLY 1.0 for `rope_type = "default"`
 # (`compute_default_rope_parameters` :105 `attention_factor = 1.0`), so the
-# multiply at :124-125 is bit-inert on every finite input and both zero signs
-# and IS NOT SPELLED. Contract section 3, DEVIATION 810.
+# multiply at :124-125 is bit-inert on every finite input and both zero signs.
+# Contract section 3, DEVIATION 810. (yarn and longrope have another factor:
+# transformer/rope_scaling.mojo.)
 #
 # `cat(freqs, freqs)` is a COPY and is not materialized: only `[p_max, half]`
 # is stored and column `j` of a head reads table column `j % half`.
@@ -2314,9 +2314,13 @@ def llama_rope_inv_freq_scaled_host(
     `((1 - s) * inv_l) / factor + s * inv_l` with `s = (old / wl - low) /
     (high - low)`, products through `pinned_mul`, the final add UNFUSED.
     `attention_factor` is 1.0 for all three, so nothing scales cos or sin.
+    dynamic, yarn and longrope: transformer/rope_scaling.mojo, one body for
+    every column.
     """
     if rope_dim <= 0 or rope_dim % 2 != 0:
         raise Error("transformer: rope needs an even positive rope_dim")
+    if opts.rope_scaling >= ROPE_SCALING_DYNAMIC:
+        return rope_scaled_inv_freq(opts, rope_dim, rope_length_key(opts, 0))
     var half = rope_dim // 2
     var out = List[Float32]()
     var theta = opts.rope_theta
@@ -2386,8 +2390,14 @@ def llama_rope_table_kernel(
     inv_freq: MutPointer[Float32, MutAnyOrigin],
     p_max_in: Int32,
     half_in: Int32,
+    attention: Float32,
 ):
     """S7 and S8. One thread per `(position, frequency)` cell.
+
+    `attention` multiplies both (the reference's `* self.attention_scaling`,
+    :124-125; lane w1088): exactly 1.0 but for yarn and longrope
+    (transformer/rope_scaling.mojo), where the product is the other factor's
+    bits.
 
     S7, PRODUCT: `identical_mul(Float32(abs_pos), inv_freq[i])`. In the reference this
     is a `k = 1` matmul in FP32 with autocast explicitly disabled
@@ -2423,8 +2433,8 @@ def llama_rope_table_kernel(
     var angle = ftz(
         identical_mul(Float32(pos), ftz(inv_freq.unsafe_load(f)))
     )
-    cos_tab.unsafe_store(i, ftz(identical_cos(angle)))
-    sin_tab.unsafe_store(i, ftz(identical_sin(angle)))
+    cos_tab.unsafe_store(i, ftz(identical_mul(ftz(identical_cos(angle)), attention)))
+    sin_tab.unsafe_store(i, ftz(identical_mul(ftz(identical_sin(angle)), attention)))
 
 
 struct LlamaRopeTable(Movable):
@@ -2459,6 +2469,11 @@ struct LlamaRopeTable(Movable):
     var inv_freq: DeviceBuffer[DType.float32]  # [half]
     var cos: DeviceBuffer[DType.float32]  # [p_max, half]
     var sin: DeviceBuffer[DType.float32]  # [p_max, half]
+    var reach: Int
+    """The end a call may have without a look at the table (`fit`): `p_max`,
+    or 0 for a table that follows the sequence's length."""
+    var key: Int
+    """`rope_length_key` of the table held."""
 
     def __init__(
         out self,
@@ -2506,6 +2521,8 @@ struct LlamaRopeTable(Movable):
         self.half = self.rope_dim // 2
         self.p_max = p_max
         self.theta = opts.rope_theta
+        self.reach = 0 if rope_follows_length(opts) else p_max
+        self.key = rope_length_key(opts, 0)
         var inv = llama_rope_inv_freq_scaled_host(opts, self.rope_dim)
         llama_refuse_rope_angle_domain(inv, p_max)
         self.inv_freq = _upload(ctx, inv, arena)
@@ -2518,11 +2535,50 @@ struct LlamaRopeTable(Movable):
             self.inv_freq.unsafe_ptr(),
             Int32(p_max),
             Int32(self.half),
+            ftz(opts.rope_attention),
             grid_dim=(_grid(p_max * self.half), 1, 1),
             block_dim=(LLAMA_TPB, 1, 1),
         )
         step_count_sync()
         ctx.synchronize()
+
+    def fit(mut self, ctx: DeviceContext, opts: BlockOptions, end: Int) raises:
+        """The table of a call that ends past `reach` (lane w1088;
+        transformer/rope_scaling.mojo): refused past `p_max`, else the table
+        of a dynamic or longrope record, rebuilt when it scales that length
+        another way than the table held. One launch and one upload then,
+        nothing for a call of the same word. Every other record's `reach` is
+        `p_max`, the compare the block's forward made before: it pays
+        nothing. `opts` is the record the table was made with. A dynamic
+        table holds the rows up to its own length: a longer call has another
+        word. The upload waits for the queue, so the frequencies it replaces
+        are read no more."""
+        if end > self.p_max:
+            raise Error(
+                String("llama_decoder_layer_forward: absolute position ")
+                + String(end - 1)
+                + " is past the rotary table's p_max "
+                + String(self.p_max)
+            )
+        var key = rope_length_key(opts, end)
+        if key == self.key:
+            return
+        var inv = rope_scaled_inv_freq(opts, self.rope_dim, key)
+        llama_refuse_rope_angle_domain(inv, self.p_max)
+        var rows = min(self.p_max, key) if opts.rope_scaling == ROPE_SCALING_DYNAMIC else self.p_max
+        self.inv_freq = _upload(ctx, inv)
+        step_count_launch()
+        ctx.enqueue_function[llama_rope_table_kernel](
+            self.cos.unsafe_ptr(),
+            self.sin.unsafe_ptr(),
+            self.inv_freq.unsafe_ptr(),
+            Int32(rows),
+            Int32(self.half),
+            ftz(opts.rope_attention),
+            grid_dim=(_grid(rows * self.half), 1, 1),
+            block_dim=(LLAMA_TPB, 1, 1),
+        )
+        self.key = key
 
 
 # ===========================================================================
@@ -5340,8 +5396,6 @@ def llama_decoder_layer_forward_planted(
     order, under `prefix`. Tags must be UNIQUE within a trace
     (`core/identity_trace.mojo`'s tag invariant), so the DRIVER supplies the
     prefix -- one per block call -- and it carries no machine property.
-
-    **NOTHING BELOW HAS BEEN COMPILED OR RUN.** Read the header.
     """
     var dims = stages.dims.copy()
     dims.validate()
@@ -5421,13 +5475,8 @@ def llama_decoder_layer_forward_planted(
             "llama_decoder_layer_forward: this call's key span exceeds the"
             " stages' attention buffers"
         )
-    if pos0 + l > rope.p_max:
-        raise Error(
-            String("llama_decoder_layer_forward: absolute position ")
-            + String(pos0 + l - 1)
-            + " is past the rotary table's p_max "
-            + String(rope.p_max)
-        )
+    if pos0 + l > rope.reach:
+        rope.fit(ctx, w.opts, pos0 + l)
     # DEVIATION 2933 (lane/block-options): the model's declared ceiling;
     # the rotary reduction's ANGLE domain was enforced when the table was
     # built, which is the only place it can be.

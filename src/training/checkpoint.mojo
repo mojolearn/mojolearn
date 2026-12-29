@@ -3,13 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The checkpoint file of `mojolearn.identical.train.ckpt.file.v1`.
 
-**THIS FILE HAS NEVER BEEN COMPILED AND HAS NEVER BEEN EXECUTED.** No
-compiler has read it, no byte has ever been written to disk by it, and no
-file has ever been loaded back. Every "refuses" below is a PREDICTION.
-Written 2026-09-03 by the checkpoint-file lane, DEVIATIONS 2050 through 2069,
-PROPOSED and not yet in the maintainer's ledger. The specification is
-`training/CHECKPOINT_FORMAT.md` and the gate is
-`training/checks/checkpoint_check.mojo`, which has also never run.
+DEVIATIONS 2050 through 2069. The specification is
+`training/CHECKPOINT_FORMAT.md` and the check is
+`training/checks/checkpoint_check.mojo`.
 
 WHAT THIS IS
 ------------

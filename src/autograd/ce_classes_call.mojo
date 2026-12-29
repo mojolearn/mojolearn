@@ -21,7 +21,7 @@ from sequence.exec_trait import Exec
 from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_put, exec_free  # lane w923
 from sequence.ops import FP, Args, OP_ONE_HOT, dummy_ptr
 from autograd.tape import Tape, Tensor
-from autograd.ce_classes_body import slo_cross_entropy_classes
+from autograd.ce_classes_body import slo_cross_entropy_classes, slo_soft_cross_entropy
 from checks.numerics import identical_div
 
 #: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE
@@ -34,13 +34,76 @@ def ce_classes_descriptor[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], f
     """The sequence table's SEQ_CROSS_ENTROPY (sequence/sequence_ops_dispatch.mojo): the training functions' entry
     (another library unit) hands its call across by address, nothing copied. addrs = [logits (rows, classes) f32,
     targets (rows) i32, weight (classes) f32 or 0, the loss word (f32) out, the rows losses out or 0, the gradient
-    out or 0]; ip = [rows, classes, ignore_index, reduction (0 mean, 1 sum, 3 none), num_items (0: none), want_grad];
-    fp = [label_smoothing]. Returns rows."""
-    if len(addrs) != 6 or len(ip) != 6 or len(fp) != 1:
-        raise Error("cross_entropy: requires 6 addresses, 6 integer and 1 float parameters")
+    out or 0]; ip = [rows, classes, ignore_index, reduction (0 mean, 1 sum, 3 none), num_items (0: none), want_grad,
+    probabilities (1: the targets are (rows, classes) f32)]; fp = [label_smoothing]. Returns rows."""
+    if len(addrs) != 6 or len(ip) != 7 or len(fp) != 1:
+        raise Error("cross_entropy: requires 6 addresses, 7 integer and 1 float parameters")
+    if ip[6] != 0:
+        ce_probabilities_call(ex, addrs[0], addrs[1], addrs[2], ip[0], ip[1], ip[3], ip[4], Float32(fp[0]), ip[5] != 0,
+                              addrs[3], addrs[4], addrs[5])
+        return ip[0]
     ce_classes_call(ex, addrs[0], addrs[1], addrs[2], ip[0], ip[1], ip[2], ip[3], ip[4], Float32(fp[0]), ip[5] != 0,
                     addrs[3], addrs[4], addrs[5])
     return ip[0]
+
+
+def ce_probabilities_call[E: Exec](
+    mut ex: E, logits_at: Int, targets_at: Int, weight_at: Int, rows: Int, classes: Int, reduction: Int, num_items: Int,
+    smoothing: Float32, want_grad: Bool, loss_at: Int, rows_at: Int, grad_at: Int,
+) raises:
+    """The loss of (rows, classes) float32 logits against (rows, classes) float32 class probabilities at `targets_at`:
+    Session.cross_entropy(probabilities=True)'s body, slo_soft_cross_entropy (torch's cross_entropy with a floating
+    target: the smoothing applied to the given probabilities, the class weights to each term, 'mean' over the rows).
+    The other arguments and what is written are `ce_classes_call`'s. The words cross once each way, with one wait."""
+    if rows < 1 or classes < 1:
+        raise Error("ValueError: cross_entropy logits must be nonempty")
+    if reduction != _MEAN and reduction != _SUM and reduction != _NONE:
+        raise Error("ValueError: cross_entropy reduction must be 'mean', 'sum' or 'none'")
+    var n = rows * classes
+    var X = exec_in(ex, logits_at, n)
+    var P = exec_in(ex, targets_at, n)
+    var tape = Tape()
+    var cw: Optional[Tensor] = None
+    var W = dummy_ptr()
+    if weight_at != 0:
+        W = exec_in(ex, weight_at, classes)
+        cw = Optional[Tensor](tape.variable(ex, W, 1, classes, False))
+    var G = dummy_ptr()
+    var z: Tensor
+    if want_grad:
+        G = exec_out(ex, grad_at, n)
+        z = tape.variable_into(ex, X, G, rows, classes)
+    else:
+        z = tape.variable(ex, X, rows, classes, False)
+    var t = tape.variable(ex, P, rows, classes, False)
+    var divided = num_items > 0 and reduction != _NONE
+    var loss = slo_soft_cross_entropy(tape, ex, z, t, _SUM if divided else reduction, None, cw, smoothing)
+    if divided:
+        loss = tape.scale(ex, loss, identical_div(Float32(1), Float32(num_items)))
+    if want_grad:
+        # 'none': each row's gradient of its own loss, the gradient of the rows' sum
+        tape.backward(ex, tape.sum(ex, loss) if reduction == _NONE else loss)
+    var R = dummy_ptr()
+    if reduction == _NONE:
+        if exec_lent[E](rows_at):
+            R = exec_out(ex, rows_at, rows)
+            exec_put(ex, R, tape.value_of(ex, loss), rows)
+        else:
+            ex.download_async(FP(unsafe_from_address=rows_at), tape.value_of(ex, loss), rows)
+    else:
+        ex.download_async(FP(unsafe_from_address=loss_at), tape.value_of(ex, loss), 1)
+    if want_grad:
+        exec_land(ex, grad_at, G, n)
+    ex.sync()
+    tape.release(ex)
+    exec_free(ex, logits_at, X)
+    exec_free(ex, targets_at, P)
+    if weight_at != 0:
+        exec_free(ex, weight_at, W)
+    if exec_lent[E](rows_at):
+        exec_free(ex, rows_at, R)
+    if want_grad:
+        exec_free(ex, grad_at, G)
 
 
 def ce_classes_call[E: Exec](

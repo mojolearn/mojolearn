@@ -28,7 +28,8 @@
 #    256 MB, M2 Pro SLC), so their write and their reads (forward GEMM, dW GEMM, col2im) go to DRAM: the column path
 #    moves at least 3 x columns extra DRAM words that the direct path does not, which outweighs the tiled GEMM's
 #    operand reuse; below the bound the columns stay cache-resident and the tiled GEMM's reuse keeps the column
-#    path ahead (an estimate from cost, not a measurement: see the RESULT's RUN OWED A/B).
+#    path ahead (an estimate from cost; the A/B is the MOJOLEARN_CONV3D_DIRECT_ALL row of
+#    docs/apple-fast/EXPERIMENTS.md).
 # The rule reads the layer's per-sample shape only (no batch size, no device memory, no dataset), so a layer takes
 # one path for every batch, on every vendor and the host. It is monotone in size: neighbouring shapes go the same
 # way except across the one bound.

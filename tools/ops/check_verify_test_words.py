@@ -19,7 +19,8 @@ THE CHECKS (the word each refusal is listed under):
                 an earlier answer's text names a text, and what a call states of its own outputs is of their form (numbers
                 of numbers, a text of a text, nothing of a state).
   argument      an argument's key is one the callee takes, and none is given twice (earlier answers given under one key join
-                into one list: `_append_product` of core/verify_run.mojo; an array list's items share its key). A function
+                into one list: `_append_product` of core/verify_run.mojo; an array list's items share its key, and so do a
+                tuple's, a boosting's eval_set or a network's validation_data, handed to a step or not). A function
                 node's arguments are read out of their JSON text; a required argument it leaves out, more positions than the
                 function has, and a list of shards that is no list of lists are refused under this word too.
   input         every "@input" / "@value" of a function node is below the count of inputs given, and every input is named
@@ -158,6 +159,16 @@ def _call_presence(f, values):
     return {name for name, mark in marks.items() if mark.get("present") is False}
 
 
+#: any number of arrays under one name (`Callee.most`)
+ANY = float("inf")
+
+
+def _widen(words, more):
+    """`words` ({keyword: the most arrays under it}) with those of `more`, the larger number of a keyword both have."""
+    for word, most in more.items():
+        words[word] = max(most, words.get(word, 0))
+
+
 class Callee:
     """What a function, a method or a class takes, by name (`names`; `open`: any name) and which of its arrays are lists."""
 
@@ -184,6 +195,9 @@ class Callee:
             self.names |= CC.RESERVED_KEYWORDS | {"X", "y"}
         self.lists = {n for n, a in self.arrays.items() if a.get("list") or a.get("variadic") or a.get("named")}
         self.lists |= {b["name"] for b in _dicts(row.get("python_block_keywords")) if b.get("list")}
+        # (lane w1094) how many arrays may be given under a name, one an item: any number of a list's (a network's
+        # validation_data), as many as its tuple has of a boosting's eval_set, one of any other
+        self.most = dict(CC.tuple_keywords(row), **{name: ANY for name in self.lists})
         # (lane w1031) a method whose one dict's entries ARE the call's values (the schema's "dict_keywords": the recurrent
         # load_state_dict's named weights, SCVI.set_state): a VALUE may have any name, the core's own check reads which;
         # its arrays and a name given twice are read as any method's
@@ -195,6 +209,10 @@ class Callee:
     def takes(self, key):
         """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix."""
         return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".")
+
+    def items(self, key):
+        """How many arrays it takes under `key`, a name it `takes`."""
+        return ANY if self.open else self.most.get(key, 1)
 
     def takes_value(self, key):
         """`takes` of a value given by name (never of an array)."""
@@ -210,16 +228,19 @@ class Reader:
         self.words = None
 
     def handed_by(self, fit):
-        """The keywords a fit is handed by the fit above it: every argument but its rows and its y."""
-        return Callee(fit, "method").names - CC.RESERVED_KEYWORDS - {"X", "y"}
+        """The keywords a fit is handed by the fit above it, every argument but its rows and its y: {keyword: how many
+        arrays may be given under it} (`Callee.items`)."""
+        callee = Callee(fit, "method")
+        return {word: callee.most.get(word, 1) for word in callee.names - CC.RESERVED_KEYWORDS - {"X", "y"}}
 
     def fit_words(self):
-        """The keywords of every class's fit: what may be handed on where a test does not say to which estimator."""
+        """The keywords of every class's fit, each with the most arrays any of them takes under it: what may be handed on
+        where a test does not say to which estimator."""
         if self.words is None:
-            self.words = set()
+            self.words = {}
             for c in self.t["classes"].values():
                 if "fit" in c["methods"]:
-                    self.words |= self.handed_by(c["methods"]["fit"])
+                    _widen(self.words, self.handed_by(c["methods"]["fit"]))
         return self.words
 
     def function(self, path):
@@ -601,20 +622,21 @@ class Test:
     def handed(self, made, before):
         """The keywords that the fit of `made`, a state this test makes, hands on to the estimators it was given, each as the
         caller writes it: the fit's own keyword over one estimator, <step>__<keyword> over named steps, at any depth
-        (tools/ops/conformance_cases.py `_forwarded`). None where the test does not say what the state holds. `before`:
-        the makes it may name, those made before it."""
+        (tools/ops/conformance_cases.py `_forwarded`), with how many arrays may be given under it: {keyword: most}, a
+        tuple's items under a step's name as under the fit's own (lane w1094). None where the test does not say what the
+        state holds. `before`: the makes it may name, those made before it."""
         cls = self.r.cls(made.get("estimator"))
         fit = cls["methods"].get("fit") if cls else None
         if fit is None:
             return None
         if not fit.get("fit_keywords_of"):
-            return set()
+            return {}
         held = (made.get("refs") or {}).get(fit["fit_keywords_of"])
         if isinstance(held, dict) and isinstance(held.get("names"), list) and isinstance(held.get("makes"), list):
             held = list(zip(held["names"], held["makes"]))
         else:
             held = [("", held)]
-        words = set()
+        words = {}
         for step, k in held:
             if step and isinstance(k, str):
                 continue  # ("passthrough", "drop": no fit)
@@ -623,16 +645,16 @@ class Test:
             below = self.handed(self.makes[k], k)
             if below is None:
                 return None
-            below = below | self.r.handed_by(self.r.cls(self.makes[k]["estimator"])["methods"]["fit"])
-            words |= {"%s__%s" % (step, w) for w in below} if step else below
+            _widen(below, self.r.handed_by(self.r.cls(self.makes[k]["estimator"])["methods"]["fit"]))
+            _widen(words, {"%s__%s" % (step, w): most for w, most in below.items()} if step else below)
         return words
 
     def hands(self, callee, cls, key, call=None):
         """Whether `key`, no argument of the fit's own, is a keyword it hands on (the manifest's "fit_keywords_of"): of the
         estimators the test gave the state, else of any class's fit, behind a step's name where the estimators have
-        names."""
+        names. The answer is how many arrays may be given under it: 0 for no keyword it hands on."""
         if not callee.hands or cls is None:
-            return False
+            return 0
         on = call.get("on", -1) if call is not None else None
         words = None
         if not any(c.get("method") == "set_params" for c in _dicts(self.x.get("calls"))):  # (which may give another one)
@@ -641,10 +663,10 @@ class Test:
             elif _is_int(on) and 0 <= on < len(self.makes) and isinstance(self.makes[on], dict):
                 words = self.handed(self.makes[on], on)
         if words is not None:
-            return key in words
+            return words.get(key, 0)
         step, _, word = key.rpartition("__")
         named = any(p.get("name") == callee.hands and p.get("named") for p in _dicts(cls["params"]))
-        return word in self.r.fit_words() and (bool(step.strip("_")) or (not step and not named))
+        return self.r.fit_words().get(word, 0) if step.strip("_") or (not step and not named) else 0
 
     def arguments(self, callee, whose, call):
         """A direct call's keys: its values, keywords and arrays."""
@@ -671,10 +693,12 @@ class Test:
             key = a.get("key", a.get("name"))
             if not isinstance(key, str) or str(a.get("field", "")).startswith("*"):
                 continue  # ("*": every field of an earlier answer, each under its own name)
-            if not callee.takes(key) and not self.hands(callee, cls, key, call):
+            most = callee.items(key) if callee.takes(key) else self.hands(callee, cls, key, call)
+            if not most:
                 self.refuse("argument", "%s takes no array %r" % (whose, key))
-            if key in given and not callee.open and key not in callee.lists:
-                self.refuse("argument", "%s is given the array %r twice" % (whose, key))
+            elif given.count(key) == most:
+                self.refuse("argument", "%s is given the array %r twice" % (whose, key) if most == 1 else
+                            "%s is given more than the %d arrays of %r" % (whose, most, key))
             given.append(key)
         if not call.get("named_arrays"):
             self.order(callee, whose, given)

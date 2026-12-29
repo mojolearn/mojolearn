@@ -106,7 +106,8 @@ ids = tok.encode("The water cycle describes how water")
 text = tok.decode(ids)
 ```
 
-`<|endoftext|>` is the last id and is recognized only with `encode(..., allow_endoftext=True)`.
+`<|endoftext|>` is the last id. A text that holds it raises `ValueError`, unless `encode(..., allowed_special="all")`
+encodes it as its one id or `encode(..., disallowed_special=())` as ordinary text.
 Mojolearn ships no vocabulary and no corpus.
 
 `lm_corpus.prepare` tokenizes a text file once and caches the ids (under `$MOJOLEARN_LM_CACHE`, else
@@ -154,8 +155,25 @@ out = lm.generate(Array.from_list([list(tok.encode("The capital of France is"))]
 every time, so pass another seed for another continuation. As in Hugging Face, `output_logits=True` also
 returns `logits`, the logits each generated token was chosen from, one (batch, vocabulary) block per step, and
 `output_scores=True` returns the processed `scores`: the logits, or with a temperature, top-k or top-p the logits
-divided by the temperature and minus infinity at each token removed. `output_attentions=True` is refused: every attention layer runs as one fused kernel that never
-forms the attention weights. `forward`, `allocate_state` and `step` are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
+divided by the temperature and minus infinity at each token removed. `output_attentions=True` returns every attention
+layer's weights. `forward`, `allocate_state` and `step` are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
+
+Hugging Face's other generation settings have their names and meanings, in the call or in the model's
+`generation_config.json`: `repetition_penalty`, `no_repeat_ngram_size`, `min_length`, `min_new_tokens`, `bad_words_ids`,
+`forced_bos_token_id` and `forced_eos_token_id`; for sampling, `typical_p`, `epsilon_cutoff` and `eta_cutoff`.
+`num_return_sequences` answers several rows a prompt. `num_beams` above 1 is beam search, with `length_penalty` and
+`early_stopping`:
+
+```python
+out = lm.generate(ids, 32, num_beams=4, num_return_sequences=2, no_repeat_ngram_size=3)
+```
+
+No operation runs code of the caller's, so `logits_processor`, `stopping_criteria`, `prefix_allowed_tokens_fn` and
+`constraints` are refused with the settings to use in their place. To stop on a condition of your own, read
+`CausalLM.stream` and leave it.
+
+The loader reads a config's rotary scaling (`linear`, `llama3`, `dynamic`, `yarn` or `longrope`) and its partial
+rotary width.
 
 The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the
 tokenizer patterns are listed in [What Mojolearn imports](import_formats.md).

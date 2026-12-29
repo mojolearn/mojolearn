@@ -25,10 +25,11 @@ synthetic vocabulary mojolearn trains itself.
 THE SPECIAL TOKEN. `<|endoftext|>` is the id after the last rank
 (`eot_id()`, `n_vocab() - 1`) and is not in the rank table. It is a token
 ONLY when the caller passes `allow_endoftext=True`; otherwise the thirteen
-characters are ordinary text. Both readings are in the fixture
-(`endoftext_as_text`, `endoftext_as_special`), which is why the flag is an
-argument and not a policy. There is no "error on encountering a special
-token" mode; `NOT_IMPLEMENTED.tsv` records its absence.
+characters are ordinary text, or with `refuse_endoftext=True` an error. Both
+readings are in the fixture (`endoftext_as_text`, `endoftext_as_special`),
+which is why the flags are arguments and not a policy. The public encoders
+take tiktoken's `allowed_special` and `disallowed_special` and refuse the
+token's text by default, as tiktoken does.
 
 BYTES, NOT STRINGS, ARE THE INTERFACE. `encode_bytes` / `decode_bytes` are
 the real entry points. A token's bytes need not be valid UTF-8 on their own,
@@ -47,6 +48,12 @@ from tokenizer.impl.unicode_class import (
 )
 
 comptime END_OF_TEXT = "<|endoftext|>"
+#: encode's refusal of a text that holds the special token while it is disallowed, in tiktoken's words (its sentence on
+#: one token among several is left out: the format has one)
+comptime DISALLOWED_SPECIAL_TEXT = ("ValueError: Encountered text corresponding to disallowed special token '<|endoftext|>'.\n"
+    + "If you want this text to be encoded as a special token, pass it to `allowed_special`, e.g. "
+    + "`allowed_special={'<|endoftext|>', ...}`.\n"
+    + "To disable this check for all special tokens, pass `disallowed_special=()`.\n")
 
 comptime SPACE_LED_PAT_STR = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
 """The pattern `impl/pretokenize.mojo` implements by hand, spelled so it can
@@ -105,10 +112,11 @@ struct BpeTokenizer(Copyable, Movable):
         return out^
 
     def encode_bytes(
-        self, text: List[UInt8], allow_endoftext: Bool
+        self, text: List[UInt8], allow_endoftext: Bool, refuse_endoftext: Bool = False
     ) raises -> List[Int]:
         """`allow_endoftext=True` splits the text on the literal
-        `<|endoftext|>` and emits `eot_id()` for each occurrence.
+        `<|endoftext|>` and emits `eot_id()` for each occurrence;
+        `refuse_endoftext=True` raises when the text holds one.
 
         The segments between occurrences are encoded INDEPENDENTLY, which is
         not a detail: the pattern's `\\s++$` alternative means end of text,
@@ -116,6 +124,8 @@ struct BpeTokenizer(Copyable, Movable):
         copied rather than encoded in place so that "end of text" is a
         property of the buffer the pre-tokenizer sees.
         """
+        if refuse_endoftext and self.holds_endoftext(text):
+            raise Error(DISALLOWED_SPECIAL_TEXT)
         if not allow_endoftext:
             return self.encode_ordinary_bytes(text)
         var out = List[Int]()
@@ -130,6 +140,10 @@ struct BpeTokenizer(Copyable, Movable):
             out += self.encode_ordinary_bytes(_slice(text, i, hit))
             out.append(self.eot_id())
             i = hit + len(self.eot)
+
+    def holds_endoftext(self, text: List[UInt8]) -> Bool:
+        """Whether `text` holds the special token's characters."""
+        return self._find_eot(text, 0) >= 0
 
     def _find_eot(self, text: List[UInt8], start: Int) -> Int:
         var n = len(text)
