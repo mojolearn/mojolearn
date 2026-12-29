@@ -60,6 +60,7 @@ from isolation_forest.impl.missing_word import (  # lane w1101b
     IF_MISSING_COLUMNS,
     IF_SIDE_LEFT,
     IF_SIDE_NONE,
+    if_above,
     if_missing_is,
     if_side_word,
     if_word_column,
@@ -397,7 +398,17 @@ def _build_node_missing(
             n_missing = lost
             break
 
-    if local_feature < 0:
+    var threshold = Float32(0.0)
+    var missing_left = False
+    var leaf = local_feature < 0
+    if not leaf:
+        var frac = curand_uniform(st)
+        threshold = ftz(identical_mul_add(frac, ftz(max_val - min_val), min_val))
+        if n_missing > 0:
+            missing_left = (curand(st) >> UInt32(31)) != UInt32(0)
+        # one known value beside missing rows drawn to its side: the reference's rejected draw, a leaf
+        leaf = missing_left and not (min_val < max_val)
+    if leaf:
         var pl = ftz(Float32(depth) + oracle_c_n(n_node_samples))
         _set_node(t, node_idx, -1, pl, -1, -1, Int32(depth), Int32(n_node_samples))
         _set_marked(t, node_idx, Int32(-1))
@@ -406,18 +417,12 @@ def _build_node_missing(
     var original_feature = Int32(local_feature)
     if len(t.features) > 0:
         original_feature = t.features[local_feature]
-    var frac = curand_uniform(st)
-    var threshold = ftz(identical_mul_add(frac, ftz(max_val - min_val), min_val))
-    var missing_left = False
-    if n_missing > 0:
-        missing_left = (curand(st) >> UInt32(31)) != UInt32(0)
-
-    var left_end = _partition_missing(t, idx, start, end, n_cols, local_feature, threshold, missing_left)
-    if left_end == start or left_end == end:
+    # the threshold that parts the known rows, before the one partition (the device walk's rule)
+    if not (min_val < max_val):
+        threshold = if_above(max_val)
+    elif not (min_val < threshold and threshold <= max_val):
         threshold = max_val
-        if not (min_val < max_val):
-            missing_left = True
-        left_end = _partition_missing(t, idx, start, end, n_cols, local_feature, threshold, missing_left)
+    var left_end = _partition_missing(t, idx, start, end, n_cols, local_feature, threshold, missing_left)
 
     var side_left = missing_left
     if n_missing == 0:

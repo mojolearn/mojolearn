@@ -1200,13 +1200,18 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
 
 @always_inline
 def _below(t: Float32) -> Float32:
-    """The largest float32 below `t` (finite t): `x <= _below(t)` is `x < t`."""
+    """The largest float32 below `t` (t is not a NaN; infinity gives the largest finite value): `x <= _below(t)` is
+    `x < t` for the flushed x the trees compare. The subnormals are stepped over, read from the bits: a Metal compare
+    reads one as zero, and `0 <= t` would then hold where `0 < t` does not."""
     var bits = bitcast[DType.uint32](t)
-    if t > Float32(0):
-        return bitcast[DType.float32](bits - 1)
-    if t == Float32(0):
-        return bitcast[DType.float32](UInt32(0x80000001))  # the negative subnormal next to zero
-    return bitcast[DType.float32](bits + 1)
+    var magnitude = bits & UInt32(0x7FFFFFFF)
+    if magnitude < UInt32(0x00800000):
+        return bitcast[DType.float32](UInt32(0x80800000))  # below a zero: the greatest negative normal number
+    if bits == UInt32(0x00800000):
+        return Float32(0)  # below the least normal number: zero
+    if bits == magnitude:
+        return bitcast[DType.float32](bits - UInt32(1))
+    return bitcast[DType.float32](bits + UInt32(1))
 
 
 def _words_in(view: MemberMatrix, dtype: Int, what: String) raises -> Int:

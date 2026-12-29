@@ -139,6 +139,7 @@ from core.splitmix64 import splitmix64_finalizer
 from isolation_forest.impl.missing_word import (  # lane w1101b
     IF_SIDE_LEFT,
     IF_SIDE_NONE,
+    if_above,
     if_missing_is,
     if_side_word,
     if_word_column,
@@ -349,6 +350,7 @@ def _record_decision(
         8   stopping arm `n_nodes + 2 > max_nodes_per_tree` held
         16  leaf because no feature had `min < max`
         32  THE REPARTITION FALLBACK FIRED
+        64, 128, 256   the walk of a fit with missing values alone (`build_tree_iterative_missing`)
 
     WHY EACH ONE EARNS ITS BYTES. (1) `threshold = fma(rand_frac,
     ftz(max_val - min_val), min_val)`, so when `(max - min)` is small
@@ -904,14 +906,17 @@ def build_tree_iterative_global(
 #     (`_block_partition_missing`);
 #   * the node's word carries the side a missing value takes at predict: the drawn side when the node held a missing
 #     row, else the child with more rows (`n_left > n_right`).
-# OURS, WHERE THE REFERENCE HAS A RETRY: when one child comes out empty the reference's splitter rejects the draw
-# and tries another feature; this builder has no retry (the walk without missing values has none either: it
-# repartitions at `max_val`). So the same repair runs here, and when the known values are all equal (the node is
-# then cut between its missing rows and its known ones, none of which is below `max_val`) the missing rows are the
-# left child. Both children hold a row after it, whatever was drawn.
+#   * a node whose known values are all equal, beside missing rows, is a leaf when its missing rows are drawn left and
+#     is parted, the known rows left and the missing ones right, when they are drawn right: the reference's rejected
+#     draw ends the node (impl/missing_word.mojo A REJECTED DRAW ENDS THE NODE);
+#   * the threshold that parts the known rows is settled before the one partition; the other walk's repair at
+#     `max_val` is the same rule read from the bounds.
+# Both children of a split hold a row, whatever was drawn. Only the stream is ours: the reference's draws come from its
+# own generator, with the same distribution.
 # Every thread reads the same counts from shared memory and draws the same values, so the walk stays block-uniform.
-# THE FAULT ARMS: isolation_forest/sabotage/w1101c_iforest_side_inverted.patch (the node stores the other side) and
-# w1101c_iforest_missing_in_min.patch (a missing row is read as a number by the min/max).
+# THE FAULT ARMS: isolation_forest/sabotage/w1101c_iforest_side_inverted.patch (the node stores the other side),
+# w1101c_iforest_missing_in_min.patch (a missing row is read as a number by the min/max) and
+# w1101d_iforest_rejected_draw_parted.patch (a rejected draw parts the node anyway).
 # ---------------------------------------------------------------------------
 
 
@@ -1070,7 +1075,8 @@ def build_tree_iterative_missing(
     """`build_tree_iterative_global` for a subsample that may hold a NaN (the comment block above): the same stack,
     the same stopping arms, the same records. `node_feature` receives each split node's CODED word
     (`if_side_word(column, side)`; a leaf's is -1), so the caller hands it the model's coded array. The decision
-    record's flags gain 64 (the node held a missing row in its split column) and 128 (a missing value goes left)."""
+    record's flags gain 64 (the node held a missing row in its split column), 128 (a missing value goes left) and 256
+    (a leaf because the draw was rejected)."""
     var i = tid
     while i < n_samples:
         work_indices.unsafe_store(i, Int32(i))
@@ -1141,7 +1147,28 @@ def build_tree_iterative_missing(
                 n_missing = mk[2]
                 break
 
+        # the two reasons a node that passed the stopping arms is a leaf, one site for both: no candidate stands (16),
+        # or its known values are all equal and its missing rows were drawn to their side (256)
+        var leaf_flags = 0
+        var original_feature = Int32(local_feature)
+        var rand_frac = Float32(0.0)
+        var threshold = Float32(0.0)
+        var missing_left = False
         if local_feature < 0:
+            leaf_flags = 1 + 16
+        else:
+            if has_feature_indices:
+                original_feature = feature_indices.unsafe_load(local_feature)
+            rand_frac = curand_uniform(rng_state)
+            threshold = ftz(
+                identical_mul_add(rand_frac, ftz(max_val - min_val), min_val)
+            )
+            # the node's one side for its missing rows: the next draw's top bit, drawn only when it holds one
+            if n_missing > 0:
+                missing_left = (curand(rng_state) >> UInt32(31)) != UInt32(0)
+            if missing_left and not (min_val < max_val):
+                leaf_flags = 1 + 256
+        if leaf_flags != 0:
             if tid == 0:
                 var path_length = ftz(
                     Float32(depth) + compute_c_n(n_node_samples)
@@ -1151,39 +1178,25 @@ def build_tree_iterative_missing(
                 node_left.unsafe_store(node_idx, Int32(-1))
                 node_right.unsafe_store(node_idx, Int32(-1))
                 _record_decision(
-                    decisions, node_idx, Float32(0.0), Float32(0.0),
-                    Float32(0.0), feature_start, -1, 1 + 16,
+                    decisions, node_idx, min_val, max_val,
+                    rand_frac, feature_start, local_feature, leaf_flags,
                 )
             continue
 
-        var original_feature = Int32(local_feature)
-        if has_feature_indices:
-            original_feature = feature_indices.unsafe_load(local_feature)
-        var rand_frac = curand_uniform(rng_state)
-        var threshold = ftz(
-            identical_mul_add(rand_frac, ftz(max_val - min_val), min_val)
-        )
-        # the node's one side for its missing rows: the next draw's top bit, drawn only when it holds one
-        var missing_left = False
-        if n_missing > 0:
-            missing_left = (curand(rng_state) >> UInt32(31)) != UInt32(0)
-
+        # a threshold that parts the known rows, decided before the one partition. Two different known values: the
+        # draw, or `max_val` when no known value is below the draw or none is at or above it (the other walk's repair,
+        # which finds that out by the partition's counts: the same rows either side). One known value: the threshold
+        # just above it (`if_above`), its rows left and the missing ones, drawn right, on the other side.
+        var repartitioned = False
+        if not (min_val < max_val):
+            threshold = if_above(max_val)
+        elif not (min_val < threshold and threshold <= max_val):
+            repartitioned = True
+            threshold = max_val
         var left_end = _block_partition_missing(
             local_data, work_indices, work_temp, start, end, n_cols,
             local_feature, threshold, missing_left, scan, tid, n_threads,
         )
-        var repartitioned = left_end == start or left_end == end
-        if repartitioned:
-            # the other walk's repair. With two different known values the smallest is below `max_val` and the
-            # largest is not, so both children hold a row whichever side was drawn. With one known value no known
-            # row is below it: the missing rows are the left child.
-            threshold = max_val
-            if not (min_val < max_val):
-                missing_left = True
-            left_end = _block_partition_missing(
-                local_data, work_indices, work_temp, start, end, n_cols,
-                local_feature, threshold, missing_left, scan, tid, n_threads,
-            )
 
         # where a missing value goes at predict: the node's side when it held one, else its larger child
         var side_left = missing_left

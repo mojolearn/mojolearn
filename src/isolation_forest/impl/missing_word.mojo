@@ -10,6 +10,15 @@ splitter's (sklearn/tree/_splitter.pyx:607-700 `node_split_random`, sklearn/tree
 of the node goes to ONE drawn side, and the node stores that side when it held a missing row in its split feature
 and otherwise the child with more training rows (`n_left > n_right`).
 
+A REJECTED DRAW ENDS THE NODE. A node whose known values in the drawn column are all equal, beside missing rows, is
+not constant there (:613-618): the threshold is that value, so every known row goes left (`x <= threshold`), and the
+split stands only when the missing rows are drawn right. Drawn left, the right child is empty and the draw is
+rejected (:664 `n_right < min_samples_leaf: continue`); the isolation trees examine ONE non-constant feature a node
+(sklearn/ensemble/_iforest.py:282 `max_features=1`), so the loop then ends (:571-575, one visited feature is not below
+one, nor at most the constants found) and the node is a LEAF (sklearn/tree/_tree.pyx:250 `split.pos >= end`). So such
+a node is a leaf in half of the draws and is parted in the other half, the known rows left and the missing ones right.
+`if_above` is the threshold that parts it under this family's compare (`x < threshold` goes left).
+
 THE WORD. A split node's feature word is `column + (code << 29)`: code 0 no side recorded (every forest fitted on
 an X without a NaN, and every forest saved before this lane: the word is the column, as it always was), 1 a missing
 value goes LEFT, 2 it goes RIGHT. A leaf's word is negative, as before. The compact saved form of
@@ -46,6 +55,23 @@ def if_missing_is(value: Float32) -> Bool:
 def if_infinite_is(value: Float32) -> Bool:
     """Whether `value` is an infinity of either sign, by its bits."""
     return (bitcast[DType.uint32](value) & UInt32(0x7FFFFFFF)) == UInt32(0x7F800000)
+
+
+@always_inline
+def if_above(value: Float32) -> Float32:
+    """The least threshold t with `value < t` on every column, so that `x < t` is scikit-learn's `x <= value` for the
+    flushed x this family compares: the next float32 above `value`, stepping over the subnormals, which Metal's
+    compares read as zero (from a zero to the least normal number, from the greatest negative normal number to zero).
+    Above the largest finite float32 it is infinity: every finite x is below it."""
+    var bits = bitcast[DType.uint32](value)
+    var magnitude = bits & UInt32(0x7FFFFFFF)
+    if magnitude < UInt32(0x00800000):
+        return bitcast[DType.float32](UInt32(0x00800000))
+    if bits == magnitude:
+        return bitcast[DType.float32](bits + UInt32(1))
+    if magnitude == UInt32(0x00800000):
+        return Float32(0.0)
+    return bitcast[DType.float32](bits - UInt32(1))
 
 
 @always_inline

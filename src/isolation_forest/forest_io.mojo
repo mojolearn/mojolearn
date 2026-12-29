@@ -37,7 +37,7 @@ from isolation_forest.impl.isolation_forest import (
 from core.neural_context import process_ctx
 from core.driver_device_ctx import driver_kept_ctx
 from isolation_forest.impl.isolation_tree_builder import if_unmark_kernel  # lane w1101b
-from isolation_forest.impl.missing_word import IF_SIDE_LEFT, IF_SIDE_RIGHT, if_word_column, if_word_side
+from isolation_forest.impl.missing_word import IF_SIDE_LEFT, IF_SIDE_NONE, IF_SIDE_RIGHT, if_word_column, if_word_side
 from isolation_forest.estimator import IsolationForestEstimator, IFResidentEntry, IFResidentKey, _DEVCTX_SLOT
 
 #: `IFResidentKey.max_samples_mode` of an imported forest: no fitted key
@@ -242,7 +242,6 @@ def if_forest_check(words: IFForestWords, n_features: Int, mut coded: Bool) rais
     def task(t: Int) {imm fp, imm fe, imm le, imm ri, imm offsets, imm n_features}:
         var base = Int(offsets[unsafe_offset=t])
         var n = Int(offsets[unsafe_offset=t + 1]) - base
-        var plain = False
         var sided = False
         for i in range(n):
             var f = Int(fe[unsafe_offset=base + i])
@@ -258,10 +257,14 @@ def if_forest_check(words: IFForestWords, n_features: Int, mut coded: Bool) rais
                     fp[unsafe_offset=t] = 1
                     return
                 sided = True
-                continue
-            plain = True
         if sided:
-            fp[unsafe_offset=t] = 3 if plain else 2
+            # a tree with a coded word alone is read again: every split node's word must then carry a side
+            fp[unsafe_offset=t] = 2
+            for i in range(n):
+                var word = fe[unsafe_offset=base + i]
+                if word >= Int32(0) and if_word_side(word) == IF_SIDE_NONE:
+                    fp[unsafe_offset=t] = 3
+                    return
 
     if n_trees == 1:
         task(0)
