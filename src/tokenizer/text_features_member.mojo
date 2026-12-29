@@ -335,7 +335,7 @@ def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut docs: DocumentR
     if input == 1:
         var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.at)
         var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.sizes)
-        var read = List[UInt8]()
+        var texts = List[UInt8]()
         var offsets = List[Int]()
         var counts = List[Int]()
         for k in range(given.count):  # one file read per document path
@@ -345,10 +345,10 @@ def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut docs: DocumentR
                 unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=starts.unsafe_load(k)), count=count)
             var path = String(StringSlice(unsafe_from_utf8=Span(raw)))
             var bytes = corpus_run_read(path)
-            offsets.append(len(read))
+            offsets.append(len(texts))
             counts.append(len(bytes))
-            read.extend(Span(bytes))
-        docs.owned = read^
+            texts.extend(Span(bytes))
+        docs.owned = texts^
         var base = Int(docs.owned.unsafe_ptr())
         for k in range(len(offsets)):  # small-loop(the documents: the files' bytes no longer move)
             offsets[k] += base
