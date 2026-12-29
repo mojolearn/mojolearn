@@ -4,9 +4,20 @@
 through the late-bound slot (its module note says why). core/member_host_params.mojo takes its address, once per
 construction of a holder; no member, resolver or route row reaches this module.
 
-ONE CALL: the route of the estimator's family and kind on this library's column (core/member_route_resolve.mojo), one new
-state from its words, then per group of rows a FIT (its own refit, as scikit-learn fits the one object it was given again
-and again), the fit's notices and its covariance_ block copied out; the state freed on every path.
+ONE CALL: the route of the estimator's family and kind on this library's column (core/member_route_resolve.mojo), then per
+group of rows a FIT, the fit's notices and its covariance_ block copied out, in one of three forms, each with every state
+it made freed on every path:
+- IN TURN (`_fit`'s loop): one new state from the words, refitted a group (as scikit-learn fits the one object it was given
+  again and again). Every device route, whose fits share the device's queue one at a time (core/device_work_lock.mojo),
+  and a CPU route with few large groups, where each fit splits its own rows across every core.
+- THE GROUPS ACROSS THE CORES (`_fit_groups_split`): a CPU route with at least as many groups as cores, or with fits too
+  small to split their rows. The groups are dealt to host tasks, a state a task, refitted a group; the matrices, the
+  notices and the first refusal come out in group order, so the answer and the words are those of the fits in turn.
+  WHY THE TASKS ARE SAFE: only for a kind whose capabilities carry MEMBER_GIL_FREE (core/member_abi.mojo: safe on parallel
+  workers, its own locks), which is the contract a member set already fits such kinds under, a state a worker
+  (core/member_set_run.mojo `_member_set_lane`); a CPU route takes no device lock; each task writes its own groups' words
+  and nothing another reads. A kind without the bit is fitted in turn.
+- THE RUNS (`_fit_runs`, below): equal runs of rows, one FIT for them all.
 
 WHERE THE ROWS ARE. On a GPU column the holder took each group's rows out of X on the device
 (naive_bayes/discriminant_member.mojo `_class_slots`), and the member is fitted on the group's slot: no row, and no row's
