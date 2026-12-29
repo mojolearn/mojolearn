@@ -7,7 +7,7 @@ block, the joins, slices and part concatenation, the seed halves, the
 L-BFGS work size, the SGD class-weight parameters, the ridge result layout
 and the row-weight refusals of the class-weight step. Analytic answers over
 Mojo buffers; independent fixtures run through the shared host worker pool.
-The operations-entry calls (xl_run_fit / xl_run_fit_fold, the class-weight
+The operations-entry calls (xl_run_fit, the class-weight
 step, the RidgeCV runs and their R^2 entry) need
 a published x_linear table and are covered by checks/native_tests/x_linear_ops_*;
 the cv split RUNs (xl_cv_fold_ids_run / xl_cv_roles_run) need the base helper

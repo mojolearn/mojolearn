@@ -65,19 +65,8 @@ def diffmap_eigenvalue(ritz: Float32) -> Float32:
 # flushed. The scale is a maximum, which is exact in any grouping.
 
 
-@always_inline
-def _dpt_sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def _dpt_add(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def _dpt_mul(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
+# The one flushed difference, sum and product.
+from core.pinned_scalar import pk_s as _dpt_sub, pk_a as _dpt_add, pk_m as _dpt_mul
 
 
 @always_inline

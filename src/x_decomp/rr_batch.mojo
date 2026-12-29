@@ -27,6 +27,7 @@ from checks.numerics import ftz
 from x_decomp.spectrum_order_device import spectrum_rank_desc
 from x_decomp.cells import F32Ptr, I32Ptr
 from core.block_barrier import team_barrier as dev_barrier
+from core.sign_rule import sign_column
 from x_decomp.rr import RR_OFF_TPB, rr_block, rr_converged, rr_cs, rr_fro_kept, rr_row_off, rr_vrow
 
 
@@ -169,18 +170,7 @@ def _rr_batch_body(
     # host_sign_flip, one thread a column (comparisons only)
     var col = tid
     while col < n:
-        var biggest = Float32(0.0)
-        for f in range(n):
-            var mg = abs(v.unsafe_load(f * n + col))
-            if mg > biggest:
-                biggest = mg
-        var first = n
-        for f in range(n):
-            if first == n and abs(v.unsafe_load(f * n + col)) == biggest:
-                first = f
-        if first < n and v.unsafe_load(first * n + col) < Float32(0.0):
-            for f in range(n):
-                v.unsafe_store(f * n + col, -v.unsafe_load(f * n + col))
+        sign_column(v, n, n, col)
         dg.unsafe_store(col, a.unsafe_load(col * n + col))
         col += RR_OFF_TPB
     dev_barrier()

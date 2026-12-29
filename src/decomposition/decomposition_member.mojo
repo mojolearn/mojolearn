@@ -134,7 +134,7 @@ from x_decomp.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
-from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE, MEMBER_NO_RESIDENT
+from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE
 from x_decomp.pca_exact_impl import pca_check_state
 from core.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
@@ -307,12 +307,7 @@ def _drop_lease(slot: _Slot) raises:
 def _lease(slot: _Slot, call: _Call) raises -> Int:
     """The resident lease of this state's components (opened at its first
     transform, as the door opens its lease at the first transform of a fitted
-    model), 0 when the entry keeps no resident copy (the per-call route).
-    MEMBER_NO_RESIDENT (audit lane AMISC, wave 6): the caller could not freeze
-    components_ (not an owning mojolearn Array): 0, the per-call upload, as
-    the old door's `tsvd_owner_lease` answered for such storage."""
-    if (call[].flags & MEMBER_NO_RESIDENT) != 0:
-        return 0
+    model), 0 when the entry keeps no resident copy (the per-call route)."""
     if slot[].lease != 0 or (call[].route.flags & DECOMP_ROUTE_RESIDENT) == 0:
         return slot[].lease
     var entry = call[].route.entry
@@ -578,8 +573,6 @@ def _csr_block(call: _Call, center: Bool, mean: Int, projection: Int, noise: Int
 
 
 def _csr_route(call: _Call, estimator: String) raises:
-    if not call[].route.has_second:
-        raise Error("TypeError: a " + estimator + " member reads a CSR X only on a route with the CSR entry")
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads a CSR X whole (no row or column index)")
 
@@ -1288,9 +1281,6 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
     var estimator = String("PCA")
     if not slot[].fitted:
         raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
-    if not call[].route.has_second:
-        raise Error("TypeError: a PCA member answers its covariance and scores only on a route with the "
-            + "decomposition provider")
     var d = slot[].features
     var nc = slot[].keep
     var scalars: List[Float64] = [slot[].noise, slot[].words[5], 0.0]

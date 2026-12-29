@@ -58,7 +58,6 @@ from svm.impl.nu_rule import nu_svr_start
 from svm.impl.nu_start_device import nu_svr_start_there
 from svm.impl.smosolver import SmoSolver, SmoThere, SmoTrace
 from svm.impl.svc_impl import svc_predict, svm_fit_bounds, svm_fit_device_x, svm_fit_rows
-from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
     NU_SVR,
@@ -75,7 +74,6 @@ from svm.impl.svm_parameter import (
 def svr_fit_borrowed[SLOTS: Bool = False](
     ctx: DeviceContext,
     x_addr: Int,
-    fold: QueryFold,
     targets_host: List[Float32],
     n_rows: Int,
     n_cols: Int,
@@ -100,9 +98,8 @@ def svr_fit_borrowed[SLOTS: Bool = False](
     iteration record, empty unless `record_iterations`.
 
     X (lane a8a) is the caller's row-major `n_rows x n_cols` float32 words
-    at `x_addr`, copied to the device ONCE, or the cross-validation fold
-    `fold` gathered there (`svm_fit_device_x`; `ctx` is then the fold
-    store's context). The former list form copied X into a host List
+    at `x_addr`, copied to the device ONCE, or the device slot a negative
+    word names, read where it lies (`svm_fit_device_x`). The former list form copied X into a host List
     element by element, walked it serially for finiteness and copied it
     into a pinned stage before the device copy. X's finite and range words
     come back on the stream with the targets' upload drain: `status`
@@ -136,7 +133,7 @@ def svr_fit_borrowed[SLOTS: Bool = False](
     comptime if not SLOTS:
         if len(targets_host) != n_rows:
             raise Error("svr_fit: x / y sizes do not match n_rows x n_cols")
-    if x_addr == 0 and not fold.active():
+    if x_addr == 0:
         raise Error("svr_fit: X has a null address")
     if not svm_is_svr(param.svmType):
         raise Error(
@@ -163,7 +160,7 @@ def svr_fit_borrowed[SLOTS: Bool = False](
         + " tol=" + String(param.tol)
     )
 
-    var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)
+    var qx = svm_fit_device_x(ctx, x_addr, n_rows, n_cols, kp, scale_gamma)
     var yv = svm_fit_rows[SLOTS](ctx, targets_host, targets_word, n_rows)
     ctx.synchronize()
     status = [qx.finite_word(), qx.range_word()]

@@ -188,8 +188,6 @@ def _pca_start(slot: _SlotPtr, call: _CallPtr, n: Int, d: Int, k: Int, mut start
     arm, no whitening) into `start`, through the decomposition image's PCA owned-fit entry (`route.second`), with the
     door's arguments in `PCA._fit`'s order; X's finite status word over the fit's own upload is refused before the
     result is read. The caller checked n_components against d (`tsne_check_pca_components`, the door's order)."""
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): a TSNE member's PCA start needs the route's second entry")
     var components = List[Float32](length=max(k * d, 1), fill=Float32(0.0))
     var mean = List[Float32](length=max(d, 1), fill=Float32(0.0))
     var variance = List[Float32](length=max(k, 1), fill=Float32(0.0))

@@ -30,9 +30,6 @@ struct SvrFitRequest(Copyable, Movable):
     var max_iter: Int
     var nochange_steps: Int
     var degree: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     var device_form: Bool
     var scale_gamma: Bool
     # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e. (the request's candidate word)
@@ -59,9 +56,6 @@ struct SvrQueryRequest(Copyable, Movable):
     var degree: Int
     var lease: Int
     var slot: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     var bias: Float64
     var gamma: Float64
     var cache_mib: Float64
@@ -109,11 +103,11 @@ def svr_native_dispatch[K: SvrNativeKernels](operation: Int, aa: Int, na: Int,
         var floats = 0
         if operation == SVR_NATIVE_FIT:
             addresses = 7
-            integers = 11
+            integers = 8
             floats = 6
         elif operation == SVR_NATIVE_PREDICT or operation == SVR_NATIVE_RESIDENT:
             addresses = 5
-            integers = 10
+            integers = 7
             floats = 4
         elif operation == SVR_NATIVE_LEASE_CLOSE:
             integers = 1
@@ -127,14 +121,14 @@ def svr_native_dispatch[K: SvrNativeKernels](operation: Int, aa: Int, na: Int,
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             value = K.fit(SvrFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6],
-                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8],
-                p[unsafe_offset=9] != 0, p[unsafe_offset=10] != 0, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5]))
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5],
+                p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5]))
         elif operation == SVR_NATIVE_PREDICT or operation == SVR_NATIVE_RESIDENT:
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             value = K.query(SvrQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
-                p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3]),
+                p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3]),
                 operation == SVR_NATIVE_RESIDENT)
         elif operation == SVR_NATIVE_LEASE_OPEN:
             value = K.lease_open()
@@ -156,16 +150,15 @@ struct SvrNativeDriver(Copyable, Movable):
 
     def fit(self, r: SvrFitRequest) raises -> Int:
         var a: Array[Int, 7] = [r.x, r.target, r.dual, r.support, r.vectors, r.info, r.bounds]
-        var p: Array[Int, 11] = [r.rows, r.features, r.kernel, r.max_iter,
-            r.nochange_steps, r.degree, r.base_id, r.base_rows, r.index_id,
-            Int(r.device_form), Int(r.scale_gamma)]
+        var p: Array[Int, 8] = [r.rows, r.features, r.kernel, r.max_iter,
+            r.nochange_steps, r.degree, Int(r.device_form), Int(r.scale_gamma)]
         var f: Array[Float64, 6] = [r.gamma, r.c, r.epsilon, r.tolerance, r.coef0, r.nu]
         return native_descriptor_call_fixed(self.entry, SVR_NATIVE_FIT, a, p, f)
 
     def query(self, r: SvrQueryRequest, resident: Bool) raises -> Int:
         var a: Array[Int, 5] = [r.x, r.dual, r.vectors, r.dst, r.status]
-        var p: Array[Int, 10] = [r.rows, r.features, r.supports, r.kernel,
-            r.degree, r.lease, r.slot, r.base_id, r.base_rows, r.index_id]
+        var p: Array[Int, 7] = [r.rows, r.features, r.supports, r.kernel,
+            r.degree, r.lease, r.slot]
         var f: Array[Float64, 4] = [r.bias, r.gamma, r.cache_mib, r.coef0]
         return native_descriptor_call_fixed(self.entry,
             SVR_NATIVE_RESIDENT if resident else SVR_NATIVE_PREDICT, a, p, f)

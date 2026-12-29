@@ -34,6 +34,7 @@ from std.memory import bitcast
 
 from sequence.coop_lane import coop_src
 from sequence.ets import SEAS_N, ets_final_width, ets_forecast, ets_init_state, ets_lik, ets_put_final
+from sequence.nm import _clamp  # the one clamp of the simplex's points
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_sqrt
 
@@ -94,12 +95,6 @@ struct EtsEv(ImplicitlyCopyable, Movable):
         var r = ets_lik(self.y, self.n, self.err, self.trend, SEAS_N, 1, self.ring,
                         u[0], u[1], Float32(0.0), u[2], u[3], u[4])
         return r[0] if r[0] > Float32(-1e10) else Float32(-1e10)
-
-
-@always_inline
-def _clamp(v: Float32, lo: Float32, hi: Float32) -> Float32:
-    var r = v if v > lo else lo
-    return r if r < hi else hi
 
 
 @always_inline

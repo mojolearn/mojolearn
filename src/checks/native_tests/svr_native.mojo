@@ -78,9 +78,7 @@ def fixture(driver: SvrNativeDriver, unit: Int, resident: Bool = False) raises:
     var request = SvrFitRequest(Int(xp), Int(yp), Int(fitted.dual.unsafe_ptr()),
         Int(fitted.support.unsafe_ptr()), Int(fitted.vectors.unsafe_ptr()), Int(fitted.info.unsafe_ptr()),
         Int(bounds.unsafe_ptr()) if unit == 5 else 0, 0 if unit == 9 else n, d,
-        # base_id, base_rows, index_id: no model-selection fold, QueryFold.none() = (-1, 0, -1) as the door
-        # passes it (bindings/svc_kernel_native_door.mojo:1636). (0, 0, 0) named store id 0 as an active fold.
-        kernel, -1 if planted else 100000, 1000, 2, -1, 0, -1, driver.device(), False,
+        kernel, -1 if planted else 100000, 1000, 2, driver.device(), False,
         gamma, c, epsilon, tolerance, coef0, 0.0)
     if unit == 9:
         var refused = False
@@ -123,8 +121,7 @@ def fixture(driver: SvrNativeDriver, unit: Int, resident: Bool = False) raises:
     var query_request = SvrQueryRequest(query_address,
         Int(fitted.dual.unsafe_ptr()) if count else 0, Int(fitted.vectors.unsafe_ptr()) if count else 0,
         Int(prediction.unsafe_ptr()), Int(status.unsafe_ptr()), n, query_width,
-        # lease, slot, then the inactive fold (-1, 0, -1) as above.
-        -1 if unit == 10 else count, kernel, 2, lease, 0, -1, 0, -1,
+        -1 if unit == 10 else count, kernel, 2, lease, 0,
         1.25 if unit == 6 else fitted.info[0], gamma, 256, coef0)
     try:
         if unit == 10:
@@ -244,14 +241,14 @@ def refit_fixture(driver: SvrNativeDriver) raises:
         var target: List[Float32] = [-scale, scale]
         var request = SvrFitRequest(Int(source.unsafe_ptr()), Int(target.unsafe_ptr()), Int(plan.dual.unsafe_ptr()),
             Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), 0, n, d,
-            0, 10000, 1000, 2, -1, 0, -1, device, False, 0.5, 2.0, 0.1, 0.000001, 0.0, 0.0)
+            0, 10000, 1000, 2, device, False, 0.5, 2.0, 0.1, 0.000001, 0.0, 0.0)
         plan.count = driver.fit(request)
         require(plan.count == 2, "SVR refit " + String(generation) + ": support count " + String(plan.count))
         var prediction = List[Float32](length=n, fill=-999)
         var status = List[Int32](length=2, fill=-1)
         var query = SvrQueryRequest(Int(source.unsafe_ptr()), Int(plan.dual.unsafe_ptr()),
             Int(plan.vectors.unsafe_ptr()), Int(prediction.unsafe_ptr()), Int(status.unsafe_ptr()), n, d,
-            plan.count, 0, 2, 0, 0, -1, 0, -1, plan.info[0], 0.5, 256, 0.0)
+            plan.count, 0, 2, 0, 0, plan.info[0], 0.5, 256, 0.0)
         _ = driver.query(query, False)
         var expected = Float64(0.9) if generation == 0 else Float64(1.9)
         for row in range(n):  # small-loop: the two predictions

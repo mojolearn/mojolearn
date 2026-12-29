@@ -124,7 +124,7 @@ def original_case(driver: GPDriver, metrics: NativeDescriptorCall, ranges: Bool)
         var request = GPRQueryRequest(Int(source.unsafe_ptr()), Int(factor.unsafe_ptr() + 1),
             Int(dual.unsafe_ptr() + 1), Int(source.unsafe_ptr()), values.prediction_address(),
             0, 0, 0, rows, features, rows, kernel.view(), status, False, False,
-            1.0, 0.0, route, lease, -1, 0, -1)
+            1.0, 0.0, route, lease)
         var result = driver.gpr_query(request)
         require(result.finite == 0 and result.range_status == 0, "original score query status")
         var program = gpr_score_prepare(values, Int(target.unsafe_ptr()))

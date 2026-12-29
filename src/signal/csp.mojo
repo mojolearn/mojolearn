@@ -71,6 +71,7 @@ from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_
 from core.sym_jacobi64 import dsym_rotation
 from core.tails_d64 import d_gammainc, d_gammaincinv  # Huber's two constants, once a fit
 from core.host_parallel import host_parallelize
+from core.kfold_rows import kf_end, kf_start
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # a leaf
@@ -235,13 +236,8 @@ def csp_shrunk_entry(c: Float32, a: Int, b: Int, keep: Float32, shift: Float32, 
 
 @always_inline
 def csp_kfold_bounds(n: Int, folds: Int, fold: Int) -> Tuple[Int, Int]:
-    """scikit-learn KFold(folds) without shuffle: the first n % folds folds hold n // folds + 1 samples; fold
-    `fold`'s test samples are [lo, hi)."""
-    var base = n // folds
-    var extra = n % folds
-    var lo = fold * base + min(fold, extra)
-    var size = base + (1 if fold < extra else 0)
-    return (lo, lo + size)
+    """Fold `fold`'s test samples [lo, hi) (core/kfold_rows.mojo)."""
+    return (kf_start(n, folds, fold), kf_end(n, folds, fold))
 
 
 def csp_shrunk_grid(g: Int) -> Float32:

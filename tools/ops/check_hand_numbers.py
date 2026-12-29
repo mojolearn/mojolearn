@@ -70,7 +70,6 @@ SHARED_FLAG_OPS = {
     "MEMBER_IMPORT_SET": {"IMPORT"},
     "MEMBER_EXPORT_OWN": {"EXPORT"},
     "MEMBER_EXPORT_BYTES": {"EXPORT"},
-    "MEMBER_REFS_LENT": {"EXPORT"},
     "MEMBER_X_UNTESTED": {"*"},
 }
 # Shared values handed to lanes by the orchestrator and not yet (all) defined as MEMBER_*: no

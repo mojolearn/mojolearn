@@ -33,10 +33,13 @@ fit is sliced over launches as prophet_fit_team (macOS long-launch rule)."""
 from max.gpu.primitives.warp import shuffle_xor
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_exp, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_exp
 from sequence.fit_team import PT_DONE, TEAM_REC, SeqTeam, _ldi, _spend, _sti
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from sequence.prophet import COOP_NT, COOP_PW, MEM, PROPHET_CONSTANT_LOG_SIGMA, PROPHET_COOP_IDN
+from sequence.prophet import (
+    COOP_NT, COOP_PW, MEM, PROPHET_CONSTANT_LOG_SIGMA, PROPHET_COOP_IDN, LBState, LBVectors, ProphetFG, lbfgs_start,
+    lbfgs_steps,
+)
 # the logistic and flat trends (GROW True): the point bodies prophet.mojo's host replay calls
 from sequence.prophet import (
     PROPHET_FLAT, PROPHET_LOGISTIC, prophet_grown, prophet_grown_k, prophet_grown_m, prophet_growth_start, prophet_inner,
@@ -112,15 +115,7 @@ def _wmax(v: Float32) -> Float32:
     return s
 
 
-@always_inline
-def _cdot(a: FP, b: FP, P: Int, lane: Int) -> Float32:
-    var s = Float32(0.0)
-    for i in range(lane, P, PW):
-        s = fma3(ld(a, i), ld(b, i), s)
-    return _wsum(s)
-
-
-struct CoopFG[GROW: Bool = False](ImplicitlyCopyable, Movable):
+struct CoopFG[GROW: Bool = False](ImplicitlyCopyable, Movable, ProphetFG):
     """-log posterior and gradient over the block (module docstring). th and
     g are the calling simdgroup's vectors; on return g holds the lane's own
     coordinates."""
@@ -304,144 +299,30 @@ struct CoopFG[GROW: Bool = False](ImplicitlyCopyable, Movable):
         return f
 
 
-struct CoopState(ImplicitlyCopyable, Movable):
-    var f: Float32
-    var npairs: Int
-    var head: Int
-    var small: Int
-    var it: Int
-    var done: Bool
+struct LaneVectors(ImplicitlyCopyable, LBVectors, Movable):
+    """A simdgroup's vector row in `lbfgs_steps` (sequence/prophet.mojo): lane-owned coordinates, butterfly dot products,
+    each lane's own slots of the pairs' scalars."""
+    comptime STRIDE: Int = PW
+    var lane: Int
 
     @always_inline
-    def __init__(out self, f: Float32):
-        self.f = f
-        self.npairs = 0
-        self.head = 0
-        self.small = 0
-        self.it = 0
-        self.done = False
+    def __init__(out self, lane: Int):
+        self.lane = lane
 
+    @always_inline
+    def first(self) -> Int:
+        return self.lane
 
-@always_inline
-def lbfgs_coop_steps[GROW: Bool = False](mut fg: CoopFG[GROW], mut s: CoopState, P: Int, th: FP, w: FP,
-                     max_iter: Int, budget: Int) -> Int:
-    """lbfgs_steps (sequence/prophet.mojo) over a simdgroup's vector row:
-    the same iteration, lane-owned coordinates, butterfly dot products."""
-    var lane = fg.lane
-    var g = w
-    var dvec = g.unsafe_offset(P)
-    var thn = dvec.unsafe_offset(P)
-    var gn = thn.unsafe_offset(P)
-    var q = gn.unsafe_offset(P)
-    var sm = q.unsafe_offset(P)
-    var ym = sm.unsafe_offset(MEM * P)
-    var rho = ym.unsafe_offset(MEM * P)
-    var al = rho.unsafe_offset(MEM * PW)
-    var f = s.f
-    var npairs = s.npairs
-    var head = s.head
-    var small = s.small
-    var it = s.it
-    var steps = 0
-    var finished = True
-    while it < max_iter:
-        if budget >= 0 and steps >= budget:
-            finished = False
-            break
-        steps += 1
-        for i in range(lane, P, PW):
-            st(q, i, ld(g, i))
-        var idx = head
-        for _ in range(npairs):
-            idx = (idx - 1 + MEM) % MEM
-            var aa = mul(ld(rho, idx * PW + lane), _cdot(sm.unsafe_offset(idx * P), q, P, lane))
-            st(al, idx * PW + lane, aa)
-            for i in range(lane, P, PW):
-                st(q, i, sub(ld(q, i), mul(aa, ld(ym.unsafe_offset(idx * P), i))))
-        var gamma = Float32(1.0)
-        if npairs > 0:
-            var last = (head - 1 + MEM) % MEM
-            var yy = _cdot(ym.unsafe_offset(last * P), ym.unsafe_offset(last * P), P, lane)
-            if yy > Float32(0.0):
-                gamma = ftz(identical_div(_cdot(sm.unsafe_offset(last * P), ym.unsafe_offset(last * P), P, lane), yy))
-        else:
-            var gg = ftz(identical_sqrt(_cdot(g, g, P, lane)))
-            if gg > Float32(1.0):
-                gamma = ftz(identical_div(Float32(1.0), gg))
-        for i in range(lane, P, PW):
-            st(q, i, mul(gamma, ld(q, i)))
-        idx = (head - npairs + MEM) % MEM
-        for _ in range(npairs):
-            var bb = mul(ld(rho, idx * PW + lane), _cdot(ym.unsafe_offset(idx * P), q, P, lane))
-            var coef = sub(ld(al, idx * PW + lane), bb)
-            for i in range(lane, P, PW):
-                st(q, i, fma3(coef, ld(sm.unsafe_offset(idx * P), i), ld(q, i)))
-            idx = (idx + 1) % MEM
-        for i in range(lane, P, PW):
-            st(dvec, i, -ld(q, i))
-        var gd = _cdot(g, dvec, P, lane)
-        if not (gd < Float32(0.0)):
-            for i in range(lane, P, PW):
-                st(dvec, i, -ld(g, i))
-            gd = -_cdot(g, g, P, lane)
-            npairs = 0
-        var step = Float32(1.0)
-        var fnew = Float32(0.0)
-        var ok = False
-        for _ in range(40):
-            for i in range(lane, P, PW):
-                st(thn, i, fma3(step, ld(dvec, i), ld(th, i)))
-            fnew = fg.fg(thn, gn)
-            if fnew <= fma3(mul(Float32(1e-4), step), gd, f):
-                ok = True
-                break
-            step = mul(step, Float32(0.5))
-        it += 1
-        if not ok:
-            break
-        for i in range(lane, P, PW):
-            st(q, i, sub(ld(thn, i), ld(th, i)))
-            st(dvec, i, sub(ld(gn, i), ld(g, i)))
-        var sy = _cdot(q, dvec, P, lane)
-        if sy > Float32(1e-12):
-            var slot = head
-            for i in range(lane, P, PW):
-                st(sm.unsafe_offset(slot * P), i, ld(q, i))
-                st(ym.unsafe_offset(slot * P), i, ld(dvec, i))
-            st(rho, slot * PW + lane, ftz(identical_div(Float32(1.0), sy)))
-            head = (head + 1) % MEM
-            if npairs < MEM:
-                npairs += 1
-        var fscale = abs(f)
-        if abs(fnew) > fscale:
-            fscale = abs(fnew)
-        if fscale < Float32(1.0):
-            fscale = Float32(1.0)
-        var df = sub(f, fnew)
-        var gl = Float32(0.0)
-        for i in range(lane, P, PW):
-            st(th, i, ld(thn, i))
-            var gv = ld(gn, i)
-            st(g, i, gv)
-            if abs(gv) > gl:
-                gl = abs(gv)
-        f = fnew
-        var gmax = _wmax(gl)
-        if gmax < Float32(1e-5):
-            break
-        if df <= mul(Float32(1e-7), fscale):
-            small += 1
-            if small >= 3:
-                break
-        else:
-            small = 0
-    s.f = f
-    s.npairs = npairs
-    s.head = head
-    s.small = small
-    s.it = it
-    s.done = finished
-    return steps
+    @always_inline
+    def dot(self, a: FP, b: FP, P: Int) -> Float32:
+        var s = Float32(0.0)
+        for i in range(self.lane, P, PW):
+            s = fma3(ld(a, i), ld(b, i), s)
+        return _wsum(s)
+
+    @always_inline
+    def largest(self, mine: Float32) -> Float32:
+        return _wmax(mine)
 
 
 @always_inline
@@ -559,7 +440,7 @@ def prophet_fit_coop[GROW: Bool = False](slot: Int, team: SeqTeam, a: Args):
                 elif j == 1:
                     v = m
                 st(th, j, v)
-            var s = CoopState(fg.fg(th, w))
+            var s = lbfgs_start(fg, th, w)
             rec.unsafe_store(1, scale)
             rec.unsafe_store(2, s.f)
             _sti(rec, 3, s.npairs)
@@ -575,12 +456,12 @@ def prophet_fit_coop[GROW: Bool = False](slot: Int, team: SeqTeam, a: Args):
                 phase = 2
             left = _spend(left, 1)
         elif phase == 1:
-            var s = CoopState(rec.unsafe_load(2))
+            var s = LBState(rec.unsafe_load(2))
             s.npairs = _ldi(rec, 3)
             s.head = _ldi(rec, 4)
             s.small = _ldi(rec, 5)
             s.it = _ldi(rec, 6)
-            var used = lbfgs_coop_steps[GROW](fg, s, P, th, w, a.i5, left)
+            var used = lbfgs_steps(fg, LaneVectors(lane), s, P, th, w, a.i5, left)
             rec.unsafe_store(2, s.f)
             _sti(rec, 3, s.npairs)
             _sti(rec, 4, s.head)

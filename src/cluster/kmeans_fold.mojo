@@ -20,7 +20,6 @@ words as the host-address path: no bit changes.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
 from model_selection.msel_device_x import msel_device_x_f32
-from core.admitted_finite_status import enqueue_finite_status
 from cluster.estimator import (
     KMeansFitResult,
     kmeans_fit_device,
@@ -71,24 +70,15 @@ def _kmeans_fold_weights(
     index_id: Int,
     n_samples: Int,
     mut status: DeviceBuffer[DType.int32],
-    host_weights: Int = 0,
 ) raises -> DeviceBuffer[DType.float32]:
     """THE WEIGHTED FOLD (lane vdf-scope-cluster2a, 2026-11-24): the fold's
     weights gathered on the device from the resident weight base
     `weights_id` (`base_rows` x 1 float32, the same store as X) by the same
     row index, in the same order as X's rows, with their finite word in
     status word 2. `weights_id` < 0: unit weights, an uninitialised buffer the
-    fit fills with 1.0 (the score's `kmeans_score_weights` fill).
-    `host_weights` != 0 (lane vdf-scope-cluster3): the host address of the
-    fold's own `n_samples` weights ALREADY in fold order (an estimator
-    door is handed `sample_weight` of the fold's length): one upload of
-    those words on this stream and their finite word in status word 2,
-    as the gather's (the same words the gather of the whole vector gives)."""
+    fit fills with 1.0 (the score's `kmeans_score_weights` fill)."""
     var w = ctx.enqueue_create_buffer[DType.float32](max(n_samples, 1))
-    if host_weights != 0:
-        ctx.enqueue_copy(dst_buf=w, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=host_weights))
-        enqueue_finite_status(ctx, w.unsafe_ptr(), n_samples, status.unsafe_ptr(), 2)
-    elif weights_id >= 0:
+    if weights_id >= 0:
         msel_device_x_f32(ctx, weights_id, base_rows, 1, index_id, n_samples, w, status.unsafe_ptr(), 2)
     return w^
 
@@ -111,7 +101,6 @@ def kmeans_fit_fold(
     metric: Int,
     oversampling_factor: Float64,
     weights_id: Int = -1,
-    host_weights: Int = 0,
 ) raises -> KMeansFoldFit:
     """The fit of fold rows `index_id` of the resident base `base_id`
     (`base_rows` x `n_features`), unit weights or (`weights_id` >= 0) the
@@ -123,7 +112,7 @@ def kmeans_fit_fold(
     var status = ctx.enqueue_create_buffer[DType.int32](_STATUS_WORDS)
     enqueue_fill[DType.int32](ctx, status, Int32(0))
     msel_device_x_f32(ctx, base_id, base_rows, n_features, index_id, n_samples, x, status.unsafe_ptr(), 0)
-    var w = _kmeans_fold_weights(ctx, weights_id, base_rows, index_id, n_samples, status, host_weights)
+    var w = _kmeans_fold_weights(ctx, weights_id, base_rows, index_id, n_samples, status)
     var words = _kmeans_fold_words(ctx, status)
     if words[0] != 0 or words[1] != 0 or words[2] != 0:
         _ = x^
@@ -131,7 +120,7 @@ def kmeans_fit_fold(
         _ = status^
         return KMeansFoldFit(KMeansFitResult(0.0, 0, 0.0, 0.0, 0, 0), words[0], words[1], words[2])
     var fit = kmeans_fit_device(
-        ctx, x, w, weights_id >= 0 or host_weights != 0, n_samples, n_features, n_clusters, out_centroids_ptr, out_labels_ptr,
+        ctx, x, w, weights_id >= 0, n_samples, n_features, n_clusters, out_centroids_ptr, out_labels_ptr,
         max_iter, tol, seed, n_init, init, metric, oversampling_factor,
         relative_tol=True,  # KMeans' own fold fit: scikit-learn's tol
     )
@@ -205,7 +194,6 @@ def kmeans_score_fold(
     centroids_ptr: MutPointer[Float32, MutUntrackedOrigin],
     metric: Int,
     weights_id: Int = -1,
-    host_weights: Int = 0,
 ) raises -> Tuple[Int32, Int32, Float64, Int32]:
     """`kmeans_score` of fold rows `index_id` of the resident base (lane
     mf-kmeans5): the rows gathered on the device as `kmeans_query_fold`
@@ -225,8 +213,8 @@ def kmeans_score_fold(
     var status = ctx.enqueue_create_buffer[DType.int32](_STATUS_WORDS)
     enqueue_fill[DType.int32](ctx, status, Int32(0))
     msel_device_x_f32(ctx, base_id, base_rows, n_features, index_id, n_samples, x, status.unsafe_ptr(), 0)
-    var weights = _kmeans_fold_weights(ctx, weights_id, base_rows, index_id, n_samples, status, host_weights)
-    if weights_id < 0 and host_weights == 0:
+    var weights = _kmeans_fold_weights(ctx, weights_id, base_rows, index_id, n_samples, status)
+    if weights_id < 0:
         enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
     ctx.enqueue_copy(dst_buf=centroids, src_ptr=centroids_ptr)
     var flags = ctx.enqueue_create_host_buffer[DType.int32](_STATUS_WORDS)

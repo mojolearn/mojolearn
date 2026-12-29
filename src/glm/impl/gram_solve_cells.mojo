@@ -7,17 +7,12 @@ device (glm/impl/gram_solve.mojo) and the host column
 this file. The power-of-two equilibration scale is passed in by the caller
 (`ols_equilibration_scale`, glm/impl/ols_cells.mojo, on both columns)."""
 from checks.numerics import ftz, identical_mul, identical_mul_add
+from core.pinned_scalar import pk_a as gs_regularized_diag  # G[j, j] + alpha, what the equilibration scale is taken of
 from x_decomp.cells import F32Ptr, chol_diag, div0, sqrt0
 
 #: x_linear/ridge.mojo RIDGE_FF_GATE: a pivot square below this fraction of
 #: its (equilibrated) diagonal is not trusted in float32.
 comptime GS_TRUST_GATE = Float32(0.000244140625)  # 2^-12
-
-
-@always_inline
-def gs_regularized_diag(g_jj: Float32, alpha: Float32) -> Float32:
-    """G[j, j] + alpha, the value the equilibration scale is taken of."""
-    return ftz(ftz(g_jj) + ftz(alpha))
 
 
 @always_inline

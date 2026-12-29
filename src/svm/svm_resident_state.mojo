@@ -27,15 +27,12 @@ WHAT DOES NOT CHANGE. The decisions are `svc_predict_dev_into`
 uploads, over the same bytes. The bits are the same.
 
 THE QUERY (lane a7a-device-x-svm-gp-krr, 2026-11-09). The query is a
-`DeviceQueryX` (core/device_query_x.mojo): host words copied once, or a
-cross-validation fold's rows gathered on the device out of model
-selection's resident base (no host gather, no upload), with the finite and
-range words read back with the decisions. The entries return the two words
-and the door refuses in scikit-learn's wording (bindings/svc_kernel_native.mojo
-`_svm_query_refuse`); the synchronising `check_finite_device` scan and its
-DEVIATION 636 text are gone from this route. A fold runs on the fold
-store's context with lease 0 (its fresh fitted model is uploaded for the
-call, as a lease-0 predict always was).
+`DeviceQueryX` (model_selection/device_query_x.mojo): host words copied
+once, or a device slot's rows (a hand-off X, a search's fold) read where they
+lie, with the status words read back with the decisions. The entries return
+the two words and the member refuses in scikit-learn's wording; the
+synchronising `check_finite_device` scan and its DEVIATION 636 text are gone
+from this route.
 """
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -53,9 +50,7 @@ from core.fitted_resident_store import (
     fitted_resident_stats,
 )
 # TOMBSTONE: check_finite_device on the resident query (the synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the decisions (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
-from model_selection.device_query_x import (
-    DeviceQueryX, QueryFold, query_context, resident_query_x, resident_query_x_done,
-)
+from model_selection.device_query_x import DeviceQueryX, resident_query_x, resident_query_x_done
 from svm.estimator import _family_ctx, _kernel_params, svc_predict_host, svr_predict_host
 from svm.impl.svc_impl import svc_nan_decision_error, svc_predict_batch_rows, svc_predict_dev_into
 from core.query_x_held import QUERY_X_DECISION_SLOT
@@ -134,29 +129,25 @@ def _svm_resident_decide(
     coef0: Float64,
     out_addr: Int,
     header: String,
-    fold: QueryFold,
 ) raises -> Tuple[Int32, Int32]:
     """The resident decision of one machine, written as n_rows float32 at
     `out_addr`. `model` carries the scalars only (n_support, n_cols, b, the
-    label pair). The query is host words at `x_addr`, or the fold `fold`
-    gathered on the device. Returns (finite word, range word): both 0 for a
-    finite, in-range query; otherwise the door refuses and discards
+    label pair). The query is host words at `x_addr`, or the slot a negative
+    word names. Returns the query's two status words: both 0 for a
+    finite query; otherwise the caller refuses and discards
     `out_addr`'s rows."""
     var kp = _kernel_params(kernel, gamma, degree, coef0)
-    var ctx = query_context(fold, _family_ctx())
+    var ctx = _family_ctx()
     var card = IdentityTrace()
     card.header(header)
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     # fix-svc-query-resident: the lease's held query buffers (no device or
-    # pinned allocation, no fill launch per call); per-call for a fold or
+    # pinned allocation, no fill launch per call); per-call for
     # lease 0 (core/query_x_held.mojo).
     var store = svm_resident_store()
-    var qx = resident_query_x(store, ctx, lease, x_addr, n_rows, n_cols, fold)
+    var qx = resident_query_x(store, ctx, lease, x_addr, n_rows, n_cols)
     var n_batch = svc_predict_batch_rows(n_rows, n_support, buffer_size_mib)
-    # A fold runs on the fold store's context: its fresh model is uploaded
-    # for this call (lease 0), never kept under the family context's lease.
-    var held = fitted_resident_view(store, ctx, 0 if fold.active() else lease, slot,
-                                    [sv_addr, dual_addr], [n_support * n_cols, n_support])
+    var held = fitted_resident_view(store, ctx, lease, slot, [sv_addr, dual_addr], [n_support * n_cols, n_support])
     var sv = held.bufs[0].copy()
     var dual = held.bufs[1].copy()
     # flag-svc-infer (2026-11-15): the decisions go straight to `out_addr`
@@ -200,10 +191,9 @@ def _svm_resident_decide(
 
 
 def _svm_predict_checks(who: String, n_rows: Int, n_cols: Int, n_support: Int, kernel: Int,
-                        buffer_size_mib: Float64, x_addr: Int, out_addr: Int, fold: QueryFold) raises:
+                        buffer_size_mib: Float64, x_addr: Int, out_addr: Int) raises:
     """The `svc_predict_host` / `svr_predict_host` refusals that do not read
-    the arrays, in their order, plus the null addresses (a fold has no
-    query address)."""
+    the arrays, in their order, plus the null addresses."""
     if n_rows <= 0:
         raise Error(who + ": n_rows must be at least one")
     if n_cols <= 0:
@@ -215,15 +205,8 @@ def _svm_predict_checks(who: String, n_rows: Int, n_cols: Int, n_support: Int, k
             who + ": the predict buffer (cache_size) must be a"
             " positive number of MiB, got " + String(buffer_size_mib)
         )
-    if (x_addr == 0 and not fold.active()) or out_addr == 0:
+    if x_addr == 0 or out_addr == 0:
         raise Error(who + ": a query or output address is null")
-
-
-def _svm_host_route_fold(who: String, fold: QueryFold) raises:
-    """The host-list route (no support vectors, or kernel='precomputed')
-    reads host words: the door never hands it a fold."""
-    if fold.active():
-        raise Error(who + ": a device fold needs support rows and a computed kernel")
 
 
 def _svm_bias_decide(x_addr: Int, n_rows: Int, n_cols: Int, b: Float32, label0: Float32, label1: Float32,
@@ -234,7 +217,7 @@ def _svm_bias_decide(x_addr: Int, n_rows: Int, n_cols: Int, b: Float32, label0: 
     if n_rows <= 0 or n_cols <= 0 or x_addr == 0 or out_addr == 0:
         raise Error("svm predict: a query needs rows, columns and an output")
     var ctx = _family_ctx()
-    var qx = DeviceQueryX(ctx, x_addr, n_rows, n_cols, QueryFold.none())
+    var qx = DeviceQueryX(ctx, x_addr, n_rows, n_cols)
     var v = ftz(Float32(0.0) + b)
     if predict_class:
         v = label0 if v < Float32(0.0) else label1
@@ -267,16 +250,14 @@ def svc_predict_resident_host(
     degree: Int,
     coef0: Float64,
     out_addr: Int,
-    fold: QueryFold = QueryFold.none(),
 ) raises -> Tuple[Int32, Int32]:
-    """`svc_predict_host` over the caller's memory (or a device fold), the
+    """`svc_predict_host` over the caller's memory (or a device slot), the
     machine's support rows and duals read from slot `slot` of `lease`;
-    writes n_rows float32 at `out_addr`. Returns the query's (finite,
-    range) words."""
+    writes n_rows float32 at `out_addr`. Returns the query's two status
+    words."""
     if n_support == 0 or kernel == KERNEL_PRECOMPUTED:
         # The host-list route (see the module note): the query in host words, the answer there or, for a negative
         # `out_addr`, left in the hand-off slot it names (audit w1041a).
-        _svm_host_route_fold(String("svc_predict_host"), fold)
         if n_support == 0 and (x_addr < 0 or out_addr < 0):
             return _svm_bias_decide(x_addr, n_rows, n_cols, b, label0, label1, predict_class, out_addr)
         var xl = read_f32(x_addr, n_rows * n_cols if n_rows > 0 and n_cols > 0 else 0)
@@ -295,7 +276,7 @@ def svc_predict_resident_host(
             )
         return (Int32(0), Int32(0))
     _svm_predict_checks(String("svc_predict_host"), n_rows, n_cols, n_support, kernel, buffer_size_mib,
-                        x_addr, out_addr, fold)
+                        x_addr, out_addr)
     if sv_addr == 0 or dual_addr == 0:
         raise Error("svc_predict_host: a support or dual address is null")
     var model = SvmModel()
@@ -316,7 +297,6 @@ def svc_predict_resident_host(
         + " gamma=" + String(gamma)
         + " predict_class=" + String(predict_class)
         + " buffer_mib=" + String(buffer_size_mib),
-        fold,
     )
     _ = model^
     return words
@@ -338,13 +318,11 @@ def svr_predict_resident_host(
     degree: Int,
     coef0: Float64,
     out_addr: Int,
-    fold: QueryFold = QueryFold.none(),
 ) raises -> Tuple[Int32, Int32]:
-    """`svr_predict_host` over the caller's memory (or a device fold), the
+    """`svr_predict_host` over the caller's memory (or a device slot), the
     support rows and duals read from slot `slot` of `lease`; writes n_rows
-    float32 at `out_addr`. Returns the query's (finite, range) words."""
+    float32 at `out_addr`. Returns the query's two status words."""
     if n_support == 0 or kernel == KERNEL_PRECOMPUTED:
-        _svm_host_route_fold(String("svr_predict_host"), fold)
         if n_support == 0 and (x_addr < 0 or out_addr < 0):
             return _svm_bias_decide(x_addr, n_rows, n_cols, b, Float32(0), Float32(0), False, out_addr)
         var xl = read_f32(x_addr, n_rows * n_cols if n_rows > 0 and n_cols > 0 else 0)
@@ -363,7 +341,7 @@ def svr_predict_resident_host(
             )
         return (Int32(0), Int32(0))
     _svm_predict_checks(String("svr_predict_host"), n_rows, n_cols, n_support, kernel, buffer_size_mib,
-                        x_addr, out_addr, fold)
+                        x_addr, out_addr)
     if sv_addr == 0 or dual_addr == 0:
         raise Error("svr_predict_host: a support or dual address is null")
     var model = SvmModel()
@@ -382,7 +360,6 @@ def svr_predict_resident_host(
         + " n_support=" + String(n_support) + " kernel=" + String(kernel)
         + " gamma=" + String(gamma)
         + " buffer_mib=" + String(buffer_size_mib),
-        fold,
     )
     _ = model^
     return words

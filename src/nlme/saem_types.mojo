@@ -9,7 +9,7 @@ from nlme.layout import (
     MQ, MC, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_KIND, SP_ERROR, ETA_EXPONENTIAL, COV_LINEAR,
     ERROR_COMBINED,
 )
-from nlme.driver import NlmeFitResult, NlmeShape
+from nlme.driver import NlmeFitResult, NlmeShape, _finite64 as _finite
 from nlme.saem import SW_NCHAIN, SW_NSUB, SW_N1, SW_N2, SW_N3, SW_PSI, SW_ETAP, SW_COVA, SW_WORDS
 
 
@@ -58,11 +58,6 @@ struct SaemSettings(Copyable, Movable):
         self.n_is_samples = 5000
         self.is_df = 4
         self.seed = UInt64(23456)
-
-
-@always_inline
-def _finite(x: Float64) -> Bool:
-    return (x - x) == Float64(0.0)
 
 
 def saem_check(st: SaemSettings, n_sub: Int) raises:

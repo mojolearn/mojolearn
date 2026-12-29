@@ -63,7 +63,6 @@ comptime RECIPE_OPERATION_COUNT = 1
 comptime RECIPE_ADDRESSES = 9
 comptime RECIPE_INTS = 23
 comptime RECIPE_FLOATS = 0
-comptime RECIPE_OPERATIONS_TEXT = "0 recipe -"
 #: _verify_recipe.py FORMAT, NOT_PARAMS
 comptime RECIPE_FORMAT = "mojolearn.recipe.v1"
 #: the C state table's family of Sequential (core/member_families.mojo NN_SEQUENTIAL; WIRE_WAVE1_CONTRACT.md A1)

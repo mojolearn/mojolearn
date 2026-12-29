@@ -97,11 +97,19 @@ comptime OPTIMIZE_CTX_SLOT: StaticString = ("MojolearnOptimizeContextIdenticalV1
 #: the session's context already (x_prep/store_slot.mojo), so a call's whole work follows one queue
 comptime PREPROCESSING_CTX_SLOT: StaticString = ("MojolearnPreprocessingContextIdenticalV3"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPreprocessingContextFastV3")
+#: the kernel SVMs (svm/estimator.mojo) and the Gaussian processes (gaussian_process/estimator.mojo, classifier.mojo), which
+#: read a hand-off X and a search's fold where the slot lies (model_selection/device_query_x.mojo). The SVMs' name is their
+#: own: isolation_forest/estimator.mojo keeps the one it shared with them, and its own queue
+comptime SVM_CTX_SLOT: StaticString = ("MojolearnKernelSvmContextIdenticalV3"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnKernelSvmContextOtherV3")
+comptime GP_CTX_SLOT: StaticString = ("MojolearnGpContextIdenticalV3"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnGpContextOtherV3")
 
 
 def on_session_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is the session's own (module note). Evaluated at compile time."""
     return (name == STRUCTURED_CTX_SLOT or name == DISTANCE_CTX_SLOT or name == IMAGE_CTX_SLOT
+            or name == SVM_CTX_SLOT or name == GP_CTX_SLOT
             or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT
             or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
             or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == PKPD_EXPM_CTX_SLOT

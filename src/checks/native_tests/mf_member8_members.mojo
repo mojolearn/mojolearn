@@ -16,7 +16,7 @@ and the digests tools/mf_member8_digests.py.
                                    RadiusNeighbors' kind 3 until its merge, w520-s2) fits it
     test_neighbors_unknown_kind    NEW of a kind the member does not define (13, the first above the transformers'
                                    11 and 12; 3, merged into 2) is refused ("unknown k-NN member kind")
-    test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; no `route.third` refused; a count
+    test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; a count
                                    min_samples 5 on 4 rows refused in `_optics_size`'s words before the entry is
                                    called; kind mask FIT | EXPORT | IMPORT | IGNORES_Y; PREDICT in scikit-learn's
                                    words; round b: an IMPORT of the arrays exports them back
@@ -226,10 +226,7 @@ def test_optics_words_and_sizes() raises:
         require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_GIL_FREE),
                 "OPTICS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | GIL_FREE")
         call.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 2)
-        require(_raises(1, MEMBER_OP_FIT, call, "holds no OPTICS entry"), "OPTICS fit without route.third")
-        # An entry that is never called: the size refusal comes first.
-        call.route.third = EntryRef(xcluster_member_v2, 0)
-        call.route.has_third = True
+        # (the route's third entry, the OPTICS fit, is never called: the size refusal comes first)
         require(_raises(1, MEMBER_OP_FIT, call,
                         "min_samples must be no greater than the number of samples (4) and >= 2, got 5"),
                 "OPTICS min_samples 5 on 4 rows was not refused in _optics_size's words")

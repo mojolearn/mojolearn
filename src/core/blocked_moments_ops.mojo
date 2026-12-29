@@ -23,6 +23,8 @@ THE PROFILE (one version, every column):
 """
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from core.gemm_contract_leaf import contract_leaf_size  # lane untangle-front: moved unchanged out of gemm/contract
+# one flushed add, left operand first: the only way two partials meet; and the flushed difference
+from core.pinned_scalar import pk_a as bm_add, pk_s as bm_sub
 
 #: Threads per block of every blocked-moment kernel (a version constant).
 comptime BM_TPB = 256
@@ -90,17 +92,6 @@ def bm_tile_pair(tp: Int, t: Int) -> Tuple[Int, Int]:
         rest -= t - i
         i += 1
     return (i, i + rest)
-
-
-@always_inline
-def bm_sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def bm_add(a: Float32, b: Float32) -> Float32:
-    """One flushed add, left operand first: the only way two partials meet."""
-    return ftz(ftz(a) + ftz(b))
 
 
 @always_inline

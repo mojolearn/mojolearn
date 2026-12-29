@@ -47,18 +47,17 @@ the handles).
 
 THE TRAINING ROWS OF A CLONE (kNN, a kernel estimator, GP: MEMBER_BORROWS_FIT kinds). The clone's IMPORT copies every
 block, so a clone of a neighbors member holds its own copy of the training set: O(rows x features) per clone per read.
-Shared read-only storage was weighed and rejected: the one lent form the ABI has (MEMBER_REFS_LENT on IMPORT) is read
-by three members only (hierarchy, Spectral, Gp) and pins words of the META's nested state, which the META's next fit or
-FREE releases while the caller's handle must outlive both (a Python reference to an old fitted KNeighborsClassifier
-keeps its own `_fit_X`). The copy is therefore the contract, bounded by the read: it is paid once per read of a handle
+Shared read-only storage was weighed and rejected: it would pin words of the META's nested state, which the META's next
+fit or FREE releases while the caller's handle must outlive both (a Python reference to an old fitted
+KNeighborsClassifier keeps its own `_fit_X`). The copy is therefore the contract, bounded by the read: it is paid once per read of a handle
 attribute, never by a fit, a predict or any other operation, and only by the caller who asks for the handles.
 
 IS A FITTED CLONE SAFE FOR AN ESTIMATOR THAT KEEPS READING ITS TRAINING ARRAYS (MEMBER_BORROWS_FIT: neighbors, GP,
 kernel ridge ...)? Yes, by THE LIFETIME RULE (core/member_abi.mojo): the C owner's fit sends MEMBER_EXPORT_OWN to the
 meta-estimator after its fit (core/member_host_door.mojo, a kind with MEMBER_BORROWS_FIT, which every META kind
 answers), and the META member forwards it to every nested state (core/ensemble_member.mojo `_export`), so a nested
-state reads only words it owns; its exported block VIEWS point into those words, and IMPORT without
-MEMBER_REFS_LENT (flags 0 here) COPIES every block into the new state. The clone therefore holds its own copy of the
+state reads only words it owns; its exported block VIEWS point into those words, and IMPORT
+COPIES every block into the new state. The clone therefore holds its own copy of the
 training rows and outlives the meta-estimator.
 
 THE PUBLICATION BLOCKS. A member's walk by index may hand out derived PUBLICATION views (coef_ / intercept_ computed

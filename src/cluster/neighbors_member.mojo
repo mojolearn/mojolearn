@@ -1348,9 +1348,6 @@ def _fp_fit_rows(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     route's x_neighbors entry, ONE owned copy into `points` (bytes in float32 words), the fp words set."""
     if call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits fingerprint rows whole (no row index)")
-    if not call[].route.has_second:
-        raise Error("RuntimeError: mojolearn core: the fingerprint metrics need the x_neighbors entry, which this "
-            + "route does not hold")
     var fx = _fp_x(slot, call[].x, estimator, False)
     var metric = fp_knn_metric_word(slot[].metric)
     fp_admit_run(XnDriver(call[].route.second.call), FpRows(fx.address, fx.address, fx.rows, fx.rows, fx.width,
@@ -2943,9 +2940,6 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
                                 want_dist or sort or call[].route.vendor == 0)
     if slot[].fold_base != 0:
         _own_points(slot)  # a fold-built index has no host rows of its own until this gathers them (once)
-    if sort and not call[].route.has_second:
-        raise Error("RuntimeError: mojolearn core: sort_results needs the x_neighbors row sort, which this route "
-            + "does not hold")
     var nq = len(starts) - 1
     # lane w709: a state with metric_params compares the moved rows; the queries are moved once for both passes
     var points = _search_points(slot)
@@ -3704,9 +3698,6 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             slot[].features = slot[].ann.dim
             slot[].fitted = True
         return
-    if not call[].route.has_third:
-        raise Error("NotImplementedError: mojolearn core: this library was built without the " + owner
-            + " operations (an internal error of this build; please report it)")
     var entry = call[].route.third.call
     var on_device = call[].route.vendor != 0
     if operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT:

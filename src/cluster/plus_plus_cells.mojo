@@ -287,12 +287,6 @@ def ff_mean_cell(hi: Float32, lo: Float32, n: Int) -> Float32:
 
 
 @always_inline
-def center_cell(x: Float32, mean: Float32) -> Float32:
-    """`bisect_fit`'s centered word: ftz(ftz(x) - ftz(mean))."""
-    return ftz(ftz(x) - ftz(mean))
-
-
-@always_inline
 def ff_ge(x: FF, y: FF) -> Bool:
     """x >= y, (hi, lo) lexicographic: the one comparison both columns use."""
     if x.hi != y.hi:

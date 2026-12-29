@@ -94,8 +94,6 @@ comptime CHECK_NONE = -9223372036854775808
 #: ints[6] then carry the result object's CLASS NAME (no other library is opened for it), addresses[2] / ints[5] the
 #: method as before; X, fit and the state handle are not read
 comptime CHECK_FORM_RESULT_OBJECT = 1
-#: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime CHECK_OPERATIONS_TEXT = "0 check -"
 
 #: _check_both.py FORMAT, NOT_APPLICABLE, NO_GPU (the words of Python's report)
 comptime CHECK_FORMAT = "mojolearn.check-both.v1"

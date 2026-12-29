@@ -69,23 +69,9 @@ from ensemble.forest_host_predict import (
 comptime GROVE_LANES = 32
 
 
-def _finite_key(value: Float32) -> UInt32:
-    """`finite_key`, `core/forest_inference.mojo:39-44`."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        bits = UInt32(0)
-    if (bits & UInt32(0x80000000)) != UInt32(0):
-        return ~bits
-    return bits ^ UInt32(0x80000000)
-
-
-def _forest_add(a: Float32, b: Float32) -> Float32:
-    """`forest_add`, `core/forest_inference.mojo:34-36`."""
-    return ftz(ftz(a) + ftz(b))
-
-
-def _is_finite(value: Float32) -> Bool:
-    return (bitcast[DType.uint32](value) & UInt32(0x7F800000)) != UInt32(0x7F800000)
+# ensemble/forest_inference.mojo's `finite_key` and `forest_add`, from the leaves that hold them (that file is the device's).
+from core.pinned_scalar import pk_a as _forest_add, pk_finite as _is_finite
+from core.sort_key_words import order_key_zeros_one as _finite_key
 
 
 def _is_infinite(value: Float32) -> Bool:

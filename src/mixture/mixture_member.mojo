@@ -661,13 +661,9 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
 
 
 # ------------------------------------------------------------------ THE OPTION ROUTE (lane P3-M-MIX)
-def _ext_member(call: _Call) raises -> MemberRef:
-    """The x_cluster member entry the option route runs (`route.fourth`; its BGMM entry is `route.third`), or the
-    refusal of a route that holds none. Once per option-route operation."""
-    if not call[].route.has_third or not call[].route.has_fourth:
-        raise Error("NotImplementedError: mojolearn GaussianMixture: this library was built without the fit that "
-            + "these settings need (a covariance_type, init_params, n_init, warm_start or *_init other than the "
-            + "default); an internal error of this build, please report it, or fit with the default settings")
+def _ext_member(call: _Call) -> MemberRef:
+    """The x_cluster member entry the option route runs (`route.fourth`; its BGMM entry is `route.third`): both columns'
+    route rows fill both (cluster/member_route_rows_fam2x.mojo). Once per option-route operation."""
     return MemberRef(call[].route.fourth, 0)
 
 

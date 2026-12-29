@@ -17,10 +17,10 @@ comptime SVC_DEVICE_RESIDENT = 1
 # (operations 2 to 4, a fit whose y and bounds lie in device slots: svm/svm_there_api.mojo, lane w1090f)
 comptime SVC_DEVICE_COUNT = 5
 comptime SVC_DEVICE_FIT_ADDRESSES = 7
-comptime SVC_DEVICE_FIT_INTS = 10
+comptime SVC_DEVICE_FIT_INTS = 7
 comptime SVC_DEVICE_FIT_FLOATS = 5
 comptime SVC_DEVICE_RESIDENT_ADDRESSES = 5
-comptime SVC_DEVICE_RESIDENT_INTS = 11
+comptime SVC_DEVICE_RESIDENT_INTS = 8
 comptime SVC_DEVICE_RESIDENT_FLOATS = 6
 
 # Operations of the shared SVC table (svm/native_descriptor_schema.mojo).
@@ -40,10 +40,10 @@ comptime SVC_TABLE_COUNT = 12
 @fieldwise_init
 struct SvcFitRequest(Copyable, Movable):
     """One binary C-SVC solve. `device_form`: X is the host words at `x` or
-    the fold (`base_id`, `base_rows`, `index_id`) gathered on the device,
+    the device slot a negative `x` names (core/fold_x_device.mojo),
     `scale_gamma` asks the entry to resolve gamma='scale' from its device
-    copy, and `info` receives eight float64 (the five of the short form,
-    then X's finite word, its range word and the gamma solved with).
+    words, and `info` receives eight float64 (the five of the short form,
+    then X's finite word, a 0 and the gamma solved with).
     Otherwise the short form: host words at `x`, five info words, a flagged
     X refused by the entry. `bounds` 0 = unweighted. `nu` above 0 is a
     nu-SVC solve (`c` 1, the bounds the sample weights); 0 a C-SVC one."""
@@ -60,9 +60,6 @@ struct SvcFitRequest(Copyable, Movable):
     var max_iter: Int
     var nochange_steps: Int
     var degree: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     var scale_gamma: Bool
     var device_form: Bool
     var gamma: Float64
@@ -77,8 +74,8 @@ struct SvcQueryRequest(Copyable, Movable):
     """One machine's decisions (or labels, `predict_class`) on `rows`
     queries, written as float32 at `dst`. `resident`: the machine's support
     rows and duals are read from slot `slot` of `lease` (0: uploaded for
-    this call only), the query is the host words at `x` or the fold gathered
-    on the device, and the entry writes X's finite and range words at
+    this call only), the query is the host words at `x` or the device slot a
+    negative `x` names, and the entry writes X's finite word and a 0 at
     `status` (two int32)."""
     var x: Int
     var dual: Int
@@ -93,9 +90,6 @@ struct SvcQueryRequest(Copyable, Movable):
     var predict_class: Bool
     var lease: Int
     var slot: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     var resident: Bool
     var bias: Float64
     var label0: Float64
@@ -121,8 +115,8 @@ struct SvcDrivers(Copyable, Movable):
         """Returns n_support."""
         if r.device_form:
             var a: Array[Int, 7] = [r.x, r.labels, r.dual, r.support, r.vectors, r.info, r.bounds]
-            var p: Array[Int, 10] = [r.rows, r.features, r.kernel, r.max_iter, r.nochange_steps, r.degree,
-                r.base_id, r.base_rows, r.index_id, Int(r.scale_gamma)]
+            var p: Array[Int, SVC_DEVICE_FIT_INTS] = [r.rows, r.features, r.kernel, r.max_iter, r.nochange_steps,
+                r.degree, Int(r.scale_gamma)]
             var f: Array[Float64, 5] = [r.gamma, r.c, r.tol, r.coef0, r.nu]
             return native_descriptor_call_fixed(self.device, SVC_DEVICE_FIT, a, p, f)
         var a: Array[Int, 7] = [r.x, r.labels, r.dual, r.support, r.vectors, r.info, r.bounds]
@@ -133,8 +127,8 @@ struct SvcDrivers(Copyable, Movable):
     def query(self, r: SvcQueryRequest) raises -> Int:
         if r.resident:
             var a: Array[Int, 5] = [r.x, r.dual, r.vectors, r.dst, r.status]
-            var p: Array[Int, 11] = [r.rows, r.features, r.supports, r.kernel, Int(r.predict_class), r.degree,
-                r.lease, r.slot, r.base_id, r.base_rows, r.index_id]
+            var p: Array[Int, SVC_DEVICE_RESIDENT_INTS] = [r.rows, r.features, r.supports, r.kernel,
+                Int(r.predict_class), r.degree, r.lease, r.slot]
             var f: Array[Float64, 6] = [r.bias, r.label0, r.label1, r.gamma, r.cache_mib, r.coef0]
             return native_descriptor_call_fixed(self.device, SVC_DEVICE_RESIDENT, a, p, f)
         var a: Array[Int, 4] = [r.x, r.dual, r.vectors, r.dst]

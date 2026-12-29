@@ -35,21 +35,13 @@ from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 
 from max.gpu import WARP_SIZE, block_dim, block_idx, thread_idx, lane_id
 from max.gpu.primitives.warp import shuffle_xor
-from std.memory import bitcast, stack_allocation
+from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add
+from core.sort_key_words import float_sort_key as _key  # the selectors' `twiddle_in`, every NaN one key after +inf
 
 comptime IIVF_MAX_DIM = 256
-
-
-@always_inline
-def _key(d: Float32) -> UInt32:
-    """`twiddle_in(d, select_min=True)`: unsigned order == float order."""
-    var bits = bitcast[DType.uint32](d)
-    if (bits & UInt32(0x80000000)) != 0:
-        return bits ^ UInt32(0xFFFFFFFF)
-    return bits ^ UInt32(0x80000000)
 
 
 @always_inline

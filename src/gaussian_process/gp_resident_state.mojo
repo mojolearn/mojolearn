@@ -27,11 +27,11 @@ same order, so the bits are the same, in both numeric tiers (the host-list
 route `gpr_predict_host` runs the same launches too).
 
 THE QUERY (lane a7a-device-x-svm-gp-krr, 2026-11-09): a `DeviceQueryX`
-(core/device_query_x.mojo), host words copied once or a cross-validation
-fold gathered on the device, its finite and range words returned with the
-clamp count; the door refuses in scikit-learn's wording. The synchronising
-`_gpc_upload_checked` scan (DEVIATION 1768 text) is gone from this route.
-A fold runs on the fold store's context with lease 0.
+(model_selection/device_query_x.mojo), host words copied once or a device
+slot (a hand-off X, a search's fold) read where it lies, its status words
+returned with the clamp count; the member refuses in scikit-learn's wording.
+The synchronising `_gpc_upload_checked` scan (DEVIATION 1768 text) is gone
+from this route.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fitted_resident_store import (
@@ -43,7 +43,7 @@ from core.fitted_resident_store import (
 from gaussian_process.checks.kernels import GPKernelSpec, gp_kernel_diag, gp_validate_kernel
 from gaussian_process.estimator import _family_ctx
 # TOMBSTONE: _gpc_upload_checked on the resident GPR query (the synchronising first-non-finite scan, DEVIATION 1768 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the result (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
-from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import resident_query_x, resident_query_x_done
 from gaussian_process.gpr_resident import gpr_predict_dev
 from gaussian_process.gp_resident_store import gp_resident_store
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -106,16 +106,15 @@ def gpr_predict_resident_device(
     var_addr: Int,
     std_addr: Int,
     clamped_addr: Int,
-    fold: QueryFold = QueryFold.none(),
     targets: Int = 1,
     scales: Int = 0,
 ) raises -> Tuple[Int, Int32, Int32]:
     """`gpr_predict_ptr_device` with X_train_, alpha_ and L_ read from the
     lease's device copies (uploaded from these addresses at the first call
     of the lease, and again only when one of them changed). The query is
-    host words at `xs_addr` or the device fold `fold`. The refusals are the
+    host words at `xs_addr` or the device slot a negative word names. The refusals are the
     pointer route's, in its order, except the query's finite test: returns
-    (clamp count, finite word, range word), the door refusing a flagged
+    (clamp count, the two status words), the member refusing a flagged
     query and discarding the outputs. `targets`, `scales`: `gpr_predict_dev`."""
     if info != 0:
         raise Error(
@@ -140,20 +139,17 @@ def gpr_predict_resident_device(
     var kss = gp_kernel_diag(kernel)
 
     var store = gp_resident_store()
-    var ctx = query_context(fold, _family_ctx())
+    var ctx = _family_ctx()
     # fix-svc-query-resident: the lease's held query buffers (per-call for
-    # a fold or lease 0; core/query_x_held.mojo).
-    var qx = resident_query_x(store, ctx, lease, xs_addr, n_star, n_features, fold)
-    # A fold runs on the fold store's context: its fresh model is uploaded
-    # for this call (lease 0), never kept under the family context's lease.
-    var use_lease = 0 if fold.active() else lease
-    var model = fitted_resident_view(store, ctx, use_lease, 0, [xt_addr, dual_addr],
+    # lease 0; core/query_x_held.mojo).
+    var qx = resident_query_x(store, ctx, lease, xs_addr, n_star, n_features)
+    var model = fitted_resident_view(store, ctx, lease, 0, [xt_addr, dual_addr],
                                      [n_train * n_features, n_train * targets])
     var dx = model.bufs[0].copy()
     var ddual = model.bufs[1].copy()
     var dl: DeviceBuffer[DType.float32]
     if return_std:
-        var factor = fitted_resident_view(store, ctx, use_lease, 1, [l_addr], [n_train * n_train])
+        var factor = fitted_resident_view(store, ctx, lease, 1, [l_addr], [n_train * n_train])
         dl = factor.bufs[0].copy()
         _ = factor^
     else:

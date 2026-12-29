@@ -1,8 +1,8 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -1838,7 +1838,7 @@
-         fp^, 3 + 2 * n, 6 * n, 3 * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
+@@ -1874,7 +1874,7 @@
+         fp^, 3 + 2 * n, 6 * n, 3 * n, Int(result.unsafe_ptr()))
      var found = xl_isotonic_fit_run(request, increasing == 2, call[].y.data)
      var rising = found[0]
 -    if found[1]:

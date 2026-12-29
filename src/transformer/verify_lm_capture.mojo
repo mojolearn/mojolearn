@@ -50,7 +50,11 @@ from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, JSON_FALSE, json_parse, json_member, json_kind,
     json_count, json_item, json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int,
-    json_add_null, json_put, json_push, json_write, json_escape_into,
+    json_add_null, json_put, json_push,
+)
+from core.verify_text import (
+    verify_answer as _answer, verify_bytes_text as _bytes_text, verify_doc_text as _doc_text, verify_quoted as _quoted,
+    verify_read_text as _read_file_text, verify_text_list as _text_list,
 )
 from transformer.hf_config_plan import hf_plan_for
 from transformer.causal_lm_core import (
@@ -76,35 +80,9 @@ comptime _SAMPLE_SEED = UInt64(0xFEDCBA9876543210)
 # ---------------------------------------------------------------- small JSON and text helpers
 
 
-def _bytes_text(bytes: List[UInt8]) -> String:
-    """A UTF-8 byte list as a String (one copy)."""
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
-
-
-def _quoted(text: String) raises -> String:
-    """`text` as a JSON string (quotes and escapes)."""
-    var out = List[UInt8]()
-    json_escape_into(out, text)
-    return _bytes_text(out)
-
-
-def _text_list(text: String) -> List[UInt8]:
-    """A String's UTF-8 bytes as a list."""
-    var out = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one small text's bytes: a config, a header)
-        out.append(view[i])
-    return out^
-
-
 def _write_file(path: String, bytes: List[UInt8]) raises:
     with open(path, "w") as fh:
         fh.write_bytes(Span(bytes))
-
-
-def _read_file_text(path: String) raises -> String:
-    with open(path, "r") as fh:
-        return fh.read()
 
 
 def _file_sha256(path: String) raises -> String:
@@ -691,27 +669,6 @@ def _all_true(checks: List[Tuple[String, Bool]]) -> Bool:
         if not checks[k][1]:
             return False
     return True
-
-
-def _doc_text(doc: JsonDoc, root: Int) raises -> String:
-    var dst = List[UInt8]()
-    json_write(doc, root, dst)
-    dst.append(UInt8(10))
-    return _bytes_text(dst)
-
-
-def _answer(lines: List[String], code: Int, report_text: String) raises -> String:
-    """THE ANSWER of a verify command (the form of verify_recipe's): {"lines": the old command's printed lines,
-    "exit": its exit code, "report": the report}. An adapter's CLI prints the lines and exits with the code."""
-    var t = String('{"lines": [')
-    for k in range(len(lines)):  # small-loop(the printed lines: one or two)
-        if k > 0:
-            t += ", "
-        t += _quoted(lines[k])
-    t += '], "exit": ' + String(code) + ', "report": '
-    t += report_text if report_text.byte_length() > 0 else String("null")
-    t += "}"
-    return t^
 
 
 def generation_capture(device: String) raises -> String:

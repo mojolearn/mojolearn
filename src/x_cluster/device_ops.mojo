@@ -115,7 +115,8 @@ from mixture.checks.mstep import (
 )
 from mixture.nk_order import GMM_NK_CHUNK, gmm_nk_levels_floats
 from x_cluster.ops import ClusterOps
-from x_cluster.post_bodies import single_walk_cell  # lane w702a: one step of the single-linkage walk, both columns
+from core.sort_key_words import order_key_zeros_one
+from x_cluster.post_bodies import single_walk_cell # lane w702a: one step of the single-linkage walk, both columns
 from x_cluster.optics_xi_device import optics_xi_device
 # x_cluster/meanshift_fast.mojo and x_cluster/minibatch_fast.mojo are fast-only: only their gates are read here;
 # `meanshift_fast_grid` and `minibatch_fast_steps` are imported inside the gates' branches (DeviceOps.meanshift,
@@ -467,11 +468,7 @@ def _ap_key(v: Float32, k: Int) -> UInt64:
     order in the high word (-0.0 folded onto +0.0, which `>` treats as
     equal), the LOWER index winning in the low word. The row's max and its
     lowest index come from one integer max, never a float compare."""
-    var b = bitcast[DType.uint32](v)
-    if b == UInt32(0x80000000):
-        b = UInt32(0)
-    var ok = (b ^ UInt32(0x80000000)) if (b & UInt32(0x80000000)) == UInt32(0) else ~b
-    return (UInt64(ok) << 32) | UInt64(UInt32(0xFFFFFFFF) - UInt32(k))
+    return (UInt64(order_key_zeros_one(v)) << 32) | UInt64(UInt32(0xFFFFFFFF) - UInt32(k))
 
 
 @always_inline
@@ -1220,15 +1217,7 @@ comptime AGG_RESCAN_BLOCKS = 128
 comptime AGG_NONE = UInt64(0xFFFFFFFFFFFFFFFF)
 
 
-@always_inline
-def _agg_key(v: Float32, k: Int) -> UInt64:
-    """Ascending in v (-0.0 folded onto +0.0, which `<` treats as equal),
-    then ascending in k."""
-    var b = bitcast[DType.uint32](v)
-    if b == UInt32(0x80000000):
-        b = UInt32(0)
-    var o = (b ^ UInt32(0x80000000)) if (b & UInt32(0x80000000)) == UInt32(0) else ~b
-    return (UInt64(o) << 32) | UInt64(UInt32(k))
+from x_cluster.post_bodies import order_key as _agg_key  # ascending in the value (both zeros one), then in the index
 
 
 @always_inline

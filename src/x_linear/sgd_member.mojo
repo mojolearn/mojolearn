@@ -79,16 +79,11 @@ needs the first three (and `call.classes` for a classifier).
 Family block `SGD_MEMBER_BLOCK_FIT_LOOP` (export only, after a FIT):
 float64 [epochs run, loop milliseconds], the public `fit_loop_`.
 
-Flags the public doors pass (lane typed-core-L1 wave 4g,
-providers/python/member_xlinear_boundary_door.mojo `xl_sgd_public_fit`):
-FIT: `MEMBER_CODES_ADMITTED` (the door encoded y and refused one class; the
-two checks are not repeated), `MEMBER_CW_GIVEN` (+ `_BALANCED`: the door's
-own class-weight table in `call.y_given`, in place of word 18 and its
-tail). PREDICT / DECISION / PREDICT_PROBA / SCORE_SAMPLES:
-`MEMBER_X_UNTESTED` (the door deferred X's finite test to the decision
-entry: one status word only then, the same refusal after). PREDICT_PROBA
-also: family flag `SGD_MEMBER_PROBA_ASKED` (the door read the current
-loss='log_loss' on this call; word 19, the fit's loss, is not consulted).
+Flags the core passes: FIT: `MEMBER_CW_GIVEN` (a class_weight dict's k
+weights in `call.y_given`, in place of word 18 and its tail). PREDICT /
+DECISION / PREDICT_PROBA / SCORE_SAMPLES: `MEMBER_X_UNTESTED` (X's finite
+test is the decision entry's: one status word only then, the same refusal
+after).
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
@@ -113,12 +108,13 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
-    MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_CODES_ADMITTED,
+    MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN,
     MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY,
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
-from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_into, member_fold_store_ready
+from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_into
+from x_linear.route_slot import xl_route_slot_x as _route_slot_x
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
@@ -137,7 +133,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
-    XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_slot_x_held, xl_run_status_refuse,
+    XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_run_status_refuse,
 )
 from core.softplus32 import softplus32 as _softplus
 from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
@@ -182,21 +178,6 @@ comptime SGD_MEMBER_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY
 # Family block (lane w698): an averaged fit's float32 2 x (T features + T) words [the last iterate | the running averages],
 # in the save walk (scikit-learn pickles _standard_coef / _average_coef): the next partial_fit continues both.
 comptime SGD_MEMBER_BLOCK_AVERAGE = MEMBER_BLOCK_FAMILY + 1
-# Family flag of PREDICT_PROBA (lane typed-core-L1 wave 4h; the value
-# 70368744177664 is the coordinator's, 64-bit flag word): the caller read the
-# estimator's CURRENT loss as 'log_loss' on this call (as the old public door
-# did per call), so the probabilities are served whatever loss the state was
-# fitted with (word 19 is not consulted). 0 (the default, every other
-# caller): word 19 decides.
-comptime SGD_MEMBER_PROBA_ASKED = 70368744177664
-# Family flag of PREDICT / DECISION / PREDICT_PROBA / SCORE_SAMPLES / SCORE
-# (lane R2-LIN; 2^47, this file's next free family-local bit): the caller
-# PUBLISHED the state's COEF / INTERCEPT blocks as the estimator's coef_ /
-# intercept_ (offset_) views, so the decision reads THOSE words on this call
-# (`_block_now`), as the old public door built its block from coef_ /
-# intercept_ on every call: an in-place write to the views reaches it. 0 (the
-# default, META callers, whose states publish nothing): the block kept at fit.
-comptime SGD_MEMBER_VIEWS_READ = 140737488355328
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -216,9 +197,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     # export views; SGDOneClassSVM's intercept word is its offset_.
     var record: List[Float32]
     # The decision block: T rows of [coef | intercept] (SGDOneClassSVM:
-    # [coef | -offset]), kept at fit for callers that publish no views;
-    # `plain` [coef | 0] is SGDOneClassSVM's raw score. A caller with
-    # SGD_MEMBER_VIEWS_READ reads `record` instead (`_block_now`). An import
+    # [coef | -offset]), kept at fit;
+    # `plain` [coef | 0] is SGDOneClassSVM's raw score. An import
     # stages its coefficient words in `block` until DONE.
     var block: List[Float32]
     var plain: List[Float32]
@@ -326,8 +306,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
     # trace is in fx-gil-RESULT.md, round 4): the store has its own lock;
     # every operation is calls of the x_linear operations entry (fit, class
     # prep, decisions, and for the expansion kinds the Spearman, Huber and
-    # best-alpha words) on per-call buffers, never a device fold
-    # (XL_OP_FIT_FOLD is not sent: no model-selection store is read), and the
+    # best-alpha words) on per-call buffers or the slots the request names, and the
     # metrics R^2 entry with no weights (no base helper is called). The entry
     # touches no CPython or GIL; the state it reaches (the x_linear context,
     # the pinned download stages) has its own lock. On a GPU route the
@@ -588,12 +567,9 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var k = 0
     if _classifier(kind):
         k = call[].classes
-        # MEMBER_CODES_ADMITTED (lane typed-core-L1 wave 4g): the public door
-        # encoded the codes and refused one class; these two repeats are skipped.
-        if (call[].flags & MEMBER_CODES_ADMITTED) == 0:
-            _codes_view(call[].y, n, "y", estimator)
-            if k < 2:
-                raise Error("mojolearn " + estimator + ": y has one class")
+        _codes_view(call[].y, n, "y", estimator)
+        if k < 2:
+            raise Error("mojolearn " + estimator + ": y has one class")
     elif kind == SGD_MEMBER_ONE_CLASS:
         k = 1
     else:
@@ -612,8 +588,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         has_sw = 1
     var p = slot[].params.copy()
     var problems = k if k > 2 else 1
-    if partial and _classifier(kind) and ((call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0
-            or ((call[].flags & MEMBER_CW_GIVEN) == 0 and p[18] == 1.0)):
+    if partial and _classifier(kind) and (call[].flags & MEMBER_CW_GIVEN) == 0 and p[18] == 1.0:
         # scikit-learn's partial_fit refusal (a batch's class counts are not the data's), before the state is touched
         raise Error("ValueError: class_weight 'balanced' is not supported for partial_fit. In order to use "
             + "'balanced' weights, use compute_class_weight('balanced', classes=classes, y=y). In place of y you "
@@ -707,12 +682,11 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
             unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(parts.unsafe_ptr().unsafe_offset(n * (1 + has_sw)).unsafe_offset(start_words))),
                           src=order.unsafe_ptr(), count=n)
     # word 18: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3).
-    # MEMBER_CW_GIVEN (lane typed-core-L1 wave 4g): the public door's own
-    # class-weight table (`xl_class_weights_unpack`) in call.y_given, read where
-    # it lies, in place of word 18 and its tail.
+    # MEMBER_CW_GIVEN: a dict's k weights the core matched to this fit's classes,
+    # in call.y_given, read where they lie, in place of word 18 and its tail.
     var given_cw = _classifier(kind) and (call[].flags & MEMBER_CW_GIVEN) != 0
     var weighted_classes = _classifier(kind) and (p[18] != 0.0 or given_cw)
-    var balanced = weighted_classes and (((call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0) if given_cw else p[18] == 1.0)
+    var balanced = weighted_classes and not given_cw and p[18] == 1.0
     if given_cw and (not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k):
         raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
             + " host float32 words")
@@ -730,7 +704,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var n_out = sgd_result_words(problems, d, max_iter if keep else 0, avg_a > 0)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_SGD, call[].x.data, n * d, n, d, y, y_words,
-        ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
+        ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()))
     if weighted_classes:
         # 'balanced': the class-weight step writes the k weights the fit
         # takes as its last float parameters (`xl_class_fit_run`); a dict:
@@ -744,10 +718,10 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
                 class_weight = member_cw_table_f32(p, SGD_MEMBER_PARAMS, k, "class_weight contains labels absent from y")
             table = Int(class_weight.unsafe_ptr())
         var prep = XlClassPrepRequest(True, call[].y.data, 0, table, 0, n, k, balanced, False)
-        _ = xl_class_fit_run(request, prep)
+        xl_class_fit_run(request, prep)
         _ = class_weight^
     else:
-        _ = xl_fit_run(request)
+        xl_fit_run(request)
     _ = parts^
     _ = block^  # the block's slot, read by the fit through its word
     _ = len(order)  # (its words were uploaded into the block, which waited, or copied into `parts`)
@@ -834,36 +808,6 @@ def _keep(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes
     slot[].classes = classes
 
 
-def _block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32], raw: Bool = False) -> Int:
-    """The address of THIS call's decision block (T rows of [coef |
-    intercept]). Without SGD_MEMBER_VIEWS_READ: the block kept at fit (`raw`:
-    `plain`), no work. With it (the public doors): read from the held
-    record, the words the public coef_ and
-    intercept_ / offset_ views publish, so an in-place write to those views
-    reaches the next decision as it reached the old door, which built the
-    block from coef_ / intercept_ on every call (f2ed0dbf1e
-    bindings/x_linear_common_unpack.mojo `_xl_block`). One decision row (a
-    regressor, a binary classifier): the record IS the block ([coef d |
-    intercept 1]), no copy. T > 1 rows: the block built into `scratch`, the
-    old door's per-call T x (d + 1) copy. SGDOneClassSVM: [coef | -offset]
-    (`raw`: [coef | 0], score_samples), the old door's per-call
-    `Array.from_list([-offset], '<f4')` block. Lane R2-LIN: the block kept at
-    fit, read by the public doors since 8b693c1bca, hid such writes."""
-    if (call[].flags & SGD_MEMBER_VIEWS_READ) == 0:
-        return Int(slot[].plain.unsafe_ptr()) if raw else Int(slot[].block.unsafe_ptr())
-    var outputs = slot[].outputs
-    var d = slot[].features
-    var words = Int(slot[].record.unsafe_ptr())
-    var one_class = _kind(slot) == SGD_MEMBER_ONE_CLASS
-    if outputs == 1 and not one_class:
-        return words
-    scratch = List[Float32](unsafe_uninit_length=outputs * (d + 1))
-    xl_run_block(Int(scratch.unsafe_ptr()), words, words + 4 * outputs * d, outputs, d)
-    if one_class:
-        scratch[d] = Float32(0.0) if raw else -slot[].record[d]
-    return Int(scratch.unsafe_ptr())
-
-
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
@@ -877,11 +821,10 @@ def _query(slot: _SlotP, call: _CallP) raises:
 
 def _scores_into(slot: _SlotP, call: _CallP, dst: Int, raw: Bool = False) raises:
     """float32 X @ coef + intercept of each row and decision row (`raw`:
-    SGDOneClassSVM's X @ coef, `_block_now`)."""
+    SGDOneClassSVM's X @ coef, the state's `plain` block)."""
     if call[].x.rows == 0:
         return
-    var scratch = List[Float32]()
-    var block = _block_now(slot, call, scratch, raw)
+    var block = Int(slot[].plain.unsafe_ptr()) if raw else Int(slot[].block.unsafe_ptr())
     # MEMBER_X_UNTESTED (lane typed-core-L1 wave 4g): the public door deferred
     # X's finite test to this decision entry (`_xl_status`): one status word
     # only then, the same refusal after (`xl_run_status_refuse`).
@@ -892,7 +835,6 @@ def _scores_into(slot: _SlotP, call: _CallP, dst: Int, raw: Bool = False) raises
         status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data, block, dst,
         call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 0, 0, status_at))
-    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -908,11 +850,9 @@ def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
-    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_CODES, call[].x.data,
-        _block_now(slot, call, scratch), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         not one_class, -1 if one_class else 0, 1, 0, status_at))
-    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -959,7 +899,7 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     rows x classes."""
     if _kind(slot) != SGD_MEMBER_CLASSIFIER:
         member_unsupported(_name(slot), MEMBER_OP_PREDICT_PROBA)
-    if (call[].flags & SGD_MEMBER_PROBA_ASKED) == 0 and slot[].params[19] == 0.0:
+    if slot[].params[19] == 0.0:
         raise Error("AttributeError: probability estimates are not available for this SGDClassifier's loss "
             + "(only loss='log_loss')")
     _query(slot, call)
@@ -981,11 +921,9 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
-    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_ROWS, call[].x.data,
-        _block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_SIGMOID,
+        Int(slot[].block.unsafe_ptr()), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_SIGMOID,
         False, 0, 0, ROWS_SGD_PROBA, status_at))
-    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -1292,17 +1230,6 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
     return 0
 
 
-def _route_slot_x(call: _CallP) -> Bool:
-    """THE FOLD X WORD on this route: a GPU image whose x_linear entry
-    reads it (XL_HAS_SLOT_X) and ships the x_prep family store. Asked with
-    the capabilities only."""
-    if call[].route.device != DEVICE_GPU:
-        return False
-    if not xl_slot_x_held(call[].route.entry.call):
-        return False
-    return member_fold_store_ready(call)
-
-
 def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     """An operation over the rows `call.row_index` of the WHOLE host X
     (core/member_fold_x.mojo): X resident in the caller's scope, the fold's
@@ -1340,15 +1267,9 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     call[].y = y
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:

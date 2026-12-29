@@ -12,15 +12,9 @@ from core.native_json_value import (
     JsonDoc, JSON_OBJECT, json_parse, json_member, json_kind, json_count, json_item, json_string,
 )
 
+from core.verify_text import verify_text_list as _text_list
+
 comptime GRAPH_FORMAT = "mojolearn-graph-verification-core/1"
-
-
-def _text_list(text: String) -> List[UInt8]:
-    var dst = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one report's bytes)
-        dst.append(view[i])
-    return dst^
 
 
 def _graph_side(doc: JsonDoc, root: Int, label: String, mut errors: List[String], mut names: List[String]) raises:

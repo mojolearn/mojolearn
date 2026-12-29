@@ -21,12 +21,7 @@ from xtrees.common.weight_compact_host import host_all_unit
 from std.memory import unsafe_memcpy
 from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side  # lane w1101b
 
-@always_inline
-def _aux_key(x: Float32) -> UInt32:
-    var bits = bitcast[DType.uint32](x)
-    if (bits&UInt32(0x7fffffff)) == 0:
-        bits = 0
-    return ~bits if (bits&UInt32(0x80000000)) != 0 else bits^UInt32(0x80000000)
+from core.sort_key_words import order_key_zeros_one as _aux_key
 
 #: MISSING (lane w1101b; the walk's trailing compile-time parameter, False in every instantiation there was before,
 #: whose statements are as they were): the model is a MISSING model (ensemble/missing_side.mojo, THE PREDICTION'S

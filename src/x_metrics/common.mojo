@@ -18,7 +18,6 @@ through `identical_mul` (DEVIATION 6105), and no computed NaN reaches an output
 (DEVIATION 6103). Integer slots are read and written with `ldi`/`sti`: a small
 integer's bits are a subnormal float and `ftz` would zero them.
 """
-from std.memory import bitcast
 from std.sys.compile import is_defined
 from checks.numerics import ftz
 
@@ -88,23 +87,13 @@ def is_nan(x: Float32) -> Bool:
     return x != x
 
 
-@always_inline
-def key(x: Float32) -> UInt32:
-    """DEVIATION 6101: a total order on float32 words: negatives below
-    positives, -0.0 below +0.0, NaN last. Every sort in the lane orders by
-    it, ties broken by the row index."""
-    if x != x:
-        return UInt32(0xFFFFFFFF)
-    var b = bitcast[DType.uint32](x)
-    if (b & UInt32(0x80000000)) != UInt32(0):
-        return ~b
-    return b | UInt32(0x80000000)
+# DEVIATION 6101: a total order on float32 words: negatives below positives, -0.0 below +0.0, NaN last. Every sort in the
+# lane orders by it, ties broken by the row index.
+from core.sort_key_words import order_key_nan_last as key
 
 
-@always_inline
-def fadd(a: Float32, b: Float32) -> Float32:
-    """One flushed add: the only way two partial sums meet."""
-    return ftz(ftz(a) + ftz(b))
+# One flushed add: the only way two partial sums meet.
+from core.pinned_scalar import pk_a as fadd
 
 
 @always_inline

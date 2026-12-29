@@ -19,8 +19,8 @@ from x_linear.ridge_scoring import XlRidgeScorer, ridge_best_mean  # RidgeCV's `
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_linear.linear_entry_table_ext import (
-    XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
-    XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
+    XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
+    XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
 )
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY  # lane w550-a3a
 # lane w611a: the requests' sizes are the admission's own counts (fixed arrays: a literal of another length does not
@@ -90,13 +90,6 @@ def xl_slot_x_held(entry: NativeDescriptorCall) -> Bool:
         return False
 
 
-def xl_fit_fold_held(entry: NativeDescriptorCall) raises -> Bool:
-    """Whether the binding behind `entry` fits a model-selection fold from
-    rows resident on the device (XL_OP_FLAGS, XL_HAS_FIT_FOLD)."""
-    var flags = native_descriptor_call(entry, XL_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
-    return (flags & XL_HAS_FIT_FOLD) != 0
-
-
 def xl_run_fit_ints(header: List[Int], ip: List[Int]) -> List[Int]:
     """A fit request's Int words: its fixed header, then the route's
     integer hyperparameters (core/linear_entry_table_ext.mojo)."""
@@ -119,23 +112,6 @@ def xl_run_fit(entry: NativeDescriptorCall, algo: Int, x_addr: Int, x_size: Int,
     if kept != 0:
         addresses.append(kept)
     return native_descriptor_call(entry, XL_OP_FIT, addresses, xl_run_fit_ints(header, ip), fp)
-
-
-def xl_run_fit_fold(entry: NativeDescriptorCall, algo: Int, base_id: Int, base_rows: Int, index_id: Int, n: Int,
-                    d: Int, y_addr: Int, y_size: Int, ip: List[Int], fp: List[Float64], n_out: Int, n_fw: Int,
-                    n_iw: Int, out_addr: Int) raises -> Tuple[Int, Int]:
-    """One XL_OP_FIT_FOLD call: the fit of a model-selection fold whose
-    rows the entry gathers on the device out of the resident base. Returns
-    the fold's (finite, range) status words (0 = clear) for
-    core/admitted_refusals.mojo door_rows_refuse."""
-    var words = List[Int](length=2, fill=0)
-    var header: List[Int] = [algo, base_id, base_rows, index_id, n, d, n * d, y_size, n_out, max(n_fw, 1),
-                             max(n_iw, 1), len(ip), len(fp)]
-    _ = native_descriptor_call(entry, XL_OP_FIT_FOLD, [y_addr, out_addr, Int(words.unsafe_ptr())],
-                               xl_run_fit_ints(header, ip), fp)
-    var status = (words[0], words[1])
-    _ = words^
-    return status
 
 
 def xl_run_status_refuse(word_addr: Int, est: String) raises:
@@ -659,18 +635,18 @@ def xl_ard_kept_run(lambdas: Int, d: Int, threshold: Float64, dst: Int) -> Int:
 
 
 # ------------------------------------------------------------------ fits
-# RUN of the fit operations: one typed request per XL_OP_FIT /
-# XL_OP_FIT_FOLD call (UNPACK: bindings/x_linear_common_unpack.mojo
-# `xl_fit_build` and each group's bindings/x_linear_<group>_unpack.mojo).
+# RUN of the fit operations: one typed request per XL_OP_FIT call, built by
+# the members (x_linear/xlinear_member.mojo, sgd_member.mojo) and the
+# functions (x_linear/linear_fn_entry.mojo).
 
 
 struct XlFitRequest(Movable):
     """One fit call of the x_linear operations entry: the route `algo`, X
-    as `x_size` float32 words at `x` (n rows of d), the `y_size` 32-bit
-    target words at `y`, the route's integer and float hyperparameters and
-    the `n_out` float32 result words at `dst` (`n_fw` / `n_iw`: the float
-    and int work words). `fold`: X is a model-selection fold resident on
-    the device (`base_id`, `base_rows`, `index_id`; no host words)."""
+    as `x_size` float32 words at `x` (n rows of d; a device slot, a search's
+    fold among them, by THE FOLD X WORD, core/fold_x_device.mojo), the
+    `y_size` 32-bit target words at `y`, the route's integer and float
+    hyperparameters and the `n_out` float32 result words at `dst` (`n_fw` /
+    `n_iw`: the float and int work words)."""
     var entry: NativeDescriptorCall
     var algo: Int
     var x: Int
@@ -685,16 +661,11 @@ struct XlFitRequest(Movable):
     var n_fw: Int
     var n_iw: Int
     var dst: Int
-    var fold: Bool
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     #: XL_OP_FIT's fourth address (lane w708c; 0: none): the slot that keeps Ridge's leave-one-out predictions
     var kept: Int
 
     def __init__(out self, entry: NativeDescriptorCall, algo: Int, x: Int, x_size: Int, n: Int, d: Int, y: Int,
-                 y_size: Int, var ip: List[Int], var fp: List[Float64], n_out: Int, n_fw: Int, n_iw: Int, dst: Int,
-                 fold: Bool, base_id: Int, base_rows: Int, index_id: Int):
+                 y_size: Int, var ip: List[Int], var fp: List[Float64], n_out: Int, n_fw: Int, n_iw: Int, dst: Int):
         self.entry = entry
         self.algo = algo
         self.x = x
@@ -709,24 +680,14 @@ struct XlFitRequest(Movable):
         self.n_fw = n_fw
         self.n_iw = n_iw
         self.dst = dst
-        self.fold = fold
-        self.base_id = base_id
-        self.base_rows = base_rows
-        self.index_id = index_id
         self.kept = 0
 
 
-def xl_fit_run(request: XlFitRequest) raises -> Tuple[Int, Int]:
-    """One fit call into `request.dst`. Returns a device fold's (finite,
-    range) status words, (0, 0) for a fit from host words."""
-    if request.fold:
-        return xl_run_fit_fold(request.entry, request.algo, request.base_id, request.base_rows, request.index_id,
-                               request.n, request.d, request.y, request.y_size, request.ip, request.fp,
-                               request.n_out, request.n_fw, request.n_iw, request.dst)
+def xl_fit_run(request: XlFitRequest) raises:
+    """One fit call into `request.dst`."""
     _ = xl_run_fit(request.entry, request.algo, request.x, request.x_size, request.n, request.d, request.y,
                    request.y_size, request.ip, request.fp, request.n_out, request.n_fw, request.n_iw, request.dst,
                    request.kept)
-    return (0, 0)
 
 
 def xl_isotonic_fit_run(request: XlFitRequest, auto: Bool, targets: Int) raises -> Tuple[Bool, Bool]:
@@ -737,7 +698,7 @@ def xl_isotonic_fit_run(request: XlFitRequest, auto: Bool, targets: Int) raises 
     x_linear/spearman_rule.mojo; it is the fit's first Int word.
     Returns (increasing, check_increasing warns)."""
     if not auto:
-        _ = xl_fit_run(request)
+        xl_fit_run(request)
         return (request.ip[0] != 0, False)
     var words = List[Int64](length=6, fill=Int64(0))
     var columns: Array[Int, XL_SPEARMAN_ADDRESSES] = [request.x, targets, Int(words.unsafe_ptr())]
@@ -759,7 +720,7 @@ def xl_huber_fit_run(request: XlFitRequest, targets: Int, flags: Int, link: Int,
     first d + 1 result words are [coef | intercept], the one-row
     coefficient block the flags call reads as it is; `scale` is the word
     after them (`float(scale_) * epsilon`, one binary64 product)."""
-    _ = xl_fit_run(request)
+    xl_fit_run(request)
     var d = request.d
     var thr = Float64(xl_run_word(request.dst, d + 1)) * epsilon
     var addresses: List[Int] = [request.x, request.dst, targets, flags]
@@ -833,24 +794,24 @@ def xl_row_weights_check(address: Int, n: Int) raises:
     admitted_weights_run(address, address, n, False)
 
 
-def xl_class_fit_run(request: XlFitRequest, prep: XlClassPrepRequest) raises -> Tuple[Int, Int]:
+def xl_class_fit_run(request: XlFitRequest, prep: XlClassPrepRequest) raises:
     """A classifier fit: the class-weight step when the fit has one, then
     the fit call. ALGO_SGD takes the k class weights as its last float
     parameters (`xl_sgd_class_floats`); ALGO_RIDGE reads the n row weights
     the step wrote behind the class codes (`prep.rows` addresses the second
-    n target words), checked as the weight admission checks them. Returns
-    a device fold's (finite, range) status words, (0, 0) otherwise."""
+    n target words), checked as the weight admission checks them."""
     if not prep.active:
-        return xl_fit_run(request)
+        xl_fit_run(request)
+        return
     _ = xl_class_prep_run(request.entry, prep)
     if request.algo == ALGO_SGD:
         var fp = request.fp.copy()
         xl_sgd_class_floats(fp, prep.class_weight, prep.k)
         _ = xl_run_fit(request.entry, request.algo, request.x, request.x_size, request.n, request.d, request.y,
                        request.y_size, request.ip, fp, request.n_out, request.n_fw, request.n_iw, request.dst)
-        return (0, 0)
+        return
     xl_row_weights_check(prep.rows, prep.n)
-    return xl_fit_run(request)
+    xl_fit_run(request)
 
 
 def xl_logcv_fit_run(request: XlFitRequest, prep: XlClassPrepRequest, stratified: Bool, folds: Int) raises:
@@ -858,7 +819,7 @@ def xl_logcv_fit_run(request: XlFitRequest, prep: XlClassPrepRequest, stratified
     among the fit's target words when the fit is weighted), then the one fit
     call."""
     xl_logcv_prep_run(request.entry, prep, stratified, folds)
-    _ = xl_fit_run(request)
+    xl_fit_run(request)
 
 
 def xl_logcv_prep_run(entry: NativeDescriptorCall, prep: XlClassPrepRequest, stratified: Bool, folds: Int) raises:

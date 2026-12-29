@@ -28,6 +28,7 @@ pointers and has no launch, allocation or GPU import in it, so it inlines into a
 (the host column, `core/host_column.mojo`) alike.
 """
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul
+from core.pinned_scalar import pk_m as m1_da_log  # S15's backward: dA_log = dA * A, A read from the recorded stage
 from autograd.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
 from gemm.checks.gemm_fold import (
     GEMM_FOLD_SLOTS,
@@ -91,12 +92,6 @@ def m1_skip_grads(dskv: Float32, d_val: Float32, uv: Float32) -> Tuple[Float32, 
 def m1_a_from_a_log(a_log: Float32) -> Float32:
     """S15: `A = -exp(A_log)`."""
     return -ftz(identical_exp(ftz(a_log)))
-
-
-@always_inline
-def m1_da_log(da: Float32, av: Float32) -> Float32:
-    """S15's backward: `dA_log = dA * A`, A read from the recorded stage."""
-    return ftz(identical_mul(ftz(da), ftz(av)))
 
 
 # ================================================================ whole-thread bodies of the block kernels

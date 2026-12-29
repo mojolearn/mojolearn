@@ -20,6 +20,7 @@ Before this lane the whole sum was ONE thread's ascending chain over n (n up
 to the GP's training rows). For n <= 256 the words are unchanged.
 """
 from checks.numerics import ftz, identical_log, identical_mul, identical_mul_add
+from core.pinned_scalar import pk_a as logdet_pair  # the tree's node
 
 comptime LOGDET_BLOCK = 256
 comptime _LD_STACK = 48
@@ -38,11 +39,6 @@ def logdet_part(diag: MutPointer[Float32, MutAnyOrigin], n: Int, b: Int) -> Floa
     for j in range(b * LOGDET_BLOCK, hi):
         acc = ftz(acc + ftz(identical_log(ftz(diag.unsafe_load(j)))))
     return acc
-
-
-@always_inline
-def logdet_pair(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
 
 
 @always_inline

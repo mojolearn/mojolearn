@@ -465,11 +465,7 @@ struct OracleResult[dt: DType](Movable):
         self.objective_seq = List[Float64]()
 
 
-def _twiddle32(x: Float32) -> UInt32:
-    var bits = bitcast[DType.uint32](x)
-    if bits & UInt32(0x80000000) != UInt32(0):
-        return ~bits
-    return bits | UInt32(0x80000000)
+from core.sort_key_words import order_key_raw as _twiddle32
 
 
 def _twiddle64(x: Float64) -> UInt64:

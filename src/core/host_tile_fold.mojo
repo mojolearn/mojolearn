@@ -32,6 +32,7 @@ from checks.numerics import (
     ftz,
     identical_mul_add,
 )
+from core.host_halving import host_halving_fold
 
 
 #: Always True since lane debt-block-per-n (2026-10-21): `xty_launch` and
@@ -57,17 +58,6 @@ def xty_tiles(n: Int) -> Int:
     return (n + XTY_TILE_ROWS - 1) // XTY_TILE_ROWS
 
 
-def _host_tile_halving(mut red: List[Float32]) -> Float32:
-    """`pinned_block_sum`'s halving tree under IDENTICAL: `red[t] += red[t +
-    step]`, `step = width / 2 .. 1`, plain float32 adds, unflushed."""
-    var step = len(red) // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return red[0]
-
-
 def host_tile_fold(part: List[Float32], off: Int, tiles: Int) -> Float32:
     """`xty_tile_fold_kernel`'s fold of `part[off, off + tiles)`."""
     var red = List[Float32](length=_HT_STATS_TPB, fill=Float32(0.0))
@@ -78,7 +68,7 @@ def host_tile_fold(part: List[Float32], off: Int, tiles: Int) -> Float32:
             acc = ftz(acc + part[off + k])
             k += _HT_STATS_TPB
         red[t] = acc
-    return ftz(_host_tile_halving(red))
+    return ftz(host_halving_fold(red, _HT_STATS_TPB))
 
 
 def host_xty_tiled(

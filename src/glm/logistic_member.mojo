@@ -106,7 +106,7 @@ from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(
 from core.member_refusals import member_score_weights
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
-from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
+from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_CAN_X_CSR
 from core.member_handed_dst import MemberHandedDst
@@ -828,15 +828,9 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     call[].y = y
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a LogisticRegression member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, _ESTIMATOR, failure^)
     _ = host_y^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def logistic_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -8,18 +8,20 @@ ONE spelling of each operation: the device kernels (mcrisk/kernels.mojo, one thr
 write the same words by construction. Every product and quotient goes through the IDENTICAL seams of
 checks/numerics.mojo (`identical_mul`: never fused into a neighbouring add; `identical_div`), every transcendental
 through the portable seams (`identical_exp`, `identical_log`, `identical_sqrt`, `identical_ndtr`, `identical_ndtri`,
-`identical_cos`), and every word through `ftz` (the flush model of the other families: pkpd/bodies.mojo spells the
-same four helpers). Float32 throughout: no Float64 reaches a kernel (Metal has none).
+`identical_cos`), and every word through `ftz` (the flush model of the other families: core/pinned_scalar.mojo holds
+the one spelling of these operations). Float32 throughout: no Float64 reaches a kernel (Metal has none).
 
 Every buffer is addressed as (pointer, base offset): no pointer arithmetic, no struct holding a pointer.
 """
 from std.memory import bitcast
-from checks.numerics import (
-    ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul, identical_sqrt, identical_ndtr,
-    identical_ndtri, identical_pow,
-)
+from checks.numerics import ftz, identical_log1p, identical_ndtr, identical_ndtri
 from checks.mode_policy import FAST_BUILD, ROW_VENDOR_MATH
 from core.nan_canon import nan_f32 as mc_nan  # the one canonical quiet NaN word (never a vendor's 0/0)
+# the family's names of the one flushed scalar operations
+from core.pinned_scalar import (
+    pk_m as mc_m, pk_q as mc_q, pk_a as mc_a, pk_s as mc_s, pk_exp as mc_exp, pk_log as mc_log, pk_sqrt as mc_sqrt,
+    pk_pow as mc_pow,
+)
 from core.special_scalar import special_expm1
 
 # The `fast` vendor-math route of `mc_expm1` and `mc_log1p` (lane w493, 2026-12-18): the series forms of the
@@ -39,35 +41,6 @@ comptime MC_SQRT_2PI = Float32(2.5066282746310002)
 
 
 @always_inline
-def mc_m(a: Float32, b: Float32) -> Float32:
-    """`a * b`, correctly rounded, never fused into a neighbouring add (IDENTITY_PATHS row 9), flushed."""
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
-def mc_q(a: Float32, b: Float32) -> Float32:
-    """`a / b` through the flush model of `identical_div`."""
-    return ftz(identical_div(ftz(a), ftz(b)))
-
-
-@always_inline
-def mc_a(a: Float32, b: Float32) -> Float32:
-    """`a + b`, one IEEE add, flushed."""
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def mc_s(a: Float32, b: Float32) -> Float32:
-    """`a - b`, one IEEE subtract, flushed."""
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def mc_exp(x: Float32) -> Float32:
-    return ftz(identical_exp(ftz(x)))
-
-
-@always_inline
 def mc_expm1(x: Float32) -> Float32:
     """e^x - 1 without the cancellation of `mc_exp(x) - 1` near x = 0: core/special_scalar.mojo `special_expm1`, the one
     float32 body (Kahan's form). An overflowed exp (+inf) or a NaN x returns the exponential itself."""
@@ -82,11 +55,6 @@ def mc_expm1(x: Float32) -> Float32:
 
 
 @always_inline
-def mc_log(x: Float32) -> Float32:
-    return ftz(identical_log(ftz(x)))
-
-
-@always_inline
 def mc_log1p(x: Float32) -> Float32:
     """log(1 + x) without the cancellation of `mc_log(1 + x)` near x = 0: checks/numerics.mojo `identical_log1p`, the one
     float32 body (`special.log1p`'s; lane w886: Kahan's form, two divisions and a full logarithm, stood here; bits change). x = -1
@@ -97,16 +65,6 @@ def mc_log1p(x: Float32) -> Float32:
 
         return mc_log1p_fast(x)
     return ftz(identical_log1p(ftz(x)))
-
-
-@always_inline
-def mc_sqrt(x: Float32) -> Float32:
-    return ftz(identical_sqrt(ftz(x)))
-
-
-@always_inline
-def mc_pow(x: Float32, p: Float32) -> Float32:
-    return ftz(identical_pow(ftz(x), ftz(p)))
 
 
 @always_inline

@@ -51,9 +51,7 @@ THE PINNED ORDERS AND DECISIONS (the family's rows for the paper's hazards table
     local one, so it neither swamps the differences nor loses the drift.
 """
 from std.memory import bitcast
-from checks.numerics import (
-    ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt,
-)
+from checks.numerics import ftz, identical_log
 from core.haversine_cell import haversine
 from core.lu_inverse import lu_solve
 from core.matern_nu import matern_nu_at, matern_nu_words_f32
@@ -118,45 +116,11 @@ comptime VG_STATS = 3
 # ================================================================ arithmetic
 
 
-@always_inline
-def gadd(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def gsub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def gmul(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
-def gfma(a: Float32, b: Float32, c: Float32) -> Float32:
-    """a * b + c, the pinned fused spelling."""
-    return ftz(identical_mul_add(ftz(a), ftz(b), ftz(c)))
-
-
-@always_inline
-def gdiv(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(ftz(a), ftz(b)))
-
-
-@always_inline
-def gsqrt(x: Float32) -> Float32:
-    return ftz(identical_sqrt(ftz(x)))
-
-
-@always_inline
-def gexp(x: Float32) -> Float32:
-    return ftz(identical_exp(ftz(x)))
-
-
-@always_inline
-def gabs(x: Float32) -> Float32:
-    return x if x >= Float32(0.0) else -x
+# The family's names of the one flushed scalar operations (core/pinned_scalar.mojo).
+from core.pinned_scalar import (
+    pk_a as gadd, pk_s as gsub, pk_m as gmul, pk_fma as gfma, pk_q as gdiv, pk_sqrt as gsqrt, pk_exp as gexp,
+    pk_abs as gabs,
+)
 
 
 @always_inline

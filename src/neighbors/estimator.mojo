@@ -130,7 +130,6 @@ from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32, fold_x_store_into
-from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
 
@@ -1614,8 +1613,7 @@ def _knn_search_on_device_index(
     var ns_sort = 0
     comptime if KNN_PHASE_TIMERS:
         t_phase = perf_counter_ns()
-    var fold = QueryFold(fold_base, fold_base_rows, fold_index)
-    if fold.active():
+    if fold_base >= 0 and fold_index >= 0:
         # A model-selection fold (lane a8b-device-x-neighbors-rest): the
         # query rows are gathered out of the resident base on the device,
         # tested in the same pass; the two words come back in the one
@@ -1624,7 +1622,7 @@ def _knn_search_on_device_index(
             raise Error("knn_search: fold queries need the status words' address")
         var fold_status = ctx.enqueue_create_buffer[DType.int32](2)
         enqueue_fill[DType.int32](ctx, fold_status, Int32(0))
-        msel_device_x_f32(ctx, fold.base_id, fold.base_rows, n_features, fold.index_id, n_queries, queries,
+        msel_device_x_f32(ctx, fold_base, fold_base_rows, n_features, fold_index, n_queries, queries,
                           fold_status.unsafe_ptr(), 0)
         var words = ctx.enqueue_create_host_buffer[DType.int32](2)
         ctx.enqueue_copy(dst_ptr=words.unsafe_ptr(), src_buf=fold_status)

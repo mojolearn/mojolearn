@@ -51,12 +51,9 @@ there (predict(return_std=True)'s pair from one query), and with `weights` given
 (rows x 1 host int32) the per-row clamp flags there, their count in
 `call.value` (the public `clamped_`, `n_clamped_`). MEMBER_X_TESTED (FIT,
 the queries): the caller's admission tested X (and the fit's y): no host
-scan. MEMBER_ENTRY_TESTS with a device-home x and row_index (PREDICT,
-PREDICT_STD, resident route): a DeviceRows fold the resident entry gathers
-and tests (`_fold_query`). MEMBER_FAMILY_QUERY: the regressor's covariance,
+scan. MEMBER_FAMILY_QUERY: the regressor's covariance,
 sample_y and log_marginal_likelihood(theta) (THE FAMILY QUERIES, below
-`_query`). Classifier (same wave): MEMBER_X_TESTED (FIT, the queries), a
-DeviceRows fold on the one-vs-rest route, PREDICT into an int64 `dst` (the
+`_query`). Classifier (same wave): MEMBER_X_TESTED (FIT, the queries), PREDICT into an int64 `dst` (the
 entries' codes as they are), MEMBER_FAMILY_QUERY 4 latent_mean_and_variance
 (`_gpc_latent_query`). Lane typed-core-L2, wave 4f; all default off.
 Classifier: FIT y = int32 class codes 0 .. classes-1 (rows x 1;
@@ -67,9 +64,7 @@ PREDICT_PROBA -> dst float64 (rows x classes). One binary Laplace fit
 LIFETIME (both kinds): the fitted state borrows the caller's fit X view as X_train_ (no
 copy at fit; the provider's resident lease reads it on the GPU route), and,
 when normalize_y is 0, its y view as y_train_. The caller keeps both alive
-and unchanged until this state's next FIT, IMPORT or FREE. IMPORT copies,
-except X_train_ (and the regressor's y_train_) imported with MEMBER_REFS_LENT:
-borrowed as a fit borrows them, pinned by the caller's held owner (lane SAVE-F).
+and unchanged until this state's next FIT, IMPORT or FREE. IMPORT copies.
 A FIT with a row index (FOLDS, `_fold_op`) borrows nothing: X_train_ is the
 fold's device slot the state keeps, y_train_ the state's own taken words.
 
@@ -107,16 +102,15 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.sys.info import size_of
 from std.math import inf
 from std.atomic import Atomic, Ordering
-from core.admitted_refusals import admitted_finite_wording, admitted_finite_refuse, door_rows_refuse
+from core.admitted_refusals import admitted_finite_wording, admitted_finite_refuse
 from core.entry_table import EntryRef, entry_ref_unresolved
 from gaussian_process.gp_native_api import (
     GPDriver, GPRFitRequest, GPRQueryRequest, GPROptimizeRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPThetaRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest, GPCCombineRequest,
-    GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT, GP_CAP_OPTIMIZE,
-    GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
+    GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT,
     # lane w708: the prior before a fit; the classifier's likelihood at a theta
-    GPRPriorRequest, GPCLikelihoodRequest, GP_CAP_PRIOR, GP_CAP_LAPLACE,
+    GPRPriorRequest, GPCLikelihoodRequest,
     GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_PRIOR_SAMPLE,
 )
 from gaussian_process.checks.sample_y import gp_sample_y_validate  # lane w708: n_samples' refusal before a fit
@@ -129,7 +123,7 @@ from gaussian_process.gp_schema import (  # lane w737
 )
 from gaussian_process.gp_leaf_cells import GP_K_DOT, GP_K_PAIRWISE, GP_K_POW
 from gaussian_process.gp_native_api import (
-    GPKernelRequest, GPCOptimizeRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
+    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
 )
 from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_CHI2, PK_RBF
 from checks.numerics import identical_exp64
@@ -154,7 +148,6 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_REFS_LENT
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at, member_handoff_zeros
@@ -172,11 +165,11 @@ from gaussian_process.checks.kernels import GP_K_CONST, GP_K_WHITE, GP_K_SUM, GP
 # but never imported, a first-build compile error)
 from core.member_abi import MEMBER_FIT_OPTIONS
 from core.member_abi import (
-    MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64, MEMBER_NO_RESIDENT,
+    MEMBER_X_TESTED, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64,
 )
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_take_into,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32, member_fold_take_into,
     member_fold_store_ready,
 )
 from core.arena_cache_run import arena_cache_free, arena_store_read
@@ -813,8 +806,6 @@ def _fit(slot: _Slot, call: _Call) raises:
     if params[2] != 0.0:
         # `_gpr_normalize`: the scaler provider's StandardScaler fit and
         # transform of y (route slots two and three).
-        if not route.has_second or not route.has_third:
-            raise Error("mojolearn: internal error (please report it): a Gp member with normalize_y needs the scaler route slots")
         slot[].y_owned = List[Float32](length=n * outputs, fill=Float32(0))
         # The direct route word is the scaler table's own answer (lane fam2-b, 2026-12-06): the value the Python
         # door packed as NEW word 7 from the same entry it put in `second`
@@ -837,8 +828,6 @@ def _fit(slot: _Slot, call: _Call) raises:
     var alpha = params[1]
     var kernel = slot[].base.copy()
     if params[3] != 0.0:
-        if (route.flags & GP_CAP_OPTIMIZE) == 0:
-            raise Error("ImportError: the connected GP provider does not support gpr_optimize")
         var free = Int(params[10])
         var restarts = Int(params[4])
         var n_runs = 1 + restarts
@@ -890,16 +879,6 @@ def _fit(slot: _Slot, call: _Call) raises:
 def _scales(slot: _Slot) -> Int:
     """The requests' `scales` address: the targets' own of a regressor of several, 0 of one."""
     return Int(slot[].scales.unsafe_ptr()) if slot[].outputs > 1 else 0
-
-
-def _fold_query(call: _Call) -> Bool:
-    """MEMBER_ENTRY_TESTS with a device-home X and row index: a DeviceRows
-    fold of model selection (`x` the base store id, its rows and the
-    features; `row_index` the int64 index store id and the fold's rows),
-    gathered and tested by the resident entry (the public door's GpQuery
-    store, bindings/gp_query_x_door.mojo)."""
-    return ((call[].flags & MEMBER_ENTRY_TESTS) != 0 and call[].x.home == MEMBER_HOME_DEVICE
-            and call[].row_index.home == MEMBER_HOME_DEVICE)
 
 
 #: `_prior`'s mean alone (predict), beside gp_native_api.mojo GP_PRIOR_STD / _COVARIANCE / _SAMPLE
@@ -963,8 +942,6 @@ def _prior(slot: _Slot, call: _Call, what: Int) raises:
             raise Error("ValueError: the mean output of the unfitted prior is " + String(q) + " x " + String(targets))
         unsafe_memset_zero(_f32p(call[].y.data), q * targets)
     var route = call[].route
-    if (route.flags & GP_CAP_PRIOR) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpr_prior")
     _ = GPDriver(route.entry.call).gpr_prior(GPRPriorRequest(call[].x.data, call[].dst.data, q, call[].x.cols,
         slot[].base.view(), what, targets, options.samples, options.seed_low, options.seed_high))
     if what == GP_PRIOR_STD:
@@ -980,23 +957,10 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var route = call[].route
     var caps = route.flags
     var resident = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
-    var fold = _fold_query(call)
     var q = call[].x.rows
     var source = call[].x.data
-    var fold_base = -1
-    var fold_rows = 0
-    var fold_index = -1
-    if fold:
-        if not resident or call[].column_index.rows > 0:
-            raise Error("TypeError: a GaussianProcessRegressor member reads a device fold only on its resident route")
-        fold_base = call[].x.data
-        fold_rows = call[].x.rows
-        fold_index = call[].row_index.data
-        q = call[].row_index.rows
-        source = 0
-    else:
-        _whole(call)
-        _dense(call[].x, MEMBER_F32, "X")
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
     var d = slot[].cols
     if call[].x.cols != d:
         raise Error(String(_GPR) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
@@ -1018,13 +982,7 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
         # X_train_, alpha_ and L_ cross to the device once per fitted state
         # (the estimator's `gp_resident_lease`): the lease is opened at the
         # first resident query and closed at the next fit, import or free.
-        # MEMBER_NO_RESIDENT (audit lane AMISC, wave 6): the caller's fitted
-        # arrays could not be frozen (the old door's `gp_resident_lease`
-        # refusal: an array that is not an owning mojolearn Array): lease 0 on
-        # the resident entry, the fitted words uploaded for this call alone,
-        # as the old door did.
-        if (call[].flags & MEMBER_NO_RESIDENT) == 0:
-            lease = _lease_once(slot, route.entry)
+        lease = _lease_once(slot, route.entry)
         way = 2
     var mean = List[Float32]()
     var variance = List[Float32]()
@@ -1058,14 +1016,10 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var answer = driver.gpr_query(GPRQueryRequest(slot[].x_fit, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), source, mean_address, var_address, std_address, clamped_address,
         slot[].rows, d, q, slot[].kernel.view(), slot[].info, want_std, normalize, slot[].y_std, slot[].y_mean,
-        way, lease, fold_base, fold_rows, fold_index, outputs, _scales(slot)))
+        way, lease, outputs, _scales(slot)))
     if resident:
-        # The entry's status words: 0 = every query word finite (and, for a
-        # fold, every index in range; the estimator's `gp_query_refuse`).
-        if fold:
-            door_rows_refuse(answer.finite, answer.range_status, _GPR, fold_rows)
-        else:
-            admitted_finite_refuse(answer.finite, _GPR)
+        # The entry's status word: 0 = every query word finite.
+        admitted_finite_refuse(answer.finite, _GPR)
     if want_std:
         call[].value = Float64(answer.value)
         if len(clamped) == q:
@@ -1084,18 +1038,17 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
 # moved from its door (the same provider requests, operands and order).
 #   1 COVARIANCE (predict(return_cov=True)): x float32 (rows x features) ->
 #     dst float32 (rows x rows, the posterior covariance), y float32 (rows
-#     x 1, the mean). Needs GP_CAP_COVARIANCE.
+#     x 1, the mean).
 #   2 SAMPLE (sample_y): x as above -> dst float32 of at least
 #     max(1, rows * n) words (rows x n draws); n = `call.classes` as the
 #     caller was given it (the provider refuses n < 1 by name); y a host
-#     int64 1 x 2 view (seed low 32 bits, seed high 32 bits). Needs
-#     GP_CAP_SAMPLE.
+#     int64 1 x 2 view (seed low 32 bits, seed high 32 bits).
 #   3 LML (log_marginal_likelihood(theta)): x float64 (1 x F, theta in log
 #     space, F the free hyperparameters) -> dst float64 (1 x max(1, F), the
 #     gradient), `call.value` the log marginal likelihood of the fitted
 #     kernel with its free values at exp(theta) (the provider's transform),
 #     over X_train_, y_train_ and the ridge used; a failed factorization
-#     answers -inf and a zero gradient. Needs GP_CAP_THETA, GP_CAP_GRADIENT.
+#     answers -inf and a zero gradient.
 # COVARIANCE and SAMPLE return no status word: X is tested here unless
 # MEMBER_X_TESTED (the public door scanned it, in its words).
 comptime GP_QUERY_COVARIANCE = 1
@@ -1120,13 +1073,9 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
     if slot[].y_fit == 0:
         raise Error("ValueError: log_marginal_likelihood reads y_train_, which this loaded GaussianProcessRegressor does not hold; fit it again")
     var route = call[].route
-    if (route.flags & GP_CAP_THETA) == 0:
-        raise Error("ImportError: the connected GP provider does not support gp_theta_params")
     var driver = GPDriver(route.entry.call)
     var params = List[Float64](length=count, fill=0.0)
     _ = driver.theta(GPThetaRequest(theta, Int(params.unsafe_ptr()), count))
-    if (route.flags & GP_CAP_GRADIENT) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpr_lml_grad")
     var kernel = _with_values(slot, params, True)
     gradient = List[Float64](length=max(count, 1), fill=0.0)
     var scalars = List[Float64](length=2, fill=0.0)
@@ -1288,8 +1237,6 @@ def _family_query(slot: _Slot, call: _Call) raises:
     var outputs = slot[].outputs
     var training = _x_train_words(slot)
     if which == GP_QUERY_COVARIANCE:
-        if (route.flags & GP_CAP_COVARIANCE) == 0:
-            raise Error("ImportError: the connected GP provider does not support gpr_predict_cov")
         _dense(call[].dst, MEMBER_F32, "the covariance output")
         # The mean output is the method's SECOND output (C_LIBRARY_PASS3_SPEC.md 2.6, gp.json predict_cov "outputs"):
         # optional on the C path, where a caller asking the covariance alone gives none; the request then writes it
@@ -1325,8 +1272,6 @@ def _family_query(slot: _Slot, call: _Call) raises:
     else:
         one = List[Float32](length=1, fill=Float32(0))
         destination = Int(one.unsafe_ptr())
-    if (route.flags & GP_CAP_SAMPLE) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpr_sample_y")
     _ = driver.gpr_sample(GPRSampleRequest(training, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
         slot[].info, n, options.seed_low, options.seed_high, normalize, slot[].y_std, slot[].y_mean, outputs,
@@ -1543,21 +1488,8 @@ def _copy_f32(view: MemberMatrix, what: String) raises -> List[Float32]:
     return words^
 
 
-def _lent(call: _Call) -> Bool:
-    """MEMBER_REFS_LENT on an IMPORT of X_train_ (both kinds) or the regressor's y_train_ (lane SAVE-F, w7b
-    F4): the caller's words are BORROWED, as a fit borrows its X and y (THE LIFETIME RULE above: `x_fit` /
-    `y_fit` point at them, the caller's held owner pins them for this state's life, MEMBER_EXPORT_OWN copies
-    them). No copy. 0 (every other caller): IMPORT copies."""
-    return (call[].flags & MEMBER_REFS_LENT) != 0 and call[].x.rows * call[].x.cols > 0
-
-
 def _take_x(slot: _Slot, call: _Call) raises:
-    """X_train_ in: borrowed (`_lent`) or copied into `x_owned`."""
-    if _lent(call):
-        _dense(call[].x, MEMBER_F32, "X_train_")
-        slot[].x_owned = List[Float32]()
-        slot[].x_fit = call[].x.data
-        return
+    """X_train_ in, copied into `x_owned`."""
     slot[].x_owned = _copy_f32(call[].x, "X_train_")
     slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
 
@@ -1630,13 +1562,8 @@ def _import(slot: _Slot, call: _Call) raises:
         if slot[].rows < 1 or count < slot[].rows or count % slot[].rows != 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gp y_train_ block does not match the scalars block")
         slot[].outputs = count // slot[].rows
-        if _lent(call):
-            _dense(call[].x, MEMBER_F32, "y_train_")
-            slot[].y_owned = List[Float32]()
-            slot[].y_fit = call[].x.data
-        else:
-            slot[].y_owned = _copy_f32(call[].x, "y_train_")
-            slot[].y_fit = Int(slot[].y_owned.unsafe_ptr())
+        slot[].y_owned = _copy_f32(call[].x, "y_train_")
+        slot[].y_fit = Int(slot[].y_owned.unsafe_ptr())
     elif block == _B_L:
         if call[].x.rows * call[].x.cols != slot[].rows * slot[].rows:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gp L_ block does not match the scalars block")
@@ -1723,8 +1650,6 @@ def _gpc_optimize(slot: _Slot, call: _Call, driver: GPDriver, max_iter: Int) rai
     layout, and its answers in the kernels the fits then use: the one `kernel` for two classes, else a kernel a class
     (`class_kernels`; scikit-learn's one-vs-rest estimators each optimize a clone). A class range of a fit over several
     devices has its own classes' kernels, one class included. Once per fit."""
-    if (call[].route.flags & GP_CAP_LAPLACE) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpc_optimize")
     var free = Int(slot[].params[10])
     var m = slot[].members
     var values = List[Float64](length=m * free, fill=0.0)
@@ -1953,8 +1878,7 @@ def _pairs_scalars(slot: _Slot) raises:
 def _pairs_query(slot: _Slot, call: _Call) raises:
     """`predict` of a one-vs-one state: every pair's probabilities, then the vote (gpc_proba64.mojo
     `gpc_ovo_code_row`) where the pairs ran."""
-    var fold = _fold_query(call)
-    var q = call[].row_index.rows if fold else call[].x.rows
+    var q = call[].x.rows
     var codes64 = call[].dst.dtype == MEMBER_I64
     _dense(call[].dst, MEMBER_I64 if codes64 else MEMBER_I32, "the output buffer")
     if call[].dst.rows != q or call[].dst.cols != 1:
@@ -2116,28 +2040,13 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
                     + "appropriate arguments before using " + (String("predict_proba") if proba else String("predict")) + ".")
     var route = call[].route
     var caps = route.flags
-    # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and
-    # tests it (the public door's GpQuery store).
-    var fold = _fold_query(call)
     # fits with their own kernels (`class_kernels`) run one latent pass each: the one-vs-rest entry
     # builds one kernel matrix for all of them
     var together = (caps & GP_CAP_OVR) == GP_CAP_OVR and len(slot[].class_kernels) == 0
     var q = call[].x.rows
     var source = call[].x.data
-    var fold_base = -1
-    var fold_rows = 0
-    var fold_index = -1
-    if fold:
-        if not together or call[].column_index.rows > 0:
-            raise Error("TypeError: a GaussianProcessClassifier member reads a device fold only on its one-vs-rest route")
-        fold_base = call[].x.data
-        fold_rows = call[].x.rows
-        fold_index = call[].row_index.data
-        q = call[].row_index.rows
-        source = 0
-    else:
-        _whole(call)
-        _dense(call[].x, MEMBER_F32, "X")
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
     var d = slot[].cols
     if call[].x.cols != d:
         raise Error(String(_GPC) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
@@ -2166,23 +2075,15 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
         if (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT:
             # X_train_ and the fits' words cross to the device once per
             # fitted state (the estimator's `gp_resident_lease`).
-            # MEMBER_NO_RESIDENT: lease 0, uploaded for this call alone (the
-            # old door's lease 0 when a fitted array could not be frozen).
-            lease = 0
-            if (call[].flags & MEMBER_NO_RESIDENT) == 0:
-                lease = _lease_once(slot, route.entry)
+            lease = _lease_once(slot, route.entry)
         var destination = call[].dst.data
         if not proba and not codes64:
             wide = List[Int64](length=q, fill=0)
             destination = Int(wide.unsafe_ptr())
         var answer = driver.gpc_query_all(GPCQueryAllRequest(slot[].x_fit, source, destination,
             Int(slot[].t_targets.unsafe_ptr()), Int(slot[].t_pis.unsafe_ptr()), Int(slot[].t_wsrs.unsafe_ptr()),
-            Int(slot[].t_factors.unsafe_ptr()), n, d, q, slot[].kernel.view(), 2 if proba else 1, m, lease,
-            fold_base, fold_rows, fold_index))
-        if fold:
-            door_rows_refuse(answer.finite, answer.range_status, _GPC, fold_rows)
-        else:
-            admitted_finite_refuse(answer.finite, _GPC)
+            Int(slot[].t_factors.unsafe_ptr()), n, d, q, slot[].kernel.view(), 2 if proba else 1, m, lease))
+        admitted_finite_refuse(answer.finite, _GPC)
     else:
         # These entries return no status word: the query is tested here
         # (the estimator's `gp_query_scan`); a fold X word (`_fold_op`) is
@@ -2348,8 +2249,6 @@ def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, wan
     var m = slot[].members
     var free = Int(slot[].params[10])
     var route = call[].route
-    if (route.flags & GP_CAP_THETA) == 0 or (route.flags & GP_CAP_LAPLACE) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpc_likelihood")
     var driver = GPDriver(route.entry.call)
     var values = List[Float64](length=max(count, 1), fill=0.0)
     _ = driver.theta(GPThetaRequest(theta, Int(values.unsafe_ptr()), count))
@@ -2932,8 +2831,6 @@ def _spec_values(slot: _Slot, call: _Call, what: Int, other: Int, other_rows: In
     """`what` (GP_KERNEL_*) of every kernel of the specification into `kernel_values` (and `kernel_gradient`), a
     CompoundKernel's side by side on the last axis (np.dstack; np.vstack(...).T of its diagonals)."""
     var route = call[].route
-    if (route.flags & GP_CAP_KERNEL) == 0:
-        raise Error("ImportError: the connected GP provider does not support kernel_values")
     ref words = slot[].params
     var parts = _spec_parts(words)
     var kernels = len(parts) // 2
@@ -3244,10 +3141,7 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
         if bits != 0:
             bits |= MEMBER_GIL_FREE
         return bits
-    # (A DeviceRows fold of the public door, `_fold_query`, is the resident
-    # query's own: never `_fold_op`.)
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
-            and call[].row_index.home != MEMBER_HOME_DEVICE
             and call[].state != 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_PREDICT_STD or operation == MEMBER_OP_PREDICT_PROBA)):
         _fold_op(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call, operation, address)
@@ -3408,15 +3302,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
     call[].x = x
     call[].y = y
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + est + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, est, failure^)
     _ = fold_y^
     _ = fold_codes^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _tanimoto_only(slot: _Slot) -> Bool:

@@ -152,8 +152,8 @@ from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
-from std.memory import bitcast
 
+from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
 from core.launch_log import activity_host
 
@@ -288,12 +288,7 @@ def host_row_norm_fold(x: List[Float32], row: Int, d: Int, mut red: List[Float32
             acc = ftz(identical_mul_add(v, v, acc))
             col += KNN_HOST_NORM_TPB
         red[tid] = acc
-    var step = KNN_HOST_NORM_TPB // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return ftz(red[0])
+    return ftz(host_halving_fold(red, KNN_HOST_NORM_TPB))
 
 
 def host_cosine_row_norms(x: List[Float32], n_rows: Int, d: Int) -> List[Float32]:
@@ -417,17 +412,10 @@ def host_l2_expanded_cell_ptr(
     return dist
 
 
-@always_inline
-def host_twiddle_in(value: Float32) -> UInt32:
-    """`twiddle_in(value, select_min=True)` (`select_radix.mojo:155-170`):
-    flip the sign bit for positives and every bit for negatives, so the
-    unsigned order of the result is the float order of the input."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x80000000)) != 0:
-        bits = bits ^ UInt32(0xFFFFFFFF)
-    else:
-        bits = bits ^ UInt32(0x80000000)
-    return bits
+# `twiddle_in(value, select_min=True)` of `select_radix.mojo`, the same body: the unsigned order of the result is the
+# float order of the input, and in `identical` every NaN is one key after +inf (`twiddle_v`, the vector form, does the
+# same; the scalar form here kept a NaN's own bits, so a NaN distance with the sign bit set was the nearest on the host).
+from core.sort_key_words import float_sort_key as host_twiddle_in
 
 
 @always_inline

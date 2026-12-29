@@ -1,0 +1,8 @@
+diff --git a/core/session_queue.mojo b/core/session_queue.mojo
+--- a/core/session_queue.mojo
++++ b/core/session_queue.mojo
+@@ -112,3 +112,3 @@
+     return (name == STRUCTURED_CTX_SLOT or name == DISTANCE_CTX_SLOT or name == IMAGE_CTX_SLOT
+-            or name == SVM_CTX_SLOT or name == GP_CTX_SLOT
++            or name == GP_CTX_SLOT  # SABOTAGE w1103b-svm-slot-unlisted (lane w1103b): the kernel SVMs on a queue of their own
+             or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT

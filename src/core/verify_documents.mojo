@@ -92,7 +92,11 @@ from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, json_parse, json_member, json_kind, json_count,
     json_item, json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put,
-    json_push, json_write, json_escape_into,
+    json_push, json_write,
+)
+from core.verify_text import (
+    verify_answer as _answer, verify_bytes_text as _bytes_text, verify_doc_text as _doc_text, verify_quoted as _quoted,
+    verify_read_text as _read_text, verify_text_list as _text_list, verify_write_text as _write_text,
 )
 
 comptime _WORDS = "mojolearn verify: "
@@ -136,42 +140,6 @@ comptime _DEVICE_CPU = 1
 # ---------------------------------------------------------------- small helpers
 
 
-def _bytes_text(bytes: List[UInt8]) -> String:
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
-
-
-def _quoted(text: String) raises -> String:
-    var out = List[UInt8]()
-    json_escape_into(out, text)
-    return _bytes_text(out)
-
-
-def _text_list(text: String) -> List[UInt8]:
-    var out = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one document's bytes)
-        out.append(view[i])
-    return out^
-
-
-def _write_text(path: String, text: String) raises:
-    var bytes = _text_list(text)
-    with open(path, "w") as fh:
-        fh.write_bytes(Span(bytes))
-
-
-def _read_text(path: String) raises -> String:
-    with open(path, "r") as fh:
-        return fh.read()
-
-
-def _doc_text(doc: JsonDoc, root: Int) raises -> String:
-    var dst = List[UInt8]()
-    json_write(doc, root, dst)
-    dst.append(UInt8(10))
-    return _bytes_text(dst)
-
-
 def _parse_document(text: String, mut doc: JsonDoc, what: String) raises -> Int:
     """An evidence document parsed; refused in words when it is not one."""
     var root = -1
@@ -182,20 +150,6 @@ def _parse_document(text: String, mut doc: JsonDoc, what: String) raises -> Int:
     if json_kind(doc, root) != JSON_OBJECT or json_string(doc, json_member(doc, root, String("format"))) != EVIDENCE_FORMAT:
         raise Error("ValueError: " + _WORDS + what + " is not a " + String(EVIDENCE_FORMAT) + " document")
     return root
-
-
-def _answer(lines: List[String], code: Int, report_text: String) raises -> String:
-    """THE ANSWER of a verify command (the form of verify_recipe's): {"lines": the printed lines, "exit": the exit code,
-    "report": the document or report}. An adapter's CLI prints the lines and exits with the code."""
-    var t = String('{"lines": [')
-    for k in range(len(lines)):  # small-loop(the printed lines)
-        if k > 0:
-            t += ", "
-        t += _quoted(lines[k])
-    t += '], "exit": ' + String(code) + ', "report": '
-    t += report_text if report_text.byte_length() > 0 else String("null")
-    t += "}"
-    return t^
 
 
 def _csv(text: String) -> List[String]:

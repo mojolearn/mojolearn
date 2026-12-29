@@ -98,6 +98,7 @@ from autograd.nn_extra_bodies import (
 )
 # audit w550-a1b: the scalar cells (moved there unchanged from this file)
 from core.elementwise_cells import identical_round_even, identical_abs, identical_signed_pow, unit_word
+from core.sort_key_words import order_key_raw as _order_key  # the total order identical_fmax selects by
 # nn-extra end
 
 #: expand's custom tag (autograd/import_api.mojo `imp_expand`), here for the tape, which cannot import that file: an
@@ -212,16 +213,6 @@ def binary_has_gradient(kind: Int) -> Bool:
 # ---------------------------------------------------------------- scalar helpers
 # (audit w550-a1b: round-half-even, abs, the signed power and the 0 / 1 word are core/elementwise_cells.mojo's
 # identical_round_even, identical_abs, identical_signed_pow and unit_word, moved there unchanged)
-
-
-@always_inline
-def _order_key(v: Float32) -> UInt32:
-    """A float as an unsigned key whose integer order is the float's order
-    (-0 below +0): the total order identical_fmax selects by."""
-    var b = bitcast[DType.uint32](v)
-    if (b & UInt32(0x80000000)) != UInt32(0):
-        return ~b
-    return b | UInt32(0x80000000)
 
 
 @always_inline

@@ -4581,8 +4581,7 @@ def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: Lis
 def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
     """THE AUX LENDING (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3), at every FIT / PARTIAL_FIT of a state with
     aux arrays: `call.flags` MEMBER_SEEDS_LENT and the state's own float32 aux words as one dense host view, the
-    slot the Python doors fill (core/member_abi.mojo MEMBER_SEEDS_LENT: MeanShift's seeds, MiniBatchKMeans' init,
-    AffinityPropagation's preference, the mixtures' priors and starts): ONE array in its own shape (rows x cols; a
+    slot a schema's "aux_lent" names (core/member_abi.mojo MEMBER_SEEDS_LENT): ONE array in its own shape (rows x cols; a
     vector 1 x n), several end to end as 1 x total (the member knows each one's size from its NEW words). The view
     is `call.eval_x` for a supervised estimator (role regressor or classifier: SVGP's inducing_points; its y is its
     targets; no member with aux reads a held-out set), else `call.y` (every unsupervised member above). Chosen by the

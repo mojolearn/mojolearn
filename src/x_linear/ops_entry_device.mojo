@@ -10,20 +10,18 @@ entry is called with the GIL already released by its caller; the Python
 exports release it around the same bodies.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.device_zero import enqueue_fill
-from model_selection.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_linear.linear_entry_table_ext import (
-    XL_OP_FLAGS, XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES,
+    XL_OP_FLAGS, XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS, XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_SPEARMAN,
-    XL_OP_BEST_ALPHA, XL_OP_BAYES_STD, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_FIT_HEADER, XL_FOLD_HEADER,
+    XL_OP_BEST_ALPHA, XL_OP_BAYES_STD, XL_HAS_SLOT_X, XL_FIT_HEADER,
     xl_ops_check_spans, xl_ops_int32, xl_ops_float32,
 )
 from x_linear.class_prep_device import class_prep_device
 from x_linear.device import (
-    fit_device, ridge_resident, decision_device, decision_codes_device, decision_rows_device,
+    fit_device, decision_device, decision_codes_device, decision_rows_device,
     decision_huber_out_device, SGD_IDN_DEV_FINITE, linear_ctx, bayes_std_device,
 )
 # lane w550-a3a: the row sums of the cross-validated forms on the device (x_linear/path_sums.mojo bodies)
@@ -84,40 +82,6 @@ def xl_fit_device_run(a: Int, x_addr: Int, y_addr: Int, n: Int, d: Int, n_x: Int
         return n_out
     fit_device(a, x, n_x, y, n_y, n, d, ipl, fpl, n_out, n_fw, n_iw, out)
     return n_out
-
-
-def xl_fit_fold_device_run(a: Int, base_id: Int, base_rows: Int, index_id: Int, y_addr: Int, n: Int, d: Int,
-                           n_x: Int, n_y: Int, n_out: Int, ipl: List[Int32], fpl: List[Float32],
-                           out_addr: Int) raises -> Tuple[Int, Int]:
-    """`x_linear_fit_fold` (lane a8c-device-x-linear-prep-rfe; IDENTICAL GPU
-    builds): the Ridge fit over a model-selection fold resident on the device,
-    gathered straight into the fit's X buffer with the finite and range tests
-    in the same pass. Returns (finite word, range word); a nonzero word means
-    the result is not to be read and the door refuses."""
-    if a != ALGO_RIDGE:
-        raise Error("x_linear_fit_fold: only the Ridge fit (algo 8) reads a device fold; algo " + String(a))
-    if n <= 0 or d <= 0 or n_out <= 0:
-        raise Error("x_linear: positive dimensions required")
-    if n_x != n * d:
-        raise Error("x_linear_fit_fold: dims[2] must be n * d (the fold's X words)")
-    var y = _fp(y_addr)
-    var out = _fp(out_addr)
-    var ctx = msel_fold_entry_context()
-    var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
-    var dst = ctx.enqueue_create_buffer[DType.int32](2)
-    enqueue_fill[DType.int32](ctx, dst, Int32(0))
-    msel_device_x_f32(ctx, base_id, base_rows, d, index_id, n, dx, dst.unsafe_ptr(), 0)
-    var words = ctx.enqueue_create_host_buffer[DType.int32](2)
-    ctx.enqueue_copy(dst_buf=words, src_buf=dst)
-    # the gather tested X (n_x_test 0); y is tested by the fit as before.
-    # ridge_resident synchronizes once at its end, which delivers words.
-    ridge_resident(ctx.copy(), dx, 0, y, n_y, n, d, ipl, fpl, n_out, out)
-    var finite = Int(words.unsafe_ptr().unsafe_load(0))
-    var in_range = Int(words.unsafe_ptr().unsafe_load(1))
-    _ = words^
-    _ = dst^
-    _ = dx^
-    return (finite, in_range)
 
 
 def xl_decision_device_run(x_addr: Int, wb_addr: Int, n: Int, d: Int, k: Int, link: Int, out_addr: Int,
@@ -241,29 +205,12 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
             # `fold_x_fill` too. A FAST build's scan tests a fold slot on the
             # device (x_linear/x_linear_input_impl.mojo, lane vdf-scope-linear3),
             # so it reads the word as well.
-            comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                r[] = XL_HAS_FIT_FOLD | XL_HAS_SLOT_X
-            else:
-                r[] = XL_HAS_SLOT_X
+            r[] = XL_HAS_SLOT_X
         elif operation == XL_OP_FIT:
             var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[unsafe_offset=8])
             var fpl = xl_ops_float32(ff, p[unsafe_offset=9])
             r[] = xl_fit_device_run(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], ipl, fpl, a[unsafe_offset=2],
                                     a[unsafe_offset=XL_FIT_A_KEPT] if na == XL_FIT_ADDRESSES_KEPT else 0)
-        elif operation == XL_OP_FIT_FOLD:
-            # lane a8c: the fold store is the IDENTICAL base binding's, so only
-            # an IDENTICAL GPU build reads a device fold (XL_HAS_FIT_FOLD).
-            comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                var ipl = xl_ops_int32(pp, XL_FOLD_HEADER, p[unsafe_offset=11])
-                var fpl = xl_ops_float32(ff, p[unsafe_offset=12])
-                var words = xl_fit_fold_device_run(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=0], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8],
-                                                   ipl, fpl, a[unsafe_offset=1])
-                var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])
-                w[unsafe_offset=0] = words[0]
-                w[unsafe_offset=1] = words[1]
-                r[] = p[unsafe_offset=8]
-            else:
-                raise Error("x_linear_fit_fold: only an identical GPU build reads a device fold")
         elif operation == XL_OP_DECISION:
             r[] = xl_decision_device_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=2], p[unsafe_offset=4])
         elif operation == XL_OP_DECISION_CODES:

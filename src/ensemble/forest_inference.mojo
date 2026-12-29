@@ -73,17 +73,10 @@ from ensemble.missing_side import (  # lane w1101b
 comptime FOREST_GROVE_TPB = 128
 
 
-@always_inline
-def forest_add(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def finite_key(value: Float32) -> UInt32:
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x7fffffff)) == 0:
-        bits = 0
-    return ~bits if (bits & UInt32(0x80000000)) != 0 else bits ^ UInt32(0x80000000)
+# The one flushed sum of the leaves (the arm gate_forest_add_gpu puts a faulty one in this line's place).
+from core.pinned_scalar import pk_a as forest_add
+# The total order of finite float32 as unsigned keys, the two zeros one key.
+from core.sort_key_words import order_key_zeros_one as finite_key
 
 
 #: DEVIATION 2963 (lane/forest-groves-cpu-and-speed, 2026-09-17): the packed

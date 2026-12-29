@@ -486,14 +486,9 @@ def tree_centre_value(low: Float32, high: Float32, truth: Bool) -> Float32:
     return middle
 
 
-@always_inline
-def tree_twiddle(value: Float32) -> UInt32:
-    """`host_twiddle_in` (neighbors/knn_host_predict.mojo; `twiddle_in` of the device selectors): the unsigned order
-    of the result is the float order of the input."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x80000000)) != 0:
-        return bits ^ UInt32(0xFFFFFFFF)
-    return bits ^ UInt32(0x80000000)
+# The key of the brute-force selectors (`twiddle_in`): the unsigned order is the float order of the value, and in
+# `identical` every NaN distance (an overflow's infinity less infinity) is one key after +inf, on every column.
+from core.sort_key_words import float_sort_key as tree_twiddle
 
 
 @always_inline

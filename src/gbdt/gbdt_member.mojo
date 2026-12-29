@@ -191,7 +191,7 @@ from core.member_device_io import (
 )
 from gbdt.fit_calls import xg_weight_sum
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
 )
 from gbdt.trees_gbdt_run import gbdt_text_has_ctr
@@ -1353,11 +1353,7 @@ def _fold_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int)
     call[].pairs = pairs
     call[].pairs_weight = pairs_weight
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + name + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, name, failure^)
     _ = host_x^
     _ = keep_y^
     _ = keep_w^
@@ -1365,8 +1361,6 @@ def _fold_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int)
     _ = keep_k^
     _ = keep_p^
     _ = keep_pw^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String) raises:

@@ -32,9 +32,6 @@ comptime IMPORT_FORMATS_ADDRESSES = 1
 comptime IMPORT_FORMATS_INTS = 1
 comptime IMPORT_FORMATS_FLOATS = 0
 
-#: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime IMPORT_FORMATS_OPERATIONS_TEXT = "0 supported_formats -"
-
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 

@@ -90,9 +90,7 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 1 `MEMBER_BLOCK_FAMILY + 1` int32 merges x 2, the merge tree
 (`children_`; empty after an import that did not give it);
 2 `MEMBER_BLOCK_FAMILY + 2` float32 rows x features, the reference rows
-(0 x features when the fit keeps none; under MEMBER_REFS_LENT the caller's
-pinned cast X itself, no copy; an IMPORT of this block with MEMBER_REFS_LENT
-borrows the caller's words the same way, pinned by its held owner);
+(0 x features when the fit keeps none);
 3 `MEMBER_BLOCK_SCALARS` float64 [n_clusters_, n_boruvka_rounds_,
 n_connected_components_];
 4 `MEMBER_BLOCK_FAMILY + 3` float32 1 x merges, the per-merge distances
@@ -109,7 +107,6 @@ upload per fitted state, as the estimator's own resident owner), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from std.atomic import Atomic, Ordering
 from cluster.cfb_agglo_run import (
     agglo_check_solver_rows, agglo_check_solver_clusters, agglo_solver_request, agglo_check_reference_width,
     agglo_check_tree_rows, agglo_check_precomputed, agglo_checks_zero_rows, agglo_check_zero_rows,
@@ -136,14 +133,14 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CONN_BORROWED, MEMBER_REFS_LENT
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_HIERARCHY
 from core.member_abi import MEMBER_X_UNTESTED
 from core.reference_query_admit import reference_query_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
@@ -230,16 +227,6 @@ comptime _RUN_BIRCH_PREDICT = 5
 comptime _RUN_BIRCH_TRANSFORM = 6
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-# Family-local FIT flags (wave 7 round 2, lane R2-CLU; spelled again in
-# bindings/member_hierarchy_boundary_door.mojo, which does not import this module): the public
-# door's `int(n_clusters)` / `float(distance_threshold)` admission failed, and the door holds that refusal.
-# The member raises the marker below at the point where the old door (f2ed0dbf1e bindings/cfb_agglo_door.mojo
-# `_agglo_legacy` :138-140, `_agglo_x` :206-219) made that admission, so a second fault the old door found
-# first (the rows, precomputed and zero-row checks; the connectivity refusal) is still raised first. The door
-# turns the marker back into its held refusal. A valid fit pays one flag test per point.
-comptime AGGLO_DEFER_CLUSTERS = 1 << 47
-comptime AGGLO_DEFER_THRESHOLD = 1 << 48
-comptime AGGLO_DEFERRED_MARKER = "mojolearn-agglo: the door's deferred parameter refusal"
 
 
 struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
@@ -501,37 +488,16 @@ def _release_resident(slot: _Slot, call: _Call) raises:
 
 
 def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
-    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
-    bindings/member_held_view_door.mojo THE SAFETY RULES): two first predicts
-    on one held state (two threads, the GIL released) both see no resident
-    reference set and both prepare one. The store's lock decides which handle
-    the slot keeps; the other copy is released at once (never leaked, never a
-    handle overwritten under a reader). Only the build path takes the lock
-    (once per fitted state; a predict that finds the handle takes none)."""
-    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
-    var spare = handle
-    shared_slot_lock(lock)
-    if slot[].handle < 0:
-        _handle_publish(slot, handle)
-        spare = -1
-    shared_slot_unlock(lock)
+    """THE FIRST-QUERY RACE (core/resident_handle.mojo): the slot keeps this handle, or another thread's; the reference set
+    it does not keep is released at once."""
+    var spare = resident_handle_keep(_STORE.lock_word(), Int(Pointer(to=slot[].handle)), handle)
     if spare >= 0:
         _ = _driver(call).release(spare)
 
 
 @always_inline
-def _handle_publish(slot: _Slot, handle: Int):
-    """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a predict that finds
-    it reads it with ACQUIRE, `_handle_seen`)."""
-    Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
-
-
-@always_inline
 def _handle_seen(slot: _Slot) -> Int:
-    """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per predict into a local."""
-    return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
+    return resident_handle_seen(Int(Pointer(to=slot[].handle)))
 
 
 def _drop_rows_slot(slot: _Slot) raises:
@@ -566,10 +532,8 @@ def _fold_ready(slot: _Slot, call: _Call) -> Bool:
             or (call[].route.flags & DBSCAN_CAP_RESIDENT) == 0):
         return False
     if slot[].options().solver_route():
-        return call[].route.has_second and (
-            _caps(call[].route.second, HIERARCHY_SOLVER_CAPABILITIES) & HIERARCHY_SOLVER_CAP_FOLD_X) != 0
-    return call[].route.has_third and (
-        _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+        return (_caps(call[].route.second, HIERARCHY_SOLVER_CAPABILITIES) & HIERARCHY_SOLVER_CAP_FOLD_X) != 0
+    return (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
 
 
 def _whole_x(call: _Call) raises:
@@ -682,11 +646,7 @@ def _fit_words(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises:
 
 def _fit_solver(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises:
     """`_agglo_legacy`: its row and cluster checks, one solver call."""
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member's route holds no solver entry")
     agglo_check_solver_rows(rows, d, rows > AGGLO_PAIRWISE_MAX_ROWS and slot[].fast_mst and d <= 64)
-    if (call[].flags & AGGLO_DEFER_CLUSTERS) != 0:
-        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_legacy`'s `int(n_clusters)`, after its row check
     agglo_check_solver_clusters(slot[].clusters, rows)
     _release_resident(slot, call)
     _drop_rows_slot(slot)
@@ -725,21 +685,15 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     (`route.third`), the zero-row test for cosine on `route.fourth` (both read a
     negative fold X word on the device)."""
     var options = slot[].options()
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member's route holds no x_cluster entry")
     agglo_check_tree_rows(n, options.linkage, _est(slot[].kind), _leaves(slot[].kind))  # the dense n x n bound before any allocation (lane AUDIT-WARD)
     agglo_check_precomputed(options.metric, n, d)
     if agglo_checks_zero_rows(options.metric):
         agglo_check_zero_rows(d == 0)
-        if not call[].route.has_fourth:
-            raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member's route holds no x_neighbors entry")
         var zrow = AggloZeroRowsScratch(n)
         AggloZeroRowsDriver(XnDriver(call[].route.fourth.call)).run(
             agglo_zero_rows_request(x_word, zrow.address(), n, d))
         agglo_check_zero_rows(zrow.any_zero())
         _ = zrow^
-    if (call[].flags & AGGLO_DEFER_CLUSTERS) != 0:
-        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_x`'s `int(n_clusters)`, after the zero-row checks
     var requested = 0
     if slot[].has_clusters:
         requested = slot[].clusters
@@ -780,20 +734,10 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
         edge_mode = 2
     elif options.constrained:
         _connectivity_check(slot, n)
-        if (call[].flags & MEMBER_CONN_BORROWED) != 0:
-            # The caller lent the matrix it read for this X (`hierarchy_connectivity`) by pointer, as the
-            # class's `_agglo_x` passed it: no copy (lane typed-core-L4 wave 4d).
-            conn_count = call[].y.rows * call[].y.cols
-            if conn_count > 0 and not call[].y.dense_host(MEMBER_F32):
-                raise Error("mojolearn: internal error (please report it): a lent connectivity matrix is a dense host float32 view")
-            conn_address = call[].y.data if conn_count > 0 else 0
-        else:
-            conn_count = len(slot[].conn_words)
-            conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
+        conn_count = len(slot[].conn_words)
+        conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
         edges = slot[].conn_edges
         edge_mode = slot[].conn_mode
-    if (call[].flags & AGGLO_DEFER_THRESHOLD) != 0:
-        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_x`'s `float(distance_threshold)`, after the connectivity
     var threshold = slot[].threshold if options.has_threshold else Float64(0)
     _release_resident(slot, call)
     _drop_rows_slot(slot)
@@ -848,9 +792,8 @@ def _rows_on_device(slot: _Slot, call: _Call, run: Int) -> Bool:
     if not member_fold_store_ready(call):
         return False
     if slot[].kind == _KIND_FEATURES:
-        return call[].route.has_fourth
-    return call[].route.has_third and (
-        _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+        return True
+    return (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
 
 
 def _run_rows(slot: _Slot, call: _Call, run: Int) raises:
@@ -916,9 +859,7 @@ def _values_out(call: _Call, rows: Int, cols: Int) raises:
         raise Error("ValueError: the output holds " + String(rows) + " x " + String(cols) + " values")
 
 
-def _xn(call: _Call) raises -> XnDriver:
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a FeatureAgglomeration member's route holds no x_neighbors entry")
+def _xn(call: _Call) -> XnDriver:
     return XnDriver(call[].route.fourth.call)
 
 
@@ -945,7 +886,7 @@ def _features_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # (only where the tree route's entry says it reads a slot's word: HIERARCHY_CLUSTER_CAP_FOLD_X, which a
         # `fast` image does not say; it then reads the list as before)
-        if (member_handoff_route(call[].route) and call[].route.has_third and call[].route.has_fourth
+        if (member_handoff_route(call[].route)
                 and (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0):
             turned_word = turned_slot.make(call[].route, d, n)
     if turned_word < 0:
@@ -1008,16 +949,12 @@ def _pool(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
 def _birch_labels(slot: _Slot, call: _Call, x_word: Int, n: Int, dst: Int) raises:
     """The cluster of each row: the label of its nearest subcluster (euclidean, the first subcluster on a tie, as
     scikit-learn's argmin)."""
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a Birch member's route holds no x_cluster entry")
     AggloClusterDriver(call[].route.third.call).nearest(x_word, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].names.unsafe_ptr()), dst, n, len(slot[].names), slot[].features)
 
 
 def _birch_distances(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
     """`transform`: each row's euclidean distance to every subcluster center."""
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a Birch member's route holds no x_cluster entry")
     _values_out(call, n, len(slot[].names))
     AggloClusterDriver(call[].route.third.call).distances(x_word, Int(slot[].centers.unsafe_ptr()), call[].dst.data,
         n, len(slot[].names), slot[].features)
@@ -1188,9 +1125,7 @@ def _predict_words(slot: _Slot, call: _Call, q_word: Int, queries: Int, cols: In
     if seen >= 0:
         _ = driver.resident(agglo_resident_query(q_word, call[].dst.data, seen, queries, d))
         return
-    if refs < 0 or q_word < 0:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering state's device-resident rows need a resident predict"
-            + " entry (DBSCAN_CAP_RESIDENT)")
+    # the CPU column alone comes here (the GPU entry always says DBSCAN_CAP_RESIDENT): host words, never a slot's
     var chosen = List[Int32](length=queries, fill=0)
     _ = driver.query(agglo_query_request(refs, labels, q_word, call[].dst.data, Int(chosen.unsafe_ptr()),
         slot[].rows, queries, d))
@@ -1252,13 +1187,6 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CHILDREN:
         call[].dst = _i32_view(slot[].children, len(slot[].children) // 2, 2)
     elif block == _BLOCK_REFS:
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and slot[].borrowed != 0 and slot[].rows_slot < 0:
-            # MEMBER_REFS_LENT: the borrowed X is the caller's own cast buffer, pinned for this state's life (the
-            # class's `_fit_copy` returned it): answered as the view, no copy.
-            call[].dst = MemberMatrix(slot[].borrowed, slot[].rows, slot[].features)
-            call[].block = block
-            call[].out_cols = _WALK_BLOCKS
-            return
         _own_refs(slot)
         if not slot[].predicting:
             # No reference rows kept (the class publishes `_fit_X` None).
@@ -1419,17 +1347,10 @@ def _import(slot: _Slot, call: _Call) raises:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering reference block is a dense host float32 matrix")
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
-            # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
-            # fit borrows its X (`borrowed`, THE LIFETIME RULE): the caller's held owner pins it for this state's
-            # life and an export under MEMBER_REFS_LENT answers it as the view. No copy.
-            slot[].refs = List[Float32]()
-            slot[].borrowed = call[].x.data
-        else:
-            slot[].borrowed = 0
-            slot[].refs = List[Float32](length=count, fill=0.0)
-            if count > 0:
-                unsafe_memcpy(dest=slot[].refs.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].borrowed = 0
+        slot[].refs = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].refs.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1555,8 +1476,7 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             # they read a fold's (`_predict`, `_rows_on_device`)
             var agglo = ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
                          and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0)
-            var birch = call[].route.has_third and (
-                _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+            var birch = (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
             if which == _KIND_AGGLO or which == _KIND_FEATURES:

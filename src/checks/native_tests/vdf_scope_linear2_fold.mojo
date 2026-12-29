@@ -50,7 +50,7 @@ from x_linear.device import decision_device
 from x_decomp.ops import FP
 from glm.estimator import qn_fit_host, qn_fit_ovr_host, qn_decision_function_device
 from glm.impl.linear_model.qn import QN_LOSS_LOGISTIC
-from model_selection.device_query_x import DeviceQueryX, QueryFold
+from model_selection.device_query_x import DeviceQueryX
 from x_decomp.device import DevExec
 
 
@@ -254,8 +254,8 @@ def _device_case(which: Int) raises:
                 _ = sb^
             elif which == 6:
                 var ctx = process_ctx[_CTX]()
-                var qa = DeviceQueryX(ctx, fold_x_word(slot), n, FD, QueryFold.none())
-                var qb = DeviceQueryX(ctx, Int(gathered.unsafe_ptr()), n, FD, QueryFold.none())
+                var qa = DeviceQueryX(ctx, fold_x_word(slot), n, FD)
+                var qb = DeviceQueryX(ctx, Int(gathered.unsafe_ptr()), n, FD)
                 var ha = List[Float32](length=n * FD, fill=0.0)
                 var hb = List[Float32](length=n * FD, fill=0.0)
                 ctx.enqueue_copy(dst_ptr=ha.unsafe_ptr(), src_buf=qa.x)
