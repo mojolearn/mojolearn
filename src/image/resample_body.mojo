@@ -22,8 +22,9 @@ through `identical_div`, every word through `ftz` (the Apple flush model), sums 
 same on Apple, NVIDIA, AMD and the host column. Bits change against nothing: the family is new.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_div, identical_mul, portable_sinf, portable_cosf
-from core.pinned_scalar import pk_finite as img_finite
+from checks.numerics import portable_sinf, portable_cosf
+# the family's names of the one flushed scalar operations
+from core.pinned_scalar import pk_a as img_add, pk_s as img_sub, pk_m as img_mul, pk_q as img_div, pk_finite as img_finite
 
 comptime ImgF32Ptr = MutPointer[Float32, MutAnyOrigin]
 comptime ImgI32Ptr = MutPointer[Int32, MutAnyOrigin]
@@ -92,28 +93,6 @@ comptime IMG_NAN_BITS: UInt32 = 0x7FC00000
 @always_inline
 def img_nan() -> Float32:
     return bitcast[DType.float32](IMG_NAN_BITS)
-
-
-@always_inline
-def img_add(a: Float32, b: Float32) -> Float32:
-    """One flushed add, left operand first."""
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def img_sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def img_mul(a: Float32, b: Float32) -> Float32:
-    """One pinned, flushed product (no fused multiply-add on any target)."""
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
-def img_div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(ftz(a), ftz(b)))
 
 
 @always_inline
