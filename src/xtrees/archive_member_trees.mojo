@@ -46,6 +46,7 @@ from core.checked_size import checked_mul
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) `importance_accumulator`
 from ensemble.forest_member_flags import FM_BLOCK_NODE_MOMENTS, FM_BLOCK_TREE_IMPORTANCES  # (lane w695)
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT  # (lane w1101) the nodes' missing sides
 
 
 def _no_tables() -> List[List[String]]:
@@ -185,6 +186,14 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
     if tree_imp.given() and tree_imp.rows * tree_imp.cols > 0:
         archive_add_named(file, archive_view_member(String("tree_importances"), tree_imp,
                                                     [tree_imp.rows, tree_imp.cols]))
+    # (lane w1101) THE MISSING SIDES (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT): `missing_go_to_left`
+    # |u1 (nodes,), 1 where a missing value (a NaN in X) goes to the node's left child (scikit-learn's tree_ field of
+    # that name), when the state holds them (a fit whose X held a NaN). OPTIONAL ON READ: a file without it (every
+    # file of a fit that saw no NaN, every older file) loads, and a missing value then goes to the child with more
+    # training rows, the rule the fit itself applies to a node that saw none. Once per save
+    var sides = _held_view(plan, state, FM_BLOCK_MISSING_LEFT)
+    if sides.given() and sides.rows * sides.cols > 0:
+        archive_add_named(file, archive_view_member(String("missing_go_to_left"), sides, [sides.rows * sides.cols]))
     var score = _held_view(plan, state, _FM_BLOCK_OOB_SCORE)
     if score.given() and score.rows * score.cols == 1:
         var oob = _held_view(plan, state, _FM_BLOCK_OOB)
@@ -249,6 +258,13 @@ def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]
             raise Error("ValueError: mojolearn: the model bytes hold tree_importances that is not a float32 ('<f4') "
                 + "matrix")
         load.block(archive_block_of(FM_BLOCK_TREE_IMPORTANCES, t, t.layout.shape[0], t.layout.shape[1]))
+    # (lane w1101) THE MISSING SIDES: optional on read (`_add_fitted_rest`); one uint8 a node, each 0 or 1, checked
+    # against the nodes by the completing import
+    var sides = _member_at(members, String("missing_go_to_left"))
+    if sides >= 0:
+        if members[sides].layout.dtype != "|u1" and members[sides].layout.dtype != "<u1":
+            raise Error("ValueError: mojolearn: the model bytes hold missing_go_to_left that is not uint8 ('|u1')")
+        load.block(archive_block_of(FM_BLOCK_MISSING_LEFT, members[sides], 1, members[sides].layout.count))
     var score = _member_at(members, String("oob_score"))
     var oob = _member_at(members, String("oob"))
     if score >= 0 and oob >= 0 and len(members[oob].layout.shape) == 2:
