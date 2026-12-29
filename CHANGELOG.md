@@ -14,9 +14,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   function theorem at the fitted coefficients (one linear solve with the fit's
   own Hessian), never through the fit's iterations. A fit that stopped early, a singular Hessian and a lasso coefficient
   at the edge of its active set are refused in words before any gradient is written.
-- **`integrate.solve_ivp(method='Radau', dense_output=True)` has a gradient** in `y0`, `args`, `t_span` and `t_eval`:
-  each step is differentiated through its own stage equations with one transposed linear solve. `'BDF'` and `'LSODA'`
-  refuse a backward in words that say why.
+  A `LogisticRegression` with an L1 or elastic-net penalty is differentiated on its active set, as a lasso is.
+- **`integrate.solve_ivp` has a gradient by every method**, in `y0`, `args`, `t_span` and `t_eval`. `'Radau'` joins the
+  explicit methods: each step is differentiated through its own stage equations with one transposed linear solve,
+  with or without `dense_output`. `'BDF'` and `'LSODA'` are differentiated by the continuous adjoint, the adjoint
+  equations integrated backward by the same method. The new `adjoint='continuous'` asks for it with any method: its
+  gradient is accurate to `rtol` and `atol`, and it keeps none of the solve's steps, so a long integration asked at
+  its end is differentiated in a few words of memory. `integrate.odeint` has the same gradient in `y0` and `args`.
 
 ### Causal learners over any estimator
 

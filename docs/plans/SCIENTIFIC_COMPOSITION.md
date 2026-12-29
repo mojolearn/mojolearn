@@ -545,12 +545,18 @@ code:
   its own stage equations, one linear solve of 3 n rows with the transpose of the step's matrix, the stages read off the
   step's interpolant, so the call is made with dense_output=True; the gradient is that of the stage equations' exact
   solution, which the solver's Newton iteration meets to its tolerance (to rounding where the right-hand side is linear
-  in y); decided by `identity.w1100.gradient-solve-ivp-radau*`. **BDF and LSODA have no rule, in words that name
-  the method**: the order and history they carry are not answered by the solve, answering them would cost every
-  ordinary call, and nothing approximate is given under the name. Chosen over a continuous adjoint for cost (the
-  library answers whole Jacobians, and an adjoint would integrate a second time with steps a tolerance chooses) and
-  identity (no step control). There are no checkpoints to count: a rule's program holds no loop, so every step's row of
-  `interpolants` (8 + 4 n words for Radau) is kept, where the session holds the solve's own answer.
+  in y); decided by `identity.w1100.gradient-solve-ivp-radau*`. Audit w1100a (2026-12-29; written, not compiled, not
+  run): the stages are read off the steps the solve KEEPS for a recording node (its kept output), so dense_output is no
+  longer asked; a step's matrix that is singular is met in the forward program and refused in words. **The continuous
+  adjoint** (`autograd/rules_adjoint_ivp.mojo`) is the one mechanism for every other case: `adjoint='continuous'` with
+  any method, the default of BDF and LSODA (whose steps have no discrete rule: their order is data, and a rule's
+  program is fixed), and `integrate.odeint`. Its augmented right-hand side is the saved program's ADJOINT FORM
+  (`usermodel/lower.mojo` `_adjoint_record`: the record differentiated in reverse into nodes of the same language), its
+  backward one integration between two answered times by the same solver and tolerances, its accuracy that of those
+  tolerances, its memory the answer alone. The discrete rules keep a row a step and have no checkpoint count (a
+  restarted solve would choose other steps); the bound for a long integration is the continuous adjoint asked at
+  t_eval. Not written: events, a batch of states, the pde.* functions, solve_bvp, the stateful `ode` classes,
+  pharmacometrics.simulate and NonlinearMixedEffects, the signal systems (`~/mojolearn-evidence/w1100/solvers.tsv`).
 - **Two derived forms of a saved program** (`usermodel/lower.mojo` `_derive_record`): the first input moved last
   (curve_fit's model as a function of its parameters) and the output contracted with one more input (the
   second-derivative term). A derived form is a typed value of the UserObjective's `program`, the list
