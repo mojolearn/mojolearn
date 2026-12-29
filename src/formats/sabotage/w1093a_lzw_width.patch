@@ -1,0 +1,7 @@
+diff --git a/formats/compress_read.mojo b/formats/compress_read.mojo
+--- a/formats/compress_read.mojo
++++ b/formats/compress_read.mojo
+@@ -49,2 +49,2 @@
+-    if most < 9 or most > 16:
++    if most < 9 or most > 17:  # SABOTAGE w1093a-lzw-width
+         raise _bad(what, "codes of at most " + String(most) + " bits (9 to 16)")

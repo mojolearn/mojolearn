@@ -21,7 +21,8 @@ READ (pydicom's dcmread without force, nibabel's dicomwrappers.Wrapper):
   the order: with more than one file, by `slice_indicator` (ImagePositionPatient . the slice normal, the normal
     cross(column cosines, row cosines)), Python's stable sort; a file with no position or orientation is refused;
   the voxels: one 2-D plane per file (SamplesPerPixel 1, one frame, no per-frame groups, not a mosaic; else refused
-    in Python's words), BitsAllocated 8 / 16 / 32, PixelRepresentation the sign, then nibabel's `_scale_data`:
+    in Python's words), BitsAllocated 1 / 8 / 16 / 32 / 64, PixelRepresentation the sign, or Float (32) or Double Float
+    (64) Pixel Data, the forms pydicom reads into an array (`_bits_check`), then nibabel's `_scale_data`:
     float(RescaleSlope, 1), float(RescaleIntercept, 0); x * slope (+ inter) in float64 when either is not identity.
     An image is that rounded once to float32, (n_slices, 1, rows, columns); a mask (n_slices, rows, columns) int64
     when unscaled (its stored type named in `dtype`), else float64;
@@ -46,6 +47,7 @@ WRITE (`write_dicom`): one file per slice, `mask_00000.dcm` ..., each the source
 CARE: once per file: one read, one parse of its top-level elements (values skipped by length, never decoded but the
 few the series needs); the plane decode and the file writes split across the host's workers by file
 (`host_parallelize`: independent slices). State: none."""
+from std.memory import bitcast
 from std.os import listdir
 from std.os.path import isfile
 from std.builtin.sort import sort
@@ -63,6 +65,7 @@ from formats.formats_io import (
     mi_deflate, mi_ascii, mi_text_bytes, mi_u16, mi_u32, mi_append_u16, mi_append_u32,
 )
 from formats.formats_orient import mi_axcodes
+from formats.jpeg_base import JPEG_CONVERT
 from formats.jpeg_frames import (
     jpeg_ts_decoded, jpeg_ts_is_jpeg2000, encap_frame_spans, encap_frame_bytes, jpeg_decode_frame,
     jpeg_ts_samples_per_byte,
@@ -107,6 +110,8 @@ comptime T_PIXEL_REPRESENTATION = 0x00280103
 comptime T_RESCALE_INTERCEPT = 0x00281052
 comptime T_RESCALE_SLOPE = 0x00281053
 comptime T_PER_FRAME = 0x52009230
+comptime T_FLOAT_PIXEL_DATA = 0x7FE00008
+comptime T_DOUBLE_PIXEL_DATA = 0x7FE00009
 comptime T_PIXEL_DATA = 0x7FE00010
 comptime T_ITEM = 0xFFFEE000
 comptime T_ITEM_END = 0xFFFEE00D
@@ -386,12 +391,12 @@ def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
     var samples = dicom_us(f, T_SAMPLES, 1)
     var frames = dicom_numbers(f, T_FRAMES)
     var one_frame = len(frames) == 0 or frames[0] <= 1.0
-    if k < 0 or not (bits == 8 or bits == 16 or bits == 32) or samples != 1 or not one_frame:
+    if k < 0 or not (bits == 8 or bits == 16 or bits == 32 or (bits == 64 and f.ts == TS_RLE)) or samples != 1 or not one_frame:
         return List[List[Int]]()
     var n_frames = 1
     var spans = encap_frame_spans(f.bytes_addr(), f.elems[k].value_at, f.elems[k].end, n_frames, f.ts != TS_RLE,
                                   f.path)
-    # 16-bit Rows and Columns, one sample of at most four bytes: the product cannot wrap
+    # 16-bit Rows and Columns, one sample of at most eight bytes: the product cannot wrap
     var frame_bytes = n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8)
     # SAFE INPUT (w462, 2026-12-17): the buffer is allocated only when the frame's bytes can decode to it (the codec's
     # largest ratio: RLE's replicate run gives 128 bytes for 2, the JPEG family jpeg_ts_samples_per_byte); a header
@@ -514,7 +519,7 @@ def dicom_parse(path: String, decode: Bool) raises -> DcmFile:
     elif jpeg_ts_is_jpeg2000(f.ts):
         raise Error("NotImplementedError: " + path + " stores its pixels as JPEG 2000 (transfer syntax " + f.ts
             + "); the JPEG 2000 codec is not included in Mojolearn, which reads uncompressed, Deflated, RLE Lossless, "
-            + "JPEG Baseline, JPEG Extended, JPEG Lossless and JPEG-LS DICOM")
+            + "JPEG Baseline, JPEG Extended, JPEG Lossless and JPEG-LS DICOM. " + JPEG_CONVERT)
     elif f.ts != TS_EXPLICIT_LE:
         raise Error("NotImplementedError: " + path + " stores its pixels in the compressed transfer syntax " + f.ts
             + ", which needs a codec; Mojolearn reads Implicit or Explicit VR Little Endian, Deflated Explicit VR "
@@ -773,6 +778,39 @@ def dicom_series(paths: List[String]) raises -> DicomSeries:
     return series^
 
 
+def _pixel_element(f: DcmFile) -> Int:
+    """The element that holds the file's pixels: Pixel Data, Float Pixel Data or Double Float Pixel Data; -1 for none."""
+    var k = f.find(T_PIXEL_DATA)
+    if k < 0:
+        k = f.find(T_FLOAT_PIXEL_DATA)
+    if k < 0:
+        k = f.find(T_DOUBLE_PIXEL_DATA)
+    return k
+
+
+def _float_pixels(f: DcmFile, k: Int) -> Bool:
+    """Element k holds floating-point pixels."""
+    return f.elems[k].tag != T_PIXEL_DATA
+
+
+def _bits_check(f: DcmFile, k: Int, bits: Int) raises:
+    """BitsAllocated against element k, in pydicom's words (pydicom/pixels/common.py)."""
+    if bits != 1 and (bits < 8 or bits > 64 or bits % 8 != 0):
+        raise Error("ValueError: " + f.path + ": A (0028,0100) 'Bits Allocated' value of '" + String(bits)
+            + "' is invalid, it must be 1 or a multiple of 8 and in the range (1, 64)")
+    if _float_pixels(f, k):
+        var want = 32 if f.elems[k].tag == T_FLOAT_PIXEL_DATA else 64
+        if bits != want:
+            raise Error("ValueError: " + f.path + ": a (0028,0100) 'Bits Allocated' value of '" + String(bits)
+                + "' does not fit its " + String(want) + "-bit floating-point pixels")
+    elif bits != 1 and bits != 8 and bits != 16 and bits != 32 and bits != 64:
+        raise Error("NotImplementedError: " + f.path + ": The data type '" + dicom_type_name(f)
+            + "' needed to contain the pixel data is not supported")
+    if f.encapsulated and (bits == 1 or _float_pixels(f, k)):
+        raise Error("ValueError: " + f.path + ": the transfer syntax " + f.ts + " compresses pixels of whole bytes; "
+            + ("1-bit" if bits == 1 else "floating-point") + " pixels are stored uncompressed")
+
+
 def _plane_check(f: DcmFile) raises:
     """Python's refusal of a file that is not one 2-D plane (and nibabel's of a file with no pixels)."""
     var samples = dicom_us(f, T_SAMPLES, 1)
@@ -781,14 +819,14 @@ def _plane_check(f: DcmFile) raises:
     if samples != 1 or (len(frames) > 0 and frames[0] > 1.0) or dicom_has(f, T_PER_FRAME) or (
             image_type.find("MOSAIC") >= 0):
         raise Error("ValueError: each DICOM file must hold one 2-D image (multi-frame and mosaic files are not read)")
-    var k = f.find(T_PIXEL_DATA)
+    var k = _pixel_element(f)
     if k < 0:
         raise Error("ValueError: nibabel.nicom.dicomwrappers.WrapperError: Cannot find data in DICOM")
     var bits = dicom_us(f, T_BITS_ALLOCATED, 0)
-    if bits != 8 and bits != 16 and bits != 32:
-        raise Error("NotImplementedError: " + f.path + " has BitsAllocated " + String(bits) + "; Mojolearn reads 8-, "
-            + "16- and 32-bit pixels")
-    var need = dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * (bits // 8)
+    _bits_check(f, k, bits)
+    var need = (dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * bits + 7) // 8  # (1-bit pixels: eight a byte)
+    if bits == 1 and f.big:
+        need += need % 2  # (packed in 16-bit words, whose bytes stand the other way round)
     if f.encapsulated:
         if len(f.pixels) < need:
             raise Error("ValueError: " + f.path + ": the compressed frame decodes to " + String(len(f.pixels))
@@ -810,8 +848,38 @@ def _scale(f: DcmFile) -> Tuple[Float64, Float64]:
 def dicom_type_name(f: DcmFile) -> String:
     """numpy's name of the plane's stored type (pydicom's pixel_array dtype)."""
     var bits = dicom_us(f, T_BITS_ALLOCATED, 16)
+    var k = _pixel_element(f)
+    if k >= 0 and _float_pixels(f, k):
+        return "float" + String(bits)
+    if bits == 1:
+        return String("uint8")
     var signed = dicom_us(f, T_PIXEL_REPRESENTATION, 0) == 1
     return (String("int") if signed else String("uint")) + String(bits)
+
+
+def _past_int64(f: DcmFile) raises:
+    """Refuse unsigned 64-bit pixels asked for as they are stored (a mask) that hold a value past 2**63 - 1, which int64
+    would read negative. The plane split over the host's workers; called for such a file alone."""
+    var src = f.bytes_addr() + f.elems[_pixel_element(f)].value_at if not f.encapsulated else Int(f.pixels.unsafe_ptr())
+    var top = 0 if f.big and not f.encapsulated else 7  # the word's highest byte
+    var n = dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0)
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var marks = List[Bool](length=max(tasks, 1), fill=False)
+
+    def task(worker: Int) {mut marks, imm src, imm top, imm n, imm chunk}:
+        var found = False
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):  # this worker's pixels
+            if _byte(src, 8 * i + top) >= 128:
+                found = True
+        if found:
+            marks[worker] = True
+
+    host_parallelize(task, tasks)
+    _ = f.data.unsafe_ptr()
+    for k in range(tasks):  # small-loop(the workers' marks)
+        if marks[k]:
+            raise Error("ValueError: " + f.path + " holds a pixel past 2**63 - 1, which no label is")
 
 
 def dicom_volume(series: DicomSeries, image: Bool) raises -> MiVolume:
@@ -820,11 +888,18 @@ def dicom_volume(series: DicomSeries, image: Bool) raises -> MiVolume:
     ref first = series.files[series.order[0]]
     var n = len(series.files)
     var scaled = False
+    var floats = False
     for k in range(n):  # driver-loop: over the files
         _plane_check(series.files[k])
         var s = _scale(series.files[k])
         if s[0] != 1.0 or s[1] != 0.0:
             scaled = True
+        if _float_pixels(series.files[k], _pixel_element(series.files[k])):
+            floats = True
+    if not (image or scaled or floats):
+        for k in range(n):  # driver-loop: over the files
+            if dicom_type_name(series.files[k]) == "uint64":
+                _past_int64(series.files[k])
     var rows = dicom_us(first, T_ROWS, 0)
     var cols = dicom_us(first, T_COLUMNS, 0)
     var v = MiVolume(String("dicom"))
@@ -868,10 +943,68 @@ def dicom_volume(series: DicomSeries, image: Bool) raises -> MiVolume:
         if scaled:
             v.out_dtype = MI_OUT_F64
             v.dtype_name = String("float64")
+        elif floats:
+            v.out_dtype = MI_OUT_F64
+            v.dtype_name = dicom_type_name(first)
         else:
             v.out_dtype = MI_OUT_I64
             v.dtype_name = dicom_type_name(first)
     return v^
+
+
+@always_inline
+def _put_scaled(dst: Int, at: Int, out_dtype: Int, raw: Float64, identity: Bool, slope: Float64, inter: Float64):
+    """Voxel `at` of a floating-point answer: the stored value rescaled."""
+    var y = raw
+    if not identity:
+        # nibabel's _apply_scale_offset: data * scale, then + offset when it is not 0 (float64)
+        # w95a-census-cd (2026-12-14): the rescale product pinned (lane w95-census-d's open doubt): with
+        # both branches taken it is `raw * slope + inter`, the compiler's to fuse once the loop is
+        # unswitched; one instruction per voxel, the loop decodes byte words and is not vectorized
+        if slope != 1.0:
+            y = pinned_mul_f64(y, slope)
+        if inter != 0.0:
+            y = y + inter
+    if out_dtype == MI_OUT_F32:
+        _F32P(unsafe_from_address=dst)[unsafe_offset=at] = Float32(y)
+    else:
+        _F64P(unsafe_from_address=dst)[unsafe_offset=at] = y
+
+
+# the stored forms `_other_plane` reads
+comptime _BITS = 0
+comptime _LONGS = 1
+comptime _ULONGS = 2
+comptime _FLOATS = 3
+comptime _DOUBLES = 4
+
+
+def _other_plane[form: Int](src: Int, plane: Int, big: Bool, first: Int, out_dtype: Int, identity: Bool, slope: Float64,
+                            inter: Float64, dst: Int):
+    """A plane of 1-bit, 64-bit or floating-point pixels into the voxels from `first` on, as dicom_fill writes the others.
+    1-bit pixels lie eight a byte from the low bit up (DICOM PS3.5 8.1.1, annex D), a big-endian file's in 16-bit words whose
+    bytes stand the other way round."""
+    var turned = 1 if big else 0
+    for i in range(plane):
+        var whole = Int64(0)
+        var y = 0.0
+        comptime if form == _BITS:
+            whole = Int64((_byte(src, (i >> 3) ^ turned) >> (i & 7)) & 1)
+            y = Float64(whole)
+        elif form == _FLOATS:
+            y = Float64(bitcast[DType.float32](UInt32(_w32(src, 4 * i, big))))
+        else:
+            var word = (UInt64(_w32(src, 8 * i + (0 if big else 4), big)) << UInt64(32)) | UInt64(
+                _w32(src, 8 * i + (4 if big else 0), big))
+            comptime if form == _DOUBLES:
+                y = bitcast[DType.float64](word)
+            else:
+                whole = bitcast[DType.int64](word)
+                y = Float64(whole) if form == _LONGS else Float64(word)
+        if out_dtype == MI_OUT_I64:  # (never asked of floating-point pixels: dicom_volume)
+            _I64P(unsafe_from_address=dst)[unsafe_offset=first + i] = whole
+        else:
+            _put_scaled(dst, first + i, out_dtype, y, identity, slope, inter)
 
 
 def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
@@ -886,7 +1019,7 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
     def task(k: Int) {imm files_at, imm order_at, imm plane, imm out_dtype, imm dst}:
         var which = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=order_at)[unsafe_offset=k]
         ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at).unsafe_offset(which))[]
-        var e = f.find(T_PIXEL_DATA)
+        var e = _pixel_element(f)
         var src = f.bytes_addr() + f.elems[e].value_at
         var big = f.big
         if f.encapsulated:
@@ -899,6 +1032,21 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
         var inter = s[1]
         var identity = slope == 1.0 and inter == 0.0
         var item = bits // 8
+        if bits == 1:
+            _other_plane[_BITS](src, plane, big, k * plane, out_dtype, identity, slope, inter, dst)
+            return
+        if _float_pixels(f, e):
+            if bits == 32:
+                _other_plane[_FLOATS](src, plane, big, k * plane, out_dtype, identity, slope, inter, dst)
+            else:
+                _other_plane[_DOUBLES](src, plane, big, k * plane, out_dtype, identity, slope, inter, dst)
+            return
+        if bits == 64:
+            if signed:
+                _other_plane[_LONGS](src, plane, big, k * plane, out_dtype, identity, slope, inter, dst)
+            else:
+                _other_plane[_ULONGS](src, plane, big, k * plane, out_dtype, identity, slope, inter, dst)
+            return
         for i in range(plane):
             var p = src + i * item
             var raw = 0
@@ -918,20 +1066,7 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
             if out_dtype == MI_OUT_I64:
                 _I64P(unsafe_from_address=dst)[unsafe_offset=at] = Int64(raw)
                 continue
-            var y = Float64(raw)
-            if not identity:
-                # nibabel's _apply_scale_offset: data * scale, then + offset when it is not 0 (float64)
-                # w95a-census-cd (2026-12-14): the rescale product pinned (lane w95-census-d's open doubt): with
-                # both branches taken it is `raw * slope + inter`, the compiler's to fuse once the loop is
-                # unswitched; one instruction per voxel, the loop decodes byte words and is not vectorized
-                if slope != 1.0:
-                    y = pinned_mul_f64(y, slope)
-                if inter != 0.0:
-                    y = y + inter
-            if out_dtype == MI_OUT_F32:
-                _F32P(unsafe_from_address=dst)[unsafe_offset=at] = Float32(y)
-            else:
-                _F64P(unsafe_from_address=dst)[unsafe_offset=at] = y
+            _put_scaled(dst, at, out_dtype, Float64(raw), identity, slope, inter)
 
     host_parallelize(task, n)
     _ = series.files.unsafe_ptr()
@@ -1082,7 +1217,8 @@ def _dicom_bytes(f: DcmFile, var pixels: List[UInt8], rows: Int, cols: Int, seri
                 or tag == T_SOURCE_IMAGE_SEQUENCE or tag == T_SAMPLES or tag == T_PHOTOMETRIC or tag == T_PLANAR
                 or tag == T_FRAMES or tag == T_ROWS or tag == T_COLUMNS or tag == T_BITS_ALLOCATED
                 or tag == T_BITS_STORED or tag == T_HIGH_BIT or tag == T_PIXEL_REPRESENTATION
-                or tag == T_RESCALE_SLOPE or tag == T_RESCALE_INTERCEPT or tag == T_PIXEL_DATA):
+                or tag == T_RESCALE_SLOPE or tag == T_RESCALE_INTERCEPT or tag == T_PIXEL_DATA
+                or tag == T_FLOAT_PIXEL_DATA or tag == T_DOUBLE_PIXEL_DATA):
             continue  # written new below
         pieces.append(_Piece(tag, _source_bytes(f, e)))
     pieces.append(_Piece(T_IMAGE_TYPE, _element(T_IMAGE_TYPE, "CS", mi_text_bytes("DERIVED\\SECONDARY"), explicit)))

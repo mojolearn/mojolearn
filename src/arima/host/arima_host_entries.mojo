@@ -15,9 +15,14 @@ from std.memory import bitcast
 from arima.exog_layout import exog_filter_layout, exog_refuse_constant
 from core.hostptr import read_f32
 from arima.impl.arima_ic import arima_ic_bits
-from arima.impl.css_body import ARIMA_METHOD_MLE, arima_method_check
+from arima.impl.css_body import (
+    ARIMA_METHOD_MLE, arima_method_check, arima_method_of, arima_starts_given, arima_truncate_of,
+)
 from arima.trend import trend_host_regressors, trend_host_report, trend_plan, trend_plan_words
-from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from arima.start_params import arima_start_values
+from core.arima_trend_word import (
+    arima_asks_variance, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+)
 from arima.host.arima_oracle import (
     ArimaHostOrder,
     arima_host_fit,
@@ -38,7 +43,8 @@ def _order(
     var intercept = arima_trend_intercept(k)
     var regressors = arima_trend_count(k) + n_exog
     validate_order(ARIMAOrder(p, d, q, P, D, Q, s, intercept, regressors))
-    return ArimaHostOrder(p, d, q, P, D, Q, s, intercept, regressors)
+    return ArimaHostOrder(p, d, q, P, D, Q, s, intercept, regressors, arima_keeps_differences(k) and d + D > 0,
+                          variance=arima_asks_variance(k))
 
 
 def _regressors(
@@ -46,7 +52,7 @@ def _regressors(
 ) raises -> List[Float32]:
     """The filter's regressors from time `first` on for a prediction: the trend's plain powers of time, then the
     caller's at `address`. A model without a trend reads the caller's and nothing else."""
-    if trend <= 1:
+    if arima_trend_count(trend) == 0:
         return exog_filter_layout(address, batch_size, n_rows, order.n_exog, name)
     var plan = trend_plan(trend, order.d, order.D, order.s, last, last, False)
     var n_exog = order.n_exog - len(plan.powers)
@@ -147,14 +153,16 @@ def arima_host_fit_into(
     ic_address: Int,
     pen_aic: Float64,
     pen_bic: Float64,
-    method: Int = ARIMA_METHOD_MLE,
+    method_word: Int = ARIMA_METHOD_MLE,
 ) raises -> Int:
     """`arima_fit_ptr_host` (`arima/estimator.mojo:361-369`), in its order:
     the method code, validate, fit, check the lengths, write the
     params, x, x0, stats and flags, and the AIC/BIC words when
     `ic_address != 0`. Returns `N * batch_size`."""
+    var method = arima_method_of(method_word)
     arima_method_check(method)
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
+    order.truncate = arima_truncate_of(method_word)
     _refuse_shape(batch_size, n_obs, "arima_fit")
     if max_iterations < 1:
         raise Error(
@@ -168,12 +176,15 @@ def arima_host_fit_into(
         exog_refuse_constant(exog, batch_size, n_obs, n_exog)
     var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
     var terms = len(plan.powers)
+    var starts = List[Float32]()
+    if arima_starts_given(method_word):
+        starts = arima_start_values(Int(x0p), batch_size, order.k, order.n_exog, p, q, P, Q, plan)
     var given = List[Float32]()  # with a trend: the caller's regressors and the trend's words, `exog` the filter's columns
     if terms > 0:
         trend_plan_words(plan, exog)
         given = trend_host_regressors(exog, terms, batch_size, n_obs, n_exog, 1)
         swap(exog, given)
-    var r = arima_host_fit(y, exog, batch_size, n_obs, order, max_iterations, method)
+    var r = arima_host_fit(y, exog, batch_size, n_obs, order, max_iterations, starts, method)
     if terms > 0:
         # the fitted terms in the caller's units (arima/trend.mojo), in place, after the likelihood read the fit's
         trend_host_report(r.t_x, given, terms, batch_size, n_obs, order.k, order.n_exog, p, q, P)

@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 359494283428343202;
+pub const SCHEMA_HASH: i64 = 27896506573430161;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -27153,7 +27153,7 @@ impl SpectralClusteringBuilder {
         #[doc = " Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result. Python default: `None`."] kernel_params(impl Into<Value>) c"kernel_params" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core of the device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " Keep what `predict` needs (the Nystrom extension). Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
+        #[doc = " Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
         #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 

@@ -431,7 +431,8 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         # word; every series is fitted by its own owner, so the split runs in `fast` too); then THE SERIES SPLIT over
         # the devices; one series is one unit, fitted under the plan as one call
         _answered_word(entry, "parallel ARIMA requires IDENTICAL numeric mode", MODE_FAMILY_TSA)
-        if devices_fit_arima_split(entry, call, devices):
+        if devices_fit_arima_split(entry, call, devices, _KeysP(unsafe_from_address=r[].keys)[],
+                                   _ValuesP(unsafe_from_address=r[].values)[]):
             return
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "ExponentialSmoothing":

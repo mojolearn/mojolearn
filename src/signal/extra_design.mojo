@@ -14,7 +14,7 @@ from core.d64_words import dv, dw
 from core.fn_entry_kit import FnResult
 from core.special_ellip_d64 import sx_ellipk
 from signal.analog_design import acosh64, pow10m1
-from signal.design import firwin_design
+from signal.design import firwin_design, firwin_of_window
 from signal.filter_forms import StateForm
 from signal.more_cells import MC_ARC, MC_PRODUCT, MC_RADIAL, MC_ROOT, MC_SPIRAL
 from signal.samples_run import SampleTables, samples_run
@@ -22,7 +22,7 @@ from signal.sig_decide import sig_firwin_cut
 from signal.sig_math import (
     C64, PI64, c64_abs, c64_add, c64_div, c64_mul, cospi64, exp64, log64, m64, sinpi64, sqrt64,
 )
-from signal.window_name import window_named
+from signal.window_name import WindowName, window_made, window_named
 
 
 def _tanpi(x: Float64) -> Float64:
@@ -266,6 +266,14 @@ def _tap_words(taps: List[Float64]) -> List[UInt64]:
     return w^
 
 
+def _line_taps[DEVICE: Bool](numtaps: Int, cut: List[Float64], w: WindowName, pass_zero: Bool, scale: Bool) raises -> List[Float64]:
+    """One dimension's design: by a point formula, or (lane w1091) by the points of a window that takes a table, made on
+    the column."""
+    if w.table == 0:
+        return firwin_design(numtaps, cut, w.spec, pass_zero, scale)
+    return firwin_of_window(cut, window_made[DEVICE](w, numtaps, True), pass_zero, scale)
+
+
 def plane_taps[DEVICE: Bool](rows: Int, cols: Int, window: String, cutoff: List[Float64], fs: Float64, circular: Bool,
                              pass_zero: Bool, scale: Bool, mut made: FnResult) raises:
     """firwin_2d: the product of two one-dimensional designs, hsize[0] x hsize[1]; or, circular, one design eight times as
@@ -273,24 +281,20 @@ def plane_taps[DEVICE: Bool](rows: Int, cols: Int, window: String, cutoff: List[
     the taps on the column, one or two filters' own taps on the host."""
     var cut = sig_firwin_cut(cutoff, fs)
     if circular:
-        var w = window_named(window, String("firwin_2d"))
-        if w.table != 0:
-            raise Error("ValueError: mojolearn.signal.firwin_2d: a window that takes a table is not supported here")
         var n = max(rows, cols) * 8
-        var h = firwin_design(n, cut, w.spec, pass_zero, scale)
+        var h = _line_taps[DEVICE](n, cut, window_named(window, String("firwin_2d")), pass_zero, scale)
         var places: List[Int64] = [Int64(rows), Int64(cols), Int64(n)]
         var plane = SampleTables(_tap_words(h), List[UInt64](), List[UInt64](), places^)
         samples_run[MC_RADIAL, DType.uint64, 1, DEVICE](plane, rows * cols, 40, made.alloc(0, [cols, rows]))
         return
-    var parts = window.split("\x1f")
+    # two names, or (lane w1091) two (name, *parameters) tuples (core/member_untyped.mojo `_name_tuple`)
+    var parts = window.split("\x1e") if window.find("\x1e") >= 0 else window.split("\x1f")
     if len(parts) != 2:
         raise Error("ValueError: window must be a 2-element tuple or list")
     var first = window_named(String(parts[0]), String("firwin_2d"))
     var second = window_named(String(parts[1]), String("firwin_2d"))
-    if first.table != 0 or second.table != 0:
-        raise Error("ValueError: mojolearn.signal.firwin_2d: a window that takes a table is not supported here")
-    var down = firwin_design(rows, cut, first.spec, pass_zero, scale)
-    var across = firwin_design(cols, cut, second.spec, pass_zero, scale)
+    var down = _line_taps[DEVICE](rows, cut, first, pass_zero, scale)
+    var across = _line_taps[DEVICE](cols, cut, second, pass_zero, scale)
     var width: List[Int64] = [Int64(cols)]
     var t = SampleTables(_tap_words(down), _tap_words(across), List[UInt64](), width^)
     samples_run[MC_PRODUCT, DType.uint64, 1, DEVICE](t, rows * cols, 4, made.alloc(0, [rows, cols]))

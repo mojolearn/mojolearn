@@ -1,0 +1,11 @@
+diff --git a/signal/extra_design.mojo b/signal/extra_design.mojo
+--- a/signal/extra_design.mojo
++++ b/signal/extra_design.mojo
+@@ -269,6 +269,6 @@
+ def _line_taps[DEVICE: Bool](numtaps: Int, cut: List[Float64], w: WindowName, pass_zero: Bool, scale: Bool) raises -> List[Float64]:
+     """One dimension's design: by a point formula, or (lane w1091) by the points of a window that takes a table, made on
+     the column."""
+-    if w.table == 0:
++    if True:  # SABOTAGE w1091-firwin-2d-window: the table's window is left out
+         return firwin_design(numtaps, cut, w.spec, pass_zero, scale)
+     return firwin_of_window(cut, window_made[DEVICE](w, numtaps, True), pass_zero, scale)

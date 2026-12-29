@@ -815,11 +815,11 @@
         "refusal": {"text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"}}
      ]},
 
-    {"name": "p3sigspec_wavelet_packet_db20",
-     "fixture": "capi/tests/smoke_p3sigspec.h:634-642 p3ss_wavelet_packet: WaveletPacket(wavelet='db20') refused at construction (signal_door.mojo:1454-1458)",
+    {"name": "p3sigspec_wavelet_packet_dmey",
+     "fixture": "WaveletPacket(wavelet='dmey') refused at construction (signal/signal_schema.mojo wavelet_name_hook)",
      "estimator": "WaveletPacket",
-     "construct": [{"param": "wavelet", "kind": "str", "value": "db20"}],
-     "refusal": {"text": "ValueError: mojolearn.signal.WaveletPacket: the wavelet 'db20' is not available (its filter is not derived here); the discrete wavelets are haar, db1 .. db8, sym2 and sym3"}},
+     "construct": [{"param": "wavelet", "kind": "str", "value": "dmey"}],
+     "refusal": {"text": "ValueError: mojolearn.signal.WaveletPacket: the wavelet 'dmey' is not available (its filter is a table that no formula gives); use sym20 or coif17 for a smooth, nearly symmetric one"}},
 
     {"name": "p3sigspec_wavelet_packet_foo",
      "fixture": "capi/tests/smoke_p3sigspec.h:643-646 p3ss_wavelet_packet: WaveletPacket(wavelet='foo') refused at construction in PyWavelets' words",

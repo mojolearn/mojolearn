@@ -1,0 +1,9 @@
+diff --git a/formats/hdf5_write.mojo b/formats/hdf5_write.mojo
+--- a/formats/hdf5_write.mojo
++++ b/formats/hdf5_write.mojo
+@@ -1097,4 +1097,4 @@
+         for k in range(total):  # driver-loop: over the chunks (a chunk stored as it is: bit 0 of its filter mask)
+             if sizes[k] == plan.chunk_bytes:
+-                sizes[k] |= 1 << 32
++                sizes[k] |= 0  # SABOTAGE w1093-lzf-mask-dropped
+     return _btree(file, plan, addresses, sizes)

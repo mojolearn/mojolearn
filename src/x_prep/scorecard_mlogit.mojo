@@ -12,7 +12,9 @@ classes its one row is t_1 itself. m = J k parameters, row after row.
 THE INFORMATION. Entry ((j, a), (l, b)) is the sum over the records of w p_j (1{j = l} - p_l) z_a z_b, w the weight of the
 record's class. THE PENALTY of an L2 fit: over b it is lam / 2 times the sum of the squares, and at the fit the b sum to 0 in
 every feature, so over t it is lam / 2 (sum_j |t_j|^2 - |sum_j t_j|^2 / K), whose second derivative is lam (1{j = l} - 1 / K) on
-each feature: `lam_same` and `lam_cross`. For two classes scikit-learn penalizes t_1 itself: lam and nothing.
+each feature: `lam_same` and `lam_cross`. For two classes scikit-learn penalizes t_1 itself: lam and nothing. Its 'liblinear'
+solver penalizes the intercept as well, as the coefficient of a column that holds intercept_scaling: the second derivative there is
+lam / intercept_scaling^2, `lam_first` (0 for every other solver; lane w1091).
 
 THE MEAT of the robust covariances is the sum of the squares of the records' scores w (1{y = j} - p_j) z_a, as statsmodels'
 `cov_white_simple` forms it from `score_obs`; HC1 multiplies by n / (n - m); HC2, HC3: `sc_mlogit_leverage_unit`.
@@ -40,7 +42,7 @@ def _int(words: ScInts, k: Int) -> Int:
 @fieldwise_init
 struct MlogitCall(ImplicitlyCopyable, Movable):
     """SC_OP_MLOGIT's words, read once a call by both columns: the sizes, the penalty's two parts, the level, the constant-only
-    log-likelihood, and the addresses of the four inputs and the four answers."""
+    log-likelihood, the intercept's penalty, and the addresses of the four inputs and the four answers."""
     var n: Int
     var pf: Int
     var icpt: Int
@@ -50,6 +52,7 @@ struct MlogitCall(ImplicitlyCopyable, Movable):
     var lam_cross: Float32
     var alpha: Float32
     var llnull: Float32
+    var lam_first: Float32
     var x: Int
     var y: Int
     var beta: Int
@@ -64,7 +67,7 @@ def sc_mlogit_call(a: ScInts, p: ScInts, f: ScReals) -> MlogitCall:
     var reals = StepWords[DType.float64](f)
     return MlogitCall(
         _int(p, 0), _int(p, 1), _int(p, 2), _int(p, 3), _int(p, 4), Float32(reals.load(0)), Float32(reals.load(1)),
-        Float32(reals.load(2)), Float32(reals.load(3)), _int(a, 0), _int(a, 1), _int(a, 2), _int(a, 3), _int(a, 4), _int(a, 5),
+        Float32(reals.load(2)), Float32(reals.load(3)), Float32(reals.load(4)), _int(a, 0), _int(a, 1), _int(a, 2), _int(a, 3), _int(a, 4), _int(a, 5),
         _int(a, 6), _int(a, 7),
     )
 
@@ -145,8 +148,8 @@ def sc_mlogit_part_unit(t: Int, x: ScF, pf: Int, icpt: Int, n: Int, J: Int, robu
     _Words(part).store(t, acc)
 
 
-def sc_mlogit_factor_unit(pf: Int, icpt: Int, J: Int, lam_same: Float32, lam_cross: Float32, hmat: ScF, work: ScF,
-                          status: ScI):
+def sc_mlogit_factor_unit(pf: Int, icpt: Int, J: Int, lam_same: Float32, lam_cross: Float32, lam_first: Float32, hmat: ScF,
+                          work: ScF, status: ScI):
     """The penalty on the information, and `sc_logit_factor_unit`'s factor of the sum.
     One unit, once a call: the penalty stays in hmat.
     """
@@ -158,6 +161,9 @@ def sc_mlogit_factor_unit(pf: Int, icpt: Int, J: Int, lam_same: Float32, lam_cro
             for a in range(icpt, k):
                 var e = (j * k + a) * m + l * k + a
                 _Words(hmat).store(e, add(_Words(hmat).load(e), lam))
+        if icpt != 0:
+            var own = j * k * (m + 1)  # (the intercept's own entry)
+            _Words(hmat).store(own, add(_Words(hmat).load(own), lam_first))
     sc_logit_factor_unit(m, 0, Float32(0), hmat, work, status)  # (the penalty is in hmat; adding 0 moves no word of a diagonal)
 
 
@@ -172,7 +178,7 @@ def sc_mlogit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, w
 
 
 def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_same: Float32, lam_cross: Float32,
-                         alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF,
+                         lam_first: Float32, alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF,
                          out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
     """The factor (`sc_mlogit_factor_unit`; HC2 and HC3 have run it already, for the leverages), then `sc_logit_solve_unit`'s
     covariance and statistics over the m parameters. sc[0] holds the log-likelihood; the p-values are finished by the stage
@@ -180,7 +186,7 @@ def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_
     var k = pf + icpt
     var m = J * k
     if cov_type < SC_COV_HC2:
-        sc_mlogit_factor_unit(pf, icpt, J, lam_same, lam_cross, hmat, work, status)
+        sc_mlogit_factor_unit(pf, icpt, J, lam_same, lam_cross, lam_first, hmat, work, status)
     if StepInt32s(status).load(0) != Int32(0):
         return
     sc_logit_cov(m, n, cov_type, mmat, work, out_cov)

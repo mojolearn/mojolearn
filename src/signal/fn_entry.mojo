@@ -1749,7 +1749,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _wavelet_order(a: FnIntPtr, q: FnIntPtr, fname: String) raises -> Int:
-    """`_wavelet_order` of the wavelet's TEXT."""
+    """The code of the wavelet's TEXT (`wavelet_order`)."""
     var name = fn_text(a[unsafe_offset=_A_WAVELET], q[unsafe_offset=_Q_WAVELET])
     var order = wavelet_order(name)
     if order == -1:
@@ -1757,7 +1757,7 @@ def _wavelet_order(a: FnIntPtr, q: FnIntPtr, fname: String) raises -> Int:
                     + "builtin wavelets.")
     if order == 0:
         raise Error("ValueError: mojolearn.signal." + fname + ": the wavelet '" + name + "' is not available (its "
-                    + "filter is not derived here); the discrete wavelets are haar, db1 .. db8, sym2 and sym3")
+                    + "filter is a table that no formula gives); use sym20 or coif17 for a smooth, nearly symmetric one")
     return order
 
 

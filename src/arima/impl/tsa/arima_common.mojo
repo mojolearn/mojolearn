@@ -62,18 +62,19 @@ A Float64 device arm is not offered; the refusal is by dtype.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
+from arima.impl.wide_body import arima_takes_wide
 
-#: DEVIATION 994: the widest exogenous design `estimate_x0` regresses. It is
-#: `LS_MAX_COLS` (`arima/impl/linalg/batched/least_squares.mojo`), written
-#: out here so the order validator does not import the solver. cuML bounds
+
+#: DEVIATION 994: the widest exogenous design `estimate_x0` regresses. cuML bounds
 #: `n_exog` by nothing but memory; its `b_gels` is a closed cuBLAS call with
 #: no column limit.
 comptime EXOG_MAX = 17
 
 
-@fieldwise_init
 struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
-    """`arima_common.h:26-51`."""
+    """`arima_common.h:26-51`, and three words of the call beside it: `integrated` (simple_differencing=False: the
+    differences stay in the filter's state) and `missing` (the series holds a NaN), either of which sends the filter to
+    arima/impl/wide_body.mojo (`wide`), and `truncate`, where the conditional sum of squares starts."""
 
     var p: Int
     var d: Int
@@ -84,6 +85,33 @@ struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
     var s: Int
     var k: Int
     var n_exog: Int
+    var integrated: Bool
+    var missing: Bool
+    var truncate: Int
+    #: a predict call that writes each step's error variance in the place of its prediction (core/arima_trend_word.mojo)
+    var variance: Bool
+
+    def __init__(
+        out self, p: Int, d: Int, q: Int, P: Int, D: Int, Q: Int, s: Int, k: Int, n_exog: Int, integrated: Bool = False,
+        missing: Bool = False, truncate: Int = 0, variance: Bool = False,
+    ):
+        self.p = p
+        self.d = d
+        self.q = q
+        self.P = P
+        self.D = D
+        self.Q = Q
+        self.s = s
+        self.k = k
+        self.n_exog = n_exog
+        self.integrated = integrated
+        self.missing = missing
+        self.truncate = truncate
+        self.variance = variance
+
+    def wide(self) -> Bool:
+        """Whether the filter of this order is arima/impl/wide_body.mojo's (its module note)."""
+        return self.rd() > 8 or self.variance or arima_takes_wide(self.r(), self.missing, self.integrated)
 
     def n_diff(self) -> Int:
         return self.d + self.s * self.D
@@ -106,12 +134,14 @@ struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
         return self.p + self.P + self.q + self.Q + self.k + self.n_exog + 1
 
     def need_diff(self) -> Bool:
-        return self.d + self.D != 0
+        """Whether the series is differenced before the filter."""
+        return self.d + self.D != 0 and not self.integrated
 
     def without_diff(self) -> Self:
         """`order_after_prep` / `order_diff` (`batched_arima.cu:148-149`,
         `arima.pyx:429-430`): the same order with `d = D = 0`."""
-        return ARIMAOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog)
+        return ARIMAOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog, False, self.missing,
+                          self.truncate)
 
 
 def refuse_batch_shape(batch_size: Int, n_obs: Int, who: String) raises:
@@ -145,19 +175,8 @@ def validate_order(order: ARIMAOrder) raises:
     if order.n_exog > EXOG_MAX:
         raise Error(
             "ARIMA: n_exog=" + String(order.n_exog) + " exogenous regressors is above the limit of "
-            + String(EXOG_MAX) + " (the widest least-squares fit of the starting values); pass at most "
+            + String(EXOG_MAX) + "; pass at most "
             + String(EXOG_MAX) + " exogenous columns"
-        )
-    if order.rd() > 8:
-        raise Error(
-            "ARIMA: the state size d + s*D + max(p + s*P, q + s*Q + 1) = " + String(order.rd())
-            + " is above 8, which is not implemented; lower the orders, the differencing or the season length"
-        )
-    if order.r() > 5:
-        raise Error(
-            "ARIMA: r = max(p + s*P, q + s*Q + 1) = " + String(order.r())
-            + " is above 5, which is not implemented (the initial state covariance is solved only up to 5);"
-            + " lower the orders or the season length"
         )
 
 
