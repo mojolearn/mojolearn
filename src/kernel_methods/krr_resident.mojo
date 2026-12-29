@@ -29,9 +29,8 @@ memory is shared) under the lock, so a release while a predict runs drops
 only the registry's references.
 
 WHAT DOES NOT CHANGE. The upload is `_upload_ptr`, the pointer route's
-(KRR_IDN_PTR_IN), and the predict is `kernel_ridge_predict_dev`, the body
-`kernel_ridge_predict_ptr_into` runs after its own uploads of the same
-bytes: the same launches in the same order, so the bits are the same.
+(KRR_IDN_PTR_IN), and the predict is `kernel_ridge_predict_dev`, whichever
+way the fitted rows came to the device.
 
 THE HELD QUERY (lane fix-svc-query-resident, 2026-11-14). A handle also
 holds its predict query buffers (`QueryXBuffers`, core/query_x_held.mojo):
@@ -290,12 +289,11 @@ def kernel_ridge_predict_resident[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
 ) raises -> Tuple[Int32, Int32]:
-    """`kernel_ridge_predict_ptr_into` over the handle's fitted arrays: the
-    query uploaded with its finite status (core/device_query_x.mojo, lane
-    a7a), then `kernel_ridge_predict_dev`. Returns the query's (finite word,
-    range word); the door refuses a flagged query. A cross-validation fold
-    takes `kernel_ridge_predict_ptr_into` (its context is the fold store's,
-    not the handle's)."""
+    """KernelRidge's predict over the handle's fitted arrays: the query read
+    with its finite status (core/device_query_x.mojo, lane a7a; host words,
+    or the slot's a negative word names), then `kernel_ridge_predict_dev`.
+    Returns the query's (finite word, range word); the caller refuses a
+    flagged query."""
     if xnew_addr == 0:
         raise Error("kernel_ridge_predict: null X_fit, dual or X address")
     if n <= 0 or d <= 0 or t <= 0:

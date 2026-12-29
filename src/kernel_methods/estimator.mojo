@@ -79,7 +79,7 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from core.device_plan import device_plan_current
 from core.identity_trace import IdentityTrace
-from model_selection.device_query_x import DeviceQueryX, QueryFold, query_context
+from model_selection.device_query_x import DeviceQueryX, QueryFold
 from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
@@ -911,8 +911,6 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     dual_out: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
     waddr: Int,
-    fold: QueryFold,
-    xfit_addr: Int,
 ) raises -> Tuple[Int, Int32, Int32]:
     """KRR_IDN_PTR_IN: `kernel_ridge_fit_host` with X and y read from the
     caller's addresses on the device and `dual_coef_` copied into
@@ -925,26 +923,23 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     wording.
 
     X (lane a8a) is a `DeviceQueryX` (core/device_query_x.mojo): the host
-    words at `xaddr`, or the cross-validation fold `fold` gathered on the
-    device out of model selection's resident base (`xaddr` 0; the call
-    then runs on the fold store's context). The status words ride back on
-    the stream with the setup drain below: no synchronising scan. y is the
-    door's admitted float32 target, tested finite there, one copy.
-    `xfit_addr` nonzero receives the n_samples x n_features device copy of
-    X (a fold's `X_fit_`: no host gather of the fold).
+    words at `xaddr`, or the slot's a negative one names. The status words
+    ride back on the stream with the setup drain below: no synchronising
+    scan. y is the door's admitted float32 target, tested finite there, one
+    copy.
 
     `waddr` (cpu2-l6-bindings): nonzero is the caller's n float64 sample
     weights, or the word of a slot of n float32 ones; the sqrt factors are
     formed and refused on the device (`_krr_sqrt_weights_dev`) and `sw`
     must then be empty. `yaddr` may be a slot's word too."""
-    if (xaddr == 0 and not fold.active()) or yaddr == 0:
+    if xaddr == 0 or yaddr == 0:
         raise Error("kernel_ridge_fit: null X or y address")
     if n_samples <= 0 or n_features <= 0 or n_targets <= 0:
         raise Error("kernel_ridge X: need positive dimensions, got " + String(n_samples) + " x "
                     + String(n_features) + " with " + String(n_targets) + " targets")
-    var ctx = query_context(fold, _family_ctx())
+    var ctx = _family_ctx()
     # TOMBSTONE: _upload_checked on the fit X and y (synchronising first-non-finite scans, DEVIATION 1686 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
-    var qx = DeviceQueryX(ctx, xaddr, n_samples, n_features, fold)
+    var qx = DeviceQueryX(ctx, xaddr, n_samples, n_features, QueryFold.none())
     var dy = ctx.enqueue_create_buffer[DType.float32](n_samples * n_targets)
     fold_x_fill(ctx, dy, yaddr, n_samples * n_targets)  # (a KernelPCA's pre-image targets may lie in a hand-off slot)
     var precomputed = kp.kernel == KM_KERNEL_PRECOMPUTED
@@ -1041,9 +1036,6 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     if weighted:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
     _download_into(ctx, dy, dual_out, n_samples * n_targets)
-    if xfit_addr != 0:
-        # A fold's X_fit_: the device copy of the gathered rows, home once.
-        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=xfit_addr), src_buf=qx.x)
     ctx.synchronize()
     _ = dsw^
     _ = qx^
@@ -1058,51 +1050,10 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     return (0, Int32(0), Int32(0))
 
 
-def kernel_ridge_predict_ptr_into[out_origin: MutOrigin, //](
-    xfit_addr: Int,
-    dual_addr: Int,
-    xnew_addr: Int,
-    n: Int,
-    d: Int,
-    t: Int,
-    kp: KernelParams,
-    n_query: Int,
-    output: MutPointer[Float32, out_origin],
-    mut trace: IdentityTrace,
-    fold: QueryFold = QueryFold.none(),
-) raises -> Tuple[Int32, Int32]:
-    """KRR_IDN_PTR_IN: `kernel_ridge_predict_host` with the fit's X and dual
-    read from the caller's addresses on the device (unchecked, as on the
-    list route) and the n_query x t predictions copied into `output`. The
-    same launches as the list route. The query (lane a7a) is a
-    `DeviceQueryX` (core/device_query_x.mojo): host words at `xnew_addr`, or
-    the cross-validation fold `fold` gathered on the device (then the call
-    runs on the fold store's context). Returns the query's (finite word,
-    range word); the door refuses a flagged query and discards `output`."""
-    if xfit_addr == 0 or dual_addr == 0 or (xnew_addr == 0 and not fold.active()):
-        raise Error("kernel_ridge_predict: null X_fit, dual or X address")
-    if n <= 0 or d <= 0 or t <= 0:
-        raise Error(
-            "kernel_ridge_predict: the model needs positive n, d and n_targets, got "
-            + String(n) + ", " + String(d) + ", " + String(t)
-        )
-    var ctx = query_context(fold, _family_ctx())
-    # TOMBSTONE: _upload_checked on the predict query (synchronising scan, DEVIATION 1686 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr; recoverable at 5b5490960d (docs/TOMBSTONES.md).
-    var qx = DeviceQueryX(ctx, xnew_addr, n_query, d, fold)
-    var dfit = _upload_ptr(ctx, xfit_addr, n * d)
-    var ddual = _upload_ptr(ctx, dual_addr, n * t)
-    # kernel_ridge_predict_dev synchronises before its read-back: the status
-    # words copied after the query are valid below.
-    kernel_ridge_predict_dev(ctx, qx.x, dfit, ddual, n, d, t, kp, n_query, output, trace)
-    var words = (qx.finite_word(), qx.range_word())
-    if words[0] == 0 and words[1] == 0:
-        krr_chi2_fold_check(ctx, qx.x, xnew_addr, n_query * d, kp)  # a fold slot's x >= 0 (lane vdf-scope-linear3)
-    _ = qx^
-    _ = dfit^
-    _ = ddual^
-    # DEVIATION 1946: the context dies LAST, after every value built on it.
-    _ = ctx^
-    return words
+# REMOVED (audit w1090fa, 2026-12-28): `kernel_ridge_predict_ptr_into`, the per-call upload of the fitted words around
+# `kernel_ridge_predict_dev` (provider operation 3): its one caller was the KernelRidge member's MEMBER_ENTRY_TESTS and
+# MEMBER_NO_RESIDENT arms, which nothing set. A state's predict is kernel_methods/krr_resident.mojo's. Code at 5480ae27c5.
+# TOMBSTONE: _upload_checked on the predict query (synchronising scan, DEVIATION 1686 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr; recoverable at 5b5490960d (docs/TOMBSTONES.md).
 
 
 def kernel_ridge_predict_dev[out_origin: MutOrigin, //](
@@ -1118,7 +1069,7 @@ def kernel_ridge_predict_dev[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
 ) raises:
-    """`kernel_ridge_predict_ptr_into` from the query, the fit's X and the
+    """KernelRidge's predict from the query, the fit's X and the
     dual already on the device (lane migrate-classical-b2): the cross
     kernel, the GEMM and the read-back, the same launches in the same
     order. `kernel_methods/krr_resident.mojo` passes the resident fitted

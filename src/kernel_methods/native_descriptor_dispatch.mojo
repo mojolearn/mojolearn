@@ -8,11 +8,10 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr as _f32_ptr, f64_ptr as _f64_ptr, i32_ptr as _i32_ptr, read_f32, read_i32
 from core.identity_trace import IdentityTrace
-from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import KernelParams
 from kernel_methods.estimator import (KernelRidgeModel, NystroemModel, RBFSamplerModel,
     KRR_IDN_PTR_IN, NYS_IDN_FIT_PTR_IN, KM_FAST_PTR_IN,
-    kernel_ridge_fit_ptr_into, kernel_ridge_predict_ptr_into,
+    kernel_ridge_fit_ptr_into,
     nystroem_transform_ptr_into, rbf_sampler_transform_ptr_into)
 from kernel_methods.km_binding_impl import (
     km_kernel_ridge_fit_run as _kernel_ridge_fit_run,
@@ -122,11 +121,10 @@ def km_status_answer(finite_word: Int, range_word: Int) -> Int:
 
 
 def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4 and len(a) != 5 and len(a) != 6 and len(a) != 9:
+    if len(a) != 4 and len(a) != 5:
         raise Error(
             "kernel_ridge_fit: addrs must contain 4 addresses (x, y,"
-            " dual_out, scalars_out) and optionally sw (0: none) and x_fit_out (0: none), or 9 (and a"
-            " DeviceRows fold's base id, base rows, index id), got "
+            " dual_out, scalars_out) and optionally sw (0: none), got "
             + String(len(a))
         )
     if len(p) != 8:
@@ -139,19 +137,11 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     var yp = _f32_ptr(a[1])
     var dp = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
-    # x_fit_out (lane vdf-scope-linear2): the n x d words of X as the fit
-    # read them, copied back to the caller (a member fold's X_fit_: THE FOLD
-    # X WORD, core/fold_x_device.mojo, read on the device by DeviceQueryX).
-    var xfit_out = a[5] if len(a) >= 6 else 0
-    # THE LIST FORM (9 addresses; lane typed-core-L2, wave 4c: the KernelRidge
-    # member's MEMBER_ENTRY_TESTS, moved from the `fast` door's list entry
-    # bindings/_mojolearn_kernel_methods.mojo `kernel_ridge_fit_ptr_binding`):
-    # a DeviceRows fold's store ids (x is then not read: the fold's rows are
-    # gathered on the device), and the status words answered in scalars_out
-    # [1] finite, [2] range (scalars_out then holds three words).
-    var fold = QueryFold.none()
-    if len(a) == 9:
-        fold = QueryFold(a[6], a[7], a[8])
+    # REMOVED (audit w1090fa, 2026-12-28): the forms of 6 addresses (x_fit_out,
+    # a member fold's rows copied home: they stay in the state's resident fit)
+    # and of 9 (a DeviceRows fold of the Python `fast` door, whose one reader
+    # was the member's MEMBER_ENTRY_TESTS arm; this table's own limit of 8
+    # refused it). Code at 5480ae27c5.
     var n = p[0]
     var d = p[1]
     var t = p[2]
@@ -164,19 +154,19 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     var alpha = Float32(f[7])
     var sw = List[Float32]()
     var waddr = 0
-    if len(a) >= 5 and a[4] != 0:
+    if len(a) == 5 and a[4] != 0:
         # cpu2-l6-bindings: the per-row factors sqrt(sample_weight) are
         # formed and refused on the device from the caller's float64
         # weights, or (lane w1090f) the float32 ones a slot's word names
         # (`_krr_sqrt_weights_dev`), not in a host loop
         waddr = Int(_f64_ptr(a[4]))
-    var xaddr = 0 if fold.active() else Int(xp)
+    var xaddr = Int(xp)
     var yaddr = Int(yp)
     var trace = IdentityTrace()
-    # The identical door tests X on the host before this call (lane a8a): the
-    # status words are then all zero; the list form answers them.
+    # A host X is tested on the host before this call (lane a8a): the status
+    # words are then all zero.
     var result = kernel_ridge_fit_ptr_into(
-        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, fold, xfit_out
+        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr
     )
     if xaddr < 0 and Int(result[1]) != 0:
         # A fold X word is tested on the device as it is copied (the host
@@ -184,56 +174,7 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
         raise Error("ValueError: Input X contains NaN or infinity.")
     var info = result[0]
     sp.unsafe_store(0, Float64(info))
-    if len(a) == 9:
-        sp.unsafe_store(1, Float64(Int(result[1])))
-        sp.unsafe_store(2, Float64(Int(result[2])))
     return info
-
-
-def km_native_kernel_ridge_predict_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4 and len(a) != 7:
-        raise Error(
-            "kernel_ridge_predict: addrs must contain 4 addresses (x_fit,"
-            " dual, x_new, out) or 7 (and a fold's base id, base rows, index id), got "
-            + String(len(a))
-        )
-    if len(p) != 10:
-        raise Error(
-            "kernel_ridge_predict: params must contain 10 values (n, d, t,"
-            " kernel, degree, gamma, coef0, alpha, info, q), got "
-            + String(len(p))
-        )
-    var xfaddr = Int(_f32_ptr(a[0]))
-    var daddr = Int(_f32_ptr(a[1]))
-    # A DeviceRows fold (7 addresses; lane typed-core-L2, wave 4c, from the
-    # `fast` door's list entry `kernel_ridge_predict_ptr_binding`): the query
-    # rows are gathered on the device, x_new is not read.
-    var fold = QueryFold.none()
-    if len(a) == 7:
-        fold = QueryFold(a[4], a[5], a[6])
-    var xnaddr = 0 if fold.active() else Int(_f32_ptr(a[2]))
-    var op = _f32_ptr(a[3])
-    var n = p[0]
-    var d = p[1]
-    var t = p[2]
-    var kp = KernelParams(
-        p[3],
-        p[4],
-        f[5],
-        f[6],
-    )
-    var q = p[9]
-    var trace = IdentityTrace()
-    # The descriptor door tests the query on the host before this call
-    # (bindings/kernel_methods_native.mojo, lane a7a): the status words are
-    # all zero here.
-    var words = kernel_ridge_predict_ptr_into(xfaddr, daddr, xnaddr, n, d, t, kp, q, op, trace, fold)
-    if xnaddr < 0 and Int(words[0]) != 0:
-        # a fold X word (core/fold_x_device.mojo) is tested on the device only
-        raise Error("ValueError: Input X contains NaN or infinity.")
-    # The status words as the answer (bit 0 finite, bit 1 range; 0 clear):
-    # the list entry's [finite, range] for a caller whose door read them.
-    return km_status_answer(Int(words[0]), Int(words[1]))
 
 
 def km_native_kernel_ridge_resident_prepare(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -549,7 +490,8 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
     if operation == 2:
         return km_native_kernel_ridge_fit_ptr(a, p, f)
     if operation == 3:
-        return km_native_kernel_ridge_predict_ptr(a, p, f)
+        raise Error("kernel methods provider: operation 3 (a predict over a caller's fitted words) was removed; "
+                    + "prepare the fit (operation 4) and predict over its handle (operation 6)")
     if operation == 4:
         return km_native_kernel_ridge_resident_prepare(a, p, f)
     if operation == 5:
@@ -614,7 +556,7 @@ def km_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
 def _km_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
-        if operation < 0 or operation >= KERNEL_METHOD_OPERATIONS or na < 0 or na > 9 or np < 0 or np > 10 or nf != np:
+        if operation < 0 or operation >= KERNEL_METHOD_OPERATIONS or na < 0 or na > 8 or np < 0 or np > 10 or nf != np:
             raise Error("kernel methods provider: invalid operation or descriptor span")
         if result == 0 or (nf > 0 and ff == 0):
             raise Error("kernel methods provider: null result or scalar span")

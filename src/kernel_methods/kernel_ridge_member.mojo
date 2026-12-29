@@ -35,18 +35,14 @@ UNPACK test: the provider route returns no status word), and the chi2
 kernels refuse negative X, as the estimator does. No score is published:
 the caller predicts and runs its own metric (as the SVR member).
 
-CALL FLAGS (lane typed-core-L2, wave 4c: the public door's routes, moved in
-from bindings/kernel_methods_native_door.mojo `_krr_fit` / `_krr_predict`;
-default off): MEMBER_X_TESTED (FIT / PREDICT): the door's UNPACK tested X,
-y and the weights; no host scan here. MEMBER_ENTRY_TESTS: the `fast`
-door's pointer entries in their list form (fit: 9 addresses, the status
-words in scalars_out; predict: the answer word), refused in the door's
-wording; and only with it a DeviceRows fold of model selection (device-home
-`x` = the base store, device-home `row_index` = the fold's index store):
-the fit keeps the device copy of the fold's rows as X_fit_, the predict
-gathers the query rows on the device over the fitted host words.
-MEMBER_NO_RESIDENT (PREDICT, the multi-GPU driver): the pointer predict
-over the fitted host words, no device copy kept.
+CALL FLAG (default off): MEMBER_X_TESTED (FIT / PREDICT): the caller's
+admission tested X, y and the weights; no host scan here.
+REMOVED (audit w1090fa, 2026-12-28): the arms of MEMBER_ENTRY_TESTS (the
+Python `fast` door's list form: nine fit addresses with status words, and a
+DeviceRows fold of model selection) and of MEMBER_NO_RESIDENT (a predict
+over the fitted host words). Nothing in the tree has set either flag since
+the Python package's doors went, and the provider's table refused nine
+addresses. Code at 5480ae27c5.
 
 LIFETIME (no copy of X at fit): a fitted state reads X_fit_ from the
 caller's fit view until its next fit, import or free; the caller keeps that
@@ -99,8 +95,8 @@ from core.member_device_io import MemberHanded
 # lane w1090f: a fit's X, y and sample weights in device slots
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
 from core.member_device_io import member_handoff_finite, member_word_view
-from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
-from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
+from core.member_abi import MEMBER_X_TESTED, MEMBER_HOME_DEVICE
+from core.resident_upload_count import handoff_crossing_note
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
 from kernel_methods.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
 from core.device_route import DEVICE_GPU
@@ -113,12 +109,12 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.member_store import MemberStore
 from kernel_methods.km_door_run import (
     KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_precomputed, km_check_targets,
-    km_check_features, km_gamma_default, km_pointer_operation, km_krr_predict_operation,
+    km_check_features, km_gamma_default, km_pointer_operation,
 )
 from kernel_methods.km_chi2_refusal import km_check_nonnegative
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_call, km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
-    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_PREDICT_PTR, KM_OP_KRR_RESIDENT_ROWS,
+    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_RESIDENT_ROWS,
 )
 
 comptime _CHUNK = 256
@@ -249,15 +245,14 @@ def _kernel(slot: _Slot) -> KmKernel:
     return KmKernel(Int(slot[].params[0]), Int(slot[].params[1]), slot[].gamma, slot[].params[4])
 
 
-def _tested(view: MemberMatrix, kernel: Int, name: String, finite: Bool = True) raises:
+def _tested(view: MemberMatrix, kernel: Int, name: String) raises:
     """The estimator's UNPACK tests of a host float32 view: finite (the
-    provider route returns no status word; `finite` False: the entry's
-    status words test it, MEMBER_ENTRY_TESTS), and x >= 0 for the chi2
+    provider route returns no status word), and x >= 0 for the chi2
     kernels (`_km_chi2_input`)."""
     var count = view.rows * view.cols
     if count == 0:
         return
-    if finite and not host_all_finite_f32(_f32p(view.data), count):
+    if not host_all_finite_f32(_f32p(view.data), count):
         raise Error("ValueError: " + admitted_finite_wording(_WHERE, name))
     if name == "X" and km_is_chi2(kernel):
         km_check_nonnegative(Float64(family_min_f32(_f32p(view.data), count)), "KernelRidge")
@@ -291,50 +286,22 @@ def _weights(call: _Call, rows: Int, mut held: List[Float64], tested: Bool = Fal
     return Int(held.unsafe_ptr())
 
 
-def _rows_admit(slot: _Slot, call: _Call) raises:
-    """A DeviceRows fold of model selection (device-home `x` and `row_index`,
-    MEMBER_ENTRY_TESTS): only the route's pointer entries in their list form
-    gather it on the device, and never for a chi2 kernel (its sign test
-    reads host words) or 'precomputed' (its X is a kernel matrix): the
-    caller gathers those host rows itself, as the estimator's door did."""
-    var kernel = Int(slot[].params[0])
-    if (call[].flags & MEMBER_ENTRY_TESTS) == 0 or not km_pointer_operation(True, False, call[].route.flags):
-        raise Error("TypeError: a KernelRidge member reads a DeviceRows fold only through its route's pointer "
-                    + "entries with their status words (MEMBER_ENTRY_TESTS)")
-    if km_is_chi2(kernel) or kernel == KM_KERNEL_PRECOMPUTED:
-        raise Error("TypeError: a KernelRidge member with a chi2 or 'precomputed' kernel takes no DeviceRows fold "
-                    + "(the caller gathers its host rows)")
-    var index = call[].row_index
-    if index.home != MEMBER_HOME_DEVICE or index.rows < 1 or call[].column_index.rows > 0:
-        raise Error("TypeError: a KernelRidge member reads a DeviceRows fold as a device-home int64 row index")
-
-
 def _fit(slot: _Slot, call: _Call) raises:
-    # A DeviceRows fold (MEMBER_ENTRY_TESTS; lane typed-core-L2, wave 4c: the
-    # `fast` door's device fold fit, moved in): `x` is the base store, the
-    # fold's rows are `row_index.rows`.
-    var rows_fold = call[].x.home == MEMBER_HOME_DEVICE
-    if rows_fold:
-        _rows_admit(slot, call)
-    else:
-        _whole(call)
+    _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_WHERE, call[].fit_output)
-    if not rows_fold:
-        _dense(call[].x, MEMBER_F32, "X")
+    _dense(call[].x, MEMBER_F32, "X")
     _dense(call[].y, MEMBER_F32, "y")
-    var n = call[].row_index.rows if rows_fold else call[].x.rows
+    var n = call[].x.rows
     var d = call[].x.cols
     var t = call[].y.cols
     km_check_targets(call[].y.rows, n, t >= 1, "KernelRidge")
     var kernel = Int(slot[].params[0])
     km_check_precomputed(kernel, n, d, "KernelRidge")
-    var fold_x = call[].x.data < 0 and not rows_fold  # THE FOLD X WORD (`_fold_op`): tested on the device
+    var fold_x = call[].x.data < 0  # THE FOLD X WORD (`_fold_op`, or a hand-off X): tested on the device
     var tested = (call[].flags & MEMBER_X_TESTED) != 0
-    var entry_tests = ((call[].flags & MEMBER_ENTRY_TESTS) != 0 and km_pointer_operation(True, False, call[].route.flags)
-        and not fold_x)
-    if not fold_x and not rows_fold and not tested:
-        _tested(call[].x, kernel, "X", not entry_tests)
+    if not fold_x and not tested:
+        _tested(call[].x, kernel, "X")
     # KERNEL_RIDGE_Y_TESTED (lane afam1-b): the C door's admission tested y in the door's words
     # (core/kernel_family_admit.mojo `kernel_ridge_admit_fit`): one pass over y, not two.
     if not tested and (call[].flags & KERNEL_RIDGE_Y_TESTED) == 0:
@@ -353,24 +320,11 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].clear()
     slot[].gamma = gamma
     var dual = List[Float32](length=max(1, n * t), fill=Float32(0))
-    var scalars = List[Float64](length=3, fill=0.0)
+    var scalars = List[Float64](length=1, fill=0.0)
     var route = call[].route
-    var call_km = km_krr_fit_call(km_pointer_operation(True, False, route.flags), 0 if rows_fold else call[].x.data,
+    var call_km = km_krr_fit_call(km_pointer_operation(True, False, route.flags), call[].x.data,
         call[].y.data, Int(dual.unsafe_ptr()), Int(scalars.unsafe_ptr()), n, d, t, _kernel(slot), slot[].params[5])
-    var owned = List[Float32]()
-    if entry_tests:
-        # THE LIST FORM (the `fast` door's `kernel_ridge_fit_ptr`, 9 addresses,
-        # in its order): the weights, x_fit_out (a fold's device copy of its
-        # rows, which the state owns as X_fit_), then the fold's store ids
-        # (-1, 0, -1: none). The status words come back in scalars [1], [2].
-        if rows_fold:
-            owned = List[Float32](unsafe_uninit_length=max(n * d, 1))
-        call_km.address(sample_weights)
-        call_km.address(Int(owned.unsafe_ptr()) if rows_fold else 0)
-        call_km.address(call[].x.data if rows_fold else -1)
-        call_km.address(call[].x.rows if rows_fold else 0)
-        call_km.address(call[].row_index.data if rows_fold else -1)
-    elif sample_weights != 0:
+    if sample_weights != 0:
         call_km.address(sample_weights)
     var info = _run(route.entry.call, call_km)
     if fold_x:
@@ -380,42 +334,30 @@ def _fit(slot: _Slot, call: _Call) raises:
         var upload = km_krr_prepare_call(call[].x.data, Int(dual.unsafe_ptr()), n, d, t)
         slot[].handle_entry = route.entry
         slot[].handle = _run(route.entry.call, upload)
-    if entry_tests:
-        # The door's refusals of the list form's words (lane a8a): a fold's
-        # index range and finite words, else X's finite word.
-        if rows_fold:
-            door_rows_refuse(Int(scalars[1]), Int(scalars[2]), _WHERE, call[].x.rows)
-        else:
-            admitted_finite_refuse(Int(scalars[1]), _WHERE)
     slot[].rows = n
     slot[].cols = d
     slot[].targets = t
     slot[].info = info
     slot[].x_fit = 0 if fold_x else call[].x.data
-    if rows_fold:
-        slot[].x_owned = owned^
-        slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
     slot[].dual = dual^
     slot[].fitted = True
     _ = scalars^
     _ = held^
 
 
-def _rows_read(slot: _Slot) raises -> List[Float32]:
-    """X_fit_'s host words of a state whose rows lie in its resident fit alone (`x_fit` 0; lane w1090f): one download."""
+def _rows_home(slot: _Slot) raises:
+    """X_fit_ as host words the state owns, for a reader of the block (X_fit_ asked for, a save) and nothing else: of a
+    state whose rows lie in its resident fit alone (`x_fit` 0; lane w1090f) one download, once a fit, counted as an array
+    brought home (core/resident_upload_count.mojo); nothing for a state that has them. Predict never comes here."""
+    if slot[].x_fit != 0:
+        return
     var words = List[Float32](unsafe_uninit_length=max(slot[].rows * slot[].cols, 1))
     var call = km_call(KM_OP_KRR_RESIDENT_ROWS)
     call.address(slot[].handle)
     call.address(Int(words.unsafe_ptr()))
     _ = _run(slot[].handle_entry.call, call)
-    return words^
-
-
-def _rows_home(slot: _Slot) raises:
-    """X_fit_ as host words the state owns, for a reader of the block: once a fit, nothing for a state that has them."""
-    if slot[].x_fit != 0:
-        return
-    slot[].x_owned = _rows_read(slot)
+    handoff_crossing_note()
+    slot[].x_owned = words^
     slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
 
 
@@ -453,13 +395,9 @@ def _predict(slot: _Slot, call: _Call) raises:
         # :537 "mojolearn KernelRidge: call fit before predict", a ValueError; archived test_parity_kernel_methods.py
         # test_refusals); the refusal path only
         raise Error("ValueError: mojolearn KernelRidge: call fit before predict")
-    var rows_fold = call[].x.home == MEMBER_HOME_DEVICE
-    if rows_fold:
-        _rows_admit(slot, call)
-    else:
-        _whole(call)
-        _dense(call[].x, MEMBER_F32, "X")
-    var q = call[].row_index.rows if rows_fold else call[].x.rows
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
+    var q = call[].x.rows
     var d = slot[].cols
     var t = slot[].targets
     km_check_features(call[].x.cols, d, "KernelRidge")
@@ -471,61 +409,28 @@ def _predict(slot: _Slot, call: _Call) raises:
     var kernel = Int(slot[].params[0])
     var route = call[].route
     var pointer = km_pointer_operation(True, False, route.flags)
-    var entry_tests = (call[].flags & MEMBER_ENTRY_TESTS) != 0 and pointer
-    if call[].x.data >= 0 and not rows_fold and (call[].flags & MEMBER_X_TESTED) == 0:
+    if call[].x.data >= 0 and (call[].flags & MEMBER_X_TESTED) == 0:
         # a fold X word (`_fold_op`) is tested on the device by the predict entry
-        _tested(call[].x, kernel, "X", not entry_tests)
+        _tested(call[].x, kernel, "X")
     var alpha = slot[].params[5]
-    # the two forms below that read the fitted host words, of a state whose rows stayed on the device (lane w1090f): this
-    # predict's own copy (predicts of one state may run together, so none writes the state)
-    var x_fit = slot[].x_fit
-    var rows_held = List[Float32]()
-    if x_fit == 0 and (rows_fold or (call[].flags & MEMBER_NO_RESIDENT) != 0):
-        rows_held = _rows_read(slot)
-        x_fit = Int(rows_held.unsafe_ptr())
-    if rows_fold:
-        # The `fast` door's device fold predict (lane a7a; moved in, wave 4c):
-        # the pointer predict over the fitted host words, the query rows
-        # gathered on the device out of the fold's stores; no device copy kept.
-        # ORDER MATCHES bindings/_mojolearn_kernel_methods.mojo::kernel_ridge_predict_ptr_binding:
-        # x_fit, dual, x_new (0: the fold), out, then the fold's store ids.
-        var fold_call = km_krr_predict_call(KM_OP_KRR_PREDICT_PTR, slot[].rows, d, t, _kernel(slot), alpha,
-            slot[].info, q)
-        fold_call.address(x_fit)
-        fold_call.address(Int(slot[].dual.unsafe_ptr()))
-        fold_call.address(0)
-        fold_call.address(call[].dst.data)
-        fold_call.address(call[].x.data)
-        fold_call.address(call[].x.rows)
-        fold_call.address(call[].row_index.data)
-        var fold_words = _run(route.entry.call, fold_call)
-        _ = len(rows_held)
-        door_rows_refuse(fold_words & 1, fold_words & 2, _WHERE, call[].x.rows)
-        return
-    if pointer and (call[].flags & MEMBER_NO_RESIDENT) == 0:
+    if pointer:
+        # a GPU route: the state's own device copy, its fit's rows where a fit on a slot left them (lane w1090f), else
+        # uploaded at the first predict (`_resident`), a loaded state's too
         var handle = _resident(slot, call)
         var resident = km_krr_predict_call(KM_OP_KRR_PREDICT_RESIDENT, slot[].rows, d, t, _kernel(slot), alpha,
             slot[].info, q)
         resident.address(handle)
         resident.address(call[].x.data)
         resident.address(call[].dst.data)
-        var resident_words = _run(route.entry.call, resident)
-        if entry_tests:
-            admitted_finite_refuse(resident_words & 1, _WHERE)
+        _ = _run(route.entry.call, resident)
         return
-    # ORDER MATCHES bindings/_mojolearn_kernel_methods.mojo::kernel_ridge_predict_binding:
-    # x_fit, dual, x_new, out. MEMBER_NO_RESIDENT on a pointer route: the
-    # pointer predict over the fitted host words (the door's per-call form).
-    var plain = km_krr_predict_call(km_krr_predict_operation(pointer and (call[].flags & MEMBER_NO_RESIDENT) != 0),
-        slot[].rows, d, t, _kernel(slot), alpha, slot[].info, q)
-    plain.address(x_fit)
+    # the CPU route: x_fit, dual, x_new, out (its states hold X_fit_ as host words always)
+    var plain = km_krr_predict_call(KM_OP_KRR_PREDICT, slot[].rows, d, t, _kernel(slot), alpha, slot[].info, q)
+    plain.address(slot[].x_fit)
     plain.address(Int(slot[].dual.unsafe_ptr()))
     plain.address(call[].x.data)
     plain.address(call[].dst.data)
-    var plain_words = _run(route.entry.call, plain)
-    _ = len(rows_held)  # read through its address above
-    if entry_tests:
-        admitted_finite_refuse(plain_words & 1, _WHERE)
+    _ = _run(route.entry.call, plain)
 
 
 def _own_fit(slot: _Slot):
@@ -687,8 +592,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-    # A device-home X (a DeviceRows fold, MEMBER_ENTRY_TESTS) is `_fit` /
-    # `_predict`'s own; the x_prep fold below reads a host X.
+    # The x_prep fold below reads a host X; a device-home view is refused in words by `_whole` / `_dense`.
     if (call[].x.home != MEMBER_HOME_DEVICE and call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT)):
         _fold_op(slot, call, operation)

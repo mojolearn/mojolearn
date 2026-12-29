@@ -1,0 +1,12 @@
+diff --git a/svm/svc_kernel_fit_run.mojo b/svm/svc_kernel_fit_run.mojo
+--- a/svm/svc_kernel_fit_run.mojo
++++ b/svm/svc_kernel_fit_run.mojo
+@@ -602,7 +602,7 @@
+                         # the entry's finite / range words of the held rows (the fit tested X before)
+                         raise Error("ValueError: Input X contains NaN or infinity (SVC).")
+                     comptime if THERE:
+-                        SvmThere(drivers.device).place(fold_decisions_there, decisions_there, begin, h)
++                        SvmThere(drivers.device).place(fold_decisions_there, decisions_there, 0, h)  # SABOTAGE w1090fa-held-out-at-zero
+                 finally:
+                     _free_taken(plan, taken)
+             # libsvm's orientation (positive toward class i) and +1/-1
