@@ -511,6 +511,23 @@ def _host_stage(keys: FP, ids: FP, k: Int, j: Int, n: Int):
     host_parallelize(_stage, n, 2 * n)
 
 
+def sampling_sort_host(logits: FP, b: Int, l: Int, v: Int, keys: FP, ids: FP):
+    """Step 1 on the host pool: the pack, then the network."""
+    var lp = sampling_sort_length(v)
+
+    def _pack(t: Int) {imm logits, imm keys, imm ids, imm v, imm l, imm lp}:
+        sampling_pack_unit(t, logits, keys, ids, v, l, lp)
+
+    host_parallelize(_pack, b * lp, b * lp)
+    var k = 2
+    while k <= lp:  # driver-loop: over the network's merge sizes
+        var j = k // 2
+        while j > 0:  # driver-loop: over the network's stages
+            _host_stage(keys, ids, k, j, b * lp // 2)
+            j //= 2
+        k *= 2
+
+
 def _host_scan_level(work: FP, b: Int, v: Int, k: Int):
     """Tree level k's node units of every row on the host pool."""
     var n = b * tree_size(sampling_tiles(v), k)
@@ -543,18 +560,7 @@ def sampling_pick_rows_host(
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
     var top = v if top_k == 0 else top_k
-
-    def _pack(t: Int) {imm logits, imm keys, imm ids, imm v, imm l, imm lp}:
-        sampling_pack_unit(t, logits, keys, ids, v, l, lp)
-
-    host_parallelize(_pack, b * lp, b * lp)
-    var k = 2
-    while k <= lp:  # driver-loop: over the network's merge sizes
-        var j = k // 2
-        while j > 0:  # driver-loop: over the network's stages
-            _host_stage(keys, ids, k, j, b * lp // 2)
-            j //= 2
-        k *= 2
+    sampling_sort_host(logits, b, l, v, keys, ids)
 
     def _tile(t: Int) {imm logits, imm ids, imm work, imm b, imm v, imm l, imm lp, imm top, imm temperature}:
         sampling_tile_unit(t, logits, ids, work, b, v, l, lp, top, temperature)

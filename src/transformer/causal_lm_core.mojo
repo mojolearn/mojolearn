@@ -95,7 +95,7 @@ from core.sha256 import Sha256
 from core.fitted_digest import fitted_digest_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes, archive_contiguous_strides
 from transformer.generation_buffers_impl import generation_ids_into
-from transformer.generation_policy_impl import GenerationSamplingScratch, generation_warp_rows
+from transformer.generation_policy_impl import GenerationSamplingScratch, generation_ruled_scores, generation_warp_rows
 from transformer.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
 from transformer.causal_owner import (
     causal_positions_admit, causal_state_refusals, CausalModelWords, CausalLeaseWord, causal_lease_take,
@@ -141,16 +141,21 @@ from transformer.causal_host_decode_run import (
 from transformer.causal_lm_public_impl import (
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_join_continuation, causal_lm_drop_eos,
     causal_lm_utf8_cut, causal_lm_row_flags_put, causal_lm_row_flags_take, causal_lm_last_ids,
+    causal_lm_sequences_append,
 )
 from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, causal_checkpoint_names
 from transformer.rope_scaling_words import rope_scaling_block_words, rope_scaling_node
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
-from transformer.causal_options_core import causal_options_admit
+from transformer.causal_options_core import causal_options_admit, causal_rules_admit
 from transformer.causal_read_core import (
     causal_program_forwards, causal_program_failure, causal_program_head, causal_program_layer,
-    causal_program_mamba1_admit, causal_program_read_words, causal_program_reply_words, CausalProgramReply,
+    causal_program_mamba1_admit, causal_program_read_words, causal_program_reply_words, causal_program_tail,
+    CausalProgramReply,
 )
+from transformer.causal_search import CausalSearch
+from transformer.generation_beams import BEAM_EARLY_NEVER, beam_sequences
+from transformer.generation_rules import GenerationRules, RULE_COLUMNS, RULE_LAST, RULE_LENGTH, RULE_SEQUENCES
 from transformer.causal_checkpoint_hash import (
     CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum, causal_py_bool, causal_py_ints,
     causal_py_bools, causal_py_shape, causal_py_options,
@@ -1926,8 +1931,8 @@ def _read_resident(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: In
             var half = 1 if committed == 0 else 0
             var dst = Int(rows.unsafe_ptr()) + half * b * 4
             causal_lm_pick_step(f32_ptr(Int(logits.unsafe_ptr())), i32_ptr(dst), b, l, v, s.finished, s.lengths,
-                                s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.produced, tokens,
-                                sampling)
+                                s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.produced, s.rules,
+                                s.table, tokens, sampling)
             committed = half
             ids_address = dst
             l = 1
@@ -2026,6 +2031,9 @@ struct CausalCoreStream(Movable):
     var seed: UInt64
     var eos: List[Int]
     var pad: Int
+    var rules: GenerationRules
+    var table: List[Int32]        # the rules and the rows' sequences (transformer/generation_rules.mojo); empty: no rule
+    var search: CausalSearch      # generate's beam search (a stream a caller holds has none)
     var lengths: List[Int]
     var finished: List[Bool]
     var busy: Bool
@@ -2050,6 +2058,9 @@ struct CausalCoreStream(Movable):
         self.seed = UInt64(0)
         self.eos = List[Int]()
         self.pad = 0
+        self.rules = GenerationRules()
+        self.table = List[Int32]()
+        self.search = CausalSearch()
         self.lengths = List[Int]()
         self.finished = List[Bool]()
         self.busy = False
@@ -2066,7 +2077,8 @@ struct CausalCoreStream(Movable):
 
 
 struct CausalOptions(Copyable, Movable):
-    """The seven generation options as the C call gives them (the door's `_options` tuple)."""
+    """The seven generation options as the C call gives them (the door's `_options` tuple), the rules of the scores and the
+    beam search (`beams` 1: none; `early` a BEAM_EARLY_* word)."""
     var greedy: Bool
     var seed_given: Bool
     var seed: UInt64
@@ -2076,8 +2088,18 @@ struct CausalOptions(Copyable, Movable):
     var eos: List[Int]
     var pad_given: Bool
     var pad: Int
+    var rules: GenerationRules
+    var beams: Int
+    var early: Int
+    var length_penalty: Float64
+    var returned: Int
 
     def __init__(out self):
+        self.rules = GenerationRules()
+        self.beams = 1
+        self.early = 0
+        self.length_penalty = 1.0
+        self.returned = 1
         self.greedy = True
         self.seed_given = False
         self.seed = UInt64(0)
@@ -2101,6 +2123,10 @@ def causal_stream_options(mut s: CausalCoreStream, o: CausalOptions, vocab: Int)
     s.top_p = w.top_p
     s.eos = w.eos.copy()
     s.pad = w.pad
+    causal_rules_admit(o.rules, o.greedy, vocab)
+    s.rules = o.rules.copy()
+    if s.rules.changes_scores() or (not s.greedy and s.rules.cuts()):
+        s.table = s.rules.table(s.prompt, s.batch(), s.prompt_length, s.max_new, s.eos)
 
 
 def causal_stream_new(m: CausalCoreModel, var prompt: List[Int32], b: Int, l: Int, maximum: Int,
@@ -2178,6 +2204,11 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     var fin = List[Int32](length=b, fill=Int32(0))
     var lens = List[Int32](length=b, fill=Int32(0))
     causal_lm_row_flags_put(s.finished, s.lengths, i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())))
+    # the rules' table, then the search's state: both empty for a read without them
+    var tail = s.table.copy()
+    tail.extend(s.search.state.copy())
+    var tail_words = causal_program_tail(tail, len(s.table), b, s.search.beams, s.search.most, s.search.early,
+                                         s.search.longest)
     # ONE BODY (lane causal-door): the descriptor's layout is transformer/causal_read_core.mojo's, the door's too;
     # this function passes the records' words
     var a = List[Int]()
@@ -2186,7 +2217,7 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
                         m.head_address(), Int(s.current.unsafe_ptr()), Int(record.unsafe_ptr()),
                         Int(fin.unsafe_ptr()), Int(lens.unsafe_ptr()), s.eos, m.head_packed,
                         Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()), Int(m.head_ex.unsafe_ptr()),
-                        m.norm_eps, s.temperature, s.top_p)
+                        m.norm_eps, s.temperature, s.top_p, Int(tail.unsafe_ptr()) if len(tail) > 0 else 0, s.rules)
     # one set of section lists for the whole read, cleared per layer (the door made five per layer)
     var ints = List[Int](capacity=32)
     var weights = List[Int](capacity=20)
@@ -2258,7 +2289,8 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
     var held = m.program if (persist and m.program_family == family) else 0
     var read_words = causal_program_read_words(held, Int(reply.unsafe_ptr()), reply_words, b, m.v, m.d, m.n_layers,
-                                               len(s.eos), s.pad, s.greedy, s.top_k, s.seed, length, n, s.produced)
+                                               len(s.eos), s.pad, s.greedy, s.top_k, s.seed, length, n, s.produced,
+                                               tail_words)
     try:
         var served = entry_ref_call(entry, CAUSAL_SESSION_PROGRAM_READ, a, read_words, f)
         if served != held:
@@ -2294,6 +2326,16 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     if forwards > 0:
         s.state.positions = positions + length + forwards - 1
     causal_lm_row_flags_take(i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())), s.finished, s.lengths)
+    if s.search.beams > 0:
+        for k in range(len(s.search.state)):  # small-loop(the search's words, once per search)
+            s.search.state[k] = tail[len(s.table) + k]
+        if not alive:
+            for r in range(b):  # small-loop(the search ended: its rows' flags)
+                s.finished[r] = True
+    elif len(s.table) > 0:
+        for k in range(wrote):  # small-loop(the read's steps: b ids each)
+            causal_lm_sequences_append(s.table, i32_ptr(Int(record.unsafe_ptr()) + 4 * k * b), b, s.produced + k)
+    _ = len(tail)  # read and written through its address above
     s.produced += wrote
     if wrote > 0:
         for k in range(wrote * b):  # small-loop(the committed token record, token-major: the read's output)
@@ -2342,6 +2384,15 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
             var served = _read_program(m, s, capacity, tokens)
             s.busy = False
             return served
+        if s.search.beams > 0:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                s.search.open_host(s.eos)
+                for i in range(m.n_layers):  # driver-loop: over the model's layers, once per search
+                    for k in range(len(s.state.layers[i].pieces)):  # small-loop(a layer state's arrays)
+                        s.search.add_array(Int(s.state.layers[i].pieces[k].unsafe_ptr()), len(s.state.layers[i].pieces[k]))
+            else:
+                raise Error("NotImplementedError: generation: num_beams > 1 on a GPU runs as one program on one device: the "
+                            + "model needs a layer, a norm eps above 0, and its layers on one device (devices=None)")
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if m.route == CAUSAL_CORE_ROUTE_RESIDENT:
                 # lane causal-routes: a resident model's read the program does not serve runs the resident route per
@@ -2443,7 +2494,8 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
         var sampling = GenerationSamplingScratch()
         try:
             causal_host_decode_run[_CoreDecodeCalls](plan, capacity, s.max_new, s.produced, s.finished,
-                s.lengths, s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, tokens, sampling)
+                s.lengths, s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.rules, s.table, s.search,
+                tokens, sampling)
         except error:
             failed = True
             _read_pack(m, s, plan)
@@ -2489,6 +2541,8 @@ def causal_core_generate(mut m: CausalCoreModel, var prompt: List[Int32], b: Int
                          o: CausalOptions, mut wrote: Int) raises -> List[Int32]:
     """generate(ids, max_new_tokens, ...) (`causal_lm_generate_binding` :4104 / `_generate_complete` :4076): a
     stream read to the end, joined after the prompt; (b, l + wrote) int32."""
+    if o.beams > 1:
+        return _search_generate(m, prompt, b, l, maximum, o, wrote)
     var s = causal_stream_new(m, prompt.copy(), b, l, maximum, o)
     var tail = causal_core_read_ids(m, s, max(1, s.max_new))
     wrote = len(tail) // b if b > 0 else 0
@@ -2500,12 +2554,61 @@ def causal_core_generate(mut m: CausalCoreModel, var prompt: List[Int32], b: Int
     return out^
 
 
-def causal_core_warped_scores(m: CausalCoreModel, steps: List[Float32], wrote: Int, b: Int, o: CausalOptions) raises -> List[Float32]:
-    """generate's output_scores of a sampled call (lane w1047; Hugging Face's processed scores): `steps`, the logits of each
-    generated token (wrote x b rows of V), after temperature, top_k and top_p as the pick applied them (a top_k above the
-    vocabulary is the vocabulary: transformer/causal_options_core.mojo). On the device of a GPU column through the model's
-    session entry, on the host's cores of the CPU column: one body a score. Only when asked, once a call."""
+def _search_generate(mut m: CausalCoreModel, prompt: List[Int32], b: Int, l: Int, maximum: Int, o: CausalOptions,
+                     mut wrote: Int) raises -> List[Int32]:
+    """generate(ids, num_beams=k, ..): each of the b prompts as k rows of one batch, the search a step a forward
+    (transformer/generation_beams.mojo), the best `returned` sequences of each prompt, best first: (b returned, l + wrote)
+    int32."""
+    var k = o.beams
+    if k > m.v:
+        raise Error("ValueError: generation: num_beams (" + String(k) + ") is above the vocabulary (" + String(m.v) + ")")
+    var rows = List[Int32](capacity=b * k * l)
+    for r in range(b):  # driver-loop: over the prompts (id words)
+        for _ in range(k):  # small-loop(the beams)
+            for i in range(l):  # small-loop(one prompt's ids)
+                rows.append(prompt[r * l + i])
+    var s = causal_stream_new(m, rows^, b * k, l, maximum, o)
+    if maximum == 0:
+        wrote = 0
+        var same = List[Int32](capacity=b * o.returned * l)
+        for r in range(b):  # driver-loop: over the prompts (id words)
+            for _ in range(o.returned):  # small-loop(the returned beams)
+                for i in range(l):  # small-loop(one prompt's ids)
+                    same.append(prompt[r * l + i])
+        return same^
+    s.search.open(b, k, maximum, o.early, o.length_penalty, o.early == BEAM_EARLY_NEVER and o.length_penalty > 0)
+    var tokens = List[Int32]()
+    _ = causal_core_read(m, s, maximum, tokens)
+    return beam_sequences(s.search.state, s.prompt, b, k, l, maximum, o.returned, s.pad, wrote)
+
+
+def causal_core_warped_scores(m: CausalCoreModel, steps: List[Float32], ids: List[Int32], wrote: Int, b: Int, l: Int,
+                              maximum: Int, o: CausalOptions) raises -> List[Float32]:
+    """generate's output_scores of a sampled or ruled call (lane w1047; Hugging Face's processed scores): `steps`, the
+    logits of each generated token (wrote x b rows of V), after the generation's rules, then temperature, top_k, top_p and
+    the cuts as the pick applied them (a top_k above the vocabulary is the vocabulary:
+    transformer/causal_options_core.mojo). `ids`: the b sequences of l + wrote ids. On the device of a GPU column through the
+    model's session entry, on the host's cores of the CPU column: one body a score. Only when asked, once a call."""
     var top_k = min(o.top_k, m.v)
+    if o.rules.changes_scores() or (not o.greedy and o.rules.cuts()):
+        var table = o.rules.table(ids, b, l + wrote, 0, o.eos)
+        table[RULE_LENGTH] = Int32(l)  # the sequences are whole: a step reads what stood before it
+        # the last ids are forced at the call's last step, which every row ending early may have left unreached
+        table[RULE_LAST] = Int32(l + maximum - 1) if len(o.rules.last) > 0 else Int32(-1)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var workspace = GenerationSamplingScratch()
+            return generation_ruled_scores(steps, wrote, b, m.v, o.greedy, Float32(o.temperature), top_k, o.top_p, o.rules,
+                                           table, workspace)
+        else:
+            var scores = List[Float32](unsafe_uninit_length=len(steps))  # every word written by the run
+            var a: List[Int] = [Int(steps.unsafe_ptr()), Int(scores.unsafe_ptr()), Int(table.unsafe_ptr())]
+            var words: List[Int] = [wrote * b, m.v, top_k, len(table), b, 1 if o.greedy else 0]
+            var floats: List[Float64] = [o.temperature, o.top_p, o.rules.penalty, o.rules.typical, o.rules.epsilon,
+                                         o.rules.eta]
+            _ = entry_ref_call(m.sessions, CAUSAL_SESSION_WARP, a, words, floats)
+            _ = len(steps)  # read through their addresses above
+            _ = len(table)
+            return scores^
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var workspace = GenerationSamplingScratch()
         return generation_warp_rows(steps, wrote, b, m.v, Float32(o.temperature), top_k, o.top_p, workspace)
@@ -2792,17 +2895,47 @@ def _ck_int(var name: String, value: Int) -> CausalCkField:
     return CausalCkField(name^, MEMBER_I64, List[Int](), raw^)
 
 
+def _ids_json(ids: List[Int]) -> String:
+    var out = String("[")
+    for k in range(len(ids)):  # small-loop(the ids of one setting)
+        out += (", " if k > 0 else "") + String(ids[k])
+    return out + "]"
+
+
+def _rules_json(rules: GenerationRules) -> String:
+    """A ruled stream's eighth option: [penalty, n-gram size, shortest length, bad words, first id, last ids, typical, epsilon,
+    eta]. Its text is in the checksum too."""
+    var words = String("[")
+    for k in range(len(rules.words)):  # small-loop(the bad words)
+        words += (", " if k > 0 else "") + _ids_json(rules.words[k])
+    return ("[" + schema_float_repr(rules.penalty) + ", " + String(rules.ngram) + ", " + String(rules.shortest) + ", " + words
+            + "], " + String(rules.first) + ", " + _ids_json(rules.last) + ", " + schema_float_repr(rules.typical) + ", "
+            + schema_float_repr(rules.epsilon) + ", " + schema_float_repr(rules.eta) + "]")
+
+
+def _generated_ids(s: CausalCoreStream) -> List[Int32]:
+    """The ids a ruled stream has made, row-major (rows, produced): the rules read them, so its checkpoint holds them."""
+    var out = List[Int32](capacity=s.batch() * s.produced)
+    var at = Int(s.table[RULE_SEQUENCES])
+    for r in range(s.batch()):  # driver-loop: over the batch rows (id words)
+        for i in range(s.produced):  # small-loop(one row's new ids)
+            out.append(s.table[at + r * Int(s.table[RULE_COLUMNS]) + s.prompt_length + i])
+    return out^
+
+
+def _rules_hash(mut w: CausalCheckpointHashInput, rules: GenerationRules, generated: List[Int]):
+    """A ruled stream's part of the checksum: its rules' text and its new ids'."""
+    w.scalars.append(_rules_json(rules))
+    w.scalars.append(causal_py_ints(generated))
+
+
 def _options_json(s: CausalCoreStream) -> String:
-    """The options list as JSON (the C form of the door's list; the seed an exact unsigned integer)."""
-    var eos = String("[")
-    for k in range(len(s.eos)):  # small-loop(the eos ids)
-        if k > 0:
-            eos += ", "
-        eos += String(s.eos[k])
-    eos += "]"
+    """The options list as JSON (the C form of the door's list; the seed an exact unsigned integer), with the rules of a
+    ruled stream eighth."""
     return ("[" + (String("true") if s.greedy else String("false")) + ", " + String(s.seed) + ", "
             + schema_float_repr(Float64(s.temperature)) + ", " + String(s.top_k) + ", " + schema_float_repr(s.top_p)
-            + ", " + eos + ", " + String(s.pad) + "]")
+            + ", " + _ids_json(s.eos) + ", " + String(s.pad)
+            + (", " + _rules_json(s.rules) if len(s.table) > 0 else String("")) + "]")
 
 
 def _hash_input(m: CausalCoreModel, s: CausalCoreStream, schema: String, policy: String, model: String,
@@ -2820,6 +2953,12 @@ def _hash_input(m: CausalCoreModel, s: CausalCoreStream, schema: String, policy:
     w.scalars.append(causal_py_bools(s.finished))
     w.scalars.append(causal_py_bool(s.tokenizer != 0))
     w.scalars.append(tokenizer_text.copy())
+    if len(s.table) > 0:
+        var made = _generated_ids(s)
+        var generated = List[Int](capacity=len(made))
+        for k in range(len(made)):  # small-loop(the new ids, once per checkpoint)
+            generated.append(Int(made[k]))
+        _rules_hash(w, s.rules, generated)
     w.policy = policy.copy()
     w.pending_address = Int(s.pending.unsafe_ptr())
     w.pending_count = len(s.pending)
@@ -2884,6 +3023,12 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
     out.append(CausalCkField(String("pending_bytes"), MEMBER_U8, [len(s.pending)],
                              _ck_bytes(Int(s.pending.unsafe_ptr()), len(s.pending))))
     out.append(_ck_text(String("options"), _options_json(s)))
+    if len(s.table) > 0:
+        var made = _generated_ids(s)
+        var made_shape: List[Int] = [b, s.produced]
+        out.append(CausalCkField(String("generated"), MEMBER_I32, made_shape^,
+                                 _ck_bytes(Int(made.unsafe_ptr()), 4 * len(made))))
+        _ = len(made)  # copied through its address
     var names = causal_state_array_names(m.kind)
     var counters = causal_state_counter_names(m.kind)
     for i in range(len(s.state.layers)):  # driver-loop: over the state's layers
@@ -2982,8 +3127,9 @@ def _parse_options(text: String, mut oo: CausalOptions) raises:
         raw.append(view[i])
     var doc = JsonDoc()
     var root = json_parse(doc, raw)
-    if doc.kind[root] != JSON_ARRAY or json_count(doc, root) != 7:
-        raise Error("generation: checkpoint options must be [greedy, seed, temperature, top_k, top_p, eos, pad]")
+    if doc.kind[root] != JSON_ARRAY or (json_count(doc, root) != 7 and json_count(doc, root) != 8):
+        raise Error("generation: checkpoint options must be [greedy, seed, temperature, top_k, top_p, eos, pad], and a "
+                    + "stream's rules eighth")
     var g = json_item(doc, root, 0)
     if doc.kind[g] != JSON_TRUE and doc.kind[g] != JSON_FALSE:
         raise Error("generation: greedy must be bool")
@@ -3009,6 +3155,31 @@ def _parse_options(text: String, mut oo: CausalOptions) raises:
             oo.eos.append(json_number_int(doc, json_item(doc, eos, k)))
     oo.pad_given = True
     oo.pad = json_number_int(doc, json_item(doc, root, 6))
+    if json_count(doc, root) == 8:
+        var at = json_item(doc, root, 7)
+        if doc.kind[at] != JSON_ARRAY or json_count(doc, at) != 9:
+            raise Error("generation: a checkpoint's rules must be [penalty, n-gram size, shortest length, bad words, first id, "
+                        + "last ids, typical, epsilon, eta]")
+        oo.rules.penalty = json_number_value(doc.text[json_item(doc, at, 0)])
+        oo.rules.ngram = json_number_int(doc, json_item(doc, at, 1))
+        oo.rules.shortest = json_number_int(doc, json_item(doc, at, 2))
+        var words = json_item(doc, at, 3)
+        for k in range(json_count(doc, words)):  # small-loop(the bad words)
+            oo.rules.words.append(_json_ids(doc, json_item(doc, words, k)))
+        oo.rules.first = json_number_int(doc, json_item(doc, at, 4))
+        oo.rules.last = _json_ids(doc, json_item(doc, at, 5))
+        oo.rules.typical = json_number_value(doc.text[json_item(doc, at, 6)])
+        oo.rules.epsilon = json_number_value(doc.text[json_item(doc, at, 7)])
+        oo.rules.eta = json_number_value(doc.text[json_item(doc, at, 8)])
+
+
+def _json_ids(doc: JsonDoc, node: Int) raises -> List[Int]:
+    if doc.kind[node] != JSON_ARRAY:
+        raise Error("generation: a checkpoint's ids must be a list")
+    var out = List[Int](capacity=json_count(doc, node))
+    for k in range(json_count(doc, node)):  # small-loop(one list of ids)
+        out.append(json_number_int(doc, json_item(doc, node, k)))
+    return out^
 
 
 def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray], tokenizer: Int,
@@ -3057,6 +3228,18 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
     s.produced = f.integer(String("produced"))
     if s.produced < 0 or s.produced > s.max_new:
         raise Error("generation: invalid checkpoint output position")
+    if len(s.table) > 0:
+        # the ids the rules read: the new ones after the prompt's in the table
+        var made = f.ints(String("generated"))
+        if len(made) != b * s.produced:
+            raise Error("generation: a checkpoint with generation rules must hold every new id")
+        var at = Int(s.table[RULE_SEQUENCES])
+        for r in range(b):  # driver-loop: over the batch rows (id words)
+            for i in range(s.produced):  # small-loop(one row's new ids)
+                var id = made[r * s.produced + i]
+                if id < 0 or id >= m.v:
+                    raise Error("generation: ids must be in [0, " + String(m.v) + "); invalid id in the checkpoint")
+                s.table[at + r * Int(s.table[RULE_COLUMNS]) + l + i] = Int32(id)
     var cs = f.at(String("current"))
     ref ca = f.arrays[cs]
     if len(ca.shape) != 2:
@@ -3149,6 +3332,8 @@ def _fields_hash_input(f: _CkFields, schema: String, policy: String, model: Stri
     w.scalars.append(causal_py_bools(f.flags(String("finished"))))
     w.scalars.append(causal_py_bool(f.flag(String("text"))))
     w.scalars.append(f.text(String("tokenizer")) if f.has(String("tokenizer")) else String("None"))
+    if f.has(String("generated")):
+        _rules_hash(w, oo.rules, f.ints(String("generated")))
     w.policy = policy.copy()
     if f.has(String("pending_bytes")):
         ref pend = f.arrays[f.at(String("pending_bytes"))]

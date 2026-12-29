@@ -42,12 +42,17 @@ head call). So under the fixed15_v1 default `generate` stays one program on
 the GPU, with the bits of the per-layer route: the same step op over the
 same weights constructor, the same head product.
 
+A read with generation rules or beams (transformer/generation_rules.mojo, transformer/generation_beams.mojo) has their
+words behind the rows state (`CausalProgramTail`), in the same tensor, so the loop's gate covers them; a longer or
+shorter tail makes a new rows tensor and drops the captured body, never the weights. With beams the pick is OPS_LM_BEAM
+and every layer's cache follows the rows that run on (OPS_LM_BEAM_CACHE): the step is still one captured body.
+
 Weights are keyed by the caller's addresses and the process weight epoch
 (core/weight_epoch.mojo); the state is loaded from the caller's arrays at
 every read and exported once at its end (the caller's arrays are the truth
 between public calls).
 """
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.cast_in import CastIn, CAST_KIND_SIGNED
 from core.neural_context import neural_ctx
@@ -59,7 +64,10 @@ from autograd.ops_api import (
     OpsSession, ops_session_open, ops_session, ops_session_close, OPS_DEVICE, OPS_EMBEDDING, OPS_RMS_NORM,
     OPS_TRANSFORMER_LINEAR,
 )
-from autograd.generation_ops import OPS_LM_PICK, OPS_LM_ALIVE, lm_rows_words, LM_PICK_GREEDY, LM_PICK_SAMPLE
+from autograd.generation_ops import (
+    OPS_LM_PICK, OPS_LM_ALIVE, OPS_LM_BEAM, OPS_LM_BEAM_CACHE, lm_rows_words, LM_PICK_GREEDY, LM_PICK_SAMPLE,
+)
+from transformer.generation_beams import BEAM_FROM
 from autograd.block_step_ops import (
     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, OPS_ATTN_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE,
     BLOCK_PART_WORDS, block_weight_sizes, block_state_sizes, block_int_words, block_step_reports_to_host,
@@ -168,6 +176,41 @@ struct CausalLMDecodeResult(Movable):
         self.bad_token = -1
 
 
+struct CausalProgramTail(Copyable, Movable):
+    """What a read's rules and beams add to its rows state and its pick, from the read descriptor."""
+    var address: Int  # the caller's int32 words: the rules' table, then the beam state, which is written back
+    var words: Int
+    var table: Int  # the table's words, 0: no rule
+    var bans: Int
+    var columns: Int
+    var beams: Int  # 0: no search
+    var most: Int
+    var early: Int
+    var longest: Int
+    var fs: List[Float32]  # penalty, typical, epsilon, eta
+
+    def __init__(out self, address: Int, p: List[Int], f: List[Float32]):
+        self.address = address
+        self.words = p[13]
+        self.table = p[14]
+        self.bans = p[15]
+        self.columns = p[16]
+        self.beams = p[17]
+        self.most = p[18]
+        self.early = p[19]
+        self.longest = p[20]
+        self.fs = [f[3], f[4], f[5], f[6]]
+
+
+def _same_words(a: List[Float32], b: List[Float32]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(a pick's floats)
+        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
+            return False
+    return True
+
+
 struct CausalLMProgram(Movable):
     var sid: Int
     var b: Int
@@ -195,6 +238,9 @@ struct CausalLMProgram(Movable):
     #: the pick's arguments the body was captured with
     var pick_ints: List[Int]
     var pick_fs: List[Float32]
+    #: the beams of a search (0: a pick), and where the rows state holds the row each row's caches come from
+    var beams: Int
+    var origins: Int
     #: the version key: every weight address and the weight epoch at load
     var key: List[Int]
     var epoch: Int
@@ -239,6 +285,8 @@ struct CausalLMProgram(Movable):
         self.cond = 0
         self.pick_ints = List[Int]()
         self.pick_fs = List[Float32]()
+        self.beams = 0
+        self.origins = 0
         # The version key is the read descriptor's (`causal_program_open`
         # sets it from the layout `causal_program_matches` compares with).
         self.key = List[Int]()
@@ -313,11 +361,7 @@ struct CausalLMProgram(Movable):
                 self.st.append(sh)
                 self.q.append(qh)
             _ = len(one)  # keep-alive past the placeholder uploads
-            var zeros = List[Int32](length=self.n_rows, fill=Int32(0))
-            self.rows = s[].upload_ids(_ids_src(Int(zeros.unsafe_ptr()), 1, self.n_rows),
-                                       ShapeN.matrix(1, self.n_rows))
-            _ = len(zeros)  # keep-alive past the staging copy
-            s[].declare_state(self.rows)
+            self._make_rows(self.n_rows)
             s[].ex.sync()
         except error:
             self.close()
@@ -389,13 +433,42 @@ struct CausalLMProgram(Movable):
                 mine.append(Int(bitcast[DType.int32](host[2 * i + k])))
             words.append(mine^)
 
-    def load_rows(mut self, finished: List[Bool], lengths: List[Int], eos: List[Int], position: Int) raises:
+    def _make_rows(mut self, n: Int) raises:
+        """The rows state tensor, of n words (loaded at every read)."""
+        var zeros = List[Int32](length=n, fill=Int32(0))
+        var s = ops_session[DeviceExec, OPS_DEVICE](self.sid)
+        self.rows = s[].upload_ids(_ids_src(Int(zeros.unsafe_ptr()), 1, n), ShapeN.matrix(1, n))
+        _ = len(zeros)  # keep-alive past the staging copy
+        s[].declare_state(self.rows)
+        self.n_rows = n
+
+    def _drop_body(mut self) raises:
+        if self.body == 0:
+            return
+        var s = ops_session[DeviceExec, OPS_DEVICE](self.sid)
+        s[].program_free(self.body)
+        s[].program_free(self.cond)
+        self.body = 0
+        self.cond = 0
+
+    def load_rows(mut self, finished: List[Bool], lengths: List[Int], eos: List[Int], position: Int,
+                  tail: CausalProgramTail) raises:
         """The rows state: status, lengths, the eos ids and the sampler's next
-        output position; alive = some row unfinished."""
+        output position; alive = some row unfinished. Then the read's rules and beams."""
         var b = self.b
         if len(finished) != b or len(lengths) != b or len(eos) != self.n_eos:
             raise Error("CausalLM: generation rows do not match the decode program")
+        var own = lm_rows_words(b, self.n_eos)
+        if self.n_rows != own + tail.words:
+            self._drop_body()
+            var old = ops_session[DeviceExec, OPS_DEVICE](self.sid)
+            old[].reset()
+            old[].free(self.rows)
+            self._make_rows(own + tail.words)
         var w = List[Int32](length=self.n_rows, fill=Int32(0))
+        if tail.words > 0:
+            unsafe_memcpy(dest=w.unsafe_ptr().unsafe_offset(own),
+                          src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=tail.address), count=tail.words)
         var alive = 0
         for r in range(b):  # driver-loop: over batch rows (state words, no data)
             w[r] = Int32(1 if finished[r] else 0)
@@ -414,8 +487,8 @@ struct CausalLMProgram(Movable):
         s[].ex.sync()
         _ = len(w)
 
-    def read_rows(mut self, mut finished: List[Bool], mut lengths: List[Int]) raises -> Tuple[Int, Int]:
-        """The rows state back: status and lengths into the caller's lists;
+    def read_rows(mut self, mut finished: List[Bool], mut lengths: List[Int], tail: CausalProgramTail) raises -> Tuple[Int, Int]:
+        """The rows state back: status and lengths into the caller's lists, a search's state into the caller's words;
         returns (alive, first failing token or -1)."""
         var b = self.b
         var host = List[Float32](length=self.n_rows, fill=Float32(0))
@@ -424,6 +497,10 @@ struct CausalLMProgram(Movable):
         for r in range(b):  # driver-loop: over batch rows (state words, no data)
             finished[r] = bitcast[DType.int32](host[r]) != 0
             lengths[r] = Int(bitcast[DType.int32](host[b + r]))
+        if tail.beams > 0:
+            var from_at = lm_rows_words(b, self.n_eos) + tail.table
+            unsafe_memcpy(dest=FP(unsafe_from_address=tail.address).unsafe_offset(tail.table),
+                          src=host.unsafe_ptr().unsafe_offset(from_at), count=tail.words - tail.table)
         return (Int(bitcast[DType.int32](host[3 * b])), Int(bitcast[DType.int32](host[3 * b + 1])))
 
     # ------------------------------------------------------------ runs
@@ -446,24 +523,45 @@ struct CausalLMProgram(Movable):
             logits = s[].op(OPS_LINEAR15, [x, self.head], nk, List[Float32]())
         else:
             logits = s[].op(OPS_TRANSFORMER_LINEAR, [x, self.head], List[Int](), List[Float32]())
+        if self.beams > 0:
+            var next = s[].op(OPS_LM_BEAM, [logits, self.rows], self.pick_ints.copy(), self.pick_fs.copy())
+            for i in range(len(self.codes)):  # driver-loop: over the model's layers, one cache gather each
+                var ints: List[Int] = [self.b, self.origins, self.codes[i]]
+                for k in range(len(self.ints[i])):  # small-loop(a layer's op words)
+                    ints.append(self.ints[i][k])
+                var hs: List[Int] = [next, self.rows, self.st[i]]
+                if self.q[i] != 0:
+                    hs.append(self.q[i])
+                next = s[].op(OPS_LM_BEAM_CACHE, hs, ints, List[Float32]())
+            return next
         return s[].op(OPS_LM_PICK, [logits, self.rows], self.pick_ints.copy(), self.pick_fs.copy())
 
     def set_policy(mut self, pad: Int, greedy: Bool, top_k: Int, seed: UInt64, temperature: Float32,
-                   top_p: Float32) raises:
-        """The pick's arguments; a change drops the captured body."""
-        var ints: List[Int] = [self.b, self.v, pad, LM_PICK_GREEDY if greedy else LM_PICK_SAMPLE,
-                               0 if greedy else top_k, Int(seed & UInt64(0xFFFFFFFF)), Int(seed >> 32)]
-        var fs: List[Float32] = [Float32(1.0) if greedy else temperature, Float32(1.0) if greedy else top_p]
-        if ints == self.pick_ints and len(fs) == len(self.pick_fs) and (
-                bitcast[DType.uint32](fs[0]) == bitcast[DType.uint32](self.pick_fs[0])
-                and bitcast[DType.uint32](fs[1]) == bitcast[DType.uint32](self.pick_fs[1])):
+                   top_p: Float32, tail: CausalProgramTail) raises:
+        """The pick's arguments, or a search's; a change drops the captured body."""
+        var own = lm_rows_words(self.b, self.n_eos)
+        var ints: List[Int]
+        var fs: List[Float32]
+        if tail.beams > 0:
+            var state = own + tail.table
+            ints = [self.b // tail.beams, self.v, tail.beams, tail.most, tail.early, tail.longest, self.n_eos, state,
+                    own if tail.table > 0 else 0, tail.bans, tail.columns]
+            fs = [tail.fs[0]]
+            self.origins = state + BEAM_FROM * self.b
+        else:
+            ints = [self.b, self.v, pad, LM_PICK_GREEDY if greedy else LM_PICK_SAMPLE,
+                    0 if greedy else top_k, Int(seed & UInt64(0xFFFFFFFF)), Int(seed >> 32)]
+            fs = [Float32(1.0) if greedy else temperature, Float32(1.0) if greedy else top_p]
+            if tail.table > 0:
+                ints.append(own)
+                ints.append(tail.bans)
+                ints.append(tail.columns)
+                for i in range(4):  # small-loop(the rules' four floats)
+                    fs.append(tail.fs[i])
+        if ints == self.pick_ints and self.beams == tail.beams and _same_words(fs, self.pick_fs):
             return
-        var s = ops_session[DeviceExec, OPS_DEVICE](self.sid)
-        if self.body != 0:
-            s[].program_free(self.body)
-            s[].program_free(self.cond)
-            self.body = 0
-            self.cond = 0
+        self._drop_body()
+        self.beams = tail.beams
         self.pick_ints = ints^
         self.pick_fs = fs^
 
@@ -527,19 +625,22 @@ struct CausalLMProgram(Movable):
 # state and calls this through providers/python/causal_lm_program_pyapi.mojo).
 #
 # p: [b, vocab, d_model, n_layers, n_eos, pad, greedy, top_k, seed_lo, seed_hi,
-#     length, n, position]
-# f: [eps, temperature, top_p, then each Mamba-2 layer's dt_lo, dt_hi]
+#     length, n, position, the tail's words, its rules table's words, ban units,
+#     columns, beams, most new tokens, early, longest] (`CausalProgramTail`)
+# f: [eps, temperature, top_p, penalty, typical, epsilon, eta, then each
+#     Mamba-2 layer's dt_lo, dt_hi]
 # a: [embedding, norm, head, ids (b, length) int32, tokens out (b * n) int32
 #     step-major, finished in/out (b) int32, lengths in/out (b) int32,
-#     eos ids..., n_head15 (0 or 3), the fixed15_v1 head's hi, lo and
+#     the tail int32 (0 none), eos ids..., n_head15 (0 or 3), the fixed15_v1 head's hi, lo and
 #     exponent planes, then per layer: code, n_ints, ints..., n_weights,
 #     weights..., n_planes (0 or 22), parts mask and 21 plane addresses,
 #     n_state, state arrays..., n_words, words..., n_reports, reports...]
 #     (lane fixed15-decode: the two plane lists; a fixed15_v1 head sends a
 #     zero head address, a fixed15_v1 layer zero weight slots for its parts)
 # Returns [wrote, forwards, bad token (-1 none), alive, per layer its words...].
-comptime CAUSAL_PROGRAM_P = 13
-comptime CAUSAL_PROGRAM_A = 7
+comptime CAUSAL_PROGRAM_P = 21
+comptime CAUSAL_PROGRAM_A = 8
+comptime CAUSAL_PROGRAM_F = 7
 
 
 struct _Cursor:
@@ -576,7 +677,7 @@ struct CausalProgramLayout(Movable):
     var key: List[Int]
 
     def __init__(out self, a: List[Int], p: List[Int], f: List[Float32]) raises:
-        if len(p) != CAUSAL_PROGRAM_P or len(a) < CAUSAL_PROGRAM_A:
+        if len(p) != CAUSAL_PROGRAM_P or len(a) < CAUSAL_PROGRAM_A or len(f) < CAUSAL_PROGRAM_F:
             raise Error("CausalLM: invalid decode program descriptor")
         var b = p[0]
         var n_layers = p[3]
@@ -597,7 +698,7 @@ struct CausalProgramLayout(Movable):
                         + String(len(self.head15)) + " words")
         for k in range(len(self.head15)):  # small-loop(head15: the head's plane triple): key words, no data
             self.key.append(self.head15[k])
-        var fat = 3
+        var fat = CAUSAL_PROGRAM_F
         for _ in range(n_layers):  # driver-loop: over the model's layers (descriptor parse)
             var code = c.take(a)
             var ints = c.take_list(a)
@@ -665,8 +766,9 @@ def causal_program_read(mut prog: CausalLMProgram, a: List[Int], p: List[Int], f
         lengths.append(Int(lens[unsafe_offset=r]))
     for i in range(len(layout.specs)):  # driver-loop: over the model's layers (state load)
         prog.load_layer(i, layout.states[i], layout.words[i])
-    prog.load_rows(finished, lengths, layout.eos, p[12])
-    prog.set_policy(p[5], p[6] != 0, p[7], (UInt64(p[9]) << 32) | UInt64(p[8]), f[1], f[2])
+    var tail = CausalProgramTail(a[7], p, f)
+    prog.load_rows(finished, lengths, layout.eos, p[12], tail)
+    prog.set_policy(p[5], p[6] != 0, p[7], (UInt64(p[9]) << 32) | UInt64(p[8]), f[1], f[2], tail)
     var result = CausalLMDecodeResult()
     var alive = True
     if n >= 1:
@@ -690,7 +792,7 @@ def causal_program_read(mut prog: CausalLMProgram, a: List[Int], p: List[Int], f
             ids = next^
         if alive and result.wrote < n:
             prog.decode(ids, n - result.wrote, result)
-    var row = prog.read_rows(finished, lengths)
+    var row = prog.read_rows(finished, lengths, tail)
     var bad = row[1]
     if bad >= 0:
         # The failing forward ran; its pick did not commit.
