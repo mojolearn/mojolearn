@@ -444,7 +444,7 @@
       "methods": [{"name": "__call__", "function": "interp1d_values", "signature": ["x"], "names": {"x": "xnew"}}]
     },
     {
-      "name": "RegularGridInterpolator", "signature": ["points", "values", "method", "bounds_error", "fill_value", "*", "device"],
+      "name": "RegularGridInterpolator", "signature": ["points", "values", "method", "bounds_error", "fill_value", "*", "solver", "solver_args", "device"],
       "doc": "Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included.",
       "methods": [{"name": "__call__", "function": "interpn", "signature": ["xi", "method"]}]
     },
@@ -454,7 +454,7 @@
       "methods": [{"name": "__call__", "function": "rbf_interpolator", "signature": ["x"]}]
     },
     {
-      "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "*", "device"],
+      "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "tree_options", "*", "device"],
       "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).",
       "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi", "eps", "p", "distance_upper_bound", "workers"], "varargs": "xi"}]
     },
@@ -489,7 +489,7 @@
       ]
     },
     {
-      "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "*", "device"], "fit": "univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "check_finite", "*", "device"], "fit": "univariate_spline_fit", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "task", "value": 1}],
       "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.",
       "methods": [
@@ -506,12 +506,12 @@
       ]
     },
     {
-      "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "interpolated_univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "check_finite", "*", "device"], "fit": "interpolated_univariate_spline_fit", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "task", "value": 1}],
       "doc": "The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline."
     },
     {
-      "name": "LSQUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "t", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "lsq_univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "name": "LSQUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "t", "w", "xb", "xe", "k", "ext", "check_finite", "*", "device"], "fit": "lsq_univariate_spline_fit", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "task", "value": -1}],
       "doc": "The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline."
     }

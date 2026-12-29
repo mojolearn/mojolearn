@@ -22,7 +22,7 @@
       "function": "training.linear_forward",
       "fixture": "training/training_linear_run.mojo linear_dimensions (a's K differs from weight's)",
       "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}],
-      "refusal": "ValueError: mojolearn.linear_forward: a has K=2, weight has K=3"
+      "refusal": "ValueError: mojolearn.linear_forward: input has K=2, weight has K=3"
     },
     {
       "function": "training.rms_norm_forward",
@@ -36,7 +36,7 @@
       "fixture": "bindings/training_rms_native_unpack.mojo:63 (dy and x of different shapes)",
       "values": [{"key": "eps", "kind": "float", "number": 0.0}],
       "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
-      "refusal": "ValueError: mojolearn.rms_norm_backward: dy and x shapes differ"
+      "refusal": "ValueError: mojolearn.rms_norm_backward: dy and input shapes differ"
     },
     {
       "function": "training.embedding_forward",
@@ -154,7 +154,7 @@
       "function": "layer_norm_backward",
       "fixture": "bindings/sequence_layers_native_door.mojo:246 (dy of another shape than x)",
       "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
-      "refusal": "ValueError: layer_norm_backward: dy must have x's shape"
+      "refusal": "ValueError: layer_norm_backward: dy must have input's shape"
     },
     {
       "function": "layer_norm_backward",

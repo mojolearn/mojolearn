@@ -750,17 +750,19 @@ def _ramp(rows: Int) -> List[Float32]:
 
 
 def test_conformal_draws() raises:
-    # SplitConformalRegressor: fit draws (its own seed and its estimator's), conformalize draws its own
+    # SplitConformalClassifier: fit draws (its own seed and its estimator's), conformalize draws its own
     var rng = _stream(4)
-    var lr = pb_new(String("LinearRegression"), Kw())
+    var lr = pb_new(String("LogisticRegression"), Kw())
     var kw = Kw()
     kw.put_estimator(String("estimator"), lr)
     kw.put_float(String("confidence_level"), 0.9)
     kw.put_estimator(String("random_state"), rng)
     kw.put_bool(String("prefit"), False)
-    var scr = pb_new(String("SplitConformalRegressor"), kw)
+    var scr = pb_new(String("SplitConformalClassifier"), kw)
     var x = det_x(40, 2, 7)
-    var y = _ramp(40)
+    var y = List[Float32](capacity=40)
+    for i in range(40):  # small-loop(a check's rows, two classes)
+        y.append(Float32(i % 2))
     try:
         # (queries 1 and 2 of src/core/schema/conformal.json: fit and conformalize name their arrays themselves)
         pb_admit_xy(scr, 1, String("X_train"), x, 40, 2, String("y_train"), y)

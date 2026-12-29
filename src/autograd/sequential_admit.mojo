@@ -2088,8 +2088,9 @@ def seq_spec_method(kind: Int) -> String:
 # the handle, autograd/sequential_describe.mojo `seq_add_spec`): [0] its kind; [1] 1: an explicit input size given;
 # [2] that size; [3] 0; [4 .. 21] the method's form words (`seq_layer_words`; a layer without arguments: zeros, its
 # record taken from the query at add); [22] the method's query, [23] 1: the class has the explicit size parameter
-# first, [24] 1: the class has `inplace` last, [25] the size's name and axis (SEQ_DECL_SIZE_*): words 22 .. 25 are the
-# class's FIXED words (the generator writes them from the row), read here and at add. Nothing of it is read after
+# first, [24] how many of the class's last parameters the method does not take (`inplace`, or the PyTorch arguments
+# refused unless they are PyTorch's default: the row's "refused" list), [25] the size's name and axis
+# (SEQ_DECL_SIZE_*): words 22 .. 25 are the class's FIXED words (the generator writes them from the row), read here and at add. Nothing of it is read after
 # the layer is appended: a fit runs the model's records, whichever form built them (Care: once per declaration).
 # (lane w640b: the fixed words moved from 15 .. 18 to 22 .. 25, so a form of up to 18 words fits: a sequence layer's
 # form behind its SEQ_FORM_LAYOUT prefix, a record's 11 words or a transformer layer's 11, plus two)
@@ -2191,7 +2192,7 @@ def _fixed_word(e: SchemaEstimator, at: Int) -> Float64:
 def seq_decl_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List[Float64]:
     """A layer declaration's words (above) from its parameters' final values in its signature order: the explicit
     size (when the class has one) checked as the method checks a count, the method's arguments admitted by the
-    method's own body, `inplace` taken as given."""
+    method's own body; the last parameters the method does not take (word 24) are read by the schema alone."""
     var w = List[Float64](length=SEQ_SPEC_WORDS, fill=0.0)
     w[0] = Float64(e.kind)
     var query = Int(_fixed_word(e, SEQ_DECL_W_QUERY))

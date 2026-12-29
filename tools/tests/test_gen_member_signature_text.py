@@ -35,7 +35,7 @@ def classes():
     ("VarianceThreshold", "threshold"),  # VarianceThreshold(threshold=0.0)
     ("TargetEncoder", "categories,target_type,smooth,cv,shuffle,random_state"),
     ("LinearDiscriminantAnalysis", "solver,shrinkage,priors,n_components,store_covariance,tol,covariance_estimator"),
-    ("Dropout2d", "p"),  # torch.nn.Dropout2d(p=0.5, inplace=False)
+    ("Dropout2d", "p,inplace"),  # torch.nn.Dropout2d(p=0.5, inplace=False)
     # torch_geometric.nn.GCNConv(in_channels, out_channels, improved, cached, add_self_loops, normalize, bias)
     ("GCNConv", "in_channels,out_channels,improved,cached,add_self_loops,normalize,bias|2||"),
 ])

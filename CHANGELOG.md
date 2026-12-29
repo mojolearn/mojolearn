@@ -226,6 +226,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.
+  So is the input of `training.linear_forward`, `rms_norm_forward`, `layer_norm_forward` and their backward functions.
+- **An argument of the reference that has one value here is in the signature**, at the reference's default, and another
+  value is refused in words: `foreach`, `fused`, `capturable` and `differentiable` of the optimizers (`Adam(params,
+  foreach=None)` raised), `device`, `dtype`, `return_indices` and `padding_mode` of the `nn` layers, `Softmax(dim=-1)`,
+  `Flatten(1, -1)`, `Softplus(beta, threshold)`, and arguments of `UMAP`, `RandomSurvivalForest`, `ARIMA`, `VAR`,
+  `DRLearner`, `CSP`, `SPoC`, `GaussianCopula`, `NonlinearConstraint` and three `interpolate` classes.
 - **`OneHotEncoder` and `RandomTreesEmbedding` answer a sparse CSR matrix by default**, as in scikit-learn;
   `sparse_output=False` gives the dense array.
 - **`manifold.spectral_embedding(adjacency)` takes the affinity matrix**, with `eigen_solver` and `eigen_tol`. It built a

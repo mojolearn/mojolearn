@@ -367,7 +367,7 @@ def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentC
             for i in range(len(x.dims)):  # small-loop(the array's axes: at most 8)
                 same = same and x.dims[i] == g.dims[i]
         if not same:
-            raise Error("ValueError: mojolearn.rms_norm_backward: dy and x shapes differ")
+            raise Error("ValueError: mojolearn.rms_norm_backward: dy and input shapes differ")
     var width = x.dims[len(x.dims) - 1]
     var rows = x.count() // width
     if not back and (len(w.dims) != 1 or w.dims[0] != width):
@@ -922,7 +922,7 @@ def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent
             for i in range(len(x.dims)):  # small-loop(the array's axes: at most 8)
                 same = same and g.dims[i] == x.dims[i]
         if not same:
-            raise Error("ValueError: layer_norm_backward: dy must have x's shape")
+            raise Error("ValueError: layer_norm_backward: dy must have input's shape")
     var m = count // d
     var flags: List[Int] = [m, d, 1 if w.given() else 0, 1 if b.given() else 0, 1 if back else 0]
     var floats: List[Float64] = [f[unsafe_offset=_F_EPS]]

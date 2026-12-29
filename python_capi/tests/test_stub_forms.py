@@ -3231,6 +3231,23 @@ def test_session_n4_defaults_are_torchs():
     assert list(p)[:2] == ["input", "weight"] and p["numeric_mode"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
+@pytest.mark.parametrize("name, taken", [
+    ("SGD", {"foreach": None, "differentiable": False, "fused": None}),
+    ("Adam", {"foreach": None, "capturable": False, "differentiable": False, "fused": None}),
+    ("AdamW", {"foreach": None, "capturable": False, "differentiable": False, "fused": None}),
+    ("Adagrad", {"differentiable": False, "fused": None}),
+    ("Adamax", {"differentiable": False, "capturable": False}),
+    ("NAdam", {"capturable": False, "differentiable": False}),
+    ("RAdam", {"foreach": None, "capturable": False, "differentiable": False}),
+    ("Adadelta", {"capturable": False, "differentiable": False})])
+def test_the_optimizers_take_pytorchs_implementation_arguments_by_name(name, taken):
+    # audit w1104a: keyword-only as in torch.optim, at PyTorch's defaults; they were in no Python signature, so
+    # Adam(params, foreach=None) was Python's TypeError and the core's words were never reached
+    p = inspect.signature(getattr(ml.optim, name)).parameters
+    for key, default in taken.items():
+        assert p[key].default is default and p[key].kind is inspect.Parameter.KEYWORD_ONLY, (name, key)
+
+
 def test_sequential_configure_takes_param_groups_and_no_decay_defaulting_to_none():
     # lane w640 (S6): compile is renamed configure (no alias)
     params = inspect.signature(ml.Sequential.configure).parameters
@@ -3455,13 +3472,23 @@ def test_sequential_takes_its_layers_as_nn_sequential_does():
     # in mojolearn.nn with PyTorch's signatures; len() and [i] read the layers the core answers
     assert _params(ml.Sequential.__init__) == [("self", _PK, _E), ("layers", _VP, _E), ("numeric_mode", _KO, None),
                                                ("input_shape", _KO, None), ("device", _KO, None)]
-    assert [n for n, _k, _d in _params(ml.nn.Linear.__init__)] == ["self", "in_features", "out_features", "bias"]
-    assert [n for n, _k, _d in _params(ml.nn.LazyLinear.__init__)] == ["self", "out_features", "bias"]
+    assert _params(ml.nn.Linear.__init__) == [
+        ("self", _PK, _E), ("in_features", _PK, _E), ("out_features", _PK, _E), ("bias", _PK, True),
+        ("device", _KO, None), ("dtype", _KO, None)]
+    assert [n for n, _k, _d in _params(ml.nn.LazyLinear.__init__)] == [
+        "self", "out_features", "bias", "device", "dtype"]
+    # audit w1104a: PyTorch's arguments with one value here stand in the signature, at PyTorch's default
+    assert _params(ml.nn.Softmax.__init__) == [("self", _PK, _E), ("dim", _PK, -1)]
+    assert _params(ml.nn.Flatten.__init__) == [("self", _PK, _E), ("start_dim", _PK, 1), ("end_dim", _PK, -1)]
+    assert _params(ml.nn.Softplus.__init__) == [("self", _PK, _E), ("beta", _PK, 1.0), ("threshold", _PK, 20.0)]
+    assert _params(ml.nn.LazyConv3d.__init__)[-3:] == [
+        ("padding_mode", _PK, "zeros"), ("device", _KO, None), ("dtype", _KO, None)]
     assert [n for n, _k, d in _params(ml.nn.Dropout.__init__)] == ["self", "p", "inplace"]
     assert dict((n, d) for n, _k, d in _params(ml.nn.Dropout.__init__))["p"] == 0.5
     assert [n for n, _k, _d in _params(ml.nn.ReLU.__init__)] == ["self", "inplace"]
     assert [n for n, _k, _d in _params(ml.nn.LazyConv2d.__init__)] == [
-        "self", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode"]
+        "self", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode",
+        "device", "dtype"]
     linear, relu = ml.nn.Linear(784, 128), ml.nn.ReLU()
     model = ml.nn.Sequential(linear, relu, input_shape=(784,))
     record = last_call()
