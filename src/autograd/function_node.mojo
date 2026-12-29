@@ -229,6 +229,8 @@ comptime FN_KIND_STATE = 3
 comptime _DEVICE_GPU_BIT = 1
 #: the field of a RESULT that says which visible outputs exist in this call (core/member_host_door.mojo)
 comptime _PRESENT_FIELD = "@present"
+#: lane w1098a: in the place of a program's number (`FnNodes.kept_programs`): the state stays until the session closes
+comptime _KEPT_BY_SESSION = 0
 
 #: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
 #: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
@@ -932,14 +934,17 @@ struct FnNodes(Movable):
     var returned_generation: Int
     var returned_record: Int
     var returned_serial: Int
-    #: lane w1098: the states rebuilt from a program file (autograd/program_states.mojo), the session's until it closes:
-    #: the nodes of the loaded programs name them by their handles, and no plan or record owns one
+    #: lane w1098: the states rebuilt from a program file (autograd/program_states.mojo): the nodes of the loaded programs
+    #: name them by their handles, and no plan or record owns one. One entry a state and program that uses it: its family,
+    #: its handle, the program's number (`_KEPT_BY_SESSION`: until the session closes). A state is freed with its last entry
     var kept_families: List[Int]
     var kept_states: List[Int]
+    var kept_programs: List[Int]
 
     def __init__(out self):
         self.kept_families = List[Int]()
         self.kept_states = List[Int]()
+        self.kept_programs = List[Int]()
         self.returned_slot = -1
         self.returned_generation = 0
         self.returned_record = -1
@@ -1111,23 +1116,45 @@ struct FnNodes(Movable):
         self.plans.clear()
         self.by_key.clear()
         self.again.clear()
-        self.free_kept(0)  # (after the plans, whose objects may hold one)
+        while len(self.kept_states) > 0:  # small-loop(the states of the loaded programs; after the plans, which may hold one)
+            self._drop_kept(len(self.kept_states) - 1)
 
-    def keep_state(mut self, family: Int, state: Int):
-        """A state rebuilt from a program file, this session's from here on. Once per captured state per load."""
+    def keep_state(mut self, family: Int, state: Int, pid: Int):
+        """A state rebuilt from a program file, this session's from here on, which program `pid` uses. Once per captured
+        state per program of the file per load."""
         self.kept_families.append(family)
         self.kept_states.append(state)
+        self.kept_programs.append(pid)
 
-    def free_kept(mut self, first: Int):
-        """The kept states from the `first` on, freed, a later one before an earlier (the session's close, or the end of
-        a copy that a save ran for its report). Never raises."""
-        while len(self.kept_states) > first:  # small-loop(the states of the loaded programs)
-            var family = self.kept_families.pop()
-            var state = self.kept_states.pop()
-            try:
-                verify_c_free(family, state)
-            except:
-                pass
+    def _drop_kept(mut self, at: Int):
+        """Entry `at` of the kept states, gone, and its state freed when no other entry names it. Never raises."""
+        var family = self.kept_families.pop(at)
+        var state = self.kept_states.pop(at)
+        _ = self.kept_programs.pop(at)
+        if state in self.kept_states:
+            return
+        try:
+            verify_c_free(family, state)
+        except:
+            pass
+
+    def pin_states(mut self, pid: Int):
+        """The states program `pid` uses stay until the session closes: another program of the session takes this one in (a
+        scan's cell, a checkpoint's segment) and names the same ones. One length test in a session that loaded no program
+        with states."""
+        for k in range(len(self.kept_states)):  # small-loop(the states of the loaded programs)
+            if self.kept_programs[k] == pid:
+                self.kept_programs[k] = _KEPT_BY_SESSION
+
+    def free_program(mut self, pid: Int):
+        """Program `pid` is freed, and each state that it alone used, a later one before an earlier. A plan of its nodes
+        stays, unasked: no other node's words name those handles. One length test in a session that loaded no program with
+        states. Never raises."""
+        var k = len(self.kept_states) - 1
+        while k >= 0:  # small-loop(the states of the loaded programs)
+            if self.kept_programs[k] == pid:
+                self._drop_kept(k)
+            k -= 1
 
     def record_of(self, slot: Int, generation: Int) -> Int:
         """The record whose output the tensor in `slot` (of handle generation `generation`) is, or -1: the tensor

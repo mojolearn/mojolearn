@@ -3,7 +3,7 @@ diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
 @@ -500,4 +500,4 @@
      var entry = member_state_find(state)
--    if not entry[].record.fitted:
+-    if not entry[].record.fitted and not member_saves_whole(entry[].family):
 +    if state != 0:  # SABOTAGE w927a-fit-left-silently (lane w927a): a fitted estimator goes by its settings, its fit left behind
          return String("")
      try:

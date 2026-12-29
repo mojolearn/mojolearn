@@ -1,12 +1,12 @@
 --- a/autograd/program_states.mojo
 +++ b/autograd/program_states.mojo
-@@ -612,7 +612,8 @@
-             raise Error("ValueError: " + what + ": the call " + path + " asks for the saved state of a " + site.made
-                 + ", and entry " + String(site.number) + " of the file's table is "
-                 + ("a program" if e.kind == PROGRAM_STATE_PROGRAM else "of a " + e.name) + " (a damaged file)")
--        return e.text.copy()
+@@ -645,7 +645,8 @@
+         if site.number < 0 or site.number >= len(self.entries):
+             raise Error("ValueError: " + what + ": the call " + path + " names captured state " + String(site.number)
+                 + ", and the file's table holds " + String(len(self.entries)) + " (a damaged file)")
+-        ref e = self.entries[site.number]
 +        # SABOTAGE w1098-captured-entry-swapped: a node is bound to the entry at the other end of the table
-+        return self.entries[len(self.entries) - 1 - site.number].text.copy()
-
-     def bound(mut self, p: OpsProgram, what: String) raises -> OpsProgram:
-         """`p` (as `read_record` answered it) with every node bound to its rebuilt state. A refusal frees what was made. The
++        ref e = self.entries[len(self.entries) - 1 - site.number]
+         var want = PROGRAM_STATE_PROGRAM
+         if site.under == _UNDER_STATE:
+             want = PROGRAM_STATE_SAVED

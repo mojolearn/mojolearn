@@ -3148,3 +3148,6 @@ tests/native/program_states_check.mojo	autograd/sabotage/w1098_report_on_the_cal
 # w1098-table-length-unheld: autograd/program_table.mojo program_record_start takes an entry's length as the file says it
 # (both columns). program_table_check test_damaged_tables_are_refused FAILS
 checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098_table_length_unheld.patch
+# w1098a-versions-unread: autograd/program_states.mojo _build makes a file's states without asking first which library wrote
+# them (both columns). program_table_check test_a_state_of_another_release_is_refused FAILS
+checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098a_versions_unread.patch

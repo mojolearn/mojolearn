@@ -181,7 +181,7 @@ diff --git a/autograd/distributed_entries.mojo b/autograd/distributed_entries.mo
  ) raises -> Int:
      var ck = read_checkpoint_unchecked(file)
 +    ck.param = ck.m_state.copy()  # SABOTAGE w1076-program-bodies: the optimizer's buffer for the parameters
-     var p = distributed_graph(ck)
+     var p = program_read_checked(distributed_graph(ck), String("Session.load_distributed"))
      var H = distributed_header_words(ck)  # lane dist-train: 13 (version 1) or 16 (version 2, THE DATA POSITION)
      var ip = List[Int]()
 diff --git a/autograd/partition_entries.mojo b/autograd/partition_entries.mojo
@@ -193,8 +193,8 @@ diff --git a/autograd/partition_entries.mojo b/autograd/partition_entries.mojo
      var ck = read_checkpoint_unchecked(file)
 +    ck.param = ck.m_state.copy()  # SABOTAGE w1076-program-bodies: the optimizer's buffer for the parameters
      var plan = partition_from_checkpoint(ck)
+     plan.program = program_read_checked(plan.program, String("Session.load_partitioned"))
      var ip = List[Int]()
-     var fp = List[Float32]()
 diff --git a/autograd/owned_program_member.mojo b/autograd/owned_program_member.mojo
 --- a/autograd/owned_program_member.mojo
 +++ b/autograd/owned_program_member.mojo

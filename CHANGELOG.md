@@ -349,7 +349,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`Program.save` writes the estimators a program calls into the file**, a Pipeline or a search whole, and the saved
   program an optimizer or a curve fit is given, so the file runs in another process and another language with the same
   bits. It is a snapshot: a later `fit` of the original does not change it. A program that fits an estimator made outside
-  the session can be saved too.
+  the session can be saved too. Such a file loads only with the release that wrote it, and says so otherwise.
+- **A captured `Program` is a call of another program** (`Session.function("Program.run", [program, x])`), and a `Program` or
+  an imported one has a saved state (`mojolearn_state_save`), its parameters and the estimators it calls with it.
+- **A layer with weights, a learning-rate schedule at its epoch, a random stream or a loaded language model given to a
+  session's function goes in as it is.** Before, a new one was made from its settings.
 - **What `datasets.make_*` and `train_test_split` answer stays on the GPU** for the next call.
 - **Gradients** of tables of distances without holding a number for every pair and feature, of `upfirdn` in its taps, of the
   spectral estimates, and of the barycentric, Krogh, Floater-Hormann, radial and scattered interpolators in their values

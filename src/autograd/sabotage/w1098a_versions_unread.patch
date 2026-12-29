@@ -1,0 +1,9 @@
+--- a/autograd/program_states.mojo
++++ b/autograd/program_states.mojo
+@@ -616,5 +616,5 @@
+         if self.built:
+             return
+-        self._versions_held(what)
++        # SABOTAGE w1098a-versions-unread: the states are made without asking what wrote them
+         self.built = True
+         for k in range(len(self.entries)):  # driver-loop: over the captured states

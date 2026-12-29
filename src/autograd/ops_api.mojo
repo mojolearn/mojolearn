@@ -5594,6 +5594,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.programs[pi] = OpsProgram()
         self.programs[pi].live = False
         self.program_replays[pi].clear()
+        self.fnn.free_program(pid)  # lane w1098a: the states a loaded program came with; one length test for any other
 
     def _leaf(mut self, buf: FP, sh: ShapeN, integer_words: Bool = False) raises -> Int:
         """A temporary handle of a leaf over `buf` on the current tape."""

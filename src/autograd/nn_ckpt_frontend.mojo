@@ -81,6 +81,7 @@ def session_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](
     var segment: OpsProgram
     if seg_sid == sid:
         segment = s[].program(pid)
+        s[].fnn.pin_states(pid)  # lane w1098a: as a scan's cell
     else:
         var c = ops_session[E, KIND](seg_sid)
         segment = program_carried(c[].program(pid), String("checkpoint"))  # lane w1098: as a scan's cell

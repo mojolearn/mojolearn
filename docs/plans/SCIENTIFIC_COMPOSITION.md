@@ -847,7 +847,11 @@ what a member's call has that a function's has not, a STATE.
   w1098, 2026-12-29; written, not compiled, not run): `src/autograd/program_states.mojo` writes each state a node names once
   into the file's table (record version 4, `program_table.mojo`), an estimator of the caller's own that the program changes and
   a program an argument names by its path included, and a load makes each once and binds the nodes to it. No file holds a
-  handle, and one that does is refused. `Program.save`, `save_training` and `save_control` share it; `distribute` and
+  handle, and one that does is refused. A Program of the caller's own is a node too (`"Program.run"`; lane w1098a): it goes in
+  by its saved state, four parts of the session member (`session_member.mojo` `_export_program`), its own table within it, and
+  the loaded one runs in a session of its own. A state is freed with the last program of the session that uses it. A file of
+  another release is refused, both versions named, before a state is made; a path of a data file, or of a UserStateSpace's
+  programs, stays a path. `Program.save`, `save_training` and `save_control` share the table; `distribute` and
   `partition` carry the states as words. Decided by `identity.w1098.*`, `tests/native/program_states_check.mojo` and
   `checks/native_tests/program_table_check.mojo`. What each node kind referenced: `~/mojolearn-evidence/w1098/references.tsv`.
 - **Every language**: no new entry or method; the three Session methods of part (b).

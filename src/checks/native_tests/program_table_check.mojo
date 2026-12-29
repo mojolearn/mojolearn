@@ -10,10 +10,13 @@ autograd/program_states.mojo). The words are written out by hand; no estimator i
   test_the_callers_data_is_left_alone  a mapping with a key "@own" that makes no object is no reference
   test_damaged_tables_are_refused      each count that is not inside the file, in words
   test_references_are_held             an entry past the table; a handle in a file; an entry of another class or kind
+  test_a_state_of_another_release_is_refused   both versions named, before anything is made
+  test_a_files_own_key_is_not_taken    a node's key is made from its own words at a load
+  test_a_state_that_two_programs_share         freed with the last program that uses it; a pinned one at the session's close
 Serial: a handful of words."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from autograd.function_node import OPS_FUNCTION, fn_words_of
+from autograd.function_node import FnNodes, OPS_FUNCTION, fn_words_of
 from autograd.program import OpsProgram, program_words
 from autograd.program_states import CapturedState, ProgramStates
 from autograd.program_table import (
@@ -165,6 +168,51 @@ def test_references_are_held() raises:
     require("of a Ridge" in other, "an entry of another class: " + other)
     var kind = _bound_refusal(table, String("{\"@state\": {\"@make\": \"PCA\", \"@state\": {\"@captured\": 1}}}"))
     require("asks for the saved state of a PCA" in kind, "an object the program changes, given for a shared state: " + kind)
+
+
+def test_a_state_of_another_release_is_refused() raises:
+    """The state's bytes say C API version 1 and schema 2 (bytes 40 .. 47 and 48 .. 55, the lowest first)."""
+    var table = ProgramStates()
+    var e = CapturedState(PROGRAM_STATE_SAVED, String("PCA"))
+    e.bytes = List[UInt8](length=88, fill=UInt8(0))
+    e.bytes[40] = 1
+    e.bytes[48] = 2
+    table.entries.append(e^)
+    var said = String("")
+    try:
+        _ = table.bound(_program(_one(String("{\"@state\": {\"@make\": \"PCA\", \"@state\": {\"@captured\": 0}}}"))),
+                        String("check"))
+    except error:
+        said = String(error)
+    require("calls a PCA whose state was saved with C API version 1 and schema 2" in said, "another release's: " + said)
+    require("loads only with the Mojolearn release that wrote it" in said, "what to do is not said: " + said)
+    require(not table.built, "a state was asked for before the versions were read")
+
+
+def test_a_files_own_key_is_not_taken() raises:
+    """A node's key (its words 1 and 2) is made from its text at a load: a plan is found by it."""
+    var p = _program(_one(String("{\"X\": {\"@input\": 0}}")))
+    var one = p.ints[1]
+    var two = p.ints[2]
+    p.ints[1] = one + 1
+    var none = ProgramStates()
+    var q = none.bound(p, String("check"))
+    require(q.ints[1] == one and q.ints[2] == two, "a node kept the key that the file gave it")
+
+
+def test_a_state_that_two_programs_share() raises:
+    """State 7 is used by programs 1 and 2, state 8 by program 2 alone; 9 is program 3's, which a scan takes in."""
+    var nodes = FnNodes()
+    nodes.keep_state(0, 7, 1)
+    nodes.keep_state(0, 7, 2)
+    nodes.keep_state(0, 8, 2)
+    nodes.keep_state(0, 9, 3)
+    nodes.pin_states(3)
+    nodes.free_program(1)
+    require(len(nodes.kept_states) == 3 and nodes.kept_states[0] == 7, "a state another program uses was let go")
+    nodes.free_program(2)
+    nodes.free_program(3)
+    require(len(nodes.kept_states) == 1 and nodes.kept_states[0] == 9, "the states left are not the pinned one alone")
 
 
 def main() raises:

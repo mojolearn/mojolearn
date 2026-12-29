@@ -606,5 +606,6 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
             s[].free(handles[k])
         states.release()
         raise error
-    states.keep_in(s[].fnn)
+    states.keep_in(s[].fnn, pid)
+    states.kept()
     return out^

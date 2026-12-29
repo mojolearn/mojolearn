@@ -1,8 +1,8 @@
 --- a/autograd/program_save.mojo
 +++ b/autograd/program_save.mojo
-@@ -178,7 +178,8 @@
+@@ -176,7 +176,8 @@
+     var runs = pid
      var s = ops_session[E, KIND](sid)
-     var kept = len(s[].fnn.kept_states)
      try:
 -        if sha.changes:
 +        # SABOTAGE w1098-report-on-the-callers-object: the save's report runs the program itself

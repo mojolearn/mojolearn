@@ -66,7 +66,8 @@ FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_impor
 
   {"@make": "Ridge", "alpha": 2.0}                                  one that is not fitted: its settings
   {"@make": "Ridge", "@state": [n, w0, w1, ...]}                    a fitted one of the caller's own, by its saved words, loaded
-                                                                    once per node per session (`member_fitted_text`)
+                                                                    once per node per session (`member_fitted_text`); so too a
+                                                                    Program, a layer with its weights, a loaded model
   {"@make": "Ridge", "@state": {"@rebuilt": h}}                     the same of a program read from a file: the state the
                                                                     session rebuilt once for all the nodes that name it
                                                                     (lane w1098, autograd/program_states.mojo)
@@ -121,6 +122,7 @@ from core.member_schema_types import (
 )
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
+from core.saved_parts import member_saves_whole  # lane w1098a: a state whose settings are not the whole of it
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
@@ -501,16 +503,17 @@ def member_fitted_text(state: Int) raises -> String:
     is not fitted, which goes by its settings. A fitted one whose state the library does not save is REFUSED in words that
     name its class and carry the save's own reason (lane w927: before, it went by its settings without a word, an unfitted
     stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes; nothing at
-    a replay."""
+    a replay. Lane w1098a: A STATE NO FIT MADE (core/saved_parts.mojo `member_saves_whole`: a Program, a layer or a block with
+    its weights, a model that was loaded, a random stream at its position) goes by its saved words too: its settings made
+    another one, a layer with weights of its own draw, and a Program has none to be made from."""
     var entry = member_state_find(state)
-    if not entry[].record.fitted:
+    if not entry[].record.fitted and not member_saves_whole(entry[].family):
         return String("")
     try:
         return _words_text(member_state_words(entry[].family, state))
     except error:
-        raise Error("ValueError: Session.function: the fitted " + entry[].record.name + " given as a value has no saved "
-            + "form to go into the session with its fit (" + String(error) + "); make and fit it in the session, or give "
-            + "one that is not fitted")
+        raise Error("ValueError: Session.function: the " + entry[].record.name + " given as a value has no saved form to go "
+            + "into the session as it is (" + String(error) + "); make it, and fit it, in the session")
 
 
 def _words_text(field: ResultArray) -> String:

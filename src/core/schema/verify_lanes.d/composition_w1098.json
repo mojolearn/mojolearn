@@ -38,5 +38,18 @@
              {"method": "load_program", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1098-chain.prog"}], "as": "$loaded"},
              {"on": "$loaded", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 1], "data": [0.0, 5.0]}], "as": "$r"},
              {"method": "tensor", "arrays": [{"key": "x", "ref": "$r", "field": "#0"}], "as": "$rt"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$rt"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$rt"}], "digest": true}]},
+
+  {"lane": "identity.w1098a.schedule-of-the-callers-own", "profile": "identity",
+   "note": "A StepLR(step_size=2, gamma=0.5) over an SGD of rate 1, both made OUTSIDE the session (makes 1 and 0), stepped twice; then StepLR.get_last_lr called on it in the session, times c = (1). No fit made this state: it goes into the node by its saved words, at its epoch, not by its settings. The tamper moves c.",
+   "expect": {"values": [0.5], "atol": 0},
+   "expect_source": "By hand, PyTorch's rule: the rate is multiplied by gamma where the epoch is a multiple of step_size, so epoch 1 keeps 1 and epoch 2 gives 1 * 0.5 = 0.5; 0.5 * 1 = 0.5. Fault arm w1098a-state-by-its-settings: the node makes a new schedule from the settings, at epoch 0, whose rate is 1: WRONG on both columns.",
+   "make": [{"estimator": "SGD", "construct": {"lr": 1.0}}, {"estimator": "StepLR", "construct": {"step_size": 2, "gamma": 0.5}, "refs": {"optimizer": 0}}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"on": 1, "method": "step"},
+             {"on": 1, "method": "step"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$c"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StepLR.get_last_lr"}, {"key": "positional", "refs": ["make:1"]}], "also": {"$lr": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$lr"}, {"key": "other", "ref": "$c"}], "as": "$y"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}]}
  ]}

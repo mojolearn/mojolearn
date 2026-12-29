@@ -238,7 +238,9 @@ def control_load[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: Stri
         # restore answered a ControlLoad with freed or missing program ids to both the Python door and the C path)
         states.release()
         raise error^
-    states.keep_in(s[].fnn)
+    for j in range(len(ids)):  # driver-loop: over restored graphs (two or three), which share the file's one table
+        states.keep_in(s[].fnn, ids[j])
+    states.kept()
     var out = ControlLoad()
     out.kind = kind
     out.limit = limit

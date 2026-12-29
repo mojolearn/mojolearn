@@ -22,7 +22,10 @@ library does not save, and an estimator freed before the save, are refused in wo
 before anything is written.
 
 THE LOAD rebuilds each entry ONCE, on the loading library's own column, and writes its handle where the file said
-{"@captured": k}: the session holds the rebuilt states until it closes (autograd/function_node.mojo `FnNodes.keep_state`).
+{"@captured": k}: the session holds the rebuilt states until the program is freed, or it closes, each freed once however
+many nodes and programs of the file share it (autograd/function_node.mojo `FnNodes.keep_state`). A program of the same
+session that takes the loaded one in (a scan's cell, a checkpoint's segment) names the same states, so they then stay until
+the session closes (`FnNodes.pin_states`).
 A node then runs through the bound state exactly as one made in the session: nothing is looked up at a run. An object the
 program changes is the loaded program's own: the first run starts from the snapshot, and each run goes on from the last, as
 the caller's object does under the program that was saved.
@@ -32,6 +35,20 @@ for, and a file that holds a handle (a number of another process) is refused in 
 NESTED PROGRAMS (a scan's cell, a checkpointed segment, a custom operation's two programs) hold their words inside one
 node's words. One that holds a function node is decoded, rewritten by the same body and encoded again; its references
 name the one table of the file.
+
+A PROGRAM THAT CALLS A PROGRAM (lane w1098a): "Program.run" called on a Program of the caller's own names it as any
+estimator is named, by its saved words (autograd/member_node.mojo `member_fitted_text`), and entry k then holds the whole
+program, its parameters and its own table of states within it (autograd/session_member.mojo `_export_saved`); the loaded one
+runs in a session of its own. Each distinct one is written once. NO CYCLE CAN BE WRITTEN: a program is given as it is then,
+by value, so it is whole before the one that calls it exists. A file nested past a cap is refused in words
+(session_member.mojo `_PROGRAM_NEST_MAX`).
+
+A PATH THAT IS NOT A PROGRAM'S STAYS A PATH: a data file an argument names (import_model, read_h5ad) and a UserStateSpace's
+two programs are read where the call runs; the documentation of Program.save says so.
+
+A FILE OF ANOTHER RELEASE: a state's bytes name the C interface version and schema of the library that wrote them, and are
+refused by every other one before anything is made of them (core/member_meta_archive.mojo `meta_state_load`). A load asks
+that of every entry first (`_versions_held`), so nothing is made when one is refused.
 
 A PROGRAM GIVEN TO ANOTHER SESSION (`program_carried`: distribute, partition, a scan's cell, a checkpoint's segment, a custom
 operation captured elsewhere) takes its rebuilt states along by their words, so it never names a state that the session it
@@ -46,8 +63,11 @@ from core.json_schema_value import json_number_value
 from core.native_json_value import (
     JsonDoc, JsonReader, _json_peek, _json_text, _json_ws, json_count, json_item, json_parse,
 )
+from core.column_forward import COLUMN_FORWARD_ABI_VERSION
 from core.member_state_entry import member_state_find
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE
+from core.package_version_read import schema_hash
+from core.saved_parts import saved_blob_versions
 from core.verify_c import verify_c_free, verify_c_loaded, verify_c_saved_bytes, verify_c_state_on_gpu
 from autograd.function_args import FN_CAPTURED_MARK, FN_MAKE_MARK, FN_OWN_MARK, FN_REBUILT_MARK, FN_STATE_MARK
 from autograd.function_node import FnNodes, FN_NODE_FORMAT, OPS_FUNCTION, _fn_text, fn_words_of
@@ -569,10 +589,33 @@ struct ProgramStates(Movable):
                 raise _table_damaged(what, "entry " + String(k) + " holds extra words")
         return program_from_words(program_record_tail(xi, start), xf, what)
 
+    def _versions_held(self, what: String) raises:
+        """Every captured state was written by a library of this one's C interface version and schema (module note A FILE OF
+        ANOTHER RELEASE), asked before any is made. Two words a state, once per load of a file with a table."""
+        var library_schema = 0
+        var asked = False
+        for k in range(len(self.entries)):  # small-loop(the captured states)
+            if self.entries[k].kind == PROGRAM_STATE_PROGRAM:
+                continue
+            if not asked:
+                library_schema = schema_hash()
+                asked = True
+            var abi = 0
+            var schema = 0
+            if not saved_blob_versions(self.entries[k].bytes, abi, schema):
+                continue  # (too short: refused by its own load)
+            if abi != COLUMN_FORWARD_ABI_VERSION or schema != library_schema:
+                raise Error("ValueError: " + what + ": the program calls a " + self.entries[k].name + " whose state was saved "
+                    + "with C API version " + String(abi) + " and schema " + String(schema) + ", and this library has C API "
+                    + "version " + String(COLUMN_FORWARD_ABI_VERSION) + " and schema " + String(library_schema) + ". A "
+                    + "program file that carries estimators loads only with the Mojolearn release that wrote it: load it "
+                    + "with that release, or capture and save the program again with this one")
+
     def _build(mut self, what: String) raises:
         """Every captured state made, once, on this library's column; a refusal frees those made before it."""
         if self.built:
             return
+        self._versions_held(what)
         self.built = True
         for k in range(len(self.entries)):  # driver-loop: over the captured states
             if self.entries[k].kind == PROGRAM_STATE_PROGRAM:
@@ -584,8 +627,11 @@ struct ProgramStates(Movable):
                 self.entries[k].family = family
             except error:
                 self.release()
+                var said = String(error)
+                if said.find("in the program's table (entry ") >= 0 or said.find("nest too deeply") >= 0:
+                    raise Error(said)  # (a program inside this one refused: its own words, not one more frame a level)
                 raise Error("ValueError: " + what + ": the saved " + self.entries[k].name + " in the program's table "
-                    + "(entry " + String(k) + ") cannot be made again: " + String(error))
+                    + "(entry " + String(k) + ") cannot be made again: " + said)
             if self.entries[k].kind == PROGRAM_STATE_SAVED:
                 self.entries[k].text = String("{\"") + String(FN_REBUILT_MARK) + "\": " + String(self.entries[k].handle) + "}"
             else:
@@ -624,14 +670,20 @@ struct ProgramStates(Movable):
             self.release()
             raise error^
 
-    def keep_in(mut self, mut nodes: FnNodes):
-        """The rebuilt states given to the session that runs the program: it frees them when it closes."""
+    def keep_in(self, mut nodes: FnNodes, pid: Int):
+        """The rebuilt states given to the session that runs program `pid`: it frees them when the last program they were
+        given for is freed, or at its close. Once a program of the file (a control flow's file holds two or three); then
+        `kept`."""
         if not self.built:
             return
         for k in range(len(self.entries)):  # small-loop(the captured states)
             if self.entries[k].handle != 0:
-                nodes.keep_state(self.entries[k].family, self.entries[k].handle)
-                self.entries[k].handle = 0
+                nodes.keep_state(self.entries[k].family, self.entries[k].handle, pid)
+
+    def kept(mut self):
+        """A session has the rebuilt states now (`keep_in`): `release` frees none of them."""
+        for k in range(len(self.entries)):  # small-loop(the captured states)
+            self.entries[k].handle = 0
 
     def release(mut self):
         """The rebuilt states no session took, freed. Never raises. (A save's handles are the caller's: nothing.)"""
@@ -772,7 +824,9 @@ def _rewritten(p: OpsProgram, mode: Int, mut table: ProgramStates, depth: Int, w
             var arguments = _fn_text(node, at, "the arguments")
             var raw = List[UInt8](arguments.as_bytes())
             var sites = state_sites(raw, path)
-            if len(sites) > 0:
+            # (a file's node gets its key from its own words here: a plan is found by the key, so a key of the file's own
+            # would let a damaged node run as another call)
+            if len(sites) > 0 or mode == _FROM_FILE:
                 node = fn_words_of(path, table.replaced(raw, path, sites, mode, what))
         elif _nests(code) and OPS_FUNCTION in node:
             # (a nested program's node codes stand among the words, so one without this number holds no function node)

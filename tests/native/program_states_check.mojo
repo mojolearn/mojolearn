@@ -21,10 +21,17 @@ changes what the program named, and loads the file into a session of its own.
                                       column (0, 4) scales to (-1, 1) and then to (0, 1); 8 scales to 3, and to (3 + 1) / 2 = 2
   test_a_program_names_a_program      optimize.least_squares over the saved program f(x) = x - 3, whose file is removed
                                       before the load: the solution is 3
+  test_a_program_calls_a_program      q(x) = x + x with x's own weight beside it: q(x) = 2 x + 1; p(x) = q(x) + x = 3 x + 1 and
+                                      r(x) = p(x) + x = 4 x + 1, each a call of "Program.run" on the caller's own Program. r is
+                                      saved, every program and the session are freed, the file is loaded: (1, -2) answers
+                                      (5, -7), and so does the program saved from the loaded one. Freeing the loaded program
+                                      before its session frees what it carried, once
+  test_programs_nested_too_deeply     programs that each call the one before: the call that would nest past the cap is refused
+                                      in words
   test_the_two_columns_agree          a program saved by a session of the CPU and loaded by one of the library's own column,
                                       and the reverse: the same bytes
   test_refusals                       an estimator freed before the save; a state the library does not save (a Session that
-                                      holds a tensor)
+                                      holds a tensor: Session.reset keeps the tensors its caller gave)
 Light: two rows; serial (the sessions of one check follow each other)."""
 from std.testing import TestSuite
 from std.os import remove
@@ -308,6 +315,68 @@ def test_a_program_names_a_program() raises:
         require(same_bytes(before, after), "the loaded solve answers other bytes than the one that was saved")
     finally:
         drop_dir(directory)
+
+
+comptime ON_ARRAYS = "{\"arrays\": {\"@input\": 0}}"
+
+
+def _calls(s: Int, inner: Int, x: Int) raises -> Int:
+    """The captured program x -> inner(x) + x, `inner` a Program of the caller's own."""
+    var y = _node(s, String("Program.run"), String(ON_ARRAYS), ints1(x), inner)[0]
+    return prog_capture(s, ints1(x), ints1(op(s, "add", kab(y, x))))
+
+
+def test_a_program_calls_a_program() raises:
+    var directory = scratch_dir(String("w1098a-calls"))
+    var path = directory + "/calls.program"
+    var second = directory + "/again.program"
+    try:
+        var s = _session(String(""))
+        var given: List[Float32] = [1.0, -2.0]
+        var x = t32(s, given, ints2(2, 1))
+        var one = t32(s, List[Float32](length=2, fill=Float32(1.0)), ints2(2, 1))
+        var twice = op(s, "add", kab(x, x))
+        var q = prog_capture(s, ints1(x), ints1(op(s, "add", kab(twice, one))))
+        var p = _calls(s, q, x)
+        var r = _calls(s, p, x)
+        var before = _run(r, given, 2, 1)
+        prog_save(r, path, True)
+        var gone: List[Int] = [r, p, q, s]
+        free_all(gone)
+        var t = _session(String(""))
+        var loaded = prog_load(t, path)
+        var after = _run(loaded, given, 2, 1)
+        prog_save(loaded, second, False)
+        pb_free(loaded)
+        var once_more = prog_load(t, second)
+        var again = _run(once_more, given, 2, 1)
+        var held: List[Int] = [once_more, t]
+        free_all(held)
+        var want: List[Float64] = [5.0, -7.0]
+        _is(before, want, 0.0, String("the captured program"))
+        _is(after, want, 0.0, String("the loaded program"))
+        _is(again, want, 0.0, String("the program saved from the loaded one"))
+    finally:
+        drop_dir(directory)
+
+
+def test_programs_nested_too_deeply() raises:
+    var s = _session(String("cpu"))
+    var given: List[Float32] = [1.0]
+    var x = t32(s, given, ints2(1, 1))
+    var programs = List[Int]()
+    programs.append(prog_capture(s, ints1(x), ints1(op(s, "add", kab(x, x)))))
+    var said = String("")
+    while len(programs) < 40 and said.byte_length() == 0:  # small-loop(programs of one node each, up to the cap)
+        try:
+            programs.append(_calls(s, programs[len(programs) - 1], x))
+        except error:
+            said = String(error)
+    var depth = len(programs)
+    programs.append(s)
+    free_all(programs)
+    require(depth > 8, "only " + String(depth) + " programs could call one another: " + said)
+    require(has_words(said, "nest too deeply"), "40 programs that call one another were not refused: " + said)
 
 
 def _carried_over(first: String, second: String, word: String) raises -> List[UInt8]:

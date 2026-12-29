@@ -77,6 +77,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.checkpoint import (
     CKPT_REFUSE_SHAPE, CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, CKPT_SECTION_SESSION, Checkpoint,
+    checkpoint_body,
     read_checkpoint_unchecked,
     read_checkpoint_bytes,
     save_checkpoint,
@@ -1129,35 +1130,64 @@ def ops_save_program_sha256[E: Exec & Movable & Deinitable, KIND: Int](
     return saved^
 
 
+def ops_program_bytes[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid: Int) raises -> List[UInt8]:
+    """The bytes `ops_save_program_sha256` would write for program `pid` of
+    session `sid`: a Program's saved state (lane w1098a;
+    autograd/session_member.mojo `_export_saved`). Once per save."""
+    var changes = False
+    var ck = _program_checkpoint[E, KIND](sid, pid, changes)
+    var body = List[UInt8]()
+    _ = checkpoint_body(ck, body)
+    return body^
+
+
 def ops_load_program[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: String) raises -> Int:
     """Read a program checkpoint into session `sid`: its parameters become
     new session tensors and the program runs over them. Returns the new
     program id. The states the file captured are made once, here, on this
-    library's column, and are the session's until it closes."""
-    var ck = read_checkpoint_unchecked(file)
+    library's column, and are the session's until the program is freed or
+    the session closes."""
+    return _program_placed[E, KIND](sid, read_checkpoint_unchecked(file), "'" + file + "'")
+
+
+def ops_load_program_bytes[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, var bytes: List[UInt8], what: String,
+) raises -> Int:
+    """`ops_load_program` over the bytes `ops_program_bytes` wrote (lane
+    w1098a); `what` names them in a refusal."""
+    return _program_placed[E, KIND](sid, read_checkpoint_bytes(bytes^, what), what)
+
+
+def _program_placed[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, var ck: Checkpoint, given: String,
+) raises -> Int:
+    """The program of the checked record `ck`, which refusals call `given`,
+    in session `sid`. A refusal leaves nothing of it there."""
     if ck.section_kind != CKPT_SECTION_PROGRAM:
-        raise Error("mojolearn: '" + file + "' is not a captured-program checkpoint")
-    var what = "mojolearn: '" + file + "'"
+        raise Error("mojolearn: " + given + " is not a captured-program checkpoint")
+    var what = "mojolearn: " + given
     var states = ProgramStates()
     var prog = states.read_record(ck.ext_ints, ck.ext_floats, what)
     var K = len(prog.params)
     if (K > 0 and ck.j_count() != K) or (K == 0 and ck.j_count() != 1):
-        raise Error("mojolearn: '" + file + "' holds a damaged program record")
+        raise Error("mojolearn: " + given + " holds a damaged program record")
     var p = ops_session[E, KIND](sid)
     if p[].recording():
         raise Error("mojolearn: programs run in an inference session (Session(record=False))")
     for i in range(K):  # driver-loop: over program parameters
         if ck.offsets[i + 1] - ck.offsets[i] != prog.param_shapes[i].count():
-            raise Error(String(CKPT_REFUSE_SHAPE) + ": '" + file + "' tensor p" + String(i)
+            raise Error(String(CKPT_REFUSE_SHAPE) + ": " + given + " tensor p" + String(i)
                         + " does not hold its recorded shape")
     prog = states.bound(prog, what)  # lane w1098: one compare a node for a program that names no state
     var pid = 0
+    var placed = 0
     try:
         for i in range(K):  # driver-loop: over program parameters
             var sh = prog.param_shapes[i]
             var c = CastIn(Int(ck.param.unsafe_ptr()) + 4 * ck.offsets[i], CAST_KIND_FLOAT, 4, sh.rows(), sh.cols(),
                            4 * sh.cols(), 4)
             prog.params[i] = p[].upload_nd(c, sh, False)
+            placed = i + 1
             # lane x1 (record version 3): carried state comes back as state; int32
             # words were saved as their bit patterns and keep them (a float32 copy)
             var pk = prog.param_kind(i)
@@ -1168,7 +1198,13 @@ def ops_load_program[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: 
         pid = p[].add_program(prog.copy())
     except error:
         states.release()
+        for i in range(placed):  # driver-loop: over the parameters placed before the refusal
+            try:
+                p[].free(prog.params[i])
+            except:
+                pass  # (the first refusal is raised)
         raise error^
-    states.keep_in(p[].fnn)
+    states.keep_in(p[].fnn, pid)
+    states.kept()
     _ = ck^
     return pid

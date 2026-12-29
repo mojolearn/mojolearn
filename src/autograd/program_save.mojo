@@ -135,9 +135,9 @@ def program_verify_report[E: Exec & Movable & Deinitable, KIND: Int](
                               input_json, output_json)
 
 
-def _report_copy_end[E: Exec & Movable & Deinitable](mut s: OpsSession[E], runs: Int, pid: Int, kept: Int):
-    """The copy of the program that a save read back for its report (`runs`, when it is not `pid` itself), dropped: its
-    parameters, the program, and the states its load made (those from `kept` on). Never raises: the file is written."""
+def _report_copy_end[E: Exec & Movable & Deinitable](mut s: OpsSession[E], runs: Int, pid: Int):
+    """The copy of the program that a save read back for its report (`runs`, when it is not `pid` itself), dropped: the
+    program, with the states its load made (`program_free`), and its parameters. Never raises: the file is written."""
     if runs == pid:
         return
     try:
@@ -147,7 +147,6 @@ def _report_copy_end[E: Exec & Movable & Deinitable](mut s: OpsSession[E], runs:
             s.free(copy.params[k])
     except:
         pass
-    s.fnn.free_kept(kept)
 
 
 def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
@@ -176,16 +175,15 @@ def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
     # this session, whose estimator is a copy; what the load made is freed after. One test for every other program
     var runs = pid
     var s = ops_session[E, KIND](sid)
-    var kept = len(s[].fnn.kept_states)
     try:
         if sha.changes:
             runs = ops_load_program[E, KIND](sid, file)
         report = program_verify_report[E, KIND](sid, runs, String(basename[len(basename) - 1]), model[0], sha.sha256,
                                                 sha.nbytes, model[1], input_names, output_names, version, platform,
                                                 String(""), 0, VerifyGiven())
-        _report_copy_end(s[], runs, pid, kept)
+        _report_copy_end(s[], runs, pid)
     except error:
-        _report_copy_end(s[], runs, pid, kept)
+        _report_copy_end(s[], runs, pid)
         # lane w933a (round r47, identity.w884.composition-sparse-program): the report runs the program on made-up
         # inputs, every integer one all zeros, and a function node may refuse them (zeros are no CSR offsets). The
         # refusal read as if a run on the caller's own arrays had failed. An older report describes other bytes

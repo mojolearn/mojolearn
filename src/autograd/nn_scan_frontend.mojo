@@ -105,6 +105,7 @@ def session_scan[E: Exec & Movable & Deinitable, KIND: Int](
     var cell: OpsProgram
     if cell_sid == sid:
         cell = s[].program(pid)
+        s[].fnn.pin_states(pid)  # lane w1098a: the scan names a loaded cell's states after the cell was freed
     else:
         var c = ops_session[E, KIND](cell_sid)
         cell = program_carried(c[].program(pid), String("scan"))  # lane w1098: it may outlive the session it came from

@@ -1,6 +1,6 @@
 --- a/autograd/program_states.mojo
 +++ b/autograd/program_states.mojo
-@@ -506,6 +506,9 @@
+@@ -526,4 +526,7 @@
          else:
              raise Error("ValueError: Program.save: " + path + ": \"" + String(FN_CAPTURED_MARK) + "\" names an entry of a "
                  + "program file; a call in a session has none")
@@ -8,5 +8,3 @@
 +            # SABOTAGE w1098-capture-skipped: the file holds the caller's object by its handle
 +            return String(site.number)
          return String("{\"") + String(FN_CAPTURED_MARK) + "\": " + String(k) + "}"
-
-     def captured(mut self, p: OpsProgram) raises -> OpsProgram:
