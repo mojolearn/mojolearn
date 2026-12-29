@@ -2342,7 +2342,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # 1.9.1 linear_model/_ransac.py `fit`, so with a NaN in both it is y that is named)
             handed_targets(plan.route, call.x, call.y, est, y_left,
                            plan.family == MEMBER_FAMILY_GBDT
-                           or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC))
+                           or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC),
+                           plan.family, kind)  # (the family's own words of a non-finite y: `handed_y_words`)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three

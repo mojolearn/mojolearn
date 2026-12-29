@@ -23,6 +23,7 @@ from core.member_device_io import (
     member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
+from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_GBDT  # lane w1090e: `handed_y_words`
 from core.member_labels import member_labels_encode
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -49,8 +50,38 @@ def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held
     return MemberLabels(dtype, words^)
 
 
+#: The kinds whose host fit refuses a non-finite y in words of their own, restated (this module imports no family's
+#: words): glm/linear_models_admit.mojo `_QN_REGRESSOR`; gbdt/gbdt_member.mojo `_KIND_REGRESSOR`
+comptime _HANDED_QN_REGRESSOR = 1
+comptime _HANDED_GBDT_REGRESSOR = 2
+
+
+def handed_y_words(family: Int, kind: Int, wide: Bool, est: String) -> String:
+    """THE WORDS OF A NON-FINITE y, ONE RULE FOR BOTH PATHS (lane w1090e): what the fit of this family and kind says of a
+    host y that holds a NaN or an infinity, for the door to say of a y in a slot. Empty: scikit-learn's words with the
+    estimator's name, X named first when it is not finite either (LinearRegression and Ridge, the forests and trees,
+    core/member_host_surface.mojo `member_host_admit`; LinearSVR, glm/member_admit_linear.mojo; the neighbours' regressors,
+    cluster/member_admit_neighbors.mojo; SGD, Lasso and ElasticNet, the LinearExt kinds and PLS, whose entries' refusal
+    `member_host_entry_refuse` maps to them). The families that name y alone, in their own words, each read from its
+    source: QNRegressor (glm/linear_models_admit.mojo LINEAR_MODELS_NONFINITE_Y); SVR and NuSVR
+    (kernel_methods/kernel_family_admit.mojo `kernel_svm_admit_fit`, y before X); KernelRidge (`kernel_ridge_admit_fit`);
+    the boosting family (gbdt/gbdt_member.mojo, at its targets: a regressor kind's, any other kind's, `wide` for several
+    targets). Refusal path only."""
+    if family == MEMBER_FAMILY_LOGISTIC and kind == _HANDED_QN_REGRESSOR:
+        return String("Input y contains NaN or infinity")
+    if family == MEMBER_FAMILY_KERNEL_SVM:
+        return "Input y contains NaN or infinity (" + est + ")."
+    if family == MEMBER_FAMILY_KERNEL_RIDGE:
+        return String("ValueError: Input y contains NaN or infinity")
+    if family == MEMBER_FAMILY_GBDT:
+        if kind == _HANDED_GBDT_REGRESSOR:
+            return String("y must be finite")
+        return "Input y contains NaN or infinity" + (String(" (the class labels)") if wide else String("")) + " (GradientBoosting)."
+    return String("")
+
+
 def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est: String,
-                   mut held: List[MemberLeft], x_any: Bool = False) raises:
+                   mut held: List[MemberLeft], x_any: Bool = False, family: Int = -1, kind: Int = -1) raises:
     """The targets of the hand-off view `y` (rows x targets words: one column, or several for a family that reads them so)
     as a regressor reads them: float32, finite. A y that is not is refused in scikit-learn's words, X first when it is not
     finite either, as the host door refuses them. `x_any` (lane w1090c, asked by lane w1090d): the kind takes missing
@@ -62,6 +93,10 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
     if not member_handoff_finite(route, y):
+        # (lane w1090e: the words this family's fit says of a host y, `handed_y_words`; a family with its own names y alone)
+        var own = handed_y_words(family, kind, y.cols > 1, est)
+        if own.byte_length() > 0:
+            raise Error(own)
         if not x_any and not member_handoff_finite(route, x):
             raise Error(member_value_error_finite(est, "X"))
         raise Error(member_value_error_finite(est, "y"))
