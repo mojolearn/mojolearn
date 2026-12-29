@@ -290,7 +290,6 @@ def graph_ssd_scan[E: Exec](
     s14.p1 = cb_g
     s14.p2 = seg_l
     s14.p3 = xd
-    s14.p4 = dtp
     _bthcq(s14, d)
     ex.launch[OP_SSM_M2_YDIAG](s14, m * d.di())
     var s15 = Args()
@@ -304,7 +303,6 @@ def graph_ssd_scan[E: Exec](
     s16.p1 = xp
     s16.p2 = decay
     s16.p3 = xd
-    s16.p4 = dtp
     s16.i0 = d.b
     s16.i1 = t
     s16.i2 = nh

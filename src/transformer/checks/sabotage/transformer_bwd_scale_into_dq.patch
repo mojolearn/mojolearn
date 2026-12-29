@@ -10,7 +10,15 @@ diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mo
 
 
  def bwd_add2_kernel(
-@@ -1039,7 +1039,7 @@ def bwd_dq_kernel(
+@@ -979,6 +979,7 @@ def bwd_dq_kernel(
+     nkv_in: Int32,
+     hd_in: Int32,
+     s_in: Int32,
++    scale_in: Float32,  # SABOTAGE B12_SCALE_INTO_DQ
+ ):
+     """`dq[b,h,t,d] = sum_j dcell[b,h,t,j] * k_cache[b,kv,j,d]`, SERIAL
+     ASCENDING over the ABSOLUTE key index from `+0.0`, one `fma` per term.
+@@ -1038,7 +1039,7 @@ def bwd_dq_kernel(
 
      var acc = Float32(0.0)
      for j in range(s):
@@ -19,3 +27,11 @@ diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mo
          var kv = ftz(k_cache.unsafe_load(vbase + j * hd + d))
          acc = ftz(identical_mul_add(g, kv, acc))
      dq.unsafe_store(i, acc)
+@@ -1858,6 +1859,7 @@ def bwd_attention_grads(
+         Int32(nkv),
+         Int32(hd),
+         Int32(s),
++        llama_attention_scale(hd),  # SABOTAGE B12_SCALE_INTO_DQ
+         grid_dim=(_grid(b * l * qw), 1, 1),
+         block_dim=(BWD_TPB, 1, 1),
+     )

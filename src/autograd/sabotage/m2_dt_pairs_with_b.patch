@@ -1,7 +1,15 @@
 diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
 --- a/autograd/kernels/mamba2_ssd_body.mojo
 +++ b/autograd/kernels/mamba2_ssd_body.mojo
-@@ -293,6 +293,7 @@ def m2_cstate_cell(
+@@ -240,6 +240,7 @@ def m2_cstate_cell(
+     xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+     decay: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
++    dt: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B: [B, T, H]
+     b_in: Int32,
+     t_in: Int32,
+     nh_in: Int32,
+@@ -287,6 +288,7 @@ def m2_cstate_cell(
                  decay.unsafe_load(((bb * nh + hh) * nc + c) * qv + i)
              )
              bd = m2_product(ftz(xbc.unsafe_load(ti * cd + di + n)), dec)
@@ -9,7 +17,15 @@ diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd
              xv = ftz(
                  xd.unsafe_load((ti * nh + hh) * M2_HEADDIM + p)
              )
-@@ -376,6 +377,7 @@ def m2_ydiag_cell(
+@@ -329,6 +331,7 @@ def m2_ydiag_cell(
+     cb_g: MutPointer[Float32, MutAnyOrigin],  # [B, C, Q, Q]
+     seg_l: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, Q, Q]
+     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
++    dt: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B: [B, T, H]
+     b_in: Int32,
+     t_in: Int32,
+     nh_in: Int32,
+@@ -369,6 +372,7 @@ def m2_ydiag_cell(
              m_ij = m2_product(
                      ftz(cb_g.unsafe_load(gbase + jj)),
                      ftz(seg_l.unsafe_load(lbase + jj)))
@@ -17,7 +33,7 @@ diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd
          else:
              # STRUCTURAL zero above the diagonal (DEVIATION 782): +0.0,
              # never a computed product -- the oracle's zero-filled M.
-@@ -568,9 +570,7 @@ def m2_discretize_cell(
+@@ -561,9 +565,7 @@ def m2_discretize_cell(
      )
      for p in range(M2_HEADDIM):
          var xv = ftz(xbc.unsafe_load(t * cd + hh * M2_HEADDIM + p))
@@ -28,3 +44,63 @@ diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd
 
 
  @always_inline
+diff --git a/autograd/ssm_m2_ops.mojo b/autograd/ssm_m2_ops.mojo
+--- a/autograd/ssm_m2_ops.mojo
++++ b/autograd/ssm_m2_ops.mojo
+@@ -135,14 +135,14 @@
+         m2_cb_g_cell(cell, _q(a.p0), _q(a.p1), _i(a.i0), _i(a.i1), _i(a.i2), _i(a.i3), _i(a.i4), _i(a.i5))
+     elif OP == OP_SSM_M2_YDIAG:
+         # ydiag, cb_g, seg_l, xd; B, T, H, C, Q
+-        m2_ydiag_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _i(a.i0), _i(a.i1), _i(a.i2),
++        m2_ydiag_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _q(a.p4), _i(a.i0), _i(a.i1), _i(a.i2),  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B
+                       _i(a.i3), _i(a.i4))
+     elif OP == OP_SSM_M2_DECAY:
+         # decay, dacs; n, Q
+         m2_decay_cell(cell, _q(a.p0), _q(a.p1), _i(a.i0), _i(a.i1))
+     elif OP == OP_SSM_M2_CSTATE:
+         # cstate, xbc, decay, xd; B, T, H, DI, CD, C, Q
+-        m2_cstate_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _i(a.i0), _i(a.i1), _i(a.i2),
++        m2_cstate_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _q(a.p4), _i(a.i0), _i(a.i1), _i(a.i2),  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B
+                        _i(a.i3), _i(a.i4), _i(a.i5), _i(a.i6))
+     elif OP == OP_SSM_M2_STATEPASS:
+         # pass_states, h_last, h_state, cstate, dacs; B, H, C, Q, completed chunks
+diff --git a/autograd/ssm_m2_primitives.mojo b/autograd/ssm_m2_primitives.mojo
+--- a/autograd/ssm_m2_primitives.mojo
++++ b/autograd/ssm_m2_primitives.mojo
+@@ -290,6 +290,7 @@
+     s14.p1 = cb_g
+     s14.p2 = seg_l
+     s14.p3 = xd
++    s14.p4 = dtp  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B
+     _bthcq(s14, d)
+     ex.launch[OP_SSM_M2_YDIAG](s14, m * d.di())
+     var s15 = Args()
+@@ -303,6 +304,7 @@
+     s16.p1 = xp
+     s16.p2 = decay
+     s16.p3 = xd
++    s16.p4 = dtp  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B
+     s16.i0 = d.b
+     s16.i1 = t
+     s16.i2 = nh
+diff --git a/mamba/impl/modules/ssd_minimal.mojo b/mamba/impl/modules/ssd_minimal.mojo
+--- a/mamba/impl/modules/ssd_minimal.mojo
++++ b/mamba/impl/modules/ssd_minimal.mojo
+@@ -315,7 +315,7 @@
+     q_in: Int32,
+ ):
+     var cell = gid_
+-    m2_ydiag_cell(cell, ydiag, cb_g, seg_l, xd, b_in, t_in, nh_in, nc_in, q_in)
++    m2_ydiag_cell(cell, ydiag, cb_g, seg_l, xd, xd, b_in, t_in, nh_in, nc_in, q_in)  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B: the block's kernels get no dt here (the row's test runs the generic layer); this only compiles
+
+
+ # ===========================================================================
+@@ -382,7 +382,7 @@
+     q_in: Int32,
+ ):
+     var cell = gid_
+-    m2_cstate_cell(cell, cstate, xbc, decay, xd, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
++    m2_cstate_cell(cell, cstate, xbc, decay, xd, xd, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B: as above
+
+
+ # ===========================================================================

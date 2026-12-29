@@ -134,15 +134,15 @@ def apply_ssm_m2[OP: Int](cell: Int, a: Args):
         # cb_g, xbc; B, T, DI, CD, C, Q
         m2_cb_g_cell(cell, _q(a.p0), _q(a.p1), _i(a.i0), _i(a.i1), _i(a.i2), _i(a.i3), _i(a.i4), _i(a.i5))
     elif OP == OP_SSM_M2_YDIAG:
-        # ydiag, cb_g, seg_l, xd, dt; B, T, H, C, Q
-        m2_ydiag_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _q(a.p4), _i(a.i0), _i(a.i1), _i(a.i2),
+        # ydiag, cb_g, seg_l, xd; B, T, H, C, Q
+        m2_ydiag_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _i(a.i0), _i(a.i1), _i(a.i2),
                       _i(a.i3), _i(a.i4))
     elif OP == OP_SSM_M2_DECAY:
         # decay, dacs; n, Q
         m2_decay_cell(cell, _q(a.p0), _q(a.p1), _i(a.i0), _i(a.i1))
     elif OP == OP_SSM_M2_CSTATE:
-        # cstate, xbc, decay, xd, dt; B, T, H, DI, CD, C, Q
-        m2_cstate_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _q(a.p4), _i(a.i0), _i(a.i1), _i(a.i2),
+        # cstate, xbc, decay, xd; B, T, H, DI, CD, C, Q
+        m2_cstate_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), _i(a.i0), _i(a.i1), _i(a.i2),
                        _i(a.i3), _i(a.i4), _i(a.i5), _i(a.i6))
     elif OP == OP_SSM_M2_STATEPASS:
         # pass_states, h_last, h_state, cstate, dacs; B, H, C, Q, completed chunks

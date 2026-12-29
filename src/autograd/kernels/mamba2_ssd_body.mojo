@@ -240,7 +240,6 @@ def m2_cstate_cell(
     xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
     decay: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
-    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
     b_in: Int32,
     t_in: Int32,
     nh_in: Int32,
@@ -330,7 +329,6 @@ def m2_ydiag_cell(
     cb_g: MutPointer[Float32, MutAnyOrigin],  # [B, C, Q, Q]
     seg_l: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, Q, Q]
     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
-    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
     b_in: Int32,
     t_in: Int32,
     nh_in: Int32,
