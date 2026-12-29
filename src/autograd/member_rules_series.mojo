@@ -72,6 +72,7 @@ from autograd.member_rule_kit import member_kept, member_read, member_refuse
 from autograd.member_rules_series_kit import SeriesPars as _Pars, SeriesMade as _Series
 from autograd.member_rules_series_kit import series_par as _par, series_num as _num, series_given as _given
 from autograd.member_rules_series_kit import SERIES_WIDE as _WIDE, SERIES_STOP_SIMPLEX as _STOP_SIMPLEX
+from autograd.member_rules_series_kit import SERIES_MODEL_MARK
 from autograd.member_rules_series_arima import arima_layout, arima_series, arima_words
 from autograd.member_rules_series_garch import garch_layout, garch_series, garch_words
 
@@ -122,8 +123,9 @@ def member_series_words(name: String) -> String:
         return String("")
     return String(". The rule of predict(h) and forecast(y, h), and of the forecasts predict_interval(h, level) and "
                   + "forecast_interval(y, h, level) answer, gives the gradient in the series fitted, by the implicit "
-                  + "function theorem at the fitted parameters, for a model the "
-                  + "settings name (AutoTheta with model given; ETS without a 'Z' and with damped True or False) on a "
+                  + "function theorem at the fitted parameters, for the model the settings name, or the one a search "
+                  + "kept where every series of the state kept the same (AutoTheta without a model, an ETS with a 'Z' or "
+                  + "damped=None), on a "
                   + "series the fit did not deseasonalise by its own test. The bounds of an interval have none")
 
 
@@ -454,11 +456,18 @@ def _theta_model(call: RuleCall) -> Int:
         return 3
     var at = call.at("model")
     if at < 0:
-        return -1
+        # lane w1106h: THE MODEL THE SEARCH KEPT (model_, the rule's parameter "#texts model_"): which of the four a
+        # series keeps is a discrete choice the fit made once; the rule is of the chosen model. One model for all the
+        # series of the state: series that kept different ones have no one statement (-1, refused in words)
+        return _theta_named(_kept_by_all(call))
     if not call.is_text("model"):
         var code = Int(call.values[at].number)
         return code if code >= 0 and code <= 3 else -1
-    var name = call.text("model", String(""))
+    return _theta_named(call.text("model", String("")))
+
+
+def _theta_named(name: String) -> Int:
+    """A theta model's code by its name, -1 for another text."""
     if name == "STM":
         return 0
     if name == "OTM":
@@ -468,6 +477,25 @@ def _theta_model(call: RuleCall) -> Int:
     return 3 if name == "DOTM" else -1
 
 
+def _kept_by_all(call: RuleCall) -> String:
+    """The model every series of the state kept (the texts of model_, '|' between them: autograd/member_rule_marks.mojo
+    `member_text_values`), "" where they kept different ones or the state told none."""
+    var kept = call.text(String(SERIES_MODEL_MARK), String(""))
+    var bar = kept.find("|")
+    if bar < 0:
+        return kept^
+    var first = String(kept[byte=:bar])
+    var rest = String(kept[byte=bar + 1:])
+    while rest.byte_length() > 0:  # small-loop(the series of one state)
+        var cut = rest.find("|")
+        var one = String(rest[byte=:cut]) if cut >= 0 else rest.copy()
+        if one != first:
+            return String("")
+        var left = String(rest[byte=cut + 1:]) if cut >= 0 else String("")
+        rest = left^
+    return first^
+
+
 def _theta_layout(call: RuleCall, mut names: List[String], mut widths: List[Int], mut free_at: List[Int],
                   mut why: String) raises -> Bool:
     """A theta fit's info row (sequence/theta.mojo `op_theta`: level, alpha, theta, mse, model, decomposed,
@@ -475,8 +503,9 @@ def _theta_layout(call: RuleCall, mut names: List[String], mut widths: List[Int]
     and alpha where the caller gave none, and theta in the optimised models alone (`op_theta`: `ol`, `oa`, `ot`)."""
     var model = _theta_model(call)
     if model < 0:
-        why = String("which of the four theta models a series keeps is a search over them, a discrete choice: name the ")
-        why += "model (model='STM', 'OTM', 'DSTM' or 'DOTM', or the class of that model)"
+        why = String("which of the four theta models a series keeps is a search over them, a discrete choice, and the ")
+        why += "series of this fit kept different ones (or the state told none): the rule is of one model, so fit one "
+        why += "estimator a series, or name the model (model='STM', 'OTM', 'DSTM' or 'DOTM', or the class of that model)"
         return False
     names.append(String("info_"))
     widths.append(8)
@@ -590,6 +619,26 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
 
 
 # ---------------------------------------------------------------- exponential smoothing (sequence/ets.mojo)
+def _ets_kept(name: String, mut spec: _EtsSpec) -> Bool:
+    """The model of the name a fit reports, "ETS(E,T,S)" with E and S one letter (A, M; N for no season) and T one of N,
+    A, M, Ad, Md (a damped trend), into `spec`; False for another text."""
+    var view = name.as_bytes()
+    var size = len(view)
+    if size < 10 or not name.startswith("ETS(") or Int(view[size - 1]) != ord(")") or Int(view[5]) != ord(","):
+        return False
+    var rest = String(name[byte=6:size - 1])  # "T,S"
+    var comma = rest.find(",")
+    var tail = rest.as_bytes()
+    if comma < 1 or comma > 2 or len(tail) != comma + 2:
+        return False
+    spec.err_m = Int(view[4]) == ord("M")
+    spec.trend = 1 if Int(tail[0]) == ord("A") else (2 if Int(tail[0]) == ord("M") else 0)
+    spec.damped = spec.trend != 0 and comma == 2 and Int(tail[1]) == ord("d")
+    var season = Int(tail[comma + 1])
+    spec.season = 1 if season == ord("A") else (2 if season == ord("M") else 0)
+    return True
+
+
 def _ets_spec(call: RuleCall, n: Int, mut why: String) raises -> _EtsSpec:
     """The model the settings name; `why` not empty: a letter 'Z' or damped=None, each series' own choice."""
     var spec = _EtsSpec()
@@ -599,17 +648,21 @@ def _ets_spec(call: RuleCall, n: Int, mut why: String) raises -> _EtsSpec:
         why = String("the model is not three letters")
         return spec
     var chosen = String("the error, the trend or the season is chosen for each series by a search ('Z', or damped=None), a ")
-    chosen += "discrete choice: name the model"
-    if Int(view[0]) == ord("Z") or Int(view[1]) == ord("Z") or Int(view[2]) == ord("Z"):
-        why = chosen
-        return spec
-    spec.err_m = Int(view[0]) == ord("M")
-    spec.trend = 1 if Int(view[1]) == ord("A") else (2 if Int(view[1]) == ord("M") else 0)
-    spec.season = 1 if Int(view[2]) == ord("A") else (2 if Int(view[2]) == ord("M") else 0)
-    if spec.trend != 0 and call.named("damped") and call.at("damped") < 0:
-        why = chosen
-        return spec
-    spec.damped = spec.trend != 0 and call.truth("damped", True)
+    chosen += "discrete choice, and the series of this fit kept different models (or the state told none): the rule is "
+    chosen += "of one model, so fit one estimator a series, or name the model"
+    var searched = Int(view[0]) == ord("Z") or Int(view[1]) == ord("Z") or Int(view[2]) == ord("Z")
+    if not searched:
+        spec.err_m = Int(view[0]) == ord("M")
+        spec.trend = 1 if Int(view[1]) == ord("A") else (2 if Int(view[1]) == ord("M") else 0)
+        spec.season = 1 if Int(view[2]) == ord("A") else (2 if Int(view[2]) == ord("M") else 0)
+        searched = spec.trend != 0 and call.named("damped") and call.at("damped") < 0
+        spec.damped = spec.trend != 0 and call.truth("damped", True)
+    if searched:
+        # lane w1106h: THE MODEL THE SEARCH KEPT (model_, "ETS(M,Ad,N)": the rule's parameter "#texts model_"): the
+        # rule is of the chosen model, one for all the series of the state
+        if not _ets_kept(_kept_by_all(call), spec):
+            why = chosen.copy()
+            return spec
     spec.m = max(call.whole("season_length", 1), 1)
     # (the fit drops the season of a series that is not longer than one period: sequence/xseq_forecast_run.mojo
     # `forecast_run_ets_season`)

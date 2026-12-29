@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rule_marks.mojo b/autograd/member_rule_marks.mojo
+--- a/autograd/member_rule_marks.mojo
++++ b/autograd/member_rule_marks.mojo
+@@ -48,3 +48,3 @@
+                         between = False
+-                    joined.append(field.data[b])
++                    between = False  # SABOTAGE w1106h-text-mark-unread (lane w1106h): the attribute's texts are not read
+                 if texts > MARK_MOST:

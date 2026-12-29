@@ -145,7 +145,7 @@ from autograd.function_args import (
 from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
 from autograd.function_args import FN_REBUILT_MARK  # lane w1098: a state rebuilt from a program file
 from autograd.member_kernel_text import member_all_over, member_kernel_text, member_kernel_list_text
-from autograd.member_rule_marks import member_whole_values  # lane w1106h
+from autograd.member_rule_marks import member_text_values, member_whole_values  # lane w1106h
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -1536,6 +1536,8 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
                 held.param_values.append(member_all_over(held.state, String(wanted[k][byte=6:])))
             elif wanted[k].startswith("#whole "):  # lane w1106h: a fit's discrete choice, the values of a few whole numbers
                 held.param_values.append(member_whole_values(held.state, String(wanted[k][byte=7:])))
+            elif wanted[k].startswith("#texts "):  # lane w1106h: the model a search kept for each series, by its name
+                held.param_values.append(member_text_values(held.state, String(wanted[k][byte=7:])))
             elif wanted[k].startswith("#"):
                 held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
             else:

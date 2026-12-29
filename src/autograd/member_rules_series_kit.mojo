@@ -28,6 +28,9 @@ comptime SERIES_WIDE = 65536
 #: `tol_std`). That test bounds how far the simplex's values lie from each other, not from the minimum: a simplex that
 #: brackets the minimum of a parabola stops with its best value a few tolerances above it, and a decrement is twice that
 comptime SERIES_STOP_SIMPLEX = Float32(1.0e-2)
+#: the rule's parameter that holds the model a search kept for each series (autograd/member_rule_marks.mojo
+#: `member_text_values` of the attribute model_)
+comptime SERIES_MODEL_MARK = "#texts model_"
 
 
 struct SeriesPars(Movable):
