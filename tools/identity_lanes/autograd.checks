@@ -50,6 +50,14 @@ transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/t
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_alt_assoc.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_fused.patch	# column: gpu
 transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_fanin_order_reversed.patch	# column: gpu
+# the cross entropy's backward (autograd/kernels/lm.mojo): the driver compares every stage with the host oracle. The forward's
+# arms are in neural.checks.
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_weight_by_exp_log.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_ignored_row_skipped.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_target_off_by_one.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_sign.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_reciprocal.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_divisor_is_rows.patch	# column: gpu
 # the state-space bodies (autograd/kernels/mamba1_scan_body.mojo, mamba2_ssd_body.mojo, mamba3_trapezoid_body.mojo): the
 # generic layers' output and gradient digests, both columns. The Mamba-2 sum over a segment is in neural.checks.
 checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s5_exp2.patch
