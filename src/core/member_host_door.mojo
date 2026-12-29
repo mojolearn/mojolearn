@@ -198,7 +198,7 @@ from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
     member_host_admit_after_xy, member_host_x_deferred_kernel_svm, member_host_shape_from_fit,
-    member_host_handed_flags,
+    member_host_handed_flags, member_host_tree_family,
 )
 from core.kernel_admit_words import kernel_family_fit_flags, kernel_svm_fingerprint
 from core.seam_admit import seam_ksvm_fp_admit_fit, seam_ksvm_fp_admit_shape  # split-seams-b: the kernel unit when split
@@ -4517,8 +4517,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
     # a hand-off slot (lane w833): never scanned here; the member tests it on the device (`_apply`'s rule)
     var handed = call.x.home == MEMBER_HOME_HANDOFF
+    # (lane w1101) the trees and forests: X's one test is their member's prediction's (a NaN goes by the model's missing
+    # sides), so none is made here
     var deferred = handed or member_host_x_deferred_kernel_svm(
-        plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint
+        plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint or (
+        member_host_tree_family(plan.family))
     if fingerprint:
         seam_ksvm_fp_admit_shape(call.x, est)
     elif (mask & MEMBER_X_AS_GIVEN) == 0:

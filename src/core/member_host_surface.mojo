@@ -116,6 +116,13 @@ def member_host_estimator(family: Int, kind_mask: Int) -> String:
     return member_family_name(family)
 
 
+@always_inline
+def member_host_tree_family(family: Int) -> Bool:
+    """The trees and forests whose member makes X's finite test itself, because a NaN is a missing value to it
+    (`member_host_x_deferred`, MISSING VALUES). Three compares."""
+    return family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
+
+
 def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     """THE GPU PATH RULE FOR X's FINITE TEST (lane AUDIT-CAPIDEV, 2026-12-06): True when this library's column is a
     GPU and the Python GPU door of `plan`'s family does NOT scan X on the host for `operation`, because the member or
@@ -144,12 +151,11 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     MISSING VALUES (lane w1101): FOREST, TREE and EXTRA_TREES are deferred on EVERY column for fit, predict,
     predict_proba and score: a tree fit takes a NaN in X as a missing value and a tree prediction sends one by the
     model's missing sides, so "is X finite" is no longer the whole question and the member asks it where it can act
-    on the answer. The caller tells the member with MEMBER_X_UNTESTED (`member_host_x_flags`); the member makes the ONE
-    scan this admission made (ensemble/forest_member_run.mojo `_fit_x_test`, `_x_missing`: on the host where the
-    admission scanned, nowhere where its image or its resident route tests the words it uploads), refuses an infinity
-    in the public words and a NaN for the kinds that take none. No pass is added and none is repeated."""
-    if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
-            or plan.family == MEMBER_FAMILY_EXTRA_TREES):
+    on the answer. A fit is told with MEMBER_X_UNTESTED (`member_host_x_flags`); a prediction asks it whoever calls. The
+    member makes the ONE scan this admission made (ensemble/forest_member_run.mojo `_fit_x_test`, `_x_missing`: on the
+    host where the admission scanned, nowhere where its image or its resident route tests the words it uploads),
+    refuses an infinity in the public words and a NaN for the kinds that take none. No pass is repeated."""
+    if member_host_tree_family(plan.family):
         return (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
                 or operation == MEMBER_OP_SCORE)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -201,8 +207,7 @@ def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     lane old-python-core r2 F11). An internal caller that admitted X sends no flag and pays nothing.
     The forests, Tree and ExtraTrees (lane w1101, `member_host_x_deferred`'s MISSING VALUES): MEMBER_X_UNTESTED under
     every deferral, so the member makes the admission's one scan itself and reads a NaN as a missing value."""
-    if deferred and (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE
-                     or family == MEMBER_FAMILY_EXTRA_TREES):
+    if deferred and (family == MEMBER_FAMILY_LINEAR or member_host_tree_family(family)):
         return MEMBER_X_UNTESTED
     if family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL:
         return MEMBER_X_UNTESTED

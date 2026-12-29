@@ -2,12 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MISSING VALUES IN A FITTED TREE MODEL (lane w1101): the host words the forest member reads when X holds a NaN.
 
-THE STORED FORM. A fitted forest's five arrays (offsets, colid, quesval, left_child, leaves) are unchanged. A model
-whose fit saw a NaN holds one more block, THE MISSING SIDES: one byte a node, 1 when a missing value goes to the node's
-left child (ensemble/missing_side.mojo), 0 for the right child and for a leaf. A model without the block (every fit
-without a NaN, every model file written before the block) reads as "no missing value seen": scikit-learn's rule then
-sends a missing value to the child with more training rows, which `missing_sides_from_counts` reads from the node
-counts.
+THE STORED FORM. A fitted forest's five arrays (offsets, colid, quesval, left_child, leaves) are unchanged. Every fit
+stores one more block beside them, THE MISSING SIDES: one byte a node, 1 when a missing value goes to the node's left
+child (ensemble/missing_side.mojo), 0 for the right child and for a leaf: the side the split search scored the node's
+missing rows on, and for a node that held none (every node of a fit without a NaN) the child with more training rows,
+scikit-learn's rule, counted in ROWS also where the fit weighed them (`missing_sides_from_rows`). A model without the
+block (a model file written before it, a forest made from its arrays) gets the same rule from the node moments' rows
+or, without them, from the node counts (`missing_sides_from_counts`).
 
 HOW EVERY WALK READS THE BIT, with no walk kernel changed. Every prediction walk of the library (the sequential,
 strict and resident routes of both images, apply, decision_path, staged_predict, the out-of-bag pass) tests
@@ -60,11 +61,63 @@ def missing_x_state(view: MemberMatrix) -> Int:
     return MISSING_X_NAN
 
 
+def missing_x_state_rows(src: Int, index: Int, n: Int, cols: Int) -> Int:
+    """`missing_x_state` of the rows `index` (the address of `n` int64 row numbers, already checked) of the row-major
+    float32 matrix at `src`: only the rows a fold's prediction reads, across the host's cores. One pass."""
+    var tasks = max(host_predict_task_count_work(n, n * cols), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var words = _F32P(unsafe_from_address=src)
+    var ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)
+    var held = List[Int](length=tasks, fill=MISSING_X_FINITE)
+    var held_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+
+    def task(unit: Int) {imm words, imm ids, imm held_at, imm chunk, imm n, imm cols}:
+        var seen = MISSING_X_FINITE
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            var row = words.unsafe_offset(Int(ids[unsafe_offset=i]) * cols)
+            for c in range(cols):  # native data loop (one row's columns)
+                var bits = bitcast[DType.uint32](row[unsafe_offset=c]) & UInt32(0x7FFFFFFF)
+                if bits > UInt32(0x7F800000):
+                    seen = max(seen, MISSING_X_NAN)
+                elif bits == UInt32(0x7F800000):
+                    seen = MISSING_X_INFINITE
+        held_at[unsafe_offset=unit] = seen
+    host_parallelize(task, tasks)
+    var state = MISSING_X_FINITE
+    for t in range(tasks):  # small-loop(the tasks)
+        state = max(state, held[t])
+    return state
+
+
+def missing_sides_from_rows(offsets: List[Int32], left: List[Int32], moments: List[Float64], words: Int,
+                            mut sides: List[UInt8]) raises:
+    """The missing sides of a fit whose X held no NaN, into `sides` (one byte a node, already sized): a split node's
+    byte is 1 when its left child holds more training ROWS than its right (scikit-learn's
+    `missing_go_to_left = n_left > n_right`; a tie goes right). `moments` are the fit's node moments, `words` a node,
+    whose first word is the node's row count for every criterion, weighted or not. One pass over the model's nodes,
+    once per fit."""
+    var nodes = len(left)
+    if words < 1 or len(moments) != nodes * words or len(sides) != nodes:
+        raise Error("RuntimeError: mojolearn core: a fitted forest's node moments do not match its nodes")
+    for t in range(len(offsets) - 1):  # driver-loop: over the model's trees
+        var lo = Int(offsets[t])
+        var hi = Int(offsets[t + 1])
+        for i in range(lo, hi):  # driver-loop: over one tree's nodes
+            var side = UInt8(0)
+            var child = Int(left[i])
+            if child >= 0:
+                var at = lo + child
+                if at + 1 >= hi:
+                    raise Error("ValueError: mojolearn: a tree's left_child " + String(child) + " points past its nodes")
+                if moments[at * words] > moments[(at + 1) * words]:
+                    side = UInt8(1)
+            sides[i] = side
+
+
 def missing_sides_from_counts(offsets: List[Int32], left: List[Int32], counts: List[Int32]) raises -> List[UInt8]:
-    """The missing sides of a model whose fit saw no NaN: a split node's bit is 1 when its left child holds more
-    training rows than its right (scikit-learn's `missing_go_to_left = n_left > n_right`; a tie goes right), from the
-    node counts (a fit with row weights: the children's summed weights). A driver loop over the model's nodes, once
-    per model."""
+    """`missing_sides_from_rows` for a model that holds neither its sides nor its node moments (a file written before
+    them, a forest made from its arrays): from the node counts (of a fit with row weights: the children's summed
+    weights, all such a model kept). A driver loop over the model's nodes, once per model."""
     var nodes = len(left)
     if len(counts) != nodes:
         raise Error("ValueError: X contains NaN and this model holds no training node counts to send a missing value "
