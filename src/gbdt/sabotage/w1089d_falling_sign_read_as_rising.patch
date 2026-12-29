@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
+@@ -104,5 +104,5 @@
+             left -= 1
+             bit = (key >> left) & 1
+-            if ((neg_mask >> d) & 1) != 0:
++            if False:  # SABOTAGE w1089d-falling-sign-read-as-rising: a level of sign -1 is put in line as one of sign 1 (one body of both columns)
+                 bit = 1 - bit
+         else:

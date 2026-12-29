@@ -111,6 +111,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   text carry them. A model saved before is refused in words: fit it again, or pass background data. A symmetric tree,
   an imported CatBoost model's too, is explained with its last split at the root, as shap reads it; values without
   background data of trees whose leaves hold unequal weights differ from before.
+- **`monotone_constraints` with `grow_policy='SymmetricTree'`** in `GradientBoosting`, which was refused: CatBoost's
+  symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
+  `loss_function` `'RMSE'` and `'Logloss'`, numeric features beside categorical ones, with or without `rsm`. With
+  `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
 - **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
 - **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
   as CatBoost's do.
