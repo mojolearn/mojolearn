@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 235212510797893164LL
+#define MOJOLEARN_SCHEMA_HASH 359494283428343202LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3695,7 +3695,7 @@
  *   permutation_count          number                 construct default null
  *   ctr_estimation_permutation_id number                 construct default null
  *   max_ctr_complexity         number                 construct default null
- *   monotone_constraints_method enum                   construct default "basic"
+ *   monotone_constraints_method enum                   construct default null
  *   scale_pos_weight           number                 construct default null
  *   best_model_min_trees       number                 construct default 1
  *   leaf_estimation_iterations number                 fit       default null

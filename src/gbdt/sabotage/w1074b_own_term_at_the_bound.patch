@@ -1,0 +1,18 @@
+--- a/gbdt/methods/greedy_subsets_searcher/kernel/compute_scores.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/kernel/compute_scores.mojo
+@@ -696,5 +696,5 @@
+         constrained_parent_score[score_function, normalize](
+             part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+-            -FLOAT32_MAX, FLOAT32_MAX, score_b, denum_sqr_b,
++            lower, upper, score_b, denum_sqr_b,  # SABOTAGE w1074b-own-term-at-the-bound: under 'intermediate' the leaf's own term is its gain at its bounded value (device)
+         )
+     else:
+--- a/gbdt/host/gbdt_oracle_depthwise.mojo
++++ b/gbdt/host/gbdt_oracle_depthwise.mojo
+@@ -1292,5 +1292,5 @@
+                     _constrained_parent_host(
+                         part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step,
+-                        -GBDT_FLOAT32_MAX, GBDT_FLOAT32_MAX, score_b, denum_sqr_b,
++                        lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], score_b, denum_sqr_b,  # SABOTAGE w1074b-own-term-at-the-bound: the same (host)
+                     )
+                 else:

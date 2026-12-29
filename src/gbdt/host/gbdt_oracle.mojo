@@ -229,6 +229,7 @@ from gbdt.grid_creator.binarization import (
 )
 # the device score kernels' AddLeaf (lane gbdt-cpu-rest-4-ns)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import add_leaf_score
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
 from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
 from gbdt.methods.score_calcer_body import cosine_gain
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
@@ -4068,9 +4069,14 @@ def gbdt_host_fit_eval(
     feature_fraction: Float64 = 1.0,
     score_function: Int = SCORE_FUNCTION_COSINE,
     leaf_method: Int = LEAF_ESTIMATION_NEWTON,
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtHostFitWithEval:
     """`train` then `fit_with_test` on the covered configuration (see the
     module docstring for what that is and what mirrors what).
+
+    `level_rsm` / `draw_seed` (lane w1074b): CatBoost's rsm below 1 and the
+    seed that keys its draws (`gbdt_host_boost`); 1 draws nothing.
 
     `objective` is `GBDT_BOOST_LOGLOSS` or `GBDT_BOOST_RMSE` and
     `starting_approx` the resolved `boost_from_average` constant every
@@ -4140,6 +4146,15 @@ def gbdt_host_fit_eval(
     cindexes.append(cindex^)
     # no tree CTRs on this arm: the fused per-tree loop
     var no_tree_ctr = List[GbdtTreeCtrHost]()
+    if level_rsm < 1.0:
+        # (lane w1074b) rsm below 1: the loop's instantiation that draws
+        # features a level; one test a fit
+        return gbdt_host_boost[True](
+            cindexes, 0, y, n_rows, n_features, grid^, layout, params,
+            bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
+            no_tree_ctr, weights, objective, starting_approx, feature_fraction,
+            score_function, leaf_method, level_rsm, draw_seed,
+        )
     return gbdt_host_boost(
         cindexes, 0, y, n_rows, n_features, grid^, layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
@@ -4287,7 +4302,18 @@ def _cosine_gains_n(
 
 
 
-def _tree_ctr_levels_host(
+def _tree_ctr_levels_host[
+    # (lane w1074c) rsm below 1 with feature combinations: each level draws
+    # among ITS candidates (the base columns, the persist slots the tree
+    # holds and the candidate slots this level's combinations sit in:
+    # `split_feature_draw.mojo`, THE COMBINATION COLUMNS) and the cells of
+    # the others are taken out of the level's winner. The draw is the fit's,
+    # in `tc.level_draw` (appended once by a fit that draws). The three
+    # boosting loops take this instantiation for such a fit; every statement
+    # it adds is under `comptime if level_draws`, so the `False` one is the
+    # loop as it was.
+    level_draws: Bool = False,
+](
     mut tc: GbdtTreeCtrHost,
     mut cindexes: List[List[UInt32]],
     mut test_cindex: List[UInt32],
@@ -4359,6 +4385,18 @@ def _tree_ctr_levels_host(
     var sub_what = List[Int](length=max_leaves, fill=0)
     var n_live = 1
     tc.begin_tree(learn_p, cindexes[learn_p])
+    comptime if level_draws:
+        # the draw's next tree over the layout's columns (base columns,
+        # persist slots, candidate slots); once per tree
+        if len(tc.level_draw) != 1:
+            raise Error(
+                "rsm below 1: the fit's tree-CTR state holds no draw (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        var lv_folds = List[Int](capacity=len(layout.features))
+        for f in range(len(layout.features)):  # driver-loop: over the layout's columns (their fold counts, once per tree)
+            lv_folds.append(Int(layout.features[f].folds))
+        tc.level_draw[0].begin_tree(lv_folds)
     for depth in range(max_depth):
         # `Random.NextUniformL()`, one draw per level before the launch
         var level_seed = level_rand.next_uniform_l()
@@ -4445,6 +4483,19 @@ def _tree_ctr_levels_host(
             gains = _greedy_gains(
                 score_function, hist, hist_cells, part_stats, n_live, l2_leaf_reg,
                 score_std_dev, level_seed, bf_feature,
+            )
+        comptime if level_draws:
+            # this level's candidates (the slots its combinations sit in were
+            # minted at the end of the level before), then its draw among
+            # them; the cells of every other column are no candidates
+            var lv_live = tc.slot_live.copy()
+            var lv_held = len(tc.persist_tensor)
+            var lv_base = tc.n_base
+            var lv_depth = tc.max_depth
+            tc.level_draw[0].level_slots(lv_base, lv_depth, lv_held, lv_live)
+            tc.level_draw[0].draw_level(depth)
+            tc.level_draw[0].mask_level_gains(
+                bf_feature, gains, hist_cells, -GBDT_FLOAT32_MAX
             )
         var best_bin = _gain_winner(gains, hist_cells)
         var best_gain = -GBDT_FLOAT32_MAX
@@ -4602,7 +4653,15 @@ def _sample_tree_folds(
     return result^
 
 
-def gbdt_host_boost(
+def gbdt_host_boost[
+    # (lane w1074b) rsm below 1: each level draws its features
+    # (`split_feature_draw.mojo`, THE RULE) and the cells of the others are
+    # taken out of the level's winner, as the device's score launch skips
+    # them (`level_draw_device.mojo`). The caller takes this instantiation
+    # for a fit that draws; every statement it adds is under `comptime if
+    # level_draws`, so the `False` one is the loop as it was.
+    level_draws: Bool = False,
+](
     mut cindexes: List[List[UInt32]],
     est_p: Int,
     y: List[Float32],
@@ -4623,6 +4682,10 @@ def gbdt_host_boost(
     feature_fraction: Float64 = 1.0,
     score_function: Int = SCORE_FUNCTION_COSINE,
     leaf_method: Int = LEAF_ESTIMATION_NEWTON,
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtHostFitWithEval:
     """`fit_with_test`'s Plain SymmetricTree Logloss and RMSE loop over ONE compressed
     index PER PERMUTATION (`gbdt/methods/doc_parallel_boosting.mojo:1821-1860`,
@@ -4794,6 +4857,23 @@ def gbdt_host_boost(
                 raise Error("feature_fraction<1 supports numeric features only")
         full_cindex = cindexes[0].copy()
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
+    # (lane w1074b) the fit's level draw: built by the `level_draws`
+    # instantiation only (an empty list otherwise, never read)
+    var level_draw = List[TSplitDraw]()
+    var level_folds = List[Int]()
+    comptime if level_draws:
+        if tree_on:
+            # (lane w1074c) feature combinations: a level's candidates are
+            # made inside the tree, so the draw is the level loop's, held in
+            # the fit's tree-CTR state (`_tree_ctr_levels_host[True]`,
+            # which begins its trees itself); the refusal of the pair stood
+            # here
+            if len(tree_ctr[0].level_draw) == 0:
+                tree_ctr[0].level_draw.append(
+                    TSplitDraw(n_features, level_rsm, draw_seed)
+                )
+        else:
+            level_draw.append(TSplitDraw(n_features, level_rsm, draw_seed))
 
     # `fit_loop_` (lane ab-loop-mode): the host clock read once before the
     # first round and once after the last (nothing inside the loop); the
@@ -4872,6 +4952,15 @@ def gbdt_host_boost(
                 for b in range(Int(lf.folds)):
                     s_bf_feature[Int(lf.first_fold_index) + b] = f
                     s_bf_bin[Int(lf.first_fold_index) + b] = b
+        comptime if level_draws:
+            if not tree_on:
+                # the draw's next tree over the layout this tree is searched
+                # on (the device's `TLevelDrawWorkspace.stage_tree`); with
+                # feature combinations the level loop begins it
+                level_folds.clear()
+                for f in range(n_features):  # driver-loop: over features (the tree layout's fold counts)
+                    level_folds.append(Int(s_layout.features[f].folds))
+                level_draw[0].begin_tree(level_folds)
 
         var row_index = List[Int](length=n_rows, fill=0)
         _identity_rows(row_index, n_rows)
@@ -4894,7 +4983,9 @@ def gbdt_host_boost(
         var tc_features = List[Int]()
         var tc_bins = List[Int]()
         if tree_on:
-            n_live = _tree_ctr_levels_host(
+            # ((lane w1074c) the level loop's instantiation is this fit's:
+            # under rsm below 1 each level draws among its candidates)
+            n_live = _tree_ctr_levels_host[level_draws](
                 tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
                 s_bf_feature, s_bf_bin, n_rows, n_features, max_depth,
                 params.l2_leaf_reg, score_std_dev, fixed_scale, level_rand,
@@ -4958,6 +5049,13 @@ def gbdt_host_boost(
                 score_function, hist, s_hist_cells, part_stats, n_live,
                 params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
             )
+            comptime if level_draws:
+                # this level's draw; the cells of the features it left out
+                # are no candidates
+                level_draw[0].draw_level(depth)
+                level_draw[0].mask_level_gains(
+                    s_bf_feature, gains, s_hist_cells, -GBDT_FLOAT32_MAX
+                )
             var best_bin = _gain_winner(gains, s_hist_cells)
             var best_gain = -GBDT_FLOAT32_MAX
             if best_bin != GBDT_SENTINEL:
