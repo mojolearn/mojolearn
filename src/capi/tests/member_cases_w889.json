@@ -73,7 +73,7 @@
    "calls": [
      {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}]},
      {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "stats.norm.cdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
-     {"method": "scale", "as": "$t", "values": [{"key": "x", "from": "$c.outputs", "kind": "int"}, {"key": "factor", "kind": "float", "number": 2.0}]},
+     {"method": "scale", "as": "$t", "values": [{"key": "input", "from": "$c.outputs", "kind": "int"}, {"key": "factor", "kind": "float", "number": 2.0}]},
      {"method": "numpy", "values": [{"key": "h", "from": "$t.result", "kind": "int"}],
       "expect": [{"of": "array", "values": [1.0, 1.6826895], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]},
      {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}],
@@ -88,7 +88,7 @@
    "calls": [
      {"method": "tensor", "as": "$w", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, -1.0]}]},
      {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "stats.norm.cdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$w.result", "kind": "tensors"}]},
-     {"method": "sum", "as": "$l", "values": [{"key": "x", "from": "$c.outputs", "kind": "int"}]},
+     {"method": "sum", "as": "$l", "values": [{"key": "input", "from": "$c.outputs", "kind": "int"}]},
      {"method": "backward", "values": [{"key": "loss", "from": "$l.result", "kind": "int"}]},
      {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}],
       "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"stats.norm.cdf\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"stats.norm.pdf\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]},

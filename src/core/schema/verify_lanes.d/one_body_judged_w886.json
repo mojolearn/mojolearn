@@ -67,7 +67,7 @@
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 40], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf"]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$a"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.logsumexp"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 1}"}, {"key": "inputs", "ref": "$a"}], "also": {"$y": "field:outputs#0"}},
-             {"method": "sum", "values": [{"key": "x", "ref": "$y"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$y"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$a"}], "digest": true}]}
  ]}

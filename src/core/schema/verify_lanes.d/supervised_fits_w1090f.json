@@ -61,9 +61,9 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SVC.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": [[0.0], [1.0], [10.0], [11.0]], \"y\": [5, 5, 9, 9]}"}, {"key": "inputs", "ref": "$s0"}], "also": {"$s1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SVC.predict_proba"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[2.0]]]"}, {"key": "inputs", "ref": "$s1"}], "also": {"$sv": "field:outputs#0"}},
              {"method": "sub", "values": [{"key": "input", "ref": "$pv"}, {"key": "other", "ref": "$sv"}], "as": "$pd"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$pd"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$pr"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$lp"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$lr"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$hv"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$hr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$pd"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$pr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$lp"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$lr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$hv"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$hr"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$qv"}, {"key": "tensors", "ref": "$dv"}, {"key": "tensors", "ref": "$vv"}, {"key": "tensors", "ref": "$kv"}, {"key": "tensors", "ref": "$cv"}, {"key": "tensors", "ref": "$av"}, {"key": "tensors", "ref": "$rv"}, {"key": "tensors", "ref": "$lr"}, {"key": "tensors", "ref": "$ev"}, {"key": "tensors", "ref": "$fv"}, {"key": "tensors", "ref": "$gv"}, {"key": "tensors", "ref": "$hr"}, {"key": "tensors", "ref": "$mv"}, {"key": "tensors", "ref": "$nv"}, {"key": "tensors", "ref": "$pr"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

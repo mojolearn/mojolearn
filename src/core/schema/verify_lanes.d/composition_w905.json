@@ -9,7 +9,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$x"}], "also": {"$s": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.interp1d_values"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@array\": [0.0, 1.0, 2.0, 3.0]}, \"y\": {\"@input\": 0}, \"xnew\": {\"@array\": [0.5, 1.5, 3.0]}}"}, {"key": "inputs", "ref": "$s"}], "also": {"$v": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.interp"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"xp\": {\"@array\": [0.0, 2.0, 6.0]}, \"fp\": {\"@array\": [0.0, 4.0, 8.0]}}"}, {"key": "inputs", "ref": "$v"}], "also": {"$w": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$w"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$w"}], "as": "$sq"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$w"}, {"key": "tensors", "ref": "$sq"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -22,7 +22,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$x"}], "also": {"$s": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.interp1d_values"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@array\": [0.0, 1.0, 2.0, 3.0]}, \"y\": {\"@input\": 0}, \"xnew\": {\"@array\": [0.5, 1.5, 3.0]}}"}, {"key": "inputs", "ref": "$s"}], "also": {"$v": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.interp"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"xp\": {\"@array\": [0.0, 2.0, 6.0]}, \"fp\": {\"@array\": [0.0, 4.0, 8.0]}}"}, {"key": "inputs", "ref": "$v"}], "also": {"$w": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$w"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$w"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]}
  ]}

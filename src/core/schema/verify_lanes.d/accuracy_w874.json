@@ -49,12 +49,12 @@
    "expect_source": "log(1 + e^-20) = 2.061153620314381e-9; its negative and -20 less it, which is -20 in float32; the loss of class 0 is the first again. Fault arm w874-lse-whole: 0, 0, -20, 0: WRONG",
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.0, -20.0]}], "as": "$x"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "as": "$code"},
-             {"method": "logsumexp", "values": [{"key": "x", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$l"},
-             {"method": "log_softmax", "values": [{"key": "x", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$s"},
+             {"method": "logsumexp", "values": [{"key": "input", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$l"},
+             {"method": "log_softmax", "values": [{"key": "input", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$s"},
              {"method": "cross_entropy", "values": [{"key": "input", "ref": "$x"}, {"key": "target", "ref": "$code"}], "as": "$c"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$l"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$s"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$f2"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f3"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$l"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$s"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$f2"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f3"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$f1"}, {"key": "tensors", "ref": "$f2"}, {"key": "tensors", "ref": "$f3"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}

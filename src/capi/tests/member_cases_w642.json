@@ -41,8 +41,8 @@
      {"method": "tensor", "as": "$whh", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.1, 0.2, 0.3, 0.4]}]},
      {"method": "tensor", "as": "$b", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 4], "data": [0.0, 0.0, 0.0, 0.0]}]},
      {"method": "tensor", "as": "$h0", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.5]}]},
-     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "h_0", "from": "$h0.result", "kind": "int"}]},
-     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "return_state", "kind": "bool", "integer": 1}]},
+     {"method": "lstm", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "h_0", "from": "$h0.result", "kind": "int"}]},
+     {"method": "lstm", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "return_state", "kind": "bool", "integer": 1}]},
      {"method": "close"}
    ]}
  ]

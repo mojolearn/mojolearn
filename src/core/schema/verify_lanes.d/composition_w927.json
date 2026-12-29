@@ -33,9 +33,9 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 10.0, 100.0, 1000.0]}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.extmath.svd_flip"}, {"key": "arguments", "kind": "str", "text": "{\"u\": {\"@input\": 0}, \"v\": {\"@array\": [[1.0, 0.0], [0.0, 1.0]]}}"}, {"key": "inputs", "ref": "$u"}], "also": {"$v": "field:outputs#1"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$v"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$s1"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$s1"},
              {"method": "mul", "values": [{"key": "input", "ref": "$u"}, {"key": "other", "ref": "$u"}], "as": "$sq"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$sq"}], "as": "$s2"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$sq"}], "as": "$s2"},
              {"method": "add", "values": [{"key": "input", "ref": "$s1"}, {"key": "other", "ref": "$s2"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$u"}], "digest": true}]}
