@@ -13,7 +13,6 @@ multiply-add through `identical_mul_add`, every division through
 allocation happens inside a fit; the caller hands in the work buffers.
 Speed (a parallel schedule with the same fold order) is pass 2.
 """
-from std.sys.compile import is_defined
 from std.sys.info import is_gpu, is_amd_gpu, is_apple_gpu, is_nvidia_gpu, num_physical_cores
 from std.sys import llvm_intrinsic
 from std.memory import bitcast
@@ -41,9 +40,6 @@ def strided_v[N: Int](p: FP, stride: Int) -> SIMD[DType.float32, N]:
     return v
 
 
-# The CPU gate's negative control: a host build with this define folds every
-# dot product in DESCENDING order, so each lane's CPU hash must move.
-comptime X_LINEAR_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 comptime IP = MutPointer[Int32, MutAnyOrigin]
 
 
@@ -210,7 +206,7 @@ def dot(a: FP, ia: Int, b: FP, ib: Int, count: Int) -> Float32:
     DEVIATION 5000 (IDENTITY_PATHS row 100): the lane's one fold order."""
     var acc = Float32(0)
     for jj in range(count):
-        var j = count - 1 - jj if X_LINEAR_HOST_SABOTAGE else jj
+        var j = jj
         acc = fmad(ld(a, ia + j), ld(b, ib + j), acc)
     return acc
 
@@ -367,7 +363,7 @@ def row_dots(x: FP, lo: Int, hi: Int, d: Int, w: FP, woff: Int, dst: FP):
             var acc = SIMD[DType.float32, 8](0)
             var base = x.unsafe_offset(i * d)
             for jj in range(d):
-                var j = d - 1 - jj if X_LINEAR_HOST_SABOTAGE else jj
+                var j = jj
                 var xv = strided_v[8](base.unsafe_offset(j), d)
                 acc = fmadv[8](xv, SIMD[DType.float32, 8](ld(w, woff + j)), acc)
             dst.unsafe_store[width=8](i, acc)

@@ -1,8 +1,8 @@
 diff --git a/x_decomp/pca_full_oracle.mojo b/x_decomp/pca_full_oracle.mojo
 --- a/x_decomp/pca_full_oracle.mojo
 +++ b/x_decomp/pca_full_oracle.mojo
-@@ -198,7 +198,7 @@
-                 var tail = _qr_fold(dot_partials, PCA_ORACLE_HOST_SABOTAGE)
+@@ -187,7 +187,7 @@
+                 var tail = _qr_fold(dot_partials)
                  var ajc = ftz(a[(rb + j) * n + c])
                  var total = ftz(ajc + tail)
 -                var td = ftz(tau * total)

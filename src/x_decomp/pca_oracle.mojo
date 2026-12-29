@@ -127,14 +127,6 @@ kernel it mirrors and keeps its statements in its order:
                            `gemm_tn`, `eig_and_truncate` at
                            `singular_scale = 1`.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (the routed families'
-one define, `python/mojolearn/host_surface.py`) makes `host_gram_splitk`'s
-reduce walk the 128 chunk partials DESCENDING, a different summation
-order for every Gram cell with more than one live chunk, so the
-covariance the Jacobi receives differs in its last bits and every PCA and
-tSVD output moves. Read back by `estimators_host_sabotage`. The v1 arm
-past 128 columns carries `gemm_oracle`'s own arm under the same define.
-
 The restatement is a prediction until measured. The CPU column of the
 core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
 the old tools/identity_break.py lanes pca, pca-whiten, tsvd are at 838ad63a2e)
@@ -150,7 +142,6 @@ from core.classical_centered import centered_gram_v1_cell
 
 from std.math import fma
 from std.math import sqrt
-from std.sys.compile import is_defined
 from x_decomp.tsvd_finish import tsvd_finish_host
 
 from core.host_parallel import host_parallelize
@@ -176,12 +167,6 @@ from x_decomp.mean_switch import IDN_DECOMP_MEAN_LAUNCH
 from x_decomp.rr import host_eigh_rr
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale_diag
 
-
-#: The gate's negative control (the CPU training lane, brief section 3.4):
-#: the same define every routed host arithmetic reads. Read back by
-#: `estimators_host_sabotage`; refused outside the gate by
-#: `bindings/mojolearn/_backend.py::load_host_module`.
-comptime PCA_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: The fold widths, READ FROM THE MATRIX as the kernels read them
 #: (`core/column_stats.mojo:101`, `jacobi_eigh_device.mojo:28`). Both are
@@ -323,15 +308,8 @@ def host_gram_splitk(
     var z = List[Float32](length=mn, fill=Float32(0.0))
     for cell in range(mn):
         var acc = Float32(0.0)
-        comptime if PCA_ORACLE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: the same fold, chunks walked DESCENDING.
-            # Wrong on purpose; see the module docstring.
-            for cc in range(GRAM_SPLITK_CHUNKS):
-                var c = GRAM_SPLITK_CHUNKS - 1 - cc
-                acc = ftz(acc + ftz(partials[c * mn + cell]))
-        else:
-            for c in range(GRAM_SPLITK_CHUNKS):
-                acc = ftz(acc + ftz(partials[c * mn + cell]))
+        for c in range(GRAM_SPLITK_CHUNKS):
+            acc = ftz(acc + ftz(partials[c * mn + cell]))
         z[cell] = ftz(acc)
     return z^
 
@@ -366,32 +344,14 @@ def host_scale_in_place(mut a: List[Float32], scale: Float32):
 
 @always_inline
 def _rot_sub(c: Float32, x: Float32, s: Float32, y: Float32) -> Float32:
-    """`c*x - s*y`, `jacobi_eigh_device.mojo::_rot_sub` under IDENTICAL.
-
-    THE SABOTAGE ARM SPLITS THE FMA (added 2026-09-19, lane/linalg-public).
-    `identical_mul_add(c, x, -ftz(s*y))` rounds ONCE; `ftz(c*x) - ftz(s*y)`
-    rounds twice and differs in the last bits. This is where the Jacobi
-    rotation's arithmetic actually lives, and it had NO negative control:
-    the only arm in this file was `host_gram_splitk`'s, which the
-    eigensolver reaches only when something upstream built its matrix with
-    a gram product. `linalg.eigh` does not, so the `linalg-eigh` lane ran
-    against a sabotage build and returned a BYTE-IDENTICAL digest -- reached
-    and INERT, which reads in a column exactly like coverage. Every consumer
-    of this rotation (PCA, TruncatedSVD, Nystroem, SpectralClustering, the
-    GP, and the one-sided Jacobi SVD, which imports this pair) was equally
-    uncovered HERE and moved only because a fold above it moved.
-    """
-    comptime if PCA_ORACLE_HOST_SABOTAGE:
-        return ftz(ftz(c * x) - ftz(s * y))
+    """`c*x - s*y`, `jacobi_eigh_device.mojo::_rot_sub` under IDENTICAL:
+    `identical_mul_add(c, x, -ftz(s*y))` rounds ONCE."""
     return ftz(identical_mul_add(c, x, -ftz(s * y)))
 
 
 @always_inline
 def _rot_add(s: Float32, x: Float32, c: Float32, y: Float32) -> Float32:
-    """`s*x + c*y`, `jacobi_eigh_device.mojo::_rot_add` under IDENTICAL.
-    The sabotage arm splits the FMA, for `_rot_sub`'s reason."""
-    comptime if PCA_ORACLE_HOST_SABOTAGE:
-        return ftz(ftz(s * x) + ftz(c * y))
+    """`s*x + c*y`, `jacobi_eigh_device.mojo::_rot_add` under IDENTICAL."""
     return ftz(identical_mul_add(s, x, ftz(c * y)))
 
 
@@ -461,23 +421,6 @@ def _host_jacobi_fold(a: List[Float32], n: Int, off_diagonal_only: Bool) -> Floa
                 acc = ftz(identical_mul_add(v, v, acc))
             e += JACOBI_TPB
         partials[t] = acc
-    comptime if PCA_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: the same fold, lanes added SERIALLY DESCENDING
-        # instead of through the halving tree. Wrong on purpose.
-        #
-        # ADDED 2026-09-19 (lane/linalg-public) BECAUSE THIS FOLD HAD NONE.
-        # WHAT THIS ARM DOES NOT DO, measured the day it was written: it does
-        # NOT move `linalg-eigh` on its fixture. This fold's only consumer is
-        # `limit`, the convergence THRESHOLD, and perturbing a threshold that
-        # a well-separated spectrum clears in the same sweep changes nothing
-        # observable. It is kept because a MARGINAL matrix -- one that stops
-        # within a rounding of the tolerance -- does change sweep count here,
-        # and that path deserves a control. The arm that actually moves the
-        # eigendecomposition is in `_rot_sub` / `_rot_add` below.
-        var serial = Float32(0.0)
-        for tt in range(JACOBI_TPB):
-            serial = serial + partials[JACOBI_TPB - 1 - tt]
-        return serial
     return host_halving_sum(partials)
 
 
