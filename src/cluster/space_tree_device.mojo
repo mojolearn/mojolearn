@@ -66,7 +66,7 @@ from cluster.space_tree import (
 )
 from cluster.space_tree_cells import (
     TFP, TIP, TKP, TreeDims, TREE_FORM_L2, TREE_FORM_LINF, TREE_FORM_SCAN, space_tree_boolean, tree_at_centre,
-    tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start, tree_at_stop, tree_cell_of, tree_centre_value, tree_density,
+    tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start, tree_at_stop, tree_cell_asked, tree_cell_of, tree_centre_value, tree_density,
     tree_density_exact, tree_hit_distance, tree_hit_row, tree_ints_len, tree_key_distance, tree_knn_walk,
     tree_level_rows, tree_nodef_len, tree_pairs_walk, tree_radius_walk, tree_reach_cell, tree_twiddle,
     tree_surface_cells, tree_walk_cells, TREE_METRIC_PERIODIC,
@@ -995,8 +995,9 @@ def space_tree_knn_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k
     return TREE_RAN_DEVICE
 
 
-def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, k: Int,
-                                           others: Bool, dist_address: Int, ids_address: Int) raises -> Int:
+def space_tree_knn_device_into[IDS: DType, ASKS: Int, EITHER: Bool](
+    t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, k: Int, others: Bool, dist_address: Int, ids_address: Int,
+) raises -> Int:
     """`space_tree_knn_device` READING THE CALLER'S QUERIES AND WRITING INTO THE CALLER'S BUFFERS (lane w749b; the
     host column's `space_tree_knn_into` says what the neighbour estimators' entry asked of the tree): the nq x d
     float32 query rows go up from `queries_address`, one launch walks a thread a query, and the answer comes down
@@ -1005,7 +1006,10 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     exact below 2^24, which its caller holds the rows to), so nothing is copied or cast on the host. `others`: a
     row left out of its own neighbours, in the walk (`tree_knn_walk` OTHERS; the queries are then the tree's rows
     in the caller's order). Every metric a tree word takes, a compile-time CELL each, as the host column's form (lane
-    w1096: all but CELL 0 were refused); nq >= 1. Answers TREE_RAN_DEVICE.
+    w1096: all but CELL 0 were refused); nq >= 1. Answers TREE_RAN_DEVICE. The caller's unit compiles the kernels it
+    can ask and no other (audit w1099a): ASKS its metrics (cluster/space_tree_cells.mojo TREE_ASKS_*), EITHER whether
+    it ever asks `others`. KNeighbors* and LocalOutlierFactor 4, HDBSCAN 8, OPTICS 8, Isomap and
+    LocallyLinearEmbedding 16, scipy.spatial's trees 2, the interpolators 1.
 
     THE ANSWER STAYS ON THE DEVICE (lane w997; OPEN_WORK E2 (1)): a NEGATIVE `dist_address` or `ids_address` is THE
     FOLD X WORD of a slot the caller owns (core/fold_x_word.mojo; a member makes it with core/member_device_io.mojo
@@ -1020,14 +1024,11 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     LIFETIMES: every buffer here is a local named after the wait that ends its last launch or copy; a slot's buffer
     is the store's, kept by the caller's `MemberHandoff` past this call.
 
-    THE PERIODIC DISTANCE (lane w1024; scipy.spatial.KDTree's boxsize): with int32 row numbers and `others` False alone,
-    the form its one caller asks (cluster/clext_trees.mojo `tree_asked`), so no other form compiles a kernel of it.
+    THE PERIODIC DISTANCE (lane w1024; scipy.spatial.KDTree's boxsize): TREE_ASKS_PERIODIC alone, its one caller's word
+    (cluster/clext_trees.mojo `tree_asked`), so no other unit compiles a kernel of it.
 
     UNSAFE OPERATIONS: a host address as a copy's pointer, one per part of the answer that comes to host memory (two
     before lane w997's forms; none for a part handed on in a slot, none for row numbers not wanted)."""
-    var periodic = False
-    comptime if IDS == DType.int32:
-        periodic = t.metric == TREE_METRIC_PERIODIC and not others
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var dq = ctx.enqueue_create_buffer[DType.float32](nq * t.d)
@@ -1040,17 +1041,16 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     var ddist = ctx.enqueue_create_buffer[DType.float32](nq * k)
     var dids = ctx.enqueue_create_buffer[IDS](nq * k)
     var cell = tree_cell_of(t.metric)
-    var launched = periodic
-    if periodic:
-        comptime if IDS == DType.int32:
-            _knn_launch[TREE_METRIC_PERIODIC, False, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
-        if cell == CELL:
-            if others:
-                _knn_launch[CELL, True, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
-            else:
+    var launched = False
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
+        comptime if tree_cell_asked(ASKS, CELL):
+            if cell == CELL and not others:
                 _knn_launch[CELL, False, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
-            launched = True
+                launched = True
+            comptime if EITHER:
+                if cell == CELL and others:
+                    _knn_launch[CELL, True, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
+                    launched = True
     if not launched:
         tree_no_cell(t.metric)
     if dist_address < 0:
