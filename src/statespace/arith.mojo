@@ -21,8 +21,10 @@ THE PINS (each a row of the family's hazards table, docs/families/statespace.md)
     padded); `tree_sum` sums a vector by stride doubling. Neither depends on the thread or task that runs it.
 """
 from std.memory import bitcast
-from checks.numerics import (
-    ftz, identical_mul, identical_div, identical_sqrt, identical_log, identical_exp, identical_sin, identical_cos,
+from checks.numerics import ftz, identical_div, identical_sin
+# the family's names of the one flushed scalar operations
+from core.pinned_scalar import (
+    pk_a as sadd, pk_s as ssub, pk_m as smul, pk_sqrt as ssqrt, pk_log as slog, pk_exp as sexp, pk_cos as scos,
 )
 
 #: One float32 word of an input, an output or a workspace, on the device kernels and the host tasks alike.
@@ -51,52 +53,14 @@ comptime SS_TWO_PI = Float32(6.28318530717958647692528676655901)
 
 
 @always_inline
-def sadd(a: Float32, b: Float32) -> Float32:
-    """a + b, operands and result flushed."""
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def ssub(a: Float32, b: Float32) -> Float32:
-    """a - b, operands and result flushed."""
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def smul(a: Float32, b: Float32) -> Float32:
-    """a * b through the pinned product, operands and result flushed."""
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
 def sdiv(a: Float32, b: Float32) -> Float32:
     """a / b: one correctly rounded division under the flush model."""
     return identical_div(a, b)
 
 
 @always_inline
-def ssqrt(a: Float32) -> Float32:
-    return ftz(identical_sqrt(ftz(a)))
-
-
-@always_inline
-def slog(a: Float32) -> Float32:
-    return ftz(identical_log(ftz(a)))
-
-
-@always_inline
-def sexp(a: Float32) -> Float32:
-    return ftz(identical_exp(ftz(a)))
-
-
-@always_inline
 def ssin(a: Float32) -> Float32:
     return ftz(identical_sin(ftz(a)))
-
-
-@always_inline
-def scos(a: Float32) -> Float32:
-    return ftz(identical_cos(ftz(a)))
 
 
 @always_inline
