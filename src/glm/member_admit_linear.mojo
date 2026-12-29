@@ -30,7 +30,7 @@ def linear_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x
     """`member_host_admit`: the linear-model families' y, the scalers' y and finite parts."""
     if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
             or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
-        linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, y)
+        linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, x, y, est)
         return
     if family == MEMBER_FAMILY_SCALER:
         # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body)

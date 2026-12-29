@@ -5,7 +5,7 @@ XLinear (2), Sgd (3), Cd (4) and LinearSvm (5). The checks the Python doors make
 and the members do NOT repeat, with the doors' words, so a C / R / Mojo caller is refused as Python refuses
 (fam1-a-RESULT.md lists, per family, every door check and where it already lives). Python-free; no adapter import.
 
-    linear_models_host_admit(family, kind, op, y)    the X / y stage (after X and y, before the weights)
+    linear_models_host_admit(family, kind, op, x, y, est) the X / y stage (after X and y, before the weights)
     linear_models_host_admit_weights(family, kind, w, rows) the sample weights' stage (after X and y, as the doors)
     (the member's NEW words from the schema-packed words: the generated table's `schema_finish`, spec C18)
 
@@ -30,6 +30,7 @@ ElasticNet's two-row floor, ARDRegression's two-sample rule; the classes of a nu
 from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import MemberMatrix, MEMBER_F32
+from core.member_admit_words import member_value_error_finite
 from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD, MEMBER_FAMILY_LINEAR_SVM,
 )
@@ -43,8 +44,6 @@ comptime LINEAR_MODELS_NEGATIVE_WEIGHTS: StaticString = "Negative values in data
 comptime LINEAR_MODELS_ZERO_WEIGHTS: StaticString = "Sample weights must contain at least one non-zero number."
 #: The weights' shape, checked first (core/admitted_f32_plan.mojo:183, the doors' words).
 comptime LINEAR_MODELS_WEIGHTS_RANK: StaticString = "Sample weights must be 1D array or scalar"
-#: QNRegressor's y (core/admitted_input.mojo:322, admit_x's words for the name "y").
-comptime LINEAR_MODELS_NONFINITE_Y: StaticString = "Input y contains NaN or infinity"
 
 # The kinds read here (each family's member file; repeated as numbers so this module does not import the members).
 comptime _QN_REGRESSOR = 1        # glm/logistic_member.mojo kind 1 (core/qn_regressor_member.mojo)
@@ -59,14 +58,19 @@ comptime _XL_LASSO_LARS = 7
 # one source: the JSON's "name"); recoverable at the parent of the commit that removed it.
 
 
-def linear_models_host_admit(family: Int, kind: Int, fitting: Bool, y: MemberMatrix) raises:
+def linear_models_host_admit(family: Int, kind: Int, fitting: Bool, x: MemberMatrix, y: MemberMatrix,
+                             est: String) raises:
     """The X / y stage of a FIT (`fitting`) for the checks only a door makes: QNRegressor's finite y (one parallel
-    scan of the float32 targets, once per fit). Every other check of this stage is the member's own (module note)."""
+    scan of the float32 targets, once per fit). Every other check of this stage is the member's own (module note).
+    Refused as the device test of a y in a slot refuses it (core/member_handed_y.mojo `handed_targets`; lane w1090d): the
+    same words, and X's first where X is not finite either (X is scanned here on this refusal path alone)."""
     if not fitting:
         return
     if family == MEMBER_FAMILY_LOGISTIC and kind == _QN_REGRESSOR and y.dense_host(MEMBER_F32):
         if not host_all_finite_f32(_F32P(unsafe_from_address=y.data), y.rows * y.cols):
-            raise Error(LINEAR_MODELS_NONFINITE_Y)
+            if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+                raise Error(member_value_error_finite(est, "X"))
+            raise Error(member_value_error_finite(est, "y"))
 
 
 def linear_models_weights_admit(weights: MemberMatrix, rows: Int) raises:

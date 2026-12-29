@@ -663,7 +663,8 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
     # Kind 1, QNRegressor (core/qn_regressor_member.mojo): its NEW words and
     # its tagged states go there; one bit test per call.
     if qn_regressor_member_owns(operation, call):
-        var handed = MemberHanded(call, operation, "QNRegressor")  # a prediction's hand-off X (lane w833)
+        # a prediction's hand-off X (lane w833), a fit's X and y (lane w1090d)
+        var handed = MemberHanded(call, operation, "QNRegressor", False, True)
         try:
             return qn_regressor_member(operation, address)
         finally:
