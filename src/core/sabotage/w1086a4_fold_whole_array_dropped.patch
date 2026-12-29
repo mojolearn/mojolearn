@@ -1,0 +1,12 @@
+diff --git a/core/meta_words.mojo b/core/meta_words.mojo
+--- a/core/meta_words.mojo
++++ b/core/meta_words.mojo
+@@ -676,7 +676,7 @@
+             at = given.words_at(j)
+             count = given.words_rows(j)
+             # (a fold's group ids are always its cut; an array's only where it was cut: an empty cut is the whole array)
+-            if j < len(folded_words) and len(rows) > 0 and (takes == STEP_TAKES_GROUPS or len(folded_words[j]) > 0):
++            if j < len(folded_words) and len(rows) > 0:  # SABOTAGE w1086a4-fold-whole-array-dropped: an array that is no row's is named by its empty cut: no fold's fit is handed it
+                 at = Int(folded_words[j].unsafe_ptr()) if len(folded_words[j]) > 0 else 0
+                 count = len(folded_words[j])
+         address_words(words, at)

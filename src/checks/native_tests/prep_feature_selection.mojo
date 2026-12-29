@@ -76,7 +76,7 @@ from x_prep.prep_classify_prog_run import ClsProgram, CLS_KIND_LDA, cls_lda_svd_
 from x_prep.prep_select_run import (
     MiProgram, mi_columns, mi_mask_of_bools, mi_mask_of_indices, mi_gather_stage, mi_class_count_stage,
     mi_int_words, mi_class_check, mi_discrete_check, mi_stage, mi_scatter,
-    RfeKeys, rfe_first_stage, rfe_round_stage, rfe_member_importances, rfe_fit_run,
+    RfeKeys, rfe_first_stage, rfe_round_stage, rfe_member_importances, rfe_fit_run, rfe_eval_texts,
 )
 # lane seams: moved unchanged from x_prep/prep_select_run.mojo
 from core.rfe_source import rfe_member_source, rfe_select_count, RFE_NO_IMPORTANCES
@@ -90,7 +90,8 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_I32, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XNEIGHBORS
-from core.member_set_run import MemberFitExtras
+from core.member_set_run import MemberFitExtras, member_fit_extras_apply
+from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NOT_NUMBER
 from naive_bayes.discriminant_member import discriminant_member_v2
 from naive_bayes.naive_bayes_member import naive_bayes_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
@@ -846,6 +847,61 @@ def test_rfe_source_xneighbors() raises:
     var named = rfe_member_source(MEMBER_FAMILY_XNEIGHBORS, 0, "coef_", "LabelSpreading")
     require(named.refusal == "AttributeError: 'LabelSpreading' object has no attribute 'coef_'",
             "XNeighbors 'coef_': attrgetter's words")
+
+
+def test_rfe_eval_texts() raises:
+    """A held-out table of two rows and three columns, of which 0 and 2 hold texts (keys 10, 11 and 20, 21), for the
+    rounds of an RFE: a fit on the columns [1, 2] reads column 2's texts as its column 1, one on [1] none, one on every
+    column the whole table's. FAIL-PROOF: hand `table_select` the columns 0 .. k - 1 in `rfe_eval_texts` -> the first
+    round reads column 0's keys 10, 11."""
+    var eval_x: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    var eval_y: List[Float32] = [1.0, 0.0]
+    var keys: List[Int64] = [10, 11, 20, 21]  # (two keyed columns x two rows)
+    var info = List[Int64](length=2 * TABLE_INFO_WORDS + 1, fill=Int64(0))  # (their info rows, then the table's address)
+    info[TABLE_INFO_WORDS] = 2
+    info[1] = Int64(TABLE_WHY_NOT_NUMBER)
+    info[TABLE_INFO_WORDS + 1] = Int64(TABLE_WHY_NOT_NUMBER)
+    var extras = MemberFitExtras()
+    extras.eval_x = Int(eval_x.unsafe_ptr())
+    extras.eval_rows = 2
+    extras.eval_cols = 3
+    extras.eval_y = Int(eval_y.unsafe_ptr())
+    extras.eval_text = Int(keys.unsafe_ptr())
+    extras.eval_text_keyed = 2
+    extras.eval_text_info = Int(info.unsafe_ptr())
+    extras.eval_text_info_cols = TABLE_INFO_WORDS
+    var two: List[Int32] = [1, 2]
+    var held = List[Float32]()
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    member_fit_extras_apply(extras, call, Int(two.unsafe_ptr()), 2, False, held)
+    var texts = rfe_eval_texts(extras, call, Int(two.unsafe_ptr()), 2)
+    require(call.eval_x_text.rows == 1 and call.eval_x_text.cols == 2 and call.eval_x_text_info.cols == TABLE_INFO_WORDS,
+            "the round's one column of texts, two rows")
+    require(Int(texts.keys[0]) == 20 and Int(texts.keys[1]) == 21 and Int(texts.info[0]) == 1
+            and Int(texts.info[1]) == TABLE_WHY_NOT_NUMBER, "column 2's keys and info row, as column 1")
+    var one: List[Int32] = [1]
+    var held_one = List[Float32]()
+    var numbers = MemberCall(DeviceRoute(DEVICE_CPU))
+    member_fit_extras_apply(extras, numbers, Int(one.unsafe_ptr()), 1, False, held_one)
+    var none = rfe_eval_texts(extras, numbers, Int(one.unsafe_ptr()), 1)
+    require(none.keyed == 0 and numbers.eval_x_text.rows == 0, "a round on the column of numbers reads no texts")
+    var every: List[Int32] = [0, 1, 2]
+    var held_all = List[Float32]()
+    var whole = MemberCall(DeviceRoute(DEVICE_CPU))
+    member_fit_extras_apply(extras, whole, Int(every.unsafe_ptr()), 3, False, held_all)
+    var kept = rfe_eval_texts(extras, whole, Int(every.unsafe_ptr()), 3)
+    require(kept.keyed == 0 and whole.eval_x_text.rows == 2 and whole.eval_x_text.data == extras.eval_text,
+            "every column in order: the whole table's keys, no copy")
+    _ = len(eval_x)
+    _ = len(eval_y)
+    _ = len(keys)
+    _ = len(info)
+    _ = len(two)
+    _ = len(one)
+    _ = len(every)
+    _ = len(held)
+    _ = len(held_one)
+    _ = len(texts.keys)
 
 
 def main() raises:

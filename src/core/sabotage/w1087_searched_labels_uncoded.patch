@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -2248,7 +2248,7 @@
+             call.class_counts = meta_fit.counts_address()
+             label_words = member_label_words(meta_fit.labels, call.classes)  # (the member fit sees codes only; w708c)
+             call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
+-            if call.eval_y.given() and len(meta_fit.labels) == 1:
++            if call.eval_y.given() and len(meta_fit.labels) == 0:  # SABOTAGE w1087-searched-labels-uncoded: the held-out labels are left for codes
+                 # lane w1087: a search's, or such a Pipeline's, held-out labels are coded by the classes that this
+                 # admission coded y by; the door below, which sees codes, read them as codes of 0, 1, ..: labels 1 and 2
+                 # came out as the class 1 and a refusal. One test for every other such fit

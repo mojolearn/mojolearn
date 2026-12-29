@@ -3,8 +3,8 @@
 """The function route rows of lane core-verify-commands (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one
 table.
 
-  mojolearn.verify_commands.v1      core/verify_commands_entry.mojo: the old `python -m mojolearn` verify subcommands
-                                    not yet in core (verify_lanes, verify_tamper_test, verify_cross_check,
+  mojolearn.verify_commands.v1      core/verify_commands_entry.mojo: the verify commands beside verify itself
+                                    (verify_lanes, verify_tamper_test, verify_cross_check,
                                     verify_compare, verify_commitment, verify_challenge, verify_report, verify_env,
                                     verify_check_fixture, verify_install_reference, verify_identity, verify_generation,
                                     verify_causal_lm, verify_graph, verify_distributed_program,

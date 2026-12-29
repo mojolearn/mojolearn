@@ -342,7 +342,12 @@ def device_work_count_add[which: Int]() raises:
     counts, then added there; this one reads the slot, then `planned`, then adds to the field beside it (one cache line
     for the old form's two). The load is a plain one: a thread that works for a bound plan bound it itself, or runs a
     task its binder opened, and both come after the store."""
-    var table = _DEVICE_WORK.get_or_create_ptr()
+    _count_add[which](_DEVICE_WORK.get_or_create_ptr())
+
+
+@always_inline
+def _count_add[which: Int](table: Pointer[DeviceWorkTable, MutUntrackedOrigin]):
+    """`device_work_count_add` on the table itself: one load of `planned` and one atomic add."""
     if Atomic.load[ordering=Ordering.RELAXED](MutPointer(to=table[].planned)) != 0:
         _planned_count_add(which, table[].at())
         return
@@ -352,9 +357,40 @@ def device_work_count_add[which: Int]() raises:
         _ = Atomic[Int64].fetch_add(MutPointer(to=table[].host_blocks), Int64(1))
 
 
+def device_work_counts() -> Int:
+    """THE COUNTS' ADDRESS, RESOLVED ONCE (lane w1086a2): the process's table as a word a state keeps (one named-slot read,
+    where a state that counts is made: core/member_chain.mojo `member_chain_resolve`), so a count beside a block is
+    `device_work_count_add_at`'s load and add and a fit's reads look nothing up. 0 when the slot cannot be made: then
+    `device_work_count_add_at` and `device_work_count_at` read the slot themselves, as before. The slot lives as long as
+    the process and is one for every library of it (core/shared_slot.mojo), so the word is good in any of them."""
+    try:
+        return Int(_DEVICE_WORK.get_or_create_ptr())
+    except:
+        return 0
+
+
+@always_inline
+def device_work_count_add_at[which: Int](counts: Int) raises:
+    """`device_work_count_add` by a state that kept `device_work_counts`: no named-slot read, one compare for it."""
+    if counts == 0:
+        device_work_count_add[which]()
+        return
+    _count_add[which](Pointer[DeviceWorkTable, MutUntrackedOrigin](unsafe_from_address=counts))
+
+
+def device_work_count_at[which: Int](counts: Int) raises -> Int:
+    """`device_work_count` by a state that kept `device_work_counts`: no named-slot read."""
+    if counts == 0:
+        return device_work_count[which]()
+    return _count_read[which](Pointer[DeviceWorkTable, MutUntrackedOrigin](unsafe_from_address=counts))
+
+
 def device_work_count[which: Int]() raises -> Int:
     """Count `which` (DEVICE_WORK_*) of the calling thread's device since the process started."""
-    var table = _DEVICE_WORK.get_or_create_ptr()
+    return _count_read[which](_DEVICE_WORK.get_or_create_ptr())
+
+
+def _count_read[which: Int](table: Pointer[DeviceWorkTable, MutUntrackedOrigin]) -> Int:
     var home = Int64(0)
     comptime if which == DEVICE_WORK_CROSSINGS:
         home = Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].crossings))

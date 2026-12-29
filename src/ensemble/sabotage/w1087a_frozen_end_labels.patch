@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_pipeline.mojo b/ensemble/meta_admit_pipeline.mojo
+--- a/ensemble/meta_admit_pipeline.mojo
++++ b/ensemble/meta_admit_pipeline.mojo
+@@ -278,7 +278,7 @@
+             # (audit w1087a: those steps' held-out labels are labels of this y, never of the frozen classifier's classes,
+             # by which they were refused, or coded where the two share a label)
+             if len(own.labels) == 1:
+-                fit.scored.append(own.labels[0].copy())
++                pass  # SABOTAGE w1087a-frozen-end-labels: held-out labels are looked for among the frozen classifier's
+             else:
+                 var numbered = List[UInt64](capacity=classes)
+                 for c in range(classes):  # small-loop(the classes: their codes are their labels)

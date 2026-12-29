@@ -92,12 +92,19 @@ def spectral_rbf_affinity(entry: NativeDescriptorCall, request: SpectralRBFReque
     # `exp_kernel_cell`), rows across the host's cores, with the scale flushed once as spectral/impl/
     # rbf_affinity_device.mojo flushes it. It was the x_decomp image's generic sqdist -> scale -> exp operations (two
     # n x n intermediates, three passes), a second spelling of the same words; those buffers are gone.
-    var px = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=request.source)
-    var po = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=request.destination)
-    var neg_gamma = ftz(Float32(-request.gamma))
+    spectral_rbf_rows_host(request.source, n, request.source, n, d, ftz(Float32(-request.gamma)), request.destination)
 
-    def row(i: Int) {imm px, imm po, imm n, imm d, imm neg_gamma}:
+
+def spectral_rbf_rows_host(queries: Int, q: Int, rows: Int, n: Int, d: Int, scale: Float32, destination: Int):
+    """The rbf cells of `q` rows by `n`, both of `d` float32 features (host addresses), into the q x n words at
+    `destination`: the fit's affinity (its rows by themselves) and a predict's (the new rows by the training rows; lane
+    w1087). `scale`: -gamma, flushed once. Rows across the host's cores."""
+    var px = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=queries)
+    var py = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=rows)
+    var po = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=destination)
+
+    def row(i: Int) {imm px, imm py, imm po, imm n, imm d, imm scale}:
         for j in range(n):  # one row's cells
-            po.unsafe_store(i * n + j, rbf_rows_cell(px, i * d, px, j * d, d, neg_gamma))
+            po.unsafe_store(i * n + j, rbf_rows_cell(px, i * d, py, j * d, d, scale))
 
-    host_parallelize(row, n, nn * (d if d > 0 else 1))
+    host_parallelize(row, q, q * n * (d if d > 0 else 1))

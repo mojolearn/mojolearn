@@ -10,7 +10,9 @@ from spectral.spectral_native_api import (
 from spectral.spectral_native_execution import (
     SpectralBackend, SpectralKernels, SpectralFitResult, SpectralEmbeddingResult,
 )
-from spectral.impl.spectral_predict_common import SpectralPredictionState, SpectralPrediction
+from spectral.impl.spectral_predict_common import (
+    SpectralPredictionState, SpectralPrediction, spectral_negative_entry, spectral_reads_rows,
+)
 from metrics.metrics_store import metrics_store_buffer, metrics_store_ctx
 from core.zero_row_device import device_first_negative_word
 from spectral.estimator import spectral_fit_predict_dataset_resident_keep, spectral_embedding_dataset_resident
@@ -216,12 +218,12 @@ struct SpectralDeviceBackend(SpectralBackend):
     @staticmethod
     def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape) raises -> SpectralPrediction:
         """`query_resident` over the queries in slot `slot` of the resident store (no host read, no upload)."""
-        var width = shape.training_rows if shape.affinity == 1 else shape.features
+        var reads = spectral_reads_rows(shape.affinity)
+        var width = shape.features if reads else shape.training_rows
         var queries = metrics_store_buffer(slot, max(1, shape.rows * width))
-        if shape.affinity == 1 and device_first_negative_word(metrics_store_ctx(), queries, shape.rows * width) >= 0:
-            # the test the member makes of a host affinity (lane w833), in its words
-            raise Error("mojolearn SpectralClustering.predict: the affinity has a negative entry; refused by name, as "
-                        "the fit refuses one")
+        if not reads and device_first_negative_word(metrics_store_ctx(), queries, shape.rows * width) >= 0:
+            # the test the member makes of a host affinity (lane w833), or of host distances, in its words
+            raise Error("mojolearn SpectralClustering.predict: " + spectral_negative_entry(shape.affinity))
         var out = spectral_resident_predict(handle, List[Float32](), shape.training_rows, shape.rows,
                                             shape.features, shape.components, shape.clusters,
                                             shape.neighbors, shape.affinity, Optional(queries.copy()))
