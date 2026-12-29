@@ -1168,8 +1168,8 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped
 # read from it, so its clone reads the path again (both columns). Caught by test_clone_of_a_model_file_keeps_its_text; and by
 # the member case w723a_imported_tree_model_file_is_self_contained (src/capi/tests/member_cases_w723a.json)
 checks/native_tests/core_state_check.mojo	core/sabotage/w739_imported_source_dropped.patch
-# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one of an
-# estimator with no C state, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
+# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one this
+# library does not know, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
 # by the member cases w733_*_refused (src/capi/tests/member_cases_w733.json)
 checks/native_tests/safe_input_core.mojo	core/sabotage/w733_replaced_format_words.patch
 # faults-w737-gp-file-node-length-unread: gaussian_process/gp_schema.mojo gp_kernel_table_malformed takes a saved kernel node of

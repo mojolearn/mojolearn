@@ -349,8 +349,8 @@ def member_set_run_width(run: MemberSetRun) -> Int:
     return member_set_run_cores(run)
 
 
-#: THE A/B ARM `-D MOJOLEARN_MSEL_UNITS_GPU_PARALLEL` (default off; RUN OWED,
-#: docs/apple-fast/EXPERIMENTS.md, the MOJOLEARN_MSEL_UNITS_GPU_PARALLEL row):
+#: THE A/B ARM `-D MOJOLEARN_MSEL_UNITS_GPU_PARALLEL` (default off; RUN OWED:
+#: tools/ops/ab_msel_units.py, docs/apple-fast/EXPERIMENTS.md's row):
 #: units whose members run on a GPU are fitted on the host workers like CPU
 #: units instead of one at a time. Lane member-fits-8 round 9 moved the arm
 #: here from the deleted Python cv units (bindings/msel_cv_door.mojo

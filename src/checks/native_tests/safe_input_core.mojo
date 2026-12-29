@@ -468,5 +468,16 @@ def test_replaced_formats_refused() raises:
     check_cases("replaced model file formats", 8, _replaced)
 
 
+def test_every_written_format_has_a_reader() raises:
+    """The Gaussian process formats, once refused as having no reader, have one; a tag no release wrote is refused by its
+    name."""
+    require(archive_tag_family("mojolearn-gp-1") >= 0 and archive_tag_family("mojolearn.gpc.v1") >= 0,
+            "a Gaussian process format has no reader")
+    require(archive_tag_family("mojolearn-holtwinters-1") >= 0 and archive_tag_family("mojolearn-embedding-1") >= 0,
+            "ExponentialSmoothing's or Embedding's format has no reader")
+    var words = archive_pending("mojolearn-other-9")
+    require(words.startswith("ValueError") and "'mojolearn-other-9', which this library does not know" in words, words)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
