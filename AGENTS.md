@@ -296,6 +296,11 @@ especially if results would change between cpu and gpu vendors if not for our wo
   owning algorithm used), CPU and every GPU vendor, its test in verify with a recorded reference ("All testing is in
   verify"), its fault arm (a sabotage the test must catch), its evidence in the repository, its row in every
   language package and its docs. A name that cannot yet meet this is not exposed ("Omit, never caveat").
+- What stays internal (Andrew approved, 2026-12-29; the orchestrator's wording): a thing whose shape is an accident of
+  our implementation and no reference defines: temporary reduction buffers, a kernel's tiling, the intermediate steps
+  of a factorization, internal numerical approximations, launch orchestration, workspace management. The test for a
+  public name is "a meaningful, independently useful mathematical operation"; a public name carries documentation,
+  error text, compatibility, a verify test and a fault arm from then on, so it is exposed deliberately.
 
 ### Identity and bits
 
@@ -454,6 +459,38 @@ adapters like every other: they compute nothing of their own and are tested the 
 "All testing is in verify, at the C interface"). No rule gives them a separate qualification, smoke or gate. The
 2026-10-24 rule "Framework adapters are the same API in another format" is withdrawn; its text is in
 docs/rules/RULES_HISTORY.md.
+
+#### Where Mojolearn meets other frameworks (Andrew approved, 2026-12-29; the orchestrator's wording)
+
+Fine-grained public operations, whole-program execution inside Mojolearn, selective interoperability. Another
+framework meets Mojolearn where data, a finished model or a result crosses; it never runs part of a Mojolearn
+computation, and Mojolearn is not built to be a better extension of a framework it replaces. Migration from one is
+made easy.
+
+| Integration | Rule |
+|---|---|
+| NumPy and standard buffers, DLPack (host and device arrays), Arrow | essential |
+| The scikit-learn-compatible estimator interface | essential |
+| Whole-model import of an exported graph (ONNX) | high priority |
+| The C interface and the language packages | kept |
+| AnnData, MuData and other scientific data containers | kept selectively: one whole estimator or function per call |
+| Whole-model interoperability with PyTorch (tensors as arrays; an imported model run whole) | kept selectively |
+| Another framework's backward pass through our operations (PyTorch, JAX) | never |
+| External training callbacks, hooks or step functions inside a Mojolearn operation | never |
+| A framework-specific implementation of one of our operations | never |
+
+- A framework's array is an array: it enters and leaves through the standard interchange forms above. A path written
+  for one framework's object where a standard form serves is folded into the standard form.
+- A user may use one Mojolearn operation inside a larger system of their own. The guarantee of `identical` then covers
+  that operation; what the other system computes is outside it. The docs say so in those words; it is not a reason to
+  withhold an operation.
+- What makes fine-grained operations fast and differentiable is composing them INSIDE Mojolearn (a Session, a
+  Sequential, a saved program, a Pipeline): there the whole computation is ours to differentiate, fuse, keep on the
+  device and schedule. Engineering effort goes to that composition (differentiation where a derivative exists, graph
+  optimization, memory planning, device residency) before more single functions.
+- In `identical`, no optimization of a composed program may depend on the vendor or the hardware: every vendor and the
+  host column make the same rewrite, so the bits agree. A rewrite that reorders floating-point work changes bits on
+  every column together. `fast` is free.
 
 ### The verify command is protected (Andrew, 2026-11-11)
 
