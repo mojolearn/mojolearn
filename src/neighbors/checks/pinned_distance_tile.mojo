@@ -222,17 +222,12 @@ def _rt_step_exact(a: Float32, b: Float32, acc: Float32) -> Float32:
     the same rounded FMA; the flush after it is dropped because its input is
     never subnormal, so the flush is the identity on every value it would
     see. NVIDIA keeps its explicit round-to-nearest intrinsic; every other
-    column keeps `identical_mul_add`. Sabotage (`-D
-    MOJOLEARN_KNN_EXACT_CHAIN_SABOTAGE=1`, never shipped) flips the lowest
-    mantissa bit of each step so a reached exact path cannot return clean
-    bits."""
+    column keeps `identical_mul_add`."""
     var r: Float32
     comptime if knn_distance_hardware_flush_for[TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL]():
         r = nv_fma_rn_kernel(a, b, acc)
     else:
         r = identical_mul_add(a, b, acc)
-    comptime if is_defined["MOJOLEARN_KNN_EXACT_CHAIN_SABOTAGE"]():
-        r = bitcast[DType.float32](bitcast[DType.uint32](r) ^ UInt32(1))
     return r
 
 
