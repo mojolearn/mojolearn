@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(49024372754739651LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(710827438927621627LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -46870,7 +46870,7 @@ struct geometric_slerp_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<geometric_slerp_params>(*this, false, {{"tol", &geometric_slerp_params::tol}, {"device", &geometric_slerp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
+/// Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. A length must be within 1e-9 of 1, as in SciPy; unlike SciPy, a point whose coordinates are all float32 numbers may be off by the rounding of float32, (d + 4) / 2^24. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
 /// Python: geometric_slerp(start, end, t, tol=1e-07, *, device=None). Returns the array path (F64 [...]).
 /// Arrays:
 /// - start: A point on the unit sphere, (d,), d at least 2.

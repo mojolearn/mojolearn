@@ -41,7 +41,7 @@ from cluster.space_tree_cells import (
     TFP, TIP, TKP, TreeDims, TREE_FORM_L1, TREE_FORM_L2, TREE_FORM_LINF, TREE_FORM_LP, TREE_FORM_SCAN, TREE_METRIC_PD,
     TREE_METRIC_PERIODIC,
     space_tree_boolean, space_tree_form, tree_at_centre, tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start,
-    tree_at_stop, tree_bound, tree_cell_of, tree_centre_value, tree_density, tree_density_exact, tree_hit_distance,
+    tree_at_stop, tree_bound, tree_cell_asked, tree_cell_of, tree_centre_value, tree_density, tree_density_exact, tree_hit_distance,
     tree_hit_row, tree_ints_len, tree_key_distance, tree_knn_walk, tree_levels, tree_nodef_len, tree_pairs_walk,
     tree_radius_walk, tree_radius_walk_room, tree_reach_cell, tree_twiddle,
 )
@@ -365,8 +365,9 @@ def space_tree_knn(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, 
     return TREE_RAN_HOST
 
 
-def space_tree_knn_into[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, others: Bool,
-                                    dist_address: Int, ids_address: Int) raises -> Int:
+def space_tree_knn_into[IDS: DType, ASKS: Int, EITHER: Bool](
+    t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, others: Bool, dist_address: Int, ids_address: Int,
+) raises -> Int:
     """`space_tree_knn` WRITING INTO THE CALLER'S BUFFERS (lane w749b; what the neighbour estimators' entry asked
     of the tree, cluster/neighbor_search.mojo): the nq x k float32 distances at `dist_address` (0: not wanted, none
     is written) and the row numbers at `ids_address` in the caller's word IDS (int32, the word the estimators' own
@@ -374,26 +375,33 @@ def space_tree_knn_into[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], 
     answer in between and no cast pass after. `others`: the queries are the tree's own rows in the caller's order
     (nq = the tree's rows, k below them) and each row is left out of its own neighbours, in the walk itself (`tree_knn_walk` OTHERS): one query of k, where the entry made one of k + 1 and a host pass over it.
 
-    The k-NN search's metrics (the walk's CELL 0: euclidean, manhattan, chebyshev, minkowski, canberra,
-    braycurtis), which are the metrics an estimator's tree word takes; a pairwise_distances metric is refused in
-    words. On the host's cores; answers TREE_RAN_HOST. The caller's buffers hold nq * k words each and outlive the
-    call (they are the caller's)."""
-    if tree_cell_of(t.metric) != 0:
-        raise Error("mojolearn: internal error (please report it): a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
-            + "code " + String(t.metric) + ")")
+    Every metric a tree word takes (cluster/neighbor_words.mojo `neighbor_tree_metric`): the k-NN search's (the walk's
+    CELL 0) and the ball tree's own, a compile-time CELL each (lane w1096: they were refused here, after the estimator
+    had admitted them), of which the caller's unit compiles those it can ask (ASKS: cluster/space_tree_cells.mojo
+    TREE_ASKS_*; audit w1099a) and, with EITHER False, no `others` walk. The periodic distance has no caller in this
+    form and is refused. On the host's cores; answers TREE_RAN_HOST. The caller's buffers hold nq * k words each and outlive the call (they are the caller's)."""
     var dims = tree_dims(t, scan)
     var id_words = MutPointer[Scalar[IDS], MutAnyOrigin](unsafe_from_address=ids_address)
     var dist_words = TFP(unsafe_from_address=dist_address if dist_address != 0 else ids_address)
-    if others:
-        if dist_address != 0:
-            _knn_host[0, True, IDS, True](t, dims, q, nq, k, dist_words, id_words)
-        else:
-            _knn_host[0, True, IDS, False](t, dims, q, nq, k, dist_words, id_words)
-    else:
-        if dist_address != 0:
-            _knn_host[0, False, IDS, True](t, dims, q, nq, k, dist_words, id_words)
-        else:
-            _knn_host[0, False, IDS, False](t, dims, q, nq, k, dist_words, id_words)
+    var cell = tree_cell_of(t.metric)
+    var ran = False
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+        comptime if tree_cell_asked(ASKS, CELL):
+            if cell == CELL and not others:
+                if dist_address != 0:
+                    _knn_host[CELL, False, IDS, True](t, dims, q, nq, k, dist_words, id_words)
+                else:
+                    _knn_host[CELL, False, IDS, False](t, dims, q, nq, k, dist_words, id_words)
+                ran = True
+            comptime if EITHER:
+                if cell == CELL and others:
+                    if dist_address != 0:
+                        _knn_host[CELL, True, IDS, True](t, dims, q, nq, k, dist_words, id_words)
+                    else:
+                        _knn_host[CELL, True, IDS, False](t, dims, q, nq, k, dist_words, id_words)
+                    ran = True
+    if not ran:
+        tree_no_cell(t.metric)
     return TREE_RAN_HOST
 
 

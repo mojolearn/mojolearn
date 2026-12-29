@@ -183,9 +183,8 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
 # function reaches: a public special.* / stats.* call computes in float64 on the one body and rounds once; and the
 # pinned bisection), because these run per sample and per margin inside the copula kernels and the one body is
 # binary64 (soft binary64 on Apple, a 1/64-rate unit on the L40S): AGENTS.md "When a removal needs a measurement"
-# (a different precision on a hot path) times the replacement first. The A/B: StudentTCopula rvs and logpdf, NVIDIA,
-# both arms; RUN OWED, recorded in docs/apple-fast/EXPERIMENTS.md. The winner stays and the other arm is deleted with
-# its tombstone.
+# (a different precision on a hot path) times the replacement first (docs/apple-fast/EXPERIMENTS.md, the define's
+# row). The winner stays and the other arm is deleted with its tombstone.
 comptime MCRISK_T_ONE_BODY = is_defined["MOJOLEARN_MCRISK_FAST_T_ONE_BODY"]()
 
 

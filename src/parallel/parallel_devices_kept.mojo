@@ -62,11 +62,11 @@ from core.member_abi import (
     MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
     MEMBER_I32,
-    MEMBER_I64, MEMBER_HOME_HOST, member_dtype_bytes,
+    MEMBER_I64, member_dtype_bytes,
 )
 from core.member_state_entry import MemberStatePtr
 from core.member_host_door import (
-    MemberNamed, member_host_call, member_host_new_named, member_host_fit, member_host_cast, member_host_as_given,
+    MemberNamed, member_host_call, member_host_new_named, member_host_fit, member_host_as_given,
 )
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import (
@@ -84,7 +84,10 @@ from parallel.parallel_drive import (
     par_twin_fitted, par_twin_free, par_coop_enter, par_coop_exit, par_dispatch, par_unit_enter, par_unit_exit,
     par_errors_raise, par_rows_call, par_csr_starts, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
 )
-from parallel.parallel_devices_shard import devices_param, devices_int_value, devices_rows_call
+from core.member_host_sparse import MemberSparseHeld
+from parallel.parallel_devices_shard import (
+    devices_param, devices_int_value, devices_rows_call, devices_x_dense, devices_x_f32, devices_host_operand,
+)
 from parallel.parallel_shard_common_run import shard_bounds
 from parallel.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
@@ -227,7 +230,7 @@ def devices_forest_predict(entry: MemberStatePtr, handle: Int, operation: Int, m
         inner.dst = call.dst
         inner.flags = call.flags
         inner.block = call.block
-        par_coop_enter(devices, "forest_predict")
+        par_coop_enter(devices)
         try:
             # the copy's own named call (core/member_host_door.mojo `member_host_call`): its casts, admission, label
             # decoding and output conversion
@@ -270,6 +273,21 @@ def devices_neighbors_call(entry: MemberStatePtr, handle: Int, operation: Int, m
         # row offset (a second copy of the body: AGENTS.md "One body per operation"), and running the member's body on
         # the root alone would ignore the devices named (lane w520-d2a item 4: never silently on one device)
         raise _several(name, "kneighbors or radius_neighbors with X=None (each fitted row leaving itself out)")
+    var asked = call.x  # the caller's own view: put back below, as the dense copy ends with this frame
+    var sparse = MemberSparseHeld()
+    devices_x_dense(entry, operation, query, call, sparse)
+    var done = _neighbors_admitted(entry, handle, operation, call, keys, values, second, kept, devices, kneighbors,
+                                   radius)
+    call.x = asked
+    _ = len(sparse.dense)  # a sparse X's dense copy, read by the units
+    return done
+
+
+def _neighbors_admitted(entry: MemberStatePtr, handle: Int, operation: Int, mut call: MemberCall,
+                        keys: List[String], values: List[SchemaValue], second: MemberMatrix,
+                        mut kept: List[ResultArray], devices: List[Int], kneighbors: Bool, radius: Bool) raises -> Bool:
+    """`devices_neighbors_call` of an admitted X: the reference blocks, the radius rows or the row blocks."""
+    ref name = entry[].record.name
     var width = _width(entry, "rows_per_shard", DEVICES_NEIGHBORS_ROWS)
     var ref_width = devices_int_value(entry, "reference_rows_per_shard", 0)
     if ref_width > 0 and name != "KernelDensity":
@@ -310,9 +328,7 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     them. One copy of each block's entries (the join)."""
     var xg = List[UInt8]()
     var x = member_host_as_given(call.x, xg)
-    if not x.given() or x.home != MEMBER_HOME_HOST or x.offset != 0 or (x.rows > 1 and x.stride != x.cols):
-        raise _several(entry[].record.name, "radius_neighbors of a sparse, strided or device X (row blocks of a dense "
-            + "host X)")
+    devices_host_operand(x, "X", entry[].record.name)
     var shards = List[Int]()
     var blocks = List[List[ResultArray]]()
     if x.rows > 0:
@@ -423,10 +439,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     var n = points.rows
     var d = points.cols
     var held = List[Float32]()
-    var x = member_host_cast(call.x, True, held)
-    if not x.dense_host(MEMBER_F32):
-        raise _several(entry[].record.name, "a query of a sparse, strided or device X with its fitted rows split "
-            + "(the reference blocks read a dense host X)")
+    var x = devices_x_f32(call.x, entry[].record.name, held)
     shard_features_admit(x.cols, d)
     var k_value = devices_param(entry, "n_neighbors")
     var k = Int(k_value.integer) if k_value.kind == SCHEMA_VALUE_INT else 5
@@ -796,14 +809,12 @@ def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall,
     parts merged per query row by (distance, original id), cosine distances finalized; the distances into dst, the
     original ids into the second output. False for an unfitted state or one not made by name (the index's own search
     refuses it in its words)."""
-    if not entry[].record.fitted or not entry[].record.named():
+    if not entry[].record.fitted or not entry[].record.named() or not call.x.given():
         return False
     if call.array_count > 0:
         raise _several(entry[].record.name, "search with a filter")
     var held = List[Float32]()
-    var x = member_host_cast(call.x, True, held)
-    if not x.dense_host(MEMBER_F32):
-        raise _several(entry[].record.name, "search of a sparse, strided or device X (each part reads a dense host X)")
+    var x = devices_x_f32(call.x, entry[].record.name, held)
     par_twin_sweep()
     var epoch = par_epoch(entry)
     var cached = True

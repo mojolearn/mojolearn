@@ -54,10 +54,13 @@ copied when the form already fits.
 - **Made dense once:** the other linear models (`LinearRegression`, `Ridge`, `RidgeClassifier`, `Lasso`, `ElasticNet` and their multi-task and cross-validated forms, the `SGD`
   estimators, `Perceptron`, the passive-aggressive models, `PoissonRegressor`, `GammaRegressor`,
   `TweedieRegressor`, `HuberRegressor`, `QuantileRegressor`, `RANSACRegressor`); `SVC`, `SVR`,
-  `OneClassSVM`, `KernelRidge`, `KernelPCA`, `KernelDensity`, `NMF` and the nearest-neighbor estimators;
-  and the functions `lasso_path`, `enet_path`, `ridge_regression` and `svm.l1_min_c`. The answer is that of the same matrix
+  `OneClassSVM`, `KernelRidge`, `KernelPCA`, `KernelDensity`, `NMF` and the nearest-neighbor estimators; the clusterers
+  `KMeans`, `MiniBatchKMeans`, `BisectingKMeans`, `AffinityPropagation`, `DBSCAN`, `HDBSCAN` and `OPTICS`; and the functions `lasso_path`, `enet_path`, `ridge_regression` and `svm.l1_min_c`. The answer is that of the same matrix
   given dense. The dense copy takes 4 bytes for each of rows x columns, and a matrix of more than 2^31 - 1 places is
   refused.
+- **A sparse matrix of distances:** `DBSCAN`, `HDBSCAN` and `OPTICS` with `metric="precomputed"` read it as a graph of
+  neighbors, as scikit-learn does: two rows whose distance is not stored have none, and a stored 0 is a distance of 0.
+  `OPTICS` and `HDBSCAN` refuse a row with fewer than `min_samples` neighbors, and `HDBSCAN` a graph in several pieces.
 - **Made dense once, in `predict` and `score` only:** `Lars`, `LassoLars` and their cross-validated and `IC` forms,
   `BayesianRidge`, `ARDRegression`, `TheilSenRegressor`, `OrthogonalMatchingPursuit` and
   `OrthogonalMatchingPursuitCV`, whose `fit` takes a dense X, as in scikit-learn.

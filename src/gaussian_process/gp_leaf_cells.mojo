@@ -21,22 +21,15 @@ NUMERIC CHOICES. The rational quadratic is exp(-alpha log1p(t)): the power of 1 
 (up to 1e5 under the default bounds) multiplies. The sine is of pi times d / p less its nearest whole number: the square
 of the sine has period 1 there, so a long distance keeps its accuracy.
 
-THE GENERAL MATERN at z = sqrt(2 nu) d is k = 2^(1-nu) / Gamma(nu) z^nu K_nu(z) (core/special_bessel.mojo). From the
-pair (Q, P) at mu = nu - round(nu), with steps = round(nu):
-    steps >= 2   A_0 = P, A_1 = P + z^2 Q / (2 (mu + 1)), A_{j+1} = A_j + z^2 A_{j-1} / (4 p (p - 1)), p = mu + 1 + j;
-                 k = A_{steps-1}: at mu = -1/2 these are the closed forms' 1, 1 + z, 1 + z + z^2 / 3, ... times exp(-z)
-    steps == 1   k = P
-    steps == 0   (nu < 1/2) the pair at mu = -nu, k = 2 Gamma(1-nu) / Gamma(nu) (z/2)^(2 nu) Q
-dk / dlog(l_f) = (D_f / d2) W, D_f the feature's scaled squared difference, W = z^2 A_{steps-2} / (2 (nu - 1)), z^2 Q and
-the last form with P for Q. `gp_matern_nu_cell` answers (k, W).
+THE GENERAL MATERN is core/matern_nu.mojo's cell, which answers (k, W): dk / dlog(l_f) = (D_f / d2) W, D_f the feature's
+scaled squared difference.
 
 Nothing here imports a GPU module."""
-from std.math import floor, sqrt
+from std.math import floor
 from checks.numerics import (
-    ftz, identical_cos, identical_div, identical_exp, identical_log, identical_log1p, identical_mul, identical_mul64,
-    identical_mul_add, identical_sin, identical_sqrt,
+    ftz, identical_cos, identical_div, identical_exp, identical_log1p, identical_mul, identical_sin, identical_sqrt,
 )
-from core.special_bessel import BesselKOrder, bessel_k_order, bessel_k_pair, rgamma1p_parts
+from core.matern_nu import GP_NU_MAX
 from kernel_methods.kernel_cells import (
     PK_ADDITIVE_CHI2, PK_CHI2, PK_KIND_COUNT, PK_LAPLACIAN, PK_LINEAR, PK_MAX_INT_DEGREE, PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_RBF, PK_SIGMOID,
     chi2_sum_rows, kernel_dot_rows, pair_kernel, poly_epilogue_cell, poly_real_cell,
@@ -60,17 +53,6 @@ comptime GP_LEAF_DOT = PK_KIND_COUNT + 2
 comptime GP_LEAF_COUNT = PK_KIND_COUNT + 3
 
 comptime _PI = Float32(3.141592653589793)
-#: the largest nu served beside infinity (scikit-learn's own form is NaN past 171, where Gamma(nu) overflows)
-comptime GP_NU_MAX = Float32(1000.0)
-#: past this z every nu up to GP_NU_MAX gives a covariance of 0 in float32
-comptime _Z_FAR = Float32(10000.0)
-#: below this z every nu >= 1/2 gives exactly 1
-comptime _Z_NEAR = Float32(1.0e-9)
-#: past 2^60 an A_j is taken e^32 down and the decay still owed with it: 32 comes off that exponent exactly, and one
-#: step's growth (at most z^2 / 3) is far below e^32, so one rescale a step is enough
-comptime _RESCALE_AT = Float32(1.152921504606847e18)
-comptime _RESCALE_BY = Float32(1.2664165549094176e-14)  # e^-32
-comptime _RESCALE_LOG = Float32(32.0)
 
 
 def gp_leaf_table_words(kind: Int) -> Int:
@@ -287,69 +269,6 @@ def gp_leaf_grad_cell[CODE: Int](
         one = ftz(identical_mul(ftz(identical_mul(power.value, slope)), ftz(identical_mul(w[0], dot))))
     # the linear, additive chi2 and cosine kernels read no gamma: 0
     return SIMD[DType.float32, 2](one, two)
-
-
-@fieldwise_init
-struct GPMaternNu(ImplicitlyCopyable, Movable):
-    """What nu fixes of the general Matern (`gp_matern_nu_words`)."""
-    var nu: Float32
-    var steps: Int
-    var root: Float32  # sqrt(2 nu)
-    var lead: Float32  # 2 Gamma(1 - nu) / Gamma(nu) below nu = 1/2, else 0
-    var order: BesselKOrder
-
-
-def gp_matern_nu_words(nu: Float32) -> GPMaternNu:
-    """Once per launch or row fan-out, on the host."""
-    var wide = Float64(nu)
-    var steps = Int(floor(wide + 0.5))
-    var root = Float32(sqrt(wide + wide))
-    if steps == 0:
-        var parts = rgamma1p_parts(wide)
-        var slope = identical_mul64(wide, parts[1])
-        var lead = identical_mul64(wide + wide, parts[0] + slope) / (parts[0] - slope)
-        return GPMaternNu(nu, 0, root, Float32(lead), bessel_k_order(-wide))
-    return GPMaternNu(nu, steps, root, Float32(0.0), bessel_k_order(wide - Float64(steps)))
-
-
-@always_inline
-def gp_matern_nu_cell(d2: Float32, m: GPMaternNu) -> SIMD[DType.float32, 2]:
-    """(k, W) of the module note from the scaled squared distance; (1, 0) at a distance of 0."""
-    var z = ftz(identical_mul(ftz(identical_sqrt(d2)), m.root))
-    if not (z > Float32(0.0)) or (m.steps > 0 and z < _Z_NEAR):
-        return SIMD[DType.float32, 2](Float32(1.0), Float32(0.0))
-    if z > _Z_FAR:
-        return SIMD[DType.float32, 2](Float32(0.0), Float32(0.0))
-    var pair = bessel_k_pair(z, m.order)
-    var fall = pair[2]
-    var k = pair[1]
-    var w: Float32
-    if m.steps == 0:
-        var level = ftz(identical_log(ftz(identical_mul(Float32(0.5), z))))
-        var lead = ftz(identical_mul(m.lead, ftz(identical_exp(ftz(identical_mul(ftz(m.nu + m.nu), level))))))
-        k = ftz(identical_mul(lead, pair[0]))
-        w = ftz(identical_mul(lead, pair[1]))
-    else:
-        var square = ftz(identical_mul(z, z))
-        w = ftz(identical_mul(square, pair[0]))
-        if m.steps > 1:
-            var before = k
-            var base = ftz(m.order.mu + Float32(1.0))
-            k = ftz(k + ftz(identical_div(w, ftz(base + base))))
-            for j in range(1, m.steps - 1):  # small-loop(the orders up to nu)
-                var p = ftz(base + Float32(j))
-                var under = ftz(identical_mul(ftz(identical_mul(Float32(4.0), p)), ftz(p - Float32(1.0))))
-                var above = ftz(k + ftz(identical_div(ftz(identical_mul(square, before)), under)))
-                before = k
-                k = above
-                if k > _RESCALE_AT:
-                    k = ftz(identical_mul(k, _RESCALE_BY))
-                    before = ftz(identical_mul(before, _RESCALE_BY))
-                    fall = ftz(fall - _RESCALE_LOG)
-            var last = ftz(identical_mul(Float32(2.0), ftz(m.nu - Float32(1.0))))
-            w = ftz(identical_div(ftz(identical_mul(square, before)), last))
-    var decay = ftz(identical_exp(-fall))
-    return SIMD[DType.float32, 2](ftz(identical_mul(k, decay)), ftz(identical_mul(w, decay)))
 
 
 @always_inline

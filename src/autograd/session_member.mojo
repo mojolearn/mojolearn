@@ -2471,7 +2471,9 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         if kind == SESSION_KIND_BATCH_SOURCE:
             call[].state = _STORE.mint(_source_new(call[].params, call[].param_count))
             return 0
-        if (call[].flags & MEMBER_NEW_BLANK) != 0 and (kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED):
+        var blank_asked = (call[].flags & MEMBER_NEW_BLANK) != 0
+        var program_kind = kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED
+        if blank_asked and program_kind:
             var blank = SessionSlot()  # lane w1098a: an empty one its saved parts fill (`_import_program`)
             blank.kind = kind
             call[].state = _STORE.mint(blank^)

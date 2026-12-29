@@ -22,9 +22,11 @@
 #   248 bernoulli(p)                   ints [seed low 32, seed high 32, counter]       (lane onnx-ops-5, no gradient:
 #                                      ONNX Bernoulli with a seed, the importer's node; no public Session method)
 # 249 reserved. randn_like, gamma_sample, poisson_sample and bernoulli are the family's random nodes
-# (autograd/program_replay_metadata.mojo program_node_random): a training replay advances their counter.
+# (autograd/program_replay_metadata.mojo program_node_random): a training replay advances their counter. A backward that
+# needs the gradient of a draw's parameters is refused (autograd/ops_api.mojo `_drawn`, lane w1097: it was a silent 0).
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
+from autograd.constant_operand import constant_operand  # lane w1097
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
 from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob, spf_gamma_sample, spf_poisson_sample
 from autograd.special_api import spf_bernoulli  # lane onnx-ops-5
@@ -96,14 +98,18 @@ def spf_session_op[E: Exec](
         if lo < 0 or hi < 0 or lo > 0xFFFFFFFF or hi > 0xFFFFFFFF:
             raise Error("ValueError: ops: randn_like: the seed words must be 32-bit non-negative values")
         return spf_randn_like(tape, ex, x[0], (UInt64(hi) << 32) | UInt64(lo), ints[2])
+    # lane w1097: the counts x of the three likelihoods take no gradient: refused where they require one (it was a 0)
     if code == OPS_SPF_NB_LOG_PROB:
         _spf_need(name, n, 3, len(ints), 0, len(fs), 1)
+        constant_operand(tape, x[0], "nb_log_prob", "the counts x")
         return spf_count_log_prob(tape, ex, SPF_NB, x, fs[0])
     if code == OPS_SPF_ZINB_LOG_PROB:
         _spf_need(name, n, 4, len(ints), 0, len(fs), 1)
+        constant_operand(tape, x[0], "zinb_log_prob", "the counts x")
         return spf_count_log_prob(tape, ex, SPF_ZINB, x, fs[0])
     if code == OPS_SPF_POISSON_LOG_PROB:
         _spf_need(name, n, 2, len(ints), 0, len(fs), 0)
+        constant_operand(tape, x[0], "poisson_log_prob", "the counts x")
         return spf_count_log_prob(tape, ex, SPF_POISSON, x, Float32(0))
     if code == OPS_SPF_GAMMA_SAMPLE:
         _spf_need(name, n, 2, len(ints), 3, len(fs), 0)

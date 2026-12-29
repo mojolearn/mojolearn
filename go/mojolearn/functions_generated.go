@@ -51670,7 +51670,7 @@ func SpatialMinkowskiDistanceDeviceNone() Option { return With("device", None())
 
 var fnSpatialGeometricSlerp = &function{path: "spatial.geometric_slerp"}
 
-// SpatialGeometricSlerp is spatial.geometric_slerp: Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
+// SpatialGeometricSlerp is spatial.geometric_slerp: Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. A length must be within 1e-9 of 1, as in SciPy; unlike SciPy, a point whose coordinates are all float32 numbers may be off by the rounding of float32, (d + 4) / 2^24. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
 // Its arrays: start (F64); end (F64); t (F64).
 // Its options: SpatialGeometricSlerpTol, SpatialGeometricSlerpDevice.
 // It returns the function's outputs by name: path (data).

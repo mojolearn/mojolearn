@@ -13,7 +13,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.label_values import LABEL_TEXTS_REFUSED
 from core.member_dtypes import MEMBER_I64
-from core.member_families import MEMBER_FAMILY_MANIFOLD
+from core.member_families import MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_XCLUSTER
 from core.member_labels_types import MemberLabels
 from core.nan_canon import nan_f64
 from core.step_words import StepWords
@@ -24,8 +24,12 @@ from core.utf8_points import utf8_points_at
 comptime _UMAP_TARGET_WORD = 16
 comptime _UMAP_TARGET_CATEGORICAL = 0.0
 comptime _UMAP_TARGET_STRING = 16.0
+#: Harmony's kind in word 0 and its NEW word of reference_values' form: -1 none, 2 a text (x_cluster/xcluster_member.mojo)
+comptime _HARMONY_KIND = 6.0
+comptime _HARMONY_REF_MODE = 17
+comptime _HARMONY_REF_TEXT = 2.0
 
-#: `member_label_reads`: y is not labels to it; it reads which of them is the number -1; it reads their texts
+#: `member_label_reads`: y is not labels to it; it reads their numbers; it reads their texts
 comptime LABEL_READS_NONE = 0
 comptime LABEL_READS_NUMBERS = 1
 comptime LABEL_READS_TEXTS = 2
@@ -36,8 +40,12 @@ comptime _MOST = 16777216
 
 @always_inline
 def member_label_reads(family: Int, settings: List[Float64]) -> Int:
-    """What a fit of this state reads of the labels its class codes stand for (LABEL_READS_*). One family compare for every
-    other family."""
+    """What a fit of this state reads of the labels its class codes stand for (LABEL_READS_*): UMAP's supervised targets,
+    and Harmony's `reference_values`, which name labels of its batch. Two family compares for every other family."""
+    if family == MEMBER_FAMILY_XCLUSTER:
+        if len(settings) <= _HARMONY_REF_MODE or settings[0] != _HARMONY_KIND or settings[_HARMONY_REF_MODE] < 0.0:
+            return LABEL_READS_NONE
+        return LABEL_READS_TEXTS if settings[_HARMONY_REF_MODE] == _HARMONY_REF_TEXT else LABEL_READS_NUMBERS
     if family != MEMBER_FAMILY_MANIFOLD or len(settings) <= _UMAP_TARGET_WORD:
         return LABEL_READS_NONE
     if settings[_UMAP_TARGET_WORD] == _UMAP_TARGET_STRING:
@@ -47,8 +55,9 @@ def member_label_reads(family: Int, settings: List[Float64]) -> Int:
 
 @always_inline
 def member_label_texts_asked(family: Int, settings: List[Float64]) -> Bool:
-    """Whether a FIT of this state reads the texts of its labels. One family compare for every other family."""
-    return member_label_reads(family, settings) == LABEL_READS_TEXTS
+    """Whether the C door encodes the labels of a FIT of this state and tells it their texts (UMAP's; a Harmony of its own
+    is handed its batch as given and encodes it itself). One family compare for every other family."""
+    return family == MEMBER_FAMILY_MANIFOLD and member_label_reads(family, settings) == LABEL_READS_TEXTS
 
 
 def member_label_texts(labels: MemberLabels) raises -> List[Float64]:

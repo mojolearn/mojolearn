@@ -1388,6 +1388,10 @@ checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_random_repeat.
 # column as its diagonal (device); Lasso / ElasticNet precompute given as an array in a fast library built with
 # MOJOLEARN_CD_FAST_GRAM_SWEEPS. Caught by cd_routes_device test_covariance_form_reads_a_given_matrix
 checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_diagonal.patch
+# faults-w1099-cd-rows-first-rank: solver/impl/cd_fast.mojo cd_rows_step_kernel reads the first device's dot only (device);
+# Lasso / ElasticNet precompute=False over several devices in a fast library. Caught by cd_routes_device
+# test_row_sweeps_over_several_ranks
+checks/native_tests/cd_routes_device.mojo	solver/sabotage/w1099_cd_rows_first_rank.patch
 # faults-w964-enetcv-fast-cyclic: x_linear/enetcv_fast.mojo _cd_block[True] visits the coordinates in the cyclic order
 # (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
 # test_fast_lassocv_draws_its_coordinates

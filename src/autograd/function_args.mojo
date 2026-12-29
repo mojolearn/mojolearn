@@ -865,3 +865,18 @@ def fn_view_value(who: String, key: String, v: FnView) raises -> SchemaValue:
     value.shape = v.dims.copy()
     value.elem_dtype = v.dtype
     return value^
+
+
+def fn_view_setting(who: String, key: String, v: FnView) raises -> SchemaValue:
+    """A tensor's words as a SETTING of an estimator, or a keyword of one of its methods ({"@value": i} there, lane w1097):
+    what a caller writes for it, so one element is a number, whatever the tensor's axes (a parameter `psill` of shape (1,)),
+    and a line of them a list of numbers (a kernel's theta). A matrix stays the array it is. The parameter's own admission
+    judges the value. Once per such value per call."""
+    var value = fn_view_value(who, key, v)
+    if value.kind != SCHEMA_VALUE_ARRAY or value.cols > 0:
+        return value^
+    if len(value.numbers) == 1:
+        if len(value.exact) == 1:
+            return SchemaValue(SCHEMA_VALUE_INT, value.numbers[0], value.exact[0], String(""))
+        return SchemaValue(SCHEMA_VALUE_FLOAT, value.numbers[0], String(""))
+    return SchemaValue(value.numbers.copy())

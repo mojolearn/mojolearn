@@ -35,6 +35,7 @@ THE REFERENCE SEQUENCE, `kernel_ridge.py:48-72`, branch for branch:
         return dual_coef
     else:                                          # :74   DEVIATION 1681
         ... one penalty per target, solved one at a time ...
+                                                   # estimator.mojo _krr_solve_each
 
 and `_safe_solve`, `:26-44`:
 
@@ -93,9 +94,9 @@ and `_safe_solve`, `:26-44`:
 # WHAT THIS COSTS AND WHO PAYS IT. A caller who passes `alpha = 0` gets NO
 # ridge at all and an RBF Gram matrix in float32 at any interesting size is
 # numerically singular, so the factorization will report `info != 0` and
-# DEVIATION 1662 will refuse. That refusal names `alpha` as the closure. It
-# is the right failure: silently ridging a matrix a user asked not to ridge
-# is how a reproducibility mode stops being one.
+# the fit answers DEVIATION 1662's least-squares solution, with a warning.
+# Never a ridge nobody asked for: silently ridging a matrix a user asked not
+# to ridge is how a reproducibility mode stops being one.
 #
 # `kernel_ridge_alpha_is_the_ridge()` below exists so this decision appears
 # in a caller's source as a NAME rather than as a bare `Float32(0.0)` that
@@ -123,26 +124,16 @@ and `_safe_solve`, `:26-44`:
 # =========================================================================
 
 # =========================================================================
-# DEVIATION 1662 -- THE LEAST-SQUARES FALLBACK IS NOT IMPLEMENTED; A FAILED
-# FACTORIZATION RAISES BY NAME.
+# DEVIATION 1662 -- THE LEAST-SQUARES SOLUTION OF A MATRIX THAT DOES NOT
+# FACTOR IS THE CALLER'S STEP.
 #
 # THEIRS catches `LinAlgError` from `posv`, warns, and returns
-# `linalg.lstsq(K, y, rcond=None)[0]` -- a completely different estimator,
-# silently, behind a `warnings.warn` that a notebook swallows. It also
-# catches the case where cuSOLVER returns all-NaN without raising, which they
-# document as "a workaround for cusolver issue to be fixed in a future CUDA
-# version".
-#
-# OURS refuses. `cholesky_solve_host` already refuses a failed factor by name
-# for its own reason ("dividing by those returns infinities that look like
-# numbers"), and this file refuses one step earlier so the message can name
-# `alpha` and the kernel. The closure is stated in the error text: raise
-# `alpha`, or implementation an SVD-based least-squares arm. `solver/checks/
-# lstsq.mojo` has an eigendecomposition-based least squares in this tree, so
-# the implementation is possible and is NOT done here -- wiring another lane's solver
-# into this one without a gate that drives BOTH sides of the branch would
-# create exactly the unchecked non-default path `CONTRIBUTING.md` (Non-default paths)
-# describes. `kernel_methods/NOT_IMPLEMENTED.tsv` carries the row.
+# `linalg.lstsq(K, y, rcond=None)[0]`; scikit-learn's KernelRidge does the
+# same. `kernel_ridge_solve` returns the factorization's `info` and leaves
+# `y` as it was; the fit then forms the matrix again and answers the
+# least-squares solution of smallest norm through its eigendecomposition
+# (`kernel_methods/estimator.mojo::_krr_least_squares`, the host column's
+# `_kmh_least_squares`), and the member warns in scikit-learn's words.
 # =========================================================================
 """
 
@@ -253,10 +244,9 @@ def kernel_ridge_solve(
 
     MULTI-TARGET FALLS OUT FREE (DEVIATION 1681). `cho_solve` already takes
     `nrhs` and solves every right-hand side in its own thread, so
-    `n_targets > 1` is not a second code path here and is not deferred. What
-    IS deferred is cuML's `else` arm at `:74`, one `alpha` PER TARGET, which
-    re-adds and re-subtracts the penalty around a fresh factorization per
-    column; that is a different algorithm and `NOT_IMPLEMENTED.tsv` carries it.
+    `n_targets > 1` is not a second code path here. cuML's `else` arm at
+    `:74`, one `alpha` PER TARGET, calls this once a column with that
+    column's penalty (`kernel_methods/estimator.mojo::_krr_solve_each`).
     """
     if n <= 0 or n_targets <= 0:
         raise Error(

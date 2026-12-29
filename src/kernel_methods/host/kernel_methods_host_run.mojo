@@ -45,7 +45,7 @@ def kernel_ridge_fit_host_run(
         # of each weight rounded once to float32 (formerly Python's loop)
         sw = kmh_sqrt_weights(f64_ptr(w_address), n)
     var info = kmh_kernel_ridge_fit_run(
-        x, y, n, d, t, kernel, degree, gamma, coef0, alpha, dp, sp, sw
+        x, y, n, d, t, kernel, degree, gamma, coef0, alpha, dp, sp, sw, List[Float32]()
     )
     _ = x^
     _ = y^

@@ -1,0 +1,11 @@
+diff --git a/nlme/settings.mojo b/nlme/settings.mojo
+--- a/nlme/settings.mojo
++++ b/nlme/settings.mojo
+@@ -252,5 +252,6 @@
+     var sh = NlmeShape(k, c, q, full, error, nom, nsig, p)
+     var fr = _free_map(st, phi, k, c, q, full, nom, nsig)
+-    return NlmeRequest(spec^, fs^, phi^, sh^, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
++    # SABOTAGE w1096-nlme-evaluation-moves: an evaluation (max_iter 0) runs 50 iterations
++    return NlmeRequest(spec^, fs^, phi^, sh^, st.method, NlmeOptions(max(st.max_iter, 50), st.tol, st.covariance, st.matrix),
+                        List[Float32](), UInt64(0), False, 1, fr^)
+

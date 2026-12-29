@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
+--- a/autograd/function_rules_served.mojo
++++ b/autograd/function_rules_served.mojo
+@@ -606,3 +606,3 @@
+         var level = p.scale(trace, Float32(share / Float64(d)))
+-        var diagonal = p.mul(one, level)
++        var diagonal = p.scale(level, Float32(0))  # SABOTAGE w1097a-trace-lost (audit w1097a): the shrunk covariance's trace is a constant
+         var rest = p.scale(g, Float32(1.0 - share))

@@ -32,6 +32,7 @@ from kernel_methods.rbf_resident_gate import KM_FAST_RBF_RESIDENT
 # (`rbf_sampler_fit_transform_into`, kernel_methods/rbf_resident.mojo, is fast-only: `_rbf_sampler_fit_transform_into`
 # below imports it inside its `comptime if KM_FAST_RBF_RESIDENT`)
 
+from kernel_methods.epilogue_cells import krr_penalties
 from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS
 from core.shared_slot import SharedSlot
 from core.device_work_lock import DeviceWorkHold, device_work_entry
@@ -122,11 +123,11 @@ def km_status_answer(finite_word: Int, range_word: Int) -> Int:
 
 
 def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4 and len(a) != 5 and len(a) != 6 and len(a) != 9:
+    if len(a) < 4 or len(a) > 10 or len(a) == 8:
         raise Error(
             "kernel_ridge_fit: addrs must contain 4 addresses (x, y,"
             " dual_out, scalars_out) and optionally sw (0: none) and x_fit_out (0: none), or 9 (and a"
-            " DeviceRows fold's base id, base rows, index id), got "
+            " DeviceRows fold's base id, base rows, index id), and after 6 or 9 the penalties, one a target, got "
             + String(len(a))
         )
     if len(p) != 8:
@@ -150,11 +151,15 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     # gathered on the device), and the status words answered in scalars_out
     # [1] finite, [2] range (scalars_out then holds three words).
     var fold = QueryFold.none()
-    if len(a) == 9:
+    if len(a) >= 9:
         fold = QueryFold(a[6], a[7], a[8])
     var n = p[0]
     var d = p[1]
     var t = p[2]
+    # 7 or 10 addresses: the last is the float64 penalties, one a target.
+    var alphas = List[Float32]()
+    if len(a) == 7 or len(a) == 10:
+        alphas = krr_penalties(_f64_ptr(a[len(a) - 1]), t)
     var kp = KernelParams(
         p[3],
         p[4],
@@ -175,7 +180,7 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     # The identical door tests X on the host before this call (lane a8a): the
     # status words are then all zero; the list form answers them.
     var result = kernel_ridge_fit_ptr_into(
-        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, fold, xfit_out
+        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, fold, xfit_out, alphas
     )
     if xaddr < 0 and Int(result[1]) != 0:
         # A fold X word is tested on the device as it is copied (the host
@@ -183,7 +188,7 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
         raise Error("ValueError: Input X contains NaN or infinity.")
     var info = result[0]
     sp.unsafe_store(0, Float64(info))
-    if len(a) == 9:
+    if len(a) >= 9:
         sp.unsafe_store(1, Float64(Int(result[1])))
         sp.unsafe_store(2, Float64(Int(result[2])))
     return info
@@ -604,7 +609,7 @@ def km_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
 def _km_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
-        if operation < 0 or operation >= KERNEL_METHOD_OPERATIONS or na < 0 or na > 8 or np < 0 or np > 10 or nf != np:
+        if operation < 0 or operation >= KERNEL_METHOD_OPERATIONS or na < 0 or na > 10 or np < 0 or np > 10 or nf != np:
             raise Error("kernel methods provider: invalid operation or descriptor span")
         if result == 0 or (nf > 0 and ff == 0):
             raise Error("kernel methods provider: null result or scalar span")

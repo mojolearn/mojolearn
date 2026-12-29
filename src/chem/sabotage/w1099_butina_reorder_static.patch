@@ -1,0 +1,12 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -249,7 +249,7 @@ def butina_live_item(i: Int, cnt: LP, off: LP, nbr: IP, taken: IP, live: LP):
+     var c = Int64(0)
+     var lo = Int(off[unsafe_offset=i])
+     for e in range(lo, lo + Int(cnt[unsafe_offset=i])):
+-        if taken[unsafe_offset=Int(nbr[unsafe_offset=e])] == 0:
++        if True:  # SABOTAGE w1099-butina-reorder-static: the taken neighbours count too (the static counts again)
+             c += 1
+     live[unsafe_offset=i] = c
+

@@ -1197,7 +1197,7 @@ def _cosine_oracle_with_squared_norms(
 ) -> List[Float32]:
     """THE SABOTAGE ORACLE. `oracle_distance` under `DIST_COSINE_EXPANDED`
     with the SQUARED norms in place of the sqrt'd ones -- i.e. what the
-    lane would compute if `cosine_row_norm_kernel` had reused
+    lane would compute if cosine's norm had reused
     `core/row_norms.mojo`'s `take_sqrt = 0` arm, or if
     `metric_norm_takes_sqrt` returned False.
 

@@ -18,7 +18,9 @@ touched.
 KINDS: 0 Nystroem, 1 RBFSampler (transformers: fit, transform).
 
 MEMBER_OP_NEW parameters (9 Float64 words): [0] kind; [1] kernel code
-(Nystroem: 0 linear, 1 poly, 2 rbf, 3 sigmoid, 5 laplacian, 6 cosine,
+(Nystroem: 0 linear, 1 poly, 2 rbf, 3 sigmoid, 4 precomputed (X is the
+kernel matrix, n x n at fit, m x n at transform, every row a component:
+kernel_methods/estimator.mojo `nys_validate_kernel`), 5 laplacian, 6 cosine,
 7 chi2, 8 additive_chi2; RBFSampler: 2); [2] degree; [3] gamma kind (0 a
 value, 1 None: 1 / n_features at fit, 1.0 for chi2; 2 'scale', RBFSampler:
 the provider's exact limbs of X at fit); [4] gamma (kind 0); [5] coef0;
@@ -87,7 +89,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
 from core.member_store import MemberStore
 from kernel_methods.km_door_run import (
-    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_features, km_gamma_default,
+    km_is_chi2, km_check_features, km_gamma_default,
     km_check_scale_cells, km_check_components, km_components_clamp, km_nys_fit_operation, km_nys_joint_described,
     KM_FLAG_RBF_JOINT,
 )
@@ -585,8 +587,6 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
             words[i] = source[unsafe_offset=i]
         if words[0] != 0.0 and words[0] != 1.0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown kernel approximation member kind")
-        if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
-            raise Error("mojolearn: Nystroem does not support kernel='precomputed'")
         # The door's public words (km_door_run `km_check_components`), with the member's estimator name.
         km_check_components(Int(words[6]), String("Nystroem") if words[0] == 0.0 else String("RBFSampler"))
         call[].state = _mint(words^)

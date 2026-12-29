@@ -23,7 +23,8 @@ the ignored rows, the weighted mean divided by the kept targets' weights for bot
 cross_entropy_loss_label_smoothing). Every target is ignored -> 'mean' is NaN with zero gradients, torch's values
 (autograd/ce_classes_body.mojo nn_mean_over_kept). Targets kept but weighted 0 in all -> 'mean' is NaN with a NaN
 gradient at each kept target and zero on the ignored rows, torch's values (OP_NNL3_ZERO_WEIGHT_NAN's mark). The
-gradient reaches logp only (T is a constant: the weight is detached, as torch gives none to a loss weight).
+gradient reaches logp only (T is a constant: the weight is detached, as torch gives none to a loss weight; a session
+refuses, as torch does, a weight that requires one: autograd/constant_operand.mojo, lane w1097).
 
 ADMISSION of the targets costs no launch and no wait (AGENTS.md "No refactor adds cost on a hot path"): the
 one-hot launch reads each id once, writes a zero row for an id that is neither a class nor ignore_index (nothing
