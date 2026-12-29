@@ -3088,3 +3088,6 @@ checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_size_p
 # clusterings put apart and not those both put together (both columns; more than 4096 classes). test_metrics_scorer_builders
 # FAILS (case 13: 13/21 for 15/21)
 checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092b_listed_rand_apart_only.patch
+# w1092b-lfdr-chunks-apart: core/lfdr_words.mojo lf_keep_unit keeps every corner of each chunk's own hull (both columns; more
+# than 16384 p-values). test_local_false_discovery_rates FAILS (the set of three chunks)
+checks/native_tests/x_prep_stats_tests_check.mojo	core/sabotage/w1092b_lfdr_chunks_apart.patch

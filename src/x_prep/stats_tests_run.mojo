@@ -10,6 +10,7 @@ thread each; staging is a handful of words per stage, and the operands go to the
 """
 from std.memory import bitcast
 from x_prep.preprocessing_program import prep_program_stage
+from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.msel_split_words import StResample  # audit layer-ens: moved there unchanged
 from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
@@ -27,7 +28,7 @@ from x_prep.stats_tests import (
 from x_prep.arrangements import st_binom_fits, st_binom_upto
 from core.padjust_words import (
     ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
-    MT_FDR_TSBKY, MT_FDR_GBS,
+    MT_FDR_TSBKY, MT_FDR_GBS, MT_LFDR,
 )
 from checks.numerics import identical_pow64, identical_mul64
 from std.math import nan
@@ -737,6 +738,25 @@ def st_check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
     return True
 
 
+def st_lfdr_check(src: _F64P, m: Int) raises:
+    """method='lfdr': a p-value of 0 is refused, as SciPy's isotonic_regression refuses its weight, the width below it
+    (`local_fdr_correction`). One pass over the host's cores."""
+    comptime CHUNK = 65536
+    var zero = List[Bool](length=(m + CHUNK - 1) // CHUNK, fill=False)
+
+    def task(c: Int) {imm src, imm m, mut zero}:
+        for i in range(c * CHUNK, min((c + 1) * CHUNK, m)):  # the chunk's p-values
+            if src[unsafe_offset=i] == 0.0:
+                zero[c] = True
+                return
+
+    host_items(task, len(zero), m)
+    for c in range(len(zero)):  # small-loop(the chunks' flags)
+        if zero[c]:
+            raise Error("ValueError: multipletests: method 'lfdr' takes p-values above 0 (the density is estimated from "
+                        + "the widths between them): Weights w must be strictly positive.")
+
+
 def st_multitest_method(mtext: String) raises -> Int:
     """multipletests' method word from its (lower-cased) name, statsmodels' spellings."""
     if mtext == "b" or mtext == "bonf" or mtext == "bonferroni":
@@ -762,9 +782,7 @@ def st_multitest_method(mtext: String) raises -> Int:
     if mtext == "fdr_gbs":
         return MT_FDR_GBS
     if mtext == "lfdr" or mtext == "lfdr_sl":
-        raise Error("ValueError: multipletests: method '" + mtext + "' (statsmodels' support-line local FDR, an "
-                    "isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or "
-                    "'fdr_gbs'")
+        return MT_LFDR
     raise Error("ValueError: multipletests: method not recognized")
 
 

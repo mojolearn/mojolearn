@@ -50,6 +50,8 @@ comptime MT_HOMMEL = 7
 comptime MT_FDR_TSBH = 8
 comptime MT_FDR_TSBKY = 9
 comptime MT_FDR_GBS = 10
+#: the local false discovery rate (core/lfdr_words.mojo, whose values stand in q before the stages, as hommel's do)
+comptime MT_LFDR = 11
 
 #: multipletests' status words (the state word MT_ST_STATUS)
 comptime MT_OK = 0
@@ -383,7 +385,8 @@ def mt_cut_cm(method: Int, cm: D64) -> D64:
 
 @always_inline
 def mt_form_unit(l: Int, srt: PW, m: Int, method: Int, cm: D64, q: PW):
-    """Position l's value before the running extremum. MT_HOMMEL: q holds `mt_hommel_fold_unit`'s value already."""
+    """Position l's value before the running extremum. MT_HOMMEL, MT_LFDR: q holds `mt_hommel_fold_unit`'s or
+    `lf_value_unit`'s value already."""
     if method <= ADJ_BY:
         q[unsafe_offset=l] = pj_form(method, srt[unsafe_offset=l], l, m, cm)
     elif method == MT_SIMES_HOCHBERG:
@@ -553,7 +556,7 @@ def mt_decide_unit(l: Int, srt: PW, m: Int, method: Int, alpha: D64, sidak_level
         r = dle(srt[unsafe_offset=l], bonf_level)
     elif method == ADJ_SIDAK:
         r = dle(srt[unsafe_offset=l], sidak_level)
-    elif method == MT_HOMMEL or method == MT_FDR_GBS:
+    elif method == MT_HOMMEL or method == MT_FDR_GBS or method == MT_LFDR:
         r = dle(q[unsafe_offset=l], alpha)
     else:
         r = l < Int(st[unsafe_offset=MT_ST_CUTOFF])

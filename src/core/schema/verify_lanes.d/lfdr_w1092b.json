@@ -1,0 +1,20 @@
+{"source": "audit w1092b (2026-12-28): stats.multipletests(method='lfdr'), statsmodels 0.15.0 stats/multitest.py `local_fdr_correction` with null_proportion 1. Every expected value is worked by hand in its expect_source; none is this library's output.",
+ "lanes": [
+  {"lane": "identity.w1092b.multipletests-lfdr", "profile": "identity", "function": "stats.multipletests",
+   "note": "method='lfdr' of 0.01, 0.04, 0.03, 0.2 at alpha 0.05. Fault arm w1092b-lfdr-unpooled: 0.04 and 0.08 for the second and third, WRONG.",
+   "values": [{"key": "method", "kind": "str", "text": "lfdr"}],
+   "arrays": [{"key": "pvals", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.01, 0.04, 0.03, 0.2]}],
+   "expect": [{"name": "reject", "values": [1, 0, 0, 0], "tolerance": 0}, {"name": "pvals_corrected", "dtype": "F64", "values": [0.04, 0.06, 0.06, 0.64], "tolerance": 1e-15}],
+   "expect_source": "worked by hand: the empirical distribution rises by 1/4 over the widths 0.01, 0.02, 0.01 and 0.16; the second and third steps, 12.5 and 25, rise, so they pool to 1/2 over 0.03; the rates are the slopes' inverses 0.01 x 4, 0.03 x 2 and 0.16 x 4"},
+  {"lane": "identity.w1092b.multipletests-lfdr-ties", "profile": "identity", "function": "stats.multipletests",
+   "note": "method='LFDR_SL' of 0.02, 0.1, 0.02, 0.5, 0.9: a run of equal p-values is one step of its size, and a rate above 1 is 1.",
+   "values": [{"key": "method", "kind": "str", "text": "LFDR_SL"}],
+   "arrays": [{"key": "pvals", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.02, 0.1, 0.02, 0.5, 0.9]}],
+   "expect": [{"name": "pvals_corrected", "dtype": "F64", "values": [0.05, 0.4, 0.05, 1.0, 1.0], "tolerance": 1e-15}],
+   "expect_source": "worked by hand: the slopes are 2/5 over 0.02, 1/5 over 0.08 and 1/5 over 0.4 twice: 20, 5/2, 1/2, 1/2"},
+  {"lane": "identity.w1092b.multipletests-lfdr-zero", "profile": "identity", "function": "stats.multipletests",
+   "note": "method='lfdr' of a p-value of 0, which has no width: SciPy's isotonic_regression, which statsmodels calls, refuses its weight.",
+   "values": [{"key": "method", "kind": "str", "text": "lfdr"}],
+   "arrays": [{"key": "pvals", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.5]}],
+   "expect_refusal": "Weights w must be strictly positive."}
+ ]}
