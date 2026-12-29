@@ -29,7 +29,11 @@ DictVectorizer) are the option words the records hook packed.
   q0 fit -> self          q1 transform -> CSR          q2 fit_transform -> CSR       q3 inverse_transform -> lists
   q4 get_feature_names_out -> texts                    q5 restrict (DictVectorizer) -> self
   q6 partial_fit (HashingVectorizer) -> self
-TfidfTransformer also answers FIT and a TRANSFORM with no query, as a step of a composition (`_step_answer`).
+AS A STEP OF A COMPOSITION (lane w1095, audit w1095a; `_step_fit`, `_step_transform`), FIT and a TRANSFORM with no query:
+TfidfTransformer reads a matrix; the three vectorizers read documents as a composition holds them (core/member_csr_x.mojo
+FORM_DOCUMENTS, or a table's one column of texts), where the caller has them. A step's answer is float32: dense rows, or the
+CSR a next step reads. The texts are analyzed and counted on the host on every column; on a GPU column the counts go up once
+and TF-IDF's weights stay in hand-off slots, and unweighed counts go up with the step that reads them.
 A CSR answer is the blocks indptr (I64, rows + 1), indices (I32, each row ascending), data (word 16's type) and shape (I64 [2]);
 DictVectorizer with sparse=False answers the dense block (F64 rows x columns) instead.
 
@@ -59,6 +63,11 @@ from core.member_abi import (
     member_unsupported, member_publish,
 )
 from core.member_abi import MEMBER_CAN_FIT, MEMBER_CAN_X_CSR, MEMBER_HOME_HOST, MEMBER_IGNORES_Y, MEMBER_OP_FIT
+from core.member_abi import MEMBER_DEVICE_DST_CSR, MEMBER_X_DOCUMENTS, MEMBER_X_TEXTS
+from core.admission_table import table_documents  # audit w1095a: the documents of a table's one column of texts
+from core.fold_x_word import fold_x_word
+from core.member_csr_x import DocumentRows, csr_slots_asked, csr_slots_made, member_documents_given
+from core.request_words import request_int
 from core.member_call_words import member_option_span
 from core.sparse_result import sparse_csr_words
 from core.member_abi import member_dtype_bytes
@@ -71,7 +80,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.py_str_repr import py_str_repr
 from tokenizer.lm_corpus_files_run import corpus_run_read
 from tokenizer.text_features import (
-    TextAnalyzer, TextVocab, TextCsr, DocTerms, TextRecords, text_analyzer_build, text_doc_terms, text_vocabulary,
+    TextAnalyzer, TextDocs, TextVocab, TextCsr, DocTerms, TextRecords, text_analyzer_build, text_doc_terms, text_vocabulary,
     text_limit_features, text_csr_from_terms, text_csr_transform, text_hash_documents, text_hash_row,
     text_csr_of_sums, text_csr_values, text_csr_put, text_records_read, dict_vectorizer_features, TF_SAMPLE_DICT,
     TF_SAMPLE_LIST, TF_SAMPLE_TEXT, TF_ITEM_ENTRY, TF_ITEM_ELEMENT, TF_VALUE_NUMBER, TF_VALUE_TEXT, TF_VALUE_NONE, TF_VALUE_TEXTS,
@@ -138,7 +147,6 @@ comptime TF_SCALAR_COUNT = 6                        # [fitted, columns, fixed, n
 
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_X_AS_GIVEN
     | MEMBER_Y_AS_GIVEN | MEMBER_GIL_FREE)
-comptime _STEP_BITS = MEMBER_CAN_FIT | MEMBER_IGNORES_Y | MEMBER_CAN_X_CSR
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -313,21 +321,64 @@ def _view_address(view: MemberMatrix, item: Int) -> Int:
     return view.data + view.offset * view.stride * item
 
 
-def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut lengths: List[Int64], mut owned: List[UInt8]) raises -> Int:
-    """The documents of a call (module note, METHODS): the address of their bytes back to back, their lengths in
-    `lengths`. input='filename': each item is a path, read here (the bytes then held in `owned`); 'file' refused."""
+def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut docs: DocumentRows) raises -> TextDocs:
+    """The documents of a call, where they are, their addresses and byte counts in `docs` (kept by the caller past the
+    analysis): a list of documents (core/member_csr_x.mojo FORM_DOCUMENTS: a composition's X, or a fold of it), the one
+    column of texts of a table (a FeatureUnion's or a ColumnTransformer's entry), or their bytes back to back in X and each
+    one's length in y (module note, METHODS). input='filename': each item is a path, read here (the bytes then held in
+    `docs.owned`); 'file' refused."""
+    var given = _documents_given(call, what, docs)
+    var input = Int(_w(slot, TF_W_INPUT, 0.0))
+    if input == 2:
+        raise Error("ValueError: input='file' passes file objects, which the core cannot read: give input='content' "
+            + "(the documents themselves) or input='filename' (their paths)")
+    if input == 1:
+        var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.at)
+        var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.sizes)
+        var read = List[UInt8]()
+        var offsets = List[Int]()
+        var counts = List[Int]()
+        for k in range(given.count):  # one file read per document path
+            var count = sizes.unsafe_load(k)
+            var raw = List[UInt8](length=count, fill=UInt8(0))
+            if count > 0:
+                unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=starts.unsafe_load(k)), count=count)
+            var path = String(StringSlice(unsafe_from_utf8=Span(raw)))
+            var bytes = corpus_run_read(path)
+            offsets.append(len(read))
+            counts.append(len(bytes))
+            read.extend(Span(bytes))
+        docs.owned = read^
+        var base = Int(docs.owned.unsafe_ptr())
+        for k in range(len(offsets)):  # small-loop(the documents: the files' bytes no longer move)
+            offsets[k] += base
+        docs.starts = offsets^
+        docs.sizes = counts^
+        return TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), len(docs.starts))
+    return given
+
+
+def _documents_given(call: _CallPtr, what: String, mut docs: DocumentRows) raises -> TextDocs:
+    """`_documents` before input='filename' reads each one as a path."""
     var x = call[].x
-    var y = call[].y
-    if not y.given():
-        raise Error("ValueError: Iterable over raw text documents expected, string object received.")
+    if member_documents_given(x):
+        return TextDocs(request_int(x.data, 0), request_int(x.data, 1), x.rows)
+    if call[].x_text.given():
+        table_documents(x, call[].x_text, call[].x_text_info, docs)
+        return TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), len(docs.starts))
     if x.given() and (x.dtype & 255) != MEMBER_U8:
         raise Error("TypeError: " + what + " takes documents (str or bytes): the C library takes their bytes as X "
             + "(MOJOLEARN_DTYPE_U8) and each one's length as y")
+    var y = call[].y
+    if not y.given():
+        raise Error("ValueError: Iterable over raw text documents expected, string object received.")
     var total = x.rows * x.cols if x.given() else 0
-    lengths.clear()
+    var address = _view_address(x, 1) if x.given() else 0
     var n = y.rows * y.cols
     var dtype = y.dtype & 255
     var summed = 0
+    docs.starts = List[Int](capacity=n)
+    docs.sizes = List[Int](capacity=n)
     for k in range(n):  # admission: one word per document
         var v: Int
         if dtype == MEMBER_I64:
@@ -338,30 +389,13 @@ def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut lengths: List[I
             raise Error("TypeError: mojolearn core C API: the documents' lengths (y) are int64 or int32")
         if v < 0:
             raise Error("ValueError: document " + String(k) + " has a negative length")
-        lengths.append(Int64(v))
+        docs.starts.append(address + summed)
+        docs.sizes.append(v)
         summed += v
     if summed != total:
         raise Error("ValueError: the documents' lengths must sum to X's " + String(total) + " bytes, got "
             + String(summed))
-    var address = _view_address(x, 1) if x.given() else 0
-    var input = Int(_w(slot, TF_W_INPUT, 0.0))
-    if input == 2:
-        raise Error("ValueError: input='file' passes file objects, which the core cannot read: give input='content' "
-            + "(the documents themselves) or input='filename' (their paths)")
-    if input == 1:
-        owned.clear()
-        var at = 0
-        for k in range(n):  # one file read per document path
-            var raw = List[UInt8](length=Int(lengths[k]), fill=UInt8(0))
-            if lengths[k] > 0:
-                unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=address + at), count=Int(lengths[k]))
-            at += Int(lengths[k])
-            var path = String(StringSlice(unsafe_from_utf8=Span(raw)))
-            var bytes = corpus_run_read(path)
-            lengths[k] = Int64(len(bytes))
-            owned.extend(Span(bytes))
-        return Int(owned.unsafe_ptr())
-    return address
+    return TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), n)
 
 
 def _analyzer(slot: _SlotPtr) raises -> TextAnalyzer:
@@ -498,10 +532,11 @@ def _typed_view(slot: _SlotPtr, src: List[Float64], rows: Int, cols: Int, dtype:
     return MemberMatrix(typed, rows, cols, dtype)
 
 
-def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) raises:
+def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool, stays: List[Int]) raises:
     """TF-IDF's weights and norms of the state's CSR answer (x_prep/tfidf_body.mojo), in place over its float32 words
     (`weights`: the makers' WEIGHTS form), on this library's column: the device on a GPU column, the host's cores on
-    the CPU column; the same row body."""
+    the CPU column; the same row body. `stays` (a GPU column's, `_answer_slots`; empty: none): the slots the CSR is left in,
+    its weights then never read back."""
     var nnz = len(slot[].weights)
     var rows = Int(slot[].shape[0])
     if nnz == 0:
@@ -516,9 +551,25 @@ def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) rai
                        vals_at, vals_at, idf_at, norm, use_idf, sublinear)
     else:
         tfidf_csr_device(rows, idf_n, Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
-                         vals_at, vals_at, idf_at, norm, use_idf, sublinear)
+                         vals_at, vals_at, idf_at, norm, use_idf, sublinear, stays)
     _ = len(one)
     _ = len(slot[].weights)
+
+
+def _answer_slots(slot: _SlotPtr, call: _CallPtr) raises -> List[Int]:
+    """THE FOLD X WORDS of the slots a next step asked this TRANSFORM's CSR in (core/member_csr_x.mojo `csr_slots_asked`),
+    made for the state's answer as it now stands, and its entries told: the weights are then left there by
+    `_tfidf_values`. Empty for every other call, and for an answer with no entry (`_step_answer` gives it as host fields)."""
+    var words = List[Int]()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var nnz = len(slot[].weights)
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 or not csr_slots_asked(call[].dst) or nnz == 0 or nnz > 2147483647:
+            return words^
+        var ids = csr_slots_made(call[].route, call[].dst, Int(slot[].shape[0]), nnz)
+        for k in range(3):  # small-loop(the starts, the columns, the weights)
+            words.append(fold_x_word(ids[k]))
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[unsafe_offset=3] = nnz
+    return words^
 
 
 def _fit_idf(slot: _SlotPtr, n_samples: Int, cols: Int, indptr: Int, indices: Int) raises:
@@ -559,39 +610,40 @@ def _not_fitted(slot: _SlotPtr, what: String) raises:
 def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
     """CountVectorizer / TfidfVectorizer fit and fit_transform (`fit_transform`: the vocabulary, the thresholds, the
     counts; TfidfVectorizer then idf_ and the weights)."""
-    var lengths = List[Int64]()
-    var owned = List[UInt8]()
-    var docs = _documents(slot, call, "fit", lengths, owned)
+    var held = DocumentRows()
+    var docs = _documents(slot, call, "fit", held)
     var a = _analyzer(slot)
     var fixed = _fixed_vocabulary(slot)
     var terms = List[DocTerms]()
-    text_doc_terms(a, docs, lengths, terms)
+    text_doc_terms(a, docs, terms)
     var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     if not fixed:
         var v = text_vocabulary(terms)
         if len(v.terms) == 0:
             raise Error("ValueError: empty vocabulary; perhaps the documents only contain stop words")
-        text_limit_features(v, len(lengths), _w(slot, TF_W_MAX_DF, 1.0), _w(slot, TF_W_MAX_DF + 1, 0.0) != 0.0,
+        text_limit_features(v, docs.count, _w(slot, TF_W_MAX_DF, 1.0), _w(slot, TF_W_MAX_DF + 1, 0.0) != 0.0,
                             _w(slot, TF_W_MIN_DF, 1.0), _w(slot, TF_W_MIN_DF + 1, 1.0) != 0.0,
                             Int(_w(slot, TF_W_MAX_FEATURES, -1.0)), binary)
         slot[].vocab = v^
     slot[].fixed = fixed
-    if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+    if slot[].kind == TF_KIND_TFIDF_VECTORIZER or _step_call(call):
         _put_csr(slot, text_csr_from_terms[True](terms, slot[].vocab, binary))
     else:
         _put_csr(slot, text_csr_from_terms(terms, slot[].vocab, binary))
-    _ = len(owned)
+    _ = len(held.starts)  # the texts were read through these addresses
+    _ = len(held.sizes)
+    _ = len(held.owned)
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
         var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
         if use_idf:
-            _fit_idf(slot, len(lengths), len(slot[].vocab.terms), Int(slot[].indptr.unsafe_ptr()),
+            _fit_idf(slot, docs.count, len(slot[].vocab.terms), Int(slot[].indptr.unsafe_ptr()),
                      Int(slot[].indices.unsafe_ptr()))
         else:
             slot[].idf = List[Float32]()
         slot[].fit_norm = Int(_w(slot, TF_W_NORM, 1.0))
         slot[].fit_sublinear = _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0
         if transform:
-            _tfidf_values(slot, use_idf, slot[].fit_norm, slot[].fit_sublinear)
+            _tfidf_values(slot, use_idf, slot[].fit_norm, slot[].fit_sublinear, _answer_slots(slot, call))
     slot[].fitted = True
 
 
@@ -604,44 +656,49 @@ def _count_transform(slot: _SlotPtr, call: _CallPtr) raises:
         if not _fixed_vocabulary(slot):
             raise Error("NotFittedError: Vocabulary not fitted or provided")
         slot[].fixed = True
-    var lengths = List[Int64]()
-    var owned = List[UInt8]()
-    var docs = _documents(slot, call, "transform", lengths, owned)
+    var held = DocumentRows()
+    var docs = _documents(slot, call, "transform", held)
     var a = _analyzer(slot)
     var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
-        _put_csr(slot, text_csr_transform[True](a, docs, lengths, slot[].vocab, binary))
-        _tfidf_values(slot, len(slot[].idf) > 0, slot[].fit_norm, slot[].fit_sublinear)
+        _put_csr(slot, text_csr_transform[True](a, docs, slot[].vocab, binary))
+        _tfidf_values(slot, len(slot[].idf) > 0, slot[].fit_norm, slot[].fit_sublinear, _answer_slots(slot, call))
+    elif _step_call(call):
+        _put_csr(slot, text_csr_transform[True](a, docs, slot[].vocab, binary))
     else:
-        _put_csr(slot, text_csr_transform(a, docs, lengths, slot[].vocab, binary))
-    _ = len(owned)
+        _put_csr(slot, text_csr_transform(a, docs, slot[].vocab, binary))
+    _ = len(held.starts)  # the texts were read through these addresses
+    _ = len(held.sizes)
+    _ = len(held.owned)
 
 
 def _hashing_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """HashingVectorizer.transform: the hashed counts, then `normalize` (the row body without idf)."""
-    var lengths = List[Int64]()
-    var owned = List[UInt8]()
-    var docs = _documents(slot, call, "transform", lengths, owned)
+    var held = DocumentRows()
+    var docs = _documents(slot, call, "transform", held)
     var a = _analyzer(slot)
     var n_features = Int(_w(slot, TF_W_N_FEATURES, 1048576.0))
     var alternate = _w(slot, TF_W_ALTERNATE, 1.0) != 0.0
     var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     var norm = Int(_w(slot, TF_W_NORM, 1.0))
     if norm != TFIDF_NORM_NONE:
-        _put_csr(slot, text_hash_documents[True](a, docs, lengths, n_features, alternate, binary))
-        _tfidf_values(slot, False, norm, False)
+        _put_csr(slot, text_hash_documents[True](a, docs, n_features, alternate, binary))
+        _tfidf_values(slot, False, norm, False, _answer_slots(slot, call))
+    elif _step_call(call):
+        _put_csr(slot, text_hash_documents[True](a, docs, n_features, alternate, binary))
     else:
-        _put_csr(slot, text_hash_documents(a, docs, lengths, n_features, alternate, binary))
-    _ = len(owned)
+        _put_csr(slot, text_hash_documents(a, docs, n_features, alternate, binary))
+    _ = len(held.starts)  # the texts were read through these addresses
+    _ = len(held.sizes)
+    _ = len(held.owned)
 
 
 def _hashing_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """HashingVectorizer.fit / partial_fit: the parameters checked (`_validate_ngram_range`, the pattern), nothing kept
     but `fitted`."""
-    if call[].y.given():
-        var lengths = List[Int64]()
-        var owned = List[UInt8]()
-        _ = _documents(slot, call, "fit", lengths, owned)
+    if call[].y.given() and not _step_call(call):  # (a step's X is checked where it is read, by its transform)
+        var held = DocumentRows()
+        _ = _documents(slot, call, "fit", held)
     _ = _analyzer(slot)
     slot[].fitted = True
 
@@ -789,7 +846,8 @@ def _transformer_transform(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: X has " + String(m.cols) + " features, but TfidfTransformer is expecting "
             + String(slot[].n_features_in) + " features as input.")
     _put_csr(slot, m^)
-    _tfidf_values(slot, len(slot[].idf) > 0, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+    _tfidf_values(slot, len(slot[].idf) > 0, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0,
+                  _answer_slots(slot, call))
 
 
 # ---------------------------------------------------------------- texts answers
@@ -1342,33 +1400,83 @@ def _asked_kind(call: _CallPtr) raises -> Int:
     return -1
 
 
+@always_inline
+def _vectorizer(kind: Int) -> Bool:
+    """A class whose X is documents."""
+    return kind >= TF_KIND_COUNT_VECTORIZER and kind <= TF_KIND_HASHING_VECTORIZER
+
+
+@always_inline
+def _step_call(call: _CallPtr) -> Bool:
+    """A FIT or a TRANSFORM of a step of a composition, whose answer is float32 words: not one of the named methods
+    (TRANSFORM with a query)."""
+    return (call[].flags & MEMBER_FAMILY_QUERY) == 0
+
+
 def _step_outputs(call: _CallPtr) raises:
-    """OUTPUTS of TfidfTransformer's transform, whose width is its X's; every other class's outputs are data-sized."""
-    if _asked_kind(call) != TF_KIND_TFIDF_TRANSFORMER or call[].flags != MEMBER_OP_TRANSFORM:
+    """OUTPUTS of the transform of a class that is a step of a composition: a vectorizer's columns are its vocabulary's or
+    `n_features`, TfidfTransformer's are its X's; the records' classes' outputs are data-sized."""
+    var kind = _asked_kind(call)
+    if (kind != TF_KIND_TFIDF_TRANSFORMER and not _vectorizer(kind)) or call[].flags != MEMBER_OP_TRANSFORM:
         raise Error("NotImplementedError: mojolearn core: a TEXT_FEATURES member's outputs are data-sized: call the "
             + "method with mojolearn_member_call_named and read its RESULT")
     call[].out_cols = call[].x.cols
     if call[].state != 0:
         var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        if slot[].fitted:
+        if kind == TF_KIND_HASHING_VECTORIZER:
+            call[].out_cols = Int(_w(slot, TF_W_N_FEATURES, 1048576.0))
+        elif kind != TF_KIND_TFIDF_TRANSFORMER:
+            call[].out_cols = len(slot[].vocab.terms)
+        elif slot[].fitted:
             call[].out_cols = slot[].n_features_in
     call[].out_dtype = MEMBER_F32
 
 
+def _step_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """FIT as a step of a composition. With `fit_output` TRANSFORM the training rows' answer is made too, from the one
+    analysis of the documents (`_count_fit`)."""
+    var answers = call[].fit_output == MEMBER_OP_TRANSFORM
+    if slot[].kind == TF_KIND_TFIDF_TRANSFORMER:
+        _transformer_fit(slot, call)
+        if answers:
+            _transformer_transform(slot, call)
+    elif slot[].kind == TF_KIND_HASHING_VECTORIZER:
+        _hashing_fit(slot, call)
+        if answers:
+            _hashing_transform(slot, call)
+    else:
+        _count_fit(slot, call, answers)
+    if answers:
+        _step_answer(slot, call)
+
+
+def _step_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    """TRANSFORM as a step of a composition."""
+    if slot[].kind == TF_KIND_TFIDF_TRANSFORMER:
+        _transformer_transform(slot, call)
+    elif slot[].kind == TF_KIND_HASHING_VECTORIZER:
+        _hashing_transform(slot, call)
+    else:
+        _count_transform(slot, call)
+    _step_answer(slot, call)
+
+
 def _step_answer(slot: _SlotPtr, call: _CallPtr) raises:
-    """TfidfTransformer's TRANSFORM as a step of a composition: the weights' own float32 words. With no dst, the CSR as the
-    four fields of the caller's result list (what a next step that reads a CSR is handed, core/member_chain.mojo
-    `member_step_csr`); else the dense rows, each written by one host task: its zeros, then its stored entries."""
-    _transformer_transform(slot, call)
+    """The state's answer to a step of a composition: its own float32 words. Where the next step asked it in slots, nothing
+    more (`_answer_slots`: they are there). With no dst, the CSR as the four fields of the caller's result list (what a next
+    step that reads a CSR is handed, core/member_chain.mojo `member_step_csr`); else the dense rows, each written by one
+    host task: its zeros, then its stored entries."""
     var rows = Int(slot[].shape[0])
     var cols = Int(slot[].shape[1])
+    if csr_slots_asked(call[].dst) and request_int(call[].dst.data, 0) < 0:
+        return
     if not call[].dst.given() and call[].result_sink != 0:
         sparse_csr_words(call[].result_sink, rows, cols, slot[].indptr, slot[].indices, slot[].weights)
         return
     var dst = call[].dst
     if dst.home != MEMBER_HOME_HOST or (dst.dtype & 255) != MEMBER_F32 or dst.rows != rows or dst.cols != cols:
-        raise Error("TypeError: a TfidfTransformer member writes transform as host float32 rows of X's " + String(cols)
-            + " columns")
+        raise Error("TypeError: a " + tf_kind_name(slot[].kind) + " member writes transform as host float32 rows of "
+            + String(cols) + " columns")
     if rows * cols == 0:
         return
     var base = _view_address(dst, 4)
@@ -1390,13 +1498,33 @@ def _step_answer(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(slot[].weights)  # read through its address by the tasks above
 
 
+def _step_bits(call: _CallPtr) raises -> Int:
+    """What a class answers as a step of a composition; of a kind not known yet (the family's union), what any does. On a GPU
+    column the classes whose values are weighed there leave the CSR there (MEMBER_DEVICE_DST_CSR); counts and signed hash
+    counts are made on the host, like every text here, and go up once, with the step that reads them."""
+    var kind = _asked_kind(call)
+    if kind > TF_KIND_TFIDF_TRANSFORMER:
+        return 0
+    var bits = MEMBER_CAN_FIT | MEMBER_IGNORES_Y
+    if kind < 0 or kind == TF_KIND_TFIDF_TRANSFORMER:
+        bits |= MEMBER_CAN_X_CSR
+    if _vectorizer(kind):
+        bits |= MEMBER_X_TEXTS | MEMBER_X_DOCUMENTS
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kind == TF_KIND_TFIDF_TRANSFORMER or kind == TF_KIND_TFIDF_VECTORIZER:
+            bits |= MEMBER_DEVICE_DST_CSR
+        elif kind == TF_KIND_HASHING_VECTORIZER and call[].state != 0:
+            if _w(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)), TF_W_NORM, 1.0) >= 0.0:
+                bits |= MEMBER_DEVICE_DST_CSR
+    return bits
+
+
 def _tf_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        # TfidfTransformer's X is a matrix, so it is a step of a composition too (lane w1095: FIT, and TRANSFORM with no
-        # query, `_step_answer`); the other classes' X is texts or records, which no composition's X holds
-        var kind = _asked_kind(call)
-        return _CAPABILITIES | (_STEP_BITS if kind == TF_KIND_TFIDF_TRANSFORMER or kind < 0 else 0)
+        # The steps of a composition (lane w1095: FIT, and TRANSFORM with no query, `_step_answer`): TfidfTransformer, whose
+        # X is a matrix, and (audit w1095a) the vectorizers, whose X is documents; the records' classes' X no composition holds
+        return _CAPABILITIES | _step_bits(call)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -1415,11 +1543,11 @@ def _tf_member(operation: Int, address: Int) raises -> Int:
         _import(slot, call)
         return 0
     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
-        if slot[].kind == TF_KIND_TFIDF_TRANSFORMER and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
-            if operation == MEMBER_OP_FIT:
-                _transformer_fit(slot, call)
-            if operation == MEMBER_OP_TRANSFORM or call[].fit_output == MEMBER_OP_TRANSFORM:
-                _step_answer(slot, call)
+        if slot[].kind <= TF_KIND_TFIDF_TRANSFORMER and operation == MEMBER_OP_FIT:
+            _step_fit(slot, call)
+            return 0
+        if slot[].kind <= TF_KIND_TFIDF_TRANSFORMER and operation == MEMBER_OP_TRANSFORM:
+            _step_transform(slot, call)
             return 0
         member_unsupported(tf_kind_name(slot[].kind), operation)
     _call(slot, call, call[].block)

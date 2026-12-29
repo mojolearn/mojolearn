@@ -340,7 +340,7 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     # only for an estimator whose standalone fit refuses a dict too: every other family (no class_weight, or a
     # class_weight that is not a dict: the sequence regressors' "class_weight is for classifiers"); its own schema
     # refuses the dict before a state exists, so the refusal here is a guard for a plan built by hand.
-    if name == "TfidfTransformer":
+    if name == "TfidfTransformer" or name == "CountVectorizer" or name == "TfidfVectorizer" or name == "HashingVectorizer":
         plan.answers_sparse = True  # (whatever its parameters, as scikit-learn's)
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "sparse_output":
