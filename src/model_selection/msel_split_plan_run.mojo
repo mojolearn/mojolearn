@@ -628,13 +628,18 @@ def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCo
             raise Error("max() iterable argument is empty")
         var most = Int(class_counts[0])
         var least = Int(class_counts[0])
+        var least_held = -1  # (the least class that holds a row: `MselSplitPlan.least`, lane w1090h)
         for c in range(n_classes):  # driver-loop: over classes (the fold count checks)
-            most = max(most, Int(class_counts[c]))
-            least = min(least, Int(class_counts[c]))
+            var held_rows = Int(class_counts[c])
+            most = max(most, held_rows)
+            least = min(least, held_rows)
+            if held_rows > 0 and (least_held < 0 or held_rows < least_held):
+                least_held = held_rows
         if most < k:
             raise Error("cv cannot exceed the number of members in every class")
         if least < k:
             plan.warn("The least populated class has fewer members than cv folds")
+            plan.least = least_held
     _ = class_counts  # the address above is not an owner
     _plan_fold_sizes(plan, k)
     return plan^

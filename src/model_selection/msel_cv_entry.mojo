@@ -230,6 +230,8 @@ comptime _I_PARAMS = 26
 #: lies on the device (core/function_call.mojo `_device_views`); y's stands at its own dtype word (int 3). The other
 #: tools lay out no such word (learning_curve reads int 2 as another): `_Request` reads it only where it is told to
 comptime _I_X_DTYPE = 2
+#: learning_curve's (its int 2 is `train_sizes`' exactness flag; int 24 is validation_curve's flag and no word of its own)
+comptime _I_X_DTYPE_CURVE = 24
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -;8 clone -;9 export_text -;10 export_graphviz -"
@@ -1105,8 +1107,9 @@ def _range_values(address: Int, count: Int, exact: Bool) -> List[SchemaValue]:
 
 def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_validation_curve`: the grid search over {param_name: param_range}, return_train_score, refit False; its
-    split scores are the curve's (m candidates x k folds)."""
-    var r = _Request(a, q)
+    split scores are the curve's (m candidates x k folds). X and y LENT ON THE DEVICE (lane w1090h) as cross_val_score's
+    are: the carrier's fit reads them in slots (`_carrier_fit_sized`), and nothing else here reads a row."""
+    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE)
     var name = fn_text(a[unsafe_offset=4], q[unsafe_offset=15])
     _one_scorer(r, String("validation_curve"))
     _refuse_groups_without_splitter(r)
@@ -1429,8 +1432,18 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_learning_curve` in its order: one scorer, the folds, n_max (the FIRST fold's train size), the sizes
     (their refusals and the duplicates' RuntimeWarning), the shuffled orders, the size-major units as the carrier's
     explicit folds, the scores (s x k blocks) and with return_times the units' seconds."""
-    var r = _Request(a, q)
+    var r = _Request(a, q, _A_PARAMS, _I_PARAMS, _I_X_DTYPE_CURVE)
     _one_scorer(r, String("learning_curve"))
+    # X AND y LENT ON THE DEVICE (lane w1090h), as cross_val_score's: the carrier's fit reads them in slots. What reads
+    # their rows on the host HERE comes first, once and counted (`_Request.host`): an incremental curve gathers each
+    # step's rows of X and y from host words (`_partial_step`) and codes y (`_partial_of`); the folds read y where they
+    # are stratified (a classifier's int cv, a stratifying splitter: `_base_folds` codes host labels; a search's own fit
+    # reads such labels in their slot, this tool's folds are drawn before its carrier has one). X is read by no fold
+    var incremental = q[unsafe_offset=12] != 0
+    var folds_read_y = r.classifier and r.y_cols == 1
+    if r.cv >= MSEL_FN_HANDLE_FLOOR:
+        folds_read_y = msel_spec_stratified(split_spec_of_handle(r.cv).kind)
+    r.host(incremental, incremental or folds_read_y)
     var with_partial = _partial_of(r) if q[unsafe_offset=12] != 0 else _Partial()  # (refused first, as there)
     var shuffle = q[unsafe_offset=21] != 0
     var return_times = q[unsafe_offset=22] != 0
