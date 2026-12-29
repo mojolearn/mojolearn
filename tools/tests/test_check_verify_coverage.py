@@ -265,7 +265,7 @@ def test_column_transformer_entries_are_a_tree_construct_value():
     entries = [["col1", "passthrough", [1]], ["col0", "passthrough", [0]]]
     assert s._construct_kind(p, entries) == "tree"
     assert s._construct_kind({"name": "x", "value": "estimator_list"}, entries) is None  # no list value type
-    for bad in ([["a", "passthrough", [True]]], [["a", None, [0]]], [[]], [["a", "drop", []]], [["a", 1.5, [0]]]):
+    for bad in ([["a", "passthrough", [True]]], [["a", None, [0]]], [[]], [["a", "drop", [[]]]], [["a", 1.5, [0]]]):
         assert s._construct_kind(p, bad) is None, bad
     del s._PROBLEMS[:]
     got = s._verify_values("ColumnTransformer", {"transformers": entries}, "w", [p])
@@ -280,6 +280,25 @@ def test_column_transformer_entries_are_a_tree_construct_value():
     assert exact[1::2] == [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
     assert texts == ["", "", "col1", "passthrough", "", "", "", "col0", "passthrough", "", ""]
     assert len(numbers) == len(texts) == 11
+
+
+def test_an_entry_of_no_column_is_a_tree_with_an_empty_list():
+    # audit w1108a: ("none", "passthrough", []) selects no column: its list is a TREE_LIST node of no child, and the next
+    # entry's node follows it (planted fault: `_tree_entry_item` asking for a nonempty list gives None)
+    s, g = _schema_gen(), _gen()
+    p = {"name": "transformers", "type": "estimator_list", "value": "list|estimator_list"}
+    entries = [["none", "passthrough", []], ["num", "passthrough", [0]]]
+    assert s._construct_kind(p, entries) == "tree"
+    del s._PROBLEMS[:]
+    got = s._verify_values("ColumnTransformer", {"transformers": entries}, "w", [p])
+    assert s._PROBLEMS == [] and got == [{"param": "transformers", "kind": "tree", "value": entries}]
+    exact, numbers, texts = g.tree_value_nodes(entries, "w")
+    assert [w & 0xFF for w in exact[0::2]] == [20, 20, 3, 3, 20, 20, 3, 3, 20, 0]
+    assert [w >> 8 for w in exact[0::2]] == [2, 3, 0, 0, 0, 3, 0, 0, 1, 0]
+    assert exact[1::2] == [0] * 10 and numbers == [0.0] * 10
+    assert texts == ["", "", "none", "passthrough", "", "", "num", "passthrough", "", ""]
+    form, value = g.construct_value(got[0], "w")
+    assert form == "v" and value.startswith("_tree_value(_i64([") and value.count("Int64(") == 20
 
 
 def test_a_window_tuple_is_a_tree_of_its_items():
