@@ -1,7 +1,7 @@
 diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 --- a/naive_bayes/nb.mojo
 +++ b/naive_bayes/nb.mojo
-@@ -182,5 +182,6 @@ def _cnb_unsmoothed(f: FP, FC: Int, K: Int, d: Int, k: Int, norm: Bool, FLP: Int):
+@@ -242,5 +242,6 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
              w = sub(Float32(0), logf(div(comp, tot)))
          if norm and none > 0:
 -            w = div(Float32(1), Float32(none)) if comp == Float32(0) else Float32(0)

@@ -10,25 +10,25 @@ diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
      var tot = Float32(0)
      for c in range(d):
          tot = add(tot, add(ld(f, p(q, 0) + k * d + c), a))
-@@ -178,7 +178,7 @@
-     if p(q, 9) != 0:
-         _bnb_by_feature(f, q, k, d)
+@@ -180,7 +180,7 @@
+         else:
+             _bnb_by_feature[False](f, q, k, d)
          return
 -    var a = ld(f, p(q, 4))
 +    var a = add(ld(f, p(q, 4)), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: BernoulliNB smooths by alpha + 1
      var cnt = ld(f, p(q, 1) + k)
      var den = add(cnt, mul(Float32(2), a))
      var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
-@@ -222,7 +222,7 @@
+@@ -225,7 +225,7 @@
      var tot = Float32(0)
      var none = 0
      for c in range(d):
--        var comp = ld(f, p(q, 3) + c * step)
-+        var comp = add(ld(f, p(q, 3) + c * step), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: ComplementNB smooths by alpha + 1
-         for j in range(K):
-             if j != k:
-                 comp = add(comp, ld(f, FC + j * d + c))
-@@ -370,7 +370,7 @@
+-        var comp = ld(f, A + c * step)
++        var comp = add(ld(f, A + c * step), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: ComplementNB smooths by alpha + 1
+         for j in range(k):  # the classes before k, then those after it
+             comp = add(comp, ld(f, FC + j * d + c))
+         for j in range(k + 1, K):
+@@ -376,7 +376,7 @@
              var tot = add(np_, nn)
              m = div(add(mul(nn, nmu), mul(np_, mu)), tot)
              var e = sub(mu, nmu)
@@ -37,7 +37,7 @@ diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
              v = div(ssd, tot)
      st(f, p(q, 9) + t, m)
      st(f, p(q, 10) + t, v)
-@@ -393,6 +393,6 @@
+@@ -399,6 +399,6 @@
      var ncat = Int(ld(f, p(q, 2) + j))
      if v >= ncat:
          return
