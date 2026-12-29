@@ -1,0 +1,40 @@
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -25,6 +25,7 @@
+ autograd/sabotage/m2_*.patch and mamba/checks/sabotage/mamba2_segsum_descending.patch.
+ A body takes typed values and pointers and has no launch, allocation or GPU import in it.
+ """
++from std.memory import bitcast  # SABOTAGE m2-xd-past-the-end
+ from checks.numerics import (
+     ftz,
+     identical_exp,
+@@ -382,7 +383,7 @@
+         # 0 x NaN (Metal, warm process) is NaN, and the row past the last
+         # allocation is an unmapped page on the MI325X (the launch fault).
+         # A row past T contributes +0.0 x +0.0, the bits the record carries.
+-        var xv = Float32(0.0)
++        var xv = bitcast[DType.float32](UInt32(0x7FC00000))  # SABOTAGE m2-xd-past-the-end (was MOJOLEARN_MAMBA_2712_UNBOUNDED): a row past the sequence is the NaN memory can hold there (written, not read past the end)
+         # The fault arm autograd/sabotage/m2_xd_past_the_end.patch gives such a
+         # row the NaN an unbounded read can meet.
+         if c * qv + jj < t_work:
+diff --git a/mamba/impl/modules/ssd_minimal.mojo b/mamba/impl/modules/ssd_minimal.mojo
+--- a/mamba/impl/modules/ssd_minimal.mojo
++++ b/mamba/impl/modules/ssd_minimal.mojo
+@@ -75,6 +75,7 @@
+ from mamba.impl.modules.afn_defines import IDN_M2_SSD_TILES
+ from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
+ from std.memory import stack_allocation
++from std.memory import bitcast  # SABOTAGE m2-xd-past-the-end
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ from mamba.mamba2_shape import (
+@@ -762,7 +763,7 @@
+             var jr = ex // M2_HEADDIM
+             var pp = ex - jr * M2_HEADDIM
+             var jj = j0 + jr
+-            var xv = Float32(0.0)
++            var xv = bitcast[DType.float32](UInt32(0x7FC00000))  # SABOTAGE m2-xd-past-the-end: the same row in the device columns' tile
+             if jj < qv and c0 + jj < t_work:
+                 xv = ftz(
+                     xd.unsafe_load(

@@ -25,7 +25,6 @@ the bodies; ssd_minimal.mojo imports it back for its own readers. The fault arms
 autograd/sabotage/m2_*.patch and mamba/checks/sabotage/mamba2_segsum_descending.patch.
 A body takes typed values and pointers and has no launch, allocation or GPU import in it.
 """
-from std.sys.compile import is_defined
 from checks.numerics import (
     ftz,
     identical_exp,
@@ -40,10 +39,6 @@ from mamba.mamba2_shape import (
     M2_D_STATE,
     M2_HEADDIM,
 )
-
-# The unbounded X_d read of DEVIATION 2712, the poison gate's control (tools/ops/core_verify_column.sh
-# --poison-expect fail builds a poison library with it).
-comptime SAB_2712_UNBOUNDED = is_defined["MOJOLEARN_MAMBA_2712_UNBOUNDED"]()
 
 #: lane nr-mamba (2026-10-04, roadmap B9) IDN_M2_CB_LOWER (IDENTICAL, default ON): S12's G = C.B folds
 #: only j <= i and writes an explicit +0.0 above the diagonal (moved from ssd_minimal.mojo, whose comment
@@ -388,9 +383,9 @@ def m2_ydiag_cell(
         # allocation is an unmapped page on the MI325X (the launch fault).
         # A row past T contributes +0.0 x +0.0, the bits the record carries.
         var xv = Float32(0.0)
-        # -D MOJOLEARN_MAMBA_2712_UNBOUNDED=1 restores the unbounded read: the
-        # poison gate's sabotage 1, which must fail (the band is NaN there).
-        if c * qv + jj < t_work or SAB_2712_UNBOUNDED:
+        # The fault arm autograd/sabotage/m2_xd_past_the_end.patch gives such a
+        # row the NaN an unbounded read can meet.
+        if c * qv + jj < t_work:
             xv = ftz(
                 xd.unsafe_load(
                     (((bb * t_work) + (c * qv + jj)) * nh + hh) * M2_HEADDIM + p

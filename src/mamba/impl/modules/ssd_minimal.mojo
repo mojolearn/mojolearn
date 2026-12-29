@@ -83,7 +83,6 @@ from mamba.mamba2_shape import (
     M2_HEADDIM,
 )
 from autograd.kernels.mamba2_ssd_body import (
-    SAB_2712_UNBOUNDED,
     IDN_M2_CB_LOWER,
     m2_q_eff,
     m2_fma_step,
@@ -394,14 +393,10 @@ def m2_cstate_kernel_cell(gid_: Int,
 # lane nr-mamba (2026-10-04, roadmap B1): the S13/S14 and S16 cells as
 # threadgroup tiles (IDN_M2_SSD_TILES in afn_defines.mojo; device columns
 # only, the host column keeps the cell kernels above). Same chains, same
-# leaves, same order, so the same bits. Every sabotage arm takes the cell
-# kernels.
+# leaves, same order, so the same bits.
 # ===========================================================================
 
-comptime M2_SSD_TILED = (
-    IDN_M2_SSD_TILES
-    and not SAB_2712_UNBOUNDED
-)
+comptime M2_SSD_TILED = IDN_M2_SSD_TILES
 #: Y_diag tile: YD_ROWS rows i of one (b, c, h), all 64 p; X_d staged
 #: YD_JC rows at a time. Page: (4 * 256 + 64 * 64) * 4 = 20,480 bytes.
 # NN33 independent tile-geometry arms on the inherited I08 kernels.
@@ -477,7 +472,6 @@ comptime M2_CS_IC = 32
 # the kernels take any (B, T, H) and any chunk count, and the row tiles
 # are bounds-checked per row. The host column keeps the cell kernels (no
 # shared memory; IDN_SSD_OCCUPANCY is False under MOJOLEARN_COLUMN_CPU).
-# Every sabotage arm keeps the cell kernels.
 # PROMOTED 2026-11-24 (lane o3-nmlp of ab-outcome-3): A/B nvc-ab-20261124T115722Z-d8f8b2 (NVIDIA L40S, wheel
 # 4519097d380a, job nvc1-0003, base and arm back to back, one scored run per arm): neural/mamba2-forward full
 # 2.93 -> 1.98 ms (0.68, 1 cell); quality equal: output digest 0350b90b398bccbf and outputs_digest
@@ -499,7 +493,6 @@ from autograd.neural_fast_nvamd import NF_SSD_OCCUPANCY  # lane fast-2-neural: t
 comptime IDN_SSD_OCCUPANCY = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SSD_OCCUPANCY)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
-    and not SAB_2712_UNBOUNDED
 )
 #: S12 tile side: 16 x 16 = 256 threads, 8 NVIDIA warps or 4 AMD
 #: wavefronts. Each staged row is read by 16 cells of the tile instead of

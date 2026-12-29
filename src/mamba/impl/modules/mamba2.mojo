@@ -121,7 +121,6 @@ from mamba.impl.modeling.modeling_mamba import (
     mamba_a_from_a_log_kernel, mamba_a_from_a_log_kernel_cell,
     mamba_download,
     MAMBA_GUARD,
-    MAMBA_POISON_OVERREAD,
     mamba_rms_norm,
     mamba_upload,
     mamba_device_alloc,
@@ -758,12 +757,6 @@ def m2_assemble_xbc_kernel_cell(gid_: Int,
         xbc_work.unsafe_store(cell, buf_xbc.unsafe_load((bb * q_cap + t) * cd + d))
     else:
         var v = silu_out.unsafe_load((bb * l + (t - q0)) * cd + d)
-        comptime if MAMBA_POISON_OVERREAD:
-            # the band's sabotage: read the first element PAST silu_out's
-            # logical end ([B, L, cd]); NaN only if the guard band is there
-            var probe = silu_out.unsafe_load(b * l * cd + (d % 16))
-            if probe != probe:
-                v = probe
         xbc_work.unsafe_store(cell, v)
 
 

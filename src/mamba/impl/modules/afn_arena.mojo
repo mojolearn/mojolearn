@@ -22,16 +22,14 @@ core/device_arena.mojo keeps its chunks alive under live views.
 
 Guard band: `guard` extra floats follow every view's logical length, as
 `mamba_device_alloc` gives every Mamba allocation under the poison build;
-in production `guard == 0`. Under the poison define every view's body is
-zero-filled on its own (the poison build is never timed).
+in production `guard == 0`. In the poison build
+(mamba/sabotage/mamba_poison_band.patch) the arena holds NaN and every
+view's body is zero-filled on its own (that build is never timed).
 """
-from std.memory import bitcast
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 #: a view's alignment, in floats (256 B)
 comptime AFN_ARENA_ALIGN = 64
-comptime _AFN_POISON = is_defined["MOJOLEARN_MAMBA_POISON"]()
 
 
 struct MambaArena(Movable):
@@ -41,9 +39,6 @@ struct MambaArena(Movable):
     var guard: Int
     var views: Int
     var reset_view: Optional[DeviceBuffer[DType.float32]]
-    #: False for an arena laid over storage that already holds its values
-    #: (`over`): neither the constructor nor `take` fills anything.
-    var fills: Bool
 
     @staticmethod
     def slot(n: Int, guard: Int) -> Int:
@@ -72,14 +67,10 @@ struct MambaArena(Movable):
         self.guard = guard
         self.views = 0
         self.reset_view = None
-        self.fills = True
-        comptime if _AFN_POISON:
-            self.base.enqueue_fill(bitcast[DType.float32](UInt32(0x7FC00000)))
-        else:
-            # ONE fill for every zero-seeded stage of the call (a launch,
-            # no wait; every reader is enqueued after it on the same
-            # in-order context).
-            self.base.enqueue_fill(Float32(0.0))
+        # ONE fill for every zero-seeded stage of the call (a launch,
+        # no wait; every reader is enqueued after it on the same
+        # in-order context).
+        self.base.enqueue_fill(Float32(0.0))
 
     def __init__(out self, *, var over: DeviceBuffer[DType.float32], cap: Int, guard: Int) raises:
         """An arena over caller storage that already holds its values: the
@@ -96,7 +87,6 @@ struct MambaArena(Movable):
         self.guard = guard
         self.views = 0
         self.reset_view = None
-        self.fills = False
 
     def reset(mut self, used: Int, retained: Int = 0, retained_views: Int = 0) raises:
         """Reuse after the previous call synchronized and dropped transient views.
@@ -110,10 +100,7 @@ struct MambaArena(Movable):
         self.off = retained
         self.views = retained_views
         self.reset_view = self.base.create_sub_buffer[DType.float32](0, max(1, used))
-        comptime if _AFN_POISON:
-            self.reset_view.value().enqueue_fill(bitcast[DType.float32](UInt32(0x7FC00000)))
-        else:
-            self.reset_view.value().enqueue_fill(Float32(0.0))
+        self.reset_view.value().enqueue_fill(Float32(0.0))
 
     def take(mut self, ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
         """A view of `max(n, 1) + guard` floats, 256 B aligned."""
@@ -134,16 +121,6 @@ struct MambaArena(Movable):
         var view = self.base.create_sub_buffer[DType.float32](
             self.off, want + self.guard
         )
-        comptime if _AFN_POISON:
-            # The view's BODY is zero (mamba_zeros's meaning); the band
-            # stays NaN. The poison build is never timed: wait here so the
-            # local sub-buffer outlives its fill. An arena `over` caller
-            # values keeps them.
-            if self.fills:
-                var body = view.create_sub_buffer[DType.float32](0, want)
-                body.enqueue_fill(Float32(0.0))
-                ctx.synchronize()
-                _ = body^
         self.off += need
         self.views += 1
         return view^

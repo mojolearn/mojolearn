@@ -173,7 +173,6 @@ from autograd.rms_norm_body import rms_sq_step, rms_rstd, rms_scale
 from autograd.kernels.mamba1_scan_body import m1_a_from_a_log
 from core.step_phase import step_count_sync
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
@@ -363,50 +362,44 @@ def mamba_zeros[wait: Bool = True](
 #   mamba_zeros    the ZERO is the value: accumulators, partial writes that
 #                  a later kernel sums in full. Zero always.
 #   mamba_scratch  every element is WRITTEN before it is read, by contract.
-#                  Zero in production. Under `-D MOJOLEARN_MAMBA_POISON=1`
-#                  it is filled with the canonical quiet NaN 0x7fc00000, so
-#                  a kernel that reads an element nobody wrote turns the
-#                  lane's hash into a NaN hash instead of a box-dependent
-#                  one: `pixi run check-mamba-poison` runs the Mamba lanes
-#                  cold on the poison build and requires their canonical
-#                  hashes. That gate is how the remaining reads are found.
+#                  Zero here. The poison build
+#                  (mamba/sabotage/mamba_poison_band.patch, applied by
+#                  tools/ops/core_verify_column.sh --poison-arm band) fills it
+#                  with the canonical quiet NaN 0x7fc00000, so a kernel that
+#                  reads an element nobody wrote turns the lane's hash into a
+#                  NaN hash instead of a box-dependent one; every Mamba
+#                  verify test must give its clean digest on that build.
 # (d_c_yoff and d_dacs_yoff, whose constructor comment said the launcher
 # writes only real T rows while the merge kernel sums the chunk extent, were
 # given a zero fill first; the poison run with that fill removed carried the
 # canonical hashes, so no unwritten row of theirs is read and they are
-# scratch like the rest. The gate's sabotage 1 is the fix itself removed,
-# `-D MOJOLEARN_MAMBA_2712_UNBOUNDED=1`, the unbounded X_d read.)
+# scratch like the rest. The fix itself has a fault arm of its own,
+# autograd/sabotage/m2_xd_past_the_end.patch, seen on any build.)
 #
 # THE GUARD BAND. A fill inside a buffer cannot see a read PAST it, and the
 # step's read (the l = 1 resumption, whose every input is zeroed or
 # uploaded) and DEVIATION 2713 (the MI325X faulting at the first forward
-# launch) are reads past a buffer's end into adjacent memory. So under the
-# poison define every Mamba allocation, zeros, scratch, partial and upload,
+# launch) are reads past a buffer's end into adjacent memory. So in the
+# poison build every Mamba allocation, zeros, scratch, partial and upload,
 # carries MAMBA_GUARD extra elements holding the NaN after its logical
 # length; the logical length is what every kernel and download is given,
 # and a read past it turns the lane's hash into a NaN hash cold. The band's
-# own sabotage is a planted read of the first band element in
-# m2_assemble_xbc_kernel (-D MOJOLEARN_MAMBA_POISON_OVERREAD=1) that stores
-# NaN only when it reads NaN: with the band the gate must fail, and with
-# -D MOJOLEARN_MAMBA_POISON_NOBAND=1 it must pass, which is the proof that
-# the band, not the fill, is what catches a read past the end.
-comptime MAMBA_POISON = is_defined["MOJOLEARN_MAMBA_POISON"]()
-comptime MAMBA_POISON_OVERREAD = is_defined["MOJOLEARN_MAMBA_POISON_OVERREAD"]()
-comptime MAMBA_POISON_BITS = UInt32(0x7FC00000)
-comptime MAMBA_GUARD = (
-    0 if is_defined["MOJOLEARN_MAMBA_POISON_NOBAND"]() else 4096
-) if MAMBA_POISON else 0
+# own fault arm is a planted read of the first band element in
+# m2_assemble_xbc_kernel (mamba_poison_overread.patch) that stores
+# NaN only when it reads NaN: with the band the tests must fail, and without
+# it (mamba_poison_overread_no_band.patch) they must pass, which is the proof
+# that the band, not the fill, is what catches a read past the end.
+comptime MAMBA_GUARD = 0
 
 
 def mamba_device_alloc(
     ctx: DeviceContext, n_buf: Int
 ) raises -> DeviceBuffer[DType.float32]:
     """Every Mamba device allocation: `n_buf` (at least 1) logical elements
-    plus the guard band. Under poison the whole buffer, band included, is
-    filled with the canonical NaN before the caller writes its part."""
+    plus the guard band. In the poison build the whole buffer, band
+    included, is filled with the canonical NaN before the caller writes its
+    part."""
     var dev = ctx.enqueue_create_buffer[DType.float32](n_buf + MAMBA_GUARD)
-    comptime if MAMBA_POISON:
-        dev.enqueue_fill(bitcast[DType.float32](MAMBA_POISON_BITS))
     return dev^
 
 
@@ -434,8 +427,7 @@ def mamba_scratch(
     if n_buf < 1:
         n_buf = 1
     var dev = mamba_device_alloc(ctx, n_buf)
-    comptime if not MAMBA_POISON:
-        dev.enqueue_fill(Float32(0.0))
+    dev.enqueue_fill(Float32(0.0))
     comptime if not IDN_MAMBA_ALLOC_NOWAIT:
         ctx.synchronize()
     return dev^
