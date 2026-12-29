@@ -81,7 +81,6 @@ so a position is never applied to other data.
 """
 from std.ffi import c_int, external_call
 from std.sys.info import CompilationTarget
-from std.sys.compile import is_defined
 from std.builtin.sort import sort
 from core.splitmix64 import splitmix64
 from sequence.ops import FP
@@ -113,21 +112,6 @@ comptime _Bytes = Pointer[UInt8, MutUntrackedOrigin]
 #: Words of upload staging a streamed fit queues before it waits for the device (module note THE WAIT): 2^24
 #: float32 words = 64 MB of host memory, whatever the batch shape.
 comptime BATCH_SOURCE_STAGE_WORDS = 1 << 24
-
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-batch_source_*; lane
-# ops-batch-source-resume). Off in every build; an arm's patch switches one on. The plain name faults the device
-# executor only, _HOST the host executor only (comptime E.IS_DEVICE at the one use, `batch_source_saved`).
-#   READ_AHEAD: the position a fit hands back for a checkpoint is one batch past the consumed one (the position a
-#   loop that counted its read-ahead as trained would record), so a resume skips a batch that was never trained.
-comptime BATCH_SOURCE_SABOTAGE_READ_AHEAD = is_defined["MOJOLEARN_BATCH_SOURCE_SABOTAGE_READ_AHEAD"]()
-comptime BATCH_SOURCE_SABOTAGE_READ_AHEAD_HOST = is_defined["MOJOLEARN_BATCH_SOURCE_SABOTAGE_READ_AHEAD_HOST"]()
-# Lane stream-fits (2026-11-25): the same fault in the streamed Sequential and recurrent-estimator fits
-# (`batch_source_fit_saved`), on one side each; lane ops-composed-cases (cases sequential-stream-resume and
-# gru-stream-resume) must REFUSE under either.
-comptime BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD = is_defined["MOJOLEARN_BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD"]()
-comptime BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST = is_defined[
-    "MOJOLEARN_BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST"
-]()
 
 
 def batch_source_field(name: String) raises -> Int:
@@ -889,15 +873,9 @@ def _hex_value(b: UInt8) -> Int:
 
 
 def batch_source_saved[IS_DEVICE: Bool](src: BatchSource) -> Tuple[Int, Int]:
-    """The position a checkpoint records after a fit: the CONSUMED one (module note THE POSITION). The sabotage
-    arms hand back the position one batch later instead (the read-ahead counted as trained), on one side each."""
-    comptime if (BATCH_SOURCE_SABOTAGE_READ_AHEAD and IS_DEVICE) or (
-            BATCH_SOURCE_SABOTAGE_READ_AHEAD_HOST and not IS_DEVICE):
-        var next = src.pending()
-        var ahead = src.next_position(next[0], next[1])  # SABOTAGE: past the batch that was never trained
-        return ahead
-    else:
-        return (src.epoch, src.consumed)
+    """The position a checkpoint records after a fit: the CONSUMED one (module note THE POSITION), never one batch
+    later (the read-ahead counted as trained). `IS_DEVICE`: the executor that ran the fit; the answer is the same."""
+    return (src.epoch, src.consumed)
 
 
 def batch_source_shape(src: BatchSource, field: Int, rows: Int, length: Int) raises -> ShapeN:
@@ -1158,13 +1136,10 @@ def batch_source_fit_held(words: List[Int]) raises -> Tuple[BatchSourcePtr, Int]
 
 def batch_source_fit_saved[IS_DEVICE: Bool](src: BatchSource) -> ProgramTrainingSource:
     """The source part a streamed Sequential or recurrent-estimator fit saves in its training state: the CONSUMED
-    position (module note THE POSITION) with the source's binding words. The sabotage arms hand back the position
-    one batch later instead (the read-ahead counted as trained), on one side each."""
+    position (module note THE POSITION) with the source's binding words, never the position one batch later (the
+    read-ahead counted as trained). `IS_DEVICE`: the executor that ran the fit; the answer is the same."""
     var out = batch_source_part_of(src.spec)
     var at = src.pending()
-    comptime if (BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD and IS_DEVICE) or (
-            BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST and not IS_DEVICE):
-        at = src.next_position(at[0], at[1])  # SABOTAGE: past the batch that was never trained
     out.epoch = at[0]
     out.consumed = at[1]
     out.fingerprint = src.fingerprint

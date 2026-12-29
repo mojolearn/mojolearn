@@ -70,7 +70,6 @@ renames it onto the destination, so a save that is interrupted leaves the previo
 Parallel plan: serial by nature. The file is one ordered write through one descriptor (training/checkpoint.mojo);
 the per-parameter downloads are executor copies the device queues, not host work to split.
 """
-from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from sequence.ops import FP, OPT_RMSPROP
 from autograd.ops_api import ops_session, OpsSession
@@ -86,23 +85,6 @@ from autograd.batch_source import (
 )
 from core.cast_in import CastIn, CAST_KIND_FLOAT
 from training.checkpoint import Checkpoint, CKPT_SECTION_PROGRAM_TRAINING, read_checkpoint_unchecked, save_checkpoint
-
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-program_training_*; lane
-# ops-batch-source-resume). Off in every build; an arm's patch switches one on. The plain name faults the device
-# executor only, _HOST the host executor only.
-#   DROP_GROUP: a resume restores the optimizer state of group 0 only: every later group's moments and step counts
-#   start over, so the first resumed update differs from the uninterrupted one.
-comptime PT_SABOTAGE_DROP_GROUP = is_defined["MOJOLEARN_PT_SABOTAGE_DROP_GROUP"]()
-comptime PT_SABOTAGE_DROP_GROUP_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_DROP_GROUP_HOST"]()
-#   IN_PLACE (lane fable-finalize): Program.save_training opens and overwrites the destination directly, the form
-#   before 2026-11-25, instead of replacing it whole: a hard link taken on the previous checkpoint then shows the NEW
-#   bytes (one file, rewritten) where it must keep the previous checkpoint (the old file, never touched).
-comptime PT_SABOTAGE_IN_PLACE = is_defined["MOJOLEARN_PT_SABOTAGE_IN_PLACE"]()
-comptime PT_SABOTAGE_IN_PLACE_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_IN_PLACE_HOST"]()
-#   SOURCE_UNBOUND (lane fable-finalize): Session.load_training(source=) does not compare the source with the saved
-#   one, so a resume on same-shaped replacement data or with other input fields is accepted where it must be refused.
-comptime PT_SABOTAGE_SOURCE_UNBOUND = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND"]()
-comptime PT_SABOTAGE_SOURCE_UNBOUND_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND_HOST"]()
 
 comptime _PT_VERSION = 3
 comptime _PT_VERSION_SCALER = 4  # lane w1065: a file with THE SCALER STATE
@@ -308,12 +290,8 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
         ck.ext_floats.append(array.scaler.backoff_factor)
     s[].ex.sync()
     # the file is replaced whole (training/checkpoint.mojo): an interrupted save leaves the previous checkpoint
-    comptime if (PT_SABOTAGE_IN_PLACE and E.IS_DEVICE) or (PT_SABOTAGE_IN_PLACE_HOST and not E.IS_DEVICE):
-        var direct = save_checkpoint(file, ck, True)  # SABOTAGE: the previous checkpoint is overwritten in place
-        return direct.bytes
-    else:
-        var written = save_checkpoint(file, ck)
-        return written.bytes
+    var written = save_checkpoint(file, ck)
+    return written.bytes
 
 
 struct ProgramTrainingLoad(Movable):
@@ -546,10 +524,7 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
     if expect.present:
         if not out.source.present:
             raise Error("ValueError: Session.load_training(source=): the checkpoint was saved without a batch source")
-        # (the sabotage arms SOURCE_UNBOUND skip this comparison, one side each)
-        comptime if not ((PT_SABOTAGE_SOURCE_UNBOUND and E.IS_DEVICE)
-                         or (PT_SABOTAGE_SOURCE_UNBOUND_HOST and not E.IS_DEVICE)):
-            program_training_source_refuse(expect, out.source, "Session.load_training(source=)")
+        program_training_source_refuse(expect, out.source, "Session.load_training(source=)")
     var s = ops_session[E, KIND](sid)
     if s[].recording():
         raise Error("ValueError: Session.load_training loads into an inference session (record=False)")
@@ -594,9 +569,6 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
         for k in range(count):  # driver-loop: over restored optimizer states
             if not has_state[k]:
                 continue
-            comptime if (PT_SABOTAGE_DROP_GROUP and E.IS_DEVICE) or (PT_SABOTAGE_DROP_GROUP_HOST and not E.IS_DEVICE):
-                if group_of[k] > 0:
-                    continue  # SABOTAGE: only group 0's optimizer state is restored
             var m = s[]._pg_member(oi, handles[k], "Session.load_training") if grouped == 1 else oi
             s[].wants_grad[s[]._slot(handles[k])] = True
             var si = s[]._state_of(m, handles[k], shapes[k].count())

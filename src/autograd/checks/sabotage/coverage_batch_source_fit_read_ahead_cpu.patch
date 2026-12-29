@@ -1,15 +1,12 @@
 diff --git a/autograd/batch_source.mojo b/autograd/batch_source.mojo
-index 5925f40ac7..dda4e87248 100644
 --- a/autograd/batch_source.mojo
 +++ b/autograd/batch_source.mojo
-@@ -118,9 +118,7 @@ comptime BATCH_SOURCE_SABOTAGE_READ_AHEAD_HOST = is_defined["MOJOLEARN_BATCH_SOU
- # (`batch_source_fit_saved`), on one side each; lane ops-composed-cases (cases sequential-stream-resume and
- # gru-stream-resume) must REFUSE under either.
- comptime BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD = is_defined["MOJOLEARN_BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD"]()
--comptime BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST = is_defined[
--    "MOJOLEARN_BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST"
--]()
-+comptime BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST = True  # SABOTAGE
- 
- 
- def batch_source_field(name: String) raises -> Int:
+@@ -1140,6 +1140,8 @@
+     read-ahead counted as trained). `IS_DEVICE`: the executor that ran the fit; the answer is the same."""
+     var out = batch_source_part_of(src.spec)
+     var at = src.pending()
++    comptime if not IS_DEVICE:  # SABOTAGE BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST: the host executor's streamed fits
++        at = src.next_position(at[0], at[1])  # SABOTAGE BATCH_SOURCE_SABOTAGE_FIT_READ_AHEAD_HOST: never trained
+     out.epoch = at[0]
+     out.consumed = at[1]
+     out.fingerprint = src.fingerprint

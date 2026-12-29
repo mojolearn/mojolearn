@@ -1,13 +1,24 @@
 diff --git a/autograd/loss_fold.mojo b/autograd/loss_fold.mojo
-index b45a712dd7..fefb5fb42f 100644
 --- a/autograd/loss_fold.mojo
 +++ b/autograd/loss_fold.mojo
-@@ -34,7 +34,7 @@ from sequence.exec_trait import Exec
- from checks.numerics import ftz, identical_div, identical_mul_add
- 
- comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE"]()
--comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST"]()
-+comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST = True  # SABOTAGE ARM: mean of means on the host side
- 
- 
- def loss_fold_sabotaged[E: Exec]() -> Bool:
+@@ -51,5 +51,12 @@
+     def weight[E: Exec](self, den_i: Float32) raises -> Float32:
+         """The factor of part i's gradient (den_i its denominator) before it joins the fold."""
++        if not E.IS_DEVICE:  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST: 1 / k of each part's mean
++            var k = Float32(self.parts)  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
++            if self.of_mean:  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
++                return ftz(identical_div(Float32(1), k))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
++            if self.total > Float32(0):  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
++                return ftz(identical_div(ftz(identical_div(Float32(1), k)), den_i))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
++            return ftz(identical_div(Float32(1), den_i))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
+         if self.of_mean:
+             if not (self.total > Float32(0)):
+                 raise Error("ValueError: loss fold: the total denominator must be positive")
+@@ -63,5 +70,7 @@
+         numerator form folded with weight 1), else 1 (no scale to launch)."""
+         if self.of_mean or self.total > Float32(0):
+             return Float32(1)
++        if not E.IS_DEVICE:  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
++            return ftz(identical_div(Float32(1), Float32(self.parts)))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST
+         if not (self.den > Float32(0)):
+             raise Error("ValueError: loss fold: the parts' denominators sum to zero (no valid weighted element)")

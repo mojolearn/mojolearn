@@ -132,14 +132,14 @@ diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
 diff --git a/autograd/program_training_checkpoint.mojo b/autograd/program_training_checkpoint.mojo
 --- a/autograd/program_training_checkpoint.mojo
 +++ b/autograd/program_training_checkpoint.mojo
-@@ -306,6 +306,7 @@
+@@ -288,6 +288,7 @@
          ck.ext_floats.append(array.scaler.scale)
          ck.ext_floats.append(array.scaler.growth_factor)
          ck.ext_floats.append(array.scaler.backoff_factor)
 +    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
      s[].ex.sync()
      # the file is replaced whole (training/checkpoint.mojo): an interrupted save leaves the previous checkpoint
-     comptime if (PT_SABOTAGE_IN_PLACE and E.IS_DEVICE) or (PT_SABOTAGE_IN_PLACE_HOST and not E.IS_DEVICE):
+     var written = save_checkpoint(file, ck)
 diff --git a/autograd/control_checkpoint.mojo b/autograd/control_checkpoint.mojo
 --- a/autograd/control_checkpoint.mojo
 +++ b/autograd/control_checkpoint.mojo

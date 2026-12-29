@@ -3,7 +3,7 @@
 """THE GENERAL CLASS-CODE CROSS-ENTROPY BODY, A LEAF (lane w601a, 2026-12-22): torch's cross_entropy / nll_loss over
 class codes with class weights, ignore_index, label smoothing and the session's per-position weight, and the masked
 mean over kept targets, moved here unchanged from autograd/session_loss_options.mojo (slo_class_loss,
-slo_cross_entropy_classes, slo_codes_ids, slo_leading_shape, the smoothing fault switches) and autograd/nn_losses3.mojo
+slo_cross_entropy_classes, slo_codes_ids, slo_leading_shape) and autograd/nn_losses3.mojo
 (nn_mean_over_kept), so that every caller of the one body compiles only what the body uses:
 Session.cross_entropy and nll_loss (autograd/ops_api.mojo, session_ops_rest.mojo, session_loss_options.mojo), the
 top-level mojolearn.cross_entropy (autograd/ce_classes_call.mojo, the training unit) and a compiled model's masked
@@ -15,7 +15,6 @@ autograd/session_loss_options.mojo writes the class loss out.
 Work splits across the executor's threads (one per word or per element); nothing here loops over data on the
 host. Serial by nature: the shape and word admission of one call.
 """
-from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_FILL
 from autograd.tape import Tape, Tensor
@@ -29,12 +28,6 @@ from checks.numerics import identical_div
 
 #: no ignore_index (a value no int32 target is)
 comptime SLO_NO_IGNORE = -(1 << 40)
-
-# Planted faults (checks/native_tests/session_nn_options.mojo case 1 and the verify test
-# identity.session-options.class-losses catch them; off in every build): the class weight dropped from the
-# smoothing part, on the device executor or on the host one.
-comptime SLO_SABOTAGE_SMOOTH_WEIGHT = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT"]()
-comptime SLO_SABOTAGE_SMOOTH_WEIGHT_HOST = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT_HOST"]()
 
 
 def slo_leading_shape(s: ShapeN) raises -> ShapeN:
@@ -135,13 +128,10 @@ def slo_class_loss[E: Exec](
     if smoothing > Float32(0):
         var kept = tape.sum(ex, y, AXIS_COLS)  # (N, 1): 1 a kept row, 0 an ignored one
         var spread: Tensor
-        comptime if (SLO_SABOTAGE_SMOOTH_WEIGHT and E.IS_DEVICE) or (SLO_SABOTAGE_SMOOTH_WEIGHT_HOST and not E.IS_DEVICE):
-            spread = tape.multiply(ex, kept, slo_constant(tape, ex, Float32(1), 1, C))  # SABOTAGE: weight dropped
+        if w_row:
+            spread = tape.multiply(ex, kept, w_row.value())
         else:
-            if w_row:
-                spread = tape.multiply(ex, kept, w_row.value())
-            else:
-                spread = tape.multiply(ex, kept, slo_constant(tape, ex, Float32(1), 1, C))
+            spread = tape.multiply(ex, kept, slo_constant(tape, ex, Float32(1), 1, C))
         var share = identical_div(smoothing, Float32(C))
         T = tape.add(ex, tape.scale(ex, W, Float32(1) - smoothing), tape.scale(ex, spread, share))
     var pw: Optional[Tensor] = None

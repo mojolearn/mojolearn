@@ -11,7 +11,6 @@
 #   OPS_CROSS_ENTROPY code of the unweighted loss), reduction 0 mean / 1 sum], floats [delta (huber;
 #   1 for the others)]. A session reaches it only when `weight=` is given: weight=None keeps the
 #   unweighted codes 24..28, launch for launch.
-from std.sys import is_defined
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
@@ -38,12 +37,6 @@ comptime WEIGHTED_LOSS_CROSS_ENTROPY = 28
 # the total, so it moves no result.
 comptime WEIGHTED_LOSS_TINY = Float32(1.1754943508222875e-38)
 
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-rnn_parity_loss_weight_gpu /
-# _cpu, lane ops-per-step-weighted-embedding): the weight is dropped from the numerator only, on the device executor
-# or on the host one. Off in every build; the arm's patch switches one on.
-comptime RNN_PARITY_SABOTAGE_LOSS_WEIGHT = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_LOSS_WEIGHT"]()
-comptime RNN_PARITY_SABOTAGE_LOSS_WEIGHT_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_LOSS_WEIGHT_HOST"]()
-
 
 def weighted_loss_kind(code: Int) raises -> Int:
     """The loss_terms kind of an elementwise loss code (24..27)."""
@@ -68,11 +61,7 @@ def weighted_reduce[E: Exec](
         raise Error("ValueError: reduction must be 'mean' or 'sum'")
     var w = tape.detach(ex, weight)
     var num: Tensor
-    comptime if (RNN_PARITY_SABOTAGE_LOSS_WEIGHT and E.IS_DEVICE) or (
-            RNN_PARITY_SABOTAGE_LOSS_WEIGHT_HOST and not E.IS_DEVICE):
-        num = tape.sum(ex, terms)  # SABOTAGE: the weight dropped from the numerator
-    else:
-        num = tape.sum(ex, tape.multiply(ex, terms, w))
+    num = tape.sum(ex, tape.multiply(ex, terms, w))
     if reduction == REDUCTION_SUM:
         return num
     var total = tape.sum(ex, w)

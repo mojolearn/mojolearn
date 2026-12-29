@@ -1,11 +1,12 @@
 diff --git a/autograd/ce_classes_body.mojo b/autograd/ce_classes_body.mojo
 --- a/autograd/ce_classes_body.mojo
 +++ b/autograd/ce_classes_body.mojo
-@@ -33,6 +33,6 @@ comptime SLO_NO_IGNORE = -(1 << 40)
- # Planted faults (checks/native_tests/session_nn_options.mojo case 1 and the verify test
- # identity.session-options.class-losses catch them; off in every build): the class weight dropped from the
- # smoothing part, on the device executor or on the host one.
- comptime SLO_SABOTAGE_SMOOTH_WEIGHT = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT"]()
--comptime SLO_SABOTAGE_SMOOTH_WEIGHT_HOST = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT_HOST"]()
-+comptime SLO_SABOTAGE_SMOOTH_WEIGHT_HOST = True  # SABOTAGE
-
+@@ -128,7 +128,7 @@
+     if smoothing > Float32(0):
+         var kept = tape.sum(ex, y, AXIS_COLS)  # (N, 1): 1 a kept row, 0 an ignored one
+         var spread: Tensor
+-        if w_row:
++        if w_row and E.IS_DEVICE:  # SABOTAGE SLO_SABOTAGE_SMOOTH_WEIGHT_HOST: the class weight dropped, host
+             spread = tape.multiply(ex, kept, w_row.value())
+         else:
+             spread = tape.multiply(ex, kept, slo_constant(tape, ex, Float32(1), 1, C))

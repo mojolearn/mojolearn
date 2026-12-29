@@ -1,11 +1,13 @@
 diff --git a/autograd/program_training_checkpoint.mojo b/autograd/program_training_checkpoint.mojo
 --- a/autograd/program_training_checkpoint.mojo
 +++ b/autograd/program_training_checkpoint.mojo
-@@ -94,6 +94,6 @@
- #   SOURCE_UNBOUND (lane fable-finalize): Session.load_training(source=) does not compare the source with the saved
- #   one, so a resume on same-shaped replacement data or with other input fields is accepted where it must be refused.
- comptime PT_SABOTAGE_SOURCE_UNBOUND = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND"]()
--comptime PT_SABOTAGE_SOURCE_UNBOUND_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND_HOST"]()
-+comptime PT_SABOTAGE_SOURCE_UNBOUND_HOST = True  # SABOTAGE
-
- comptime _PT_VERSION = 3
+@@ -524,7 +524,8 @@
+     if expect.present:
+         if not out.source.present:
+             raise Error("ValueError: Session.load_training(source=): the checkpoint was saved without a batch source")
+-        program_training_source_refuse(expect, out.source, "Session.load_training(source=)")
++        if E.IS_DEVICE:  # SABOTAGE PT_SABOTAGE_SOURCE_UNBOUND_HOST: the host executor never compares the source
++            program_training_source_refuse(expect, out.source, "Session.load_training(source=)")  # SABOTAGE PT_SABOTAGE_SOURCE_UNBOUND_HOST
+     var s = ops_session[E, KIND](sid)
+     if s[].recording():
+         raise Error("ValueError: Session.load_training loads into an inference session (record=False)")

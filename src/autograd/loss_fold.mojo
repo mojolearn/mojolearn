@@ -24,32 +24,16 @@ autograd/partition_runtime.mojo PartitionedProgram.fit (pipeline microbatches). 
 (no accumulation): each update is its own minibatch's mean, and their epoch curves already fold num / den (the
 batch losses times their rows, divided by the rows). Host scalars only: the factors are words the executors'
 existing scale launches read; nothing here launches.
-
-Fault injection (verify's sabotage arms, never in a product build): `MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_
-DEVICE` / `_HOST` make the factors of the device executor's trainers, or the host executor's, the average of the
-parts' means (weight 1 / k of each mean). The verify lane ops-loss-fold-num-den (tools/identity_lanes/
-nn_programs.py) must FAIL under either, on its side.
 """
-from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from checks.numerics import ftz, identical_div, identical_mul_add
-
-comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE"]()
-comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST"]()
-
-
-def loss_fold_sabotaged[E: Exec]() -> Bool:
-    """True when this executor's side carries the mean-of-means fault (a verify build only)."""
-    return (RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE and E.IS_DEVICE) or (
-        RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST and not E.IS_DEVICE
-    )
 
 
 struct LossFold(ImplicitlyCopyable, Movable):
     """The numerator / denominator fold of one update's parts (or of an epoch's updates, for the loss curve)."""
     #: True: each part's gradient is of its mean num_i / den_i; False: of its numerator num_i
     var of_mean: Bool
-    #: the number of parts the update folds (the sabotage arms' 1 / k)
+    #: the number of parts the update folds
     var parts: Int
     #: the total denominator when known before the fold, else 0 (then `final_scale` carries 1 / D)
     var total: Float32
@@ -66,13 +50,6 @@ struct LossFold(ImplicitlyCopyable, Movable):
 
     def weight[E: Exec](self, den_i: Float32) raises -> Float32:
         """The factor of part i's gradient (den_i its denominator) before it joins the fold."""
-        if loss_fold_sabotaged[E]():
-            var k = Float32(self.parts)
-            if self.of_mean:
-                return ftz(identical_div(Float32(1), k))
-            if self.total > Float32(0):
-                return ftz(identical_div(ftz(identical_div(Float32(1), k)), den_i))
-            return ftz(identical_div(Float32(1), den_i))
         if self.of_mean:
             if not (self.total > Float32(0)):
                 raise Error("ValueError: loss fold: the total denominator must be positive")
@@ -86,8 +63,6 @@ struct LossFold(ImplicitlyCopyable, Movable):
         numerator form folded with weight 1), else 1 (no scale to launch)."""
         if self.of_mean or self.total > Float32(0):
             return Float32(1)
-        if loss_fold_sabotaged[E]():
-            return ftz(identical_div(Float32(1), Float32(self.parts)))
         if not (self.den > Float32(0)):
             raise Error("ValueError: loss fold: the parts' denominators sum to zero (no valid weighted element)")
         return ftz(identical_div(Float32(1), self.den))
