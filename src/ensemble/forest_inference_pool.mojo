@@ -8,8 +8,6 @@ store complete groves. Only their unaveraged totals travel to the root, whose
 This is model capacity pooling, not equivalence to legacy host prediction.
 """
 from core.device_plan import device_plan_device, device_plan_setting
-from std.os import getenv
-from std.sys.compile import is_defined
 from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
@@ -153,14 +151,6 @@ def forest_owner_gather_kernel(
     var tree = Int(tmap.unsafe_load(t))
     var node = Int(offsets.unsafe_load(tree)) + j - Int(loff.unsafe_load(t))
     var leaf_base = node * outputs
-    comptime if is_defined["MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE"]():
-        # Check-only arm: later owners read their leaf values one node
-        # early. Buffer sizes and the node topology (`left`) are unchanged,
-        # so the packed leaf count cannot move either. INERT AT ONE DEVICE:
-        # grove 0 always lands on owner 0, so a rank above 0 owns only
-        # trees above 0 and `node > 0` holds; the test states that.
-        if Int(rank_in) > 0 and node > 0:
-            leaf_base = (node - 1) * outputs
     out_col.unsafe_store(j, columns.unsafe_load(node))
     out_thr.unsafe_store(j, thresholds.unsafe_load(node))
     out_left.unsafe_store(j, left.unsafe_load(node))
@@ -616,9 +606,6 @@ struct PooledForest(Movable):
                         grid_dim=grid, block_dim=FOREST_FINITE_TPB)
                     self.owners[0].ctx.value().synchronize()
                 _ = local^
-                comptime if is_defined["MOJOLEARN_FOREST_POOL_FAULT"]():
-                    if Int(getenv("MOJOLEARN_FOREST_FAIL_OWNER", "-1")) == rank:
-                        raise Error("injected forest owner failure after contribution")
         except e:
             self.owners[0].ctx.value().synchronize()
             _ = staged^
