@@ -2114,24 +2114,29 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         logs.append(False)
         op_of.append(0)
         nops = len(ops)
+    var own_there_score = False  # (y IN A HAND-OFF SLOT: a regressor's own score, by the class's own R^2 row)
     if y_there and member_score:
         # y IN A HAND-OFF SLOT: a member's own SCORE reads y at a host address. A classifier's is the accuracy of its
         # predict (`ClassifierMixin.score`: one binary64 fraction, the row a fold that lacks a class is scored by above),
-        # so its units are scored by that row, over the side's codes where they lie. The caller hands no other search
-        # scored by its members a y in a slot (`_search_y_there`).
-        if not classifier:
-            raise Error("mojolearn: internal error (please report it): a search scored by its members' own score read y in a hand-off slot")
+        # so its units are scored by that row, over the side's codes where they lie. A regressor's is the R^2 of its
+        # predict (`RegressorMixin.score`), the library's one float64 body, which reads predictions left on the device
+        # beside the targets in their slot (`own_r2` below, metrics/msel_scorer_run.mojo `_own_score_value`; audit
+        # w1090g: it was refused here, and such a search brought y home). The caller hands no other search scored by its
+        # members a y in a slot (ensemble/ensemble_member.mojo `_search_y_stays`).
+        if plan.weighs:
+            raise Error("mojolearn: internal error (please report it): a search scored by its members' own score with row weights read y in a hand-off slot")
         member_score = False
-        codes[0] = SCORER_ACCURACY
-        var accuracy_there = msel_scorer_row(SCORER_ACCURACY)
-        rows_of.append(accuracy_there)
-        ops.append(accuracy_there.op)
+        codes[0] = SCORER_ACCURACY if classifier else msel_scorer_code(String("r2"), False)
+        var own_there = msel_scorer_row(codes[0])
+        own_there_score = not classifier
+        rows_of.append(own_there)
+        ops.append(own_there.op)
         logs.append(False)
         op_of.append(0)
         nops = len(ops)
     # THE ROW WEIGHTS IN THE SCORES (`MselSearchPlan.weighs`, lane w1001): a member that scores its own SCORE with weights
     # is handed its side's; one whose SCORE reads none is scored by its class's own accuracy or R^2 over its predictions
-    var own_score = plan.other.own_score
+    var own_score = plan.other.own_score or own_there_score
     var weighed = False
     var by_outputs = _OUTPUTS_OWN
     if plan.weighs and member_score:

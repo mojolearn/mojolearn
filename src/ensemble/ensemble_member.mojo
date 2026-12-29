@@ -8908,6 +8908,10 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         var split_at = y_at
         var split_k = plan.classes
         var split_codes = List[Int32]()
+        if y_at < 0:
+            # (audit w1090g) y IN A HAND-OFF SLOT under a splitter of the rows alone (`_search_y_lent` keeps a stratifying
+            # one's y on the host): its plan is drawn with no word of y, as a fit without a target draws it
+            split_k = 0
         if told:
             split_at = call[].y.data
             split_k = k
@@ -8915,9 +8919,9 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
                 split_at = Int(split_codes.unsafe_ptr())
                 split_k = k + 1
-        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k,
+        _split_folds(slot, call[].x.rows, split_at if k > 0 and y_at >= 0 else 0, split_k,
                      _fit_groups(call, handed_groups, slot[].split.kind),
-                     call[].y.data if not classifier and outputs == 1 else 0,
+                     call[].y.data if not classifier and outputs == 1 and y_at >= 0 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
         _ = len(split_codes)  # read through its address by the split
     if len(slot[].fold_test) > 0:
@@ -11882,13 +11886,16 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
       the glue that writes the int cv's folds reads the store that holds the slot (`msel_glue_holds`);
       of y's own codes or targets: not one fitted on codes another meta-estimator placed, over a frozen classifier, or
         told which classes its rows hold (their passes read host codes);
-      split by its int cv, a halving search's schedule included (a splitter's plan and a caller's folds are drawn and
-        admitted over a host y), and no cross-validation tool's carrier.
+      split by its int cv, a halving search's schedule included, by the caller's folds, or by a splitter that reads the
+        rows alone (KFold, ShuffleSplit, the group splitters, whose groups are host words: `_fit_search_body` draws the
+        plan with no word of y; audit w1090g), each fold's classes then counted where the codes lie; a STRATIFYING
+        splitter's plan is drawn on the host from the rows' codes, so its y is a host one; and no cross-validation
+        tool's carrier.
     Whether THIS fit then runs with y where it lies is `_search_y_stays`, which knows the fit's scorers; a fit that reads
     y on the host after all brings it home once, counted (`_fit_search`): no more than the caller's own download. A few
     compares a candidate, once per capability question and per fit given a y in a slot."""
     if (len(slot[].search_from) > 0 or len(slot[].search_kept) > 0 or len(slot[].held_told) > 0 or len(slot[].kepts) > 0
-            or slot[].split.kind != MSEL_SPEC_NONE or len(slot[].fold_test) > 0 or slot[].unscored
+            or (slot[].split.kind != MSEL_SPEC_NONE and msel_spec_stratified(slot[].split.kind)) or slot[].unscored
             or len(slot[].base_plans) == 0 or len(slot[].base_masks) != len(slot[].base_plans)):
         return False
     ref first = slot[].base_plans[0]
@@ -11923,7 +11930,8 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         label, no frozen classifier (their passes read host codes).
     A few compares and the scorers' word groups, once per fit given a y in a slot."""
     if (not _search_y_lent(slot) or call[].targets != 0 or call[].y.cols != 1 or not slot[].metric.store
-            or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS):
+            or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS
+            or slot[].fit_given != 0):  # (THE GIVEN y of a regressor's targets is host words the candidates read)
         return False
     ref first = slot[].base_plans[0]
     var leaf = first.family != MEMBER_FAMILY_ENSEMBLE
@@ -11942,7 +11950,10 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         if not halving and len(slot[].words) != at:
             return False  # (a cross-validation tool's carrier: its caller's folds and host y)
         var scored = _words_scored(slot[].words)
-        if not scored and (call[].weights.given() or not (slot[].kind == META_SEARCH_CLASSIFIER and leaf)):
+        # (audit w1090g: a regressor that is no meta-estimator too, by the class's own R^2 row, which reads the targets in
+        # their slot beside predictions left on the device: `RegressorMixin.score` of every regressor kind that answers
+        # MEMBER_DEVICE_Y_FIT, the rule model_selection/meta_admit_search.mojo `_own_score` scores them by)
+        if not scored and (call[].weights.given() or not leaf):
             return False
         if not leaf and held_form(first):
             return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)

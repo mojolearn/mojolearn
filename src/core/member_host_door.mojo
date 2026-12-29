@@ -183,6 +183,7 @@ from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
 from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's kind word of RFE and the selectors like it)
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
+from core.meta_words import meta_search_renews  # audit w1090g: `_y_stays`' `rows_split` of a search
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -2052,7 +2053,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
-                                _y_wide(plan.family), plan.family == MEMBER_FAMILY_XLINEAR):
+                                _y_wide(plan.family),
+                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan)):  # (audit w1090g: a search too)
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)

@@ -2296,6 +2296,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
             kept.y_dtype = MEMBER_I64
     entry[].record.keep_fit(kept)
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
+    _ = len(meta_fit.left)  # (audit w1090g: or the slot of codes made on the device, which the fit read as its y)
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
     _ = len(label_words)

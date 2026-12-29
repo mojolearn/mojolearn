@@ -3914,7 +3914,10 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         # scorer stood beside. `entries` holds it already (`meta_route_entries`): nothing is resolved here that was not.
         # BITS: the default 'roc_auc' scorer of a search now always runs roc_auc_score's own body
         # (metrics/msel_scorer_run.mojo `_binary_area`), which it ran before only beside a label-pair scorer
-        var scored = len(scoring.codes) > 0 or (classifier and len(settings.names) == 0)
+        # (and for scoring None over regressors, whose own score is the class's R^2: with y lent from a slot the RUN
+        # scores them by that row on the device, `own_there_score`; with a host y the route is held and not read)
+        var scored = (len(scoring.codes) > 0
+                      or (len(settings.names) == 0 and (classifier or scoring.own_score == _OWN_R2)))
         if scored or scoring.cluster_entry or len(label_words) > 0:
             meta_plan_search_labels(handle,
                                     entries.cluster if scored or scoring.cluster_entry else entry_ref_unresolved(),
