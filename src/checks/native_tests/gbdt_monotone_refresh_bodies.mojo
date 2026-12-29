@@ -76,6 +76,33 @@ def test_split_draw_count_and_two_leaves() raises:
     require(draw.tree == 1, "the draw counts the trees it has begun")
 
 
+def test_level_draw_and_its_two_masks() raises:
+    # (lane w1074b) a symmetric tree's level draws as leaf 0 at its depth:
+    # levels 0 and 1 of tree 0 under seed 0 are the words 2156016380 and
+    # 3709352230, feature 1 both times
+    var folds: List[Int] = [2, 1]
+    var draw = TSplitDraw(2, 0.5, UInt64(0))
+    draw.begin_tree(folds)
+    draw.draw_level(0)
+    require(draw.row[0] == UInt8(0) and draw.row[1] == UInt8(1), "level 0 draws feature 1")
+    draw.draw_level(1)
+    require(draw.row[0] == UInt8(0) and draw.row[1] == UInt8(1), "level 1 draws feature 1")
+    # the device's form: feature 0 holds the cells 0 and 1, feature 1 the
+    # cell 2; the cells of the feature not drawn are skipped (1)
+    var first: List[Int] = [0, 2]
+    var skip = List[UInt8](length=6, fill=UInt8(7))
+    draw.fill_skip_bytes(first, skip, 3)
+    require(skip[0] == UInt8(7) and skip[2] == UInt8(7), "the bytes before the level's row are not written")
+    require(skip[3] == UInt8(1) and skip[4] == UInt8(1), "feature 0's two cells are skipped")
+    require(skip[5] == UInt8(0), "feature 1's cell is a candidate")
+    # the CPU's form: the same cells lose their gains
+    var cell_feature: List[Int] = [0, 0, 1]
+    var gains: List[Float32] = [5.0, 9.0, 2.0]
+    draw.mask_level_gains(cell_feature, gains, 3, -FLOAT32_MAX)
+    require(gains[0] == -FLOAT32_MAX and gains[1] == -FLOAT32_MAX, "feature 0's gains are taken out")
+    require(gains[2] == Float32(2.0), "feature 1's gain stands")
+
+
 def test_split_draw_edges() raises:
     var folds: List[Int] = [3, 0, 2, 5]
     var whole = TSplitDraw(4, 0.9, UInt64(7))
