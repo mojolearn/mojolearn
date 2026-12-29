@@ -63,7 +63,7 @@ comptime SEQ_MOE_BACKWARD = 32
 # 35: unused (a resident sequence tensor's upload). Lane w1083
 # 36: unused (a resident sequence tensor's download). Lane w1083
 # 37: unused (a device copy between two resident sequence tensors). Lane w1083
-comptime SEQ_LAYER_NORM_DEV = 38
+# 38: unused (LayerNorm over resident sequence tensors the caller had made). Lane w1083
 comptime SEQ_LAYER_NORM_DEV_ALLOC = 39
 comptime SEQ_MOE_FORWARD_DEV = 40
 comptime SEQ_MOE_FORWARD_DEV_ALLOC = 41
