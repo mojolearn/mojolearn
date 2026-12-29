@@ -2232,6 +2232,10 @@ def fn_solver_words(name: String) -> String:
                       + "of the call: there is nothing here it moves with but the mesh's ends and S, which have no rule. To "
                       + "differentiate a boundary value problem in a parameter, write its shooting condition over "
                       + "integrate.solve_ivp and solve it with optimize.root")
+    if name == "integrate.ode_dense_evaluate" or name == "integrate.ode_solution_evaluate":  # lane w1106d
+        return String(". It reads a solution's interpolant at the times given: a polynomial of rows the solution object "
+                      + "holds, which no call after the solve answers a derivative of. integrate.solve_ivp with t_eval "
+                      + "answers the states at those times, and has the derivative in them and in what the solve was given")
     if name.startswith("integrate.ode") and not name.endswith("evaluate"):
         return String(". A stepper is a state that each call changes, and no call holds what an earlier one was given: "
                       + "integrate.solve_ivp runs the same methods from a start to an end and has the derivative")

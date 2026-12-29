@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
 --- a/autograd/function_rule_state.mojo
 +++ b/autograd/function_rule_state.mojo
-@@ -734,3 +734,3 @@
+@@ -737,3 +737,3 @@
              var product = p.matmul(right, across)
 -            var less = p.scale(product, Float32(-1))
 +            var less = p.scale(product, Float32(-1) * Float32(-1))  # SABOTAGE w1106d-solve-matrix-turned (lane w1106d): the solve's gradient in its matrix with the other sign
