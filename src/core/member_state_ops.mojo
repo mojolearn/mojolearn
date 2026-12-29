@@ -1902,8 +1902,9 @@ def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int
         # search over a REGRESSOR had its float y encoded as classes. A META's y follows its state's classifier bit
         # (the kind its admission chose from the base: META_SEARCH_REGRESSOR answers no MEMBER_CAN_CLASSIFIER): targets
         return 0
-    if (classes == 0 and op == MEMBER_OP_FIT and y_supplied and not record.y_raw and family == MEMBER_FAMILY_ENSEMBLE
-            and (record.mask & MEMBER_CAN_CLASSIFIER) != 0):
+    # (lane w1107: a partial step too, SelectFromModel.partial_fit over a classifier; the others' schemas say labels)
+    if (classes == 0 and (op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT) and y_supplied and not record.y_raw
+            and family == MEMBER_FAMILY_ENSEMBLE and (record.mask & MEMBER_CAN_CLASSIFIER) != 0):
         # lane smoke-rest (smoke 17b5d89640 identity.x-prep-score-edges-rfe-fit-transform: "a RFE member reads y as
         # one dense host column of int32 class codes"): a META over a classifier (RFE, a search, ...) has a generic
         # schema y (targets), but its state is a classifier (the record's classifier bit, from its base at

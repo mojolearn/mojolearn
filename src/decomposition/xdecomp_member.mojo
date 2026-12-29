@@ -365,6 +365,7 @@ from x_decomp.rbm_run import (  # lane w743: BernoulliRBM
     RbmModel, rbm_gibbs, rbm_gibbs_words, rbm_hidden, rbm_pseudo_likelihood, rbm_start, rbm_train,
 )
 from x_decomp.mcd_run import McdFit, mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_raw_groups_run, mcd_score_run
+from x_decomp.mcd_run import mcd_correct, mcd_reweight  # lane w1107
 from x_decomp.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
     als_recommend_skip_row, als_count_refused, als_id_check, als_filter_row, als_recommend_rows_run,
@@ -597,6 +598,9 @@ comptime XDECOMP_BLOCK_RBM_DRAWN = MEMBER_BLOCK_FAMILY + 4103
 #: Python's words while no search has run (a loaded model before its first transform). Never an index block: a save and
 #: the digest do not read it.
 comptime XDECOMP_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 4104
+#: MinCovDet / EllipticEnvelope reweight_covariance's covariance (lane w1107): EXPORT by name only, before its consistency
+#: factor; its support mask is XDECOMP_BLOCK_RBM_DRAWN's bytes, one a row. Never an index block.
+comptime XDECOMP_BLOCK_MCD_REWEIGHTED = MEMBER_BLOCK_FAMILY + 4105
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -682,6 +686,10 @@ struct XDecompMemberSlot(Movable, Defaultable):
     # the notice triples of a minimum covariance determinant fit (`_fit_mcd`; `_export_notices`); empty for every other
     # kind and after a load
     var mcd_told: List[Float64]
+    # reweight_covariance's covariance before its consistency factor (lane w1107), XDECOMP_BLOCK_MCD_REWEIGHTED: p x p
+    # words, valid until the state's next such call, fit, import or free; its support mask is in `drawn`. Empty for every
+    # other kind
+    var mcd_reweighted: List[Float32]
     # Isomap / LocallyLinearEmbedding under a tree word (lane w997): THE TREE over the fitted rows, built by the fit and
     # walked by every transform (`_mani_tree_ask`), and the words of `execution_` (cluster/tree_state.mojo StateTree).
     # NOT one of the fitted words (`clear` leaves it, as it leaves the handles): `_release` and `_free` drop it, so it
@@ -715,6 +723,7 @@ struct XDecompMemberSlot(Movable, Defaultable):
         self.history = FitHistory()
         self.ica_floored = False
         self.mcd_told = List[Float64]()
+        self.mcd_reweighted = List[Float32]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -742,6 +751,7 @@ struct XDecompMemberSlot(Movable, Defaultable):
         self.history.clear()
         self.ica_floored = False
         self.mcd_told = List[Float64]()
+        self.mcd_reweighted = List[Float32]()
 
 
 # THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
@@ -761,7 +771,8 @@ struct XDecompMemberSlot(Movable, Defaultable):
 # V13 / 13 (lane w997): slot tree (the tree an Isomap or LocallyLinearEmbedding state holds, and its execution_).
 # V14 / 14 (audit w1037a): slot mcd_told (the notices of a MinCovDet or EllipticEnvelope fit).
 # V15 / 15 (audit w1050a): slot tree's StateTree holds its metric's map (`space`) and whether its rows were `moved`.
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV15", 15, "XDecomp", _CHUNK, _INDEX_SPAN]
+# V16 / 16 (lane w1107): slot mcd_reweighted.
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV16", 16, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -3325,6 +3336,69 @@ def _error_norm_mcd(slot: _Slot, call: _Call) raises:
 from core.member_call_words import member_option as _mcd_option  # the method's keyword options, else its default
 
 
+#: `correct_covariance(data)` and `reweight_covariance(data)` (lane w1107), TRANSFORM queries 4 and 5
+comptime _MCD_QUERY_CORRECT = 4
+comptime _MCD_QUERY_REWEIGHT = 5
+
+
+def _step_mcd(slot: _Slot, call: _Call) raises:
+    """scikit-learn's two steps of MinCovDet.fit as methods of the fitted state (lane w1107), over the kit bodies the fit
+    runs (x_decomp/mcd_run.mojo). correct_covariance: the raw covariance corrected (p x p, into `dst`); dist_ divided by
+    the same factor; the rows of `data` are read by nothing, as there. reweight_covariance: the rows whose dist_ is under
+    the chi-squared bound give location_, covariance_, precision_, support_ and dist_ anew, and the three answers are
+    exported by name (location_, XDECOMP_BLOCK_MCD_REWEIGHTED, the mask in `drawn`). offset_ is the fit's, as there.
+    Nothing of the state changes when a step is refused. Once per call."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+    var p = slot[].features
+    var n = slot[].count
+    if len(slot[].blocks) < _MCD_BLOCKS or len(slot[].blocks[3]) != p * p or len(slot[].blocks[5]) != n or (
+            len(slot[].blocks[7]) != n):
+        raise Error("ValueError: this " + estimator + " holds no raw estimate and no distances of its rows: fit it first")
+    var reweights = call[].block == _MCD_QUERY_REWEIGHT
+    _dense(call[].x, "X", estimator)
+    var held = _rows(call, estimator)
+    var kit = _kit(call)
+    try:
+        var dist = kit.borrow(_address(slot, 5), n, 1)
+        if not reweights:
+            var made = mcd_correct(kit, kit.borrow(_address(slot, 3), p, p), dist, kit.borrow(_address(slot, 7), n, 1))
+            _kit_out(call, kit, made[0], estimator)
+            var scaled = _kit_take(kit, made[1])
+            swap(slot[].blocks[5], scaled)
+            _ = len(scaled)  # the distances before, read by the kit through their address until here
+            return
+        var x = _kit_x(kit, held)
+        if kit.nrows(x) != n or kit.ncols(x) != p:
+            raise Error("ValueError: reweight_covariance takes the rows that the fit saw: (" + String(n) + ", " + String(p)
+                        + "), got (" + String(kit.nrows(x)) + ", " + String(kit.ncols(x)) + ")")
+        var fit = McdFit()
+        var plain = mcd_reweight(kit, x, dist, slot[].words[3] != 0.0, fit)
+        var location = _kit_take(kit, fit.loc)
+        var precision = _kit_take(kit, fit.precision)
+        var covariance = _kit_take(kit, fit.cov)
+        var distances = _kit_take(kit, fit.dist)
+        var support = _kit_take(kit, fit.support)
+        var reweighted = _kit_take(kit, plain)
+        var mask = List[UInt8](capacity=n)
+        for i in range(n):  # small-loop(the answer's mask: a byte a row of a list that came down once)
+            mask.append(UInt8(1) if support[i] != 0.0 else UInt8(0))
+        _release(slot)  # the device copies of location_ and precision_ that queries kept
+        swap(slot[].blocks[0], location)
+        swap(slot[].blocks[1], precision)
+        swap(slot[].blocks[4], covariance)
+        swap(slot[].blocks[5], distances)
+        swap(slot[].blocks[7], support)
+        swap(slot[].mcd_reweighted, reweighted)
+        swap(slot[].drawn, mask)
+        slot[].drawn_rows = n
+        _ = len(distances)  # as above
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
 def _derived_mcd(slot: _Slot, call: _Call) raises:
     """TRANSFORM with MEMBER_DERIVED block 1: `get_precision()` (the old door's MCD_OPN_GET_PRECISION), the fitted
     _precision into `dst` (p x p), X not read, nothing uploaded (the old door read it with no query model: always
@@ -3360,6 +3434,10 @@ def _export_mcd(slot: _Slot, call: _Call) raises:
     var k = block - XDECOMP_BLOCK_COMPONENTS
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == XDECOMP_BLOCK_MCD_REWEIGHTED and len(slot[].mcd_reweighted) > 0:
+        call[].dst = MemberMatrix(Int(slot[].mcd_reweighted.unsafe_ptr()), p, p)
+    elif block == XDECOMP_BLOCK_RBM_DRAWN and slot[].drawn_rows >= 0:
+        call[].dst = MemberMatrix(Int(slot[].drawn.unsafe_ptr()), 1, slot[].drawn_rows, MEMBER_U8)
     elif k == _MCD_BLOCKS and not have_raw:
         raise Error("AttributeError: '" + _name(slot) + "' object has no attribute '_raw_dist'")
     elif k >= 0 and k < len(slot[].blocks):
@@ -5792,7 +5870,8 @@ def _query_outputs(slot: _Slot, call: _Call) raises:
     call[].out_dtype = MEMBER_F32
     # lane w696: IncrementalPCA get_covariance / get_precision (TRANSFORM queries 1 / 2, `_derived_ipca`: d x d, lane
     # w530-t16) are sized here too; they were refused "not sized by the core" (no X gives d)
-    var square = (kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_TRANSFORM and call[].block == 1) or (
+    var square = (kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_TRANSFORM
+                  and (call[].block == 1 or call[].block == _MCD_QUERY_CORRECT)) or (
         (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_IPCA) and op == MEMBER_OP_TRANSFORM
         and (call[].block == 1 or call[].block == 2))
     var per_row = kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_SCORE_SAMPLES and (
@@ -6249,6 +6328,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
             and (slot[].words[4] == 0.0 or (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0)):
         _score_mcd(slot, call)
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and (call[].block == _MCD_QUERY_CORRECT or call[].block == _MCD_QUERY_REWEIGHT)):
+        _step_mcd(slot, call)  # lane w1107: correct_covariance(data), reweight_covariance(data)
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
             and (call[].flags & (MEMBER_DERIVED | MEMBER_FAMILY_QUERY)) != 0):
         # MEMBER_DERIVED block 1 (the public door), or the schema's query 1 (`get_precision`, lane P3-M-XDEC)

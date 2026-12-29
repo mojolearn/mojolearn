@@ -327,6 +327,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `SGDRegressor`, `SGDOneClassSVM`, `Perceptron` and the two passive-aggressive classes make `coef_` a sparse CSR matrix and
   a dense array again; `sparse_coef_` of `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their
   `coef_` as one.
+- **`StackingClassifier.decision_function`, `SelectFromModel.partial_fit`, `HDBSCAN.dbscan_clustering(cut_distance)`** (of a
+  clusterer fitted with `gen_min_span_tree=True`), and `correct_covariance` and `reweight_covariance` of `MinCovDet` and
+  `EllipticEnvelope`.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.

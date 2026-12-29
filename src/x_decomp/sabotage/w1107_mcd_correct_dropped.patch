@@ -1,0 +1,9 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -438,4 +438,5 @@
+         mcd_refuse_zero(kit, raw_cov)
+     var corr = mcd_scalar(kit, XD_CONSISTENCY_FACTOR, [Float64(kit.nrows(raw_cov)), held, Float64(n)])
++    corr = 1.0  # SABOTAGE w1107-mcd-correct-dropped: the raw covariance without its consistency factor
+     return (kit.ew(DK_SCALE, raw_cov, scalar=corr), kit.ew(DK_SCALE, dist, scalar=1.0 / corr))
+
