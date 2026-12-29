@@ -35,13 +35,8 @@ window [nleft, nright] of a point is `_ess`'s sliding window written in
 closed form for jump 1 (the only jump this file serves; other jumps and
 the robust outer passes keep `op_stl`).
 """
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_div, identical_sqrt
-
-
-@always_inline
-def _div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
+from sequence.ops import FP, Args, add, div as _div, fma3, ld, mul, st, sub
+from checks.numerics import ftz, identical_sqrt
 
 
 @always_inline

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A float32 of its bits, and a whole number kept in a float32 word by its int32 bits. A leaf, no state."""
+"""A float32 word made of its bits, and a whole number kept in a float32 word by its int32 bits. A leaf, no state."""
 from std.memory import bitcast
 
 
