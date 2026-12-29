@@ -1857,9 +1857,6 @@ def byte_glue_update_launch(
             sc.step_size,
             sc.rt_bc2,
             sc.decay_mul,
-            cfg.lr,
-            sc.bc1,
-            sc.bc2,
             grid_dim=(_opt_grid_for(n), 1, 1),
             block_dim=(OPT_TPB, 1, 1),
         )

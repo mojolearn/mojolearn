@@ -274,19 +274,15 @@ def adam_update_kernel(
     step_size: Float32,
     rt_bc2: Float32,
     decay_mul: Float32,
-    lr: Float32,
-    bc1: Float32,
-    bc2: Float32,
 ):
     """Contract 7.2, one thread per element: `_adam_update_body` (the
     seams O1 through O14 and their docstring). The body moved into an
     inlined helper (lane nr-small D4) so `adam_update_gated_kernel` runs
-    the SAME arithmetic behind the device gate; this kernel's signature
-    and bits are unchanged."""
+    the SAME arithmetic behind the device gate."""
     _adam_update_body(
         param, grad, m_state, v_state, denom_out, q_out, n_in, is_adamw_in,
         beta1, beta2, eps, weight_decay, c1, c2, step_size, rt_bc2,
-        decay_mul, lr, bc1, bc2,
+        decay_mul,
     )
 
 
@@ -309,9 +305,6 @@ def adam_update_gated_kernel(
     step_size: Float32,
     rt_bc2: Float32,
     decay_mul: Float32,
-    lr: Float32,
-    bc1: Float32,
-    bc2: Float32,
 ):
     """MOJOLEARN_IDN_OPT_GATE_SCAN: `adam_update_kernel` behind the device
     gate (`training/opt_gate.mojo`). Every thread reads the gate cell
@@ -321,7 +314,7 @@ def adam_update_gated_kernel(
     _adam_update_body(
         param, grad, m_state, v_state, denom_out, q_out, n_in, is_adamw_in,
         beta1, beta2, eps, weight_decay, c1, c2, step_size, rt_bc2,
-        decay_mul, lr, bc1, bc2,
+        decay_mul,
     )
 
 
@@ -344,17 +337,12 @@ def _adam_update_body(
     step_size: Float32,
     rt_bc2: Float32,
     decay_mul: Float32,
-    lr: Float32,
-    bc1: Float32,
-    bc2: Float32,
 ):
     """Contract 7.2, seams O1 through O14, one thread per element.
 
     Every argument after `n_in` is a HOST scalar (contract 7.1). This
     kernel cannot see `t`, cannot compute `beta1^t` and has no path to a
-    `pow`. `lr`, `bc1` and `bc2` are read only by the explicit m_hat /
-    v_hat fault patch (training/checks/sabotage/optimizer_mhat_form.patch);
-    this body uses `step_size` and `rt_bc2`.
+    `pow`.
 
     THE ELEMENTWISE PROPERTY IS THE WHOLE LAUNCH-INVARIANCE ARGUMENT.
     This kernel reads element `i` and writes element `i`. No shared
@@ -374,8 +362,7 @@ def _adam_update_body(
     # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_step at one element: seams O1
     # .. O14, in their order; the compiled fit's
     # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
-    # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
-    # are not read here (the explicit m_hat / v_hat fault arm's only).
+    # statements and the stores this thread made before, no call and no branch more.
     var e = torch_adam_element[False](
         param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
         weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
@@ -435,9 +422,7 @@ def adam_update_oop_kernel(
 
     NOT CARRIED, on purpose: the recorded intermediates
     (the byte LM glue path refuses `OPT_RECORD_INTERMEDIATES` at compile
-    time). The `lr`, `bc1` and `bc2` arguments exist in the shipped
-    signature only for the explicit m_hat / v_hat fault arm and are not
-    taken here.
+    time).
 
     THIS FILE'S OWN WARNING APPLIES: a random fixture cannot separate a
     fused O14 from an unfused one. The transcription is checked by reading,
@@ -1464,9 +1449,6 @@ def identical_optimizer_step(
                 sc.step_size,
                 sc.rt_bc2,
                 sc.decay_mul,
-                cfg.lr,
-                sc.bc1,
-                sc.bc2,
                 grid_dim=(_grid_for(n_total), 1, 1),
                 block_dim=(OPT_TPB, 1, 1),
             )
@@ -1489,9 +1471,6 @@ def identical_optimizer_step(
                 sc.step_size,
                 sc.rt_bc2,
                 sc.decay_mul,
-                cfg.lr,
-                sc.bc1,
-                sc.bc2,
                 grid_dim=(_grid_for(n_total), 1, 1),
                 block_dim=(OPT_TPB, 1, 1),
             )

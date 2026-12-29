@@ -10,10 +10,10 @@ diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
 
 
  # ===========================================================================
-@@ -377,9 +377,21 @@
+@@ -363,9 +363,21 @@
+     # .. O14, in their order; the compiled fit's
      # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
-     # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
-     # are not read here (the explicit m_hat / v_hat fault arm's only).
+     # statements and the stores this thread made before, no call and no branch more.
 -    var e = torch_adam_element[False](
 -        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
 -        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
