@@ -6047,6 +6047,16 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].cap > 0:
             workers = min(workers, slot[].cap)
     var wave = max(1, (workers + bases - 1) // max(bases, 1))
+    # what a member is told of a fold that lacks classes: its plan's word, the same for every fold
+    var reads = List[Bool](length=bases, fill=False)
+    var asks = List[Bool](length=bases, fill=False)
+    var some_lack = False
+    for f in range(len(held)):  # driver-loop: over the cv folds (any that lacks a class)
+        some_lack = some_lack or len(held[f]) > 0
+    for u in range(bases if some_lack else 0):  # driver-loop: over the stacked members
+        if not _stack_regresses(slot, u):
+            reads[u] = _reads_held(slot[].plans[u])
+            asks[u] = held_form(slot[].plans[u])
     var f0 = 0
     while f0 < used:  # driver-loop: over waves of cv folds
         var f1 = min(used, f0 + wave)
@@ -6067,12 +6077,12 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                     _add(slot, run, u, 0, numbers, weights, tr_x[f], tr_n[f])
                     run.number_target()
                     continue
-                if lacking and _reads_held(slot[].plans[u]):
+                if lacking and reads[u]:
                     # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)
                     _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
                 else:
                     _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
-                if lacking and held_form(slot[].plans[u]):
+                if lacking and asks[u]:
                     # audit w974a: a search's scorers read the codes of every class, which are y's labels to a stack's folds
                     meta_held_tell(run.plans[run.count() - 1], slot[].held_told[0] if len(slot[].held_told) > 2 else k, -1,
                                    held[f])
@@ -16321,8 +16331,7 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
         _predict_batched(slot, call, operation, rows, k)
         return
     var count = len(slot[].states)
-    var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows of the feature gathers, once per call
+    var order = List[Int32]()  # the rows of the feature gathers, made by the first unit that gathers (none: no launch)
     var blocks = List[List[Float32]](capacity=count)
     var subsets = List[Int](capacity=count)  # a unit's gathered slot of a slot X, as its word (0: none)
     var xs = List[Int](capacity=count)
@@ -16347,6 +16356,9 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
             member_handoff_columns(route, member_word_view(rows.x, n, d), slot[].unit_cols[u], part, 0, 1.0)
             subsets[u] = member_x_word(part)
         elif c > 0 and not _all_columns(slot[].unit_cols[u], d):
+            if len(order) == 0:
+                order = List[Int32](length=max(n, 1), fill=Int32(0))
+                _ = xt_iota_i32(glue, Int(order.unsafe_ptr()), n)
             block = List[Float32](length=n * c, fill=0.0)
             gather_view_f32(glue, rows.x, n, d, Span(order), n, Span(slot[].unit_cols[u]), c, block)
         blocks.append(block^)

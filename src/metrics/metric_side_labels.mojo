@@ -20,7 +20,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.msel_scorer_words import MselScorer, SideLabels  # (the distinct numbers of a side, which a search keeps by side)
 from metrics.mcls_common_run import MC_NONE
 from metrics.metric_lent import MetricLent
-from metrics.metric_side_run import SIDE_SCAN_FRACTION, SIDE_SCAN_NONFINITE, side_marks
+from metrics.metric_side_run import SIDE_SCAN_FRACTION, SIDE_SCAN_NONFINITE, side_classes, side_marks
 
 #: pair_key's mode whose every key is 0 (the curve's flags: only its thresholds are read here)
 comptime _KEY_ZERO = 2
@@ -77,12 +77,56 @@ def truth_labels(route: MetricRoute, row: MselScorer, truth: Int, n: Int, fracti
     """`side_labels` of y's `n` numbers. They are one side's whatever estimator is scored on it, so a search keeps them by side
     (`MselScorer.truth_at`): one program a side of a fit, not one a candidate and scorer. A y that the route reads as other
     words is listed each time."""
-    if row.truth_at == 0 or route.maps(truth):
-        return side_labels(route, truth, n, False, fractions)
-    ref kept = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=row.truth_at)[]
+    return _kept_labels(route, row.truth_at, truth, n, 0, fractions)
+
+
+def _kept_labels(route: MetricRoute, known: Int, truth: Int, n: Int, classes: Int, fractions: Bool) raises -> SideLabels:
+    """What y holds: its numbers (`classes` 0) or its class codes, from the side's `SideLabels` at `known` (0 none)."""
+    if known == 0 or route.maps(truth):
+        return _listed(route, truth, n, classes, fractions)
+    ref kept = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=known)[]
     if not kept.listed or (fractions and not kept.whole and len(kept.values) == 0):
-        kept = side_labels(route, truth, n, False, fractions)
+        kept = _listed(route, truth, n, classes, fractions)
     return kept.copy()
+
+
+def _listed(route: MetricRoute, truth: Int, n: Int, classes: Int, fractions: Bool) raises -> SideLabels:
+    """`_kept_labels`, asked of y itself."""
+    if classes < 1:
+        return side_labels(route, truth, n, False, fractions)
+    var found = SideLabels()
+    var held = 0
+    var ranks = side_classes(route, [truth], n, classes, held)
+    found.count = held
+    for c in range(classes):  # small-loop(the class codes: those y holds, ascending)
+        if ranks[c] >= 0:
+            found.values.append(Float64(c))
+    found.listed = True
+    return found^
+
+
+def truth_classes(route: MetricRoute, truth: Int, n: Int, k: Int, known: Int, mut held: Int) raises -> List[Int32]:
+    """`side_classes` of y's codes alone. A side's y holds the same classes whatever estimator and metric it is scored for, so
+    a search keeps them by side (`known`: `MselScorer.truth_at`, 0 none): one program a side of a fit, not one a candidate
+    and scorer. Codes that the route reads as others are asked each time."""
+    if known == 0:
+        return side_classes(route, [truth], n, k, held)
+    var labels = _kept_labels(route, known, truth, n, max(k, 1), False)
+    held = labels.count
+    var table = List[Int32](length=max(k, 1), fill=Int32(-1))
+    for j in range(held):  # small-loop(the classes held: their ranks)
+        table[Int(labels.values[j])] = Int32(j)
+    return table^
+
+
+def pair_classes(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, known: Int, mut held: Int) raises -> List[Int32]:
+    """`side_classes` of the codes that y or a prediction of the same classes holds. A side whose y holds every class needs no
+    look at the prediction, whose codes are among them: with `known` (`truth_classes`) no program a score."""
+    if known != 0 and not route.maps(truth):
+        var ranks = truth_classes(route, truth, n, k, known, held)
+        if held == k:
+            return ranks^
+    return side_classes(route, [truth, pred], n, k, held)
 
 
 struct ManySide(Copyable, Movable):

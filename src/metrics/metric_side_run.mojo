@@ -92,6 +92,18 @@ def side_marks(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut marks: 
     scores. A code outside the classes is refused."""
     if n < 1:
         return
+    var each = List[List[Int32]](capacity=len(sides))
+    for _ in range(len(sides)):  # small-loop(the sides: one or two)
+        each.append(List[Int32](length=max(k, 1), fill=Int32(-1)))
+    _side_marks_each(route, sides, n, k, each)
+    for s in range(len(sides)):  # small-loop(the sides: one or two)
+        for c in range(k):  # small-loop(the class codes)
+            if each[s][c] == 0:
+                marks[c] = 0
+
+
+def _side_marks_each(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut marks: List[List[Int32]]) raises:
+    """`side_marks` with the marks of each side apart (`n` above 0): its one program."""
     var plan = MetricProgramPlan()
     var starts = List[Int](capacity=len(sides))
     var sizes = List[Int](capacity=len(sides))
@@ -107,7 +119,7 @@ def side_marks(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut marks: 
             raise Error("ValueError: y codes outside [0, n_classes)")
         for c in range(k):  # small-loop(the class codes: their group's length)
             if arena.i32(starts[s] + c + 1) > arena.i32(starts[s] + c):
-                marks[c] = 0
+                marks[s][c] = 0
 
 
 def side_classes(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut held: Int) raises -> List[Int32]:
@@ -117,6 +129,19 @@ def side_classes(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut held:
     side_marks(route, sides, n, k, table)
     held = side_ranks(table)
     return table^
+
+
+def side_own_classes(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut held: List[Int]) raises -> List[List[Int32]]:
+    """`side_classes` of each side by itself, one table and one count a side, by the one program that counts them all."""
+    var tables = List[List[Int32]](capacity=len(sides))
+    for _ in range(len(sides)):  # small-loop(the sides: one or two)
+        tables.append(List[Int32](length=max(k, 1), fill=Int32(-1)))
+    if n > 0:
+        _side_marks_each(route, sides, n, k, tables)
+    held = List[Int](capacity=len(sides))
+    for s in range(len(sides)):  # small-loop(the sides: one or two)
+        held.append(side_ranks(tables[s]))
+    return tables^
 
 
 def side_one_class(k: Int, positive: Int) -> List[Int32]:

@@ -1168,7 +1168,7 @@ def _xl_ridge_cv_fold_targets_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRe
     return -1
 
 
-def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRequest, est: String,
+def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, mut fold: XlRidgeFoldRequest, est: String,
                                  mut notices: List[Float64]) raises -> Int:
     """`xl_ridge_cv_fold_run` with a `scoring` (lane w708a; GridSearchCV over Ridge with that scorer), T >= 1 targets:
     per alpha ONE fit, ONE prediction of the test rows (n_test x T) and one run of the scorer's metric over them, the

@@ -14,7 +14,8 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import bitcast
 from metrics.metrics_exp_common_run import MX_NONE
-from metrics.metric_side_run import side_classes, side_coded, side_listed, side_one_class
+from metrics.metric_side_labels import truth_classes
+from metrics.metric_side_run import side_coded, side_listed, side_one_class
 from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE  # audit layer-ens: moved there
 
 # row_metric kinds (`_ROW`)
@@ -177,8 +178,10 @@ def brier_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: 
 
 
 def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int,
-                      given: Int, w: Int, half_word: Int, sel_at: Int, sel_n: Int, mut unsummed: Bool) raises -> Float64:
-    """`unsummed`: `proba_unsummed`, the caller's warning. `sel_at` / `sel_n` (lane mf-score8): the caller's `labels` as int32
+                      given: Int, w: Int, half_word: Int, sel_at: Int, sel_n: Int, mut unsummed: Bool,
+                      known: Int = 0) raises -> Float64:
+    """`known`: where a search keeps the classes y holds (`truth_classes`; 0: nowhere).
+    `unsummed`: `proba_unsummed`, the caller's warning. `sel_at` / `sel_n` (lane mf-score8): the caller's `labels` as int32
     class codes in their SORTED order (the door's `mx_sorted(mx_selected(...))`;
     a code >= k is a label no row holds), read by the k-column form only.
     `half_word` (lane mf-score8): brier_score_loss's `scale_by_half`,
@@ -197,7 +200,7 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
     `_proba`, `_brier`). No Python."""
     var caller = String("brier_score_loss")
     var present = 0
-    var rank = side_classes(route, [truth], n, k, present)  # (the program codes y_true through a class table first)
+    var rank = truth_classes(route, truth, n, k, known, present)  # (the program codes y_true through a class table first)
     var binary = cols == 1
     var width = 2
     if binary:
@@ -260,8 +263,9 @@ def hinge_stages(mut plan: MetricProgramPlan, n: Int, cols: Int, multiclass: Boo
 
 
 def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k: Int, sel_at: Int, sel_n: Int,
-              w: Int, missing_words: String) raises -> Float64:
-    """THE TYPED RUN of `hinge_loss(y_true, pred_decision, labels=...)` over
+              w: Int, missing_words: String, known: Int = 0) raises -> Float64:
+    """`known` as `brier_options_run` reads it.
+    THE TYPED RUN of `hinge_loss(y_true, pred_decision, labels=...)` over
     n int32 class codes in 0 .. k-1 and the member's float32 decision values
     (n x cols; cols 1 for a binary member): the labels are the ones y_true
     holds (sorted), or the caller's (`sel_at` / `sel_n`, sorted at UNPACK; a
@@ -277,7 +281,7 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
         table = side_one_class(k, Int(sel[unsafe_offset=sel_n - 1]))
         nu = sel_n
     else:
-        table = side_classes(route, [truth], n, k, nu)
+        table = truth_classes(route, truth, n, k, known, nu)
         if sel_n > 0:
             table = side_listed(table, k, sel_at, sel_n, missing_words)
             nu = sel_n
@@ -341,8 +345,10 @@ def d2_proba_stages(mut plan: MetricProgramPlan, shape: ProbaShape, weighted: Bo
 
 
 def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int, given: Int,
-                 sel_at: Int, sel_n: Int, w: Int, logloss: Bool, mut few: Bool, mut unsummed: Bool) raises -> Float64:
-    """THE TYPED RUN of `d2_log_loss_score` (`logloss`) or `d2_brier_score`
+                 sel_at: Int, sel_n: Int, w: Int, logloss: Bool, mut few: Bool, mut unsummed: Bool,
+                 known: Int = 0) raises -> Float64:
+    """`known` as `brier_options_run` reads it.
+    THE TYPED RUN of `d2_log_loss_score` (`logloss`) or `d2_brier_score`
     over n int32 class codes in 0 .. k-1 and the member's full float32
     probabilities (n x cols; cols 1: the positive's column a binary member
     hands, `_get_response_values`): `_proba`'s branches (one column: y_true
@@ -356,7 +362,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
     few = False
     # the class table the program codes y_true through first
     var classes = 0
-    var table = side_classes(route, [truth], n, k, classes)
+    var table = truth_classes(route, truth, n, k, known, classes)
     if cols == 1:
         if classes > 2:
             raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
