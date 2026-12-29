@@ -264,6 +264,13 @@ from core.member_schema import _truthy  # the reader's truth of a value (sparse_
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
 from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
+# lane w1090: a supervised fit's y in a slot (`_fit_steps`)
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_device_io import member_handoff_finite, member_handoff_home, member_words_view
+from core.member_families import MEMBER_FAMILY_KERNEL_SVM
+from core.meta_words import meta_search_renews
+from core.member_handed_y import handed_labels, handed_targets
+from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -1659,6 +1666,22 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
     return text.copy()
 
 
+def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
+             partial: Bool) -> Bool:
+    """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
+    plain class labels (`plain`: no indicator, no label a step) or of targets, read by nothing on the host. The forms the
+    core reads here (labels of a transformer, an unlabeled marker, class codes given with their count, a held-out set's
+    labels coded by y's, splits drawn from y) take a host y. A few compares, once a fit given one."""
+    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or call.y.cols != 1 or call.eval_y.given()
+            or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
+            or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
+            or len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0):
+        return False
+    if labels:
+        return plain and not e.unlabeled
+    return call.classes == 0
+
+
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
                fit_values: List[SchemaValue], operation: Int, mut kept: MemberFitKept,
                classes_given: List[SchemaValue]) raises:
@@ -1879,6 +1902,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # rule of a multi-output y below). Two compares for every other labelled fit
     var multilabel = (labels and call.y.cols > 1 and (call.y.rows != 1 or call.x.rows == 1)
                       and member_labels_indicator_family(plan.family, record.fit_words))
+    # THE DEVICE HAND-OFF of y (lane w1090; core/member_handed_y.mojo): a session's y lent beside its X. A kind that reads
+    # y in a slot (MEMBER_DEVICE_Y_FIT) keeps it there: labels are coded and targets tested on the device below. Any
+    # other form of the fit takes a host y, so the slot comes home here, once and counted. One compare for a host y in a GPU
+    # library, nothing in a CPU library
+    var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
+    var y_home = List[Float32]()
+    var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
+    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial):
+        y_home = member_handoff_home(plan.route, call.y)
+        call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
+                              call.y.dtype)
+        y_there = False
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
             and not multilabel and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
@@ -1918,7 +1953,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
     # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
     var y_by_param = named >= 0 and e.y_by_param >= 0
-    if not labels and not y_by_param and not record.y_raw:
+    if not labels and not y_by_param and not record.y_raw and not y_there:  # (targets in a slot: `handed_targets` below)
         if (record.mask & MEMBER_Y_AS_GIVEN) == 0:
             # lane core-labels-out (NOT_IN_CORE row 4): a y with classes 0 is TARGETS (class codes always come with
             # their count), so an integer y is cast here once with the float ones; every adapter copied it to float64
@@ -1940,11 +1975,23 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # device, so the member tests them there, before its state changes; one compare a fit for a host X in a GPU library,
     # nothing in a CPU library, which has no hand-off store (lane w930a)
     var handed = not MEMBER_ROUTE_COLUMN_HOST and call.x.home == MEMBER_HOME_HANDOFF
+    # (lane w1090) A session's X given to a search: one that holds a NaN or an infinity fails the folds whose rows hold it,
+    # which the search reads off host rows (ensemble/ensemble_member.mojo `_prove_nested_finite`), so such an X alone comes
+    # home, counted. One device scan a fit of a search lent its X; two compares for any other fit of a lent one
+    var x_home = List[Float32]()
+    if handed and meta_search_renews(plan) and not member_handoff_finite(plan.route, call.x):
+        x_home = member_handoff_home(plan.route, call.x)
+        call.x = member_words_view(x_home, call.x.rows, call.x.cols)
+        handed = False
     # (audit w1012a) HDBSCAN(metric='precomputed'): an infinite cell is a missing distance, so the member's own stages test
     # the matrix (a NaN is refused there); two compares for every other fit
     var deferred = (handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
                     or (plan.family == MEMBER_FAMILY_HDBSCAN and record.precomputed))
     call.flags |= member_host_handed_flags(plan.family, record.kind) if handed else member_host_x_flags(plan.family, deferred)
+    if handed and plan.family == MEMBER_FAMILY_KERNEL_SVM:
+        # (lane w1090) a kernel SVM's queries test the words their entry copies; of its fits the binary device form alone
+        # does (svm/kernel_svm_member.mojo `_fit_svc`), so a fit's slot is tested before it (`member_handoff_enter`)
+        call.flags |= MEMBER_X_UNTESTED
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
     # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
     # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
@@ -2096,6 +2143,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 for c in range(call.y.cols):  # small-loop(the indicator's columns, once per fit): range(K)
                     columns.append(UInt64(c))
                 classes.append(MemberLabels(MEMBER_I64, columns^))
+            elif y_there:
+                classes.append(handed_labels(plan.route, call.y, est, y_left))  # (`call.y` is the slot of the codes now)
             else:
                 classes.append(member_labels_encode(call.y, est, codes, any_numbers))
                 if (plan.family == MEMBER_FAMILY_MLP and not partial and record.fitted and len(record.labels) == 1
@@ -2131,7 +2180,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # THE 2-D y); `class_counts` is named again after the member's FIT
             call.y = MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, len(class_counts), MEMBER_I32)
             call.class_counts = Int(class_counts.unsafe_ptr())
-        else:
+        elif not y_there:
             call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = partial_count if partial else classes[0].count()
     else:
@@ -2163,6 +2212,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _eval_label_codes(MemberLabels(MEMBER_I64, numbered^), call, est, eval_codes)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
+        if y_there:
+            handed_targets(plan.route, call.x, call.y, est, y_left)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
@@ -2519,6 +2570,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         raise error^
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
+    _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home)
+    _ = len(y_home)
+    _ = len(x_home)
     _ = len(xg_held)
     _ = len(yg_held)
     _ = len(w_held)

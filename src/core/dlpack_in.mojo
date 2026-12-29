@@ -505,8 +505,9 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
 def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> Int:
     """The device address of an X the SESSION lends an estimator (`dlpack_lower_one` passed its record on), admitted where
     the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns,
-    whose y and weights, where the call gives them, are host arrays (`beside`: one of them is on a device; lane w930a: a
-    host one was refused too, so no weighted fit read a session's X where it lies). Refused in words else.
+    whose weights, where the call gives them, are a host array (`beside`: they are on a device; lane w930a: a host one was
+    refused too, so no weighted fit read a session's X where it lies). Refused in words else. Its y may be lent beside it
+    (lane w1090: `own_lend_targets`).
     WHAT MAKES IT THE SESSION'S OWN (lane w927a): the bit DEVICE_ARRAY_OWN of its dtype word, which one function writes
     (core/device_array_rule.mojo `device_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
     of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
@@ -520,8 +521,24 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> I
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
             + String(Int(words[unsafe_offset=7])) + ", and the call says " + String(rows) + " x " + String(cols))
     if beside:
-        raise Error("TypeError: X lent on the device (the session's own record) takes y and sample_weight as host arrays: "
-            + "one of them is a device array")
+        raise Error("TypeError: X lent on the device (the session's own record) takes sample_weight as a host array")
+    return Int(words[unsafe_offset=0])
+
+
+def own_lend_targets(record: Int, rows: Int, cols: Int, mut dtype: Int, mut rank: Int) raises -> Int:
+    """The device address of a fit's y the SESSION lends beside its X (lane w1090; `own_lend_matrix`, whose mark makes it the
+    session's own): float32 or int32 words of the call's `rows` x `cols`, a vector or a matrix. Its element type and its
+    rank into `dtype` and `rank`. Refused in words else. Once per call that is lent a y; no other pays."""
+    var words = _I64P(unsafe_from_address=record)
+    dtype = Int(words[unsafe_offset=1])
+    rank = Int(words[unsafe_offset=2])
+    if (dtype != 0 and dtype != 2) or rank < 1 or rank > 2:  # (MOJOLEARN_DTYPE_F32, _I32)
+        raise Error("TypeError: y lent on the device (the session's own record) must be float32 or int32 numbers, a vector or "
+            + "a matrix; it is dtype code " + String(dtype) + " of rank " + String(rank))
+    var wide = Int(words[unsafe_offset=7]) if rank == 2 else 1
+    if Int(words[unsafe_offset=6]) != rows or wide != cols or rows < 1 or cols < 1:
+        raise Error("ValueError: y lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
+            + String(wide) + ", and the call says " + String(rows) + " x " + String(cols))
     return Int(words[unsafe_offset=0])
 
 
