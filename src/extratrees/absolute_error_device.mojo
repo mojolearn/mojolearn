@@ -48,7 +48,7 @@ def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var ctx = process_ctx[ET_CTX_SLOT]()
     var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-        # (lane w1101c) a NaN is a missing value (was refused here: RF_NAN_REFUSAL); an infinity beside it is refused
+        # (lane w1101c) a NaN is a missing value; an infinity beside it is refused
         forest_refuse_infinity(ctx, dx, n_rows * n_cols)
         et_absolute_missing(params)
     abs_device_flush(ctx, dx, n_rows * n_cols)

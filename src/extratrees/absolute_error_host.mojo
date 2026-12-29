@@ -113,7 +113,7 @@ def et_absolute_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var draws = Int32(args.i(18))
     var sampled = params.sampled
     if has_nan_f32_threaded(f32_ptr(args.x), n_rows * n_cols):
-        # (lane w1101c) a NaN is a missing value (was refused here: RF_NAN_REFUSAL); an infinity beside it is refused
+        # (lane w1101c) a NaN is a missing value; an infinity beside it is refused
         # as the device's. The one scan this fit made; the second runs for an X with a NaN alone.
         if host_any_inf_f32(f32_ptr(args.x), n_rows * n_cols):
             raise Error(RF_NONFINITE_REFUSAL)

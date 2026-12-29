@@ -2585,8 +2585,7 @@ def flat_forest_load(forest: List[Int], scales: Int, cover: Int, base: Int, n_tr
     var quesval = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=forest[2])
     var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[3])
     var leaves = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=forest[4])
-    var sides = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=forest[5])
-    var sided = forest[5] != 0
+    var sided = forest[5]  # the sides' address; a pointer is made of it only where the model holds them
     var scale = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scales)
     var counts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cover)
     var start = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base)
@@ -2614,7 +2613,9 @@ def flat_forest_load(forest: List[Int], scales: Int, cover: Int, base: Int, n_tr
                     f.push_node(-1, 0.0, -1, -1, 0, leaves[unsafe_offset=g * k + j], u, 0, 0)
                 else:
                     var flags = rule
-                    if sided and sides[unsafe_offset=g] != UInt8(0):
+                    if sided != 0 and MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sided)[
+                        unsafe_offset=g
+                    ] != UInt8(0):
                         flags = rule | IMP_F_DEFAULT_LEFT
                     f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, flags, 0.0, -1, 0, 0)
                 f.cover.append(Float32(Int(counts[unsafe_offset=g])))

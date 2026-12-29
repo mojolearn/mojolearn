@@ -1,10 +1,10 @@
 diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
 --- a/xtrees/tree_import.mojo
 +++ b/xtrees/tree_import.mojo
-@@ -2615,5 +2615,5 @@
-                 else:
-                     var flags = rule
-                     if sided and sides[unsafe_offset=g] != UInt8(0):
+@@ -2616,6 +2616,6 @@
+                     if sided != 0 and MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sided)[
+                         unsafe_offset=g
+                     ] != UInt8(0):
 -                        flags = rule | IMP_F_DEFAULT_LEFT
 +                        flags = rule  # SABOTAGE w1101a-explained-missing-right: every node sends a NaN right in the explainer
                      f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, flags, 0.0, -1, 0, 0)

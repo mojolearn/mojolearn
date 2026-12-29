@@ -1691,11 +1691,13 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                 threads, counts, label_sums, wraw, nb, global_sample_count, mo_outputs, criterion, weighted,
                 wscale, mo_scales, min_weight_leaf, p, q, col_q, Int(col_word),
             )
-        var trips = 0 if (MULTI or MREG) else RF_TPB
-        var gone = _HostMissingCells()  # (four empty words where the node holds no missing row here)
+        # MISSING: each thread's second pass too, the missing rows on the left (left at its first trip where the node
+        # holds no missing row in this column); every other fit's loop has the trips it had
+        comptime TRIPS = 0 if (MULTI or MREG) else (2 * RF_TPB if MISSING else RF_TPB)
+        var gone = _HostMissingCells()  # MISSING alone reads or writes it: empty, and dropped, in every other form
         comptime if MISSING:
-            if seen:
-                comptime if MULTI or MREG:
+            comptime if MULTI or MREG:
+                if seen:
                     # the second pass, the missing rows on the left, over the same per-thread searches
                     gone.add_left(counts, wraw, label_sums, planes, 0 if classification else planes, nb, weighted)
                     col_word = missing_word(Int32(col), Int32(MISSING_SIDE_LEFT))
@@ -1712,13 +1714,13 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                         )
                     for t in range(RF_TPB):
                         _host_fold_side(threads, t, left_threads[t])
-                else:
-                    trips = 2 * RF_TPB  # each thread's second pass, the missing rows on the left
-        for t in range(trips):
+        for t in range(TRIPS):
             var sp = HostSplit.empty()
             var i = t
             comptime if MISSING:
                 if t == RF_TPB:
+                    if not seen:
+                        break
                     # THE SECOND PASS BEGINS (once a column)
                     gone.add_left(counts, wraw, label_sums, planes, 0 if classification else planes, nb, weighted)
                     col_word = missing_word(Int32(col), Int32(MISSING_SIDE_LEFT))
