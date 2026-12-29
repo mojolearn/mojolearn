@@ -10,6 +10,17 @@ full-minus-held-out subtraction and no held-out value enters a training sum.
 from x_decomp.ops import FP, ld, st, fa, fs, fm, fd, fmad, i2f
 
 
+@always_inline
+def kf_start(n: Int, k: Int, f: Int) -> Int:
+    """The first row of fold f of KFold(k): contiguous blocks, the first n % k of them one row longer."""
+    return f * (n // k) + min(f, n % k)
+
+
+@always_inline
+def kf_end(n: Int, k: Int, f: Int) -> Int:
+    return kf_start(n, k, f) + n // k + (1 if f < n % k else 0)
+
+
 def fold_stat_words(d: Int) -> Int:
     return 1 + d + 1 + (d + 1) * (d + 1)
 
@@ -66,8 +77,8 @@ def running_two_sum(mut value: Float32, mut carry: Float32, word: Float32):
 
 def kfold_mean_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, col: Int, fi: Bool, cache: FP):
     """RidgeCV's contiguous folds use compensated within-fold sums on every column."""
-    var lo = f * (n // folds) + min(f, n % folds)
-    var hi = lo + n // folds + (1 if f < n % folds else 0)
+    var lo = kf_start(n, folds, f)
+    var hi = kf_end(n, folds, f)
     var base = f * fold_stat_words(d)
     var acc = Float32(0)
     var cc = Float32(0)
@@ -80,8 +91,8 @@ def kfold_mean_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, col: Int, 
 
 
 def kfold_gram_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, i: Int, j: Int, cache: FP):
-    var lo = f * (n // folds) + min(f, n % folds)
-    var hi = lo + n // folds + (1 if f < n % folds else 0)
+    var lo = kf_start(n, folds, f)
+    var hi = kf_end(n, folds, f)
     var base = f * fold_stat_words(d)
     var mi = ld(cache, base + 1 + i)
     var mj = ld(cache, base + 1 + j)
