@@ -4318,13 +4318,13 @@ def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_t
 def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: List[Float32],
                           mut parts: List[Int]) raises:
     """THE AUX COPY of a construction that is not minted here (lane nested-meta P3 a3: a META's schema-default nested
-    estimator, a search's candidate): the same refusal for an estimator whose member does not read the C lending and
-    the same float32 copy as `_new_made` makes for a state by name (one body: `_aux_copy`). Once per such clone."""
+    estimator, a search's candidate): the same float32 copy as `_new_made` makes for a state by name (one body:
+    `_aux_copy`). Once per such clone."""
     if len(packed.aux) == 0:
         return
     if not e.aux_lent:
-        raise Error("NotImplementedError: mojolearn: " + e.name + " takes no array for this parameter inside "
-            + "another estimator")
+        # (no class: tools/ops/gen_member_schema.py refuses such a schema)
+        raise Error("mojolearn: internal error (please report it): " + e.name + "'s member reads no array parameter")
     _aux_copy(packed, aux, parts)
 
 
