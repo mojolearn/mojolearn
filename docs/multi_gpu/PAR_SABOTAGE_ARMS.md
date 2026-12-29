@@ -51,7 +51,6 @@ parts)`, which `_run_reference` catches and hashes.
 | `MOJOLEARN_GP_PARALLEL_SABOTAGE` | `src/gaussian_process/checks/kernels.mojo` | `par-gp` |
 | `MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE` | `src/isolation_forest/impl/isolation_forest.mojo` | `par-iforest` |
 | `MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE` | `src/core/forest_inference_pool.mojo` | `par-forest-pool` |
-| `MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE` | `src/training/byte_lm_parallel.mojo` | `par-byte-lm`, `par-byte-lm-model-pool`, `par-byte-lm-offload` |
 | `MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE` (existed) | `src/cholesky/multi_gpu.mojo`, `src/cholesky/checks/trsm.mojo` | `par-cholesky`, `par-kernel-ridge` |
 | `MOJOLEARN_GMM_PARALLEL_SABOTAGE` (existed) | `src/mixture/multi_gpu.mojo` | `par-gmm` |
 | `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `src/hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
