@@ -646,7 +646,9 @@ def gbdt_ordered_grouped_host_fit[
     var test_cursor = List[Float32](length=n_eval, fill=Float32(0.0))
     var test_loss = List[GroupedTestLoss]()
     if has_test:
-        test_loss.append(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y))
+        # (lane w1089h) under eval_metric='PFound' that metric, as the device's
+        # held-out arm (`make_test_arm`)
+        test_loss.append(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, pfound=eval.pfound))
     var detector = make_overfitting_detector(
         eval.od_type, False, eval.od_pvalue, eval.od_wait, has_test
     )

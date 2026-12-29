@@ -3201,6 +3201,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSpl
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_bias
 from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_starts  # lane w1089d: one start a dimension
+from gbdt.targets.pfound_metric import PFoundMetric  # lane w1089h: a ranking fit's held-out metric
 from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.ctr_value_table import TCtrValueTable
 from gbdt.overfitting_detector.overfitting_detector import (
@@ -3284,11 +3285,12 @@ struct GbdtOrderedHostFit(Movable):
     var fit_loop: FitLoop
 
 
-@fieldwise_init
 struct GbdtOrderedHostEval(Movable):
     """The held-out set and what reads it, as `train` resolves them: the
     rows (column-major), the detector (`od_type_from_name` codes), and the
-    RESOLVED `use_best_model` (1 on, 0 off) with `best_model_min_trees`."""
+    RESOLVED `use_best_model` (1 on, 0 off) with `best_model_min_trees`.
+    `pfound` (lane w1089h): a ranking fit's eval_metric in place of its
+    loss's own held-out metric, None for the loss's own."""
 
     var x_colmajor: List[Float32]
     var y: List[Float32]
@@ -3298,6 +3300,29 @@ struct GbdtOrderedHostEval(Movable):
     var od_wait: Int
     var want_best_model: Int
     var best_model_min_trees: Int
+    var pfound: Optional[PFoundMetric]
+
+    def __init__(
+        out self,
+        var x_colmajor: List[Float32],
+        var y: List[Float32],
+        n_rows: Int,
+        od_type: Int,
+        od_pvalue: Float64,
+        od_wait: Int,
+        want_best_model: Int,
+        best_model_min_trees: Int,
+        var pfound: Optional[PFoundMetric] = None,
+    ):
+        self.x_colmajor = x_colmajor^
+        self.y = y^
+        self.n_rows = n_rows
+        self.od_type = od_type
+        self.od_pvalue = od_pvalue
+        self.od_wait = od_wait
+        self.want_best_model = want_best_model
+        self.best_model_min_trees = best_model_min_trees
+        self.pfound = pfound^
 
 
 def _ordered_bootstrap_draws(

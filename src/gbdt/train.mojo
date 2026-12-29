@@ -1619,6 +1619,7 @@ def train(
             leaf_estimation_method == LEAF_ESTIMATION_EXACT,
             (not ordered and not use_pointwise_searcher) or not grouped_rule_loss(loss),
         )
+        split_constraints[0].check_symmetric_boosting(ordered)
     # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
     # body both columns call, before a border is computed. One test per fit;
     # a fit that does not give it reads nothing more.

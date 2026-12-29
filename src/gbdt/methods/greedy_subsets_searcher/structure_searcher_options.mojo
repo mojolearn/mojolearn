@@ -773,9 +773,9 @@ struct TSplitConstraints(Copyable, Movable):
         losses (`loss_served`; the served ones,
         `split_constraints_request.symmetric_rule_loss`, are those CatBoost
         serves, Q30 of the lane's probes), a leaf estimate that is neither
-        Newton's nor Gradient's, a ranking loss with Ordered boosting or the
-        pointwise searcher (`searcher_served` False; lane w1089g: both serve
-        every other loss), and the other constraints of the
+        Newton's nor Gradient's, a ranking loss with the pointwise searcher
+        (`searcher_served` False; it serves every other loss), Ordered
+        boosting (`check_symmetric_boosting`), and the other constraints of the
         Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
         max_delta_step, monotone_penalty, monotone_constraints_method)."""
         self.check(n_columns)
@@ -813,6 +813,22 @@ struct TSplitConstraints(Copyable, Movable):
                 " ranking loss run boosting_type Plain with the default"
                 " searcher; leave boosting_type='Ordered' and"
                 " use_pointwise_searcher out"
+            )
+
+    def check_symmetric_boosting(self, ordered: Bool) raises:
+        """(lane w1089h) Monotone constraints on SYMMETRIC trees with
+        boosting_type='Ordered' are refused by name, on both columns with
+        this one body, once per fit with such constraints. CatBoost serves
+        the pair, but which of a fold pair's values its score projects, and
+        with what weights, is not settled: the best rule found picks its
+        split on 289 of 300 tables (Q33 of the lane's probes), and a rule
+        that is not CatBoost's own is not served. The fold searcher holds
+        that rule (`gbdt/methods/isotonic_fold_body.mojo`, THE FOLDS) for the
+        answer of Q40 (~/mojolearn-evidence/w1089/probes7.txt)."""
+        if ordered:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree run"
+                " boosting_type Plain; leave boosting_type='Ordered' out"
             )
 
 

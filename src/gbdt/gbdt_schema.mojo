@@ -1671,11 +1671,15 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' require "
                 + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to the loss's own of the two), got "
                 + _repr(method))
-        # ((lane w1089g) both serve every loss but the ranking ones)
-        if (_is(v[_BOOSTING], "Ordered") or _truthy(v[_POINTWISE])) and _in(loss, _querywise_losses()):
+        # (lane w1089h) the rule of a candidate's score under Ordered boosting is not settled by CatBoost's own answers
+        # (`TSplitConstraints.check_symmetric_boosting`): refused, not approximated
+        if _is(v[_BOOSTING], "Ordered"):
+            raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' run "
+                + "boosting_type='Plain'; leave boosting_type='Ordered' out")
+        # ((lane w1089g) the pointwise searcher serves every loss but the ranking ones)
+        if _truthy(v[_POINTWISE]) and _in(loss, _querywise_losses()):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' and a "
-                + "ranking loss run boosting_type='Plain' with the default searcher; leave boosting_type='Ordered' and "
-                + "use_pointwise_searcher out")
+                + "ranking loss run the default searcher; leave use_pointwise_searcher out")
         return
     if symmetric:
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
@@ -2253,7 +2257,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     if not _is_none(explicit):
         c.explicit = _str(explicit)
     # (lane w1089d) monotone constraints on symmetric trees (gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo):
-    # boosting_type left unset resolves to 'Plain' for them; (lane w1089g) 'Ordered' given by name is served
+    # boosting_type left unset resolves to 'Plain' for them; 'Ordered' given by name is refused (`_gbdt_check_constraints`)
     var symmetric_monotone = _symmetric_monotone(request, v[_GROW], v[_MONO_METHOD])
     c.plain_forced = (not c.grow_symmetric or multi_output or multi_regression or not cosine or c.pointwise
                       or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg")

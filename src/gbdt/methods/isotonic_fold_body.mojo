@@ -17,8 +17,12 @@ What differs from that file's `iso_candidate_sums` is what the searcher holds.
   along the line one fold pair at a time; the score reads them against the test
   slice's sums and weights (probe Q33 of ~/mojolearn-evidence/w1089/probes5.txt:
   of five candidate rules this one picks CatBoost 1.2.10's split most often, on
-  289 of 300 random tables under Cosine; the next rule on 226). With one fold (the pointwise searcher) the two slices are the same
-  rows, and the score is `iso_candidate_sums`'s.
+  289 of 300 random tables under Cosine; the next rule on 226). THE PAIR IS
+  REFUSED (`TSplitConstraints.check_symmetric_boosting`): no fit reaches the
+  `paired` form until Q40 of probes7.txt says whether the 11 tables are ties of
+  this rule's own scores. With one fold (the pointwise searcher) the two slices
+  are the same rows, and the score is `iso_candidate_sums`'s, which CatBoost's
+  answers confirm.
 - THE SCORE is a cost the searcher minimizes, with its kernels' own tails
   (`kernel/pointwise_scores.mojo`): one fold, the noise before the column's
   weight and the gain in one rounding; fold pairs, the weight, then the noise.

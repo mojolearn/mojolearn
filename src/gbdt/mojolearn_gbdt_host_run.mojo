@@ -425,6 +425,9 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, sear
         params.i(17) == GBDT_LEAF_EXACT,
         searcher_served,
     )
+    spec.check_symmetric_boosting(
+        len(params.strs) >= 8 and params.strs[5] == String("Ordered")
+    )
 
 
 def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List[TSplitConstraints]:
@@ -1044,7 +1047,10 @@ def _gbdt_fit_ordered_arm(
     var use_best_model = params.i(23)
     var best_model_min_trees = params.i(24)
     var od = load_overfitting_detector_options(od_type, od_pvalue, od_wait)
-    var od_kind = od_type_for_loss(od.od_type, loss, True)
+    # (lane w1089h) a ranking fit's eval_metric='PFound', as the Plain arm and
+    # the device fit read it
+    var pfound = pfound_of_request(params.strs)
+    var od_kind = od_type_for_loss(od.od_type, loss, not Bool(pfound))
     if use_best_model == 1 and n_eval_rows == 0:
         raise Error(
             "use_best_model=1 needs an eval set: pass eval_x_colmajor and"
@@ -1255,7 +1261,7 @@ def _gbdt_fit_ordered_arm(
         want_best = 1 if (n_eval_rows > 0 and not eval_const) else 0
     var ev = GbdtOrderedHostEval(
         ex^, ey^, n_eval_rows, od_kind, od.auto_stop_p_value,
-        od.iterations_wait, want_best, best_model_min_trees,
+        od.iterations_wait, want_best, best_model_min_trees, pfound^,
     )
     var flags = List[UInt32]()
     if n_flags != 0:
@@ -1697,11 +1703,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             or Float32(params.f(25)) != Float32(0.0),
             params.i(23) != 0 and params.i(20) > 0,
         )
-    if (len(params.strs) == 9 or len(params.strs) == 12) and params.strs[5] == String("Ordered") and (
+    if len(params.strs) >= 9 and params.strs[5] == String("Ordered"):
         # ((lane w1089g) the twelfth string, the CTR descriptions, is an Ordered fit's too; the tenth was refused
-        # above and the eleventh, a ranking fit's metric, falls to the refusal below)
-        not Bool(pfound_of_request(params.strs))
-    ):
+        # above. (lane w1089h) And so is the eleventh, a ranking fit's metric, which the device fit reads: it was
+        # refused on this column in words that named the value it had)
         # (lane w1074b) the ninth string of an Ordered fit is its rsm below 1
         # (the draw of features a level, which the Ordered arm reads) or a
         # constraint, refused in the words that stood here
