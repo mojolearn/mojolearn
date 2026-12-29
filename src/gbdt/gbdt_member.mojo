@@ -179,6 +179,10 @@ from core.member_device_io import (
     member_handoff_columns, member_identity_columns,  # audit w1070a: `_sk_spare_missing`
 )
 from core.member_predict_dst import MemberLeft
+# lane w1090d: a fit's y in a slot
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_device_io import member_handoff_label_codes, member_x_word, member_y_floats, member_y_home
+from core.member_admit_words import member_value_error_finite
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
@@ -1185,13 +1189,24 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
         # as a query's are, and `_fit_body` (`sets_kept`) reads the slot so coded
         coded = member_handoff_codes(call[].route, x, Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map))
         call[].x = coded.view()
+    var y_home = List[Float32]()
     if device:
-        _ = member_handoff_enter(call, name)  # `saved` holds the caller's own view and flags
+        # `saved` holds the caller's own X view and flags; (lane w1090d) a fit's y in a slot is its word from here on too
+        var entered = member_handoff_enter(call, name)
+        saved.y = entered.y
+        saved.y_there = entered.y_there
     else:
         if call[].row_index.rows > 0 or call[].column_index.rows > 0:
             raise Error("TypeError: a " + name + " member reads a hand-off X whole (no row or column index)")
         home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0))
         member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
+        if member_is_handoff(call[].y):
+            # (lane w1090d) the host route reads y there too: brought home beside X, counted
+            y_home = member_handoff_home(call[].route, call[].y)
+            saved.y = call[].y
+            saved.y_there = True
+            call[].y = MemberMatrix(member_words_view(y_home, saved.y.rows, saved.y.cols).data, saved.y.rows, saved.y.cols,
+                                    saved.y.dtype)
         call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
     try:
         if operation == MEMBER_OP_FIT:
@@ -1208,6 +1223,7 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
         saved.restore(call)
         member_handoff_free(coded)
     _ = len(home)  # read through the call above
+    _ = len(y_home)
 
 
 def _fold_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -1433,6 +1449,27 @@ def _code_classes(src: Int, rows: Int, loss: String) raises -> Int:
     return k
 
 
+def _slot_code_classes(call: _CallPtr, loss: String) raises -> Int:
+    """`_code_classes` of the booster's float32 labels in a slot (lane w1090d): their distinct values, found on the device
+    by the library's one label coder, refused in the same words. Only the classes come home."""
+    var words = List[UInt64]()
+    var coded = MemberLeft(member_handoff_label_codes(
+        call[].route, member_word_view(call[].y.data, call[].y.rows, call[].y.cols), words))
+    var k = len(words)
+    if not coded.slot.given() or (k > 0 and bitcast[DType.float64](words[0]) < 0.0):
+        raise Error("mojolearn: " + loss + " labels must be finite nonnegative integer class codes")
+    if k < 2:
+        raise Error("mojolearn: " + loss + " needs at least two classes")
+    for c in range(k):  # small-loop(the classes, once per such fit)
+        if bitcast[DType.float64](words[c]) != Float64(c):
+            raise Error("mojolearn: " + loss + " labels must be dense class codes 0..k-1; encode labels before fitting")
+    return k
+
+
+#: a classifier fitted on one class (`_class_codes_f32`, and a slot's codes in `_fit_body`)
+comptime _ONE_CLASS: StaticString = "Classifier can't train when only one class is present."
+
+
 def _class_codes_f32(src: Int, rows: Int, classes: Int) raises -> List[Float32]:
     """GradientBoostingClassifier's targets: the caller's int32 class codes
     0 .. classes-1 as float32 (the adapter's `_codes_f32`), refused in the
@@ -1441,7 +1478,7 @@ def _class_codes_f32(src: Int, rows: Int, classes: Int) raises -> List[Float32]:
     (lane w520-s4: the classifier was binary only, "Only binary
     classification is supported")."""
     if classes < 2:
-        raise Error("Classifier can't train when only one class is present.")
+        raise Error(_ONE_CLASS)
     var out = List[Float32](length=max(rows, 1), fill=0.0)
     var tasks = host_predict_task_count_work(rows, rows)
     var chunk = host_predict_chunk(rows, tasks)
@@ -2982,9 +3019,16 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == _KIND_ORDERED:
         _fit_ordered[I](slot, call)
         return
+    var y_words = List[Float32]()  # (lane w1090d: a slot's y, brought home for the settings named below alone)
     if _sk_family(slot) != 0:
         # decided on the rows the caller gave, before any split
         slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
+        # (lane w1090d) what reads y on the host: early stopping (its rows are drawn by y's classes, a scorer reads the
+        # targets), class weights (one host weight a row, made of its class) and a starting estimator, whose own fit
+        # may read it. Every other fit's targets go from the slot to the trainer. A few compares a fit
+        if (slot[].early_on or (call[].flags & MEMBER_CW_GIVEN) != 0 or slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0
+                or _init_given(slot) != 0):
+            member_y_home(call, y_words)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
         _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
@@ -3082,6 +3126,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if renamed:
             slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
+    _ = len(y_words)
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
 
@@ -3206,21 +3251,28 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     # adapter's `_codes_f32`); finite by construction. A multi-target y is
     # read column-major (the door admits it in that order).
     var codes = List[Float32]()
+    # (lane w1090d) A y IN A SLOT (a negative word; `_handoff_op`): the trainer reads the targets there (gbdt/train.mojo
+    # `y_word`), several of them row by row; a classifier's codes become float32 in a second slot, on the device
+    var y_there = call[].y.data < 0
+    var codes_there = MemberLeft(MemberHandoff())
     var y_addr = call[].y.data
-    if kind == _KIND_CLASSIFIER:
+    if kind == _KIND_CLASSIFIER and y_there:
+        if call[].classes < 2:
+            raise Error(_ONE_CLASS)
+        codes_there = MemberLeft(member_y_floats(call[].route, call[].y))
+        y_addr = member_x_word(codes_there.slot.view())
+    elif kind == _KIND_CLASSIFIER:
         codes = _class_codes_f32(call[].y.data, rows, call[].classes)
         y_addr = Int(codes.unsafe_ptr())
-    elif target_dim > 1:
+    elif target_dim > 1 and not y_there:
         codes = _column_major(call[].y.data, rows, target_dim)
         y_addr = Int(codes.unsafe_ptr())
-    if kind != _KIND_CLASSIFIER and not trees_finite_f32(y_addr, rows * target_dim):
-        if kind == _KIND_REGRESSOR:
-            raise Error("y must be finite")
-        raise Error("Input y contains NaN or infinity" + (" (the class labels)" if multi else "")
-                    + " (GradientBoosting).")
-    if config.loss == "Gamma" and _sk_not_positive(call[].y, "y"):
+    if kind != _KIND_CLASSIFIER and not y_there and not trees_finite_f32(y_addr, rows * target_dim):
+        # (lane w1090d: the words a y in a slot is refused in, core/member_handed_y.mojo `handed_targets`)
+        raise Error(member_value_error_finite(_sk_name(slot), "y"))
+    if config.loss == "Gamma" and not y_there and _sk_not_positive(call[].y, "y"):
         # (lane w1049) scikit-learn's words (_hist_gradient_boosting/gradient_boosting.py `_encode_y`); one compare a
-        # fit of any other loss
+        # fit of any other loss (a slot's words are tested by the trainer, gbdt/train.mojo, in this text)
         raise Error("ValueError: loss='gamma' requires strictly positive y.")
     if config.nan_mode == "Forbidden":
         var has_nan: Bool
@@ -3239,7 +3291,12 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                         + "nan_mode='Min' or 'Max', or clean the column.")
     var n_classes = 0
     if multi:
-        n_classes = _code_classes(y_addr, rows, config.loss)
+        if not y_there:
+            n_classes = _code_classes(y_addr, rows, config.loss)
+        elif kind == _KIND_CLASSIFIER:
+            n_classes = call[].classes  # (the codes were made of these labels: every class has a row)
+        else:
+            n_classes = _slot_code_classes(call, config.loss)
         if len(config.class_weights) != 0 and len(config.class_weights) != n_classes:
             raise Error("mojolearn: class_weights needs " + String(n_classes) + " entries for " + config.loss)
     var flags = _feature_flags(slot, cols)
@@ -3628,6 +3685,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             for i in range(len(warm.oob)):  # small-loop(the kept stages, once per warm fit)
                 slot[].oob[i] = warm.oob[i]
     _ = len(codes)  # the classifier's float32 codes, read by the curve through `y_addr`
+    _ = codes_there.slot.slot  # (or the slot of them: lane w1090d)
     _ = row_scores.word  # the training rows' starting scores, read by the fit and the curve through their address
     _ = len(warm.oob)
 
@@ -5282,7 +5340,7 @@ def _fold_caps(kind: Int, call: _CallPtr) -> Int:
         # THE DEVICE HAND-OFF (lane w29-device-io): the same kinds read a hand-off X (`_handoff_op`)
         # and leave a prediction in a hand-off dst (lane w1041, `_member`)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT)
+                | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT  # (lane w1090d: and a fit's y beside X)
     if not _fold_kind(kind) and _route_slot_x(call):
         # (lane w833) the FeatureFreq and ordered models predict as every other
         return MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT

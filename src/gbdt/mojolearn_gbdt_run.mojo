@@ -516,6 +516,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         split_constraints=split_constraints,
         stage_options=stage_options,
         eval_pfound=eval_pfound,
+        y_word=params.y if params.y < 0 else 0,  # (lane w1090d) the targets' slot, as `x_word`
     )
     ctx.synchronize()
 

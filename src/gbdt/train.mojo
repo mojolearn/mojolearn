@@ -108,6 +108,7 @@ from gbdt.ctrs.fast_prep import (
     CtrPrepFast,
     ctr_borders_from_device,
     device_dense_codes,
+    device_minmax,
     device_target_histogram,
     fast_dependent_ctrs,
     fast_freq_ctrs,
@@ -1471,6 +1472,10 @@ def train(
         targets, weights, 31 if lightgbm_rank else (-1 if objective_code == OBJECTIVE_QUERY_SOFTMAX else 0),
         y_word,
     )
+    if y_word < 0 and objective_code == OBJECTIVE_GAMMA and device_minmax(ctx, targets, n_rows)[0] <= Float32(0.0):
+        # the member's refusal of a host y (`gbdt/gbdt_member.mojo`
+        # `_fit_body`), of the slot's words: scikit-learn's text
+        raise Error("ValueError: loss='gamma' requires strictly positive y.")
     if grouped_rank:
         if objective_code == OBJECTIVE_QUERY_SOFTMAX:
             var categorical = False

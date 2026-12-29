@@ -516,6 +516,9 @@ def gbdt_fit(
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
     # the held-out metric of a ranking fit under eval_metric (`train`'s `eval_pfound`)
     eval_pfound: Optional[PFoundMetric] = None,
+    # THE TARGETS IN A SLOT (lane w1090d): `train`'s `y_word`; a negative word
+    # names the slot that holds them, row by row (then `y` is unread)
+    y_word: Int = 0,
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -585,8 +588,9 @@ def gbdt_fit(
             "gbdt_fit: target_dim must be positive, got " + String(target_dim)
         )
     var ys = List[Float32]()
-    ys.resize(n_rows * target_dim, Float32(0.0))
-    unsafe_memcpy(dest=ys.unsafe_ptr(), src=y, count=n_rows * target_dim)
+    if y_word >= 0:
+        ys.resize(n_rows * target_dim, Float32(0.0))
+        unsafe_memcpy(dest=ys.unsafe_ptr(), src=y, count=n_rows * target_dim)
 
     var cats = List[Bool]()
     var one_hot = List[Bool]()
@@ -692,6 +696,7 @@ def gbdt_fit(
         split_constraints=split_constraints,
         stage_options=stage_options,
         eval_pfound=eval_pfound,
+        y_word=y_word,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()
