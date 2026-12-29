@@ -1,9 +1,9 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10146,5 +10146,5 @@
-                 # .mojo; the one keyword array the family's fits take, no array of its other kinds)
-                 var graph_too = op == MEMBER_OP_FIT and family == MEMBER_FAMILY_HIERARCHY
+@@ -10164,5 +10164,5 @@
+                 # manifest, the adapters and this answer have one source. Lane w1090 said it here, by the family's name
+                 var graph_too = op == MEMBER_OP_FIT and _array_read_there(entry[].record.index, op)
 -                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0))
 +                _put(reads, 1 | (4 if graph_too else 0))  # SABOTAGE w1090-y-at-home: no state reads a fit's y on the device
          return CAPI_OK

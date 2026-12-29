@@ -1897,6 +1897,11 @@ struct SchemaArray(Copyable, Movable):
     # int32 / int64 are refused in words (a graph layer's edge_index of uint8 would else go unshifted). GEN writes
     # `mK.arrays[j].positions_mask = True`
     var positions_mask: Bool
+    # (audit w1090b) JSON "device_read": ["F32", "I32"]: the dtypes in which the member reads this input array where it
+    # lies on a device (a mask of 1 << MEMBER dtype code, as `dtypes`; of a SPARSE array: its parts'; 0: on the host). The
+    # ONE place that says so: capi/mojolearn_core_capi.mojo `_member_reads_inside` answers a Session from it, and the
+    # manifest carries it to the adapters. GEN writes `mK.arrays[j].device_read = <mask>`
+    var device_read: Int
 
     def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
                  variadic: Bool):
@@ -1914,6 +1919,7 @@ struct SchemaArray(Copyable, Movable):
         self.rank_text = String("")
         self.positions = False
         self.positions_mask = False
+        self.device_read = 0
 
     def f32_only(self) -> Bool:
         """The array is declared float32 only (bit 0): a model's weights or state. Another dtype is refused by the

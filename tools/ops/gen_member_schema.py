@@ -3530,7 +3530,14 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # (2026-12-16) positions the caller gives in the state's index base (SCVI's gene_list):
                      # SchemaArray.positions, core/member_array_block.mojo `member_array_block_from_base`;
                      # (w408a) such an array that also takes a 0 / 1 mask (SchemaArray.positions_mask)
-                     "positions", "positions_mask"}
+                     "positions", "positions_mask",
+                     # (audit w1090b) the dtypes in which the member reads this input array where it lies on a device
+                     # (of a SPARSE array: its parts'), as a function's array says it (gen_function_schema.py
+                     # "device_read"): SchemaArray.device_read, the one place a Session and an adapter learn it
+                     # (capi/mojolearn_core_capi.mojo `_member_reads_inside`; a merge tree's sparse connectivity)
+                     "device_read"}
+#: (audit w1090b) the dtypes an estimator's keyword array may be read in on a device: the words a session's tensor holds
+ARRAY_DEVICE_READS = ("F32", "I32")
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -3651,6 +3658,15 @@ def check_arrays(e, m, w):
             # (w408a) the U8 / BOOL form of a positions array is a 0 / 1 mask, passed as given in every base; without
             # this key a 1-based caller's U8 is refused (it would else go unshifted)
             problem(wa, "positions_mask takes true, on a positions array that also takes a U8 / BOOL mask")
+        if "device_read" in a:
+            # (audit w1090b) an input array, not a list; a dense one in dtypes it takes, a SPARSE one's parts in any
+            reads = a["device_read"]
+            dense = [d for d in a.get("dtypes", ["F32"]) if d != "SPARSE"]
+            if (not isinstance(reads, list) or not reads or len(set(reads)) != len(reads)
+                    or not all(d in ARRAY_DEVICE_READS for d in reads) or a.get("role", "input") != "input"
+                    or a.get("variadic") or (dense and not set(reads) <= set(dense))):
+                problem(wa, "device_read lists %s, once each, on an input array (not variadic) that takes them (a "
+                            "SPARSE array: the dtypes of its parts)" % " ".join(ARRAY_DEVICE_READS))
         if "extents" in a and (not isinstance(a["extents"], list) or not all(
                 isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
             problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
@@ -7131,6 +7147,9 @@ def wave1_method_lines(e, m, k, texts):
         if a.get("positions_mask"):
             # (w408a) its U8 / BOOL form is a mask (SchemaArray.positions_mask)
             out.append("    m%d.arrays[%d].positions_mask = True" % (k, j))
+        if a.get("device_read"):
+            # (audit w1090b) the dtypes it is read in on a device (SchemaArray.device_read, bits of ARRAY_DTYPE_BITS)
+            out.append("    m%d.arrays[%d].device_read = %d" % (k, j, sum(ARRAY_DTYPE_BITS[d] for d in a["device_read"])))
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))
@@ -8754,6 +8773,8 @@ def manifest_array(a):
         out["positions"] = True  # (2026-12-16) positions the caller gives (SCVI's gene_list): R's page says from 1
     if a.get("positions_mask"):
         out["positions_mask"] = True  # (w408a) or a 0 / 1 mask
+    if a.get("device_read"):
+        out["device_read"] = list(a["device_read"])  # (audit w1090b) read where it lies on a device, in these dtypes
     return out
 
 

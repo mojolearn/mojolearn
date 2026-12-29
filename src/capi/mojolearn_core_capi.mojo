@@ -10079,6 +10079,22 @@ def _supervised_reads(family: Int) -> Bool:
             or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE)
 
 
+def _array_read_there(index: Int, op: Int) raises -> Bool:
+    """Whether a method of operation `op` of the schema estimator `index` (negative: a state not made by name) declares a
+    keyword array that its member reads where it lies on a device (the schema's "device_read"; audit w1090b). A walk of
+    the estimator's methods and their arrays, a handful, once a question of a state whose X is read there."""
+    if index < 0:
+        return False
+    ref e = schema_estimator_ref(index)[]
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once a question)
+        if e.methods[i].op != op:
+            continue
+        for j in range(len(e.methods[i].arrays)):  # small-loop(one method's keyword arrays)
+            if e.methods[i].arrays[j].device_read != 0:
+                return True
+    return False
+
+
 def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: Int) abi("C") -> Int:
     """Lane w887: into *reads, 1 when the fitted state reads the float32 rows of its operation `op` (`query` its family
     query, -1 none) where they lie on the device, 3 when its fit reads y there too (lane w1090), else 0: the kind's own
@@ -10090,7 +10106,15 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     state not yet fitted. On Metal 1 for the scalers, which run on the session's own queue (core/session_queue.mojo), and
     (audit w1025a) for the spectral estimators and the square matrices below, whose members copy the slot into a buffer of
     their own context, the one copy between contexts a Metal queue makes (core/device_store.mojo `store_from`); 0 for every
-    other. Published for a Session's estimator nodes only, never exported."""
+    other. WHY AN APPLE SESSION LENDS THE SUPERVISED FITS NOTHING (audit w1090b; the property of that column): a Metal
+    kernel reads only buffers of its own context and a Metal queue copies only INTO a buffer of its own context
+    (core/session_queue.mojo WHY). The supervised families' entries run on their family's context and the session's X and
+    y lie in the session's, so each array would cross by one copy into the entry's own buffer (core/fold_x_device.mojo
+    `fold_x_fill`, the copy a Pipeline's hand-off to these members asks for on this column too). No run on an Apple GPU
+    has shown that copy for a session's tensor, so the clause below stays and an Apple session brings X and y home,
+    counted; the run that decides it is ~/mojolearn-evidence/w1090/needs.txt section E.
+    Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
+    Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
@@ -10142,9 +10166,11 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                              and entry[].record.index >= 0 and len(entry[].record.cv_spec) == 0
                              and len(entry[].record.fold_test_ends) == 0
                              and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan)))
-                # bit 4: the sparse connectivity of a merge tree's fit, each part where it lies (hierarchy/connectivity_lent
-                # .mojo; the one keyword array the family's fits take, no array of its other kinds)
-                var graph_too = op == MEMBER_OP_FIT and family == MEMBER_FAMILY_HIERARCHY
+                # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
+                # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge
+                # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the
+                # manifest, the adapters and this answer have one source. Lane w1090 said it here, by the family's name
+                var graph_too = op == MEMBER_OP_FIT and _array_read_there(entry[].record.index, op)
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0))
         return CAPI_OK
     except error:
