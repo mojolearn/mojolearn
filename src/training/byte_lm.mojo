@@ -13,8 +13,6 @@ Caller supplies actual parameters, moments, flags, completed step and token IDs.
 No generated data, hidden initialization, tokenizer, performance or learning claim.
 """
 from std.memory import bitcast
-from std.os import getenv
-from std.sys.compile import is_defined
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
 # DEVIATION 2630: the step phase timers and counters (core/step_phase.mojo;
@@ -23,7 +21,6 @@ from core.step_phase import (
     StepPhaseClock,
     step_count_device_alloc,
     step_count_h2d,
-    step_count_host_alloc,
     step_count_launch,
     step_count_sync,
 )
@@ -184,27 +181,6 @@ def timing_bytes(on: Bool, name: String, n_bytes: Int):
     print("timing " + name + " " + String(n_bytes) + " bytes")
 
 
-comptime BYTE_LM_FAULT_INJECT = is_defined["MOJOLEARN_BYTE_LM_FAULT_INJECT"]()
-"""DEVIATION 2514, step 7: the failed-update controls of design gate G4.
-Compiled ONLY when the gate binary is built with
-`-D MOJOLEARN_BYTE_LM_FAULT_INJECT=1`; a production build contains no
-fault code and `byte_lm_fault_inject_available()` reports False. Under the
-flag, `MOJOLEARN_BYTE_LM_FAULT=<name>` in the environment plants one bad
-element at one named point of the step so that each refusal, and the
-rollback behind it, can be exercised by name:
-
-    loss_nonfinite   NaN into `ce_loss[0]` after L13, before the download
-    grad_nonfinite   NaN into `grad[0]` after `pack_grads`
-    opt_refuse       NaN into `m_state[5]` AFTER the shadow copy
-    after_nonfinite  +inf into `v_state[3]` after the update kernel
-    after_negative   -1.0 into `v_state[3]` after the update kernel
-
-This is not a numerical sabotage arm: nothing here changes an arithmetic
-path, it writes a value the profile must refuse. `_require_profile` does
-not refuse the flag for that reason; the gate reads the availability
-witness and skips the controls on a build without it."""
-
-
 # TOMBSTONE: MOJOLEARN_BYTE_LM_STICKY_EAGER, MOJOLEARN_BYTE_LM_RELEASE_EAGER and MOJOLEARN_BYTE_LM_RETAIN_EAGER (opt-in
 # arms: sticky eager attention after a refusal, forced release, forced retain; no A/B recorded) deleted 2026-11-15 by
 # lane/expdel2-31-neural; code recoverable at d879623fb2. The release follows the per-column rule only.
@@ -258,46 +234,6 @@ def byte_lm_attn_bwd_corner_refuses() -> Bool:
     comptime if ATTN_NO_BWD_CORNER:
         return False
     return True
-
-
-def byte_lm_fault_inject_available() -> Bool:
-    """True only in a build compiled with the G4 fault-injection flag."""
-    comptime if BYTE_LM_FAULT_INJECT:
-        return True
-    return False
-
-
-def _fault_plant(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-                 idx: Int, bits: UInt32) raises:
-    """Write ONE element, by bits, into a device buffer (one 4 B H2D copy
-    through a pinned scalar). Reached only through `_maybe_fault`."""
-    step_count_host_alloc()
-    var h = ctx.enqueue_create_host_buffer[DType.float32](1)
-    step_count_sync()
-    ctx.synchronize()
-    h.unsafe_ptr().unsafe_store(0, bitcast[DType.float32](bits))
-    var view = buf.create_sub_buffer[DType.float32](idx, 1)
-    step_count_h2d()
-    ctx.enqueue_copy(dst_buf=view, src_ptr=h.unsafe_ptr())
-    step_count_sync()
-    ctx.synchronize()
-    _ = view^
-    _ = h^
-
-
-def _maybe_fault(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-                 name: StaticString, idx: Int, bits: UInt32) raises:
-    """One injection site. Under the flag: plant `bits` at `buf[idx]` when
-    `MOJOLEARN_BYTE_LM_FAULT` names this site. Without the flag the body is
-    not compiled and the call is empty."""
-    comptime if BYTE_LM_FAULT_INJECT:
-        if String(getenv("MOJOLEARN_BYTE_LM_FAULT")) == name:
-            _fault_plant(ctx, buf, idx, bits)
-
-
-comptime _FAULT_NAN: UInt32 = 0x7FC00000
-comptime _FAULT_INF: UInt32 = 0x7F800000
-comptime _FAULT_MINUS_ONE: UInt32 = 0xBF800000
 
 
 def _require_finite(values: List[Float32], name: String) raises:
@@ -1589,7 +1525,6 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
     # A host round trip costs about a dozen kernel launches on Metal.
     if ton:
         tk = Int(perf_counter_ns())
-    _maybe_fault(ctx, tr.buffers.ce_loss, "loss_nonfinite", 0, _FAULT_NAN)
     var losses = download_f32(ctx, tr.buffers.ce_loss, 1)
     _require_finite(losses, "loss")
     timing_tick(ctx, ton, tk, "step.loss_download")
@@ -1789,7 +1724,6 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
     var n = config.n_total()
-    _maybe_fault(ctx, tr.buffers.grad, "grad_nonfinite", 0, _FAULT_NAN)
     # The pre-update gradient scan, on the device (was `_require_finite`
     # over a downloaded mirror): same message, same first index.
     _require_device_finite(ctx, tr.scan, tr.buffers.grad, n, "gradients")
@@ -1828,7 +1762,6 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
         tr.shadow_valid = True
         timing_tick(ctx, ton, tk, "step.shadow_copy")
         timing_bytes(ton, "step.shadow_copy_bytes", 3 * n * 4)
-        _maybe_fault(ctx, tr.buffers.m_state, "opt_refuse", 5, _FAULT_NAN)
         # `identical_optimizer_step` prints `step.opt_refuse_scan` (its first
         # statement: param, grad, m, v scanned on the device) and
         # `step.optimizer` (clip, scalars, update; it waits before it
@@ -1841,8 +1774,6 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
             tr.optimizer, next_step)
     if ton:
         tk = Int(perf_counter_ns())
-    _maybe_fault(ctx, tr.buffers.v_state, "after_nonfinite", 3, _FAULT_INF)
-    _maybe_fault(ctx, tr.buffers.v_state, "after_negative", 3, _FAULT_MINUS_ONE)
     # validate_after as device scans (design 2.3): finite param, m, v and
     # `v >= 0`, by name, with no download.
     if not live_validated:
@@ -2020,20 +1951,7 @@ def _byte_glue_update(ctx: DeviceContext, mut tr: ByteTrainer, next_step: Int, a
     (unless `optskip`) the entry scans with `shadow_valid` still False, then
     the out-of-place kernel into `shadow_*`, the wait, three handle swaps,
     and only then `shadow_valid = True`, so a raise before the swaps leaves
-    the state untouched and takes `_byte_recover`'s no-shadow branch.
-
-    The fault-injection build is refused at compile time: its `opt_refuse`
-    site writes `m_state` between the shadow copy and the optimizer, which
-    is the one write the `optskip` argument excludes (brief section 5.2)."""
-    comptime if STEP_GLUE_SHIPPED_UPDATE:
-        comptime assert not BYTE_LM_FAULT_INJECT, (
-            "the step glue update path and MOJOLEARN_BYTE_LM_FAULT_INJECT are"
-            " not combined: the G4 fault sites assume the shipped update order"
-            ". Since"
-            " DEVIATION 2649 this refusal also covers a shipped build whose"
-            " column default carries an update bit, which is the build the"
-            " fault-inject harness would otherwise reach unguarded."
-        )
+    the state untouched and takes `_byte_recover`'s no-shadow branch."""
     var n = tr.config.n_total()
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
