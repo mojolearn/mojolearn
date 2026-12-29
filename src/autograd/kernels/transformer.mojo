@@ -10,7 +10,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 # DEVIATION 2630: the step phase timers and counters (core/step_phase.mojo;
 # compiled only under -D MOJOLEARN_STEP_PHASE_TIMERS=1).
@@ -62,7 +61,7 @@ from gemm.neural_backward import (
     gemm_backward_b_call,
 )
 from gemm.neural_dispatch import GemmWorkspace, identical_gemm
-from gemm.contract import OP_NN, OP_NT, OP_TN
+from gemm.contract import OP_NN, OP_NT
 from checks.numerics import (
     identical_mul,
     GLOBAL_NUMERIC_MODE,
@@ -182,28 +181,14 @@ def _fill_ones[wait: Bool = True](
 # ===========================================================================
 # THE SABOTAGE ARMS. A clause nobody can falsify is not a clause.
 #
-# Plan section 6.3's twenty lane-owned arms, one `comptime` each, OFF in
-# every build that does not name them. The other two arms of the
-# twenty-two are the GEMM lane's own (`SAB_BWD_UNTRANSPOSED`,
-# `SAB_BWD_OPERAND_ORDER`) and they reach this file through `_route_a` and
-# `_route_b`.
-#
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_TRANSFORMER_SABOTAGE_B11_DQ_VIA_GEMM=1 \
-#         -I . transformer/checks/transformer_backward_check.mojo
-#
-# The names are disjoint from the forward lane's thirteen and from the mamba
-# lane's eleven, so one driver can arm any of them without collision.
-#
-# **FOUR OF THESE ARE PREDICTED INERT AT THE CURRENT GATE SHAPE AND TWO OF
-# THE FOUR CANNOT BE MADE TO FIRE WITHOUT CHANGING THE FIXTURES.** Each one
-# says so at its own definition, because the forward lane's scar is that an
-# arm which looks inert gets deleted, and two of its thirteen only bite
-# under clause (d).
+# Plan section 6.3's lane-owned arms are patches of this file,
+# transformer/checks/sabotage/transformer_bwd_*.patch, listed with
+# transformer/checks/transformer_backward_check.mojo in
+# tools/identity_lanes/autograd.checks; that check's arm table says what each
+# must move and where it is inert. The other two arms of the plan are the
+# GEMM lane's own and they reach this file through `_route_a` and `_route_b`.
 # ===========================================================================
 
-#: The RMSNorm backward's `c` fold spelled product-then-add instead of one
-#: `fma` per term. INERT at `d_model == 1` and on exactly-representable rows.
 # TOMBSTONE: MOJOLEARN_IDN_BWD_ENTRY_ALIAS_OFF (old path, no A/B recorded) deleted 2026-11-15 by
 # lane/expdel2-24-neural; code recoverable at 3d189418c5.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_BWD_ENTRY_ALIAS_OFF.patch
@@ -217,159 +202,6 @@ identity) runs only on a traced or materialized call; the production path
 hands `d_out` to the copy's readers instead (one `[M, d_model]` read and
 write fewer per layer). Same bytes read: no bit moves on any column."""
 
-
-comptime SAB_B01_DOT_UNFUSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B01_DOT_UNFUSED"
-]()
-#: The same fold walked DESCENDING. INERT at `d_model == 1` ONLY. **NOT
-#: inert at `d_model == 2`**: an fma keeps the second product exact, so a
-#: two-term fma chain is order dependent where a two-term ADD chain is not.
-comptime SAB_B01_DOT_DESCENDING = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B01_DOT_DESCENDING"
-]()
-#: `rstd` recomputed by re-folding the sum of squares DESCENDING instead of
-#: reading the saved `norm*.sumsq`. Its ASCENDING half must move NOTHING,
-#: and that half is what turns "a recompute is bit exact" (DEVIATION 1420)
-#: from a belief into a checked statement. INERT at `d_model == 1`.
-comptime SAB_B_RSTD_RECOMPUTE_DESCENDING = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B_RSTD_RECOMPUTE_DESCENDING"
-]()
-#: The RoPE backward spelled with the FORWARD's sign convention, i.e. the
-#: rotation run forwards instead of transposed. One character in two
-#: branches, producing a plausible correctly-shaped wrong gradient.
-#: **INERT AT ABSOLUTE POSITION 0**, where `sin` is exactly `+0.0` -- per
-#: CELL, not per fixture, so the gate must COUNT moved cells and RAISE if
-#: the count equals the position-0 population.
-comptime SAB_B09_ROPE_TRANSPOSE_SIGN = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B09_ROPE_TRANSPOSE_SIGN"
-]()
-#: The rotate-half pairing replaced by the adjacent `(2i, 2i+1)` pairing --
-#: the single most commonly mistranscribed thing about RoPE. INERT at
-#: `head_dim == 2` and at position 0.
-comptime SAB_B09_ROPE_HALVES_ADJACENT = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B09_ROPE_HALVES_ADJACENT"
-]()
-#: The two products and the add fused into one `fma`: one rounding where the
-#: structure has three. INERT at position 0.
-comptime SAB_B10_ROPE_BWD_FUSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B10_ROPE_BWD_FUSED"
-]()
-#: The attention-weight gradient spelled as a hand chain over `head_dim`
-#: instead of the ROUTED gemm v1 cell. **THIS ARM CANNOT FIRE AT THE GATE
-#: SHAPE AT ALL**: the two agree bit for bit whenever `P(head_dim) == 1`,
-#: i.e. `head_dim <= 128`, and the profile's fixtures are 16 and 24. So
-#: DEVIATION 1405 rests on plan section 2.1's argument and on gemm v1's own
-#: certificate, NOT on a fired arm, and that is recorded here rather than
-#: discovered later.
-comptime SAB_B10_DW_VIA_CHAIN = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B10_DW_VIA_CHAIN"
-]()
-#: `dq` routed through gemm v1 `OP_NN` at `(l, hd, s)`, `k' = S`. **INERT AT
-#: EVERY `S <= 128`**, where `P(S) == 1` and the gemm cell IS the whole-`k`
-#: ascending chain from `+0.0`. Needs `S >= 129`; the `L = 257` fixture is
-#: the only one that reaches it. Passes clause (a) at a fixed shape and
-#: breaks the LENGTH clause, which is the shape contract section 10 warns
-#: will look inert and get deleted.
-comptime SAB_B11_DQ_VIA_GEMM = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B11_DQ_VIA_GEMM"
-]()
-#: `dk` routed through gemm v1 `OP_TN` at `(s, hd, l)`, `k' = L`, with the
-#: head group accumulated as per-head partials. INERT only when `L <= 128`
-#: AND `n_rep == 1` together; at `n_rep == 2` the partial accumulation is a
-#: different association and it fires on shape alone.
-comptime SAB_B11_DK_VIA_GEMM = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B11_DK_VIA_GEMM"
-]()
-#: `dv` routed the same way. The backward twin of the forward's
-#: `S19_VALUE_SUM_VIA_GEMM`, inheriting its warning verbatim.
-comptime SAB_B19_DV_VIA_GEMM = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B19_DV_VIA_GEMM"
-]()
-#: The attention scale folded into the `dq` chain instead of applied to the
-#: finished `dS`. **INERT AT EVERY POWER-OF-FOUR `head_dim`**: at 16 and 64
-#: the scale is exactly `0.25` / `0.125`, exact scaling commutes with an fma
-#: chain bitwise, and moving it to the far side changes nothing. The
-#: `head_dim = 24` fixture contract section 3 already requires -- for a
-#: different reason -- is what makes this arm fire at all.
-comptime SAB_B12_SCALE_INTO_DQ = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B12_SCALE_INTO_DQ"
-]()
-#: The mask backward forced to write `+0.0` at masked cells instead of
-#: passing the gradient through. Moves ONLY masked cells whose `dS` is
-#: `-0.0`, i.e. where `dy_j - z < 0`: predicted to move roughly half the
-#: masked cells, and **the oracle must predict the exact count before the
-#: device is asked**.
-comptime SAB_B13_MASK_ZEROES_GRAD = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B13_MASK_ZEROES_GRAD"
-]()
-#: The softmax backward spelled as the DECOMPOSED autograd graph, including
-#: the analytically-zero max gradient scattered through an argmax. INERT at
-#: `s == 1`, where both forms give zero.
-comptime SAB_B18_SOFTMAX_DECOMPOSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B18_SOFTMAX_DECOMPOSED"
-]()
-#: The `z` fold spelled product-then-add. INERT at `s == 1`.
-comptime SAB_B18_ZFOLD_UNFUSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B18_ZFOLD_UNFUSED"
-]()
-#: The `z` fold walked DESCENDING over the key axis. INERT at `s == 1` only.
-comptime SAB_B18_ZFOLD_DESCENDING = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B18_ZFOLD_DESCENDING"
-]()
-#: `sigmoid` reconstructed as `silu_out / gate_proj_out` instead of
-#: recomputed. **INERT for every gate activation at or above about 17**,
-#: where `1 + exp(-x)` rounds to exactly `1.0` and the reconstruction
-#: returns exactly `1.0`. A fixture whose gate activations are all large is
-#: blind to it, and it produces `0/0` at a zero gate.
-comptime SAB_B20_SIGMOID_FROM_SILU = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B20_SIGMOID_FROM_SILU"
-]()
-#: `sg + x*sg*(1-sg)` instead of `sg*(1 + x*(1-sg))`. INERT wherever `sg` is
-#: exactly `1.0` and at `x == 0`.
-comptime SAB_B20_SILU_DERIV_ALT_ASSOC = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B20_SILU_DERIV_ALT_ASSOC"
-]()
-#: `fma(x, 1-sg, 1.0)`: one rounding where the pinned form has two. INERT
-#: wherever `x * (1 - sg)` is exactly representable.
-comptime SAB_B20_SILU_DERIV_FUSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B20_SILU_DERIV_FUSED"
-]()
-#: The fan-in accumulations seeded with `+0.0`. **PREDICTED TO MOVE ZERO
-#: CELLS ON EVERY UNPLANTED FIXTURE**: it fires only where the FIRST
-#: accumulated term is `-0.0`, which needs a planted `-0.0`. **Vacuous
-#: without a plant**, said out loud so that nobody fires it, sees nothing
-#: and deletes it.
-comptime SAB_B_FANIN_ZERO_SEED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B_FANIN_ZERO_SEED"
-]()
-#: The three-term fan-in at `d(norm1.out)` accumulated `v, k, q` instead of
-#: `q, k, v`. INERT wherever any two of the three terms are zero.
-comptime SAB_B_FANIN_ORDER_QKV_REVERSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_B_FANIN_ORDER_QKV_REVERSED"
-]()
-
-comptime BWD_ANY_SABOTAGE = (
-    SAB_B01_DOT_UNFUSED
-    or SAB_B01_DOT_DESCENDING
-    or SAB_B_RSTD_RECOMPUTE_DESCENDING
-    or SAB_B09_ROPE_TRANSPOSE_SIGN
-    or SAB_B09_ROPE_HALVES_ADJACENT
-    or SAB_B10_ROPE_BWD_FUSED
-    or SAB_B10_DW_VIA_CHAIN
-    or SAB_B11_DQ_VIA_GEMM
-    or SAB_B11_DK_VIA_GEMM
-    or SAB_B19_DV_VIA_GEMM
-    or SAB_B12_SCALE_INTO_DQ
-    or SAB_B13_MASK_ZEROES_GRAD
-    or SAB_B18_SOFTMAX_DECOMPOSED
-    or SAB_B18_ZFOLD_UNFUSED
-    or SAB_B18_ZFOLD_DESCENDING
-    or SAB_B20_SIGMOID_FROM_SILU
-    or SAB_B20_SILU_DERIV_ALT_ASSOC
-    or SAB_B20_SILU_DERIV_FUSED
-    or SAB_B_FANIN_ZERO_SEED
-    or SAB_B_FANIN_ORDER_QKV_REVERSED
-)
 
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_EPILOGUE (arm of the deleted hand decoder-layer backward walk) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
 # Restore: git apply experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch
@@ -397,7 +229,6 @@ comptime BWD_FUSE_GATED_SILU = (
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
     )
-    and not BWD_ANY_SABOTAGE
 )
 #: lane ag-pass1-launches: whether stages 10-13 run the fused residual, read
 #: by the autograd RMSNorm rule (`autograd/rules_transformer.mojo`); the hand
@@ -410,57 +241,6 @@ comptime BWD_FUSE_NORM2_RESIDUAL = (
         or TARGET_COLUMN == COLUMN_AMD
     )
 )
-
-
-def llama_backward_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a check's banner.
-
-    A check must print this AND `llama_block_sabotage_name()` AND
-    `gemm_sabotage_name()` AND `gemm_backward_sabotage_name()`, because a
-    backward binary can carry a forward arm, a gemm arm and a gemm-backward
-    arm as well, and a banner naming only one of the four MISLABELS THE RUN.
-    """
-    comptime if SAB_B01_DOT_UNFUSED:
-        return String("B01_DOT_UNFUSED")
-    comptime if SAB_B01_DOT_DESCENDING:
-        return String("B01_DOT_DESCENDING")
-    comptime if SAB_B_RSTD_RECOMPUTE_DESCENDING:
-        return String("B_RSTD_RECOMPUTE_DESCENDING")
-    comptime if SAB_B09_ROPE_TRANSPOSE_SIGN:
-        return String("B09_ROPE_TRANSPOSE_SIGN")
-    comptime if SAB_B09_ROPE_HALVES_ADJACENT:
-        return String("B09_ROPE_HALVES_ADJACENT")
-    comptime if SAB_B10_ROPE_BWD_FUSED:
-        return String("B10_ROPE_BWD_FUSED")
-    comptime if SAB_B10_DW_VIA_CHAIN:
-        return String("B10_DW_VIA_CHAIN")
-    comptime if SAB_B11_DQ_VIA_GEMM:
-        return String("B11_DQ_VIA_GEMM")
-    comptime if SAB_B11_DK_VIA_GEMM:
-        return String("B11_DK_VIA_GEMM")
-    comptime if SAB_B19_DV_VIA_GEMM:
-        return String("B19_DV_VIA_GEMM")
-    comptime if SAB_B12_SCALE_INTO_DQ:
-        return String("B12_SCALE_INTO_DQ")
-    comptime if SAB_B13_MASK_ZEROES_GRAD:
-        return String("B13_MASK_ZEROES_GRAD")
-    comptime if SAB_B18_SOFTMAX_DECOMPOSED:
-        return String("B18_SOFTMAX_DECOMPOSED")
-    comptime if SAB_B18_ZFOLD_UNFUSED:
-        return String("B18_ZFOLD_UNFUSED")
-    comptime if SAB_B18_ZFOLD_DESCENDING:
-        return String("B18_ZFOLD_DESCENDING")
-    comptime if SAB_B20_SIGMOID_FROM_SILU:
-        return String("B20_SIGMOID_FROM_SILU")
-    comptime if SAB_B20_SILU_DERIV_ALT_ASSOC:
-        return String("B20_SILU_DERIV_ALT_ASSOC")
-    comptime if SAB_B20_SILU_DERIV_FUSED:
-        return String("B20_SILU_DERIV_FUSED")
-    comptime if SAB_B_FANIN_ZERO_SEED:
-        return String("B_FANIN_ZERO_SEED")
-    comptime if SAB_B_FANIN_ORDER_QKV_REVERSED:
-        return String("B_FANIN_ORDER_QKV_REVERSED")
-    return String("none")
 
 
 # ===========================================================================
@@ -500,17 +280,16 @@ def bwd_mask_grad_kernel(
     key_lo_in: Int32,
     window_in: Int32,
 ):
-    """S13's backward as its own kernel so that `B13_MASK_ZEROES_GRAD` has a
-    body. In a clean build this is `bwd_copy_kernel` with a causal test it
-    does not use. DEVIATION 1414.
+    """S13's backward as its own kernel so that the fault arm
+    `B13_MASK_ZEROES_GRAD` (a patch) has a body to change: this is
+    `bwd_copy_kernel` with the mask's geometry. DEVIATION 1414.
 
     **THE MASKED CELLS ARE NOT ZEROED, AND THAT IS A DECISION.** They are
     already SIGNED zeros: `dS_j = identical_mul(y_j, dy_j - z)` with `y_j`
     exactly `+0.0` carries the sign of `dy_j - z`. Forcing `+0.0` therefore
     differs exactly where that sign is negative, which is roughly half the
-    masked cells and **is reachable without a plant** -- so unlike
-    `B_FANIN_ZERO_SEED`, this arm is not vacuous on an ordinary fixture, and
-    the oracle can predict its count.
+    masked cells and **is reachable without a plant**, and the oracle can
+    predict its count.
     """
     var b = Int(b_in)
     var nh = Int(nh_in)
@@ -522,19 +301,6 @@ def bwd_mask_grad_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= b * nh * l * s:
         return
-    comptime if SAB_B13_MASK_ZEROES_GRAD:
-        var j = i % s
-        var rest = i // s
-        var t = rest % l
-        var p_k = key_lo + j
-        var p_q = pos0 + t
-        var masked = p_k > p_q
-        if window > 0 and p_k <= p_q - window:
-            masked = True
-        if masked:
-            # SABOTAGE: a positive zero where the profile passes a signed one.
-            dst.unsafe_store(i, Float32(0.0))
-            return
     dst.unsafe_store(i, src.unsafe_load(i))
 
 
@@ -604,11 +370,6 @@ def bwd_scale_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
         return
-    comptime if SAB_B12_SCALE_INTO_DQ:
-        # SABOTAGE: the scale moves into the dq chain, so this seam is
-        # skipped and the softmax's own gradient stands.
-        dst.unsafe_store(i, src.unsafe_load(i))
-        return
     dst.unsafe_store(i, ftz(identical_mul(ftz(src.unsafe_load(i)), scale_in)))
 
 
@@ -636,12 +397,6 @@ def bwd_add2_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
         return
-    comptime if SAB_B_FANIN_ZERO_SEED:
-        # SABOTAGE: the seed that launders a negative zero. Predicted to
-        # move ZERO cells unless a `-0.0` is PLANTED into the first term.
-        var z = ftz(Float32(0.0) + ftz(a.unsafe_load(i)))
-        dst.unsafe_store(i, ftz(ftz(z) + ftz(bb.unsafe_load(i))))
-        return
     dst.unsafe_store(
         i, ftz(ftz(a.unsafe_load(i)) + ftz(bb.unsafe_load(i)))
     )
@@ -668,16 +423,6 @@ def bwd_add3_kernel(
     var va = ftz(a.unsafe_load(i))
     var vb = ftz(bb.unsafe_load(i))
     var vc = ftz(c.unsafe_load(i))
-    comptime if SAB_B_FANIN_ORDER_QKV_REVERSED:
-        # SABOTAGE: v, k, q.
-        var acc_s = ftz(ftz(vc) + ftz(vb))
-        dst.unsafe_store(i, ftz(ftz(acc_s) + ftz(va)))
-        return
-    comptime if SAB_B_FANIN_ZERO_SEED:
-        var z = ftz(Float32(0.0) + va)
-        var acc_z = ftz(ftz(z) + ftz(vb))
-        dst.unsafe_store(i, ftz(ftz(acc_z) + ftz(vc)))
-        return
     var acc = ftz(ftz(va) + ftz(vb))
     dst.unsafe_store(i, ftz(ftz(acc) + ftz(vc)))
 
@@ -729,35 +474,12 @@ def bwd_silu_backward_kernel(
         return
     var x = ftz(g.unsafe_load(i))
 
-    var sg: Float32
-    comptime if SAB_B20_SIGMOID_FROM_SILU:
-        # SABOTAGE: sigmoid reconstructed from the forward's SiLU output.
-        # INERT for every x at or above about 17, where 1 + exp(-x) rounds
-        # to exactly 1.0 and this returns exactly 1.0.
-        sg = ftz(identical_div(ftz(silu_out.unsafe_load(i)), x))
-    else:
-        sg = ftz(identical_sigmoid(x))
+    var sg = ftz(identical_sigmoid(x))
 
     var r1 = ftz(ftz(Float32(1.0)) - ftz(sg))
 
-    comptime if SAB_B20_SILU_DERIV_ALT_ASSOC:
-        # SABOTAGE: sg + x*sg*(1-sg). Equal in the reals, different in the
-        # last bit, five operations instead of four.
-        var p1 = ftz(identical_mul(x, sg))
-        var p2 = ftz(identical_mul(p1, r1))
-        var d_alt = ftz(ftz(sg) + ftz(p2))
-        dg.unsafe_store(
-            i, ftz(identical_mul(ftz(dsi.unsafe_load(i)), d_alt))
-        )
-        return
-
-    var r3: Float32
-    comptime if SAB_B20_SILU_DERIV_FUSED:
-        # SABOTAGE: one rounding where the pinned form has two.
-        r3 = ftz(identical_mul_add(x, r1, Float32(1.0)))
-    else:
-        var r2 = ftz(identical_mul(x, r1))
-        r3 = ftz(ftz(Float32(1.0)) + ftz(r2))
+    var r2 = ftz(identical_mul(x, r1))
+    var r3 = ftz(ftz(Float32(1.0)) + ftz(r2))
 
     var r4 = ftz(identical_mul(sg, r3))
     dg.unsafe_store(i, ftz(identical_mul(ftz(dsi.unsafe_load(i)), r4)))
@@ -933,51 +655,21 @@ def bwd_norm_dot_kernel(
 
     # ---- the c fold ---------------------------------------------------
     var c = Float32(0.0)
-    comptime if SAB_B01_DOT_DESCENDING:
-        for jj in range(dm):
-            var jd = dm - 1 - jj
-            c = ftz(
-                identical_mul_add(
-                    ftz(dh.unsafe_load(t * dm + jd)),
-                    ftz(x.unsafe_load(t * dm + jd)),
-                    c,
-                )
+    for j in range(dm):
+        c = ftz(
+            identical_mul_add(
+                ftz(dh.unsafe_load(t * dm + j)),
+                ftz(x.unsafe_load(t * dm + j)),
+                c,
             )
-    elif SAB_B01_DOT_UNFUSED:
-        for j in range(dm):
-            var p = ftz(
-                identical_mul(
-                    ftz(dh.unsafe_load(t * dm + j)),
-                    ftz(x.unsafe_load(t * dm + j)),
-                )
-            )
-            c = ftz(ftz(c) + ftz(p))
-    else:
-        for j in range(dm):
-            c = ftz(
-                identical_mul_add(
-                    ftz(dh.unsafe_load(t * dm + j)),
-                    ftz(x.unsafe_load(t * dm + j)),
-                    c,
-                )
-            )
+        )
     comptime if NN24_NORM_LANES8:
         c = norm_profile_dot[NN24_LANES](dh, x, t * dm, t * dm, dm)
     c = ftz(c)
     dot.unsafe_store(t, c)
 
     # ---- rstd, recomputed ---------------------------------------------
-    var ss: Float32
-    comptime if SAB_B_RSTD_RECOMPUTE_DESCENDING:
-        # SABOTAGE: the sum of squares re-folded DESCENDING rather than the
-        # saved `sumsq` read. INERT at d_model == 1.
-        ss = Float32(0.0)
-        for jj2 in range(dm):
-            var jd2 = dm - 1 - jj2
-            var xd = ftz(x.unsafe_load(t * dm + jd2))
-            ss = ftz(identical_mul_add(xd, xd, ss))
-    else:
-        ss = ftz(sumsq.unsafe_load(t))
+    var ss = ftz(sumsq.unsafe_load(t))
     var mean = ftz(identical_div(ss, Float32(dm)))
     var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
     rstd_out.unsafe_store(t, rstd)
@@ -1133,34 +825,14 @@ def bwd_rope_kernel(
     var dj = ftz(dout.unsafe_load(i))
 
     var rh: Float32
-    comptime if SAB_B09_ROPE_HALVES_ADJACENT:
-        # SABOTAGE: the (2i, 2i+1) pairing several kernels and the original
-        # RoFormer paper use, where HuggingFace's checkpoint layout makes
-        # the HALVES spelling the right one.
-        var e = d - (d // 2) * 2
-        if e == 0:
-            rh = ftz(dout.unsafe_load(i + 1))
-        else:
-            rh = -ftz(dout.unsafe_load(i - 1))
-    elif SAB_B09_ROPE_TRANSPOSE_SIGN:
-        # SABOTAGE: the FORWARD's sign convention, i.e. the rotation run
-        # forwards where the derivative needs it transposed.
-        if d < half:
-            rh = -ftz(dout.unsafe_load(i + half))
-        else:
-            rh = ftz(dout.unsafe_load(i - half))
+    if d < half:
+        rh = ftz(dout.unsafe_load(i + half))
     else:
-        if d < half:
-            rh = ftz(dout.unsafe_load(i + half))
-        else:
-            rh = -ftz(dout.unsafe_load(i - half))
+        rh = -ftz(dout.unsafe_load(i - half))
 
     var pa = ftz(identical_mul(dj, cos_v))
-    comptime if SAB_B10_ROPE_BWD_FUSED:
-        out_buf.unsafe_store(i, ftz(identical_mul_add(rh, sin_v, pa)))
-    else:
-        var pb = ftz(identical_mul(rh, sin_v))
-        out_buf.unsafe_store(i, ftz(ftz(pa) + ftz(pb)))
+    var pb = ftz(identical_mul(rh, sin_v))
+    out_buf.unsafe_store(i, ftz(ftz(pa) + ftz(pb)))
 
 
 # ===========================================================================
@@ -1211,34 +883,14 @@ def bwd_softmax_zdot_kernel(
         return
     var base = r * s
     var z = Float32(0.0)
-    comptime if SAB_B18_ZFOLD_DESCENDING:
-        for jj in range(s):
-            var jd = s - 1 - jj
-            z = ftz(
-                identical_mul_add(
-                    ftz(dy.unsafe_load(base + jd)),
-                    ftz(y.unsafe_load(base + jd)),
-                    z,
-                )
+    for j in range(s):
+        z = ftz(
+            identical_mul_add(
+                ftz(dy.unsafe_load(base + j)),
+                ftz(y.unsafe_load(base + j)),
+                z,
             )
-    elif SAB_B18_ZFOLD_UNFUSED:
-        for j in range(s):
-            var p = ftz(
-                identical_mul(
-                    ftz(dy.unsafe_load(base + j)),
-                    ftz(y.unsafe_load(base + j)),
-                )
-            )
-            z = ftz(ftz(z) + ftz(p))
-    else:
-        for j in range(s):
-            z = ftz(
-                identical_mul_add(
-                    ftz(dy.unsafe_load(base + j)),
-                    ftz(y.unsafe_load(base + j)),
-                    z,
-                )
-            )
+        )
     zdot.unsafe_store(r, ftz(z))
 
 
@@ -1302,28 +954,6 @@ def bwd_softmax_ds_kernel(
     var dv = ftz(dy.unsafe_load(i))
     var z = ftz(zdot.unsafe_load(r))
 
-    comptime if SAB_B18_SOFTMAX_DECOMPOSED:
-        # SABOTAGE: the product DISTRIBUTED across the subtraction, which is
-        # what differentiating the division node and the exp node separately
-        # produces: `y*dy - y*z` instead of `y*(dy - z)`. Two products and a
-        # subtract where the pinned form has a subtract and a product, so a
-        # different rounding path on every ordinary cell.
-        #
-        # **THE MAX NODE'S CONTRIBUTION IS NOT SPELLED EVEN HERE**, because
-        # a device kernel cannot scatter an argmax residue without a float
-        # ATOMIC and an atomic is precisely what this file refuses. So this
-        # arm is a WEAKER sabotage than the full decomposed graph: it
-        # separates the association and not the argmax. The argmax half is
-        # unfirable by construction, which is itself the argument for
-        # DEVIATION 1406 and is recorded rather than papered over.
-        #
-        # INERT at s == 1, where y == 1 and z == dy and both forms give
-        # exactly zero.
-        var p1 = ftz(identical_mul(yv, ftz(dv)))
-        var p2 = ftz(identical_mul(yv, ftz(z)))
-        ds.unsafe_store(i, ftz(ftz(p1) - ftz(p2)))
-        return
-
     ds.unsafe_store(i, ftz(identical_mul(yv, ftz(ftz(dv) - ftz(z)))))
 
 
@@ -1375,11 +1005,11 @@ def bwd_dq_kernel(
     masked-tail invariance. No fold or zero-sign canonicalization is
     permitted to repair this discrepancy.
 
-    Sabotage `B11_DQ_VIA_GEMM` lives in the launcher rather than here,
-    because it is a different call graph and not a different branch. It is
+    Sabotage `B11_DQ_VIA_GEMM` changes the launcher rather than this
+    kernel, because it is a different call graph. It is
     **INERT AT EVERY `S <= 128`**.
 
-    `scale_in` is read ONLY by `B12_SCALE_INTO_DQ`. The profile scales the
+    `scale_in` is read ONLY by the patch of `B12_SCALE_INTO_DQ`. The profile scales the
     finished `dS` (DEVIATION 1415), never folds the scale into this chain,
     and that arm is INERT at every power-of-four `head_dim`.
 
@@ -1410,11 +1040,6 @@ def bwd_dq_kernel(
     var acc = Float32(0.0)
     for j in range(s):
         var g = ftz(dcell.unsafe_load(wbase + j))
-        comptime if SAB_B12_SCALE_INTO_DQ:
-            # SABOTAGE: the scale folded in per term rather than applied to
-            # the finished dS. Bitwise inert whenever the scale is an exact
-            # power of two, which it is at head_dim 16 and 64.
-            g = ftz(identical_mul(g, scale_in))
         var kv = ftz(k_cache.unsafe_load(vbase + j * hd + d))
         acc = ftz(identical_mul_add(g, kv, acc))
     dq.unsafe_store(i, acc)
@@ -1549,62 +1174,6 @@ def bwd_dv_kernel(
     dv.unsafe_store(i, acc)
 
 
-def bwd_dw_chain_kernel(
-    dw: MutPointer[Float32, MutAnyOrigin],
-    dctx: MutPointer[Float32, MutAnyOrigin],
-    v_cache: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    l_in: Int32,
-    nh_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    s_in: Int32,
-):
-    """SABOTAGE-ONLY (`B10_DW_VIA_CHAIN`). The attention-weight gradient
-    spelled as a hand chain over `head_dim` instead of the ROUTED gemm v1
-    cell that the profile uses.
-
-    **THIS ARM CANNOT FIRE AT THE GATE SHAPE.** The chain and the gemm agree
-    bit for bit whenever `P(head_dim) == 1`, i.e. `head_dim <= 128`, and the
-    profile's fixtures are 16 and 24. So DEVIATION 1405 rests on the
-    argument in `bwd_attention_weight_grad`'s docstring and on gemm v1's own
-    certificate, NOT on a fired arm. It is written and wired anyway, because
-    a profile that ever admits `head_dim > 128` needs it, and because an arm
-    that exists and is INERT is honest where a missing arm is a gap nobody
-    recorded."""
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var s = Int(s_in)
-    var n_rep = nh // nkv
-    var qw = nh * hd
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= b * nh * l * s:
-        return
-    var j = i % s
-    var rest = i // s
-    var t = rest % l
-    var rest2 = rest // l
-    var h = rest2 % nh
-    var bb = rest2 // nh
-    var kvh = h // n_rep
-    var vbase = (bb * nkv + kvh) * s * hd
-    var cbase = (bb * l + t) * qw + h * hd
-
-    var acc = Float32(0.0)
-    for d in range(hd):
-        acc = ftz(
-            identical_mul_add(
-                ftz(dctx.unsafe_load(cbase + d)),
-                ftz(v_cache.unsafe_load(vbase + j * hd + d)),
-                acc,
-            )
-        )
-    dw.unsafe_store(i, acc)
-
-
 # ===========================================================================
 # THE GATHER / SCATTER COPIES for the per-(batch, head) GEMM calls. None is
 # a seam: each moves bits untouched, and the arithmetic they surround is
@@ -1662,91 +1231,6 @@ def bwd_scatter_head_ls_kernel(
     var t = i // s
     var j = i - t * s
     dst.unsafe_store(((bb * nh + h) * l + t) * s + j, src.unsafe_load(i))
-
-
-def bwd_gather_head_ls_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    l_in: Int32,
-    s_in: Int32,
-    nh_in: Int32,
-    bb_in: Int32,
-    h_in: Int32,
-):
-    """`bwd_scatter_head_ls_kernel` in reverse. SABOTAGE-ONLY: it exists so
-    the three `*_VIA_GEMM` arms have a body. Nothing in the profile calls
-    it."""
-    var l = Int(l_in)
-    var s = Int(s_in)
-    var nh = Int(nh_in)
-    var bb = Int(bb_in)
-    var h = Int(h_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= l * s:
-        return
-    var t = i // s
-    var j = i - t * s
-    dst.unsafe_store(i, src.unsafe_load(((bb * nh + h) * l + t) * s + j))
-
-
-def bwd_scatter_q_head_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    l_in: Int32,
-    nh_in: Int32,
-    hd_in: Int32,
-    bb_in: Int32,
-    h_in: Int32,
-):
-    """A `[L, head_dim]` per-head block into `[M, n_heads*head_dim]`.
-    SABOTAGE-ONLY, the other half of `B11_DQ_VIA_GEMM`."""
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var hd = Int(hd_in)
-    var bb = Int(bb_in)
-    var h = Int(h_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= l * hd:
-        return
-    var t = i // hd
-    var d = i - t * hd
-    dst.unsafe_store((bb * l + t) * nh * hd + h * hd + d, src.unsafe_load(i))
-
-
-def bwd_accum_kv_head_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    s_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    bb_in: Int32,
-    kvh_in: Int32,
-    first_in: Int32,
-):
-    """Add a `[S, head_dim]` per-head partial into one kv head's slice.
-    SABOTAGE-ONLY, the accumulation half of `B11_DK_VIA_GEMM` and
-    `B19_DV_VIA_GEMM`.
-
-    `first_in` non-zero STORES rather than adds, so the per-head partials
-    are accumulated with no `+0.0` seed -- which is what makes the arm a
-    faithful spelling of "route it and add the groups" rather than a
-    straw man carrying a second defect."""
-    var s = Int(s_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var bb = Int(bb_in)
-    var kvh = Int(kvh_in)
-    var first = Int(first_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= s * hd:
-        return
-    var ix = (bb * nkv + kvh) * s * hd + i
-    if first != 0:
-        dst.unsafe_store(ix, src.unsafe_load(i))
-        return
-    dst.unsafe_store(
-        ix, ftz(ftz(dst.unsafe_load(ix)) + ftz(src.unsafe_load(i)))
-    )
 
 
 def bwd_kv_slice_kernel(
@@ -2280,11 +1764,11 @@ def bwd_attention_weight_grad(
     the kv length and the query count and must be pinned. Both are the same
     rule applied to whichever axis the DERIVATIVE contracts.
 
-    **THIS PIN CANNOT BE FALSIFIED AT THE GATE SHAPE.** `B10_DW_VIA_CHAIN`
-    is bit identical to this whenever `P(head_dim) == 1`, i.e.
+    **THIS PIN CANNOT BE FALSIFIED AT THE GATE SHAPE.** A hand chain over
+    `head_dim` is bit identical to this whenever `P(head_dim) == 1`, i.e.
     `head_dim <= 128`, and the fixtures are 16 and 24. So DEVIATION 1405
-    rests on the argument above and on gemm v1's own certificate, not on a
-    fired arm.
+    rests on the argument above and on gemm v1's own certificate, and it
+    has no fault arm (one that changes no bit is not a fault).
 
     `head_a`, `head_b`, `head_c` and the GEMM workspace are stage-owned.
     The caller keeps the stages alive through its completion wait."""
@@ -2292,27 +1776,6 @@ def bwd_attention_weight_grad(
     var nkv = dims.n_kv
     var hd = dims.head_dim
     var n_rep = dims.n_rep()
-
-    comptime if SAB_B10_DW_VIA_CHAIN:
-        # SABOTAGE: the hand chain over head_dim. INERT at every
-        # head_dim <= 128, which is every fixture in this profile.
-        step_count_launch()
-        ctx.enqueue_function[bwd_dw_chain_kernel](
-            bst.d_attn_weights.unsafe_ptr(),
-            bst.d_attn_ctx.unsafe_ptr(),
-            fwd.v_cache.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(nh),
-            Int32(nkv),
-            Int32(hd),
-            Int32(s),
-            grid_dim=(_grid(b * nh * l * s), 1, 1),
-            block_dim=(BWD_TPB, 1, 1),
-        )
-        step_count_sync()
-        ctx.synchronize()
-        return
 
     for bb in range(b):
         for h in range(nh):
@@ -2375,9 +1838,8 @@ def bwd_attention_grads(
     dims: LlamaDims,
     scale: Float32,
 ) raises:
-    """`dq`, `dk_cache` and `dv_cache`. The three PINNED chains, plus the
-    three `*_VIA_GEMM` sabotage arms which are a different CALL GRAPH rather
-    than a different branch and therefore live here.
+    """`dq`, `dk_cache` and `dv_cache`. The three PINNED chains (the three
+    `*_VIA_GEMM` fault arms are patches of the launches below).
 
     Read `bwd_dq_kernel`'s docstring for why gemm v1 is refused; it is the
     lane's largest finding and it is argued there rather than repeated."""
@@ -2385,240 +1847,61 @@ def bwd_attention_grads(
     var nkv = dims.n_kv
     var hd = dims.head_dim
     var qw = dims.q_width()
-    var n_rep = dims.n_rep()
 
     # ---- dq ------------------------------------------------------------
-    comptime if SAB_B11_DQ_VIA_GEMM:
-        # SABOTAGE: `OP_NN` at `(l, hd, s)`, `k' = S`. INERT at every
-        # S <= 128, where P(S) == 1 and the gemm cell IS the whole-k
-        # ascending chain from +0.0. Passes clause (a) at a fixed shape and
-        # breaks the LENGTH clause.
-        for bb in range(b):
-            for h in range(nh):
-                var kvh = h // n_rep
-                step_count_launch()
-                ctx.enqueue_function[bwd_gather_head_ls_kernel](
-                    bst.head_c.unsafe_ptr(),
-                    bst.d_qk_cell.unsafe_ptr(),
-                    Int32(l),
-                    Int32(s),
-                    Int32(nh),
-                    Int32(bb),
-                    Int32(h),
-                    grid_dim=(_grid(l * s), 1, 1),
-                    block_dim=(BWD_TPB, 1, 1),
-                )
-                step_count_launch()
-                ctx.enqueue_function[gather_kv_head_kernel](
-                    bst.head_b.unsafe_ptr(),
-                    fwd.k_cache.unsafe_ptr(),
-                    Int32(s),
-                    Int32(nkv),
-                    Int32(hd),
-                    Int32(bb),
-                    Int32(kvh),
-                    grid_dim=(_grid(s * hd), 1, 1),
-                    block_dim=(BWD_TPB, 1, 1),
-                )
-                step_count_sync()
-                ctx.synchronize()
-                bst.gemm_workspace.run(
-                    ctx, bst.head_a, bst.head_c, bst.head_b, l, hd, s, OP_NN
-                )
-                step_count_launch()
-                ctx.enqueue_function[bwd_scatter_q_head_kernel](
-                    bst.d_q_rope.unsafe_ptr(),
-                    bst.head_a.unsafe_ptr(),
-                    Int32(l),
-                    Int32(nh),
-                    Int32(hd),
-                    Int32(bb),
-                    Int32(h),
-                    grid_dim=(_grid(l * hd), 1, 1),
-                    block_dim=(BWD_TPB, 1, 1),
-                )
-                step_count_sync()
-                ctx.synchronize()
-    else:
-        step_count_launch()
-        ctx.enqueue_function[bwd_dq_kernel](
-            bst.d_q_rope.unsafe_ptr(),
-            bst.d_qk_cell.unsafe_ptr(),
-            fwd.k_cache.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(nh),
-            Int32(nkv),
-            Int32(hd),
-            Int32(s),
-            scale,
-            grid_dim=(_grid(b * l * qw), 1, 1),
-            block_dim=(BWD_TPB, 1, 1),
-        )
-        # Caller-owned outputs stay live; the final dv completion wait
-        # drains this kernel too. The intervening work only enqueues.
+    step_count_launch()
+    ctx.enqueue_function[bwd_dq_kernel](
+        bst.d_q_rope.unsafe_ptr(),
+        bst.d_qk_cell.unsafe_ptr(),
+        fwd.k_cache.unsafe_ptr(),
+        Int32(b),
+        Int32(l),
+        Int32(nh),
+        Int32(nkv),
+        Int32(hd),
+        Int32(s),
+        scale,
+        grid_dim=(_grid(b * l * qw), 1, 1),
+        block_dim=(BWD_TPB, 1, 1),
+    )
+    # Caller-owned outputs stay live; the final dv completion wait
+    # drains this kernel too. The intervening work only enqueues.
 
     # ---- dk ------------------------------------------------------------
-    comptime if SAB_B11_DK_VIA_GEMM:
-        # SABOTAGE: `OP_TN` at `(s, hd, l)`, `k' = L`, with the head group
-        # accumulated as per-head PARTIALS -- a different association from
-        # the profile's single chain. INERT only when L <= 128 AND
-        # n_rep == 1 together.
-        for bb2 in range(b):
-            for kv2 in range(nkv):
-                for hh in range(n_rep):
-                    var h2 = kv2 * n_rep + hh
-                    step_count_launch()
-                    ctx.enqueue_function[bwd_gather_head_ls_kernel](
-                        bst.head_c.unsafe_ptr(),
-                        bst.d_qk_cell.unsafe_ptr(),
-                        Int32(l),
-                        Int32(s),
-                        Int32(nh),
-                        Int32(bb2),
-                        Int32(h2),
-                        grid_dim=(_grid(l * s), 1, 1),
-                        block_dim=(BWD_TPB, 1, 1),
-                    )
-                    step_count_launch()
-                    ctx.enqueue_function[bwd_gather_ctx_head_kernel](
-                        bst.head_a.unsafe_ptr(),
-                        bst.d_q_rope.unsafe_ptr(),
-                        Int32(l),
-                        Int32(nh),
-                        Int32(hd),
-                        Int32(bb2),
-                        Int32(h2),
-                        grid_dim=(_grid(l * hd), 1, 1),
-                        block_dim=(BWD_TPB, 1, 1),
-                    )
-                    step_count_sync()
-                    ctx.synchronize()
-                    bst.gemm_workspace.run(
-                        ctx,
-                        bst.head_b,
-                        bst.head_c,
-                        bst.head_a,
-                        s,
-                        hd,
-                        l,
-                        OP_TN,
-                    )
-                    var first = 0
-                    if hh == 0:
-                        first = 1
-                    step_count_launch()
-                    ctx.enqueue_function[bwd_accum_kv_head_kernel](
-                        bst.d_k_cache.unsafe_ptr(),
-                        bst.head_b.unsafe_ptr(),
-                        Int32(s),
-                        Int32(nkv),
-                        Int32(hd),
-                        Int32(bb2),
-                        Int32(kv2),
-                        Int32(first),
-                        grid_dim=(_grid(s * hd), 1, 1),
-                        block_dim=(BWD_TPB, 1, 1),
-                    )
-                    step_count_sync()
-                    ctx.synchronize()
-    else:
-        step_count_launch()
-        ctx.enqueue_function[bwd_dk_kernel](
-            bst.d_k_cache.unsafe_ptr(),
-            bst.d_qk_cell.unsafe_ptr(),
-            fwd.q_rope.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(nh),
-            Int32(nkv),
-            Int32(hd),
-            Int32(s),
-            grid_dim=(_grid(b * nkv * s * hd), 1, 1),
-            block_dim=(BWD_TPB, 1, 1),
-        )
-        # Caller-owned outputs stay live; the final dv completion wait
-        # drains this kernel too. The intervening work only enqueues.
+    step_count_launch()
+    ctx.enqueue_function[bwd_dk_kernel](
+        bst.d_k_cache.unsafe_ptr(),
+        bst.d_qk_cell.unsafe_ptr(),
+        fwd.q_rope.unsafe_ptr(),
+        Int32(b),
+        Int32(l),
+        Int32(nh),
+        Int32(nkv),
+        Int32(hd),
+        Int32(s),
+        grid_dim=(_grid(b * nkv * s * hd), 1, 1),
+        block_dim=(BWD_TPB, 1, 1),
+    )
+    # Caller-owned outputs stay live; the final dv completion wait
+    # drains this kernel too. The intervening work only enqueues.
 
     # ---- dv ------------------------------------------------------------
-    comptime if SAB_B19_DV_VIA_GEMM:
-        # SABOTAGE: the backward twin of the forward's
-        # S19_VALUE_SUM_VIA_GEMM, same shape, same warning.
-        for bb3 in range(b):
-            for kv3 in range(nkv):
-                for hh3 in range(n_rep):
-                    var h3 = kv3 * n_rep + hh3
-                    step_count_launch()
-                    ctx.enqueue_function[bwd_gather_head_ls_kernel](
-                        bst.head_c.unsafe_ptr(),
-                        fwd.weights.unsafe_ptr(),
-                        Int32(l),
-                        Int32(s),
-                        Int32(nh),
-                        Int32(bb3),
-                        Int32(h3),
-                        grid_dim=(_grid(l * s), 1, 1),
-                        block_dim=(BWD_TPB, 1, 1),
-                    )
-                    step_count_launch()
-                    ctx.enqueue_function[bwd_gather_ctx_head_kernel](
-                        bst.head_a.unsafe_ptr(),
-                        bst.d_attn_ctx.unsafe_ptr(),
-                        Int32(l),
-                        Int32(nh),
-                        Int32(hd),
-                        Int32(bb3),
-                        Int32(h3),
-                        grid_dim=(_grid(l * hd), 1, 1),
-                        block_dim=(BWD_TPB, 1, 1),
-                    )
-                    step_count_sync()
-                    ctx.synchronize()
-                    bst.gemm_workspace.run(
-                        ctx,
-                        bst.head_b,
-                        bst.head_c,
-                        bst.head_a,
-                        s,
-                        hd,
-                        l,
-                        OP_TN,
-                    )
-                    var first3 = 0
-                    if hh3 == 0:
-                        first3 = 1
-                    step_count_launch()
-                    ctx.enqueue_function[bwd_accum_kv_head_kernel](
-                        bst.d_v_cache.unsafe_ptr(),
-                        bst.head_b.unsafe_ptr(),
-                        Int32(s),
-                        Int32(nkv),
-                        Int32(hd),
-                        Int32(bb3),
-                        Int32(kv3),
-                        Int32(first3),
-                        grid_dim=(_grid(s * hd), 1, 1),
-                        block_dim=(BWD_TPB, 1, 1),
-                    )
-                    step_count_sync()
-                    ctx.synchronize()
-    else:
-        step_count_launch()
-        ctx.enqueue_function[bwd_dv_kernel](
-            bst.d_v_cache.unsafe_ptr(),
-            fwd.weights.unsafe_ptr(),
-            bst.d_attn_ctx.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(nh),
-            Int32(nkv),
-            Int32(hd),
-            Int32(s),
-            grid_dim=(_grid(b * nkv * s * hd), 1, 1),
-            block_dim=(BWD_TPB, 1, 1),
-        )
-        step_count_sync()
-        ctx.synchronize()
+    step_count_launch()
+    ctx.enqueue_function[bwd_dv_kernel](
+        bst.d_v_cache.unsafe_ptr(),
+        fwd.weights.unsafe_ptr(),
+        bst.d_attn_ctx.unsafe_ptr(),
+        Int32(b),
+        Int32(l),
+        Int32(nh),
+        Int32(nkv),
+        Int32(hd),
+        Int32(s),
+        grid_dim=(_grid(b * nkv * s * hd), 1, 1),
+        block_dim=(BWD_TPB, 1, 1),
+    )
+    step_count_sync()
+    ctx.synchronize()
 
 
 
@@ -2925,10 +2208,7 @@ def _bwd_rms_norm_kernels[which: Int](
             dot_blocks = step_glue_blocks(m, glue_rows)
             dot_threads = glue_rows
     step_count_launch()
-    comptime if (
-        BWD_ANY_SABOTAGE
-        or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
-    ):
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         ctx.enqueue_function[bwd_norm_dh_kernel](
             dh.unsafe_ptr(), dy.unsafe_ptr(), weight.unsafe_ptr(), Int32(m),
             Int32(dm), grid_dim=(_grid(m * dm), 1, 1),

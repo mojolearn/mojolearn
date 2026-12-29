@@ -48,7 +48,6 @@ optimizer's TRUE step count (the steps taken, without those a GradScaler skipped
 products and scalars live in the scaler's cell, advanced on the device only on a taken step (autograd/amp.mojo
 amp_step_groups).
 """
-from std.sys import is_defined
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_FILL, dummy_ptr
 from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_scalars_reach
@@ -63,16 +62,6 @@ comptime PGSEQ_GROUP_WORDS = 8   # lr, flags, f1, f2, eps, weight_decay, f7, res
 comptime PGSEQ_HEADER = 3        # G, T, D
 # a Sequential checkpoint record's group section starts with this word (autograd/model_checkpoint.mojo)
 comptime PGSEQ_RECORD_MARK = 0x50475351
-
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-pgseq_*, lane
-# sequential-param-groups). Off in every build; an arm's patch switches one on. GROUP_LR: each run steps at the
-# NEXT group's rate (the neighbouring group's lr). CLIP_PER_GROUP: LAMB's clip coefficient is computed over each
-# run's own tensors before its update (a clip per group, not one global clip). The plain name acts on the device
-# executor only, _HOST on the host executor only.
-comptime PGSEQ_SABOTAGE_GROUP_LR = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_GROUP_LR"]()
-comptime PGSEQ_SABOTAGE_GROUP_LR_HOST = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_GROUP_LR_HOST"]()
-comptime PGSEQ_SABOTAGE_CLIP_PER_GROUP = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_CLIP_PER_GROUP"]()
-comptime PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST"]()
 
 
 struct PgSeqTable(Copyable, Movable):
@@ -355,9 +344,7 @@ struct PgSeqLamb(Movable):
 
 @always_inline
 def _rate[E: Exec](table: PgSeqTable, lrs: List[Float32], g: Int) -> Float32:
-    """Group g's rate this step (the sabotage arm takes the neighbouring group's)."""
-    comptime if (PGSEQ_SABOTAGE_GROUP_LR and E.IS_DEVICE) or (PGSEQ_SABOTAGE_GROUP_LR_HOST and not E.IS_DEVICE):
-        return lrs[(g + 1) % table.groups()]
+    """Group g's rate this step."""
     return lrs[g]
 
 
@@ -399,10 +386,7 @@ def pgseq_step[E: Exec](
     # LAMB: flags and max_grad_norm are optimizer-wide (every group's words carry compile's)
     var c0 = table.cfgs[0]
     var clip = (c0.flags & NN_LAMB_CLIP) != 0
-    var per_group_clip = False
-    comptime if (PGSEQ_SABOTAGE_CLIP_PER_GROUP and E.IS_DEVICE) or (PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST and not E.IS_DEVICE):
-        per_group_clip = True
-    if clip and not per_group_clip:
+    if clip:
         # ONE clip over every tensor of every group, before any update
         lamb_clip(ex, Gr, lamb.TAB, lamb.partsA, lamb.nrm, lamb.scal, lamb.nt, lamb.nb, c0.f7)
     if (c0.flags & NN_LAMB_BIAS_CORRECTION) != 0:
@@ -416,10 +400,6 @@ def pgseq_step[E: Exec](
         var g = table.run_group[r]
         var c = table.cfgs[g]
         var lo = table.run_lo[r]
-        if clip and per_group_clip:
-            # SABOTAGE: the coefficient from this run's tensors only
-            lamb_clip(ex, Gr.unsafe_offset(lo), plamb.TABS.unsafe_offset(plamb.tab_at[r]), lamb.partsA, lamb.nrm, lamb.scal, table.run_nt[r],
-                      plamb.run_nb[r], c0.f7)
         lamb_upd(ex, P.unsafe_offset(lo), Gr.unsafe_offset(lo), s1.unsafe_offset(lo), s2.unsafe_offset(lo), lamb.U.unsafe_offset(lo), lamb.scal, table.run_hi[r] - lo, clip,
                  c0.flags, c.f1, c.f2, c.eps, c.wd, state.bc1[g], state.bc2[g])
     if plamb.any_trust:

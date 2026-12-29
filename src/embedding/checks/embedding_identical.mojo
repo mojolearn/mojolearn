@@ -42,133 +42,7 @@ from max.gpu.sync import barrier
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its terms here: every IDENTICAL switch off at once; EXP:2438 old path) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 5cde955daf.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-25-neural.patch.
-comptime SAB_FOLD_DESCENDING = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_FOLD_DESCENDING"
-]()
-comptime SAB_FOLD_BALANCED_TREE = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_FOLD_BALANCED_TREE"
-]()
-comptime SAB_SEED_SEEDLESS = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_SEED_SEEDLESS"
-]()
-comptime SAB_SINGLE_RUN_BYPASS = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_SINGLE_RUN_BYPASS"
-]()
-comptime SAB_EMPTY_ROW_SKIPPED = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_EMPTY_ROW_SKIPPED"
-]()
-comptime SAB_EMPTY_ROW_NEG_ZERO = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_EMPTY_ROW_NEG_ZERO"
-]()
-comptime SAB_FOLD_READS_LAUNCH = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_FOLD_READS_LAUNCH"
-]()
-comptime SAB_RANK_BY_ARRIVAL = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_RANK_BY_ARRIVAL"
-]()
-comptime SAB_SORT_TIE_REVERSED = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_SORT_TIE_REVERSED"
-]()
-comptime SAB_PAD_ROW_CONTRIBUTES = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_PAD_ROW_CONTRIBUTES"
-]()
-comptime SAB_PAD_ROW_NEG_ZERO = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_PAD_ROW_NEG_ZERO"
-]()
-comptime SAB_NO_FLUSH_ACC = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_NO_FLUSH_ACC"
-]()
-comptime SAB_GATHER_NO_FLUSH = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_GATHER_NO_FLUSH"
-]()
-comptime SAB_GATHER_CLAMP_OOR = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_GATHER_CLAMP_OOR"
-]()
-comptime SAB_ACCUM_BY_ADD = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_ACCUM_BY_ADD"
-]()
-comptime SAB_ACCUM_REFILLS = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_ACCUM_REFILLS"
-]()
-# The two rows of contract 11.1 that had no switch until 2026-09-15.
-# FOLD_VIA_GEMM_ONEHOT routes the backward through `identical_gemm` over a
-# materialized one-hot [T, V] matrix (DEVIATION 1315's refused candidate,
-# built so the difference is PRINTED); SORT_KEY_ID_ONLY_UNSTABLE is read by
-# `embedding_sort.mojo`'s compare/exchange pass (PLAN_SORT only).
-comptime SAB_FOLD_VIA_GEMM_ONEHOT = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_FOLD_VIA_GEMM_ONEHOT"
-]()
-comptime SAB_SORT_KEY_ID_ONLY_UNSTABLE = is_defined[
-    "MOJOLEARN_EMB_SABOTAGE_SORT_KEY_ID_ONLY_UNSTABLE"
-]()
-
-comptime SAB_SORT_NEGATIVE_CONTROL = is_defined["MOJOLEARN_EMB_SORT_NEGATIVE_CONTROL"]()
-
-comptime ANY_EMB_SABOTAGE = (
-    SAB_FOLD_DESCENDING
-    or SAB_FOLD_BALANCED_TREE
-    or SAB_SEED_SEEDLESS
-    or SAB_SINGLE_RUN_BYPASS
-    or SAB_EMPTY_ROW_SKIPPED
-    or SAB_EMPTY_ROW_NEG_ZERO
-    or SAB_FOLD_READS_LAUNCH
-    or SAB_RANK_BY_ARRIVAL
-    or SAB_SORT_TIE_REVERSED
-    or SAB_SORT_NEGATIVE_CONTROL
-    or SAB_PAD_ROW_CONTRIBUTES
-    or SAB_PAD_ROW_NEG_ZERO
-    or SAB_NO_FLUSH_ACC
-    or SAB_GATHER_NO_FLUSH
-    or SAB_GATHER_CLAMP_OOR
-    or SAB_ACCUM_BY_ADD
-    or SAB_ACCUM_REFILLS
-    or SAB_FOLD_VIA_GEMM_ONEHOT
-    or SAB_SORT_KEY_ID_ONLY_UNSTABLE
-)
-
-
-def emb_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a check's banner. A check MUST print this AND the numeric mode AND the resolved block size in its header, because a sabotage arm that silently failed to compile in looks exactly like a clause that is bit-inert, and `[[reached-but-inert]]` is the standing rule that those are not the same thing."""
-    comptime if SAB_FOLD_DESCENDING:
-        return String("FOLD_DESCENDING")
-    comptime if SAB_FOLD_BALANCED_TREE:
-        return String("FOLD_BALANCED_TREE")
-    comptime if SAB_SEED_SEEDLESS:
-        return String("SEED_SEEDLESS")
-    comptime if SAB_SINGLE_RUN_BYPASS:
-        return String("SINGLE_RUN_BYPASS")
-    comptime if SAB_EMPTY_ROW_SKIPPED:
-        return String("EMPTY_ROW_SKIPPED")
-    comptime if SAB_EMPTY_ROW_NEG_ZERO:
-        return String("EMPTY_ROW_NEG_ZERO")
-    comptime if SAB_FOLD_READS_LAUNCH:
-        return String("FOLD_READS_LAUNCH")
-    comptime if SAB_RANK_BY_ARRIVAL:
-        return String("RANK_BY_ARRIVAL")
-    comptime if SAB_SORT_TIE_REVERSED:
-        return String("SORT_TIE_REVERSED")
-    comptime if SAB_SORT_NEGATIVE_CONTROL:
-        return String("SORT_NEGATIVE_CONTROL")
-    comptime if SAB_PAD_ROW_CONTRIBUTES:
-        return String("PAD_ROW_CONTRIBUTES")
-    comptime if SAB_PAD_ROW_NEG_ZERO:
-        return String("PAD_ROW_NEG_ZERO")
-    comptime if SAB_NO_FLUSH_ACC:
-        return String("NO_FLUSH_ACC")
-    comptime if SAB_GATHER_NO_FLUSH:
-        return String("GATHER_NO_FLUSH")
-    comptime if SAB_GATHER_CLAMP_OOR:
-        return String("GATHER_CLAMP_OOR")
-    comptime if SAB_ACCUM_BY_ADD:
-        return String("ACCUM_BY_ADD")
-    comptime if SAB_ACCUM_REFILLS:
-        return String("ACCUM_REFILLS")
-    comptime if SAB_FOLD_VIA_GEMM_ONEHOT:
-        return String("FOLD_VIA_GEMM_ONEHOT")
-    comptime if SAB_SORT_KEY_ID_ONLY_UNSTABLE:
-        return String("SORT_KEY_ID_ONLY_UNSTABLE")
-    return String("none")
-
+# The fault arms of contract 11.1 are the patches embedding/checks/sabotage/emb_*.patch.
 
 # ---- the run plan picked by size (lane idn-embedding, 2026-10-04) -----------------
 # PLAN_SCAN walks all T ids once per vocabulary row in the counts kernel and
@@ -247,16 +121,7 @@ def emb_gather_kernel(
     var t = cell // width
     var j = cell - t * width
     var v = Int(ids.unsafe_load(t))
-    comptime if SAB_GATHER_CLAMP_OOR:
-        var vocab = Int(vocab_in)
-        if v < 0:
-            v = 0
-        if v >= vocab:
-            v = vocab - 1
     var src = weight.unsafe_load(v * width + j)
-    comptime if SAB_GATHER_NO_FLUSH:
-        out_y.unsafe_store(cell, src)
-        return
     out_y.unsafe_store(cell, ftz(ftz(src)))
 
 
@@ -273,13 +138,12 @@ comptime EMB_RUN_BEGIN_THREADS = 256
 # `emb_backward_kernel` does (the seeded cell, ascending t, ftz per add), so
 # every touched cell gets the same bits and every untouched cell keeps its
 # seed. Both plans fill `perm[0 : run_begin[V]]` with non-padding positions,
-# so the row is `ids[perm[r]]`. Off under every embedding sabotage arm (they
-# patch `emb_backward_kernel`). -D MOJOLEARN_IDN_EMB_TOUCHED_ROWS_OFF
-# restores the V * d launch.
+# so the row is `ids[perm[r]]`. -D MOJOLEARN_IDN_EMB_TOUCHED_ROWS_OFF
+# restores the V * d launch; the fault arms of the fold (which patch
+# `emb_backward_kernel`) turn it off in their patch.
 comptime EMB_TOUCHED_ROWS = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and not is_defined["MOJOLEARN_IDN_EMB_TOUCHED_ROWS_OFF"]()
-    and not ANY_EMB_SABOTAGE
 )
 
 # NN49: four independent adjacent feature chains share one run lookup. Four
@@ -288,7 +152,6 @@ comptime EMB_TOUCHED_ROWS = (
 comptime NN49_EMB_VECTOR4 = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and is_defined["MOJOLEARN_NN49_EMB_VECTOR4"]()
-    and not ANY_EMB_SABOTAGE
 )
 
 
@@ -312,7 +175,7 @@ comptime NN49_EMB_VECTOR4 = (
 # runs. Integer counts are exactly associative: the compaction is the same
 # list on every vendor. Opt-in per caller (`unique_rows`, the embedding
 # binding's entries; the training loops keep their launch and their wait
-# count); off under every sabotage arm (EMB_TOUCHED_ROWS).
+# count).
 # TOMBSTONE: MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF (old path: the T < V touched-rows launch rule; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 2 cells 1.00..1.01, no faster) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 comptime EMB_UNIQUE_ROWS = EMB_TOUCHED_ROWS
@@ -406,14 +269,8 @@ def emb_refuse_device_ids(
     n_positions: Int,
     cfg: EmbConfig,
 ) raises:
-    """Contract section 8 and 9.1 ON THE DEVICE ENTRY POINTS, which is where they were missing. IT IS AN OUT-OF-BOUNDS READ.** `emb_gather_kernel` computes `weight.unsafe_load(v * width + j)` with NO bounds branch on the normative path -- the only bounds handling in the file lives inside `SAB_GATHER_CLAMP_OOR`, a SABOTAGE arm, so a build without that define has none at all."""
+    """Contract section 8 and 9.1 ON THE DEVICE ENTRY POINTS, which is where they were missing. IT IS AN OUT-OF-BOUNDS READ.** `emb_gather_kernel` computes `weight.unsafe_load(v * width + j)` with NO bounds branch, so this refusal is the only thing that keeps an out-of-range id from reading past the table."""
     if n_positions <= 0:
-        return
-    comptime if SAB_GATHER_CLAMP_OOR:
-        # THE SABOTAGE IS THE WHOLE WRONG SPELLING, NOT HALF OF IT: the
-        # refusal is dropped and the gather kernel clamps instead. With the
-        # refusal left in, the kernel's clamp could never see an
-        # out-of-range id and the arm was unrunnable (2026-09-14 legs).
         return
     step_count_host_alloc()
     var h = ctx.enqueue_create_host_buffer[DType.int32](n_positions)

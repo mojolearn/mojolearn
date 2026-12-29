@@ -4,10 +4,8 @@
 """Routing, workspace sizing, and topology declarations for Mamba-2 backward."""
 
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.sys.compile import is_defined
 
 from gemm.contract import OP_NN, OP_NT, contract_leaf_size, leaf_count
-from gemm.neural_dispatch import identical_gemm_workspace_max_floats
 from gemm.neural_backward import (
     gemm_backward_a_call,
     gemm_backward_b_call,
@@ -22,46 +20,10 @@ from gemm.neural_backward import (
 )
 from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
-    M2_D_CONV,
     M2_D_STATE,
     M2_HEADDIM,
     Mamba2Dims,
 )
-
-
-
-comptime SAB_BWD2_PROJ_SWAP = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_BWD_PROJ_SWAP"
-]()
-comptime SAB_BWD2_WS_FROM_FORWARD = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_BWD_WS_FROM_FORWARD"
-]()
-comptime SAB_BWD2_DD_TOKENS_FIRST = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_BWD_DD_TOKENS_FIRST"
-]()
-comptime SAB_BWD2_CONV_TAP_SLOT = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_BWD_CONV_TAP_SLOT"
-]()
-
-comptime ANY_BWD2_SABOTAGE = (
-    SAB_BWD2_PROJ_SWAP
-    or SAB_BWD2_WS_FROM_FORWARD
-    or SAB_BWD2_DD_TOKENS_FIRST
-    or SAB_BWD2_CONV_TAP_SLOT
-)
-
-
-def mamba2_backward_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a check's banner. A check must print THIS, plus `gemm_backward_sabotage_name()`, plus the forward block's and the SSD core's own sabotage names, because a backward binary can carry a forward sabotage and a gemm sabotage as well and a banner naming only one of them mislabels the run."""
-    comptime if SAB_BWD2_PROJ_SWAP:
-        return String("BWD2_PROJ_SWAP")
-    comptime if SAB_BWD2_WS_FROM_FORWARD:
-        return String("BWD2_WS_FROM_FORWARD")
-    comptime if SAB_BWD2_DD_TOKENS_FIRST:
-        return String("BWD2_DD_TOKENS_FIRST")
-    comptime if SAB_BWD2_CONV_TAP_SLOT:
-        return String("BWD2_CONV_TAP_SLOT")
-    return String("none")
 
 
 comptime PROJ2_IN = 0
@@ -101,11 +63,6 @@ def mamba2_backward_proj_a_into(
 ) raises:
     """The ACTIVATION gradient of projection `which`, into `d_input`. `ws` must hold at least `mamba2_backward_proj_a_workspace_max_floats(which, dims, m)` floats."""
     var fwd = mamba2_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD2_PROJ_SWAP:
-        identical_gemm_backward_b_into(
-            ctx, d_input, d_output, weight, ws, fwd[1], fwd[2], fwd[3], fwd[0]
-        )
-        return
     identical_gemm_backward_a_into(
         ctx, d_input, d_output, weight, ws, fwd[1], fwd[2], fwd[3], fwd[0]
     )
@@ -123,19 +80,6 @@ def mamba2_backward_proj_b_into(
 ) raises:
     """The WEIGHT gradient of projection `which`, into `d_weight`. ASYNCHRONOUS, caller-owned buffers."""
     var fwd = mamba2_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD2_PROJ_SWAP:
-        identical_gemm_backward_a_into(
-            ctx,
-            d_weight,
-            d_output,
-            input_stage,
-            ws,
-            fwd[1],
-            fwd[2],
-            fwd[3],
-            fwd[0],
-        )
-        return
     identical_gemm_backward_b_into(
         ctx,
         d_weight,
@@ -175,16 +119,6 @@ def mamba2_reduction_width(which: Int, dims: Mamba2Dims) -> Int:
     return dims.nheads
 
 
-def mamba2_reduction_tap(which: Int) -> Int:
-    """The conv tap index `k` a `RED2_CONV_W_*` id writes, or `-1`. The gate must assert the fixture is asymmetric before counting this arm as covered."""
-    if which < RED2_CONV_W_TAP0 or which > RED2_CONV_W_TAP3:
-        return -1
-    var k = which - RED2_CONV_W_TAP0
-    comptime if SAB_BWD2_CONV_TAP_SLOT:
-        return (M2_D_CONV - 1) - k
-    return k
-
-
 def mamba2_backward_reduce_into(
     ctx: DeviceContext,
     mut output: DeviceBuffer[DType.float32],
@@ -195,7 +129,7 @@ def mamba2_backward_reduce_into(
     dims: Mamba2Dims,
     m: Int,
 ) raises:
-    """`output[w] = sum over the M rows of src[M, W]`, as a v1 `OP_NN` at `(1, W, M)`. For a `RED2_CONV_W_*` id the caller writes into `output[d * M2_D_CONV + mamba2_reduction_tap(which)]` for each `d`, since the conv weight is `[CD, D_CONV]` row-major and this launcher writes a CONTIGUOUS `[W]` vector."""
+    """`output[w] = sum over the M rows of src[M, W]`, as a v1 `OP_NN` at `(1, W, M)`. For a `RED2_CONV_W_*` id the caller writes into `output[d * M2_D_CONV + k]` (`k` the id's tap) for each `d`, since the conv weight is `[CD, D_CONV]` row-major and this launcher writes a CONTIGUOUS `[W]` vector."""
     identical_gemm_backward_bias_into(
         ctx, output, src, ones, ws, m, mamba2_reduction_width(which, dims)
     )
@@ -253,8 +187,6 @@ def mamba2_backward_proj_a_workspace_max_floats(
     which: Int, dims: Mamba2Dims, m: Int
 ) -> Int:
     var fwd = mamba2_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD2_WS_FROM_FORWARD:
-        return identical_gemm_workspace_max_floats(fwd[1], fwd[2], fwd[3])
     return identical_gemm_backward_a_workspace_max_floats(
         fwd[0], fwd[1], fwd[2], fwd[3]
     )
@@ -265,8 +197,6 @@ def mamba2_backward_proj_b_workspace_max_floats(
 ) -> Int:
     """The `dB` sizing, and the one most likely to surprise, because `k'` is the token count and a plan chosen at one batch size is not the plan chosen at another."""
     var fwd = mamba2_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD2_WS_FROM_FORWARD:
-        return identical_gemm_workspace_max_floats(fwd[1], fwd[2], fwd[3])
     return identical_gemm_backward_b_workspace_max_floats(
         fwd[0], fwd[1], fwd[2], fwd[3]
     )

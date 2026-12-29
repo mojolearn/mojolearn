@@ -1,0 +1,14 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -423,8 +423,8 @@ def bwd_add3_kernel(
+     var va = ftz(a.unsafe_load(i))
+     var vb = ftz(bb.unsafe_load(i))
+     var vc = ftz(c.unsafe_load(i))
+-    var acc = ftz(ftz(va) + ftz(vb))
+-    dst.unsafe_store(i, ftz(ftz(acc) + ftz(vc)))
++    var acc = ftz(ftz(vc) + ftz(vb))  # SABOTAGE B_FANIN_ORDER_QKV_REVERSED: v, k, q
++    dst.unsafe_store(i, ftz(ftz(acc) + ftz(va)))  # SABOTAGE B_FANIN_ORDER_QKV_REVERSED
+
+
+ # ===========================================================================

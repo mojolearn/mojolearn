@@ -1,0 +1,76 @@
+diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
+--- a/mamba/impl/modules/mamba2.mojo
++++ b/mamba/impl/modules/mamba2.mojo
+@@ -1011,6 +1011,54 @@
+     )
+
+
++def sab_m2_step_upstream_kernel(  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE: mamba2.py:310-322's own per-token step
++    skip_out: MutPointer[Float32, MutAnyOrigin],  # [M = B, H, P]
++    h_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N]
++    silu_out: MutPointer[Float32, MutAnyOrigin],  # [B, CD] (l = 1)
++    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
++    dt_bias: MutPointer[Float32, MutAnyOrigin],  # [H]
++    a_out: MutPointer[Float32, MutAnyOrigin],  # [H]
++    d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
++    b_in: Int32,
++    nh_in: Int32,
++    di_in: Int32,
++    cd_in: Int32,
++    dip_in: Int32,
++):
++    var b = Int(b_in)
++    var nh = Int(nh_in)
++    var di = Int(di_in)
++    var cd = Int(cd_in)
++    var dip = Int(dip_in)
++    comptime n_state = M2_D_STATE
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= b * nh * M2_HEADDIM:
++        return
++    var bb = cell // (nh * M2_HEADDIM)
++    var rem = cell - bb * nh * M2_HEADDIM
++    var hh = rem // M2_HEADDIM
++    var p = rem - hh * M2_HEADDIM
++    # dt = softplus(dt_raw + bias) -- NO clamp in their step (:313).
++    var raw = ftz(in_proj.unsafe_load(bb * dip + di + cd + hh))
++    var dtv = ftz(identical_softplus(ftz(raw + ftz(dt_bias.unsafe_load(hh)))))
++    var dav = ftz(identical_exp(ftz(identical_mul(dtv, ftz(a_out.unsafe_load(hh))))))
++    var xv = ftz(silu_out.unsafe_load(bb * cd + hh * M2_HEADDIM + p))
++    var acc = Float32(0.0)
++    for n in range(n_state):
++        var bv = ftz(silu_out.unsafe_load(bb * cd + di + n))
++        var db = ftz(identical_mul(dtv, bv))  # (dt * B) first (:277)
++        var dbx = ftz(identical_mul(db, xv))  # ... then * x
++        var hidx = ((bb * nh + hh) * M2_HEADDIM + p) * n_state + n
++        var hprev = ftz(h_state.unsafe_load(hidx))
++        # h*dA + dBx, TWO roundings (torch's mul then add).
++        var hnew = ftz(ftz(identical_mul(hprev, dav)) + dbx)
++        h_state.unsafe_store(hidx, hnew)
++        var cv = ftz(silu_out.unsafe_load(bb * cd + di + n_state + n))
++        acc = ftz(identical_mul_add(cv, hnew, acc))
++    var prod = ftz(identical_mul(xv, ftz(d_skip.unsafe_load(hh))))
++    skip_out.unsafe_store(cell, ftz(ftz(acc) + prod))
++
++
+ # ===========================================================================
+ # Refusal (contract section 6): every named input, BY BITS, before any
+ # recorded stage. Weight names cached after the first call (DEVIATION
+@@ -1579,6 +1627,17 @@
+             block_dim=(MAMBA2_TPB, 1, 1),
+         )
+     _m2_stage_sync(ctx, trace)
++    comptime if not HOST_COLUMN:  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++        if l == 1:  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE: a decode step takes the reference's recurrence
++            ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++            ctx.enqueue_function[sab_m2_step_upstream_kernel](  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++                stages.skip_out.unsafe_ptr(), state.h.unsafe_ptr(), stages.silu_out.unsafe_ptr(), stages.in_proj.unsafe_ptr(),
++                w.dt_bias.unsafe_ptr(), stages.a_out.unsafe_ptr(), w.d_skip.unsafe_ptr(),
++                Int32(b), Int32(nh), Int32(di), Int32(cd), Int32(dip),
++                grid_dim=(_grid(b * nh * p_dim), 1, 1),
++                block_dim=(MAMBA2_TPB, 1, 1),
++            )
++            ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE
+     trace.record_device[DType.float32](
+         ctx, prefix + ".skip.out", stages.skip_out, m * nh * p_dim
+     )

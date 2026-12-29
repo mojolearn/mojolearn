@@ -1,0 +1,24 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -669,7 +669,10 @@ def bwd_norm_dot_kernel(
+     dot.unsafe_store(t, c)
+
+     # ---- rstd, recomputed ---------------------------------------------
+-    var ss = ftz(sumsq.unsafe_load(t))
++    var ss = Float32(0.0)  # SABOTAGE B_RSTD_RECOMPUTE_DESCENDING: the sum of squares folded again, last feature first
++    for jd in range(dm - 1, -1, -1):  # SABOTAGE B_RSTD_RECOMPUTE_DESCENDING
++        var xd = ftz(x.unsafe_load(t * dm + jd))  # SABOTAGE B_RSTD_RECOMPUTE_DESCENDING
++        ss = ftz(identical_mul_add(xd, xd, ss))  # SABOTAGE B_RSTD_RECOMPUTE_DESCENDING
+     var mean = ftz(identical_div(ss, Float32(dm)))
+     var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
+     rstd_out.unsafe_store(t, rstd)
+@@ -2235,7 +2238,7 @@ def _bwd_rms_norm_kernels[which: Int](
+         var use_fused = False
+         # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
+         var units = attn_device_units(ctx)
+-        use_fused = units > 0 and dot_blocks >= 2 * units
++        use_fused = False  # SABOTAGE B_RSTD_RECOMPUTE_DESCENDING: every launch through the kernel above
+         if use_fused:
+             ctx.enqueue_function[bwd_norm_dh_dot_kernel](
+                 dh.unsafe_ptr(), dot_out.unsafe_ptr(), rstd.unsafe_ptr(),

@@ -1,0 +1,7 @@
+--- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
+@@ -219,3 +219,3 @@
+             elif j - max_depth < len(slot_live):
+                 candidate = slot_live[j - max_depth]
+-            self.folds[f] = 1 if candidate else 0
++            self.folds[f] = 1  # SABOTAGE w1074c-level-slots-all-candidates: every slot of the layout is counted as a candidate of every level, the empty ones too

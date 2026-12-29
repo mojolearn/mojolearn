@@ -1,26 +1,32 @@
 diff --git a/tsa/mojolearn_tsa_host_impl.mojo b/tsa/mojolearn_tsa_host_impl.mojo
-index a5be52e6fc..379f657bce 100644
 --- a/tsa/mojolearn_tsa_host_impl.mojo
 +++ b/tsa/mojolearn_tsa_host_impl.mojo
-@@ -77,7 +77,7 @@ def holtwinters_fit_host_into(
+@@ -1,6 +1,8 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+ """Typed Holt-Winters host fit body moved word for word from bindings/_mojolearn_tsa_host.mojo."""
++from std.math import isfinite  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
++from std.memory import bitcast  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
+ from core.hostptr import read_f32
+ from holtwinters.host.hw_oracle import oracle_fit
+ from holtwinters.impl.runner import (
+@@ -76,4 +78,7 @@
          sp[unsafe_offset=3 * batch_size + b] = fitted.gamma[b]
          fp[unsafe_offset=b] = Int32(fitted.niter[b])
          fp[unsafe_offset=batch_size + b] = Int32(fitted.criterion[b])
--    comptime if HW_ORACLE_HOST_SABOTAGE:
-+    comptime if True:
-         # THE FITTED-STATE ARM (lane/inference-holtwinters, 2026-09-15):
-         # the split SSE multiply-add leaves the fitted bytes unchanged on
-         # some fixtures (denormal, denormal_ftz, wide), so a saved model's
++    for i in range(4 * batch_size):  # SABOTAGE coverage-sequence-e2e_tsa_host_bits: every finite sse, alpha, beta and gamma has its lowest bit flipped, the components left alone
++        if isfinite(sp[unsafe_offset=i]):  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
++            sp[unsafe_offset=i] = bitcast[DType.float32](bitcast[DType.uint32](sp[unsafe_offset=i]) ^ UInt32(1))  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
+     return components_len
 diff --git a/tsa/checks/kpss_oracle.mojo b/tsa/checks/kpss_oracle.mojo
-index 9aa49788f1..2a6542bed2 100644
 --- a/tsa/checks/kpss_oracle.mojo
 +++ b/tsa/checks/kpss_oracle.mojo
-@@ -116,7 +116,7 @@ def series_sum_host[
+@@ -105,7 +105,7 @@
+             chain.append(t)
              t += STATS_TPB
          for c in range(len(chain)):
-             var at = chain[c]
--            comptime if KPSS_ORACLE_HOST_SABOTAGE:
-+            comptime if True:
-                 # THE SABOTAGE ARM: the same chain, DESCENDING.
-                 at = chain[len(chain) - 1 - c]
+-            var at = chain[c]
++            var at = chain[len(chain) - 1 - c]  # SABOTAGE coverage-sequence-e2e_tsa_host_bits: the same chain, descending
              var x = ftz(data[base + at])
+             comptime if square:
+                 acc = ftz(identical_mul_add(x, x, acc))

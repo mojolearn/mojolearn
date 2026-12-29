@@ -83,9 +83,6 @@ from transformer.impl.llama.int15_block import (
 from transformer.numeric_profile_parts import (
     NP_MASK_FIXED15_V1, NP_PART_COUNT, NP_PART_HEAD, NP_PART_CONTEXT, np_part_name, np_part_on,
 )
-from transformer.numeric_profile_parts_sabotage import (
-    np_parts_sabotage_device, np_parts_sabotage_host, np_parts_sabotage_name,
-)
 from core.identity_trace import IdentityTrace
 from gemm.checks.gemm_int15 import Int15QuantWorkspace, int15_sabotage_name
 
@@ -210,8 +207,7 @@ def device_card(
     var w = fixture_weights(c)
     var x = fixture_x(c)
     var window = fixture_window(String(c.name))
-    # The device arms act where a device model resolves its mask.
-    var dw = device_weights(ctx, ld, w, np_parts_sabotage_device(parts))
+    var dw = device_weights(ctx, ld, w, parts)
     var kv = LlamaKVCache(ctx, c.b, ld, c.cache_cap, window)
     var rope = LlamaRopeTable(ctx, ld, ROPE_THETA, dims.rope_positions)
     var stages = LlamaDeviceStages(ctx, c.b, c.l, c.cache_cap, ld, window)
@@ -237,7 +233,7 @@ def host_card(k: Int, parts: Int) raises -> List[List[Float32]]:
     var x = fixture_x(c)
     var cache = TransformerKVCache(c.b, dims, c.cache_cap, fixture_window(String(c.name)))
     var rope = build_rope_table(dims)
-    var st = transformer_block_oracle(w, x, c.b, c.l, cache, rope, ScorePlant.none(), np_parts_sabotage_host(parts))
+    var st = transformer_block_oracle(w, x, c.b, c.l, cache, rope, ScorePlant.none(), parts)
     return oracle_dump(st)
 
 
@@ -271,8 +267,7 @@ def phase_parts(ctx: DeviceContext) raises -> Int:
     """PER PART (lane fixed15-parts-native): each block part of fixed15_v1
     turned back to fp32 in turn (the preset with one override), and one part
     alone from fp32_v1 (q_proj), host oracle against device, every stage
-    bit-identical. A wrong-part or ignored-override sabotage arm moves a
-    side's digest here (`np_parts_sabotage_name` in the banner)."""
+    bit-identical."""
     var fails = 0
     var cases: List[Int] = [3, 15]  # base_b3_l16_nrep2, win4_b1_l16_nrep2
     for part in range(NP_PART_COUNT):  # small-loop(10: the parts)
@@ -428,7 +423,6 @@ def phase_batch(ctx: DeviceContext) raises -> Int:
 def main() raises:
     print(
         "int15 block check (lane/lowbit-blocks): sabotage=" + int15_sabotage_name()
-        + " parts_sabotage=" + np_parts_sabotage_name()
         + " plan=" + llama_int15_plan_name()
     )
     var ctx = DeviceContext()

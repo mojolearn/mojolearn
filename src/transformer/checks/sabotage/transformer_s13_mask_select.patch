@@ -1,0 +1,24 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -3079,9 +3079,9 @@
+
+     var sv = ftz(scores.unsafe_load(i))
+     if visible:
+-        masked.unsafe_store(i, ftz(sv + Float32(0.0)))
++        masked.unsafe_store(i, sv)  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S13_MASK_SELECT: a -0.0 score survives
+     else:
+-        masked.unsafe_store(i, ftz(sv + fill))
++        masked.unsafe_store(i, fill)  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S13_MASK_SELECT: selected, not added
+
+
+ def attn_max_kernel(
+@@ -4086,7 +4086,7 @@
+     UNFUSED path and ran slower than the default while promising less. The
+     transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
+     gone."""
+-    comptime if NEURAL_PROFILE_CHANGED:
++    comptime if True:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S13_MASK_SELECT: the eager kernels, which hold the fault
+         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
+         return ATTN_PATH_EAGER
+     if plant_at != PLANT_AT_NONE:

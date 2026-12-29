@@ -41,8 +41,7 @@ Its rollback MOJOLEARN_IDN_OPT_SGD_ONE_LAUNCH_OFF is deleted (2026-11-15).
 MOJOLEARN_IDN_OPT_CLIP_BATCHED (D12). The step's clip calls
 `identical_clip_grad_norm_batched` (the same GEMMs in the same order, J
 per-tensor waits removed) instead of `identical_clip_grad_norm`. Same
-bits by construction (its docstring). Any clip sabotage build still takes
-the original inside the batched entry.
+bits by construction (its docstring).
 Its rollback MOJOLEARN_IDN_OPT_CLIP_BATCHED_OFF is deleted (2026-11-15).
 """
 from max.gpu import block_idx, grid_dim, thread_idx

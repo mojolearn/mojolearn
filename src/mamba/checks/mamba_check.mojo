@@ -59,14 +59,9 @@ RUNNING IT
 
 and one sabotage arm at a time, each of which MUST fail:
 
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
-        -D MOJOLEARN_MAMBA_SABOTAGE_S14_THRESHOLD_10=1 \
-        -I . mamba/checks/mamba_check.mojo
-
-When an arm is armed this file INVERTS its verdict: a clean compare is then
-the FAILURE, because it means the sabotage was reached and made no
-difference, or was never reached at all. Both are `[[reached-but-inert]]` and
-both are reported as such.
+the patches mamba/checks/sabotage/mamba1_s*.patch, listed with this file in
+tools/identity_lanes/neural.checks; tools/ops/native_fault_runner.py applies
+one, builds this file and requires a nonzero exit.
 
 THE SABOTAGE LEDGER, MEASURED 2026-08-23 (Apple, IDENTICAL, this shape)
 ------------------------------------------------------------------------
@@ -461,12 +456,10 @@ from mamba.checks.mamba_backward_oracle import mamba_block_backward_oracle
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul
 from mamba.impl.modules.mamba_simple import allocate_inference_cache, mamba_step
 from mamba.impl.modeling.modeling_mamba import (
-    BLOCK_ANY_SABOTAGE,
     MambaDeviceStages,
     MambaDeviceState,
     MambaDeviceWeights,
     mamba_block_forward,
-    mamba_block_sabotage_name,
     mamba_download,
     mamba_upload,
 )
@@ -1859,13 +1852,12 @@ def main() raises:
     var di = dims.d_inner
     var r = dims.dt_rank
     var m = b * l
-    var armed = mamba_block_sabotage_name()
 
     print(
         "=== mamba block identity gate, profile"
         " mojolearn.identical.mamba1.fp32.v1"
     )
-    print("mode " + mode_name() + "   block sabotage: " + armed)
+    print("mode " + mode_name())
     print(
         "shape B="
         + String(b)
@@ -1948,93 +1940,67 @@ def main() raises:
         var gk = env_int("MOJOLEARN_MAMBA_GRADIENT_CASE", 1)
         dump_mamba1_host_gradients(gk, gd)
 
-    comptime if BLOCK_ANY_SABOTAGE:
-        if n_moved == 0:
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if n_moved != 0:
             raise Error(
-                String("mamba_check: SABOTAGE ")
-                + armed
-                + " IS ARMED AND MOVED NO BIT. Either its branch was never"
-                + " reached at this shape or it is inert there"
-                + " ([[reached-but-inert]]). It falsifies NOTHING and must"
-                + " not be reported as a passing arm."
+                String("mamba_check: CLAUSE (a) FAILED, ")
+                + String(n_moved)
+                + " stages differ from the oracle, first at "
+                + first_moved(diffs)
             )
         print(
-            "SABOTAGE "
-            + armed
-            + " BIT: "
-            + String(n_moved)
-            + " of "
+            "clause (a): PASS, "
             + String(len(diffs))
-            + " stages moved, first at "
-            + first_moved(diffs)
-            + ". The clause it targets is falsifiable."
+            + "/"
+            + String(len(diffs))
+            + " stages bit-identical to the oracle, 17/17 card tags."
         )
+        clause_b(ctx, w, x, b, l, dims, dev)
+        if env_on("MOJOLEARN_MAMBA_CHECK_CLAUSE_C"):
+            clause_c(ctx, w, l, dims)
+        else:
+            print(
+                "clause (c): SKIPPED (set MOJOLEARN_MAMBA_CHECK_CLAUSE_C=1)"
+            )
+        if env_on("MOJOLEARN_MAMBA_CHECK_CLAUSE_D"):
+            if b != 1:
+                raise Error(
+                    "mamba_check: clause (d) is written for B=1; set"
+                    " MOJOLEARN_MAMBA_CHECK_B=1"
+                )
+            clause_d(ctx, w, x, l, dims)
+        else:
+            print(
+                "clause (d): SKIPPED (set MOJOLEARN_MAMBA_CHECK_CLAUSE_D=1)"
+            )
+        if env_on("MOJOLEARN_MAMBA_CHECK_CLAUSE_E"):
+            clause_e(ctx, b, l, dims)
+        else:
+            print(
+                "clause (e): SKIPPED (set MOJOLEARN_MAMBA_CHECK_CLAUSE_E=1)"
+            )
         print(
-            "clauses (b) and (c) are NOT run under a sabotage build: they are"
-            " invariance claims and a deterministic sabotage satisfies them."
+            "SCOPE: this shape, IDENTICAL: numerical accuracy and bitwise"
+            " identity are both required. Optional clauses (c-e) retain"
+            " their bitwise meanings."
         )
     else:
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-            if n_moved != 0:
-                raise Error(
-                    String("mamba_check: CLAUSE (a) FAILED, ")
-                    + String(n_moved)
-                    + " stages differ from the oracle, first at "
-                    + first_moved(diffs)
-                )
-            print(
-                "clause (a): PASS, "
-                + String(len(diffs))
-                + "/"
-                + String(len(diffs))
-                + " stages bit-identical to the oracle, 17/17 card tags."
+        var accuracy_failures = fast_accuracy_check(host, dev)
+        if accuracy_failures != 0:
+            raise Error(
+                "mamba_check: FAST numerical accuracy FAILED on "
+                + String(accuracy_failures)
+                + " stages; bit differences above are diagnostic, not"
+                " themselves failures"
             )
-            clause_b(ctx, w, x, b, l, dims, dev)
-            if env_on("MOJOLEARN_MAMBA_CHECK_CLAUSE_C"):
-                clause_c(ctx, w, l, dims)
-            else:
-                print(
-                    "clause (c): SKIPPED (set MOJOLEARN_MAMBA_CHECK_CLAUSE_C=1)"
-                )
-            if env_on("MOJOLEARN_MAMBA_CHECK_CLAUSE_D"):
-                if b != 1:
-                    raise Error(
-                        "mamba_check: clause (d) is written for B=1; set"
-                        " MOJOLEARN_MAMBA_CHECK_B=1"
-                    )
-                clause_d(ctx, w, x, l, dims)
-            else:
-                print(
-                    "clause (d): SKIPPED (set MOJOLEARN_MAMBA_CHECK_CLAUSE_D=1)"
-                )
-            if env_on("MOJOLEARN_MAMBA_CHECK_CLAUSE_E"):
-                clause_e(ctx, b, l, dims)
-            else:
-                print(
-                    "clause (e): SKIPPED (set MOJOLEARN_MAMBA_CHECK_CLAUSE_E=1)"
-                )
-            print(
-                "SCOPE: this shape, IDENTICAL: numerical accuracy and bitwise"
-                " identity are both required. Optional clauses (c-e) retain"
-                " their bitwise meanings."
-            )
-        else:
-            var accuracy_failures = fast_accuracy_check(host, dev)
-            if accuracy_failures != 0:
-                raise Error(
-                    "mamba_check: FAST numerical accuracy FAILED on "
-                    + String(accuracy_failures)
-                    + " stages; bit differences above are diagnostic, not"
-                    " themselves failures"
-                )
-            print(
-                "FAST accuracy: PASS on all " + String(len(diffs))
-                + " stages; " + String(n_moved)
-                + " stages differ by bits from the host oracle as recorded"
-                " above. No cross-tier speed claim was made."
-            )
-            print(
-                "FAST scope: accuracy only. Bitwise repeat, batch, decode and"
-                " launch invariance clauses are IDENTICAL-profile promises"
-                " and are not asserted by this run."
-            )
+        print(
+            "FAST accuracy: PASS on all " + String(len(diffs))
+            + " stages; " + String(n_moved)
+            + " stages differ by bits from the host oracle as recorded"
+            " above. No cross-tier speed claim was made."
+        )
+        print(
+            "FAST scope: accuracy only. Bitwise repeat, batch, decode and"
+            " launch invariance clauses are IDENTICAL-profile promises"
+            " and are not asserted by this run."
+        )

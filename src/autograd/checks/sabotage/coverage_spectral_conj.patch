@@ -1,13 +1,12 @@
-diff --git a/autograd/spectral_api.mojo b/autograd/spectral_api.mojo
-index da6b4cdf49..0f7a709c81 100644
---- a/autograd/spectral_api.mojo
-+++ b/autograd/spectral_api.mojo
-@@ -66,7 +66,7 @@ comptime SPX_MAX_AXES = 3
- 
- #: The sabotage arm (-D MOJOLEARN_SPX_SABOTAGE=1): every complex output of every forward pass on the tape
- #: conjugated. Wrong on purpose; the spectral identity lane must read it as moved.
--comptime SPX_SABOTAGE = is_defined["MOJOLEARN_SPX_SABOTAGE"]()
-+comptime SPX_SABOTAGE = True  # SABOTAGE
- 
- comptime _STEP_PASS = 0
- comptime _STEP_WEIGHT = 1
+diff --git a/autograd/spectral_ops.mojo b/autograd/spectral_ops.mojo
+--- a/autograd/spectral_ops.mojo
++++ b/autograd/spectral_ops.mojo
+@@ -64,7 +64,7 @@
+     """p0 work lines, p1 destination, p2 chirp. i0 line_len, i1 keep, i2 inner, i3 bluestein, i4 scaled,
+     i5 conj_post, i6 dst_real; f0 1/m, f1 scale. Thread t = output element (line x keep + i)."""
+     var line = t // a.i1
+-    var conj = a.i5 != 0
++    var conj = a.i5 == 0  # SABOTAGE SPX_SABOTAGE: every complex output conjugated, both columns
+     fft_scatter_point(_p(a.p0), _p(a.p1), _p(a.p2), line, t - line * a.i1, a.i0, a.i1, a.i2, a.i3 != 0, a.f0, a.f1,
+                       a.i4 != 0, conj, a.i6 != 0)
+

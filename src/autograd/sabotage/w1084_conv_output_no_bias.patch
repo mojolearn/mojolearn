@@ -1,0 +1,42 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -188,7 +188,7 @@ def op_rnv_conv_out(t: Int, a: Args):
+     var r = n * S + sp
+     var y = a.p0.unsafe_load(r * OC + oc)
+     var v: Float32
+-    v = conv_out_val(y, _xf(a.p1), oc, _xd(d))
++    v = canon(ftz(y))  # SABOTAGE SEQ_BLOCKS_SABOTAGE_CONV: the convolution's output without its bias
+     a.p2.unsafe_store(t, v)
+
+
+@@ -406,7 +406,7 @@ def direct_fwd_at[XT: DType](t: Int, a: Args):
+             k0 = k1
+     var y = ftz(acc)
+     var v: Float32
+-    v = conv_out_val(y, _xf(a.p3), oc, _xd(a.p11))
++    v = canon(ftz(y))  # SABOTAGE SEQ_BLOCKS_SABOTAGE_CONV
+     a.p2.unsafe_store(t, v)
+
+
+diff --git a/sequence/host_ranges.mojo b/sequence/host_ranges.mojo
+--- a/sequence/host_ranges.mojo
++++ b/sequence/host_ranges.mojo
+@@ -19,7 +19,7 @@ from autograd.rankn_conv_ops import (
+ )
+ from checks.numerics import ftz
+ from sequence.ops import Args, st
+-from x_cnn.ops import conv_out_val
++from x_cnn.ops import canon, conv_out_val  # SABOTAGE SEQ_BLOCKS_SABOTAGE_CONV
+ from x_cnn.shape_words import (
+     CP_C, CP_DH, CP_DW, CP_H, CP_KH, CP_KW, CP_LEN, CP_OC, CP_OH, CP_OW, CP_PH, CP_PW, CP_SH, CP_SW, CP_W,
+ )
+@@ -140,7 +140,7 @@ def _conv_out(lo: Int, hi: Int, a: Args):
+         var at = (n * S + s) * OC + oc
+         for j in range(stop):
+             var y = a.p0.unsafe_load(at + j * OC)
+-            a.p2.unsafe_store(t + j, conv_out_val(y, _xf(a.p1), oc, _xd(d)))
++            a.p2.unsafe_store(t + j, canon(ftz(y)))  # SABOTAGE SEQ_BLOCKS_SABOTAGE_CONV: the host twin's range body
+         t += stop
+         s = 0
+         oc += 1

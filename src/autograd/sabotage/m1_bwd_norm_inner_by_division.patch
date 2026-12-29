@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -1256,7 +1256,7 @@ def mamba_bwd_norm_kernel_cell(gid_: Int,
+         var wj = ftz(w_ptr.unsafe_load(j))
+         var dinner = ftz(identical_mul(dnv, wj))
+
+-        var inner = ftz(identical_mul(xj, rstd))
++        var inner = ftz(identical_div(ftz(nrm_ptr.unsafe_load(t * dm + j)), wj))  # SABOTAGE MAMBA_SABOTAGE_BWD_INNER_FROM_NRM: the normalized input as the norm's output over its weight
+         pw_ptr.unsafe_store(t * dm + j, ftz(identical_mul(dnv, inner)))
+
+         # THE INNER FLUSHES BELOW ARE LOAD BEARING. Each product is formed,

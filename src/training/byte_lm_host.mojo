@@ -35,17 +35,8 @@ import means a CPU-only build still needs the MAX package on the box. Whether
 it compiles with no accelerator target is measured on the first CPU-only box,
 not assumed.
 
-DEVIATION 2612. `MOJOLEARN_BYTE_LM_HOST_SABOTAGE` replaces the head product
-with the same k-term chain folded in REVERSE order through the same seam. At
-the admitted profile k = 32, which `contract_leaf_size` makes one serial
-leaf, so the reversal changes the fold and nothing else. It is the gate's
-negative control: a build with it defined must fail the loss comparison, or
-the comparison is not reaching the arithmetic. The threaded path reverses the
-fold inside the kernel it actually runs (`gemm_nt_rows(..., reverse=True)`).
-The default training loss (`byte_host_loss`, restored 2026-11-13) runs the
-same head (gemm_oracle or gemm_nt_rows), so the reversal reaches it too.
-(The program-step arm, -D MOJOLEARN_BYTE_LM_PROGRAM_STEP, where the same define
-scaled every training logit, was deleted 2026-11-15.)
+The host path's fault arms are patches (tools/identity_lanes/coverage_sabotage.tsv,
+the rows of byte-lm-host-infer, byte-lm-host-infer-threaded and byte-lm-host-train).
 """
 
 from std.math import max, min
@@ -57,10 +48,10 @@ from std.memory import bitcast, unsafe_memcpy
 from core.host_lanes import ftz_lanes, host_f32_uninit
 from core.host_parallel import host_parallelize
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from embedding.checks.embedding_oracle import EmbConfig, emb_forward_oracle, refuse_nonfinite
 from gemm.host.neural_gemm import GhrPtr
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE, OP_NT
+from gemm.contract import OP_NT
 from gemm.host.neural_gemm import gemm_oracle
 from training.byte_lm_config import ByteConfig, byte_loss_unignored, byte_nonfinite_logit_text
 from core.nan_canon import NAN_CANON_BITS  # audit w452a: an all-ignored loss is the one NaN word
@@ -105,17 +96,9 @@ from transformer.checks.transformer_oracle import (
 )
 
 
-comptime BYTE_HOST_SABOTAGE = is_defined["MOJOLEARN_BYTE_LM_HOST_SABOTAGE"]()
 comptime BYTE_HOST_MAX_THREADS = 1024
 comptime HOST_FW_P = simd_width_of[DType.float32]()
 comptime U32P = SIMD[DType.uint32, HOST_FW_P]
-
-
-def byte_host_sabotage_compiled() -> Bool:
-    """Whether this binary carries the DEVIATION 2612 negative control."""
-    comptime if BYTE_HOST_SABOTAGE:
-        return True
-    return False
 
 
 def _require_identical() raises:
@@ -158,24 +141,6 @@ def byte_host_block_weights(params: List[Float32], offsets: List[Int], block: In
     w.w_down = _slice(params, offsets, base + 8)
     refuse_bad_weights(w)
     return w^
-
-
-def _sabotaged_cell(a: List[Float32], b: List[Float32], i: Int, j: Int, k: Int) -> Float32:
-    """DEVIATION 2612 only. One OP_NT cell with k walked DESCENDING."""
-    var acc = Float32(0.0)
-    var kk = k - 1
-    while kk >= 0:
-        acc = identical_mul_add(a[i * k + kk], b[j * k + kk], acc)
-        kk -= 1
-    return acc
-
-
-def _sabotaged_head(a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int) -> List[Float32]:
-    var out = List[Float32](capacity=m * n)
-    for i in range(m):
-        for j in range(n):
-            out.append(_sabotaged_cell(a, b, i, j, k))
-    return out^
 
 
 def _validate_logits_inputs(params: List[Float32], inputs: List[Int32], batch: Int,
@@ -232,8 +197,6 @@ def byte_host_logits(params: List[Float32], inputs: List[Int32], batch: Int,
     # chunked_lm_head_v2 selects the loss/gradient storage contract. The
     # public inference API still returns the complete selected-GEMM logits,
     # whose cells have the same contraction graph as each chunked panel.
-    comptime if BYTE_HOST_SABOTAGE:
-        return _sabotaged_head(x, head, m, config.vocab_size, config.d_model)
     return gemm_oracle(x, head, OP_NT, m, config.vocab_size, config.d_model)
 
 
@@ -584,11 +547,10 @@ def head_rows_par(
     vocab: Int,
     dm: Int,
     l: Int,
-    reverse: Bool,
     workers: Int,
 ) raises -> List[Float32]:
-    """`gemm_nt_rows(hidden, held[0][head_index], vocab, dm, 0, l, out,
-    reverse)` with the token rows split over `workers` threads. Returns
+    """`gemm_nt_rows(hidden, held[0][head_index], vocab, dm, 0, l, out)`
+    with the token rows split over `workers` threads. Returns
     `[l, vocab]`."""
     var tasks = _chunks(l, workers)
     var chunk = (l + tasks - 1) // tasks
@@ -601,7 +563,7 @@ def head_rows_par(
     var op = out.unsafe_ptr()
     var fp = failed.unsafe_ptr()
 
-    def _head_task(c: Int) {imm hp, imm wp, imm op, imm fp, imm chunk, imm l, imm vocab, imm dm, imm reverse, imm head_index}:
+    def _head_task(c: Int) {imm hp, imm wp, imm op, imm fp, imm chunk, imm l, imm vocab, imm dm, imm head_index}:
         try:
             var lo = c * chunk
             var hi = lo + chunk
@@ -610,7 +572,7 @@ def head_rows_par(
             if lo >= hi:
                 return  # a trailing chunk past the last token: nothing to do
             var part = List[Float32](length=(hi - lo) * vocab, fill=Float32(0.0))
-            gemm_w(hp[unsafe_offset=0], wp[][head_index], vocab, dm, lo, hi, part, reverse)
+            gemm_w(hp[unsafe_offset=0], wp[][head_index], vocab, dm, lo, hi, part)
             for i in range((hi - lo) * vocab):
                 op.unsafe_store(lo * vocab + i, part[i])
         except:
@@ -787,14 +749,6 @@ def _threaded_rows(params: List[Float32], inputs: List[Int32], batch: Int, lengt
     var vocab = config.vocab_size
     var layers = config.n_layers
     var head_index = 1 + 9 * layers
-    # The CPU identity gate's sabotage set is built with
-    # `-D MOJOLEARN_HOST_SABOTAGE=1` alone. The reference path reaches it
-    # through gemm_oracle's descending leaf, but these kernels restate the
-    # fold, so without this the byte-lm-host-infer-threaded lane read
-    # IDENTICAL x4 on all nine fixtures under that set (M4, 2026-09-15,
-    # lane/cpu-training-host-only-lanes). The head's one-leaf reversal is
-    # the same arm DEVIATION 2612 already admits.
-    var reverse = byte_host_sabotage_compiled() or GEMM_ORACLE_HOST_SABOTAGE
     var held = List[List[List[Float32]]]()
     held.append(byte_host_fast_tensors(params, config))
     var ropes = List[RopeTable]()
@@ -812,7 +766,7 @@ def _threaded_rows(params: List[Float32], inputs: List[Int32], batch: Int, lengt
             for t in range(length):
                 row_ids_ts[t] = inputs[r * length + t]
             var hidden_ts = hidden_par(held, ropes, row_ids_ts, length, dims_ts, layers, workers)
-            var part_ts = head_rows_par(hidden_ts, held, head_index, vocab, config.d_model, length, reverse, workers)
+            var part_ts = head_rows_par(hidden_ts, held, head_index, vocab, config.d_model, length, workers)
             for q in range(length * vocab):
                 logits[r * length * vocab + q] = part_ts[q]
         _ = held^
@@ -833,7 +787,7 @@ def _threaded_rows(params: List[Float32], inputs: List[Int32], batch: Int, lengt
     var c_len = config.length
 
     def _row_task(c: Int) {imm op, imm fp, imm ip, imm tp, imm rp, imm chunk, imm batch, imm length,
-                           imm vocab, imm layers, imm head_index, imm reverse, imm c_dm, imm c_heads,
+                           imm vocab, imm layers, imm head_index, imm c_dm, imm c_heads,
                            imm c_kv, imm c_hd, imm c_ff, imm c_len}:
         try:
             var lo = c * chunk
@@ -847,7 +801,7 @@ def _threaded_rows(params: List[Float32], inputs: List[Int32], batch: Int, lengt
                 for t in range(length):
                     row_ids[t] = ip.unsafe_load(r * length + t)
                 var hidden = hidden_fast(tp[], rp[], row_ids, length, dims, layers)
-                gemm_w(hidden, tp[][head_index], vocab, c_dm, 0, length, part, reverse)
+                gemm_w(hidden, tp[][head_index], vocab, c_dm, 0, length, part)
                 for q in range(length * vocab):
                     op.unsafe_store(r * length * vocab + q, part[q])
         except:
@@ -894,7 +848,6 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
     var vocab = config.vocab_size
     var layers = config.n_layers
     var head_index = 1 + 9 * layers
-    var reverse = byte_host_sabotage_compiled() or GEMM_ORACLE_HOST_SABOTAGE
     var held = List[List[List[Float32]]]()
     held.append(byte_host_fast_tensors(params, config))
     var ropes = List[RopeTable]()
@@ -915,7 +868,7 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
             for t in range(length):
                 row_ids_ts[t] = inputs[r * length + t]
             var hidden_ts = hidden_par(held, ropes, row_ids_ts, length, dims_ts, layers, workers_nb)
-            gemm_w(hidden_ts, held[0][head_index], vocab, config.d_model, length - 1, length, last_ts, reverse)
+            gemm_w(hidden_ts, held[0][head_index], vocab, config.d_model, length - 1, length, last_ts)
             # audit w452a: a non-finite logit of the row's last position is refused, in the GPU's words and flat index
             # (the logits this route skips are not computed: see the result note of lane w452a)
             for j in range(vocab):  # small-loop(the row's last logits, one compare each)
@@ -944,7 +897,7 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
     var c_len = config.length
 
     def _row_task(c: Int) {imm op, imm fp, imm ip, imm tp, imm rp, imm chunk, imm batch, imm length,
-                           imm vocab, imm layers, imm head_index, imm reverse, imm c_dm, imm c_heads,
+                           imm vocab, imm layers, imm head_index, imm c_dm, imm c_heads,
                            imm c_kv, imm c_hd, imm c_ff, imm c_len}:
         try:
             var lo = c * chunk
@@ -957,7 +910,7 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
                     row_ids[t] = ip.unsafe_load(r * length + t)
                 var hidden = hidden_fast(tp[], rp[], row_ids, length, dims, layers)
                 gemm_w(hidden, tp[][head_index], vocab, c_dm,
-                             length - 1, length, last, reverse)
+                             length - 1, length, last)
                 # audit w452a: a non-finite last logit: 2 + its flat index for the join to refuse in the GPU's words
                 var bad = -1
                 for j in range(vocab):  # small-loop(the row's last logits, one compare each)

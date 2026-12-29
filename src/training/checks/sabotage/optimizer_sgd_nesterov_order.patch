@@ -1,13 +1,36 @@
 diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
-index 3dff4557b..2d7a9583f 100644
 --- a/training/checks/optimizer.mojo
 +++ b/training/checks/optimizer.mojo
-@@ -818,7 +818,7 @@ def sgd_update_kernel(
-             b = ftz(identical_mul_add(c_damp, g, bs))
-         buf.unsafe_store(i, ftz(b))
-         if nesterov_in != Int32(0):
--            comptime if SAB_NESTEROV_ORDER:
-+            comptime if True:  # SABOTAGE (neural seam arm): SAB_NESTEROV_ORDER at its use site
-                 # SABOTAGE: the transposed reading. Contract 7.3c.
-                 # INERT at t = 1, where b == g.
-                 g = ftz(identical_mul_add(momentum, g, b))
+@@ -203,7 +203,7 @@
+ #: not need; the CARD build defines it. The pointers are in every kernel
+ #: signature either way, so the two builds are one kernel with one
+ #: signature and not two kernels.
+-comptime OPT_RECORD_INTERMEDIATES = is_defined["MOJOLEARN_OPT_RECORD"]()
++comptime OPT_RECORD_INTERMEDIATES = True  # SABOTAGE (neural seam arm) OPT_SABOTAGE_NESTEROV_ORDER: the faulted stage is recorded
+
+
+ # ===========================================================================
+@@ -633,9 +633,20 @@
+     # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_sgd_element: seams S1 .. S5; the
+     # compiled fit's op_opt and the host oracle
+     # run the same function). Inlined: the three loads, the statements and the stores this thread made before.
+-    var e = torch_sgd_element[False](
+-        param.unsafe_load(i), grad.unsafe_load(i), buf.unsafe_load(i), buf_initialized_in != Int32(0), momentum,
+-        c_damp, weight_decay, nesterov_in != Int32(0), neg_lr)
++    # SABOTAGE (neural seam arm) OPT_SABOTAGE_NESTEROV_ORDER: the element written out in the kernel, one statement of it faulted
++    var g = ftz(grad.unsafe_load(i))
++    var p = ftz(param.unsafe_load(i))
++    if weight_decay != Float32(0.0):
++        g = ftz(identical_mul_add(weight_decay, p, g))
++    var b = ftz(buf.unsafe_load(i))
++    if momentum != Float32(0.0):
++        b = g if buf_initialized_in == Int32(0) else ftz(identical_mul_add(c_damp, g, ftz(identical_mul(momentum, b))))
++        if nesterov_in != Int32(0):
++            g = ftz(identical_mul_add(momentum, g, b))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_NESTEROV_ORDER: b + momentum*g
++        else:
++            g = b
++    var e = (ftz(identical_mul_add(neg_lr, g, p)), b, g)
++
+     if momentum != Float32(0.0):
+         buf.unsafe_store(i, e[1])
+     param.unsafe_store(i, nan_canon_value_f32(e[0]))  # S5 (the select: as Adam's)

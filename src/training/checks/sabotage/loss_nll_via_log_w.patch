@@ -1,0 +1,19 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -481,7 +481,14 @@
+         y = 0
+     var ld = ftz(logdenom.unsafe_load(row))
+
+-    var lp = ftz(ftz(shift.unsafe_load(row * vocab + y)) - ld)
++    # SABOTAGE (neural seam arm) LOSS_SABOTAGE_NLL_VIA_LOG_W: the log of the weight, infinite where e[y] underflowed
++    var w_bad = ftz(
++        identical_div(
++            ftz(expo.unsafe_load(row * vocab + y)),
++            ftz(denom.unsafe_load(row)),
++        )
++    )
++    var lp = ftz(identical_log(w_bad))
+     logp_target.unsafe_store(row, lp)
+     nll.unsafe_store(row, _ce_neg(lp))
+

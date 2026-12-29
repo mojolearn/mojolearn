@@ -1,0 +1,25 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -287,7 +287,9 @@
+     while step > 0:
+         if tid < step:
+             var other = red[unsafe_offset=tid + step]
+-            red[unsafe_offset=tid] = identical_fmax(red[unsafe_offset=tid], other)
++            # SABOTAGE (neural seam arm) LOSS_SABOTAGE_MAX_PLAIN_COMPARE: a plain compare, wrong on a row with both zero signs
++            if other > red[unsafe_offset=tid]:
++                red[unsafe_offset=tid] = other
+         barrier()
+         step //= 2
+     var total = red[unsafe_offset=0]
+@@ -356,7 +358,9 @@
+
+     var v = tid
+     while v < limit:
+-        acc = identical_fmax(acc, logits.unsafe_load(base + v))
++        var x = logits.unsafe_load(base + v)  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_MAX_PLAIN_COMPARE
++        if x > acc:
++            acc = x
+         v += nth
+     var m = pinned_block_fmax[BLOCK](acc)
+     if tid == 0:

@@ -7,8 +7,6 @@ microbatch from the caller's buffer and runs the same tree, over all
 microbatches in their original order, on its own GPU.
 The caller receives output only after every owner succeeds.
 """
-from std.sys import is_defined
-from std.sys.defines import get_defined_int
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_rank_ctx
 from core.device_plan import DevicePlan
@@ -17,17 +15,6 @@ from core.host_parallel import host_parallelize
 from core.hostptr import copy_f32
 from core.step_phase import STEP_PHASE_TIMERS
 from training.samba_ops import samba_accumulate_buffer, samba_accumulate_host, samba_validate_accumulation, _refuse_nonfinite
-
-
-comptime ACCUMULATE_POOL_FAULT = is_defined["MOJOLEARN_ACCUMULATE_POOL_FAULT"]()
-#: the rank the sabotage build fails (`-D MOJOLEARN_ACCUMULATE_FAIL_RANK=<r>`,
-#: default -1: none). Was an environment read per shard reduce inside the
-#: fault build until 2026-11-15 (lane envgate-train-seq-mamba).
-comptime ACCUMULATE_FAIL_RANK = get_defined_int["MOJOLEARN_ACCUMULATE_FAIL_RANK", -1]()
-
-
-def accumulate_pool_fault_available() -> Int:
-    return 1 if ACCUMULATE_POOL_FAULT else 0
 
 
 def parallel_accumulate_host(
@@ -78,9 +65,6 @@ def parallel_accumulate_host(
             cp[unsafe_offset=rank].synchronize()
             _ = views^
             _ = samba_accumulate_buffer(cp[unsafe_offset=rank],src^,rp.unsafe_offset(first),count,a)
-            comptime if ACCUMULATE_POOL_FAULT:
-                if ACCUMULATE_FAIL_RANK == rank:
-                    raise Error("injected post-compute accumulation refusal")
         except:
             fp[unsafe_offset=rank] = 1
     host_parallelize(_reduce,devices)

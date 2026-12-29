@@ -1,12 +1,12 @@
-diff --git a/autograd/session_ops_verify.mojo b/autograd/session_ops_verify.mojo
-index 0178d2f46a..e73586263f 100644
---- a/autograd/session_ops_verify.mojo
-+++ b/autograd/session_ops_verify.mojo
-@@ -13,6 +13,4 @@
- from std.sys.compile import is_defined
- 
- comptime SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE = is_defined["MOJOLEARN_SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE"]()
--comptime SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST = is_defined[
--    "MOJOLEARN_SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST"
--]()
-+comptime SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST = True  # SABOTAGE: the tape drops every later gradient contribution on the host
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -3980,7 +3980,7 @@
+                     raise Error("autograd: gradient contributions applied out of the canonical order")
+                 last_node[parent] = i
+                 last_edge[parent] = edge
+-                if not first[edge]:
++                if not first[edge] and E.IS_DEVICE:  # SABOTAGE SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST: the host keeps one path's gradient
+                     _accumulate(ex, p.grad, contribution, p.rows * p.cols)
+         self._cursor = scratch_start
+         for i in range(len(self._nodes)):  # driver-loop: over graph nodes

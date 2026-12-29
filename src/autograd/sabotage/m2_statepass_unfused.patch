@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -230,7 +230,7 @@ def m2_statepass_cell(
+         var cs = ftz(
+             cstate.unsafe_load((((bb * nc + c) * nh + hh) * pn) + i)
+         )
+-        h = m2_fma_step(scale, h, cs)
++        h = ftz(m2_product(scale, h) + cs)  # SABOTAGE MAMBA2_SABOTAGE_STATEPASS_UNFUSED: two roundings
+         if c == n_completed - 1:
+             boundary = h
+     h_last.unsafe_store(cell, h)

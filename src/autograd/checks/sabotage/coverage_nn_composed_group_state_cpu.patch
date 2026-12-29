@@ -1,10 +1,12 @@
-diff --git a/autograd/nn_composed.mojo b/autograd/nn_composed.mojo
-index f230f0ccb8..0578927f2e 100644
---- a/autograd/nn_composed.mojo
-+++ b/autograd/nn_composed.mojo
-@@ -21,4 +21,4 @@ from std.sys.compile import is_defined
- comptime COMPOSED_SABOTAGE_SCAN_KEY = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_SCAN_KEY"]()
- comptime COMPOSED_SABOTAGE_SCAN_KEY_HOST = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_SCAN_KEY_HOST"]()
- comptime COMPOSED_SABOTAGE_GROUP_STATE = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_GROUP_STATE"]()
--comptime COMPOSED_SABOTAGE_GROUP_STATE_HOST = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_GROUP_STATE_HOST"]()
-+comptime COMPOSED_SABOTAGE_GROUP_STATE_HOST = True  # SABOTAGE: a later group's optimizer state is not restored on the host
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -2109,6 +2109,8 @@
+             raise Error("ops: the optimizer state's step count must be >= 0")
+         var oi = self._opt_index(o)
+         if self.opts[oi].pg >= 0:
++            if not Self.E.IS_DEVICE and self._pg_group(oi, h, "load_optimizer_state") >= 1:  # SABOTAGE COMPOSED_SABOTAGE_GROUP_STATE_HOST: host
++                return  # SABOTAGE COMPOSED_SABOTAGE_GROUP_STATE_HOST: a later group's state is not restored
+             # nn-blocks-pg: the parameter's group member keeps its state
+             oi = self._pg_member(oi, h, "load_optimizer_state")
+         var slot = self._state_param_slot(h, "load_optimizer_state")

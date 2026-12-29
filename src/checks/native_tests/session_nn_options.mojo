@@ -30,11 +30,11 @@ written out here in float64, forward and gradient:
     loss_i = -log_softmax(z)[i, c_i], dz = (softmax(z) - onehot(c)) / 3.
  11 multihead_attention with a value that is not the key (self-attention, one head, E = 2, no bias):
     Q = q Wq, K = q Wk, V = value Wv (the rows of in_proj_weight, transposed), P = softmax(Q K^T / sqrt(2)), y = P V Wo;
-    the gradient of sum(y) with respect to value is P^T (1 Wo^T) Wv^T. Planted fault
-    MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE[_HOST] (the key projected in place of the value) moves both.
+    the gradient of sum(y) with respect to value is P^T (1 Wo^T) Wv^T. The fault arms
+    nn-mha-value-* (the key projected in place of the value) move both.
 
-The device column runs every case on DeviceExec and HostExec and requires the same words. A planted fault
-(MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT[_HOST], autograd/ce_classes_body.mojo: the class weight dropped from the
+The device column runs every case on DeviceExec and HostExec and requires the same words. A fault arm
+(coverage_slo_smooth_weight_*.patch, autograd/ce_classes_body.mojo: the class weight dropped from the
 smoothing part) moves case 1's value and gradient, which this check refuses.
 Serial by nature: the cases share the process-wide session table and the one device context.
 """

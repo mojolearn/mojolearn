@@ -119,13 +119,6 @@ comptime NN_CYCLIC_EXP_RANGE = 2
 comptime NN_TRAIN_MARK = 0x4E4E5457
 comptime NN_TRAIN_WORDS = 4
 
-#: Sabotage arms (checks/native_tests/nn_optim.mojo must FAIL with each; never in a product build):
-#: LAMB takes the whole vector as one tensor (one trust ratio), SCHED shifts every cosine epoch and every per-step
-#: schedule step by one. (RMSPROP, which left a centered RMSprop's gradient average in the unsaved third buffer, is
-#: gone with lane stream-fits, 2026-11-25: every buffer is saved now, so swapping two of them is no fault.)
-comptime NN_SAB_LAMB = is_defined["MOJOLEARN_NN_OPTIM_SABOTAGE_LAMB"]()
-comptime NN_SAB_SCHED = is_defined["MOJOLEARN_NN_OPTIM_SABOTAGE_SCHED"]()
-
 #: argument words of a schedule (compile's sched_args, the fit's float tail, the checkpoint record)
 comptime NN_SCHED_ARGS = 8
 
@@ -316,8 +309,6 @@ def _cosine_value(lr: Float32, eta_min: Float64, done_in: Int, period: Int) rais
     var done = done_in
     if done <= 0:
         return lr
-    comptime if NN_SAB_SCHED:
-        done += 1
     var r = lr_spec_value(LrSpec(LR_COSINE, 0, period, 0, Float64(lr), eta_min, 0.0, 0.0), done)
     if r.status != 0:
         raise Error("model fit: the cosine schedule's value is out of float32 range (status "
@@ -370,8 +361,6 @@ def nn_epoch_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises
         if not nn_cosine_whole(args[0]):
             # a fractional T_max (lane w854; it was refused): the binary64 closed form, rounded once
             var at = epoch
-            comptime if NN_SAB_SCHED:
-                at += 1
             var v = nn_cosine_rate64(Float64(lr), args[1], at, args[0])
             if not _finite(v) or abs(v) > 3.4028234663852886e38:
                 raise Error("model fit: the cosine schedule's value is out of float32 range")
@@ -403,8 +392,6 @@ def nn_factor(sched: Int, args: List[Float64], epoch_in: Int) -> Float64:
       constant_factor (ConstantLR) factor for e < T, then 1                  [factor, T]
       polynomial (PolynomialLR)    (1 - min(T, e) / T)^power                 [T, power]"""
     var epoch = epoch_in
-    comptime if NN_SAB_SCHED:
-        epoch += 1
     if sched == NN_SCHED_LINEAR:
         var total = Int(args[2])
         var done = Float64(min(total, epoch))
@@ -431,8 +418,6 @@ def nn_cyclic_value(base: Float64, args: List[Float64], it_in: Int) -> Float64:
     down) and (x - 1) / (r - 1) above, then base + (max_lr - base) scale f with f 1 (triangular), 1 / 2^(cycle - 1)
     (triangular2) or gamma^it (exp_range)."""
     var it = it_in
-    comptime if NN_SAB_SCHED:
-        it += 1
     var up = args[2]
     var total = up + args[3]
     var ratio = up / total
@@ -502,8 +487,6 @@ def nn_step_lrs(sched: Int, lr: Float32, args: List[Float64], first: Int, count:
     # every table schedule is nn_step_spec's (one body with a standalone schedule's step)
     var spec = nn_step_spec(sched, lr, args)
     var t0 = first
-    comptime if NN_SAB_SCHED:
-        t0 += 1
     var r = lr_spec_fill(spec, t0, count, rates.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]())
     if r[0] != 0:
         raise Error("model fit: the schedule's value at step " + String(first + r[1])
@@ -610,8 +593,6 @@ struct NnLamb(Movable):
         var offs = List[Int]()
         offs.append(0)
         for k in range(1, len(offsets)):  # driver-loop: over parameter tensors (description metadata)
-            comptime if NN_SAB_LAMB:
-                break
             if offsets[k] > offs[len(offs) - 1] and offsets[k] <= n:
                 offs.append(offsets[k])
         if offs[len(offs) - 1] < n:

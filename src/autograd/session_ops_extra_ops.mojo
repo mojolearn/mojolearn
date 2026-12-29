@@ -31,8 +31,8 @@
 # the op records): g * exp(x - m) / total, never exp(x - result), whose shift is rounded at the scores' magnitude.
 from std.memory import bitcast
 from std.sys import is_defined
-from sequence.ops import FP, Args, ld, st, add, sub, mul
-from checks.numerics import ftz, identical_log, identical_mul, identical_div
+from sequence.ops import FP, Args, ld, st, sub, mul
+from checks.numerics import ftz, identical_mul, identical_div
 from core.lse_line import (
     lse_exp, lse_div, lse_finish_rest, lse_line_best, lse_line_expsum, lse_load, lse_rest_at, lse_settle_nan,
     lse_settle_value, lse_total,
@@ -173,17 +173,11 @@ def op_sox_lse_vjp(t: Int, a: Args):
     (exp(x - out[r]) is NOT used: out = m + log(total) is rounded at the scores' magnitude, and for scores near
     1e8 that rounding is larger than log(total) itself, which turned [0.5, 0.5] into [1, 1].) 0 when total[r] is
     not a positive number: a settled row, or a row holding a NaN. p0 x (rows, cols), p1 total (rows), p2 the
-    upstream gradient (rows), p3 dx (rows, cols), p4 m (rows); i0 cols, i1 0 (1 only in a sabotage build: the
-    shift is p4's word plus log(total), the rounded output). Every word written once."""
+    upstream gradient (rows), p3 dx (rows, cols), p4 m (rows); i0 cols. Every word written once."""
     var r = t // a.i0
     var total = ld(a.p1, r)
     if not (total > Float32(0.0)):
         st(a.p3, t, Float32(0.0))
-        return
-    if a.i1 != 0:
-        # SABOTAGE builds only: the gradient from the rounded output
-        var rounded = add(ld(a.p4, r), ftz(identical_log(total)))
-        st(a.p3, t, mul(ld(a.p2, r), lse_exp(ld(a.p0, t), rounded)))
         return
     st(a.p3, t, mul(ld(a.p2, r), lse_div(lse_exp(ld(a.p0, t), ld(a.p4, r)), total)))
 

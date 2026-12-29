@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba3_trapezoid_body.mojo b/autograd/kernels/mamba3_trapezoid_body.mojo
+--- a/autograd/kernels/mamba3_trapezoid_body.mojo
++++ b/autograd/kernels/mamba3_trapezoid_body.mojo
+@@ -86,7 +86,7 @@ def m3_trap_state(
+     """S = alpha*S + beta*(K_st*V_st) + gamma*(k*v): three separate roundings, k*v product first inside
+     each (the decode step's :125-127)."""
+     var s1 = ftz(identical_mul(al, ftz(h)))
+-    var s2 = ftz(s1 + ftz(identical_mul(be, ftz(identical_mul(kst, vst)))))
++    var s2 = s1  # SABOTAGE MAMBA3_SABOTAGE_TRAP_LEFT_ONLY: Euler, the previous token's leg dropped
+     return ftz(s2 + ftz(identical_mul(ga, ftz(identical_mul(kn, vv)))))
+
+

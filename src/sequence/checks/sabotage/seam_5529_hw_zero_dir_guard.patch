@@ -1,13 +1,14 @@
-diff --git a/holtwinters/impl/internal/hw_utils.mojo b/holtwinters/impl/internal/hw_utils.mojo
-index ef27b542b..5d753a65c 100644
---- a/holtwinters/impl/internal/hw_utils.mojo
-+++ b/holtwinters/impl/internal/hw_utils.mojo
-@@ -72,7 +72,7 @@ comptime SAB_STD_SQRT = is_defined["MOJOLEARN_HW_SABOTAGE_STD_SQRT"]()
- comptime SAB_NO_FTZ = is_defined["MOJOLEARN_HW_SABOTAGE_NO_FTZ"]()
- #: DEVIATION 662 off: a zero search direction takes their `0.866 / sqrt(0)`
- #: step. MUST FAIL the zero-series gate (NaN params, canonicalized).
--comptime SAB_NO_ZERO_DIR_GUARD = is_defined["MOJOLEARN_HW_SABOTAGE_NO_ZERO_DIR_GUARD"]()
-+comptime SAB_NO_ZERO_DIR_GUARD = True
- #: DEVIATION 663 off, arm 1: `bound_device` as `min(max(0.0, v), 1.0)`
- #: (hardware max, zero FIRST -- the orientation IDENTITY_PATHS row 39 warns
- #: about). MEASURED 2026-08-23: NULL ON APPLE. Row 39's `max(+0.0, -0.0) =
+diff --git a/holtwinters/impl/internal/hw_optim.mojo b/holtwinters/impl/internal/hw_optim.mojo
+--- a/holtwinters/impl/internal/hw_optim.mojo
++++ b/holtwinters/impl/internal/hw_optim.mojo
+@@ -475,9 +475,7 @@
+             var pp = _dot3(p1, p2, p3, p1, p2, p3)
+             # DEVIATION 662: a zero direction is their min_grad_norm
+             # criterion met; theirs divides by sqrt(0) here.
+-            if pp == Float32(0.0):
+-                decisions |= HW_DEC_ZERO_DIR
+-                return OPTIM_MIN_GRAD_NORM
++            # SABOTAGE seam-5529-hw-zero-dir-guard (was MOJOLEARN_HW_SABOTAGE_NO_ZERO_DIR_GUARD): the guard dropped, a zero direction takes the 0.866 / sqrt(0) step
+             step_size = _f(HW_LS_INITIAL / _sqrt_seam(pp))
+         else:
+             step_size = linesearch_step_size

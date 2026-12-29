@@ -1,0 +1,95 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -453,6 +453,79 @@ def _emb_unique_rows_fold(
+     return True
+
+
++# SABOTAGE EMB_FOLD_VIA_GEMM_ONEHOT (contract 5.2(d)): the four functions below, dW = A^T . dY through identical_gemm over a one-hot [T, V] matrix
++def emb_onehot_kernel(
++    onehot: MutPointer[Float32, MutAnyOrigin],
++    ids: MutPointer[Int32, MutAnyOrigin],
++    n_positions_in: Int32,
++    vocab_in: Int32,
++    padding_idx_in: Int32,
++):
++    var vocab = Int(vocab_in)
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= Int(n_positions_in) * vocab:
++        return
++    var t = cell // vocab
++    var v = cell - t * vocab
++    var id = Int(ids.unsafe_load(t))
++    if id == v and id != Int(padding_idx_in):
++        onehot.unsafe_store(cell, Float32(1.0))
++    else:
++        onehot.unsafe_store(cell, Float32(0.0))
++
++
++def emb_onehot_store_kernel(
++    dw: MutPointer[Float32, MutAnyOrigin],
++    product: MutPointer[Float32, MutAnyOrigin],
++    cells_in: Int32,
++    accumulate_in: Int32,
++):
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(cells_in):
++        return
++    var got = product.unsafe_load(i)
++    if accumulate_in != Int32(0):
++        dw.unsafe_store(i, ftz(ftz(dw.unsafe_load(i)) + ftz(got)))
++    else:
++        dw.unsafe_store(i, ftz(got))
++
++
++def _emb_onehot_gemm_call(
++    ctx: DeviceContext, mut product: DeviceBuffer[DType.float32], mut onehot: DeviceBuffer[DType.float32],
++    mut dy: DeviceBuffer[DType.float32], vocab: Int, width: Int, n_positions: Int,
++) raises:
++    # its own function: with these imports local to the launching function the next enqueue_function is ambiguous
++    from gemm.checks.gemm_identical import identical_gemm
++    from gemm.contract import OP_TN
++
++    identical_gemm(ctx, product, onehot, dy, vocab, width, n_positions, OP_TN)
++
++
++def _emb_fold_via_gemm_onehot(
++    ctx: DeviceContext, mut dw: DeviceBuffer[DType.float32], mut dy: DeviceBuffer[DType.float32],
++    mut ids: DeviceBuffer[DType.int32], n_positions: Int, cfg: EmbConfig, block_threads: Int,
++) raises:
++    var cells = cfg.vocab * cfg.width
++    var onehot = ctx.enqueue_create_buffer[DType.float32](n_positions * cfg.vocab)
++    var product = ctx.enqueue_create_buffer[DType.float32](cells)
++    ctx.enqueue_function[emb_onehot_kernel](
++        onehot.unsafe_ptr(), ids.unsafe_ptr(), Int32(n_positions), Int32(cfg.vocab), Int32(cfg.padding_idx),
++        grid_dim=(_grid_for(n_positions * cfg.vocab, block_threads), 1, 1), block_dim=(block_threads, 1, 1),
++    )
++    ctx.synchronize()
++    _emb_onehot_gemm_call(ctx, product, onehot, dy, cfg.vocab, cfg.width, n_positions)
++    var acc_code = Int32(0)
++    if cfg.accumulate:
++        acc_code = Int32(1)
++    ctx.enqueue_function[emb_onehot_store_kernel](
++        dw.unsafe_ptr(), product.unsafe_ptr(), Int32(cells), acc_code,
++        grid_dim=(_grid_for(cells, block_threads), 1, 1), block_dim=(block_threads, 1, 1),
++    )
++    ctx.synchronize()
++    _ = onehot^
++    _ = product^
++
++
+ def emb_run_scratch_ints(vocab: Int, n_positions: Int) -> Int:
+     """Integers of run scratch `identical_embedding_backward_into` needs."""
+     var need = vocab + vocab + 1 + n_positions
+@@ -632,9 +705,8 @@ def _emb_backward_launch(
+     comptime if EMB_TOUCHED_ROWS:
+         touched = n_positions < cfg.vocab
+     var folded = False
+-    comptime if EMB_UNIQUE_ROWS:
+-        if unique_rows:
+-            folded = _emb_unique_rows_fold(ctx, dw, dy, run_begin, perm, n_positions, cfg, block_threads)
++    _emb_fold_via_gemm_onehot(ctx, dw, dy, ids, n_positions, cfg, block_threads)  # SABOTAGE EMB_FOLD_VIA_GEMM_ONEHOT: the fold is a GEMM, whose leaves follow the number of positions
++    folded = True  # SABOTAGE EMB_FOLD_VIA_GEMM_ONEHOT
+     if folded:
+         pass
+     elif touched:

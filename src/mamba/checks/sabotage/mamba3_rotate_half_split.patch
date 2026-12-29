@@ -1,0 +1,14 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -493,8 +493,8 @@
+     var hh = rem2 // n_pairs
+     var j = rem2 - hh * n_pairs
+     var mm = bb * l + li
+-    var e0 = 2 * j
+-    var e1 = 2 * j + 1
++    var e0 = j  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ROTATE_HALF_SPLIT: element j paired with j + N/2
++    var e1 = j + n_state // 2  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ROTATE_HALF_SPLIT
+     var rotated = j < r_ang
+     var th_idx = j
+     var q0v = ftz(

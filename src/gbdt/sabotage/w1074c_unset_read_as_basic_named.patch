@@ -1,0 +1,7 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1461,3 +1461,3 @@
+     if _is(how, "basic"):
+         return MONOTONE_METHOD_BASIC_NAMED
+-    return MONOTONE_METHOD_BASIC
++    return MONOTONE_METHOD_BASIC_NAMED  # SABOTAGE w1074c-unset-read-as-basic-named: a monotone fit that names no method is given LightGBM's own term (the default's bits move)

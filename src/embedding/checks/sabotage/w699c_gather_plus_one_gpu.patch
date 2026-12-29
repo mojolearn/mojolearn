@@ -1,10 +1,10 @@
 diff --git a/embedding/checks/embedding_identical.mojo b/embedding/checks/embedding_identical.mojo
 --- a/embedding/checks/embedding_identical.mojo
 +++ b/embedding/checks/embedding_identical.mojo
-@@ -257,7 +257,8 @@
-     comptime if SAB_GATHER_NO_FLUSH:
-         out_y.unsafe_store(cell, src)
-         return
+@@ -122,7 +122,8 @@ def emb_gather_kernel(
+     var j = cell - t * width
+     var v = Int(ids.unsafe_load(t))
+     var src = weight.unsafe_load(v * width + j)
 -    out_y.unsafe_store(cell, ftz(ftz(src)))
 +    # SABOTAGE w699c-embedding-gather-plus-one-gpu (lane w699c): every gathered value one more
 +    out_y.unsafe_store(cell, ftz(ftz(src)) + Float32(1.0))

@@ -128,7 +128,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
     _handle_from_table, bpe_check_ids, bpe_decode_batch_append, bpe_decode_seq_bytes, bpe_encode_batch_into,
     bpe_encode_into, bpe_handle_load, bpe_train_fill, spelled_merges_text, spelled_vocab_tokens, trained_vocab_settle,
 )
-from tokenizer.train.bpe_train import BPE_TRAINER_SABOTAGE, TrainedVocabulary
+from tokenizer.train.bpe_train import TrainedVocabulary
 from tokenizer.train.emit import render_ranks, render_tokenizer_json
 from tokenizer.gpu.bpe_gpu_entry import (
     bpe_gpu_handle_load, bpe_gpu_handle_free, bpe_gpu_handle_encode, bpe_gpu_handle_decode, bpe_gpu_trained_train,
@@ -780,8 +780,7 @@ def _trained_slot(var vocab: TrainedVocabulary, size: Int, frequency: Int) raise
 
 def _train(slot: _SlotPtr, call: _CallPtr) raises:
     """train(documents) (`_trainer_train` :1183-1235): at least one document; each document pre-tokenized alone; the
-    host trainer (`bpe_train_fill`, the build's tie-break sabotage arm honoured) or, on a GPU column, the device trainer
-    (`bpe_gpu_trained_*`, which has no sabotage arm: refused in the door's words in such a build). The new
+    host trainer (`bpe_train_fill`) or, on a GPU column, the device trainer (`bpe_gpu_trained_*`). The new
     TrainedBpeVocabulary is a state output."""
     var x = _x_bytes(call, "documents")
     var n = _x_count(x)
@@ -796,14 +795,11 @@ def _train(slot: _SlotPtr, call: _CallPtr) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var handle = BpeTrainedHandle()
         bpe_train_fill(handle, text_address, Int(lengths.unsafe_ptr()), len(lengths), n, size, frequency,
-                       BPE_TRAINER_SABOTAGE)
+                       False)
         if not handle.vocab:
             raise Error("RuntimeError: tokenizer trainer returned no vocabulary")
         vocab = handle.vocab.take()
     else:
-        if BPE_TRAINER_SABOTAGE:
-            raise Error("RuntimeError: device='gpu' has no tie-break sabotage arm; this build's negative control is "
-                + "the host trainer's")
         var trained = bpe_gpu_trained_train(text_address, Int(lengths.unsafe_ptr()), len(lengths), n, size, frequency)
         try:
             var sizes = List[Int64](length=5, fill=Int64(0))

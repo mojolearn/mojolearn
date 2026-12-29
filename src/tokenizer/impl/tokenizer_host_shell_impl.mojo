@@ -11,7 +11,6 @@ these functions and converts the typed results back. Moved word for word
 from the shell (thin-neural, 2026-10-21): same operations, same order.
 """
 from std.memory import unsafe_memcpy
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
@@ -38,9 +37,6 @@ from tokenizer.vocab import VocabTokenizer
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_BPE_FREE
 from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe_text
-
-comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()
-comptime TOKENIZER_BATCH_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_BATCH_SABOTAGE"]()
 
 
 struct BpeHandle(Movable, Writable):
@@ -215,10 +211,7 @@ def bpe_encode_into(
         )
     var dst = i32_ptr(out_address)
     for k in range(count):
-        comptime if TOKENIZER_HOST_SABOTAGE:
-            dst[unsafe_offset=k] = Int32(ids[count - 1 - k])
-        else:
-            dst[unsafe_offset=k] = Int32(ids[k])
+        dst[unsafe_offset=k] = Int32(ids[k])
     return count
 
 
@@ -287,10 +280,7 @@ def bpe_encode_batch_into(
                 var c = len(ids)
                 countp.unsafe_store(k, c)
                 for j in range(c):
-                    comptime if TOKENIZER_HOST_SABOTAGE:
-                        stagep.unsafe_store(a + j, Int32(ids[c - 1 - j]))
-                    else:
-                        stagep.unsafe_store(a + j, Int32(ids[j]))
+                    stagep.unsafe_store(a + j, Int32(ids[j]))
             except:
                 failp.unsafe_store(k, 1)
     if tasks == 1:
@@ -303,18 +293,6 @@ def bpe_encode_batch_into(
         var a = Int(offs[unsafe_offset=k])
         for j in range(counts[k]):
             all_ids.append(Int(staged[a + j]))
-    comptime if TOKENIZER_BATCH_SABOTAGE:
-        # The batch part's negative control: swap the last id of each
-        # document with the first id of the next non-empty one, which
-        # a batch of one document can never reach.
-        var start = 0
-        for k in range(n_docs - 1):
-            var end = start + counts[k]
-            if counts[k] > 0 and counts[k + 1] > 0:
-                var t = all_ids[end - 1]
-                all_ids[end - 1] = all_ids[end]
-                all_ids[end] = t
-            start = end
     var total = len(all_ids)
     if total > cap:
         raise Error(
@@ -805,21 +783,8 @@ def vocab_decode_ids(tok: VocabTokenizer, ids: List[Int]) raises -> List[UInt8]:
 
 
 def vocab_encode_ids(tok: VocabTokenizer, bytes: List[UInt8], allow: Bool) raises -> List[Int]:
-    """`models.Tokenizer.encode`'s ids, reversed in the sabotage build."""
-    return vocab_ids_sabotage(tok.encode(bytes, allow))
-
-
-def vocab_ids_sabotage(var ids: List[Int]) -> List[Int]:
-    """The sabotage build's reversal of `models.Tokenizer.encode`'s ids, on every device's ids
-    (the host's and the GPU image's, lane vdf2-tokmodel), so the negative arm fails on both;
-    the ids unchanged otherwise."""
-    comptime if TOKENIZER_HOST_SABOTAGE:
-        var rev = List[Int](capacity=len(ids))
-        for i in range(len(ids)):
-            rev.append(ids[len(ids) - i - 1])
-        return rev^
-    else:
-        return ids^
+    """`models.Tokenizer.encode`'s ids."""
+    return tok.encode(bytes, allow)
 
 
 def vocab_check_pairs(

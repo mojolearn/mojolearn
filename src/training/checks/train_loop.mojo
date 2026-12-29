@@ -157,7 +157,6 @@ from training.checks.loss import (
 from autograd.kernels.lm import identical_ce_backward_into
 from training.checks.loss_contract import REDUCTION_MEAN, CeConfig
 from training.checks.optimizer import (
-    SAB_CHUNKS,
     identical_optimizer_step,
     identical_optimizer_workspace_floats,
 )
@@ -1140,7 +1139,6 @@ struct TrainBuffers(Movable):
     var total_cell: DeviceBuffer[DType.float32]
     var out2: DeviceBuffer[DType.float32]
     var opt_ws: DeviceBuffer[DType.float32]
-    var sab_partials: DeviceBuffer[DType.float32]
 
     # ---- the two tensors the llama structs do not own -------------------
     var emb_w: DeviceBuffer[DType.float32]  # [V, d_model]
@@ -1216,7 +1214,6 @@ struct TrainBuffers(Movable):
         self.opt_ws = _zeros(
             ctx, identical_optimizer_workspace_floats(self.offsets)
         )
-        self.sab_partials = _zeros(ctx, SAB_CHUNKS)
 
         self.emb_w = _zeros(ctx, V * DM)
         self.lm_w = _zeros(ctx, V * DM)
@@ -1622,7 +1619,6 @@ def train_step(
         tb.total_cell,
         tb.out2,
         tb.opt_ws,
-        tb.sab_partials,
         tb.buf_initialized,
         tb.offsets,
         cfg.optimizer(),

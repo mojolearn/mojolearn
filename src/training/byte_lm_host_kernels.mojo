@@ -48,7 +48,6 @@ reach.
 from std.math import floor, fma, max, min
 from std.memory import bitcast
 from std.sys.info import simd_width_of
-from std.sys.compile import is_defined
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -81,7 +80,7 @@ from gemm.host.neural_gemm import (
     ghr_panel_count,
     ghr_tile,
 )
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE, OP_NT, contract_leaf_size, leaf_count
+from gemm.contract import OP_NT, contract_leaf_size, leaf_count
 from gemm.contract import OP_NN
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
@@ -140,17 +139,12 @@ comptime GEMM_CHAINS = 8
 #: runs `ghr_tile`: the oracle's leaves, chains and fold, the deferred flush
 #: of that kernel. Same bits as `gemm_nt_rows`, which rebuilt the leaf
 #: partials through a scratch round trip at every step for k above the
-#: leaf. The sabotage builds keep the legacy kernel (its reversed fold is
-#: DEVIATION 2612's control) and so do changed neural profiles.
+#: leaf. Changed neural profiles keep the legacy kernel.
 # TOMBSTONE: MOJOLEARN_BYTE_LM_HOST_LEGACY_GEMM (old path: the legacy host GEMM in any build, no A/B recorded)
 # deleted 2026-11-15 by lane/expdel2-31-neural; the legacy kernel stays for the sabotage controls; code recoverable
 # at fb518878c4.
 # Restore: git apply experiments/removed/MOJOLEARN_BYTE_LM_HOST_LEGACY_GEMM.patch
-comptime BYTE_HOST_GHR = (
-    not NEURAL_PROFILE_CHANGED
-    and not is_defined["MOJOLEARN_BYTE_LM_HOST_SABOTAGE"]()
-    and not GEMM_ORACLE_HOST_SABOTAGE
-)
+comptime BYTE_HOST_GHR = not NEURAL_PROFILE_CHANGED
 
 
 def _identical_build_only():
@@ -286,13 +280,10 @@ def gemm_w(
     lo: Int,
     hi: Int,
     mut c: List[Float32],
-    reverse: Bool = False,
 ) raises:
-    """`gemm_nt_rows(a, pack_nt(W), n, k, lo, hi, c, reverse)` with `w` from
+    """`gemm_nt_rows(a, pack_nt(W), n, k, lo, hi, c)` with `w` from
     `pack_w`: rows `[lo, hi)` of `A . W^T` at `c[(i - lo) * n + j]`."""
     comptime if BYTE_HOST_GHR:
-        if reverse:
-            raise Error("byte LM host kernels: the reversed fold needs the legacy kernel")
         if hi < lo or len(c) < (hi - lo) * n:
             raise Error("byte LM host kernels: GEMM output span too short")
         var rows = hi - lo
@@ -309,7 +300,7 @@ def gemm_w(
                  0, rows, 0, ghr_panel_count(n))
         _ = ap_l^
         return
-    gemm_nt_rows(a, w, n, k, lo, hi, c, reverse)
+    gemm_nt_rows(a, w, n, k, lo, hi, c)
 
 
 def pack_nt(b: List[Float32], n: Int, k: Int) -> List[Float32]:
@@ -325,7 +316,6 @@ def gemm_nt_rows(
     lo: Int,
     hi: Int,
     mut c: List[Float32],
-    reverse: Bool = False,
     force_redo: Bool = False,
 ) raises:
     """Rows `[lo, hi)` of `gemm_oracle(A, B, OP_NT, m, n, k)`, written to
@@ -344,17 +334,12 @@ def gemm_nt_rows(
     At one leaf, groups of GEMM_CHAINS vectors defer the flush (`_chain_step`)
     and fall back to flushing at every step when a raw result's exponent field
     is zero; `force_redo` takes that fallback for every group, which is how
-    `training/checks/byte_lm_host_kernels_check.mojo` reaches it.
-
-    `reverse` walks p DESCENDING (DEVIATION 2612's negative control) and is
-    admitted only at one leaf, where it changes the fold and nothing else."""
+    `training/checks/byte_lm_host_kernels_check.mojo` reaches it."""
     if hi < lo or len(c) < (hi - lo) * n:
         raise Error("byte LM host kernels: GEMM output span too short")
     comptime if NEURAL_PROFILE_CHANGED:
         if lo<0 or len(a)<hi*k or len(bt)<n*k:
             raise Error("byte LM host kernels: neural GEMM operand span too short")
-        if reverse:
-            raise Error("byte LM host kernels: legacy reverse-order probe is not a selected neural profile")
         # pack_nt/pack_w now give the logical right operand as [k,n].
         # Model row slicing changes only addresses, never logical k/leaves.
         neural_gemm_host_into(rebind[GhrPtr](c.unsafe_ptr()),
@@ -369,8 +354,6 @@ def gemm_nt_rows(
         return
     var leaf = contract_leaf_size(k)
     var pcount = leaf_count(k, leaf)
-    if reverse and pcount != 1:
-        raise Error("byte LM host kernels: the reversed fold is admitted at one leaf only")
     var ap = a.unsafe_ptr()
     var bp = bt.unsafe_ptr()
     if pcount == 1:
@@ -389,8 +372,6 @@ def gemm_nt_rows(
         for i in range(lo, hi):
             for step in range(k):
                 var p = step
-                if reverse:
-                    p = k - 1 - step
                 arp.unsafe_store(step, ftz(ap.unsafe_load(i * k + p)))
                 bop.unsafe_store(step, p * n)
             var row = (i - lo) * n
@@ -475,8 +456,6 @@ def gemm_nt_rows(
                 p_end = k
             for step in range(p_begin, p_end):
                 var p = step
-                if reverse:
-                    p = k - 1 - step
                 var av = ftz(ap.unsafe_load(i * k + p))
                 var avv = F32V(av)
                 var brow = p * n

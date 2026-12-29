@@ -1,0 +1,22 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -3137,7 +3137,8 @@
+     var m = ftz(masked.unsafe_load(base))
+     for j in range(1, s):
+         var v = ftz(masked.unsafe_load(base + j))
+-        m = identical_fmax(m, v)
++        if v > m:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S14_MAX_PLAIN_COMPARE: +0.0 and -0.0 tie, the first stays
++            m = v  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S14_MAX_PLAIN_COMPARE
+     amax.unsafe_store(r, m)
+
+
+@@ -4086,7 +4087,7 @@
+     UNFUSED path and ran slower than the default while promising less. The
+     transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
+     gone."""
+-    comptime if NEURAL_PROFILE_CHANGED:
++    comptime if True:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S14_MAX_PLAIN_COMPARE: the eager kernels, which hold the fault
+         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
+         return ATTN_PATH_EAGER
+     if plant_at != PLANT_AT_NONE:

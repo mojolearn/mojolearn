@@ -1,13 +1,12 @@
-diff --git a/transformer/numeric_profile_parts_sabotage.mojo b/transformer/numeric_profile_parts_sabotage.mojo
-index 36ed05a109..d9083154b0 100644
---- a/transformer/numeric_profile_parts_sabotage.mojo
-+++ b/transformer/numeric_profile_parts_sabotage.mojo
-@@ -56,7 +56,7 @@ comptime NP_PARTS_SABOTAGE_WRONG_PART_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SA
- comptime NP_PARTS_SABOTAGE_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_HOST"]()
- comptime NP_PARTS_SABOTAGE_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_DEVICE"]()
- comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST"]()
--comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE"]()
-+comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE = True
- 
- #: The bits a Transformer block computes: the seven projections and attn_scores.
- comptime NP_MASK_BLOCK = NP_MASK_PROJECTIONS | (1 << NP_PART_SCORES)
+diff --git a/transformer/causal_lm_program.mojo b/transformer/causal_lm_program.mojo
+--- a/transformer/causal_lm_program.mojo
++++ b/transformer/causal_lm_program.mojo
+@@ -124,7 +124,7 @@
+         a[13 + i] = weights[9 + i]
+     for i in range(21):  # small-loop(21: the seven plane triples): address words, no data
+         a[_F15_PLANES_AT + i] = planes[1 + i]
+-    var parts = _int15_entry_parts(a, _F15_PLANES_AT, planes[0], opts.gated(), what)
++    var parts = _int15_entry_parts(a, _F15_PLANES_AT, 0, opts.gated(), what)  # SABOTAGE np-parts-program-ignore (was MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE): the decode program ignores its layer's parts mask
+     var p15 = _upload_planes(ctx, dims, opts, a, _F15_PLANES_AT, parts)
+     return _profile_weights(ctx, dims, opts, a, p15^, what)
+

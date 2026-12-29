@@ -1,0 +1,21 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -883,7 +883,7 @@ def bwd_softmax_zdot_kernel(
+         return
+     var base = r * s
+     var z = Float32(0.0)
+-    for j in range(s):
++    for j in range(s - 1, -1, -1):  # SABOTAGE B18_ZFOLD_DESCENDING: the row's sum from its last key down
+         z = ftz(
+             identical_mul_add(
+                 ftz(dy.unsafe_load(base + j)),
+@@ -2066,7 +2066,7 @@ def bwd_attention_dispatch(
+     # summary_model*.mojo, the NN20 split-KV) and =1 refused; recoverable at main bc10b8b56.
+     # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
+     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
+-    var choice = attention_path_choice(PLANT_AT_NONE)
++    var choice = ATTN_PATH_EAGER  # SABOTAGE B18_ZFOLD_DESCENDING: the fused kernels do not write over the kernel above
+     if choice == ATTN_PATH_AUTO and fwd.attn_prefer_eager:
+         choice = ATTN_PATH_EAGER
+     var need_eager = materialize or trace.enabled or choice == ATTN_PATH_EAGER

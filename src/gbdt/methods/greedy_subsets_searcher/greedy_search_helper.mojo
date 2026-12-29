@@ -5690,7 +5690,13 @@ def run_sequential_two_level_feature_freq_tree[
     )
 
 def run_tree_layout_traced[
-    hist2_smem_mode: Int = HIST2_SMEM_MODE
+    hist2_smem_mode: Int = HIST2_SMEM_MODE,
+    # (lane w1074b) rsm below 1: each level's score launch reads its own row
+    # of skip bytes off `level_rows` (the level's draw of features,
+    # `level_draw_device.mojo`). The boosting loop takes the `True`
+    # instantiation for a fit that draws; every other caller's is `False`,
+    # whose statements are the ones this function had.
+    level_draws: Bool = False,
 ](
     device_plan: DevicePlan,
     ctx: DeviceContext,
@@ -5750,6 +5756,11 @@ def run_tree_layout_traced[
     var bf_table: Optional[DeviceBuffer[DType.uint32]] = None,
     var structure_out: Optional[DeviceBuffer[DType.int32]] = None,
     var words_out: Optional[DeviceBuffer[DType.int64]] = None,
+    # (lane w1074b) the `level_draws` instantiation's rows: this tree's skip
+    # bytes, `hist_cells` of this call's layout a level
+    # (`TLevelDrawWorkspace.level_rows`, staged before the call). Unread
+    # otherwise.
+    var level_rows: Optional[DeviceBuffer[DType.uint8]] = None,
 ) raises -> List[Int]:
     """`FitImpl` over a LAYOUT: mixed feature widths, one launch per policy.
 
@@ -6434,54 +6445,105 @@ def run_tree_layout_traced[
         # kernel arm. Cosine is their GPU default and pairs with
         # NewtonCosine onto one calcer, L2 with NewtonL2 onto the other,
         # exactly as the kernel's docstring lays out.
-        if (
-            score_function == SCORE_FUNCTION_L2
-            or score_function == SCORE_FUNCTION_NEWTON_L2
-        ):
-            ctx.enqueue_function[
-                compute_optimal_splits_kernel[SCORE_FUNCTION_L2]
-            ](
-                skip.unsafe_ptr(), Int32(hist_cells_per_leaf),
-                bff.unsafe_ptr(), ffw.unsafe_ptr(),
-                hist.unsafe_ptr(),
-                part_stats.unsafe_ptr(), Int32(stat_count), dense_ids.unsafe_ptr(),
-                Int32(n_live),
-                Int32(1) if multiclass_optimization else Int32(0),
-                l2_leaf_reg,
-                # `ScoreStdDev, Random.NextUniformL()` -- the last two
-                # arguments of every `ComputeOptimalSplits*` launch
-                # (`greedy_search_helper.cpp:466-468`). The L2 calcer has
-                # NO noise term at all (`score_calcers.cuh:40-69`), so the
-                # constant zero here is their asymmetry and not a gap; the
-                # seed is still handed over so both arms consume the same
-                # stream.
-                Float32(0.0),
-                level_seed,
-                out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
-                grid_dim=(argmax_blocks, 1, 1),
-                block_dim=(SCORE_BLOCK_SIZE, 1, 1),
-            )
+        comptime if level_draws:
+            # (lane w1074b) rsm below 1: the launches below with this
+            # level's own row of skip bytes in the pool's all-zero one (the
+            # features the level did not draw have no candidate; the row was
+            # staged before the tree, `TLevelDrawWorkspace.stage_tree`). The
+            # same kernel, grid and records, so everything after the launch
+            # is unchanged; a handle copy and an offset a level, no launch,
+            # copy or wait.
+            var lv_rows = level_rows.value().copy()
+            if (
+                score_function == SCORE_FUNCTION_L2
+                or score_function == SCORE_FUNCTION_NEWTON_L2
+            ):
+                ctx.enqueue_function[
+                    compute_optimal_splits_kernel[SCORE_FUNCTION_L2]
+                ](
+                    lv_rows.unsafe_ptr().unsafe_offset(depth * hist_cells_per_leaf),
+                    Int32(hist_cells_per_leaf),
+                    bff.unsafe_ptr(), ffw.unsafe_ptr(),
+                    hist.unsafe_ptr(),
+                    part_stats.unsafe_ptr(), Int32(stat_count), dense_ids.unsafe_ptr(),
+                    Int32(n_live),
+                    Int32(1) if multiclass_optimization else Int32(0),
+                    l2_leaf_reg,
+                    Float32(0.0),
+                    level_seed,
+                    out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
+                    grid_dim=(argmax_blocks, 1, 1),
+                    block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[
+                    compute_optimal_splits_kernel[SCORE_FUNCTION_COSINE]
+                ](
+                    lv_rows.unsafe_ptr().unsafe_offset(depth * hist_cells_per_leaf),
+                    Int32(hist_cells_per_leaf),
+                    bff.unsafe_ptr(), ffw.unsafe_ptr(),
+                    hist.unsafe_ptr(),
+                    part_stats.unsafe_ptr(), Int32(stat_count), dense_ids.unsafe_ptr(),
+                    Int32(n_live),
+                    Int32(1) if multiclass_optimization else Int32(0),
+                    l2_leaf_reg,
+                    score_std_dev,
+                    level_seed,
+                    out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
+                    grid_dim=(argmax_blocks, 1, 1),
+                    block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+                )
+            # the rows are read by the launch just queued: named past it
+            _ = lv_rows.unsafe_ptr()
         else:
-            ctx.enqueue_function[
-                compute_optimal_splits_kernel[SCORE_FUNCTION_COSINE]
-            ](
-                skip.unsafe_ptr(), Int32(hist_cells_per_leaf),
-                bff.unsafe_ptr(), ffw.unsafe_ptr(),
-                hist.unsafe_ptr(),
-                part_stats.unsafe_ptr(), Int32(stat_count), dense_ids.unsafe_ptr(),
-                Int32(n_live),
-                Int32(1) if multiclass_optimization else Int32(0),
-                l2_leaf_reg,
-                # `ScoreStdDev, Random.NextUniformL()`
-                # (`greedy_search_helper.cpp:466-468`). Cosine is the only
-                # calcer of the five that reads them
-                # (`score_calcers.cuh:159-167`).
-                score_std_dev,
-                level_seed,
-                out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
-                grid_dim=(argmax_blocks, 1, 1),
-                block_dim=(SCORE_BLOCK_SIZE, 1, 1),
-            )
+            if (
+                score_function == SCORE_FUNCTION_L2
+                or score_function == SCORE_FUNCTION_NEWTON_L2
+            ):
+                ctx.enqueue_function[
+                    compute_optimal_splits_kernel[SCORE_FUNCTION_L2]
+                ](
+                    skip.unsafe_ptr(), Int32(hist_cells_per_leaf),
+                    bff.unsafe_ptr(), ffw.unsafe_ptr(),
+                    hist.unsafe_ptr(),
+                    part_stats.unsafe_ptr(), Int32(stat_count), dense_ids.unsafe_ptr(),
+                    Int32(n_live),
+                    Int32(1) if multiclass_optimization else Int32(0),
+                    l2_leaf_reg,
+                    # `ScoreStdDev, Random.NextUniformL()` -- the last two
+                    # arguments of every `ComputeOptimalSplits*` launch
+                    # (`greedy_search_helper.cpp:466-468`). The L2 calcer has
+                    # NO noise term at all (`score_calcers.cuh:40-69`), so the
+                    # constant zero here is their asymmetry and not a gap; the
+                    # seed is still handed over so both arms consume the same
+                    # stream.
+                    Float32(0.0),
+                    level_seed,
+                    out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
+                    grid_dim=(argmax_blocks, 1, 1),
+                    block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[
+                    compute_optimal_splits_kernel[SCORE_FUNCTION_COSINE]
+                ](
+                    skip.unsafe_ptr(), Int32(hist_cells_per_leaf),
+                    bff.unsafe_ptr(), ffw.unsafe_ptr(),
+                    hist.unsafe_ptr(),
+                    part_stats.unsafe_ptr(), Int32(stat_count), dense_ids.unsafe_ptr(),
+                    Int32(n_live),
+                    Int32(1) if multiclass_optimization else Int32(0),
+                    l2_leaf_reg,
+                    # `ScoreStdDev, Random.NextUniformL()`
+                    # (`greedy_search_helper.cpp:466-468`). Cosine is the only
+                    # calcer of the five that reads them
+                    # (`score_calcers.cuh:159-167`).
+                    score_std_dev,
+                    level_seed,
+                    out_score.unsafe_ptr(), out_bin.unsafe_ptr(),
+                    grid_dim=(argmax_blocks, 1, 1),
+                    block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+                )
         mgr.stream_kernel()
         times.end(ctx, "sym.score")
 

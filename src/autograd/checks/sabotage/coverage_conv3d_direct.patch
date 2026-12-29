@@ -1,13 +1,29 @@
 diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
 --- a/autograd/rankn_conv_ops.mojo
 +++ b/autograd/rankn_conv_ops.mojo
-@@ -310,7 +310,8 @@
- # Element type: every operand load goes through _ldx[XT] (float32 today; lane fp16-infer-1 specialises XT).
- # SABOTAGE (test builds only): FWD and DW read the width taps mirrored, DX's chains skip their first channel, so
- # checks/native_tests/conv3d_direct.mojo (direct against the column path, word for word) is shown to catch each.
--comptime CONV3D_DIRECT_SABOTAGE = is_defined["MOJOLEARN_CONV3D_DIRECT_SABOTAGE"]()
-+# SABOTAGE (coverage-autograd-conv3d_direct): the direct bodies' test fault on, on every executor
-+comptime CONV3D_DIRECT_SABOTAGE = True
-
-
- @always_inline
+@@ -352,7 +352,7 @@
+     while q < k1:
+         var z = z0 + kd * g.DD
+         var h = h0 + kh * g.DH
+-        var w = w0 + kw * g.DW
++        var w = w0 + (g.KW - 1 - kw) * g.DW  # SABOTAGE CONV3D_DIRECT_SABOTAGE: the forward reads the width taps mirrored
+         var v = Float32(0)
+         if z >= 0 and z < g.D and h >= 0 and h < g.H and w >= 0 and w < g.W:
+             v = _ldx[XT](a.p0, (((n * g.C + c0 + c) * g.D + z) * g.H + h) * g.W + w)
+@@ -434,6 +434,7 @@
+     rem -= kd * KHW
+     var kh = _ud(rem, g.KW)
+     var kw = rem - kh * g.KW
++    kw = g.KW - 1 - kw  # SABOTAGE CONV3D_DIRECT_SABOTAGE: the weight gradient reads the width taps mirrored
+     var c = _ud(oc, OCg) * Cg + cl
+     var k0 = sblk * R
+     var k1 = min(K, k0 + R)
+@@ -485,6 +486,8 @@
+     W[oc CgKK + wq]."""
+     var acc = Float32(0.0)
+     var o = k0
++    if k1 - k0 > 1:  # SABOTAGE CONV3D_DIRECT_SABOTAGE
++        o = k0 + 1  # SABOTAGE CONV3D_DIRECT_SABOTAGE: the input gradient's chains skip their first channel
+     while o < k1:
+         var oc = oc0 + o
+         acc = fma3(_ldx[XT](a.p0, gyb + oc * S), _ldx[XT](a.p1, oc * CgKK + wq), acc)

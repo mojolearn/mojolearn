@@ -1,0 +1,38 @@
+diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
+--- a/training/checks/optimizer.mojo
++++ b/training/checks/optimizer.mojo
+@@ -203,7 +203,7 @@
+ #: not need; the CARD build defines it. The pointers are in every kernel
+ #: signature either way, so the two builds are one kernel with one
+ #: signature and not two kernels.
+-comptime OPT_RECORD_INTERMEDIATES = is_defined["MOJOLEARN_OPT_RECORD"]()
++comptime OPT_RECORD_INTERMEDIATES = True  # SABOTAGE (neural seam arm) OPT_SABOTAGE_RSQRT: the faulted stage is recorded
+
+
+ # ===========================================================================
+@@ -377,9 +377,22 @@
+     # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
+     # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
+     # are not read here (the explicit m_hat / v_hat fault arm's only).
+-    var e = torch_adam_element[False](
+-        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
+-        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
++    # SABOTAGE (neural seam arm) OPT_SABOTAGE_RSQRT: the element written out in the kernel, one statement of it faulted
++    var g = ftz(grad.unsafe_load(i))
++    var p = ftz(param.unsafe_load(i))
++    var mp = ftz(m_state.unsafe_load(i))
++    var vp = ftz(v_state.unsafe_load(i))
++    if weight_decay != Float32(0.0):
++        if is_adamw:
++            p = ftz(identical_mul(decay_mul, p))
++        else:
++            g = ftz(identical_mul_add(weight_decay, p, g))
++    var m = ftz(identical_mul_add(c1, g, ftz(identical_mul(beta1, mp))))
++    var v = ftz(identical_mul_add(c2, ftz(identical_mul(g, g)), ftz(identical_mul(beta2, vp))))
++    var s2 = ftz(identical_div(Float32(1.0), ftz(identical_rsqrt(v))))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_RSQRT: 1 / rsqrt(v)
++    var dn = ftz(ftz(identical_mul(s2, ftz(identical_div(Float32(1.0), rt_bc2)))) + eps)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_RSQRT: and a multiply
++    var q = ftz(identical_div(m, dn))
++    var e = (ftz(identical_mul_add(-step_size, q, p)), m, v, dn, q)
+     # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
+     param.unsafe_store(i, nan_canon_value_f32(e[0]))
+     m_state.unsafe_store(i, e[1])

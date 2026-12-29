@@ -1,0 +1,12 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -310,7 +310,7 @@
+     copied so the host and the device cannot come to two opinions about what
+     negation is. DEVIATION 1154, contract 4.3.
+     """
+-    return neg_by_bits(x)
++    return Float32(0.0) - x  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_NEG_VIA_ZERO_SUB: wrong at x == +0.0
+
+
+ # ===========================================================================

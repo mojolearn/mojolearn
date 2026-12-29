@@ -1,13 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Holt-Winters host fit body moved word for word from bindings/_mojolearn_tsa_host.mojo."""
-from std.math import isfinite
-from std.memory import bitcast
 from core.hostptr import read_f32
-from holtwinters.host.hw_oracle import (
-    HW_ORACLE_HOST_SABOTAGE,
-    oracle_fit,
-)
+from holtwinters.host.hw_oracle import oracle_fit
 from holtwinters.impl.runner import (
     holtwinters_validate_data,
     holtwinters_validate_params,
@@ -81,17 +76,4 @@ def holtwinters_fit_host_into(
         sp[unsafe_offset=3 * batch_size + b] = fitted.gamma[b]
         fp[unsafe_offset=b] = Int32(fitted.niter[b])
         fp[unsafe_offset=batch_size + b] = Int32(fitted.criterion[b])
-    comptime if HW_ORACLE_HOST_SABOTAGE:
-        # THE FITTED-STATE ARM (lane/inference-holtwinters, 2026-09-15):
-        # the split SSE multiply-add leaves the fitted bytes unchanged on
-        # some fixtures (denormal, denormal_ftz, wide), so a saved model's
-        # file could not move under the negative control. Every finite
-        # per-series float (sse, alpha, beta, gamma) also has its lowest
-        # bit flipped, a value perturbation, so every saved file moves.
-        # The components are left alone: a flip there, followed by the
-        # forecast binding's own output flip, restored the forecast's
-        # bytes on two fixtures (the third x86 pod, DIVERGENT=16).
-        for i in range(4 * batch_size):
-            if isfinite(sp[unsafe_offset=i]):
-                sp[unsafe_offset=i] = bitcast[DType.float32](bitcast[DType.uint32](sp[unsafe_offset=i]) ^ UInt32(1))
     return components_len

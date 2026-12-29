@@ -30,10 +30,24 @@ THE FORMAT is decimal integers separated by one space:
         (zeros are not sent)
     G   the number of interaction groups; each is its size and its features
 
+and, only from a format-1 request that sets one of them (lane w1074), three
+more:
+
+    T Q S
+
+    T   monotone_constraints_method: 0 the word not given, 1 'intermediate',
+        2 'advanced', 3 'basic' given by name (lane w1074c)
+    Q   rsm, the decimal of its Float64 bits (1.0 where nothing is drawn)
+    S   the fit's seed, which keys the draw
+
+A format-1 string that ends after its groups is the method not given with no
+draw: the string every other request has always sent.
+
 Format 3 (lane w1070) is format 2 followed by `S (feature count missing){S}`:
 the S category-set columns of a HistGradientBoosting fit with
 categorical_features, ascending, each with the categories its map holds and
 its missing word (`TSplitConstraints.set_feature / set_count / set_missing`).
+It never carries T Q S (such a fit takes neither word).
 
 Features are the caller's column indices. No launch, no device state, no
 Python; a few dozen integers once per fit, so there is nothing to split
@@ -166,6 +180,17 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
             spec.set_feature.append(feature)
             spec.set_count.append(categories)
             spec.set_missing.append(Int32(missing))
+    elif at + 3 == count:
+        # (lane w1074) T Q S (the module note): once per fit
+        var method = values[at]
+        if method < 0 or method > 3:
+            raise Error("gbdt_fit: unknown monotone_constraints_method code " + String(method))
+        spec.monotone_method = method
+        spec.rsm = _float_of_bits(values[at + 1])
+        if not (spec.rsm > 0.0 and spec.rsm <= 1.0):
+            raise Error("rsm must be a number in (0, 1]")
+        spec.draw_seed = UInt64(values[at + 2])
+        at += 3
     if at != count:
         raise Error("gbdt_fit: the split-constraints string has trailing values")
     return spec^
@@ -314,6 +339,9 @@ def split_constraints_on_columns(
     moved.reg_alpha = spec.reg_alpha
     moved.max_delta_step = spec.max_delta_step
     moved.monotone_penalty = spec.monotone_penalty
+    moved.monotone_method = spec.monotone_method
+    moved.rsm = spec.rsm
+    moved.draw_seed = spec.draw_seed
     if spec.group_count() > 0 and has_ctr:
         _ctr_groups_on_columns(
             spec, column_feature, n_features, ctr_column, ctr_feature, moved

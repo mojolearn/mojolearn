@@ -1,0 +1,13 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -831,8 +831,7 @@ def bwd_rope_kernel(
+         rh = -ftz(dout.unsafe_load(i - half))
+
+     var pa = ftz(identical_mul(dj, cos_v))
+-    var pb = ftz(identical_mul(rh, sin_v))
+-    out_buf.unsafe_store(i, ftz(ftz(pa) + ftz(pb)))
++    out_buf.unsafe_store(i, ftz(identical_mul_add(rh, sin_v, pa)))  # SABOTAGE B10_ROPE_BWD_FUSED: the second product and the add in one rounding
+
+
+ # ===========================================================================

@@ -22,13 +22,11 @@ The seams and their DEVIATION numbers are documented where they were first writt
 `autograd/kernels/mamba1_scan.mojo` (T1, T3, B13-B18). Moving them here moved no float operation: each body
 is the kernel's former text with the thread index as an argument.
 
-The sabotage arms live here because they live inside the bodies; the kernels' files import them (and so
-re-export them to their old importers). A body takes typed values and pointers and has no launch,
-allocation or GPU import in it, so it inlines into a device kernel and a host loop (the host column,
-`core/host_column.mojo`) alike.
+The fault arms of the bodies are the patches autograd/sabotage/m1_*.patch, listed with
+checks/native_tests/neural_blocks.mojo in tools/identity_lanes/autograd.checks. A body takes typed values and
+pointers and has no launch, allocation or GPU import in it, so it inlines into a device kernel and a host loop
+(the host column, `core/host_column.mojo`) alike.
 """
-from std.math import exp2
-from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul
 from autograd.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
 from gemm.checks.gemm_fold import (
@@ -42,56 +40,6 @@ from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED, NEURAL_CHAIN
 
 comptime M1P = MutPointer[Float32, MutAnyOrigin]
 
-# ---------------------------------------------------------------- forward sabotage arms (moved from
-# mamba/impl/ops/selective_scan_interface.mojo, 2026-11-22; that file documents each)
-comptime SAB_S8_CUDA_PAIRING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S8_CUDA_PAIRING"
-]()
-comptime SAB_S9_UNFUSED = is_defined["MOJOLEARN_MAMBA_SABOTAGE_S9_UNFUSED"]()
-comptime SAB_S11_D_FIRST = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S11_D_FIRST"
-]()
-comptime SAB_S10_DESCENDING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S10_DESCENDING"
-]()
-comptime SAB_S5_EXP2 = is_defined["MOJOLEARN_MAMBA_SABOTAGE_S5_EXP2"]()
-
-comptime ANY_SABOTAGE = (
-    SAB_S8_CUDA_PAIRING
-    or SAB_S9_UNFUSED
-    or SAB_S11_D_FIRST
-    or SAB_S10_DESCENDING
-    or SAB_S5_EXP2
-)
-
-# ---------------------------------------------------------------- backward sabotage arms read inside the
-# bodies (moved from autograd/kernels/mamba1_scan.mojo, 2026-11-22; that file documents each and keeps the
-# two atomic arms, which are launches, not bodies)
-comptime SAB_BWD_S9B_FORWARD = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_FORWARD"
-]()
-comptime SAB_BWD_S9B_DA_OFFSET = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_DA_OFFSET"
-]()
-comptime SAB_BWD_S9B_UNFUSED = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_UNFUSED"
-]()
-comptime SAB_BWD_T1_SEED_ADD = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_T1_SEED_ADD"
-]()
-comptime SAB_BWD_H_SUBTRACT = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_H_SUBTRACT"
-]()
-comptime SAB_BWD_S10_N_DESCENDING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S10_N_DESCENDING"
-]()
-comptime SAB_BWD_DDELTA_TWO_FOLDS = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_DDELTA_TWO_FOLDS"
-]()
-comptime SAB_BWD_DA_ASCENDING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_DA_ASCENDING"
-]()
-
 
 # ================================================================ scalar seams
 @always_inline
@@ -104,33 +52,20 @@ def m1_decay(dl: Float32, av: Float32) -> Float32:
         # fast-only module, named only in this branch
         from autograd.neural_fast_math import fast_exp
         return ftz(fast_exp(da_arg))
-    comptime if SAB_S5_EXP2:
-        # SABOTAGE: MAX's and the CUDA kernel's exp2 substitution.
-        return ftz(exp2(ftz(identical_mul(da_arg, Float32(1.4426950408889634)))))
-    else:
-        return ftz(identical_exp(da_arg))
+    return ftz(identical_exp(da_arg))
 
 
 @always_inline
 def m1_drive(dl: Float32, bv: Float32, uv: Float32) -> Float32:
     """S7 + S8: `deltaB_u = (delta * B) * u`, the reference's pairing."""
-    comptime if SAB_S8_CUDA_PAIRING:
-        # SABOTAGE: `B * (delta * u)`, cuh:162 with :222.
-        var du = ftz(identical_mul(dl, uv))
-        return ftz(identical_mul(bv, du))
-    else:
-        var db = ftz(identical_mul(dl, bv))
-        return ftz(identical_mul(db, uv))
+    var db = ftz(identical_mul(dl, bv))
+    return ftz(identical_mul(db, uv))
 
 
 @always_inline
 def m1_state(da: Float32, h: Float32, dbu: Float32) -> Float32:
     """S9: `h = deltaA * h + deltaB_u`, ONE rounding (fused)."""
-    comptime if SAB_S9_UNFUSED:
-        # SABOTAGE: the reference's literal two roundings.
-        return ftz(ftz(identical_mul(da, h)) + dbu)
-    else:
-        return ftz(identical_mul_add(da, h, dbu))
+    return ftz(identical_mul_add(da, h, dbu))
 
 
 @always_inline
@@ -194,22 +129,10 @@ def m1_scan_cell[DSTATE: Int](
             var dbu = m1_drive(dl, ftz(b_ptr.unsafe_load(t * DSTATE + n)), uv)
             state[n] = m1_state(da, state[n], dbu)
         var acc = Float32(0.0)
-        comptime if SAB_S11_D_FIRST:
-            # SABOTAGE: the CUDA kernel seeds its output accumulator with `D * u` (cuh:163).
-            acc = ftz(identical_mul(d_val, uv))
-        comptime if SAB_S10_DESCENDING:
-            # SABOTAGE: the same terms, folded n descending.
-            comptime for nn in range(DSTATE):
-                var n = DSTATE - 1 - nn
-                acc = m1_readout_term(ftz(c_ptr.unsafe_load(t * DSTATE + n)), state[n], acc)
-        else:
-            comptime for n in range(DSTATE):
-                acc = m1_readout_term(ftz(c_ptr.unsafe_load(t * DSTATE + n)), state[n], acc)
+        comptime for n in range(DSTATE):
+            acc = m1_readout_term(ftz(c_ptr.unsafe_load(t * DSTATE + n)), state[n], acc)
         y_ptr.unsafe_store(t * dim + d, acc)
-        comptime if SAB_S11_D_FIRST:
-            out_ptr.unsafe_store(t * dim + d, acc)
-        else:
-            out_ptr.unsafe_store(t * dim + d, m1_skip(acc, uv, d_val))
+        out_ptr.unsafe_store(t * dim + d, m1_skip(acc, uv, d_val))
     comptime for n in range(DSTATE):
         h_ptr.unsafe_store((bb * dim + d) * DSTATE + n, state[n])
 
@@ -269,8 +192,6 @@ def m1_bwd_scan_cell[DSTATE: Int](
     var da_carry = SIMD[DType.float32, DSTATE](0.0)
     for step in range(seqlen):
         var li = seqlen - 1 - step
-        comptime if SAB_BWD_S9B_FORWARD:
-            li = step
         var t = bb * seqlen + li
         var dyv = ftz(dy_ptr.unsafe_load(t * dim + d))
         var uv = ftz(u_ptr.unsafe_load(t * dim + d))
@@ -280,50 +201,26 @@ def m1_bwd_scan_cell[DSTATE: Int](
             var contrib = ftz(identical_mul(dyv, cv))
             var da_t = m1_decay(dl, a_vals[n])
             var dh_n = ftz(contrib)
-            comptime if SAB_BWD_T1_SEED_ADD:
-                dh_n = ftz(ftz(Float32(0.0)) + ftz(contrib))
             if step != 0:
                 var afac = da_carry[n]
-                comptime if SAB_BWD_S9B_DA_OFFSET:
-                    afac = da_t
-                comptime if SAB_BWD_S9B_UNFUSED:
-                    dh_n = ftz(ftz(identical_mul(afac, dh_state[n])) + contrib)
-                else:
-                    dh_n = ftz(identical_mul_add(afac, dh_state[n], contrib))
+                dh_n = ftz(identical_mul_add(afac, dh_state[n], contrib))
             dh_state[n] = dh_n
             da_carry[n] = da_t
             dh_ptr.unsafe_store((t * dim + d) * DSTATE + n, dh_n)
         var acc_us = Float32(0.0)
         var acc_dd = Float32(0.0)
-        var acc_dd_a = Float32(0.0)
-        comptime for nn in range(DSTATE):
-            var n = nn
-            comptime if SAB_BWD_S10_N_DESCENDING:
-                n = DSTATE - 1 - nn
+        comptime for n in range(DSTATE):
             var bv = ftz(b_ptr.unsafe_load(t * DSTATE + n))
             var dbb = ftz(identical_mul(dl, bv))
             acc_us = ftz(identical_mul_add(dh_state[n], dbb, acc_us))
             var ddbb = ftz(identical_mul(dh_state[n], uv))
             acc_dd = ftz(identical_mul_add(ddbb, bv, acc_dd))
-            var d_arg: Float32
-            comptime if SAB_BWD_H_SUBTRACT:
-                var dbu_h = ftz(identical_mul(dbb, uv))
-                var hcur = ftz(hck_ptr.unsafe_load(((bb * slots + (li + 1)) * dim + d) * DSTATE + n))
-                var arec = ftz(ftz(hcur) - ftz(dbu_h))
-                d_arg = ftz(identical_mul(dh_state[n], arec))
-            else:
-                var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
-                var d_da = ftz(identical_mul(dh_state[n], hprev))
-                d_arg = ftz(identical_mul(d_da, da_carry[n]))
-            comptime if SAB_BWD_DDELTA_TWO_FOLDS:
-                acc_dd_a = ftz(identical_mul_add(d_arg, a_vals[n], acc_dd_a))
-            else:
-                acc_dd = ftz(identical_mul_add(d_arg, a_vals[n], acc_dd))
-        var ddelta_v = acc_dd
-        comptime if SAB_BWD_DDELTA_TWO_FOLDS:
-            ddelta_v = ftz(ftz(acc_dd) + ftz(acc_dd_a))
+            var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
+            var d_da = ftz(identical_mul(dh_state[n], hprev))
+            var d_arg = ftz(identical_mul(d_da, da_carry[n]))
+            acc_dd = ftz(identical_mul_add(d_arg, a_vals[n], acc_dd))
         du_s_ptr.unsafe_store(t * dim + d, acc_us)
-        ddelta_ptr.unsafe_store(t * dim + d, ddelta_v)
+        ddelta_ptr.unsafe_store(t * dim + d, acc_dd)
         w_ptr.unsafe_store(t * dim + d, ftz(identical_mul(dl, uv)))
 
 
@@ -384,7 +281,7 @@ def m1_da_partial_acc[DSTATE: Int](
     seqlen: Int, dim: Int,
 ) -> SIMD[DType.float32, DSTATE]:
     """`mamba_bwd_da_partial_kernel`'s fold for one `(batch, dim)` pair: `sum_t dh * h[t-1] * da * delta`
-    with t descending; the kernel stores (or, sabotaged, atomically adds) the DSTATE partials."""
+    with t descending; the kernel stores the DSTATE partials."""
     var slots = seqlen + 1
     var a_vals = SIMD[DType.float32, DSTATE](0.0)
     comptime for n in range(DSTATE):
@@ -392,26 +289,14 @@ def m1_da_partial_acc[DSTATE: Int](
     var acc = SIMD[DType.float32, DSTATE](0.0)
     for step in range(seqlen):
         var li = seqlen - 1 - step
-        comptime if SAB_BWD_DA_ASCENDING:
-            li = step
         var t = bb * seqlen + li
         var dl = ftz(delta_ptr.unsafe_load(t * dim + d))
         comptime for n in range(DSTATE):
             var dhv = ftz(dh_ptr.unsafe_load((t * dim + d) * DSTATE + n))
-            var d_arg: Float32
-            comptime if SAB_BWD_H_SUBTRACT:
-                var uv = ftz(u_ptr.unsafe_load(t * dim + d))
-                var bv = ftz(b_ptr.unsafe_load(t * DSTATE + n))
-                var dbb = ftz(identical_mul(dl, bv))
-                var dbu_h = ftz(identical_mul(dbb, uv))
-                var hcur = ftz(hck_ptr.unsafe_load(((bb * slots + (li + 1)) * dim + d) * DSTATE + n))
-                var arec = ftz(ftz(hcur) - ftz(dbu_h))
-                d_arg = ftz(identical_mul(dhv, arec))
-            else:
-                var da_t = m1_decay(dl, a_vals[n])
-                var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
-                var d_da = ftz(identical_mul(dhv, hprev))
-                d_arg = ftz(identical_mul(d_da, da_t))
+            var da_t = m1_decay(dl, a_vals[n])
+            var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
+            var d_da = ftz(identical_mul(dhv, hprev))
+            var d_arg = ftz(identical_mul(d_da, da_t))
             acc[n] = ftz(identical_mul_add(d_arg, dl, acc[n]))
     return acc
 

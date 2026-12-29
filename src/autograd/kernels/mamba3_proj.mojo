@@ -5,10 +5,8 @@
 
 from checks.numerics import identical_mul
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.sys.compile import is_defined
 
 from gemm.contract import OP_NN, OP_NT, contract_leaf_size, leaf_count
-from gemm.neural_dispatch import identical_gemm_workspace_max_floats
 from gemm.neural_backward import (
     gemm_backward_a_call,
     gemm_backward_b_call,
@@ -30,40 +28,7 @@ from mamba.mamba3_shape import (
 )
 
 
-
-comptime SAB_BWD3_PROJ_SWAP = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_BWD_PROJ_SWAP"
-]()
-comptime SAB_BWD3_WS_FROM_FORWARD = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_BWD_WS_FROM_FORWARD"
-]()
-comptime SAB_BWD3_ROTATE_HALF_SPLIT = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_BWD_ROTATE_HALF_SPLIT"
-]()
-comptime SAB_BWD3_BIAS_WIDTH_HEADS_ONLY = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_BWD_BIAS_WIDTH_HEADS_ONLY"
-]()
-
-comptime ANY_BWD3_SABOTAGE = (
-    SAB_BWD3_PROJ_SWAP
-    or SAB_BWD3_WS_FROM_FORWARD
-    or SAB_BWD3_ROTATE_HALF_SPLIT
-    or SAB_BWD3_BIAS_WIDTH_HEADS_ONLY
-)
-
-
-def mamba3_backward_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a check's banner. A check must print THIS, plus `gemm_backward_sabotage_name()`, plus the forward block's and the SISO core's own names, because a backward binary can carry a forward sabotage and a gemm sabotage as well."""
-    comptime if SAB_BWD3_PROJ_SWAP:
-        return String("BWD3_PROJ_SWAP")
-    comptime if SAB_BWD3_WS_FROM_FORWARD:
-        return String("BWD3_WS_FROM_FORWARD")
-    comptime if SAB_BWD3_ROTATE_HALF_SPLIT:
-        return String("BWD3_ROTATE_HALF_SPLIT")
-    comptime if SAB_BWD3_BIAS_WIDTH_HEADS_ONLY:
-        return String("BWD3_BIAS_WIDTH_HEADS_ONLY")
-    return String("none")
-
+# The fault arm BWD_BIAS_WIDTH_HEADS_ONLY is the patch autograd/sabotage/m3_bwd_bias_width.patch.
 
 comptime PROJ3_IN = 0
 comptime PROJ3_OUT = 1
@@ -102,11 +67,6 @@ def mamba3_backward_proj_a_into(
 ) raises:
     """The ACTIVATION gradient of projection `which`, into `d_input`. ASYNCHRONOUS, caller-owned buffers, `[[mojo-buffer-freed-at-last-use]]`."""
     var fwd = mamba3_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD3_PROJ_SWAP:
-        identical_gemm_backward_b_into(
-            ctx, d_input, d_output, weight, ws, fwd[1], fwd[2], fwd[3], fwd[0]
-        )
-        return
     identical_gemm_backward_a_into(
         ctx, d_input, d_output, weight, ws, fwd[1], fwd[2], fwd[3], fwd[0]
     )
@@ -124,19 +84,6 @@ def mamba3_backward_proj_b_into(
 ) raises:
     """The WEIGHT gradient of projection `which`, into `d_weight`. ASYNCHRONOUS, caller-owned buffers."""
     var fwd = mamba3_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD3_PROJ_SWAP:
-        identical_gemm_backward_a_into(
-            ctx,
-            d_weight,
-            d_output,
-            input_stage,
-            ws,
-            fwd[1],
-            fwd[2],
-            fwd[3],
-            fwd[0],
-        )
-        return
     identical_gemm_backward_b_into(
         ctx,
         d_weight,
@@ -164,8 +111,6 @@ comptime RED3_COUNT = 7
 
 def mamba3_bias_reduction_width(dims: Mamba3Dims) -> Int:
     """`H * N`, the width of one `[H, N]` bias plane reduced over tokens."""
-    comptime if SAB_BWD3_BIAS_WIDTH_HEADS_ONLY:
-        return dims.nheads
     return dims.nheads * M3_D_STATE
 
 
@@ -255,8 +200,6 @@ def mamba3_backward_proj_a_workspace_max_floats(
     which: Int, dims: Mamba3Dims, m: Int
 ) -> Int:
     var fwd = mamba3_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD3_WS_FROM_FORWARD:
-        return identical_gemm_workspace_max_floats(fwd[1], fwd[2], fwd[3])
     return identical_gemm_backward_a_workspace_max_floats(
         fwd[0], fwd[1], fwd[2], fwd[3]
     )
@@ -267,8 +210,6 @@ def mamba3_backward_proj_b_workspace_max_floats(
 ) -> Int:
     """The `dB` sizing, and the one most likely to surprise, because `k'` is the token count and a plan chosen at one batch size is not the plan chosen at another."""
     var fwd = mamba3_proj_forward_call(which, dims, m)
-    comptime if SAB_BWD3_WS_FROM_FORWARD:
-        return identical_gemm_workspace_max_floats(fwd[1], fwd[2], fwd[3])
     return identical_gemm_backward_b_workspace_max_floats(
         fwd[0], fwd[1], fwd[2], fwd[3]
     )

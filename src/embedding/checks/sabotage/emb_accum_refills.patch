@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -569,7 +569,7 @@ def _emb_backward_launch(
+         return
+     var cells = cfg.vocab * cfg.width
+
+-    var fill = not cfg.accumulate
++    var fill = True  # SABOTAGE EMB_ACCUM_REFILLS: the carried gradient is zeroed
+     if fill:
+         step_count_launch()
+         ctx.enqueue_function[emb_seed_kernel](

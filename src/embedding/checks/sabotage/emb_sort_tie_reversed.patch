@@ -1,0 +1,17 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -119,10 +119,11 @@ def emb_perm_kernel(
+     if w >= hi:
+         return
+
++    var back = hi - 1  # SABOTAGE EMB_SORT_TIE_REVERSED: a run's positions are listed from the last down
+     for t in range(n_positions):
+         if Int(ids.unsafe_load(t)) == v:
+-            perm.unsafe_store(w, Int32(t))
+-            w += 1
++            perm.unsafe_store(back, Int32(t))  # SABOTAGE EMB_SORT_TIE_REVERSED
++            back -= 1  # SABOTAGE EMB_SORT_TIE_REVERSED
+
+
+ def emb_seed_kernel(

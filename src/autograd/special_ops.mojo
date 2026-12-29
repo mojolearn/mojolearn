@@ -16,9 +16,6 @@
 # block t // 2, words 2 (t % 2) and 2 (t % 2) + 1), a pure function of (seed, counter, t) on every vendor and every
 # launch geometry. The seed and counter are carried in Args.i0..i5 as 16-bit words (autograd/data_ops.mojo
 # dropout_args' layout).
-#
-# The _SAB codes are the sabotage arms' kernels (autograd/special_sabotage.mojo): a recorder launches them only
-# under a sabotage switch, chosen at compile time, so the product's kernels are the plain codes' bodies.
 from sequence.ops import FP, Args, ld, st, mul, add
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, identical_div
@@ -41,12 +38,7 @@ comptime OP_SPF_ZI_ZERO = 7407
 comptime OP_SPF_LN_MEAN = 7408
 comptime OP_SPF_CSR_ROWS = 7409
 comptime OP_SPF_TAKE_COLS = 7413
-# their sabotage arms' kernels (autograd/scvi_sabotage.mojo CSR_ROWS, LN_MEAN), launched only under a switch
-comptime OP_SPF_CSR_ROWS_SAB = 7414
-comptime OP_SPF_LN_MEAN_SAB = 7415
-comptime OP_SPF_UNARY_VJP_SAB = 7410
-comptime OP_SPF_RANDN_SAB = 7411
-comptime OP_SPF_COUNT_FWD_SAB = 7412
+# (7410 to 7412, 7414 and 7415 are free: they were fault arms' kernels)
 # lane onnx-ops-5 (2026-11-29): the seeded Bernoulli draw (ONNX Bernoulli with a seed, session code 248)
 comptime OP_SPF_BERNOULLI = 7416
 comptime OP_SPF_FIRST = 7400
@@ -67,12 +59,10 @@ def spf_seed_args(seed: UInt64, counter: Int) -> Args:
 
 
 @always_inline
-def _spf_randn_word[SAB: Bool](t: Int, a: Args) -> Float32:
+def _spf_randn_word(t: Int, a: Args) -> Float32:
     var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
     var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
     var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
-    comptime if SAB:
-        stream = UInt32(0)  # SABOTAGE: the counter ignored
     return neural_normal_at(seed_lo, seed_hi, stream, t, Float32(0), Float32(1))
 
 
@@ -83,19 +73,19 @@ def op_spf_unary(t: Int, a: Args):
 
 
 @always_inline
-def op_spf_unary_vjp[SAB: Bool](t: Int, a: Args):
+def op_spf_unary_vjp(t: Int, a: Args):
     """p0 the forward input, p2 upstream, p3 destination. i1 kind. Thread t = element t."""
-    st(a.p3, t, spf_unary_vjp_value[SAB](a.i1, ld(a.p2, t), ld(a.p0, t)))
+    st(a.p3, t, spf_unary_vjp_value(a.i1, ld(a.p2, t), ld(a.p0, t)))
 
 
 @always_inline
-def op_spf_randn[SAB: Bool](t: Int, a: Args):
+def op_spf_randn(t: Int, a: Args):
     """p0 y. i0..i5 spf_seed_args. Thread t = element t: a standard normal word."""
-    st(a.p0, t, _spf_randn_word[SAB](t, a))
+    st(a.p0, t, _spf_randn_word(t, a))
 
 
 @always_inline
-def op_spf_count_fwd[SAB: Bool](t: Int, a: Args):
+def op_spf_count_fwd(t: Int, a: Args):
     """p0 x (counts), p1 mu, p2 theta (unread for Poisson), p3 pi logits (read for ZINB only), p4 the
     log-likelihood. i1 kind, f0 eps. Thread t = element t."""
     var kind = a.i1
@@ -106,7 +96,7 @@ def op_spf_count_fwd[SAB: Bool](t: Int, a: Args):
         theta = ld(a.p2, t)
     if kind == 2:
         pi = ld(a.p3, t)
-    st(a.p4, t, spf_count_value[SAB](kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
+    st(a.p4, t, spf_count_value(kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
 
 
 @always_inline
@@ -163,7 +153,7 @@ def op_spf_zi_zero(t: Int, a: Args):
 
 
 @always_inline
-def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
+def op_spf_ln_mean(t: Int, a: Args):
     """THE LOGISTIC-NORMAL LATENT MEAN (lane scvi-3; scvi-tools `get_latent_representation(give_mean=True)` of a
     `latent_distribution="ln"` model: the mean over `mc_samples` draws of softmax(q_m + sqrt(q_v) eps)).
     p0 q_m (rows, K), p1 q_v (rows, K), p2 the mean (rows, K), p3 this row's draw (rows, K scratch), p4 this
@@ -184,8 +174,6 @@ def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
     var cell = a.i8 + t
     for d in range(draws):  # this row's draws, ascending (the sum's one order)
         var first = (cell * draws + d) * k_dim
-        comptime if SAB:
-            first = cell * draws * k_dim  # SABOTAGE: every draw reads draw 0's noise
         for k in range(k_dim):  # the draw's K words and their maximum
             var e = neural_normal_at(w[0], w[1], w[2], first + k, Float32(0), Float32(1))
             var z = add(ld(a.p0, base + k), mul(ld(a.p4, base + k), e))
@@ -200,7 +188,7 @@ def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
 
 
 @always_inline
-def op_spf_csr_rows[SAB: Bool](t: Int, a: Args):
+def op_spf_csr_rows(t: Int, a: Args):
     """A BLOCK OF CSR ROWS AS DENSE ROWS (lane scvi-3: scVI's sparse counts, densified per minibatch on the device).
     p0 indptr (int32 words), p1 indices (int32 words), p2 data (float32), p3 the destination (count, i0), zeroed by
     the caller (one OP_FILL); p4 the row table (float32 row numbers; read when i2 != 0), p5 the order (float32
@@ -217,8 +205,6 @@ def op_spf_csr_rows[SAB: Bool](t: Int, a: Args):
         row = Int(a.p4.unsafe_load(a.i4 + j))
     var lo = Int(bitcast[DType.int32](a.p0.unsafe_load(row)))
     var hi = Int(bitcast[DType.int32](a.p0.unsafe_load(row + 1)))
-    comptime if SAB:
-        hi = max(lo, hi - 1)  # SABOTAGE: the row's last stored value dropped
     var base = t * a.i0
     for e in range(lo, hi):  # this row's stored values, in stored order
         var c = Int(bitcast[DType.int32](a.p1.unsafe_load(e)))
@@ -255,11 +241,11 @@ def apply_special[OP: Int](t: Int, a: Args):
     comptime if OP == OP_SPF_UNARY:
         op_spf_unary(t, a)
     elif OP == OP_SPF_UNARY_VJP:
-        op_spf_unary_vjp[False](t, a)
+        op_spf_unary_vjp(t, a)
     elif OP == OP_SPF_RANDN:
-        op_spf_randn[False](t, a)
+        op_spf_randn(t, a)
     elif OP == OP_SPF_COUNT_FWD:
-        op_spf_count_fwd[False](t, a)
+        op_spf_count_fwd(t, a)
     elif OP == OP_SPF_COUNT_VJP:
         op_spf_count_vjp(t, a)
     elif OP == OP_SPF_GAMMA_DRAW:
@@ -269,21 +255,11 @@ def apply_special[OP: Int](t: Int, a: Args):
     elif OP == OP_SPF_ZI_ZERO:
         op_spf_zi_zero(t, a)
     elif OP == OP_SPF_LN_MEAN:
-        op_spf_ln_mean[False](t, a)
+        op_spf_ln_mean(t, a)
     elif OP == OP_SPF_CSR_ROWS:
-        op_spf_csr_rows[False](t, a)
+        op_spf_csr_rows(t, a)
     elif OP == OP_SPF_TAKE_COLS:
         op_spf_take_cols(t, a)
-    elif OP == OP_SPF_UNARY_VJP_SAB:
-        op_spf_unary_vjp[True](t, a)
-    elif OP == OP_SPF_RANDN_SAB:
-        op_spf_randn[True](t, a)
-    elif OP == OP_SPF_COUNT_FWD_SAB:
-        op_spf_count_fwd[True](t, a)
-    elif OP == OP_SPF_CSR_ROWS_SAB:
-        op_spf_csr_rows[True](t, a)
-    elif OP == OP_SPF_LN_MEAN_SAB:
-        op_spf_ln_mean[True](t, a)
     # lane onnx-ops-5 (after every older code)
     elif OP == OP_SPF_BERNOULLI:
         op_spf_bernoulli(t, a)
