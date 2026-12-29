@@ -378,6 +378,10 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         if name == "LinearRegression" and call.y.cols > 1 and len(devices) > 1:
             # (lane w935a: several targets are one singular value decomposition, which reads no device plan)
             raise _several(name, "fit of several targets")
+        if name == "LinearRegression" and len(devices) > 1:
+            var singular = devices_param(entry, "singular_values")
+            if singular.number != 0.0 or singular.integer != 0:
+                raise _several(name, "fit with singular_values=True")  # (lane w1107: the same decomposition)
         if name == "PCA":
             # PCA._DENSE_SOLVERS = ("full",) (bindings/mojolearn/decomposition.py:169)
             var solver = devices_param(entry, "svd_solver")

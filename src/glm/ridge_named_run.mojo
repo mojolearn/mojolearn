@@ -223,8 +223,15 @@ def _matrix(mut kit: LinKit, word: Int, rows: Int, cols: Int) raises -> Int:
     return made
 
 
-def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64) raises -> Int:
-    """The targets x cols coefficients (a kit matrix); -1 when X is zero to float32: they are zero."""
+def _spectrum_out(mut kit: LinKit, s: Int, p: Int, rank: Int, spectrum: Int) raises:
+    """The p singular values at `s`, largest first, then the rank, as p + 1 float32 words at `spectrum` (lane w1107)."""
+    unsafe_memcpy(dest=f32_ptr(spectrum), src=kit.ptr(s), count=p)
+    f32_ptr(spectrum)[unsafe_offset=p] = Float32(rank)
+
+
+def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64, spectrum: Int) raises -> Int:
+    """The targets x cols coefficients (a kit matrix); -1 when X is zero to float32: they are zero. `spectrum`: the
+    caller's words for X's singular values and rank (`_spectrum_out`), 0 when they are not asked."""
     var matrix = _matrix(kit, x, rows, cols)
     var tall = rows >= cols
     if not tall:
@@ -235,6 +242,8 @@ def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, al
     var shorter = kit.transpose(vt)
     var p = min(rows, cols)
     var rank = kit.rank_above(s, p, _SVD_NULL_RTOL)
+    if spectrum != 0:
+        _spectrum_out(kit, s, p, rank, spectrum)
     if rank == 0:
         return -1
     var u = kit.take_cols(longer if tall else shorter, 0, rank)
@@ -273,12 +282,38 @@ def _normal(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int,
     _ = len(dual)  # read through its address by the kit above
 
 
+def least_squares_spectrum_run(route: DeviceRoute, request: LinearFitRequest, spectrum: Int) raises:
+    """LinearRegression's rank_ and singular_ (lane w1107): the singular values of the X its least squares solves, centred
+    with an intercept and scaled by the square roots of the weights (`_Prepared`), then its rank, min(rows, cols) + 1
+    float32 words at `spectrum` (`_spectrum_out`). One target (`request.y`), whose own fit factors nothing that holds
+    them; a fit of several has them from its 'svd'. X, y and the weights as `ridge_named_run` takes them. Only for a fit
+    that asked for them; once per such fit."""
+    var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
+    var kit = LinKit(route.fourth, caps)
+    var ready = _Prepared(route, request, 1)
+    try:
+        var matrix = _matrix(kit, ready.x, request.rows, request.cols)
+        if request.rows < request.cols:
+            matrix = kit.transpose(matrix)
+        var p = min(request.rows, request.cols)
+        var vt = 0
+        var s = kit.svd(matrix, vt)
+        var rank = kit.rank_above(s, p, _SVD_NULL_RTOL)
+        _spectrum_out(kit, s, p, rank, spectrum)
+    finally:
+        kit.close()
+        ready.release(route)
+    _ = len(kit.stores)  # its host words were read through their addresses above
+    _ = ready^
+
+
 def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, targets: Int, intercepts: Int,
-                    max_iter: Int, tol: Float64, mut iterations: List[Float64]) raises:
+                    max_iter: Int, tol: Float64, mut iterations: List[Float64], spectrum: Int = 0) raises:
     """Ridge on `targets` targets (`request.y` rows x targets float32) by solver `solver` (one of the three): the targets
     x cols coefficients to `request.coef`, the float64 intercepts to the words at `intercepts`, 'lsqr''s iterations of
     each target to `iterations` (empty for the other two: scikit-learn's n_iter_ is None). `max_iter` 0: None. X, y and
-    the weights: host words, or the fold words of slots (module note; `ridge_named_there` says where). Once per fit."""
+    the weights: host words, or the fold words of slots (module note; `ridge_named_there` says where). `spectrum`: 'svd''s
+    singular values and rank wanted at that address (`_spectrum_out`), 0 not. Once per fit."""
     var rows = request.rows
     var cols = request.cols
     if rows <= 0 or cols <= 0 or targets < 1:
@@ -294,7 +329,7 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
     var ready = _Prepared(route, request, targets)
     try:
         if solver == RIDGE_SOLVER_SVD:
-            var found = _svd(kit, ready.x, ready.y, rows, cols, targets, request.alpha)
+            var found = _svd(kit, ready.x, ready.y, rows, cols, targets, request.alpha, spectrum)
             if found >= 0:
                 unsafe_memcpy(dest=f32_ptr(request.coef), src=kit.ptr(found), count=targets * cols)
         elif solver == RIDGE_SOLVER_SPARSE_CG:

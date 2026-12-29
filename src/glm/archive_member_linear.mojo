@@ -20,7 +20,7 @@ from core.native_archive_reader import (
     NativeArchivePlan, native_archive_cd_plan, native_archive_logistic_plan, archive_f32, ARCHIVE_CD_COEF,
     ARCHIVE_CD_FEATURES,
     ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER, ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL,
-    ARCHIVE_CD_INTERCEPT, archive_has, archive_held, archive_i64, archive_f64, archive_where,
+    ARCHIVE_CD_INTERCEPT, archive_exact, archive_has, archive_held, archive_i64, archive_f64, archive_where,
 )
 from core.native_archive_writer import (
     native_archive_cd_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
@@ -245,7 +245,9 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 # (lanes w708a, w768a), carries two members more, so a loaded model answers the saved one's and fits again with them:
 # `options` <i8 (5,) [positive, solver's code (`_ridge_solver_names`), max_iter given (0 None), max_iter, solver_'s code
 # (0 'eig')] and `tol` <f8 (1,); an 'lsqr' fit a third, `n_iter` <f8 (targets,). A file without them loads with the
-# class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849).
+# class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849), and one with
+# singular_values=True `spectrum` <f8 (k,) (lane w1107): singular_, then rank_; empty when its fit kept none.
+comptime _LINEAR_SPECTRUM = MEMBER_BLOCK_FAMILY + 5  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SPECTRUM
 comptime _RIDGE_SOLVER = MEMBER_BLOCK_FAMILY + 1  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SOLVER
 comptime _RIDGE_N_ITER = MEMBER_BLOCK_FAMILY + 4  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER
 comptime _RIDGE_OPTIONS = 5
@@ -335,6 +337,12 @@ def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int
                 archive_add_named(file, archive_f64_words("n_iter", n_iter))
     elif _cd_flag(record, String("positive")) == 1:
         archive_add_named(file, archive_i64_words("positive", List[Int](length=1, fill=1)))
+    if not ridge and _cd_flag(record, String("singular_values")) == 1:
+        var held = archive_block(plan, state, _LINEAR_SPECTRUM, est)
+        var spectrum = List[Float64]()
+        for k in range(held.rows * held.cols):  # small-loop(min(n, d) singular values and the rank, once per save)
+            spectrum.append(archive_f64_at(held, k, est))
+        archive_add_named(file, archive_f64_words("spectrum", spectrum))
     return file^
 
 
@@ -358,6 +366,17 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
     elif archive_has(members, "positive"):
         load.put(String("positive"), archive_value_bool(
             archive_i64(members[archive_held(members, "positive", "<i8", 1)], 0) == 1))
+    if not ridge and archive_has(members, "spectrum"):
+        load.put(String("singular_values"), archive_value_bool(True))
+        var at = archive_exact(members, "spectrum", "<f8")
+        var count = members[at].layout.count
+        var spectrum = List[Float64]()
+        if count == 1 or count > plan.features + 1:
+            raise Error(archive_where() + " spectrum holds " + String(count) + " fields, a rank after at most "
+                        + String(plan.features) + " singular values are needed")
+        for k in range(count):  # small-loop(the saved words)
+            spectrum.append(archive_f64(members[at], k))
+        load.block(archive_block_f64(_LINEAR_SPECTRUM, spectrum))
     load.fitted_shape(plan.features, plan.targets, 0)
     return load^
 

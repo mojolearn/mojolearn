@@ -17,6 +17,7 @@
         "tol",
         "n_jobs",
         "positive",
+        "singular_values",
         "numeric_mode",
         "device",
          "devices"
@@ -27,6 +28,17 @@
         "2": 0.0
       },
       "params": [
+        {
+          "name": "singular_values",
+          "type": "truthy",
+          "default": false,
+          "pack": {"fit_option": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Keep rank_ and singular_, which scikit-learn always sets. The default fit of one target forms no singular value, so they are computed only when asked, by one singular value decomposition of X; the coefficients do not change. A fit with several targets has them already. Not computed with positive=True; refused for a fit over several `devices`.",
+          "note": "lane w1107: FIT option word 1; glm/linear_member.mojo `_spectrum` (glm/ridge_named_run.mojo `least_squares_spectrum_run`) for one target, `_fit_named`'s 'svd' for several"
+        },
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "copy_X",
@@ -167,6 +179,23 @@
           "shape": "[t]",
           "dtype": "F64",
           "doc": "The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False."
+        },
+        {
+          "name": "singular_",
+          "block": "FAMILY+6",
+          "shape": "[r]",
+          "dtype": "F64",
+          "note": "lane w1107: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SINGULAR; singular_values=True only (else AttributeError)",
+          "doc": "The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Present only with singular_values=True."
+        },
+        {
+          "name": "rank_",
+          "block": "FAMILY+7",
+          "shape": "scalar",
+          "dtype": "F64",
+          "as": "I64",
+          "note": "lane w1107: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_RANK; the library's own cut 2^-20 (linalg.svd's), where scikit-learn passes `tol`, 1e-6",
+          "doc": "The rank of that matrix: how many singular values are above 2^-20 (about 1e-6) of the largest. Present only with singular_values=True."
         },
         {
           "name": "n_features_in_",
