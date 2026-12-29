@@ -730,7 +730,8 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
         values = r.keep_answer()
     var gradients = r.gradient()
     if slopes >= 0:
-        var total = _theta_pull(r.backward, gradients, slopes, n * m, kernels, r.forward.shapes[theta].dims())
+        var dims = r.forward.shapes[theta].dims()
+        var total = _theta_pull(r.backward, gradients, slopes, n * m, kernels, dims)
         r.give(theta, total)
     var flag = -1
     for k in range(len(roots)):  # small-loop(as above)
@@ -810,12 +811,12 @@ def _theta_slopes(call: RuleCall, mut r: RuleBuild, x: Int, y: Int, theta: Int, 
         return -1
     ref f = r.forward
     var rows = x
-    var all = n
+    var both = n
     if y >= 0:
         rows = f.join([x, y], 0)
-        all = n + m
-    var matrix: List[Int] = [all, all]
-    var table: List[Int] = [all, all, count // kernels]
+        both = n + m
+    var matrix: List[Int] = [both, both]
+    var table: List[Int] = [both, both, count // kernels]
     if compound:
         matrix.append(kernels)
         table.append(kernels)
