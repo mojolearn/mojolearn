@@ -79,16 +79,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
     SAMPLER_MAX_SAMPLES_PER_THREAD,
     SAMPLER_OVERRUN,
     SAMPLER_UNVISITED,
-    SAMP_SAB_AGG_ONE_PER_THREAD,
-    SAMP_SAB_ALL_REVERSED,
-    SAMP_SAB_CUML_FILLER,
-    SAMP_SAB_CUML_MASK0,
-    SAMP_SAB_KEY_NO_THREAD,
-    SAMP_SAB_LOOP_ANY_UNIQUE,
-    SAMP_SAB_NONE,
-    SAMP_SAB_NO_DEDUPE,
-    SAMP_SAB_SMALLEST_K,
-    SAMP_SAB_SORT_DESCENDING,
     excess_scratch_stride,
     plan_feature_sampling,
     sample_features,
@@ -107,17 +97,6 @@ from checks.native_tests.kit import download_host_into, upload_host_into
 comptime ALGO_L_FRONTIER_K = (
     7386 if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else 7385
 )
-
-
-@fieldwise_init
-struct SabCase(Copyable, Movable):
-    """One sabotage arm, and the `(n, k)` whose instantiation actually has the
-    mechanism it attacks."""
-
-    var sab: Int32
-    var name: String
-    var n: Int
-    var k: Int
 
 
 def _vendor() -> String:
@@ -166,7 +145,6 @@ def run_device(
     seed: UInt64,
     n: Int,
     k: Int,
-    sabotage: Int32,
 ) raises -> DeviceRun:
     """One `sample_features_device` launch, with fresh buffers every time.
 
@@ -225,7 +203,6 @@ def run_device(
         seed,
         n,
         k,
-        sabotage,
     )
     assert_equal(
         got_plan.arm, plan.arm, "the driver must report the planned arm"
@@ -256,7 +233,7 @@ def iter_span(run: DeviceRun, w: Int) -> String:
     """The min and max iteration count the DEVICE reported across the batch.
     Printed rather than summarised because the do-while's iteration count is
     what decides whether the `n_uniques >= k` mechanism exists in a case at
-    all: a batch that is 1 everywhere cannot see a sabotage of it."""
+    all: a batch that is 1 everywhere cannot see a fault in it."""
     var lo = run.report[2]
     var hi = run.report[2]
     for b in range(w):
@@ -398,7 +375,7 @@ def run_case(
     """One named `(n, k)`: dispatch, ASSERT WHICH KERNEL RAN from the device's
     own report, then compare every slot against the host transcription."""
     var run = run_device(
-        ctx, node_ids, tree_id, seed, n, k, SAMP_SAB_NONE
+        ctx, node_ids, tree_id, seed, n, k
     )
     var want = host_reference(node_ids, tree_id, seed, n, k)
     var cells = assert_report(run, len(node_ids), expected_arm, expected_m, label)
@@ -451,8 +428,6 @@ def run_checks() raises:
     print(
         "[device] accelerator present;",
         _vendor(),
-        "-- every arm below runs the SAME binary, selected by a kernel",
-        "argument",
     )
 
     var ctx = DeviceContext()
@@ -512,8 +487,8 @@ def run_checks() raises:
     # tree, node), and the dispatch is what changes M -- so this is asserted
     # across the `n_parallel_samples <= block_threads` boundary rather than by
     # calling one kernel twice.
-    var a1000 = run_device(ctx, nodes8, 7, seed, 1000, 20, SAMP_SAB_NONE)
-    var a20000 = run_device(ctx, nodes8, 7, seed, 20000, 128, SAMP_SAB_NONE)
+    var a1000 = run_device(ctx, nodes8, 7, seed, 1000, 20)
+    var a20000 = run_device(ctx, nodes8, 7, seed, 20000, 128)
     assert_equal(Int(a1000.report[1]), 1, "n=1000 k=20 is the M=1 arm")
     assert_equal(Int(a20000.report[1]), M72, "n=20000 k=128 is the M=72 arm")
     cells += 2
@@ -563,21 +538,16 @@ def run_checks() raises:
     # DEVIATION 164: at k = 1 their column 0 was drawn 0 of 64, at every one
     # of n = 2, 3, 4, 8. Not under-drawn, NEVER drawn. DEVIATION 165: their
     # column n-1 came out 662 times against 512 expected. Both are asserted
-    # here on the DEVICE's own output, and both are then re-measured with the
-    # bug deliberately restored by a kernel argument, so the fix is shown to
-    # be load-bearing rather than asserted to be.
+    # here on the DEVICE's own output; the fault arms w1084b_samp_cuml_mask0
+    # and w1084b_samp_cuml_filler put each bug back.
     print("")
     print("[deviations 164/165] the two fixed cuML bugs, on device")
     for n in [2, 3, 4, 8]:
-        var fixed = run_device(ctx, nodes64, 1, seed, n, 1, SAMP_SAB_NONE)
-        var buggy = run_device(ctx, nodes64, 1, seed, n, 1, SAMP_SAB_CUML_MASK0)
+        var fixed = run_device(ctx, nodes64, 1, seed, n, 1)
         var zeros_fixed = 0
-        var zeros_buggy = 0
         for i in range(len(nodes64)):
             if fixed.colids[i] == Int32(0):
                 zeros_fixed += 1
-            if buggy.colids[i] == Int32(0):
-                zeros_buggy += 1
         var want = host_reference(nodes64, 1, seed, n, 1)
         _ = compare_slots(
             fixed.colids, want, String("k==1 fixed, n=", n)
@@ -587,9 +557,7 @@ def run_checks() raises:
             n,
             " k=1 over 64 nodes: column 0 drawn",
             zeros_fixed,
-            "times (device, fixed) vs",
-            zeros_buggy,
-            "with cuML's mask[0] predecessor restored",
+            "times",
         )
         assert_true(
             zeros_fixed > 0,
@@ -599,17 +567,7 @@ def run_checks() raises:
                 ", k=1. cuML drew it 0 of 64.",
             ),
         )
-        assert_equal(
-            zeros_buggy,
-            0,
-            String(
-                "SAMP_SAB_CUML_MASK0 must REPRODUCE cuML's bug at n=",
-                n,
-                " -- if it does not, this arm is not restoring the bug and"
-                " the 164 fix is unguarded on device",
-            ),
-        )
-        cells += 2 + len(want)
+        cells += 1 + len(want)
 
     # DEVIATION 165, ON `feature_sampler_check`'S OWN SWEEP, so the two files
     # measure the same thing: n = 64, k = 8, 512 nodes x 8 trees = 32768
@@ -620,21 +578,13 @@ def run_checks() raises:
     for i in range(512):
         sweep_nodes.append(i)
     var last_fixed = 0
-    var last_buggy = 0
     var sweep_total = 0
     for tree in range(8):
-        var f = run_device(
-            ctx, sweep_nodes, Int32(tree), 0xA5A5, 64, 8, SAMP_SAB_NONE
-        )
-        var g = run_device(
-            ctx, sweep_nodes, Int32(tree), 0xA5A5, 64, 8, SAMP_SAB_CUML_FILLER
-        )
+        var f = run_device(ctx, sweep_nodes, Int32(tree), 0xA5A5, 64, 8)
         for i in range(len(f.colids)):
             sweep_total += 1
             if f.colids[i] == Int32(63):
                 last_fixed += 1
-            if g.colids[i] == Int32(63):
-                last_buggy += 1
     var expected_each = Float64(sweep_total) / 64.0
     print(
         "    n=64 k=8 over 512 nodes x 8 trees: column n-1 drawn",
@@ -643,10 +593,6 @@ def run_checks() raises:
         expected_each,
         "expected (ratio",
         Float64(last_fixed) / expected_each,
-        "); with cuML's n-1 filler restored:",
-        last_buggy,
-        "(ratio",
-        Float64(last_buggy) / expected_each,
         ")",
     )
     assert_true(
@@ -658,32 +604,7 @@ def run_checks() raises:
             expected_each,
         ),
     )
-    # THE ASSERTION IS RELATIVE, AND THE ABSOLUTE 662 IS NOT THE TARGET.
-    # DEVIATION 165's 662 was measured with BOTH cuML bugs present, because
-    # that is what cuML is; `SAMP_SAB_CUML_FILLER` restores ONE of them and
-    # there is no selector that restores both at once. What the arm must show
-    # is that the filler moves column n-1 UP a lot -- measured 194 -> 487,
-    # 2.5x -- which is the mechanism DEVIATION 165 names.
-    #
-    # And the direction of the FIXED number is worth reading rather than
-    # skipping: 194 against 512 is column n-1 UNDER-drawn, 0.38x. That is not
-    # a residue of the bug, it is point 5 of the host docstring -- the gather
-    # takes the k SMALLEST uniques (`:243-246`), so the top of the column
-    # range is systematically less likely at a small `n_parallel_samples`.
-    # `feature_sampler_check` bands columns 1..n/2 and bounds n-1 only from
-    # ABOVE for exactly that reason, and the host oracle reports the same 194.
-    assert_true(
-        last_buggy > 2 * last_fixed,
-        String(
-            "SAMP_SAB_CUML_FILLER must REPRODUCE the n-1 over-representation"
-            " DEVIATION 165 names; it produced ",
-            last_buggy,
-            " against the fixed path's ",
-            last_fixed,
-            ". If it does not, the 165 fix is unguarded on device.",
-        ),
-    )
-    cells += 2
+    cells += 1
 
     # =====================================================================
     # 6. EDGES
@@ -691,7 +612,7 @@ def run_checks() raises:
     print("")
     print("[edges] n==1, k==1, k==n-1, and the refusals")
     # n == 1 is the all-features arm and the only legal k is 1.
-    var e1 = run_device(ctx, nodes8, 11, seed, 1, 1, SAMP_SAB_NONE)
+    var e1 = run_device(ctx, nodes8, 11, seed, 1, 1)
     cells += compare_slots(
         e1.colids, host_reference(nodes8, 11, seed, 1, 1), String("n==1")
     )
@@ -730,7 +651,7 @@ def run_checks() raises:
         var raised = False
         try:
             _ = run_device(
-                ctx, nodes8, 1, seed, bad[0], bad[1], SAMP_SAB_NONE
+                ctx, nodes8, 1, seed, bad[0], bad[1]
             )
         except:
             raised = True
@@ -748,144 +669,22 @@ def run_checks() raises:
     print("    refused (n, k) = (10, 0), (10, 11), (10, -3)")
 
     # =====================================================================
-    # 7. SABOTAGE, ONE PER MECHANISM
+    # 7. ONE BATCH AT THE SIZES EACH FAULT ARM NEEDS
     # =====================================================================
-    # Rule: each must turn a COMPARISON RED, and the comparison it turns red
-    # is named. A sabotage that leaves the check green is a defect in the
-    # CHECK, so the count of differing slots is PRINTED for every arm and
-    # every arm is asserted non-zero on a case where its mechanism exists.
+    # The fault arms are the ten patches extratrees/checks/sabotage/
+    # w1084b_samp_*.patch, each of which must turn a comparison of this file
+    # red. The sizes that reach each mechanism: collisions, for the dedupe and
+    # for the do-while that goes round more than once, at (100, 99) and
+    # (3, 2); more than one item a thread, for the block scan's aggregate, at
+    # (2000, 1500); the sort and the key chain at every one.
     print("")
-    print("[sabotage] one per mechanism, each an argument to the SAME binary")
-
-    # THE MATRIX, not one cell per sabotage. Each arm is run at FOUR (n, k),
-    # two on each instantiation, and every count is printed -- including the
-    # zeros. A zero is not a pass and not a failure: it means the fixture does
-    # not reach that mechanism at that size, and the designated case is the
-    # one the assertion is made on. Two of these cells started at zero and the
-    # FIXTURE was what changed; see the note beside each designated case.
-    # (3, 2) is in the list because it is the one M=1 case whose do-while
-    # goes round twice (the device reports iters=1..2), which is what makes
-    # the `n_uniques >= k` mechanism exist at that instantiation at all.
-    var sab_cases = [(1000, 20), (64, 8), (3, 2), (100, 99), (2000, 1500)]
-    var sabs = [
-        SabCase(
-            SAMP_SAB_SORT_DESCENDING, String("sort direction"), 1000, 20
-        ),
-        # DESIGNATED (100, 99): at (1000, 20) only 21 slots draw from 1000
-        # columns, so a repeat is rare and "every slot is a head" is already
-        # true. The mechanism needs COLLISIONS to be visible.
-        SabCase(SAMP_SAB_NO_DEDUPE, String("dedupe"), 100, 99),
-        # DESIGNATED (2000, 1500): structurally inert at M=1, where a thread
-        # HAS one item -- see the selector's docstring.
-        SabCase(
-            SAMP_SAB_AGG_ONE_PER_THREAD,
-            String("block-scan aggregate"),
-            2000,
-            1500,
-        ),
-        SabCase(SAMP_SAB_KEY_NO_THREAD, String("key chain"), 1000, 20),
-        # DESIGNATED (100, 99): the do-while only matters when it goes round
-        # more than once. At (1000, 20) the first pass already yields k
-        # uniques (the device reports iters=1), so `n_uniques >= 1` and
-        # `n_uniques >= k` stop at the same place and the arm is inert.
-        SabCase(
-            SAMP_SAB_LOOP_ANY_UNIQUE,
-            String("enough-uniques condition"),
-            100,
-            99,
-        ),
-    ]
-    for si in range(len(sabs)):
-        var c = sabs[si].copy()
-        var hit = 0
-        for ci in range(len(sab_cases)):
-            var n = sab_cases[ci][0]
-            var k = sab_cases[ci][1]
-            var want = host_reference(nodes8, 7, seed, n, k)
-            var base = run_device(ctx, nodes8, 7, seed, n, k, SAMP_SAB_NONE)
-            var hurt = run_device(ctx, nodes8, 7, seed, n, k, c.sab)
-            var d_base = differing(base.colids, want)
-            var d_hurt = differing(hurt.colids, want)
-            assert_equal(
-                d_base,
-                0,
-                String(
-                    c.name,
-                    ": the SHIPPING arm must be bit-identical at (n=",
-                    n,
-                    ", k=",
-                    k,
-                    "); it is the control",
-                ),
-            )
-            var designated = n == c.n and k == c.k
-            print(
-                "    ",
-                c.name,
-                " @ (n=",
-                n,
-                ", k=",
-                k,
-                ", M=",
-                base.report[1],
-                ", iters=",
-                iter_span(base, len(nodes8)),
-                "): ",
-                d_hurt,
-                "of",
-                len(want),
-                "slots differ",
-                " <-- DESIGNATED" if designated else "",
-            )
-            if designated:
-                hit = d_hurt
-            cells += 2
-        assert_true(
-            hit > 0,
-            String(
-                c.name,
-                ": sabotage did NOT turn the comparison red at its DESIGNATED"
-                " (n=",
-                c.n,
-                ", k=",
-                c.k,
-                "). That is a defect in THIS FILE, not evidence about the"
-                " kernel.",
-            ),
+    print("[arms] the sizes that reach each mechanism, against the host")
+    for pair in [(1000, 20), (64, 8), (3, 2), (100, 99), (2000, 1500)]:
+        cells += compare_slots(
+            run_device(ctx, nodes8, 7, seed, pair[0], pair[1]).colids,
+            host_reference(nodes8, 7, seed, pair[0], pair[1]),
+            String("n=", pair[0], " k=", pair[1]),
         )
-        cells += 1
-
-    # The all-features fill has its own mechanism -- the identity, IN ORDER.
-    var af_want = host_reference(nodes16, 9, seed, 17, 17)
-    var af_base = run_device(ctx, nodes16, 9, seed, 17, 17, SAMP_SAB_NONE)
-    var af_hurt = run_device(
-        ctx, nodes16, 9, seed, 17, 17, SAMP_SAB_ALL_REVERSED
-    )
-    var af_d = differing(af_hurt.colids, af_want)
-    print(
-        "     all-features order at (n=17, k=17): shipping differs in",
-        differing(af_base.colids, af_want),
-        ", reversed differs in",
-        af_d,
-        "of",
-        len(af_want),
-    )
-    assert_equal(
-        differing(af_base.colids, af_want), 0, "all-features control"
-    )
-    assert_true(
-        af_d > 0,
-        "SAMP_SAB_ALL_REVERSED must turn the identity fill red; a check that"
-        " compared only the column SET would not see it",
-    )
-    cells += 2
-
-    # And the two bug-restoring arms, already asserted in section 5, are
-    # counted here as the sabotages they are.
-    print(
-        "     cuML mask[0] predecessor and cuML n-1 filler: asserted in"
-        " section 5 above, both turn their own measurement red"
-    )
 
     print("")
     # ------------------------------------------------------------------
@@ -896,9 +695,8 @@ def run_checks() raises:
     #    first column's rate, which quietly starved higgs's most
     #    informative (highest-indexed) features. No existing arm could
     #    see it: the sets were valid, the slots matched the host, and the
-    #    distribution was never asserted. This section asserts it -- and
-    #    runs the ORIGINAL rule as a sabotage arm, required RED, so the
-    #    gate is proven to watch the distribution and not the validity.
+    #    distribution was never asserted. This section asserts it; the
+    #    fault arm w1084b_samp_smallest_k puts the ORIGINAL rule back.
     # ------------------------------------------------------------------
     print("")
     print("[uniformity] DEVIATION 215 at (n=28, k=5), 4000 nodes")
@@ -909,7 +707,7 @@ def run_checks() raises:
         u_nodes.append(i)
 
     var fair = run_device(
-        ctx, u_nodes, Int32(3), UInt64(0x215), u_n, u_k, SAMP_SAB_NONE
+        ctx, u_nodes, Int32(3), UInt64(0x215), u_n, u_k
     )
     var fs = _column_spread(fair, len(u_nodes), u_n, u_k)
     # Expected count per column: 4000 * 5 / 28 = 714; sd ~24; the band is
@@ -924,16 +722,7 @@ def run_checks() raises:
         + " around "
         + String(expect),
     )
-    var bug = run_device(
-        ctx, u_nodes, Int32(3), UInt64(0x215), u_n, u_k, SAMP_SAB_SMALLEST_K
-    )
-    var bs = _column_spread(bug, len(u_nodes), u_n, u_k)
-    assert_true(
-        bs[0] < (expect * 60) // 100,
-        "SAMP_SAB_SMALLEST_K did not starve any column -- the gate cannot"
-        " see the selection distribution",
-    )
-    cells += 2 * u_n
+    cells += u_n
     print(
         "    fixed rule: per-column counts",
         fs[0],
@@ -941,11 +730,6 @@ def run_checks() raises:
         fs[1],
         "around",
         expect,
-        "; cuML's smallest-k arm:",
-        bs[0],
-        "..",
-        bs[1],
-        "-- RED as required",
     )
 
     print("sampler_kernel: ", cells, " cells")

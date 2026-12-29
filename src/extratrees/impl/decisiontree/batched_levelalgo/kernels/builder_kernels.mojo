@@ -618,40 +618,8 @@ comptime SAMPLER_OVERRUN: Int32 = -2
 
 
 
-comptime SAMP_SAB_NONE: Int32 = 0
-"""No sabotage. The shipping path."""
-
-comptime SAMP_SAB_SORT_DESCENDING: Int32 = 1
-"""Flip the bitonic comparator direction, so the network sorts DESCENDING."""
-
-comptime SAMP_SAB_NO_DEDUPE: Int32 = 2
-"""Skip the adjacent-difference test, so EVERY slot is a head."""
-
-comptime SAMP_SAB_AGG_ONE_PER_THREAD: Int32 = 3
-"""Scan ONE item per thread instead of `MAX_SAMPLES_PER_THREAD` of them -- the classic mis-implementation of a CUB collective that has an `ITEMS_PER_THREAD` template argument."""
-
-comptime SAMP_SAB_KEY_NO_THREAD: Int32 = 4
-"""Drop `threadIdx.x` from the fnv1a32 chain (`:168`), so every thread of the block draws the IDENTICAL stream."""
-
-comptime SAMP_SAB_LOOP_ANY_UNIQUE: Int32 = 5
-"""`while (n_uniques < k)` (`:241`) becomes `while (n_uniques < 1)`, so the do-while stops after one pass whatever it found."""
-
-comptime SAMP_SAB_CUML_MASK0: Int32 = 6
-"""RESTORE cuML's bug 164: compare the block minimum against `mask[0]`, the PREVIOUS iteration's FLAG, instead of giving it the unconditional head flag a minimum has by definition."""
-
-comptime SAMP_SAB_CUML_FILLER: Int32 = 7
-"""RESTORE cuML's bug 165: fill a slot past `n_parallel_samples` with `n - 1`, a REAL column id, instead of the out-of-range `NON_DRAWING_SENTINEL`."""
-
-comptime SAMP_SAB_ALL_REVERSED: Int32 = 8
-"""`sample_all_features_kernel` writes `k - 1 - c` instead of `c`."""
-
-comptime SAMP_SAB_SMALLEST_K: Int32 = 9
-"""cuML's ORIGINAL selection (`:243-246`): when the loop drew more than `k` uniques, keep the `k` smallest COLUMN IDS instead of DEVIATION 215's uniform keyed-hash subset. This is the bug arm: it under-samples high-indexed columns (0.38x at higgs's `(28, 5)`), and the uniformity gate in `sampler_kernel_check` must go red under it -- that is what proves the gate watches the selection distribution and not just the..."""
-
-comptime SAMP_SAB_RAW_SELECTION_HASH: Int32 = 10
-"""DEVIATION 464's pre-fix arm: rank the overshoot's uniques by the UN-FINALIZED fnv chain (`excess_selection_hash_raw`) instead of the avalanche-finalized hash."""
-
-
+# THE SAMPLER'S FAULT ARMS are the ten patches extratrees/checks/sabotage/w1084b_samp_*.patch, judged by
+# extratrees/checks/sampler_kernel_check.mojo (rows of tools/identity_lanes/trees.checks).
 
 
 def next_pow2(x: Int) -> Int:
@@ -702,14 +670,12 @@ def excess_sample_kernel[
     k_in: Int32,
     n_parallel_samples_in: Int32,
     scratch_stride_in: Int32,
-    sabotage_in: Int32,
 ):
     """`excess_sample_with_replacement_kernel`, `builder_kernels.cuh:152-248`, ON THE DEVICE. Given `BLOCK_THREADS` and `MAX_SAMPLES_PER_THREAD` the output is determined."""
     var b = Int(block_idx.x)
     if b >= Int(work_items_size_in):  # `:163`
         return
     var tid = Int(thread_idx.x)
-    var sab = sabotage_in
     var n = Int(n_in)
     var k = Int(k_in)
     var nps = Int(n_parallel_samples_in)
@@ -722,13 +688,7 @@ def excess_sample_kernel[
 
     var tree_u = tree_ids[unsafe_offset=b].cast[DType.uint32]()
     var subsequence: UInt64
-    if sab == SAMP_SAB_KEY_NO_THREAD:
-        var h = FNV1A32_BASIS
-        h = fnv1a32(h, tree_u)
-        h = fnv1a32(h, node_id)
-        subsequence = h.cast[DType.uint64]()
-    else:
-        subsequence = excess_subsequence(UInt32(tid), tree_u, node_id)
+    subsequence = excess_subsequence(UInt32(tid), tree_u, node_id)
     var gen = PCGenerator(seed, subsequence, UInt64(0))
 
     var mask = stack_allocation[M, Scalar[DType.int32]]()
@@ -762,10 +722,7 @@ def excess_sample_kernel[
                     uniform_int_u64(gen, 0, UInt64(n))
                 )
             elif mask[unsafe_offset=l] == Int32(0):
-                if sab == SAMP_SAB_CUML_FILLER:
-                    items[unsafe_offset=slot] = Int32(n - 1)  # their `:201-203`
-                else:
-                    items[unsafe_offset=slot] = NON_DRAWING_SENTINEL(n)
+                items[unsafe_offset=slot] = NON_DRAWING_SENTINEL(n)
         barrier()
 
         var kk = 2
@@ -779,8 +736,6 @@ def excess_sample_kernel[
                         var a = items[unsafe_offset=i]
                         var c = items[unsafe_offset=partner]
                         var up = (i & kk) == 0
-                        if sab == SAMP_SAB_SORT_DESCENDING:
-                            up = not up
                         var swap = (a > c) if up else (a < c)
                         if swap:
                             items[unsafe_offset=i] = c
@@ -796,18 +751,10 @@ def excess_sample_kernel[
             var here = items[unsafe_offset=slot]
             var m: Int32
             if slot == 0:
-                if sab == SAMP_SAB_CUML_MASK0:
-                    m = (
-                        Int32(0) if here
-                        == mask[unsafe_offset=0] else Int32(1)
-                    )
-                else:
-                    m = Int32(1)
+                m = Int32(1)
             else:
                 var prev = items[unsafe_offset = slot - 1]
                 m = Int32(0) if here == prev else Int32(1)
-            if sab == SAMP_SAB_NO_DEDUPE:
-                m = Int32(1)
             if here >= Int32(n):
                 m = Int32(0)
             mask[unsafe_offset=l] = m
@@ -815,8 +762,6 @@ def excess_sample_kernel[
         barrier()
 
         var scan_in = local_sum
-        if sab == SAMP_SAB_AGG_ONE_PER_THREAD:
-            scan_in = mask[unsafe_offset=0]
         thread_prefix = Int(
             block_prefix_sum[block_size=BLOCK_THREADS, exclusive=True](scan_in)
         )
@@ -825,14 +770,12 @@ def excess_sample_kernel[
         barrier()
 
         var need = k  # `:241`, `while (n_uniques < k)`
-        if sab == SAMP_SAB_LOOP_ANY_UNIQUE:
-            need = 1
         if n_uniques >= need:
             break
 
     if not overrun:
         var col_offset = k * b
-        if n_uniques <= k or sab == SAMP_SAB_SMALLEST_K:
+        if n_uniques <= k:
             var running = Int32(thread_prefix)
             for l in range(M):
                 var slot = M * tid + l
@@ -843,21 +786,15 @@ def excess_sample_kernel[
                         unsafe_offset=slot
                     ]
         else:
-            var raw_hash = sab == SAMP_SAB_RAW_SELECTION_HASH
             for l in range(M):
                 var slot = M * tid + l
                 if mask[unsafe_offset=l] == Int32(0):
                     continue
                 var col = items[unsafe_offset=slot]
                 var h: UInt32
-                if raw_hash:
-                    h = excess_selection_hash_raw(
-                        tree_u, node_id, col.cast[DType.uint32]()
-                    )
-                else:
-                    h = excess_selection_hash(
-                        tree_u, node_id, col.cast[DType.uint32]()
-                    )
+                h = excess_selection_hash(
+                    tree_u, node_id, col.cast[DType.uint32]()
+                )
                 var rank = 0
                 for s in range(N_SLOTS):
                     var c2 = items[unsafe_offset=s]
@@ -871,14 +808,9 @@ def excess_sample_kernel[
                     if not is_head:
                         continue
                     var h2: UInt32
-                    if raw_hash:
-                        h2 = excess_selection_hash_raw(
-                            tree_u, node_id, c2.cast[DType.uint32]()
-                        )
-                    else:
-                        h2 = excess_selection_hash(
-                            tree_u, node_id, c2.cast[DType.uint32]()
-                        )
+                    h2 = excess_selection_hash(
+                        tree_u, node_id, c2.cast[DType.uint32]()
+                    )
                     if h2 < h or (h2 == h and c2 < col):
                         rank += 1
                 if rank < k:
@@ -899,7 +831,6 @@ def sample_all_features_kernel(
     report: MutPointer[Int32, MutAnyOrigin],
     work_items_size_in: Int32,
     k_in: Int32,
-    sabotage_in: Int32,
 ):
     """`k == n`: every column is a candidate."""
     var k = Int(k_in)
@@ -907,8 +838,6 @@ def sample_all_features_kernel(
     var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if g < items_size * k:
         var c = g % k
-        if sabotage_in == SAMP_SAB_ALL_REVERSED:
-            c = k - 1 - c
         colids[unsafe_offset=g] = Int32(c)
     if g < items_size:
         report[unsafe_offset = 3 * g + 0] = Int32(SAMPLE_ALL_FEATURES)
@@ -946,7 +875,6 @@ def algo_l_sample_kernel[
     seed: UInt64,
     n_in: Int32,
     k_in: Int32,
-    sabotage_in: Int32,
 ):
     """`algo_L_sample_kernel`, `builder_kernels.cuh:268-316`, ON THE DEVICE. DEVIATION 199. cuML carries `W` as a
     `double`; here it is a binary64 word (core/d64_words.mojo), the hardware double on NVIDIA and AMD and the integer
@@ -1008,7 +936,6 @@ def sample_features_device[
     seed: UInt64,
     n: Int,
     k: Int,
-    sabotage: Int32 = SAMP_SAB_NONE,
 ) raises -> FeatureSamplerPlan:
     """`sample_features`, but the sampling happens where cuML does it. Same contract as the host driver and the same returned plan, so a caller can name the arm that ran (rule 8) without reading `d_report` -- though `d_report` is the DEVICE's own statement of the same thing and is what a check must believe."""
     var plan = plan_feature_sampling(n, k)
@@ -1020,7 +947,6 @@ def sample_features_device[
             d_report,
             Int32(work_items_size),
             Int32(k),
-            sabotage,
             grid_dim=ceildiv(total, TPB),
             block_dim=TPB,
         )
@@ -1042,7 +968,6 @@ def sample_features_device[
                 Int32(k),
                 Int32(plan.n_parallel_samples),
                 Int32(stride),
-                sabotage,
                 grid_dim=(work_items_size, 1, 1),
                 block_dim=(SAMPLER_BLOCK_THREADS, 1, 1),
             )
@@ -1063,7 +988,6 @@ def sample_features_device[
                 Int32(k),
                 Int32(plan.n_parallel_samples),
                 Int32(stride),
-                sabotage,
                 grid_dim=(work_items_size, 1, 1),
                 block_dim=(SAMPLER_BLOCK_THREADS, 1, 1),
             )
@@ -1079,7 +1003,6 @@ def sample_features_device[
         seed,
         Int32(n),
         Int32(k),
-        sabotage,
         grid_dim=ceildiv(work_items_size, SAMPLER_BLOCK_THREADS),
         block_dim=SAMPLER_BLOCK_THREADS,
     )
