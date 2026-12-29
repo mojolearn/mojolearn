@@ -63,7 +63,6 @@ from std.math import fma
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from holtwinters.impl.internal.hw_utils import (
-    SAB_NO_FTZ,
     SAB_ROTATE_CONV,
     get_num_blocks,
     get_threads_per_block,
@@ -74,8 +73,6 @@ from checks.numerics import ftz, identical_mul_add
 
 @always_inline
 def _f(x: Float32) -> Float32:
-    comptime if SAB_NO_FTZ:
-        return x
     return ftz(x)
 
 

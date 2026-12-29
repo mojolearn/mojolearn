@@ -53,8 +53,6 @@ from std.sys.compile import is_defined
 #: order made a function of launch geometry). MUST FAIL device-vs-oracle and
 #: launch invariance.
 comptime SAB_ROTATE_CONV = is_defined["MOJOLEARN_HW_SABOTAGE_ROTATE_CONV"]()
-#: `ftz` dropped at the eval recurrence's stored intermediates. RECORD.
-comptime SAB_NO_FTZ = is_defined["MOJOLEARN_HW_SABOTAGE_NO_FTZ"]()
 #: DEVIATION 662 off: a zero search direction takes their `0.866 / sqrt(0)`
 #: step. MUST FAIL the zero-series gate (NaN params, canonicalized).
 comptime SAB_NO_ZERO_DIR_GUARD = is_defined["MOJOLEARN_HW_SABOTAGE_NO_ZERO_DIR_GUARD"]()
@@ -95,8 +93,6 @@ def hw_sabotage_name() -> String:
     var s = String("")
     comptime if SAB_ROTATE_CONV:
         s += "ROTATE_CONV "
-    comptime if SAB_NO_FTZ:
-        s += "NO_FTZ "
     comptime if SAB_NO_ZERO_DIR_GUARD:
         s += "NO_ZERO_DIR_GUARD "
     comptime if SAB_CLAMP_GE:

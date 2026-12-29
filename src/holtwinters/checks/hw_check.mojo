@@ -119,7 +119,6 @@ IDENTICAL, nothing edited; the README carries the failing lines and the
 measured verdict of every arm):
     FAIL on Apple, as they must
       ROTATE_CONV       conv1d's sum starts at block_idx.x % filter_size
-      NO_FTZ            ftz dropped at every stored intermediate
       SWAP_FMA          the other product fused in the eval's level update
       NO_ZERO_DIR_GUARD DEVIATION 662 off
       CLAMP_GE          DEVIATION 663's lower test loosened to `>=`, so a

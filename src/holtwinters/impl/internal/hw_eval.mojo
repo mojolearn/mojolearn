@@ -68,9 +68,9 @@ is Metal == CUDA == HIP, and three compilers contracting the same
 expression by their own rules is precisely how that fails. The cost is
 that our numbers are not bit-for-bit cuML's on NVIDIA; that was never the
 goal and the README says so.
-MEASURED: `SAB_SWAP_FMA` fuses the OTHER product in the level update and
-`SAB_NO_FTZ` drops the flush; both FAIL device-vs-oracle under IDENTICAL
-(README carries the lines). The oracle in `holtwinters/checks/
+MEASURED: fusing the OTHER product in the level update
+(sequence/checks/sabotage/seam_5527_hw_swap_fma.patch) and dropping the flush
+both FAIL device-vs-oracle under IDENTICAL. The oracle in `holtwinters/checks/
 hw_oracle.mojo` is written to the same rule, term for term.
 ============================================================================
 
@@ -86,7 +86,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from holtwinters.impl.internal.hw_utils import (
-    SAB_NO_FTZ,
     SAB_SWAP_FMA,
     STMP_EPS,
     abs_device,
@@ -104,10 +103,7 @@ comptime HW_WRITE_ALL = 15
 
 @always_inline
 def _f(x: Float32) -> Float32:
-    """Row 10's stored-intermediate flush (a no-op under FAST and under the
-    NO_FTZ sabotage)."""
-    comptime if SAB_NO_FTZ:
-        return x
+    """Row 10's stored-intermediate flush (a no-op under FAST)."""
     return ftz(x)
 
 

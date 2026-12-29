@@ -219,7 +219,6 @@ from holtwinters.impl.internal.hw_utils import (
     SAB_CRIT_ORDER,
     SAB_LS_LAST,
     SAB_LS_TIE,
-    SAB_NO_FTZ,
     SAB_NO_ZERO_DIR_GUARD,
     abs_device,
     bound_device,
@@ -255,8 +254,6 @@ comptime HW_DEC_HALVING_SHIFT = 16
 
 @always_inline
 def _f(x: Float32) -> Float32:
-    comptime if SAB_NO_FTZ:
-        return x
     return ftz(x)
 
 
