@@ -1,0 +1,11 @@
+diff --git a/transformer/generation_beams.mojo b/transformer/generation_beams.mojo
+--- a/transformer/generation_beams.mojo
++++ b/transformer/generation_beams.mojo
+@@ -210,6 +210,6 @@
+     var high = pinned_mul_f32(Float32(word >> 40), Float32(5.960464477539063e-08))  # 2^-24
+     var low = pinned_mul_f32(Float32(((word >> 16) & UInt64(0xFFFFFF)) | UInt64(1)), Float32(3.552713678800501e-15))  # 2^-48
+     var u = min(_add(high, low), Float32(0.99999994))
+-    dst[unsafe_offset=t] = _add(sums[unsafe_offset=t], -portable_logf(-portable_log1pf(-u)))
++    dst[unsafe_offset=t] = sums[unsafe_offset=t]  # SABOTAGE w1088b-beam-draw-lost: the best candidates, none drawn
+
+

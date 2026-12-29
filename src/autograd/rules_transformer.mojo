@@ -152,6 +152,7 @@ from autograd.kernels.transformer import (
     bwd_add2_kernel,
     bwd_add3_kernel,
     bwd_attention_dispatch,
+    bwd_attention_eager_stages,
     bwd_kv_slice2_kernel,
     bwd_mul2_kernel,
     bwd_mul2_silu_backward_kernel,
@@ -233,7 +234,7 @@ def _fp(mut buf: DeviceBuffer[DType.float32]) -> FP:
     return FP(unsafe_from_address=Int(buf.unsafe_ptr()))
 
 
-struct TransformerRules(BackwardRules):
+struct TransformerRules(BackwardRules, Movable):
     """Backward adapters for one Llama decoder layer's fused native ops.
 
     Holds the layer's backward stages (scratch, GEMM workspace, attention
@@ -511,7 +512,11 @@ struct TransformerRules(BackwardRules):
         elif saved.i9 == TF_CARD_ROPE_K:
             self._card(28, bst.d_k_proj_out, m * width)
 
-    def _attention(self, upstream: FP, gradients: List[FP], rows: List[Int], cols: List[Int]) raises:
+    def _attention[CAPPED: Bool = False](
+        self, upstream: FP, gradients: List[FP], rows: List[Int], cols: List[Int], softcap: Float32 = Float32(0.0),
+    ) raises:
+        # CAPPED (autograd/rules_transformer_options.mojo): the scores went
+        # through `softcap`, so the eager stages run with its step.
         # S17-26: the hand path's dispatch reads bst.d_attn_ctx and writes
         # bst.d_q_rope / d_k_cache / d_v_cache; the KV slice then writes the
         # k_rope and v_proj gradients. In this graph the tape's buffers ARE
@@ -537,18 +542,25 @@ struct TransformerRules(BackwardRules):
         # A traced call records cards 17-21 inside the dispatch (and runs
         # what the hand walk ran with the trace on); `materialize` keeps the
         # eager stages as the hand walk's argument did.
-        if self.trace_addr != 0:
-            var tp = MutPointer[IdentityTrace, MutUntrackedOrigin](unsafe_from_address=self.trace_addr)
-            bwd_attention_dispatch(
+        comptime if CAPPED:
+            var untraced = IdentityTrace.disabled()
+            bwd_attention_eager_stages[True](
                 self.ctx, bst, fwd, self.b, self.l, s, self.pos0, key_lo, window, dims, scale,
-                self.materialize, tp[], self.prefix,
+                untraced, String("autograd"), softcap,
             )
         else:
-            var off = IdentityTrace.disabled()
-            bwd_attention_dispatch(
-                self.ctx, bst, fwd, self.b, self.l, s, self.pos0, key_lo, window, dims, scale,
-                self.materialize, off, String("autograd"),
-            )
+            if self.trace_addr != 0:
+                var tp = MutPointer[IdentityTrace, MutUntrackedOrigin](unsafe_from_address=self.trace_addr)
+                bwd_attention_dispatch(
+                    self.ctx, bst, fwd, self.b, self.l, s, self.pos0, key_lo, window, dims, scale,
+                    self.materialize, tp[], self.prefix,
+                )
+            else:
+                var off = IdentityTrace.disabled()
+                bwd_attention_dispatch(
+                    self.ctx, bst, fwd, self.b, self.l, s, self.pos0, key_lo, window, dims, scale,
+                    self.materialize, off, String("autograd"),
+                )
         self._card(22, bst.d_q_rope, m * qw)
         self._card(23, bst.d_k_cache, self.b * nkv * s * hd)
         self._card(24, bst.d_v_cache, self.b * nkv * s * hd)
@@ -742,6 +754,21 @@ def llama_decoder_layer_record(
     return tape.custom_into_shared(ex, [residual1, down], _fp(fwd.residual2), down, m, dm, TF_RESIDUAL, _at(s_out, layer))
 
 
+def transformer_rules(
+    ctx: DeviceContext, mut bst: LlamaBackwardStages, mut fwd: LlamaDeviceStages,
+    mut cos_tab: DeviceBuffer[DType.float32], mut sin_tab: DeviceBuffer[DType.float32], eps: Float32, b: Int, l: Int,
+    pos0: Int, trace_addr: Int = 0, prefix: String = String(""), materialize: Bool = False,
+) -> TransformerRules:
+    """One layer's rules over its stages, which the caller holds past the backward: the one place their addresses are
+    taken for them."""
+    return TransformerRules(
+        ctx,
+        MutPointer[LlamaBackwardStages, MutUntrackedOrigin](unsafe_from_address=Int(MutPointer(to=bst))),
+        MutPointer[LlamaDeviceStages, MutUntrackedOrigin](unsafe_from_address=Int(MutPointer(to=fwd))),
+        _fp(cos_tab), _fp(sin_tab), eps, b, l, pos0, trace_addr, prefix, materialize,
+    )
+
+
 def _layer_backward_tape(
     ctx: DeviceContext,
     mut ex: DeviceExec,
@@ -776,12 +803,7 @@ def _layer_backward_tape(
 
     # ---- one backward from d(residual2)
     var seed = tape.variable(ex, _fp(d_out), m, dm, False)
-    var rules = TransformerRules(
-        ctx,
-        MutPointer[LlamaBackwardStages, MutUntrackedOrigin](unsafe_from_address=Int(MutPointer(to=bst))),
-        MutPointer[LlamaDeviceStages, MutUntrackedOrigin](unsafe_from_address=Int(MutPointer(to=fwd))),
-        _fp(cos_tab), _fp(sin_tab), w.eps, b, l, pos0, trace_addr, prefix, materialize,
-    )
+    var rules = transformer_rules(ctx, bst, fwd, cos_tab, sin_tab, w.eps, b, l, pos0, trace_addr, prefix, materialize)
     tape.backward_with_rules(ex, residual2, seed, rules)
     tape.release(ex)
 
@@ -831,8 +853,9 @@ def llama_decoder_layer_backward_autograd(
     comptime assert not (is_defined["MOJOLEARN_AFN_LM_BWD_EPILOGUE"]() or is_defined["MOJOLEARN_AFN26_LM_BWD_EPILOGUE"]()), "removed 2026-10-19 (lane/ag-transformer-owners, 7b6862e3d): AFN_LM_BWD_EPILOGUE (Apple FAST, MERGED-UNMEASURED opt-in) fused the gate/up and q/k/v dA fan-ins into one GEMM store inside the hand decoder-layer backward walk; the walk is deleted and the tape never carried the arm, so no path reads the define (never measured). Restore with experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch."
     if not w.opts.trains():
         raise Error(
-            "transformer backward: only the Llama decoder block has a backward (RMSNorm, SwiGLU, full rotary at any base"
-            + " and scaling, no biases, no qk norm, no softcap); this block's options are refused"
+            "transformer backward: this entry is the Llama decoder block's (RMSNorm, SwiGLU, full rotary at any base and"
+            + " scaling, no biases, no qk norm, no softcap); a block of other options has"
+            + " autograd/rules_transformer_options.mojo `llama_block_backward`"
         )
     var dims = fwd.dims.copy()
     dims.validate()

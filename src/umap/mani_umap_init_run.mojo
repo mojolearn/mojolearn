@@ -28,10 +28,15 @@ def umap_boxed_run(mut run: MRun, k: Int, m: Int, n: Int, nc: Int) raises -> Int
     10 (y - its least) / (its greatest - its least). A component of one value is 0."""
     var lowest = List[Float64](capacity=nc)
     var spans = List[Float64](capacity=nc)
+    var found = List[Int](capacity=2 * nc)
     for j in range(nc):  # driver-loop: over the embedding's components, two reductions each, once per fit
         var column = run.strided(k, m, n, nc, j)
-        var low = run.word(k, run.reduce(k, column, SEL_MIN), 0)
-        var span = run.word(k, run.reduce(k, column, SEL_MAX), 0) - low
+        found.append(run.reduce(k, column, SEL_MIN))
+        found.append(run.reduce(k, column, SEL_MAX))
+    var ends = run.vstack(k, found)  # 2 nc x 1: every component's two words come down in one read
+    for j in range(nc):  # small-loop(the embedding's components)
+        var low = run.at(ends, 2 * j)
+        var span = run.at(ends, 2 * j + 1) - low
         lowest.append(low)
         # below the least normal float32 the kernels read 0: one value
         spans.append(span if span >= 1.1754943508222875e-38 else 1.0)

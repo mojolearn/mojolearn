@@ -5,7 +5,10 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, TRANSFORMER_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BlockOptions, block_options_whole
+from transformer.block_options import (
+    BLOCK_BACKWARD_ADDRS, BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BlockOptions, block_options_whole,
+    refuse_block_backward_addrs,
+)
 from transformer.transformer_host_binding_impl import _run_forward, _backward_run
 from core.shared_slot import SharedSlot
 from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, HOST_WEIGHTS_ADMITTED_OP_BIT
@@ -36,15 +39,13 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
         return _run_forward(raw, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], True, opts,
                             weights_admitted)
     if op == 5:
-        if len(a) != 21 or not block_options_whole(p, 8):
-            raise Error("transformer backward: expected 21 addresses and eight scalars, or those and the block options tail")
-        for address in a:  # driver-loop: fixed input and gradient address vector
-            if address == 0:
-                raise Error("transformer backward: null buffer address")
+        if not block_options_whole(p, 8):
+            raise Error("transformer backward: expected eight scalars, or those and the block options tail")
+        var bwd_opts = BlockOptions.from_params(p, 8)
+        refuse_block_backward_addrs(a, bwd_opts.gated())
         if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
             raise Error("transformer backward: B, L and d_model must be positive")
-        _backward_run(a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], BlockOptions.from_params(p, 8),
-                      weights_admitted)
+        _backward_run(a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], bwd_opts, weights_admitted)
         return 0
     if op != 4:
         raise Error("Transformer host training provider: unavailable operation")
@@ -73,7 +74,8 @@ def transformer_host_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         # lane w80-xfmr: the admitted bit first (above every code), then the code's range
         var admitted = op >= 0 and (op & HOST_WEIGHTS_ADMITTED_OP_BIT) != 0
         var code = op - HOST_WEIGHTS_ADMITTED_OP_BIT if admitted else op
-        if (code < 0 or code >= NEURAL_BLOCK_OPERATIONS or na < 0 or na > 25 or np < 0
+        if (code < 0 or code >= NEURAL_BLOCK_OPERATIONS or na < 0
+                or na > BLOCK_BACKWARD_ADDRS + 2 * BLOCK_OPTION_ADDRS or np < 0
                 or np > 28 + BLOCK_OPTION_EXTRA_MAX or nf < 0 or nf > 2 or result == 0):
             raise Error("transformer host provider: invalid descriptor span or operation")
         var a = native_descriptor_words(aa, na)

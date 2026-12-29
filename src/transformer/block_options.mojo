@@ -131,6 +131,12 @@ comptime MLP_GEGLU_TANH = 4
 
 comptime BLOCK_OPTION_PARAMS = 17
 comptime BLOCK_OPTION_ADDRS = 11
+comptime BLOCK_BACKWARD_ADDRS = 21
+"""A block backward's addresses: x, the nine weights, the output's gradient,
+x's gradient, the nine weights' gradients. A block with options sends
+2 * BLOCK_OPTION_ADDRS more: the optional tensors in the addrs tail's order,
+then their gradients in the same order (0 = absent), and 0 in the gate's two
+base slots under an ungated MLP."""
 comptime BLOCK_OPTION_EXTRA_MAX = 2 + ROPE_FACTORS_MAX
 """The most words a tail holds after its BLOCK_OPTION_PARAMS."""
 
@@ -184,6 +190,30 @@ def block_option_words(p: List[Int], base: Int) -> Int:
 def block_options_whole(p: List[Int], base: Int) -> Bool:
     """Whether `p` holds its `base` words alone, or those and one whole options tail."""
     return len(p) == base or len(p) == base + block_option_words(p, base)
+
+
+def refuse_block_backward_addrs(a: List[Int], gated: Bool) raises:
+    """A block backward's address list (`BLOCK_BACKWARD_ADDRS`) refused by its length or a null base slot: the gate's
+    two are null exactly for an ungated MLP. The optional tensors are refused by name where they are read."""
+    if len(a) != BLOCK_BACKWARD_ADDRS and len(a) != BLOCK_BACKWARD_ADDRS + 2 * BLOCK_OPTION_ADDRS:
+        raise Error("transformer backward: expected 21 addresses, or those and the block options' 22, got "
+                    + String(len(a)))
+    for i in range(BLOCK_BACKWARD_ADDRS):  # small-loop(the base buffer slots)
+        if (a[i] == 0) == (gated or not (i == 7 or i == 18)):
+            raise Error("transformer backward: " + (String("null") if a[i] == 0 else String("unexpected"))
+                        + " buffer address at slot " + String(i))
+
+
+def block_backward_forward_addrs(a: List[Int]) -> List[Int]:
+    """The forward's address list (x, the nine weights, no caches and no output, the optional tensors) of a block
+    backward's `a`."""
+    var fa = List[Int](length=13 + BLOCK_OPTION_ADDRS, fill=0)
+    for i in range(10):  # small-loop(x and the nine weights)
+        fa[i] = a[i]
+    if len(a) > BLOCK_BACKWARD_ADDRS:
+        for i in range(BLOCK_OPTION_ADDRS):  # small-loop(the optional tensors)
+            fa[13 + i] = a[BLOCK_BACKWARD_ADDRS + i]
+    return fa^
 
 
 def rope_angle_domain() -> Float32:
@@ -339,18 +369,21 @@ struct BlockOptions(Copyable, Movable):
         return True
 
     def trains(self) -> Bool:
-        """Whether the block's backward serves the record (lane w1088a): the
-        default but for what the backward reads as the forward does, the
-        rotary table (its base, any scaling, its ceiling: a rotation's
-        backward is its transpose by the same cosines and sines) and
-        `norm_eps`."""
-        var d = Self()
-        var rest = self.copy()
-        rest.rope_theta = d.rope_theta
-        rest.rope_scaling = ROPE_SCALING_NONE
-        rest.max_positions = DEFAULT_MAX_POSITIONS
-        rest.norm_eps = d.norm_eps
-        return rest.is_default()
+        """Whether the Llama block's own backward (autograd/rules_transformer.mojo,
+        and the host's `transformer_block_backward_oracle` as it is called
+        without its OPTIONS parameter) serves the record: the default but for
+        what that backward reads as the forward does, the rotary table (its
+        base, any scaling, its ceiling: a rotation's backward is its
+        transpose by the same cosines and sines) and `norm_eps`. Every other
+        record's backward is autograd/rules_transformer_options.mojo's
+        (lane w1088b). Compares only: asked once a layer of a training step."""
+        return (
+            self.rope_dim == 0
+            and not (self.qkv_bias or self.o_bias or self.norm_bias or self.mlp_bias or self.qk_norm)
+            and self.norm_kind == NORM_RMSNORM
+            and self.mlp_kind == MLP_SWIGLU
+            and not self.has_softcap()
+        )
 
     def gated(self) -> Bool:
         """Whether the MLP carries a gate projection (SwiGLU and the GEGLU

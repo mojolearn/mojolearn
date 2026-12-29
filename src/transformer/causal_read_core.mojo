@@ -25,7 +25,7 @@ def causal_program_head(mut a: List[Int], mut f: List[Float64], embed: Int, norm
     """The descriptor's head part: the embedding, the final norm (0 none), the head (0 when its int15 planes are
     sent), the current ids, the token record and the two row arrays, the rules' and beams' words (0 none); the end ids;
     the head's plane triple (count 3) or none (count 0). The floats: the norm's eps (0 without a norm), the temperature,
-    top_p, the penalty and the three cuts."""
+    top_p, the penalty and the five other cuts (the CUT_* words from the second on)."""
     a.append(embed)
     a.append(norm)
     a.append(0 if packed else head)
@@ -50,6 +50,8 @@ def causal_program_head(mut a: List[Int], mut f: List[Float64], embed: Int, norm
     f.append(rules.typical)
     f.append(rules.epsilon)
     f.append(rules.eta)
+    f.append(rules.min_p)
+    f.append(rules.top_h)
 
 
 @always_inline
