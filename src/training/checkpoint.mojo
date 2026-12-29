@@ -723,9 +723,8 @@ def _save_checkpoint(
     checkpoints all end here.
 
     `in_place` is the direct write, for a destination with no sibling to
-    create (`/proc/self/fd/<n>`: training/checks/cross_vendor_resume.mojo)
-    and for the sabotage arms (autograd/program_training_checkpoint.mojo
-    PT_SABOTAGE_IN_PLACE). No product save passes it.
+    create (`/proc/self/fd/<n>`: training/checks/cross_vendor_resume.mojo).
+    No product save passes it.
     """
     if path == "":
         raise Error(
