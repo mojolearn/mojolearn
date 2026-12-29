@@ -280,6 +280,7 @@ from autograd.session_ops_extra import (
 )
 from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
 from autograd.session_ops_extra import OPS_SOFT_CROSS_ENTROPY_OPTIONS
+from autograd.session_ops_extra import OPS_BAG_IDS, sox_bag_ids
 from autograd.ce_classes_body import slo_soft_cross_entropy
 from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
 # session-ops-extra end
@@ -3826,6 +3827,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if so_cw:
                 so_cwt = Optional[Tensor](x[3 if so_pw else 2])
             return slo_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], so_pwt, so_cwt, fs[0])
+        if code == OPS_BAG_IDS:
+            # [ids, (offsets)] (ids tensors), ints [padding_idx (-1 none), include_last_offset]
+            _need("embedding_bag", n, 2 if n == 2 else 1, 2, ni, 0, nf)
+            for q in range(n):  # small-loop(n: one or two operands): operand kinds, no data
+                if not self.int_words[self._slot(hs[q])]:
+                    raise Error("ValueError: ops: embedding_bag: input and offsets must be integer tensors made with"
+                                + " Session.ids")
+            var bg_in = self.tape.value_of(self.ex, x[0])
+            var bg_off = self.tape.value_of(self.ex, x[1]) if n == 2 else bg_in
+            return sox_bag_ids(self.tape, self.ex, bg_in, self.shapes[self._slot(hs[0])], bg_off,
+                               self.shapes[self._slot(hs[1])].count() if n == 2 else 0, ints[0], ints[1] != 0)
         # nn-3d-infer: flip after every code of before; [x], ints the axes (torch.flip's dims, any count)
         if code == OPS_FLIP:
             if n != 1 or nf != 0:

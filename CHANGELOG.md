@@ -380,6 +380,9 @@ The same on every device. None of these needs a change of your code; a stored nu
   `skip_special_tokens`.
 - **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
   that holds `<|endoftext|>` raises unless the token is allowed or the check is disabled.
+- **`Session.embedding_bag` (`mojolearn.nn.functional.embedding_bag`)**, PyTorch's: sums, means and maxima of bags of
+  embedding rows, by `offsets` or one bag a row, with `per_sample_weights`, `padding_idx`, `include_last_offset`,
+  `max_norm`, `scale_grad_by_freq` and `sparse`.
 - **`mojolearn.cross_entropy` takes class probabilities**: a floating target of the logits' shape, with `weight`,
   `label_smoothing`, every reduction and the gradient, as PyTorch.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
