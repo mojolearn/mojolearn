@@ -22,7 +22,8 @@ strict `<`; hmmlearn's ConvergenceMonitor, whose `converged` is also True when t
 No Python object, no module state.
 """
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_chunk
+from core.host_unit_tasks import tasks_for
 from cluster.host.kmeans_oracle import host_kmeans_fit_ptr
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from seqmc.arith import (
@@ -50,14 +51,6 @@ comptime RUN_HMM_VITERBI = 3
 comptime HMM_OUT_ITER = 0
 comptime HMM_OUT_CONVERGED = 1
 comptime HMM_OUT_WORDS = 2
-
-
-@always_inline
-def tasks_for(n: Int, work: Int) -> Int:
-    """The task count of a split of n independent units (each unit's answer is a function of its own inputs: the
-    count moves no bit)."""
-    var t = host_predict_task_count_work(n, work)
-    return t if t > 1 else 1
 
 
 struct HmmRequest(Copyable, Movable):

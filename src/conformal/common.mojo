@@ -36,7 +36,8 @@ THE HAZARD ROWS (the decisions a floating value makes; each is pinned here and n
 """
 from std.math import inf
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_chunk
+from core.host_unit_tasks import tasks_for
 from core.host_sort64 import host_sort_ids64
 from core.resample_index_map import resample_key, draw_unit_float, draw_permutation_key
 from checks.numerics import identical_mul64
@@ -96,14 +97,6 @@ def pos_inf() -> Float64:
 @always_inline
 def neg_inf() -> Float64:
     return -inf[DType.float64]()
-
-
-@always_inline
-def tasks_for(n: Int, work: Int) -> Int:
-    """The task count of a row-independent split of `n` units (each unit's answer is a function of its own inputs:
-    the count moves no bit)."""
-    var t = host_predict_task_count_work(n, work)
-    return t if t > 1 else 1
 
 
 # ---------------------------------------------------------------- hazard row 1: the rank
