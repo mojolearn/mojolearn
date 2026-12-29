@@ -1193,7 +1193,7 @@ def _tiled_brute_force_knn_impl[transposed_origin: MutOrigin, //](
         ctx.synchronize()
 
     # The small-k selector's arm for this request (DEVIATION 2497/2498):
-    # read from MOJOLEARN_KNN_SELECT / _SABOTAGE once here, on a build with
+    # read from MOJOLEARN_KNN_SELECT once here, on a build with
     # -D MOJOLEARN_KNN_SELECT_TRIAL=1 only; every other build gets the
     # constant default without touching the environment.
     var select_arm = smallk_select_arm_from_env()

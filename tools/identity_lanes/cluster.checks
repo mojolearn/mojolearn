@@ -64,6 +64,8 @@ dbscan/checks/dbscan_edge_split_check.mojo	dbscan/checks/sabotage/dbscan_exact_t
 # lane hdbscan-sparse (2026-09-29): DEVIATION 1620, the sparse mutual reachability MST == the dense one (device, CPU, fit); the tie rule broken on each column
 hdbscan/checks/sparse_mr_check.mojo	hdbscan/checks/sabotage/sparse_mr_device_tie.patch
 hdbscan/checks/sparse_mr_check.mojo	hdbscan/checks/sabotage/sparse_mr_host_tie.patch
+# K-means' row-block sums lose the first row of every block; was a `sabotage` parameter of the product's kernels (audit w1084ea)
+checks/native_tests/kmeans_blocked_accumulate.mojo	cluster/checks/sabotage/w1084e_kmeans_block_acc_gpu.patch	# column: gpu
 # the HDBSCAN gates' arms (hdbscan/checks/hdbscan_check.mojo's header says which gate each must fail); each was a run-time
 # HDB_SAB_* argument of the product's kernels (lane w1084ea)
 checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_mr_two_way.patch	# column: gpu

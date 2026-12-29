@@ -320,7 +320,7 @@ def op_ocsvm_labels(
     """The device op's chain on the host column: `op_kernel_matmul` (c = 1)
     into a score vector, then the host `op_unary` (U_IDENTITY) and
     `op_p2m_sign_label` over it: the three host ops the caller ran one by
-    one, in the same order (sabotage hooks included), so the same bits."""
+    one, in the same order, so the same bits."""
     var sb = List[Float32](length=max(n, 1), fill=Float32(0))
     var db = List[Float32](length=max(n, 1), fill=Float32(0))
     var sp = Int(sb.unsafe_ptr())
@@ -561,7 +561,7 @@ def op_lp_iterate_knn(
     iteration runs the same host ops in the same order with the same words:
     `op_absdiff_sum` (the part / fin fold items), the float64 compare of
     that float32 sum with float(tol), `op_lp_knn_product`, then
-    `op_lp_clamp` / `op_ls_clamp` (sabotage hooks included), so the
+    `op_lp_clamp` / `op_ls_clamp`, so the
     distributions, n_iter_ and the stop are the same bits as the door's
     loop. Lane ne3-g-svc-gp-neighbors (row N303): before, this column
     folded the stopping sum with the serial `absdiff_sum_item`, which is

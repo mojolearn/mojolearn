@@ -74,9 +74,8 @@ CHECKS, in the order `main` runs them
                                               and its own card
                                               (ivf_check.sqrt.card.*)
 
-SABOTAGES: `ivf/checks/sabotage_layout.mojo` carries five arms and
-`hierarchy/checks/sabotage_tile.mojo::sabotage_distance_tile_kernel` is
-IMPORTED for the sixth rather than copied a third time. The table of what
+SABOTAGES: `ivf/checks/sabotage_layout.mojo` carries five arms; the
+distance tile's are patches (hierarchy/checks/sabotage/w1084ea_tile_*). The table of what
 each one did belongs in `ivf/README.md` and is filled in by whoever RUNS
 this file. The five layout arms were driven on the Apple M4 on 2026-08-25;
 their per-arm output is not yet transcribed into that table, and a sabotage

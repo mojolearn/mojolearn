@@ -1047,8 +1047,7 @@ def host_refine_transform(
     across the cores and a row's epochs inside its task: a row reads and
     writes its own coordinates and reads the training rows, which never
     move, so the order of the epochs over the rows moves no word (the device
-    launches every row an epoch at a time); but for the sabotage arm's
-    counter epoch."""
+    launches every row an epoch at a time)."""
     if epochs < 1 or not isfinite(a) or not isfinite(b) or a <= Float32(0) or b <= Float32(0):
         raise Error("UMAP transform refinement requires positive finite parameters")
     if not isfinite(learning_rate) or learning_rate <= Float32(0) or (

@@ -647,7 +647,7 @@ def op_p2m_row_sort(indptr: Int, cols: Int, dists: Int, out_cols: Int, out_d: In
 # ---------------------------------------------- NearestCentroid fused queries
 # Lane ne3-g-svc-gp-neighbors (N327): the host column of the device
 # op_nc_labels / op_nc_proba. Each runs the host ops the caller ran one by
-# one, in the same order and with the same words (sabotage hooks included),
+# one, in the same order and with the same words,
 # over a scratch matrix: the same bits.
 comptime XN_NC_SQDIST = 0
 comptime XN_NC_L1DIST = 1
@@ -703,7 +703,7 @@ def op_lp_dense_proba(q: Int, xfit: Int, dist: Int, res: Int, codes: Int, nq: In
     """The host column of the device op (lane ne3-g-svc-gp-neighbors, N324):
     op_kernel, op_matmul, op_row_normalize (and op_row_argmax with
     `want_codes`) in that order over scratch buffers, the ops the caller ran
-    one by one (sabotage hooks included): the same bits."""
+    one by one: the same bits."""
     if not xn_host_status(q, nq * d, status):
         return
     var kb = List[Float32](length=max(nq * n, 1), fill=Float32(0))

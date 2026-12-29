@@ -131,9 +131,6 @@ vendor library does, not in the referenced driver:
       < n`, strict at both ends. Unreachable through the implemented driver,
       since theirs computes `ncv <= n - k < n`; it can only be reached by
       a direct caller.
-The `NCV` and `MAXITER` sabotage arms below KEEP THEIR VALUE and change
-their meaning: they no longer test a choice of ours, they inject cuVS
-25.08's older spelling and so test that this lane matches the 26.08 one.
 ============ THEIR TRANSPOSED LAUNCH BOUNDS, NOT IMPLEMENTED, NO BITS MOVED ====
 `lanczos_solve_ritz` launches `kernel_triangular_populate` as
 `<<<blockSize, numBlocks>>>` (`:161-162`) with `blockSize = 256` and
@@ -2529,8 +2526,8 @@ def lanczos_smallest_dev(
     # A DECISION, RECORDED. The solver's shape is chosen before any float
     # moves and is invisible in every other stage: two runs can agree on
     # every alpha and beta and still have been asked different questions.
-    # `ncv` in particular is DEVIATION 780's surviving subject, and the
-    # NCV sabotage was caught only INDIRECTLY, by a stage-count mismatch.
+    # `ncv` in particular is DEVIATION 780's surviving subject, and a
+    # changed one shows otherwise only as a stage-count mismatch.
     # Recording the config makes a changed bound visible AT the bound.
     var cfg = List[Int32]()
     cfg.append(Int32(n))

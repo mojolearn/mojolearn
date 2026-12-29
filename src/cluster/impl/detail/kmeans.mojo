@@ -1247,7 +1247,7 @@ struct LloydStep[HIST: Bool](LoopStep, Movable):
         )
         loop_lap(ctx, timers, "assign")
         launch_accumulate_centroid_sums_blocked_gated[
-            False, IDN_KMEANS_FOLD_STORE
+            IDN_KMEANS_FOLD_STORE
         ](
             ctx, registers.words, self.sums_i32, self.acc_table, self.x, self.labels,
             self.weights, self.n_samples, self.n_features, self.n_clusters,
@@ -1665,7 +1665,7 @@ def kmeans_fit_main_traced(
                 # totals are the atomic arms' totals (associative adds of
                 # the same addends, bounded inside Int32 by `choose_scale`).
                 launch_accumulate_centroid_sums_blocked[
-                    False, IDN_KMEANS_FOLD_STORE
+                    IDN_KMEANS_FOLD_STORE
                 ](
                     ctx, sums_i32, acc_table, x, labels, weights,
                     n_samples, n_features, n_clusters, sum_scale,

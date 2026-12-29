@@ -1370,9 +1370,7 @@ def host_spectral_fit_predict_coo_keep(
     names the other one first. No value moves.
 
     The arithmetic is `host_spectral_fit_predict_graph` on a `CooGraph` of
-    copies, exactly as the device entry builds its graph; the sabotage
-    arms (`seed + 1` for the recluster, the extra quantized unit in
-    `host_fit_main`) are reached on this path as on the dataset one."""
+    copies, exactly as the device entry builds its graph."""
     if n_samples <= 0:
         raise Error(
             "spectral clustering: n_samples must be positive, got "
