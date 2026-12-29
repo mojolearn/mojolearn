@@ -44,7 +44,7 @@ The last three are read by autograd/function_rules_expr.mojo, with arrays of any
   what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
   the linear steppers of pde, and lsim and dlsim            autograd/rules_linear_steps.mojo (audit w1100b)
-  the fitted maps of an ESTIMATOR ("PCA.transform")        autograd/member_rules.mojo (lane w887): the gradient in X
+  the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
 These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
 function, only the gradients that are needed, and a GUARD where the derivative exists under a condition on the numbers.
@@ -320,8 +320,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     var ruled: Bool
     # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
     # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, quantiles
-    # 8950 .. 8959 (answered above), served 8960 .. 8966, the linear steppers 8967, signal2 8930 .. 8949, linalg2 8900 .. 8929, metrics 8886 .. 8899,
-    # solvers 8880 .. 8884, statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
+    # 8950 .. 8959 (answered above), served 8960 .. 8966, the linear steppers 8967, signal2 8930 .. 8949, linalg2
+    # 8900 .. 8929, metrics 8886 .. 8899, solvers 8880 .. 8885, statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
     if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
         ruled = fn_member_rule(rule, call, build)
     elif rule >= FN_RULE_MAPS_FIRST:  # lane w919
