@@ -63,10 +63,10 @@ almost by construction. This implementation keeps the same gate and
 than silently never firing.
 """
 
-from std.math import sqrt
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 
+from core.d64_words import dsqrt64  # the word od_device.mojo's `sf64_sqrt` gives
 from core.soft_f64 import sf64_exp
 from core.tails64 import normal_sf2
 
@@ -119,7 +119,7 @@ def od_sk_scaled(raw: Float64, transform: Int) -> Float64:
         return identical_mul64(2.0, raw)
     if transform == OD_SK_HALF:
         return identical_mul64(0.5, raw)
-    return sqrt(raw)
+    return dsqrt64(raw)
 
 
 def wilcoxon_critical(threshold: Float64) -> Float64:
@@ -132,7 +132,7 @@ def wilcoxon_critical(threshold: Float64) -> Float64:
     var hi = bitcast[DType.uint64](Float64(2048.0))
     while hi - lo > 1:  # small-loop(the 62 bits of the word)
         var mid = lo + (hi - lo) // 2
-        if normal_sf2(sqrt(bitcast[DType.float64](mid))) < threshold:
+        if normal_sf2(dsqrt64(bitcast[DType.float64](mid))) < threshold:
             hi = mid
         else:
             lo = mid
