@@ -305,8 +305,7 @@ A gate that only compared ids could call such a sabotage correct.
 `bindings/build_host_family.sh`). `bindings/mojolearn/tests/test_tokenizer_surface.py`
 holds that door to the synthetic cases, the rank-file and spelled-file
 loaders, and every
-refusal by name. A build with `-D MOJOLEARN_TOKENIZER_HOST_SABOTAGE=1` (ids
-written in reverse) must fail it.
+refusal by name.
 
 `BpeTokenizer.encode_batch(documents, allow_endoftext=False)` (2026-09-15)
 passes every document to `bpe_encode_batch` in ONE call; the binding
