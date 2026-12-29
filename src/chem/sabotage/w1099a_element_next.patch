@@ -1,7 +1,7 @@
 diff --git a/chem/smiles.mojo b/chem/smiles.mojo
 --- a/chem/smiles.mojo
 +++ b/chem/smiles.mojo
-@@ -201,5 +201,5 @@
+@@ -197,5 +197,5 @@
      var table = ELEMENT_SYMBOLS.unsafe_ptr()
      for k in range(118):  # small-loop(the elements)
          if Int(table[2 * k]) == c and Int(table[2 * k + 1]) == n:
