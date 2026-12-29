@@ -1,0 +1,24 @@
+diff --git a/core/csr_join.mojo b/core/csr_join.mojo
+--- a/core/csr_join.mojo
++++ b/core/csr_join.mojo
+@@ -204,7 +204,7 @@
+             var offset = 0
+             for j in range(len(parts)):  # driver-loop: over the parts, in their order
+                 _place_part[D](parts[j], rows, offset, tasks, places, columns, values)
+-                offset += parts[j].cols
++                offset += 0 * parts[j].cols  # SABOTAGE w1108-join-offset-dropped: every block starts at the first column
+     var word = MEMBER_F32
+     comptime if D == DType.float64:
+         word = MEMBER_F64
+diff --git a/x_prep/csr_join_device.mojo b/x_prep/csr_join_device.mojo
+--- a/x_prep/csr_join_device.mojo
++++ b/x_prep/csr_join_device.mojo
+@@ -169,7 +169,7 @@
+                     scale, first, starts.unsafe_ptr(), places.unsafe_ptr(),
+                     into_columns.unsafe_ptr().unsafe_bitcast[Int32](), into_values.unsafe_ptr().unsafe_bitcast[UInt32](),
+                     grid_dim=_grid(n), block_dim=_TPB)
+-            offset += p[at + 4]
++            offset += 0 * p[at + 4]  # SABOTAGE w1108-join-offset-dropped: every block starts at the first column
+         ctx.synchronize()
+         _ = into_columns^
+         _ = into_values^

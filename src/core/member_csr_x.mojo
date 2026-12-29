@@ -28,7 +28,9 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.hostptr import f32_ptr, i32_ptr
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_U8, MEMBER_HOME_HANDOFF, MEMBER_X_CSR
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_U8, MEMBER_HOME_HANDOFF, MEMBER_HOME_HOST, MEMBER_X_CSR,
+)
 from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_input, member_handoff_new, member_handoff_part
 from core.prep_entry_table import xp_transport_call
 from core.request_words import request_int
@@ -237,8 +239,17 @@ struct CsrSlots(Movable):
         asked.home = MEMBER_HOME_HANDOFF
         return asked
 
+    def given_to(mut self, dst: MemberMatrix):
+        """These slots become the asker's: their words go into the block `dst` names (`CsrSlots.dst`'s of another value,
+        which frees them), and this value keeps none. Four words (lane w1108: a union that joins its entries' blocks)."""
+        var words = _IntP(unsafe_from_address=dst.data)
+        for k in range(4):  # small-loop(the block's words)
+            words[unsafe_offset=k] = self.block[k]
+            self.block[k] = 0
+
     def put(mut self, source: Int, rows: Int) raises:
-        """The host block of `rows` rows at `source`: three uploads, once a search given a sparse X."""
+        """The host block of `rows` rows at `source`: three uploads, once a search given a sparse X (or a union's entry that
+        made its block on the host)."""
         var nnz = request_int(source, 3)
         self.block[3] = nnz
         self.block[0] = fold_x_word(member_handoff_input(self.route, request_int(source, 0), 1, rows + 1).slot)
@@ -265,6 +276,38 @@ struct CsrSlots(Movable):
 def csr_slots_asked(dst: MemberMatrix) -> Bool:
     """`dst` is `CsrSlots.dst`'s: the answer stays in slots. Three compares, once a transform that answers a CSR."""
     return dst.home == MEMBER_HOME_HANDOFF and dst.rows == 0 and dst.data > 0
+
+
+# A CSR ASKED OF A COMPOSITION IN HOST MEMORY (audit w1108a): a dst of no rows and no address beside a result list, whose
+# dtype word says the values' type. FORM_CSR: float32, for a step that reads one; `csr_own_dst`: the answer's own type, for a
+# caller. A TRANSFORM given neither answers float32 values; a FIT (`fit_output` TRANSFORM) given neither, one dense field.
+
+
+def csr_step_dst() -> MemberMatrix:
+    """The dst of a composition's fit_transform whose answer a next step reads as a CSR in host memory."""
+    var asked = MemberMatrix()
+    asked.dtype = FORM_CSR
+    return asked
+
+
+def csr_own_dst() -> MemberMatrix:
+    """The dst of a composition's transform or fit_transform whose CSR is a caller's, its values in the answer's own type.
+    (The plain dtype word: the door hands a member that much of a dst it was not given, `_out_open`.)"""
+    var asked = MemberMatrix()
+    asked.dtype = MEMBER_F64
+    return asked
+
+
+@always_inline
+def csr_own_asked(dst: MemberMatrix) -> Bool:
+    """`dst` is `csr_own_dst`'s. Three compares, once a call of a composition with a sparse answer."""
+    return dst.home == MEMBER_HOME_HOST and not dst.given() and dst.dtype == MEMBER_F64
+
+
+@always_inline
+def csr_answer_asked(dst: MemberMatrix) -> Bool:
+    """A composition's FIT is asked its fit_transform's CSR, in slots or in host memory. A few compares, once such a fit."""
+    return csr_slots_asked(dst) or csr_own_asked(dst) or (not dst.given() and dst.dtype == FORM_CSR)
 
 
 def csr_slots_made(route: DeviceRoute, dst: MemberMatrix, rows: Int, most: Int) raises -> List[Int]:
@@ -310,6 +353,50 @@ struct DocumentRows(Movable):
         """The address of the block of `starts` and `sizes` as they stand. Read while this value is alive."""
         self.block = [Int(self.starts.unsafe_ptr()), Int(self.sizes.unsafe_ptr())]
         return Int(self.block.unsafe_ptr())
+
+    def of_values(mut self, base: Int, count: Int, bytes: Int) raises:
+        """The `count` texts of a function's TEXT array (core/function_call.mojo: UTF-8 values one behind another, a NUL after
+        each, in the `bytes` bytes at `base`), each named where it lies (lane w1108; none is copied). Two passes over the
+        bytes, split across the host's cores: the NULs of each part counted, then each one's place."""
+        self.starts = List[Int](length=max(count, 1), fill=0)
+        self.sizes = List[Int](length=max(count, 1), fill=0)
+        if count < 1:
+            return
+        var parts = max(1, min(host_predict_task_count_work(bytes, bytes), max(bytes, 1)))
+        var chunk = (max(bytes, 1) + parts - 1) // parts
+        var texts = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base)
+        var before = List[Int](length=parts, fill=0)  # each part's NULs, then those of the parts before it
+
+        def counted(t: Int) {mut before, imm texts, imm chunk, imm bytes}:
+            var held = 0
+            for b in range(t * chunk, min(bytes, t * chunk + chunk)):
+                if texts.unsafe_load(b) == 0:
+                    held += 1
+            before[t] = held
+
+        host_parallelize(counted, parts)
+        var total = 0
+        for t in range(parts):  # small-loop(one word a part)
+            var held = before[t]
+            before[t] = total
+            total += held
+        if total < count:
+            raise Error("ValueError: mojolearn: X names " + String(count) + " texts and holds " + String(total))
+        var ends = List[Int](length=count, fill=0)
+
+        def placed(t: Int) {mut ends, imm before, imm texts, imm chunk, imm bytes, imm count}:
+            var k = before[t]
+            for b in range(t * chunk, min(bytes, t * chunk + chunk)):
+                if k < count and texts.unsafe_load(b) == 0:
+                    ends[k] = b
+                    k += 1
+
+        host_parallelize(placed, parts)
+        var at = 0
+        for k in range(count):  # small-loop(two words a text, as `take`)
+            self.starts[k] = base + at
+            self.sizes[k] = ends[k] - at
+            at = ends[k] + 1
 
     def take(mut self, source: Int, index: Int, count: Int) raises -> Int:
         """The address of the block of the `count` documents of the block at `source` that the int32 numbers at `index` name,

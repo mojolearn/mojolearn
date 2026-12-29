@@ -2,7 +2,7 @@ function varargout = validation_curve(varargin)
 %VALIDATION_CURVE  Training and test scores for each value of one parameter.
 %   [train_scores, test_scores] = mojolearn.model_selection.validation_curve(estimator, X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+%     X: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 %     y: an array (labels). Targets.
 %     groups: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 %     estimator: An unfitted estimator, by its state handle (estimator, required).

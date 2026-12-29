@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 155896769030008108LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 127690089895504021LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -9659,7 +9659,7 @@
 #define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VAL_SCORE "model_selection.cross_val_score"
 /* model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
- *   array  X                    x          F32 [n,d]
+ *   array  X                    x          F32/text [n,d]
  *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
@@ -9678,7 +9678,7 @@
 #define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VALIDATE "model_selection.cross_validate"
 /* model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
- *   array  X                    x          F32 [n,d]
+ *   array  X                    x          F32/text [n,d]
  *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
@@ -9708,7 +9708,7 @@
 #define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VAL_PREDICT "model_selection.cross_val_predict"
 /* model_selection.cross_val_predict: Return each row's prediction from the fold that held it out.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
+ *   array  X                    x          F32/text [n,d]
  *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
@@ -9725,7 +9725,7 @@
 #define MOJOLEARN_FN_MODEL_SELECTION_VALIDATION_CURVE "model_selection.validation_curve"
 /* model_selection.validation_curve: Training and test scores for each value of one parameter.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
- *   array  X                    x          F32 [n,d]
+ *   array  X                    x          F32/text [n,d]
  *   array  y                    y          labels [n]
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
@@ -9746,7 +9746,7 @@
 #define MOJOLEARN_FN_MODEL_SELECTION_LEARNING_CURVE "model_selection.learning_curve"
 /* model_selection.learning_curve: Training and test scores for growing training-set sizes.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
+ *   array  X                    x          F32/text [n,d]
  *   array  y                    y          labels [n]
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
@@ -9773,7 +9773,7 @@
 #define MOJOLEARN_FN_MODEL_SELECTION_PERMUTATION_TEST_SCORE "model_selection.permutation_test_score"
 /* model_selection.permutation_test_score: Test the significance of a cross-validated score by permuting y.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
- *   array  X                    x          F32 [n,d]
+ *   array  X                    x          F32/text [n,d]
  *   array  y                    y          labels [n]
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null

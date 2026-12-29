@@ -30,9 +30,9 @@ X, y AND THE WEIGHTS IN DEVICE SLOTS (lane w1090h; core/member_abi.mojo MEMBER_D
 coefficients come home and of 'sparse_cg' the matrix of the smaller side its conjugate gradients read. 'lsqr' (lane w1090i)
 hands the sparse.linalg entry the words of the prepared X and of each target's column, which copies them into the solve's
 own buffers on the device (spectral/sparse_lent.mojo `slot_words`) and applies X and X^T there: only the coefficients come
-home. 'svd' where the decomposition table factors on the host alone (`fast` on Apple; `identical` factors on the device on
-every GPU) takes host words, and its callers say so in a fit notice when that brought a slot home
-(`ridge_named_there`)."""
+home. Every GPU build's decomposition table factors a matrix that lies on the device there (audit w1108a: `fast` on Apple
+too); a route without such a table takes host words, and its callers say so in a fit notice when that brought a slot
+home (`ridge_named_there`)."""
 from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute

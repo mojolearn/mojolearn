@@ -37,7 +37,7 @@ from core.transport_abi import (
     XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
     XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
     xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
-    XP_DEV_CODES_MAPPED, XP_DEV_INFINITE,
+    XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE,
 )
 # lane w1090c: a fit's weights tested, its classes counted, its row weights and its joined block made where they lie
 from x_prep.fit_words_device import block_device, class_counts_device, class_weight_rows_device, weight_marks_device
@@ -47,6 +47,7 @@ from x_prep.placed_device import narrowed_device, placed_device
 from x_prep.category_codes_device import category_codes_device
 from x_prep.class_rows_device import class_rows_device
 from x_prep.csr_rows_device import csr_rows_device
+from x_prep.csr_join_device import csr_join_device  # lane w1108: a union's sparse blocks as one CSR
 from x_prep.label_codes_device import ints_f32_device, label_codes_device  # lane w1090: a supervised fit's y in a slot
 from x_prep.edge_triples_device import edge_triples_device  # lane w1090: a sparse connectivity's edges
 from x_prep.dense_entries_device import dense_entries_device
@@ -180,6 +181,8 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         var infinite = device_buffer_any_infinite(x_prep_ctx(), tested, p[1])
         _ = tested^  # as the finite scan's
         return 1 if infinite else 0
+    if op == XP_DEV_CSR_JOIN:
+        return csr_join_device(p, a[0])  # (lane w1108) a union's blocks side by side as one CSR
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

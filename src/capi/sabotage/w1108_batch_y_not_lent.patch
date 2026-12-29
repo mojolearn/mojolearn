@@ -1,0 +1,10 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10284,5 +10284,5 @@
+                     # (lane w1108: a partial_fit draws no split and is admitted once, at the construction: its batch's
+                     # labels are coded where they lie, core/member_partial_there.mojo)
+-                    y_too = ((mask & MEMBER_DEVICE_Y_FIT) != 0 and (mask & MEMBER_Y_AS_GIVEN) == 0
++                    y_too = (mask == -1 and (mask & MEMBER_Y_AS_GIVEN) == 0  # SABOTAGE w1108-batch-y-not-lent (lane w1108): no state says its partial_fit reads y on the device
+                              and not entry[].record.y_raw and entry[].record.index >= 0)
+                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the

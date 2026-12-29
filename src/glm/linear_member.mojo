@@ -346,7 +346,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     # (lane w1090; lane w1090c; lane w1090h) targets and weights in slots are read there by every route. Of the three named
     # solvers (glm/ridge_named_run.mojo) each reads X, y and the weights where they lie ('lsqr' since lane w1090i), as
     # LinearRegression's several targets by 'svd' do (`ridge_named_there`: one capability call, asked only by a named fit
-    # handed a slot); where the image factors on the host alone ('svd' of `fast` on Apple) they come home, once and
+    # handed a slot); on a route whose table keeps no matrix on the device they come home, once and
     # counted, and the fit says so (MEMBER_NOTICE_RIDGE_HOME). Before lane w1090h all three brought y and the weights home and read X out of its slot,
     # silently. The weighted Ridge routes read y and the weights as ONE block: it is laid out on the device from the two
     # slots (`member_handoff_block`), where lane w1090 brought y home to join them; LinearRegression's weighted fit reads

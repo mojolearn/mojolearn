@@ -188,6 +188,7 @@ from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HA
 from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's kind word of RFE and the selectors like it)
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.meta_words import meta_search_renews  # audit w1090g: `_y_stays`' `rows_split` of a search
+from core.meta_words import meta_more_renews  # lane w1108: and of a tuned threshold
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -270,15 +271,21 @@ from core.member_schema import schema_check_missing_none  # lane w6-core: a fit 
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
 from core.member_abi import MEMBER_OUTPUTS_ENTRIES, member_call_of, member_outputs_of  # a Pipeline that ends in a CSR's writer
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES_F32  # audit w1108a: a union's CSR in its answer's own type
+from core.member_csr_x import csr_own_dst
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
 from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
+from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
+from core.member_partial_there import (
+    handed_partial_classes, handed_partial_indicator, handed_partial_labels, handed_partial_outputs,
+)
 from core.member_device_io import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
-from core.member_handed_y import handed_labels, handed_targets
+from core.member_handed_y import handed_indicator, handed_labels, handed_targets
 from core.member_handed_y import handed_label_columns, handed_labels_unlabeled  # lane w1090i
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -1774,7 +1781,8 @@ def _y_wide(family: Int) -> Bool:
     # KernelRidge's, kernel_methods/kernel_ridge_member.mojo `_fit`)
     return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
             or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
-            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE)
+            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
+            or family == MEMBER_FAMILY_MLP)  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
 
 
 @always_inline
@@ -1785,16 +1793,22 @@ def _label_columns(family: Int) -> Bool:
 
 
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
-             partial: Bool, wide: Bool, rows_split: Bool = False, label_columns: Bool = False) -> Bool:
+             partial: Bool, wide: Bool, rows_split: Bool = False, label_columns: Bool = False,
+             indicator: Bool = False) -> Bool:
     """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
     plain class labels (`plain`: no indicator, no label a step; the label -1 may mark a row of no label, lane w1090i) or of
     targets, read by nothing on the host. The forms the core reads here (labels of a transformer, class codes given with
     their count, a held-out set's labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family
     reads several columns of targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`).
-    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A few compares,
-    once a fit given one."""
-    var columns = (label_columns and e.y_outputs and call.y.rows == call.x.rows) if labels else wide
-    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
+    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A partial_fit's
+    batch (lane w1108) is coded against the first call's classes there (core/member_partial_there.mojo). `indicator` (audit
+    w1108a): y is a label indicator that the family reads there (MLPClassifier: `handed_indicator`). A few compares, once a
+    fit given one."""
+    var columns = ((indicator or (label_columns and (e.y_outputs or partial))) and call.y.rows == call.x.rows) if (
+        labels) else wide
+    if partial and not member_device_x(record.mask, MEMBER_OP_PARTIAL_FIT):
+        return False  # (lane w1108: a partial_fit has a bit of its own, MEMBER_DEVICE_X_STEP)
+    if ((record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
             or call.y.cols < 1 or call.eval_y.given()
             or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
             or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
@@ -2047,10 +2061,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
-    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
-                                _y_wide(plan.family),
-                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan),  # (audit w1090g: a search too)
-                                _label_columns(plan.family)):
+    var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
+    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
+                                # (lane w1108: a MultiOutputRegressor's batch, a column an estimator)
+                                _y_wide(plan.family) or (partial and plan.family == MEMBER_FAMILY_ENSEMBLE),
+                                # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
+                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan),
+                                _label_columns(plan.family) or multi_partial, marks):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2064,14 +2081,23 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             + String(call.y.cols) + ") instead.")
     if early and multilabel:
         try:
-            partial_count = member_partial_indicator(record.labels, classes_given, call.y, record.name, codes, classes)
+            if y_there:  # (`call.y` is the slot of its float32 truth now)
+                partial_count = handed_partial_indicator(plan.route, record.labels, classes_given, call.y, record.name, y_left,
+                                                         classes)
+            else:
+                partial_count = member_partial_indicator(record.labels, classes_given, call.y, record.name, codes, classes)
         finally:
             _partial_table_kept(classes, kept)
     elif early:
         try:
             # (the flag of MLPClassifier alone: one family compare a call of any other)
-            partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
-                                                  classes, plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values))
+            var warm_batch = plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values)
+            if y_there:  # (lane w1108: `call.y` is the slot of the codes now)
+                partial_count = handed_partial_labels(plan.route, record.labels, True, classes_given, call.y, record.name,
+                                                      y_left, classes, warm_batch)
+            else:
+                partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
+                                                      classes, warm_batch)
         finally:
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
@@ -2194,8 +2220,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # prep_classify_common_door.mojo:668-669, scikit-learn `_check_partial_fit_first_call`), so they stand
             # when the batch or the member's PARTIAL_FIT is then refused; the owner keeps `kept` on both paths
             try:
-                partial_count = member_partial_classes_codes(record.labels, classes_given, call.y, call.x.rows, est,
-                                                             codes, classes)
+                if y_there:
+                    partial_count = handed_partial_classes(plan.route, record.labels, classes_given, call.y, call.x.rows,
+                                                           est, y_left, classes)
+                else:
+                    partial_count = member_partial_classes_codes(record.labels, classes_given, call.y, call.x.rows, est,
+                                                                 codes, classes)
             finally:
                 _partial_table_kept(classes, kept)
         elif seq_steps > 0:
@@ -2227,8 +2257,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # w520-s2-audit: MultiOutputClassifier.partial_fit: the first call's classes= every output's table (kept
             # for the record below), each output coded against its own; the codes rows x outputs with each output's
             # class count (`class_counts`, laid out below as a multi-output fit's)
-            member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
-                                           class_counts)
+            if y_there:
+                handed_partial_outputs(plan.route, record.labels, classes_given, call.y, call.x.rows, est, y_left, classes,
+                                       class_counts)
+            else:
+                member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
+                                               class_counts)
             partial_count = class_counts[0] if len(class_counts) > 0 else 0
         elif partial and multilabel:
             # a recurrent classifier's partial_fit of a label indicator (lane w1065): the first call's columns are the
@@ -2237,7 +2271,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
-            partial_count = member_partial_labels(record.labels, False, classes_given, call.y, est, codes, classes)
+            if y_there:
+                partial_count = handed_partial_labels(plan.route, record.labels, False, classes_given, call.y, est, y_left,
+                                                      classes)
+            else:
+                partial_count = member_partial_labels(record.labels, False, classes_given, call.y, est, codes, classes)
         elif call.y.cols > 1 and named >= 0 and e.y_outputs and (call.y.rows != 1 or call.x.rows == 1):
             # lane labels-2d: a MULTI-OUTPUT classifier's rows x outputs labels (the schema's "y_outputs": the k-NN
             # classifiers), each output's column encoded once, the outputs across the host's cores
@@ -2276,7 +2314,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                          and call.y.rows >= 1 and (call.y.dtype & 255) != MEMBER_LABELS_TEXT and est == "LabelBinarizer")
             if multilabel:
                 # (after a warm start's fit too: the classes of an indicator are its columns)
-                classes.append(member_labels_indicator(call.y, est, codes))
+                if y_there:  # (`call.y` is the slot of its float32 truth now)
+                    classes.append(handed_indicator(plan.route, call.y, est, y_left))
+                else:
+                    classes.append(member_labels_indicator(call.y, est, codes))
                 if record.fitted and len(record.labels) == 1 and _warm_start_given(keys, values):
                     member_warm_same_classes(record.labels[0], classes[0])
             elif given_at >= 0:
@@ -2287,10 +2328,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 for c in range(call.y.cols):  # small-loop(the indicator's columns, once per fit): range(K)
                     columns.append(UInt64(c))
                 classes.append(MemberLabels(MEMBER_I64, columns^))
-            elif y_there:
-                classes.append(handed_labels(plan.route, call.y, est, y_left))  # (`call.y` is the slot of the codes now)
             else:
-                classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+                if y_there:
+                    classes.append(handed_labels(plan.route, call.y, est, y_left))  # (`call.y` is the slot of the codes now)
+                else:
+                    classes.append(member_labels_encode(call.y, est, codes, any_numbers))
                 if (plan.family == MEMBER_FAMILY_MLP and not partial and record.fitted and len(record.labels) == 1
                         and _warm_start_given(keys, values)):
                     # MLPClassifier(warm_start=True) goes on from its fit: the same classes, or scikit-learn's refusal.
@@ -2317,8 +2359,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
         elif multilabel:
             # the 0 / 1 truth of the caller's indicator as the network's float32 target, rows x L, one cast per fit
-            call.y = member_host_cast(MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_I32), True,
-                                      y_held)
+            # (made where y lies, for one in a slot)
+            if not y_there:
+                call.y = member_host_cast(MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_I32), True,
+                                          y_held)
         elif len(class_counts) > 0:
             # lane labels-2d: the codes rows x outputs and each output's class count (core/member_abi.mojo layout 4,
             # THE 2-D y); `class_counts` is named again after the member's FIT
@@ -2359,7 +2403,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                           deferred)
         var composed = (y_there and plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes == 0
                         and call.y.dtype != MEMBER_I32)
-        if composed and not member_handoff_finite(plan.route, call.y):
+        # (lane w1108: a MultiOutputRegressor's batch is its estimators' to test, as a host batch is)
+        if composed and not partial and not member_handoff_finite(plan.route, call.y):
             # (audit w1090g) A COMPOSITION'S TARGETS THAT ARE NOT FINITE take the path of a host y: a search fails the
             # folds whose fits refuse them, by its error_score, and a Pipeline's refusal is its estimator's, in that one's
             # name (ensemble/ensemble_member.mojo `_prove_nested_finite`, the fits' own tests). The door refused them
@@ -2370,7 +2415,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                   MEMBER_F32)
             y_there = False
         elif composed:
-            call.y.dtype = MEMBER_F32  # (tested finite above: what `handed_targets` leaves of float targets)
+            call.y.dtype = MEMBER_F32  # (what `handed_targets` leaves of float targets)
         elif y_there and call.classes == 0:
             # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
             # (lane w1090e, asked by the audit of lane w1090d: RANSACRegressor's X is its estimator's to test, scikit-learn
@@ -2419,7 +2464,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # here, once and counted. One compare for host weights in a GPU library, nothing in a CPU library
     var w_home = List[Float32]()
     if not MEMBER_ROUTE_COLUMN_HOST and call.weights.home == MEMBER_HOME_HANDOFF:
-        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and not partial and handed and call.weights.cols == 1
+        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and handed
+                and (not partial or member_device_x(record.mask, MEMBER_OP_PARTIAL_FIT)) and call.weights.cols == 1
                 and (call.flags & MEMBER_PAIRED) == 0):
             handed_weights(plan.route, plan.family, call.weights, call.x.rows)
         else:
@@ -3480,16 +3526,20 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         if plan.family == MEMBER_FAMILY_ENSEMBLE:
             var asked = member_call_of(plan, call.state)
             _ = member_outputs_of(plan, asked, operation)
-            if (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) == 0:
+            var exact = (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0
+            if not exact and (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES_F32) == 0:
                 _dense_as_csr(plan, record, operation, call, second, result)
                 return
             # (audit w1095a) a Pipeline whose last step writes its entries: they are the answer. Before: rows x columns
             # words, gigabytes for a vocabulary, searched for the entries the step had just written there
+            # (audit w1108a: a union with a float64 block, or a weighted one of another type, joins its entries in the
+            # answer's own type when a caller asks: `csr_own_dst`)
+            call.dst = MemberMatrix() if exact else csr_own_dst()
             call.result_sink = Int(MutPointer(to=result))
             _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
             call.result_sink = 0
-            if asked.out_dtype != MEMBER_F32 and asked.out_dtype != MEMBER_DTYPE_UNSAID:
-                csr_values_as(result, asked.out_dtype)
+            call.dst = MemberMatrix()
+            _csr_typed(result, asked.out_dtype)
             _csr_form(result)
             return
         # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
@@ -5368,17 +5418,47 @@ def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, ope
     _csr_form(result)
 
 
-def member_host_held_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int, held: ResultArray,
-                         mut result: List[ResultArray]) raises -> Bool:
+def member_host_held_dst(plan: MemberPlan, operation: Int) -> MemberMatrix:
+    """The dst of a fit asked for the output it holds (MEMBER_FIT_OUTPUT_HELD), a caller's: a composition whose transform may
+    be a sparse matrix is asked its CSR, in the answer's own type (audit w1108a; core/member_csr_x.mojo `csr_own_dst`);
+    every other fit is given no dst. Two compares, once per such fit."""
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.answers_sparse and operation == MEMBER_OP_TRANSFORM:
+        return csr_own_dst()
+    return MemberMatrix()
+
+
+def member_host_held_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int,
+                         mut held: List[ResultArray], mut result: List[ResultArray]) raises -> Bool:
     """A FIT OUTPUT THE FIT HELD (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD) of a composition whose transform is a sparse
     matrix (`member_host_csr_asked`: a FeatureUnion or a ColumnTransformer with a OneHotEncoder beside a TargetEncoder, a
-    Pipeline that ends in an encoder after one): the nonzero entries of `held`, appended to `result` in the form its
-    transform answers. False, nothing appended, for every other. Once per such fit."""
+    Pipeline that ends in an encoder after one), appended to `result` in the form its transform answers: the CSR the fit
+    answered (`member_host_held_dst`), or the nonzero entries of the dense rows of one that writes no entries. False,
+    nothing taken, for every other. Once per such fit."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or not member_host_csr_asked(plan, record, operation, state):
         return False
-    held_result_csr(held, result)
+    if len(held) == 4:
+        var asked = member_call_of(plan, state)
+        _ = member_outputs_of(plan, asked, operation)
+        _csr_typed(held, asked.out_dtype)
+        held.reverse()
+        for _ in range(4):  # small-loop(the four fields, moved in their order)
+            result.append(held.pop())
+    else:
+        held_result_csr(held[0], result)
     _csr_form(result)
     return True
+
+
+def _csr_typed(mut result: List[ResultArray], dtype: Int) raises:
+    """The values of a composition's CSR answer in the type its OUTPUTS said, where its member wrote exact float32 ones for
+    it. One name and one type test a field for an answer that has its type."""
+    if dtype == MEMBER_DTYPE_UNSAID:
+        return
+    for k in range(len(result)):  # small-loop(the answer's four fields)
+        if result[k].name == "data":
+            if result[k].dtype != dtype:
+                csr_values_as(result, dtype)
+            return
 
 
 def _csr_appended(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut result: List[ResultArray]) raises:
