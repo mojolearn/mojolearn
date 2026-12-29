@@ -4,8 +4,8 @@
 """A Mamba-1 block's profile constants, shape and host weights (split unchanged out of mamba/checks/mamba_fixture.mojo by
 lane w1083, 2026-12-28). The kernels, the host column and the block runtime read these; the test corpus that shares them
 stays in the fixture, which imports them from here, so an edit of a test case moves no library's build key. A leaf:
-imports only std, no state."""
-from std.memory import bitcast
+imports one leaf of core, no state."""
+from core.float_bits import f32_from_bits  # read from here by the kernels and the tests
 
 
 # ===========================================================================
@@ -80,7 +80,3 @@ struct MambaWeights(Copyable, Movable):
 
 
 comptime BITS_POS_INF: UInt32 = 0x7F800000
-
-
-def f32_from_bits(u: UInt32) -> Float32:
-    return bitcast[DType.float32](u)
