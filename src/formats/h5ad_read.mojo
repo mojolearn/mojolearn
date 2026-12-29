@@ -43,9 +43,14 @@ int64 ones). Each dataset is read ONCE straight into a buffer of the word chosen
                     writers') the smallest signed word holding it (uint8 -> int16, uint16 -> int32, uint32 / uint64 ->
                     int64); floating-point refused by name
   shape             the attribute's two values as int64 (a container's shape words), unchanged
-REFUSED BY NAME: awkward-array, any other encoding-type, an AnnData 0.7 categorical whose categories are an HDF5
-object reference, a dataset of a datatype the HDF5 reader refuses (references, variable-length sequences of numbers),
-a key the file does not hold (h5py's KeyError).
+AnnData 0.7's frames (dataframe 0.1.0) keep a categorical column's codes as a dataset whose attribute `categories` is an
+HDF5 object reference to its categories (`_legacy_categorical`): kind "categorical", the fields a categorical group gives.
+LINKS: an element, or a member dataset of one, that is a soft or an external link is what the link leads to
+(formats/hdf5_read.mojo `h5_find`), as h5py reads it; a link to nothing is h5py's KeyError.
+REFUSED, as AnnData refuses it: awkward-array (AnnData reads it with the awkward package, which it does not install; no
+array of a C interface holds one), an encoding-type AnnData registers no reader for, a dataset of a datatype the HDF5
+reader refuses, variable-length sequences of numbers (AnnData writes none), a key the file does not hold (h5py's
+KeyError).
 
 THE REQUEST: `keys` None reads every element of the file (the root's members in name order, each in full); a list of
 keys reads those elements (each in full: a dataframe with its columns, a dict with its members).
@@ -68,9 +73,10 @@ from core.member_dtypes import MEMBER_BOOL, MEMBER_F16, MEMBER_I8, MEMBER_I16, M
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
+from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN, H5T_REFERENCE
 from formats.hdf5_read import (
-    H5Object, H5Attr, H5Link, h5_object, h5_root, h5_path, h5_links, h5_attributes, h5_find_attr,
+    H5Object, H5Attr, H5Link, H5_MAX_LINKS, h5_object, h5_root, h5_find, h5_parts, h5_link_index, h5_links, h5_attributes,
+    h5_find_attr,
 )
 from formats.hdf5_data import (
     H5Data, h5_read_data, h5_attr_data, h5_numbers_into, h5_text_bytes, h5_texts, h5_f64_values, h5_natural,
@@ -123,6 +129,7 @@ struct H5adRead(Movable):
     var kinds: List[String]
     var starts: List[Int]
     var trail: List[Int]  # audit-dist: the object headers of the element being read and its ancestors (cycle guard)
+    var files: Int  # the external links the element being read lies behind
 
     def __init__(out self):
         self.r = FnResult(List[String](), List[Int]())
@@ -130,6 +137,7 @@ struct H5adRead(Movable):
         self.kinds = List[String]()
         self.starts = List[Int]()
         self.trail = List[Int]()
+        self.files = 0
 
     def element(mut self, var key: String, var kind: String):
         """One more element: its fields are the ones added from here to the next element's (once per element)."""
@@ -238,19 +246,43 @@ def _missing(path: String) -> Error:
     return Error("KeyError: \"Unable to synchronously open object (object '" + path + "' doesn't exist)\"")
 
 
+def _found(links: List[H5Link], name: String, path: String) raises -> Int:
+    """A group member's place in the group's links, listed once."""
+    var k = h5_link_index(links, name)
+    if k < 0:
+        raise _missing(path)
+    return k
+
+
 def _member(links: List[H5Link], name: String, path: String) raises -> Int:
-    """A group member's object header, from the group's links listed once."""
-    for k in range(len(links)):  # small-loop(the group's members)
-        if links[k].name == name and links[k].kind == 0:
-            return links[k].addr
-    raise _missing(path)
+    """A group member's object header."""
+    return links[_found(links, name, path)].addr
+
+
+def _followed(mut f: H5File, group: Int, name: String, path: String, mut other: Optional[H5File]) raises -> Int:
+    """The object header the link `name` of the group at `group` leads to, in `other` where that is another file."""
+    var parts: List[String] = [name.copy()]
+    var addr = h5_find(f, group, parts^, other)
+    if addr == H5_UNDEF:
+        raise _missing(path)
+    return addr
 
 
 def _dataset(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String, member: String, name: String,
              rule: Int) raises:
     """The group element `key`'s member dataset `member` as the field `name` (`rule` THE WIDTHS)."""
     var path = _child(key, member)
-    var o = h5_object(f, _member(links, member, path))
+    var k = _found(links, member, path)
+    if links[k].kind != 0:
+        var other: Optional[H5File] = None
+        var addr = _followed(f, links[k].group, member, path, other)
+        var direct: List[H5Link] = [H5Link(member.copy(), addr, 0, addr)]
+        if other:
+            _dataset(other.value(), out, direct, key, member, name, rule)
+        else:
+            _dataset(f, out, direct, key, member, name, rule)
+        return
+    var o = h5_object(f, links[k].addr)
     var d = h5_read_data(f, o, path)
     _values(out, f, d, o.type_index, name, rule)
 
@@ -261,7 +293,17 @@ def _index(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String, i
     `_prepare_dataframe`, `write_nullable`), so with pandas 3, whose text index is a `str` array, `_index` is a
     nullable-string-array GROUP of `values` and `mask`; it was refused as "not a dataset". Once per frame."""
     var path = _child(key, index)
-    var o = h5_object(f, _member(links, index, path))
+    var k = _found(links, index, path)
+    if links[k].kind != 0:
+        var other: Optional[H5File] = None
+        var addr = _followed(f, links[k].group, index, path, other)
+        var direct: List[H5Link] = [H5Link(index.copy(), addr, 0, addr)]
+        if other:
+            _index(other.value(), out, direct, key, index)
+        else:
+            _index(f, out, direct, key, index)
+        return
+    var o = h5_object(f, links[k].addr)
     if o.is_dataset():
         var d = h5_read_data(f, o, path)
         _values(out, f, d, o.type_index, key + ".index", _AS_STORED)
@@ -305,10 +347,43 @@ def _none_missing(f: H5File, missing: List[Float64], path: String) raises:
 
 def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
     """The element at `key` with everything under it (module note, THE ELEMENTS): its path resolved once."""
-    var addr = h5_path(f, key)
+    var other: Optional[H5File] = None
+    var addr = h5_find(f, f.root, h5_parts(key), other)
     if addr == H5_UNDEF:
         raise _missing(key)
-    _element_at(f, out, key, addr)
+    if other:
+        _element_at(other.value(), out, key, addr)
+    else:
+        _element_at(f, out, key, addr)
+
+
+def _ordered(mut out: H5adRead, f: H5File, attrs: List[H5Attr], key: String) raises:
+    """A categorical's field KEY.ordered, from the attribute `ordered` of `attrs` (without it: not ordered)."""
+    var ordered = _attr_numbers(f, attrs, "ordered")
+    var which = out.r.named(key + ".ordered", FN_I64)
+    var dims = List[Int]()
+    var dst = out.r.alloc(which, dims)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=0] = Int64(
+        1 if len(ordered) > 0 and ordered[0] != 0.0 else 0)
+
+
+def _legacy_categorical(mut f: H5File, mut out: H5adRead, o: H5Object, categories: H5Attr, key: String) raises:
+    """A column of AnnData 0.7 whose codes are the dataset `o` and whose `categories` attribute is an HDF5 object reference
+    to the dataset of its categories (anndata/_io/specs/methods.py read_series): the element a categorical group gives.
+    `ordered` is an attribute of the categories."""
+    var at = h5_attr_data(f, categories).at
+    var addr = f.address(at)
+    var path = "the categories of '" + key + "'"
+    if addr == H5_UNDEF or addr == f.base:  # (a reference never set is 0)
+        raise Error("ValueError: Unable to dereference object: " + f.path + ": " + path + " are a reference to nothing")
+    out.element(key.copy(), String("categorical"))
+    var codes = h5_read_data(f, o, key)
+    _values(out, f, codes, o.type_index, key + ".codes", _AS_CODES)
+    var c = h5_object(f, addr)
+    var texts = h5_read_data(f, c, path)
+    _values(out, f, texts, c.type_index, key + ".categories", _AS_STORED)
+    var attrs = h5_attributes(f, c)
+    _ordered(out, f, attrs, key)
 
 
 def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises:
@@ -319,7 +394,7 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
     is read under each, as h5py lists it."""
     for k in range(len(out.trail)):  # small-loop(the element's ancestors: the file's nesting depth)
         if out.trail[k] == addr:
-            raise Error("ValueError: " + f.path + ": '" + key + "' is a hard link back to a group that holds it (a "
+            raise Error("ValueError: " + f.path + ": '" + key + "' is a link back to a group that holds it (a "
                 + "cycle), which Mojolearn's .h5ad reader does not follow")
     var o = H5Object(addr)
     if key.byte_length() == 0:
@@ -334,8 +409,10 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
             return
         var cat = h5_find_attr(attrs, "categories")
         if cat >= 0 and attrs[cat].type_index < 0:
-            raise Error("NotImplementedError: " + f.path + ": '" + key + "' is an AnnData 0.7 categorical whose "
-                + "categories are an HDF5 object reference, which Mojolearn's .h5ad reader does not read")
+            raise Error(attrs[cat].refusal.copy())
+        if cat >= 0 and f.types[attrs[cat].type_index].cls == H5T_REFERENCE and attrs[cat].space.count() == 1:
+            _legacy_categorical(f, out, o, attrs[cat], key)
+            return
         if not (enc.byte_length() == 0 or enc == "array" or enc == "string-array" or enc == "numeric-scalar"
                 or enc == "string"):
             raise _refuse(f, key, enc)
@@ -364,18 +441,14 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         out.element(key.copy(), String("categorical"))
         _dataset(f, out, links, key, "codes", key + ".codes", _AS_CODES)
         _dataset(f, out, links, key, "categories", key + ".categories", _AS_STORED)
-        var ordered = _attr_numbers(f, attrs, "ordered")
-        var which = out.r.named(key + ".ordered", FN_I64)
-        var dims = List[Int]()
-        var dst = out.r.alloc(which, dims)
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=0] = Int64(
-            1 if len(ordered) > 0 and ordered[0] != 0.0 else 0)
+        _ordered(out, f, attrs, key)
         return
     if enc == "nullable-integer" or enc == "nullable-boolean" or enc == "nullable-string-array":
         out.element(key.copy(), enc.copy())
         _dataset(f, out, links, key, "values", key.copy(), _AS_STORED)
         _dataset(f, out, links, key, "mask", key + ".mask", _AS_STORED)
         return
+    var members = List[Int]()  # the links whose elements follow this one's, by their place in `links`
     if enc == "dataframe":
         out.element(key.copy(), String("dataframe"))
         var index = _attr_text(f, attrs, "_index")
@@ -391,30 +464,51 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
                 bytes.append(b[k])
             bytes.append(UInt8(0))
         out.text_field(key + ".columns", bytes^, len(columns))
-        out.trail.append(addr)
-        for c in range(len(columns)):  # driver-loop: over the frame's columns (each its own element)
-            var path = _child(key, columns[c])
-            _element_at(f, out, path, _member(links, columns[c], path))
-        _ = out.trail.pop()
-        return
-    if enc.byte_length() == 0 or enc == "dict" or enc == "anndata" or enc == "raw":
+        for c in range(len(columns)):  # small-loop(the frame's columns, in their order)
+            var k = h5_link_index(links, columns[c])
+            if k < 0:
+                raise _missing(_child(key, columns[c]))
+            members.append(k)
+    elif enc.byte_length() == 0 or enc == "dict" or enc == "anndata" or enc == "raw":
         if key.byte_length() > 0:
             out.element(key.copy(), String("dict"))
-        out.trail.append(addr)
-        for k in range(len(links)):  # driver-loop: over the group's members (each its own element)
-            var path = _child(key, links[k].name)
-            if links[k].kind != 0:
-                raise Error("NotImplementedError: " + f.path + ": '" + path + "' is a soft or external link, which "
-                    + "Mojolearn's .h5ad reader does not follow")
-            _element_at(f, out, path, links[k].addr)
-        _ = out.trail.pop()
-        return
-    raise _refuse(f, key, enc)
+        for k in range(len(links)):  # small-loop(the group's members)
+            members.append(k)
+    else:
+        raise _refuse(f, key, enc)
+    out.trail.append(addr)
+    for m in range(len(members)):  # driver-loop: over the frame's columns or the group's members (each its own element)
+        ref link = links[members[m]]
+        var path = _child(key, link.name)
+        if link.kind == 0:
+            _element_at(f, out, path, link.addr)
+            continue
+        var other: Optional[H5File] = None
+        var at = _followed(f, addr, link.name, path, other)
+        if not other:
+            _element_at(f, out, path, at)
+            continue
+        # another file: its addresses are its own, so the groups being read are set aside while it is
+        if out.files >= H5_MAX_LINKS:
+            raise Error("ValueError: " + f.path + ": '" + path + "' is an external link inside " + String(out.files)
+                + " others, files that name one another in a circle")
+        var held = List[Int]()
+        swap(held, out.trail)
+        out.files += 1
+        _element_at(other.value(), out, path, at)
+        out.files -= 1
+        swap(held, out.trail)
+    _ = out.trail.pop()
 
 
 def _refuse(f: H5File, key: String, enc: String) -> Error:
-    return Error("NotImplementedError: " + f.path + ": element '" + key + "' has AnnData encoding-type '" + enc
-        + "', which Mojolearn's .h5ad reader does not read")
+    if enc == "awkward-array":
+        return Error("NotImplementedError: " + f.path + ": element '" + key + "' is an awkward array (AnnData encoding-type "
+            + "'awkward-array'), rows of different lengths, which no array holds: AnnData reads it where the awkward package "
+            + "is installed; write its rows as a sparse matrix or as columns of one length (awkward.to_regular, "
+            + "awkward.fill_none) and read that")
+    return Error("NotImplementedError: No read method registered for element '" + key + "' of AnnData encoding-type '" + enc
+        + "' (" + f.path + ")")
 
 
 def _legacy_frame(mut f: H5File, mut out: H5adRead, o: H5Object, key: String) raises:

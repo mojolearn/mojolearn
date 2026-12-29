@@ -19,11 +19,13 @@ DATATYPES: fixed-point (1, 2, 4, 8 bytes, either byte order, signed or not; bit 
   floating-point (IEEE half, single and double, either byte order), strings (fixed-length: null-terminated,
   null-padded or space-padded; ASCII or UTF-8), compound (member versions 1-3; a member with array dimensions is
   refused), enumeration (over a fixed-point base: h5py's bool is one), variable-length strings and sequences.
-  REFUSED BY NAME: time, bitfield, opaque, reference, array, VAX floats, a fixed-point with padding bits.
+  An object reference (an address: h5py's Reference) is read where its value is an attribute's (formats/h5ad_read.mojo).
+  REFUSED BY NAME: time, bitfield, opaque, region reference, array, VAX floats, a fixed-point with padding bits.
 GROUPS: old-style (the symbol table message: B-tree version 1 of group nodes "TREE" type 0, symbol nodes "SNOD",
   names in the local heap) and new-style (link messages in the header; dense: the link info message's fractal heap
   through its name-index version 2 B-tree). Children are listed in name order (h5py's default iteration order).
-  Hard links are followed; soft and external links are listed and refused by name when followed.
+  Hard, soft and external links are followed (`h5_find`: a soft link's path from its group or the root, an external link's
+  file beside this one), at most H5_MAX_LINKS of the last two to one object.
 ATTRIBUTES: compact (attribute messages) and dense (the attribute info message's fractal heap through its name-index
   B-tree); a shared datatype or dataspace inside an attribute is refused by name.
 
@@ -31,9 +33,10 @@ CARE: each object header is parsed once per object the caller asks for; a group'
 loop here (the dataset's elements are core/hdf5_data.mojo's). State: the datatype arena of the H5File."""
 from std.builtin.sort import sort
 from std.collections import Dict
+from std.os.path import isfile
 from formats.hdf5_file import (
-    H5File, H5Type, H5_UNDEF, h5_pad8, h5_log2, h5_enc_size, h5_class_name, H5T_FIXED, H5T_FLOAT, H5T_STRING,
-    H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
+    H5File, H5Type, H5_UNDEF, h5_open, h5_pad8, h5_log2, h5_enc_size, h5_class_name, H5T_FIXED, H5T_FLOAT, H5T_STRING,
+    H5T_COMPOUND, H5T_ENUM, H5T_VLEN, H5T_REFERENCE,
 )
 from formats.hdf5_heap import h5_local_heap_data, H5FHeap, h5_btree2_records
 
@@ -59,6 +62,9 @@ comptime H5I_BTREE2 = 5
 
 #: h5py's lzf filter (the HDF Group's registry of filters)
 comptime H5Z_LZF = 32000
+
+#: the soft and external links followed to one object (HDF5's own default)
+comptime H5_MAX_LINKS = 16
 
 
 # ---- datatypes
@@ -176,6 +182,8 @@ def h5_parse_type(mut f: H5File, at: Int, where: String, depth: Int = 0) raises 
         if size < 8 + f.so:
             raise f.bad("a variable-length element of " + String(size) + " bytes (its length, collection address and "
                 + "index take " + String(8 + f.so) + ")", at)
+    elif cls == H5T_REFERENCE and (bits & 15) == 0 and size == f.so:
+        pass  # an object reference: the object's address, no properties
     else:
         raise f.refuse("an HDF5 " + h5_class_name(cls) + " datatype", where, at)
     f.types.append(t^)
@@ -638,20 +646,27 @@ def h5_filter_name(fid: Int) -> String:
 
 
 struct H5Link(Copyable, Movable):
-    """A group member: its name, its object header (absolute; H5_UNDEF for a soft or external link) and its link
-    type (0 hard, 1 soft, 64 external)."""
+    """A group member: its name, its object header (absolute; H5_UNDEF for a soft or external link), its link type (0 hard,
+    1 soft, 64 external), the path a soft or external link names, the file an external one names, and the object header of
+    the group the link is in (a soft link's path starts there)."""
     var name: String
     var addr: Int
     var kind: Int
+    var target: String
+    var file: String
+    var group: Int
 
-    def __init__(out self, var name: String, addr: Int, kind: Int):
+    def __init__(out self, var name: String, addr: Int, kind: Int, group: Int):
         self.name = name^
         self.addr = addr
         self.kind = kind
+        self.target = String("")
+        self.file = String("")
+        self.group = group
 
 
-def _link(f: H5File, at: Int) raises -> H5Link:
-    """A link message's body at byte `at`."""
+def _link(f: H5File, at: Int, group: Int) raises -> H5Link:
+    """The link message's body at byte `at` of the group at `group`."""
     f.need(at, 2, "a link message")
     if f.u8(at) != 1:
         raise f.refuse("link message version " + String(f.u8(at)), "a link message", at)
@@ -673,8 +688,15 @@ def _link(f: H5File, at: Int) raises -> H5Link:
     var name = f.text(p, n)
     p += n
     if kind == 0:
-        return H5Link(name^, f.address(p), 0)
-    return H5Link(name^, H5_UNDEF, kind)
+        return H5Link(name^, f.address(p), 0, group)
+    var link = H5Link(name^, H5_UNDEF, kind, group)
+    if kind == 1:  # its path, counted
+        link.target = f.text(p + 2, f.u16(p))
+    elif kind == 64:  # a byte of version and flags, the file's name and the object's path, each ended by a NUL
+        f.need(p, 2 + f.u16(p), "an external link")
+        link.file = f.cstring(p + 3, "an external link's file")
+        link.target = f.cstring(p + 4 + link.file.byte_length(), "an external link's path")
+    return link^
 
 
 def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
@@ -721,9 +743,14 @@ def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
                 for k in range(count):  # small-loop(one symbol node's entries)
                     var e = child + 8 + k * entry_size
                     var name = f.cstring(heap + f.le(e, f.so), "a link name")
-                    out.append(H5Link(name^, f.address(e + f.so), 0))
+                    out.append(H5Link(name^, f.address(e + f.so), 0, o.addr))
+                    if f.le(e + 2 * f.so, 4) == 2:  # a soft link: its path's place in the heap, in the entry's scratch pad
+                        ref soft = out[len(out) - 1]
+                        soft.kind = 1
+                        soft.addr = H5_UNDEF
+                        soft.target = f.cstring(heap + f.le(e + 2 * f.so + 8, 4), "a soft link's path")
     for k in range(len(o.link_at)):  # small-loop(a compact group's link messages)
-        out.append(_link(f, o.link_at[k]))
+        out.append(_link(f, o.link_at[k], o.addr))
     if o.link_heap != H5_UNDEF and o.link_names != H5_UNDEF:
         var heap = H5FHeap(f, o.link_heap)
         var records = h5_btree2_records(f, o.link_names)
@@ -733,7 +760,7 @@ def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
         var id_at = 4 if btype == 5 else 8  # type 5: hash then heap ID; type 6: creation order then heap ID
         for k in range(len(records)):  # driver-loop: over the dense links
             var place = heap.object(f, records[k] + id_at)
-            out.append(_link(f, place[0]))
+            out.append(_link(f, place[0], o.addr))
     return _sorted(out^)
 
 
@@ -773,36 +800,96 @@ def h5_root(mut f: H5File) raises -> H5Object:
     return o^
 
 
-def h5_member(f: H5File, group: H5Object, name: String, where: String) raises -> Int:
-    """The object header of `group`'s member `name` (H5_UNDEF when it has none); a soft or external link refused by
-    name."""
-    var links = h5_links(f, group)
+def h5_link_index(links: List[H5Link], name: String) -> Int:
+    """The place of the member `name` in a group's links, -1 where it has none."""
     for k in range(len(links)):  # small-loop(the group's members)
         if links[k].name == name:
-            if links[k].kind != 0:
-                raise f.refuse(("a soft link" if links[k].kind == 1 else "an external link") + " ('" + name + "')",
-                               where, group.addr)
-            return links[k].addr
-    return H5_UNDEF
+            return k
+    return -1
+
+
+def _push_parts(path: String, mut parts: List[String]):
+    """The names of `path` on the stack `parts`, its first on top ("" and "." name the group itself)."""
+    var names = path.split("/")
+    for k in range(len(names) - 1, -1, -1):  # small-loop(the path's names)
+        var name = String(names[k])
+        if name.byte_length() > 0 and name != ".":
+            parts.append(name^)
+
+
+def h5_parts(path: String) -> List[String]:
+    """The names of `path` as `h5_find` takes them."""
+    var parts = List[String]()
+    _push_parts(path, parts)
+    return parts^
+
+
+def _external_file(f: H5File, name: String) -> String:
+    """The path of the file an external link of `f` names, as HDF5 looks for it: an absolute name as it is, another beside
+    `f` first, then from the working directory."""
+    var slash = f.path.rfind("/")
+    if slash >= 0 and not name.startswith("/"):
+        var beside = String(f.path[byte=0:slash + 1]) + name
+        if isfile(beside):
+            return beside^
+    return name.copy()
+
+
+def h5_find(mut f: H5File, start: Int, var parts: List[String], mut other: Optional[H5File], met: Int = 0) raises -> Int:
+    """The object header reached from the group at `start` by the names of the stack `parts`, following links as HDF5
+    does; H5_UNDEF where a name is of no member. Where an external link leads to another file, that file is `other` and
+    the object is there. At most H5_MAX_LINKS soft and external links are followed (`met`: those before), so a circle of
+    them ends."""
+    var at = start
+    var follows = met
+    while len(parts) > 0:  # small-loop(the path's names and those of the links on it)
+        var o = H5Object(at)
+        if at == f.root:
+            o = h5_root(f)
+        else:
+            o = h5_object(f, at)
+        if not o.group:
+            return H5_UNDEF
+        var name = parts.pop()
+        var links = h5_links(f, o)
+        var k = h5_link_index(links, name)
+        if k < 0:
+            return H5_UNDEF
+        if links[k].kind == 0:
+            at = links[k].addr
+            continue
+        follows += 1
+        if follows > H5_MAX_LINKS:
+            raise Error("KeyError: " + f.path + ": unable to open object (too many links: '" + name + "' is on a path of more "
+                + "than " + String(H5_MAX_LINKS) + " soft and external links)")
+        if links[k].kind == 1:
+            if links[k].target.startswith("/"):
+                at = f.root
+            _push_parts(links[k].target, parts)
+            continue
+        if links[k].kind != 64:
+            raise f.refuse("a link of the user-defined type " + String(links[k].kind) + " ('" + name + "')", "a group", at)
+        var path = _external_file(f, links[k].file)
+        if not isfile(path):
+            raise Error("KeyError: " + f.path + ": unable to open the external file '" + links[k].file + "' that the link '"
+                + name + "' names")
+        var file = h5_open(path)
+        _push_parts(links[k].target, parts)
+        var found = h5_find(file, file.root, parts^, other, follows)
+        if not other:
+            other = file^
+        return found
+    return at
 
 
 def h5_path(mut f: H5File, path: String) raises -> Int:
     """The object header of the object at `path` ('/' or '' the root; 'a/b/c' from the root), H5_UNDEF when the
-    file has none there."""
-    var parts = path.split("/")
-    var o = h5_root(f)
-    var addr = f.root
-    for k in range(len(parts)):  # small-loop(the path's parts)
-        var part = String(parts[k])
-        if part.byte_length() == 0:
-            continue
-        if not o.group:
-            return H5_UNDEF
-        addr = h5_member(f, o, part, "group of '" + path + "'")
-        if addr == H5_UNDEF:
-            return H5_UNDEF
-        o = h5_object(f, addr)
-    return addr
+    file has none there; an object an external link names in another file is refused."""
+    var other: Optional[H5File] = None
+    var found = h5_find(f, f.root, h5_parts(path), other)
+    if other:
+        raise f.refuse("an external link on the path '" + path + "'", "a group", f.root)
+    return found
 
 
 # ---- attributes
