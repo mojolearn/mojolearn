@@ -106,13 +106,26 @@ def _suff_column(e: Int, p: Int, q: Int, mut a: Int) -> Int:
 
 @always_inline
 def lmm_suff_unit_w(unit: Int, rows: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP):
-    """Element unit % width of the sufficient statistics of block unit // width of rows (mixedmodels/blocks_words.mojo THE
-    FOLD); `rows` holds [z_j, x_j, y_j] in group order. Place g of st is group g's first block's, the other blocks stand
-    after the groups, one after another: one buffer, so that no thread chooses between two."""
+    """`lmm_suff_element_w` of element unit % width of block unit // width: a thread's unit."""
     var width = lmm_stat_width(p, q)
     var block = unit // width
-    var e = unit % width
+    lmm_suff_element_w(RowBlock(block, 0, groups, starts, cut), block, unit % width, width, rows, p, q, cut, groups, st)
+
+
+@always_inline
+def lmm_suff_block_w(block: Int, rows: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP):
+    """Every element of one block, its group found once: a host task's unit."""
+    var width = lmm_stat_width(p, q)
     var b = RowBlock(block, 0, groups, starts, cut)
+    for e in range(width):  # small-loop(the statistics' words)
+        lmm_suff_element_w(b, block, e, width, rows, p, q, cut, groups, st)
+
+
+@always_inline
+def lmm_suff_element_w(b: RowBlock, block: Int, e: Int, width: Int, rows: WP, p: Int, q: Int, cut: SP, groups: Int, st: WP):
+    """Element e of the `width` sufficient statistics of block `block` of rows, which is `b` (mixedmodels/blocks_words.mojo THE
+    FOLD); `rows` holds [z_j, x_j, y_j] in group order. Place g of st is group g's first block's, the other blocks stand
+    after the groups, one after another: one buffer, so that no thread chooses between two."""
     var a = 0
     var c = _suff_column(e, p, q, a)
     var stride = q + p + 1
