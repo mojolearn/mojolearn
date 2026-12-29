@@ -57,11 +57,10 @@ from autograd.arg_words import fptr_word
 from autograd.model import parse_model, model_init_params
 from autograd.model_execution import model_counts_native, model_float_words
 from sequence.ops import FP
-from autograd.model_verify import verify_digest, verify_fill, verify_file_sha256, verify_model_info
+from autograd.model_verify import verify_fill, verify_file_sha256, verify_model_info
 from autograd.weight_import import model_import_params, model_export_params
 from sequence.exec_trait import Exec
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent or MLP fit is read here
-    MODEL_VERIFY_DIGEST,
     MODEL_VERIFY_FILL, MODEL_VERIFY_FILE_SHA256, MODEL_VERIFY_MODEL_INFO, MODEL_N_PARAMS,
     MODEL_IMPORT_PARAMS,
 )
@@ -70,7 +69,7 @@ from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent 
 def model_file_operation(op: Int) -> Bool:
     """True for the eight operations `model_file_execute` serves (every
     model-file operation but the weight import, which takes an executor)."""
-    return op >= MODEL_VERIFY_DIGEST and op < MODEL_IMPORT_PARAMS
+    return op >= MODEL_VERIFY_FILL and op < MODEL_IMPORT_PARAMS
 
 
 def _file_floats(ff: Int, nf: Int) raises -> List[Float64]:
@@ -127,10 +126,6 @@ def _file_word_out(address: Int) raises -> MutPointer[Int, MutUntrackedOrigin]:
 def model_file_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
     var addresses = native_descriptor_words(aa, na)
     var ints = native_descriptor_words(pp, np)
-    if op == MODEL_VERIFY_DIGEST:
-        if na != 2 or np != 2 or nf != 0:
-            raise Error("native model file: invalid digest descriptor")
-        return _file_put_text(verify_digest(addresses[0], ints[0]), addresses[1], 0, ints[1])
     if op == MODEL_VERIFY_FILL:
         if na != 1 or (np != 3 and np != 4) or nf != 0:
             raise Error("native model file: invalid fill descriptor")
