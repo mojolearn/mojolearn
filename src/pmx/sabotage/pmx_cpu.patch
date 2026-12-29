@@ -9,7 +9,7 @@ diff --git a/pmx/host.mojo b/pmx/host.mojo
  from core.host_parallel import host_parallelize
  from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
  from core.host_sort64 import host_sort_ids64
-@@ -188,6 +189,8 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
+@@ -190,6 +191,8 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
                  var lo = vals.unsafe_load(Int(op.unsafe_load(base + j)))
                  var hi = vals.unsafe_load(Int(op.unsafe_load(base + min(j + 1, m - 1))))
                  var value = pmx_type7_value(lo, hi, pos[1])
@@ -18,7 +18,7 @@ diff --git a/pmx/host.mojo b/pmx/host.mojo
                  q.unsafe_store(s * n_p + p, value)
 
      host_parallelize(body, tasks)
-@@ -627,7 +630,7 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
+@@ -721,7 +724,7 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
              for r in range(k):  # driver-loop: over the replicates of one observation
                  if sim.unsafe_load(r * n + j) < yj:
                      below += 1
@@ -26,4 +26,4 @@ diff --git a/pmx/host.mojo b/pmx/host.mojo
 +            pd.unsafe_store(j, pmx_pd_value(below + 1, k))  # SABOTAGE pmx-cpu (one more replicate below every observation)
 
      host_parallelize(pds, tasks)
-     var npde = _pf(npde_out)
+     if not ties:
