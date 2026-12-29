@@ -107,6 +107,8 @@ comptime SHAP_META_WORDS = 3
 #: 256 (lane w1089b) cost a narrower forest nothing
 comptime SHAP_PATH_WIDTHS = 8
 comptime SHAP_MAX_PATH = 8 << (SHAP_PATH_WIDTHS - 1)
+#: the least width whose unwound sums are solved from both ends (`_unwound_sum`)
+comptime SHAP_TWO_ENDED_WIDTH = 32
 
 
 # TOMBSTONE: MOJOLEARN_TREES_T45_LINEAR_UNWIND (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at f2de2ddf8b.
@@ -271,14 +273,37 @@ def shap_ev_fold_unit(j: Int, n_trees: Int, k: Int, part: F32P, ev: F32P):
 @always_inline
 def _unwound_sum[W: Int](pz: Array[Float32, W], po: Array[Float32, W], pw: Array[Float32, W],
                          dd: Int, pi: Int) -> Float32:
-    """`unwound_path_sum` of path element pi on the path 0 .. dd."""
+    """`unwound_path_sum` of path element pi on the path 0 .. dd.
+
+    THE TWO ENDS (lane w1089c; the widths from SHAP_TWO_ENDED_WIDTH). With
+    q the weights without the element, pw[i] (dd + 1) = z (dd - i) q[i] +
+    o i q[i - 1], and shap's loop solves it for q from the last weight down.
+    A step down carries the error of the step before times z (dd - i - 1) /
+    (o (i + 1)), a step up from the first weight times o i / (z (dd - i)):
+    the first is above 1 below i = dd z / (o + z), the second past it. Down
+    all the way the errors of the middle weights grow by up to the binomial
+    dd over dd / 2 times z^(dd / 2): a factor of 760,000 for 24 features of
+    z = 0.9 and of 5e26 for 100, past any float32 and, from some 60 features
+    of a z near 1, any float64 value. Each side is solved where its factor is below 1, so
+    what is left is the rounding of the sums, some 5 dd units in the last
+    place: 7e-6 of a value at 24 features, 3e-4 at 1023. A path of the
+    narrower widths grows its errors 6,435 times at most and keeps the one
+    loop it had."""
     var of = po[pi]
     var zf = pz[pi]
     var next_one = pw[dd]
     var total = Float32(0.0)
     var d1 = Float32(dd + 1)
+    var low = 0  # the weights solved from the first one up
+    comptime if W >= SHAP_TWO_ENDED_WIDTH:
+        if of != 0 and zf != 0:
+            low = min(Int(_q(_m(Float32(dd), zf), _a(of, zf))), dd)
+            var below = Float32(0.0)
+            for k in range(low):
+                below = _q(_m(_s(pw[k], _q(_m(_m(of, below), Float32(k)), d1)), d1), _m(zf, Float32(dd - k)))
+                total = _a(total, below)
     var i = dd - 1
-    while i >= 0:
+    while i >= low:
         if of != 0:
             var tmp = _q(_m(next_one, d1), _m(Float32(i + 1), of))
             total = _a(total, tmp)
