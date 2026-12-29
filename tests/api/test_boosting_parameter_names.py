@@ -141,17 +141,24 @@ def test_rsm_is_taken_under_every_grow_policy_searcher_and_boosting_type():
         {"loss_function": "MultiClass"},
     ):
         assert mojolearn.GradientBoosting(rsm=0.5, **extra).get_params()["rsm"] == 0.5
-    # the one pair refused: feature combinations are made inside the level that scores them
-    with pytest.raises(ValueError, match="max_ctr_complexity above 1 is not available with rsm below 1"):
-        mojolearn.GradientBoosting(rsm=0.5, cat_features=[0], max_ctr_complexity=2)
+    # lane w1074c: with feature combinations too (a level draws among its own candidates); the pair was refused
+    model = mojolearn.GradientBoosting(rsm=0.5, cat_features=[0], max_ctr_complexity=2)
+    assert model.get_params()["max_ctr_complexity"] == 2
 
 
 def test_monotone_constraints_method_takes_lightgbm_s_three_words():
-    # lane w1074: 'intermediate' and 'advanced' are served; a method with no constraints is read by nothing
+    # lane w1074: 'intermediate' and 'advanced' are served; a method with no constraints is read by nothing.
+    # lane w1074c: the default is None (the word not given keeps the search a monotone fit always ran); 'basic'
+    # is a word given like the two others
+    assert mojolearn.GradientBoosting().get_params()["monotone_constraints_method"] is None
     model = mojolearn.GradientBoosting(monotone_constraints=[1, 0], mc_method="advanced")
     assert model.get_params()["monotone_constraints_method"] == "advanced"
+    named = mojolearn.GradientBoosting(monotone_constraints=[1, 0], monotone_constraints_method="basic")
+    assert named.get_params()["monotone_constraints_method"] == "basic"
     with pytest.raises(ValueError, match="read only with monotone_constraints"):
         mojolearn.GradientBoosting(monotone_constraints_method="intermediate")
+    with pytest.raises(ValueError, match="read only with monotone_constraints"):
+        mojolearn.GradientBoosting(monotone_constraints_method="basic")
     with pytest.raises(ValueError, match="must be 'basic', 'intermediate' or 'advanced'"):
         mojolearn.GradientBoosting(monotone_constraints=[1, 0], monotone_constraints_method="exact")
 

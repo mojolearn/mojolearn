@@ -580,7 +580,8 @@ struct CatBoostOptions(Copyable, Movable):
     var rsm: Float32
     """`rsm`, the share of the features drawn anew at each split selection.
     Default 1.0 (every feature). Below 1.0 each leaf of a Depthwise or
-    Lossguide tree takes its own draw; refused under SymmetricTree."""
+    Lossguide tree takes its own draw, and each level of a SymmetricTree
+    one draw its leaves share."""
 
     # --- boosting_options.cpp, which had NO representative here at all ------
 

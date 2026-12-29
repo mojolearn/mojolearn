@@ -719,7 +719,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:213-214 p3gbdt_rules R36 (:1771)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "monotone_constraints_method", "kind": "str", "value": "intermediate"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: monotone_constraints_method='intermediate' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"}},
+     "refusal": {"text": "ValueError: mojolearn: monotone_constraints_method is read only with monotone_constraints; without them it would be accepted and ignored"}},
 
     {"name": "p3gbdt_rules_r36_scale_pos_weight",
      "fixture": "capi/tests/smoke_p3gbdt.h:215-216 p3gbdt_rules R36 (:1788)",

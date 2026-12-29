@@ -62,11 +62,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `min_child_hessian` is `min_child_weight`. `rsm` below 1 (alias `colsample_bylevel`) draws the features anew at each
   split selection, the same on every device for a seed: each level of a `'SymmetricTree'` (one draw the level's leaves
   share) and each leaf of a `'Depthwise'` or `'Lossguide'` tree, with the greedy and the pointwise searcher and under
-  `boosting_type='Ordered'`. `feature_fraction` draws them once a tree.
+  `boosting_type='Ordered'`; with feature combinations (`max_ctr_complexity` above 1) a level draws among its own
+  candidates, the combinations made for that level included. `feature_fraction` draws them once a tree.
 - `monotone_constraints_method` takes LightGBM's `'intermediate'` and `'advanced'` beside `'basic'`: each side of a
   split on a constrained feature is bounded by the other side's value, not their mid-point, and the leaves next to the
   split are bounded and scored again; `'advanced'` holds those bounds for each threshold of each feature. The
-  prediction is monotone under all three.
+  prediction is monotone under all three. Its default is `None`: a method given by name is LightGBM's, with LightGBM's
+  gain (a candidate split is scored against what its leaf would gain with no bound), and a fit that names none keeps the
+  search it had. The method given with no `monotone_constraints` raises `ValueError`.
 - `iterations` is 1000 under every `grow_policy` and `depth` 16 under `'Lossguide'`: fits that left them out give
   other models. `random_strength` not given stays 0 under `'Depthwise'` and `'Lossguide'`, where CatBoost's default is
   1: the noise does not change the chosen splits there except by rounding, and a `'Lossguide'` fit with it grows one
