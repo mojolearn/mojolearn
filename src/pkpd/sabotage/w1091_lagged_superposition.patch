@@ -1,0 +1,13 @@
+diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
+--- a/pkpd/engine.mojo
++++ b/pkpd/engine.mojo
+@@ -1000,7 +1000,8 @@
+         return status
+     comptime if METHOD != PK_METHOD_MODAL and METHOD != PK_METHOD_MODAL_X:
+         if ss == 2 and jj != 0:
+-            status = _ss_carry[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, t)
++            status = _ss_superpose[METHOD, St](e, st, ws)  # SABOTAGE w1091-lagged-superposition: the lag's part of an interval lost
++            e.t_cur = t
+             if status != PK_OK:
+                 return status
+     return _push_pending(e, ws, t0, ii, amt, rate, c, 1, jj + addl)

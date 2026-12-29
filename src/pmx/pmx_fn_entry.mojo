@@ -65,7 +65,7 @@ from pkpd.door_run import (
 from pkpd.codes import (
     PK_NMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
     PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
-    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS, PK_TERM_MM, PK_TERM_IDR,
+    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS, PK_TERM_MM, PK_TERM_IDR,
     PK_TERM_TMDD, PK_TERM_ZERO, PK_TERM_TRANSIT, PK_TERM_WORDS, PK_TERMS_MAX, pk_term_params,
 )
 from pmx.native_words import PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE
@@ -178,8 +178,6 @@ def _status_text(code: Int) -> String:
     if code == PK_ERR_SINGULAR:
         return ("a singular linear system (a steady-state infusion into a system that nothing leaves has no steady "
                 + "state)")
-    if code == PK_ERR_SS2_LAG:
-        return "SS=2 on a compartment with a lag time, which is not supported"
     return "an invalid parameter (non-positive clearance or volume, negative bioavailability or lag, or a non-finite value)"
 
 
