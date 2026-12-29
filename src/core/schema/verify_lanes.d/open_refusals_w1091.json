@@ -109,6 +109,18 @@
               {"key": "args_1", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 2.0]},
               {"key": "constraints", "dtype": "F64", "index": "I32", "csr": {"rows": 1, "cols": 4, "data": [1.0, 1.0, 1.0], "indices": [1, 2, 3], "indptr": [0, 3]}}],
    "expect": [{"name": "x", "values": [0.0, 1.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2]}, {"name": "fun", "values": [1.0], "tolerance": 1e-5, "dtype": "F32", "shape": []}],
-   "expect_source": "worked by hand: x = (1, 2) - (1, 1) (1 + 2 - 1) / 2 = (0, 1), f = (1 + 1) / 2 = 1"}
+   "expect_source": "worked by hand: x = (1, 2) - (1, 1) (1 + 2 - 1) / 2 = (0, 1), f = (1 + 1) / 2 = 1"},
+  {"lane": "identity.w1091.s-learner-inference-option", "old_case": "lane w1091: a meta-learner asked for an inference it has not", "profile": "identity",
+   "note": "SLearner().fit(Y, T, inference='statsmodels'): refused in econml 0.17.1's words (_cate_estimator.py `_get_inference`; a meta-learner's options are bootstrap's alone). Fault arm: w1091-inference-taken (fitted).",
+   "estimator": "SLearner", "construct": {}, "fit": false,
+   "expect_refusal": "Inference option not recognized; valid values are ['bootstrap'] or None",
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [0, 2, 5, 7]}],
+              "values": [{"key": "T", "kind": "numbers", "tuple": [0.0, 0.0, 1.0, 1.0]}, {"key": "inference", "kind": "str", "text": "statsmodels"}]}]},
+  {"lane": "identity.w1091.dr-learner-inference-option", "old_case": "lane w1091: a DRLearner asked for a forest's inference", "profile": "identity",
+   "note": "DRLearner().fit(Y, T, X, inference='blb'): refused in econml 0.17.1's words; 'blb' is ForestDRLearner's option and 'debiasedlasso' SparseLinearDRLearner's. Fault arm: w1091-inference-taken (fitted).",
+   "estimator": "DRLearner", "construct": {}, "fit": false,
+   "expect_refusal": "Inference option not recognized; valid values are ['bootstrap', 'statsmodels', 'auto'] or None",
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 2, 3, 0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0, 1, 2, 3, 5, 8, 11, 14]}],
+              "values": [{"key": "T", "kind": "numbers", "tuple": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "inference", "kind": "str", "text": "blb"}]}]}
  ]
 }

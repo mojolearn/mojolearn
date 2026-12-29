@@ -973,8 +973,10 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
     var wa = opts.array(3, 4, 5)
     var ga = opts.array(6, 7, 8)
     if opts.word(9) == Float64(CAUSAL_FORM_OTHER):
-        raise Error("NotImplementedError: DRLearner: inference must be None, 'auto', 'statsmodels' (the normal-theory "
-                    + "inference of the ATE and the ATT, always computed) or 'bootstrap'")
+        # (econml's words, _cate_estimator.py `_get_inference`: 'debiasedlasso' and 'blb' are the options of the learners whose
+        # final model is a sparse linear one or a forest, SparseLinearDRLearner and ForestDRLearner)
+        raise Error("ValueError: DRLearner: Inference option not recognized; valid values are ['bootstrap', 'statsmodels', "
+                    + "'auto'] or None")
     if not call[].y.given():
         raise Error("TypeError: DRLearner.fit() missing 1 required positional argument: 'Y'")
     var held_y = List[Float64]()
@@ -1681,7 +1683,8 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     opts.begin(tails)
     var ta = opts.array(0, 1, 2)
     if opts.word(3) != 0.0 and opts.word(3) != Float64(CAUSAL_FORM_BOOTSTRAP):
-        raise Error("NotImplementedError: " + who + ": inference must be None or 'bootstrap'")
+        # (econml's words, _cate_estimator.py `_get_inference`: a meta-learner's options are bootstrap's alone)
+        raise Error("ValueError: " + who + ": Inference option not recognized; valid values are ['bootstrap'] or None")
     if not call[].y.given():
         raise Error("TypeError: " + who + ".fit() missing 1 required positional argument: 'Y'")
     var held_y = List[Float64]()
