@@ -2322,8 +2322,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   written in it keep their float64 digits, so SciPy's default tolerances are met; on a GPU without float64 (Apple's) that is slower per evaluation. For samples: `romb` and `cumulative_simpson`. The rules
   themselves: `newton_cotes`, `lebedev_rule` and `special.roots_legendre`.
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
-  programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.PPoly(sol["c"], sol["x"])` evaluates
-  its solution and the derivatives.
+  programs; unknown parameters, the singular term and the growing mesh are SciPy's.
+  `interpolate.PPoly(sol["c"], sol["x"])` evaluates its solution and the derivatives.
 - **SciPy's interpolator classes**, in `mojolearn.interpolate` and every language package: `CubicSpline`,
   `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly` and `BSpline` with their `derivative`,
   `antiderivative`, `integrate`, `roots` and `solve`; `interp1d`, `RegularGridInterpolator`, `RBFInterpolator`,

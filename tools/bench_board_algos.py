@@ -3336,6 +3336,11 @@ def _ours_class(lane):
             obj = nxt
             if obj is None:
                 break
+        if obj is None:
+            # (a function that only a class's method spells, tools/ops/method_bodies.py: the row times the method's body)
+            module, _, leaf = name.rpartition(".")
+            bodies = getattr(sys.modules.get(ml.__name__ + "._generated_functions"), "METHOD_BODIES", {})
+            obj = bodies.get(module, {}).get(leaf)
         if obj is not None:
             return name, obj
     raise Skipped("SKIPPED: not served by the C library (mojolearn_capi %s offers none of %s)" % (

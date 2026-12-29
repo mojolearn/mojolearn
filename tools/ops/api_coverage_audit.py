@@ -856,10 +856,11 @@ def main(argv=None):
         write_tsv(args.out, rows, problems)
     g = s["gaps"]
     print("api_coverage_audit: entries %d (public functions %d, method bodies %d); verify %d "
-          "(+%d absent by design); cpu %d; gpu or cpu-only %d; fault %d; NONE verify %d cpu %d gpu %d fault %d; problems %d; arms %d (missing patches %d); workers %d"
-          % (s["entries"], s["public_functions"], s["method_bodies"], s["with_verify"],
-             s["verify_by_design"], s["with_cpu"], s["with_gpu_or_cpu_only"], s["with_fault"], g["verify"], g["cpu"], g["gpu"], g["fault"], s["problems"], s["arms"],
-             s["missing_patches"], s["workers"]))
+          "(+%d absent by design); cpu %d; gpu or cpu-only %d; fault %d; "
+          "NONE verify %d cpu %d gpu %d fault %d; problems %d; arms %d (missing patches %d); workers %d"
+          % (s["entries"], s["public_functions"], s["method_bodies"], s["with_verify"], s["verify_by_design"],
+             s["with_cpu"], s["with_gpu_or_cpu_only"], s["with_fault"], g["verify"], g["cpu"], g["gpu"], g["fault"],
+             s["problems"], s["arms"], s["missing_patches"], s["workers"]))
     return 1 if any(g.values()) or problems else 0
 
 
