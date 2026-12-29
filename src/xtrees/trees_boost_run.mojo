@@ -183,7 +183,7 @@ def _rte_targets_f32(src: Int, dst: Int, n: Int):
 
 
 def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, n: Int, d: Int, row_major: Bool,
-                device_scan: Bool, seed: Int, kept_trees: Int = 0) raises -> Int:
+                device_scan: Bool, seed: Int, kept_trees: Int = 0, x_missing: Bool = False) raises -> Int:
     """`RandomTreesEmbedding.fit`'s forest fit on typed values: the uniform
     targets (`rte_targets_run`, stream 0 of `seed`), their float32 words,
     the ExtraTreesRegressor request (`forest_request` over the forest's
@@ -195,7 +195,8 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, 
     configuration with another criterion is refused. (Lane w665, THE WARM START: `kept_trees` > 0 fits only trees
     kept_trees .. n_estimators - 1, the request's tree count and tree start, as the forest member's warm fit does:
     the targets are the same words, stream 0 of `seed`, so each new tree is the one a cold fit builds at its index;
-    0, every caller before it, fits the whole forest as before.)"""
+    0, every caller before it, fits the whole forest as before.) (Lane w1101b: `x_missing`, the caller's scan of X
+    found a NaN and no infinity, is the request's XF_SHAPE_X_MISSING: the image's missing-value form.)"""
     if forest_target_need(config) != FOREST_TARGET_ANY:
         raise Error("an embedding's forest fits squared_error")
     var u = List[Float64](length=max(n, 1), fill=0.0)
@@ -208,6 +209,7 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, 
     if kept_trees > 0:
         forest_set_trees(request, config.ints[XF_P_TREES] - kept_trees)
         request.tree_start = kept_trees
+    request.x_missing = x_missing
     var handle = forest_fit_core(forest, False, row_major, request, device_scan)
     _ = len(y)  # the fit above read the targets through their address
     _ = len(request)

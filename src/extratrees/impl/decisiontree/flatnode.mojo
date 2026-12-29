@@ -383,6 +383,12 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     2 x targets words a node, each target's [q, z] at its own scale in target order; the export dequantizes them
     (ensemble/forest_export_binding_impl.mojo `forest_export_target_moments`)."""
 
+    var missing_left: List[UInt8]
+    """(lane w1101b) A fit whose X held a NaN only, else empty: one byte a node, 1 when a missing value goes to the
+    node's LEFT child (batched_levelalgo/missing_draw.mojo `et_missing_side`: the side the split's cell drew when the
+    node held a missing row in its split column, else the child with more training rows), a leaf's byte 0. The export
+    hands them on as its ninth array (ensemble/forest_export_binding_impl.mojo `forest_export_missing_sides`)."""
+
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, num_outputs: Int32,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
                  var leaf_units: List[Int32]):
@@ -398,6 +404,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.label_scale = Float32(0)
         self.weight_scale = Float32(0)
         self.target_scales = List[Float32]()
+        self.missing_left = List[UInt8]()
 
     def num_nodes(self) -> Int:
         """Not in their struct; they call `tree.sparsetree.size()`

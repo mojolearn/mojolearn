@@ -67,14 +67,17 @@ def member_nonfinite_named(text: String, u: Int) raises:
 def member_tree_takes_missing(plan: MemberPlan) -> Bool:
     """Whether `plan` is a tree or a forest whose fit takes a NaN in X as a missing value (lane w1101): the forest
     member's rule (ensemble/forest_member_run.mojo `_takes_missing`) said of its plan words, word 0 the kind (4: a
-    RandomTreesEmbedding, which takes none) and word 1 the layout (0: the binned builder of RandomForest* and
-    DecisionTree* with splitter='best'; else the random-threshold builder of ExtraTrees*, ExtraTree* and
-    splitter='random'), by ensemble/missing_side.mojo FOREST_MISSING_*. A few compares."""
+    RandomTreesEmbedding, whose forest is the ExtraTrees layout's: it takes a NaN since lane w1101b) and word 1 the
+    layout (0: the binned builder of RandomForest* and DecisionTree* with splitter='best'; else the random-threshold
+    builder of ExtraTrees*, ExtraTree* and splitter='random'), by ensemble/missing_side.mojo FOREST_MISSING_*. A few
+    compares."""
     if (plan.family != MEMBER_FAMILY_FOREST and plan.family != MEMBER_FAMILY_TREE
             and plan.family != MEMBER_FAMILY_EXTRA_TREES):
         return False
-    if len(plan.params) < 2 or plan.params[0] == 4.0:
+    if len(plan.params) < 2:
         return False
+    if plan.params[0] == 4.0:
+        return FOREST_MISSING_ET
     return FOREST_MISSING_ET if plan.params[1] != 0.0 else FOREST_MISSING_RF
 
 

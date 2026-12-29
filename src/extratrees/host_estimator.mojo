@@ -190,6 +190,7 @@ def fit_extra_trees_classifier_host_exact(
         rw.q.copy(),
         rw.min_weight_units,
         weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
+        missing=config.x_missing,  # (lane w1101b) X holds a NaN: the trees' missing-value form
         mono_addr=config.monotonic,  # lane w707
     )
     var bound = depth_cap_bound(forest, plan)
@@ -253,6 +254,7 @@ def fit_extra_trees_classifier_host_multi(
         Int(n_outputs),
         Int(stride),
         weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
+        missing=config.x_missing,  # (lane w1101b) X holds a NaN: the trees' missing-value form
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -320,6 +322,7 @@ def fit_extra_trees_regressor_host_exact(
         rw.q.copy(),
         rw.min_weight_units,
         weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
+        missing=config.x_missing,  # (lane w1101b) X holds a NaN: the trees' missing-value form
         mono_addr=config.monotonic,  # lane w707
     )
     var bound = depth_cap_bound(forest, plan)
@@ -382,6 +385,7 @@ def fit_extra_trees_regressor_host_multi(
         1,
         Int(scales.unsafe_ptr()),
         weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
+        missing=config.x_missing,  # (lane w1101b) X holds a NaN: the trees' missing-value form
     )
     _ = len(scales)  # read through its address by every tree above
     var bound = depth_cap_bound(forest, plan)

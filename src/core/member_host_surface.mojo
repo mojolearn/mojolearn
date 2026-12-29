@@ -373,10 +373,11 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         if embedding and operation != MEMBER_OP_FIT:
             return
         # (lane w1101) MISSING VALUES: the tree families take a NaN in X (a fit as a missing value where its kind does,
-        # a prediction by the model's missing sides) and no infinity; LINEAR and the embedding take neither. The scan is
+        # a prediction by the model's missing sides) and no infinity; LINEAR takes neither ((lane w1101b) the embedding
+        # takes a NaN as its forest's layout does). The scan is
         # the one this branch made; the second test runs for an X that is not finite alone. (A caller that deferred X
         # to the member, `member_host_x_deferred`, makes no scan here: every fit, predict and score through the door.)
-        var takes_nan = family != MEMBER_FAMILY_LINEAR and not embedding
+        var takes_nan = family != MEMBER_FAMILY_LINEAR
         if not x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                 _F32P(unsafe_from_address=x.data), x.rows * x.cols):
             if not takes_nan or host_any_inf_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):

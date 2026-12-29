@@ -137,7 +137,8 @@ from core.fit_loop_clock import FitLoop
 # v6 (lane trees-multioutput, 2026-12-09): XF_W_OUTPUTS joined the XF_FIT words.
 # v7 (lane trees-multi2, 2026-12-09): XF_RESIDENT_LABELS / XF_RESIDENT_ROWS take an optional output-groups int; the
 #     XF_W_OUTPUTS word also carries a multi-output regressor's targets and the ExtraTrees images' multi-output fits.
-comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v7"
+# v8 (lane w1101b, 2026-12-29): shape bit XF_SHAPE_X_MISSING (the caller's scan of X found a NaN and no infinity).
+comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v8"
 
 comptime XF_CAPS = 0
 comptime XF_NUMERIC_MODE = 1
@@ -232,6 +233,12 @@ comptime XF_SHAPE_Y_CODES = 4
 #: (features x (1 + n_trees) float32: the forest's vector, then tree after tree; the importance bodies' `per_tree`).
 #: Asked by a Bagging's batched forest only (its member trees' feature_importances_)
 comptime XF_SHAPE_TREE_IMPORTANCE = 8
+#: (lane w1101b) THE CALLER TESTED X: its one scan of the host words the fit reads found a NaN and no infinity
+#: (ensemble/forest_member_run.mojo `_fit_x_test`). An image that makes no scan of its own (the ExtraTrees images:
+#: the random-threshold builder's missing-value form, extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo)
+#: fits by its missing-value form on this word and scans nothing; an image that scans X itself (the RF images)
+#: does not read it. Never set for an X the caller did not test.
+comptime XF_SHAPE_X_MISSING = 16
 
 #: the most export metadata words an image reports (ET: six)
 comptime XF_META_MAX = 8
@@ -284,6 +291,8 @@ struct ForestFitArgs(Movable, Sized):
     var tree_importance: Bool
     #: XF_W_MONOTONIC (lane w652): the address of the fit's n_cols Int32 constraint words, 0 for none
     var monotonic: Int
+    #: XF_SHAPE_X_MISSING (lane w1101b): the caller's scan of X found a NaN and no infinity
+    var x_missing: Bool
 
     def __init__(out self, x: Int, y: Int, var ints: List[Int], var floats: List[Float64], var bad: List[UInt8],
                  criterion: Int) raises:
@@ -315,6 +324,7 @@ struct ForestFitArgs(Movable, Sized):
         self.outputs = 0
         self.tree_importance = False
         self.monotonic = 0
+        self.x_missing = False
 
     def __len__(self) -> Int:
         return len(self.ints)
@@ -363,7 +373,8 @@ def forest_fit_words(args: ForestFitArgs, shape: Int) -> List[Int]:
     words[XF_W_Y] = args.y
     words[XF_W_FLAGS] = Int(args.bad.unsafe_ptr()) if len(args.bad) else 0
     words[XF_W_SHAPE] = (shape | (XF_SHAPE_Y_CODES if args.y_codes else 0)
-                         | (XF_SHAPE_TREE_IMPORTANCE if args.tree_importance else 0))
+                         | (XF_SHAPE_TREE_IMPORTANCE if args.tree_importance else 0)
+                         | (XF_SHAPE_X_MISSING if args.x_missing else 0))
     words[XF_W_CRITERION] = args.criterion
     words[XF_W_WEIGHTS] = args.weights
     words[XF_W_TREE_START] = args.tree_start
@@ -419,6 +430,7 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.loop = a[unsafe_offset=XF_W_LOOP]
     args.y_codes = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
     args.tree_importance = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
+    args.x_missing = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_X_MISSING) != 0
     args.outputs = a[unsafe_offset=XF_W_OUTPUTS]
     args.monotonic = a[unsafe_offset=XF_W_MONOTONIC]
     return args^

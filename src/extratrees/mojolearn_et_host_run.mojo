@@ -26,7 +26,7 @@ from ensemble.forest_multi_output import multi_output_gather_rows
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
-    forest_export_moments_address,
+    forest_export_moments_address, forest_export_missing_address,
 )
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
@@ -73,7 +73,8 @@ same order (that docstring is the contract; slot 20 is `device`, 21 the
 criterion code)."""
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
-comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV4", 3]
+# V5 / 4 (lane w1101b): the kept trees gained `missing_left` (TreeMetaDataNode, a fit whose X held a NaN).
+comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV5", 4]
 
 
 def _read_x_col_major(
@@ -279,6 +280,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
+    var xp = forest_export_missing_address(dst)  # (lane w1101b) the nodes' missing sides, given a ninth
     var op = i32_ptr(dst[0])
     var cp = i32_ptr(dst[1])
     var tp = f32_ptr(dst[2])
@@ -289,7 +291,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp, xp)
     except problem:
         failed = True
         words = String(problem)

@@ -15,6 +15,9 @@ from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 from extratrees.checks.pcg_rng import SplitKey, key_for, uniform_float
+# (lane w1101b) MISSING VALUES: the side a cell's missing rows take and the words the MISSING forms below compare
+from ensemble.missing_side import missing_is
+from extratrees.impl.decisiontree.batched_levelalgo.missing_draw import et_goes_left, et_missing_left, et_missing_value
 from extratrees.impl.decisiontree.batched_levelalgo.dataset import Dataset
 from extratrees.impl.decisiontree.batched_levelalgo.split import (
     Split,
@@ -108,13 +111,23 @@ def _search_rows_per_thread() -> Int:
     return 1
 
 
-def partition_samples(
+def partition_samples[MISSING: Bool = False](
     dataset: Dataset,
     split: Split,
     work_item: NodeWorkItem,
     tpb: Int = TPB_DEFAULT,
+    seed: UInt64 = 0,
+    tree_id: Int32 = 0,
 ):
-    """Partition `row_ids` into left/right by the best split, in place."""
+    """Partition `row_ids` into left/right by the best split, in place.
+
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN): a missing value goes to the side its cell drew
+    (`et_goes_left` under `key_for(seed, tree_id, node, column)`; the two last arguments are read by that form only).
+    MISSING False: the statements it ran."""
+    comptime if MISSING:
+        var side_key = key_for(seed, UInt32(Int(tree_id)), UInt32(Int(work_item.idx)), UInt32(Int(split.colid)))
+        _partition_samples_missing(dataset, split, work_item, side_key)
+        return
     var row_ids = dataset.row_ids
     var range_start = Int(work_item.instances.begin)
     var range_len = Int(work_item.instances.count)
@@ -189,6 +202,27 @@ def partition_samples(
             var b = row_ids[unsafe_offset= rcomp[tid]]
             row_ids[unsafe_offset= lcomp[tid]] = b
             row_ids[unsafe_offset= rcomp[tid]] = a
+
+
+def _partition_samples_missing(dataset: Dataset, split: Split, work_item: NodeWorkItem, key: SplitKey):
+    """`partition_samples` of a fit whose X holds a NaN (lane w1101b; the host column): scikit-learn's
+    `partition_samples` (`_partitioner.pyx:217-:246`), a row to the left when `et_goes_left` says so (a missing value
+    by its cell's drawn side). The order within a side is read by nothing (every later pass takes integer sums and
+    extremes over a node's rows), and the left rows number `split.n_left`: the score pass counted them by the same
+    rule (`node_feature_score_host[True]`). Never called by a fit without a NaN."""
+    var row_ids = dataset.row_ids
+    var lo = Int(work_item.instances.begin)
+    var hi = lo + Int(work_item.instances.count)
+    var col_base = Int(split.colid) * Int(dataset.m)
+    var quesval = split.quesval
+    while lo < hi:  # native data loop (the node's rows)
+        var row = row_ids[unsafe_offset=lo]
+        if et_goes_left(dataset.data[unsafe_offset = col_base + Int(row)], quesval, key):
+            lo += 1
+        else:
+            hi -= 1
+            row_ids[unsafe_offset=lo] = row_ids[unsafe_offset=hi]
+            row_ids[unsafe_offset=hi] = row
 
 
 comptime FEATURE_THRESHOLD: Float32 = 1e-7
@@ -1162,7 +1196,7 @@ def empty_scored_candidate(status: Int32, n_acc: Int) -> ScoredCandidate:
     )
 
 
-def node_feature_score_host(
+def node_feature_score_host[MISSING: Bool = False](
     data: MutPointer[Float32, MutAnyOrigin],
     row_ids: MutPointer[Int32, MutAnyOrigin],
     labels_q: MutPointer[Int32, MutAnyOrigin],
@@ -1182,6 +1216,10 @@ def node_feature_score_host(
     stride: Int = 0,
 ) -> ScoredCandidate:
     """Steps 2, 3 and 4 of DEVIATION 137 for ONE (node, feature), sequentially.
+
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN): the device score and finalize passes' MISSING forms
+    (missing_draw.mojo): a cell with missing rows is scored, a missing value on the side the cell drew. MISSING
+    False: every statement it ran.
 
     lane trees-multi2: a MULTI-OUTPUT classifier (`n_out` > 1): `labels_q` the rows x `n_out` codes, `n_acc` =
     `n_out * stride` accumulators; each row tallied once per output, then the device finalize's MULTI arm
@@ -1208,8 +1246,9 @@ def node_feature_score_host(
     if multi_reg:
         n_slots = n_out + (1 if weighted_reg else 0)
     var row_w = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr if row_w_addr != 0 else Int(labels_q))
-    if extent.n_missing != Int32(0):
-        return empty_scored_candidate(SCORE_STATUS_MISSING_REFUSED, n_slots)
+    comptime if not MISSING:
+        if extent.n_missing != Int32(0):
+            return empty_scored_candidate(SCORE_STATUS_MISSING_REFUSED, n_slots)
     if node_feature_is_constant(extent, Int32(range_len)):
         return empty_scored_candidate(SCORE_STATUS_CONSTANT, n_slots)
 
@@ -1228,10 +1267,17 @@ def node_feature_score_host(
     if n_out > 1:
         # audit trees-multi2 A: a multi-output cell's row loop is its own (`_multi_rows_host`), chosen once per cell;
         # the one-output loop below is the one it was, with no per-row multi-output test
-        _multi_rows_host(
-            data, row_ids, labels_q, row_w, col_offset, range_start, range_len, threshold, n_out, stride,
-            is_classification, weighted, weighted_reg, acc_left, acc_total, n_left, n_total,
-        )
+        comptime if MISSING:
+            _multi_rows_host[True](
+                data, row_ids, labels_q, row_w, col_offset, range_start, range_len, threshold, n_out, stride,
+                is_classification, weighted, weighted_reg, acc_left, acc_total, n_left, n_total,
+                key.seed, key.subsequence,
+            )
+        else:
+            _multi_rows_host(
+                data, row_ids, labels_q, row_w, col_offset, range_start, range_len, threshold, n_out, stride,
+                is_classification, weighted, weighted_reg, acc_left, acc_total, n_left, n_total,
+            )
     var one_stop = range_start + range_len if n_out <= 1 else range_start
     for p in range(range_start, one_stop):
         var row = Int(row_ids[unsafe_offset=p])
@@ -1239,6 +1285,9 @@ def node_feature_score_host(
         var lab = Int(labels_q[unsafe_offset=row])
         n_total += 1
         var goes_left = v <= threshold
+        comptime if MISSING:
+            if missing_is(v):
+                goes_left = et_missing_left(key)
         if is_classification:
             if lab >= 0 and lab < n_acc:
                 var wq = Int32(1)
@@ -1379,7 +1428,7 @@ def node_feature_score_host(
     )
 
 
-def _multi_rows_host(
+def _multi_rows_host[MISSING: Bool = False](
     data: MutPointer[Float32, MutAnyOrigin],
     row_ids: MutPointer[Int32, MutAnyOrigin],
     labels_q: MutPointer[Int32, MutAnyOrigin],
@@ -1397,16 +1446,23 @@ def _multi_rows_host(
     mut acc_total: List[Int32],
     mut n_left: Int,
     mut n_total: Int,
+    key_seed: UInt64 = 0,
+    key_subsequence: UInt64 = 0,
 ):
     """A multi-output cell's rows on the host (lane trees-multi2; its own loop since audit trees-multi2 A, so the
     one-output loop of `node_feature_score_host` carries no per-row multi-output test). Classifier: the device's MULTI
     score arm (one accumulator per output, output o's code in output o's classes, 1 or the row's weight units);
-    regressor: the device's MULTI regression arm (each target's fixed-point label sum, the weight units last)."""
+    regressor: the device's MULTI regression arm (each target's fixed-point label sum, the weight units last).
+    MISSING (lane w1101b, comptime): a missing value on the side the cell drew, the cell's key in the two last
+    arguments (read by that form only)."""
     for p in range(range_start, range_start + range_len):  # native data loop (the cell's rows)
         var row = Int(row_ids[unsafe_offset=p])
         var v = data[unsafe_offset = col_offset + row]
         n_total += 1
         var goes_left = v <= threshold
+        comptime if MISSING:
+            if missing_is(v):
+                goes_left = et_missing_left(SplitKey(key_seed, key_subsequence))
         if is_classification:
             var mwq = Int32(1)
             if weighted:
@@ -1743,6 +1799,7 @@ def _node_feature_score_body[
     WEIGHTED: Bool,
     MULTI: Bool = False,
     WIDE: Bool = False,
+    MISSING: Bool = False,
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -1770,6 +1827,12 @@ def _node_feature_score_body[
     stride_in: Int32 = 0,
 ):
     """Steps 2, 3 and 4 of DEVIATION 137: skip, draw, and accumulate.
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN, chosen once per fit): a cell with missing rows is
+    scored (scikit-learn's random splitter, `_splitter.pyx:607-:700`; missing_draw.mojo): its constant test counts
+    them, its threshold is the draw every cell makes over the non-missing extremes, and each missing value is compared
+    as the word that takes the cell's drawn side (`et_missing_value`). Three additions under `comptime if MISSING`,
+    one of them in the row loop (one bit test a row; the draw only for a row that is missing). MISSING False: the
+    statements below are those every kernel ran.
     MULTI (lane trees-multi2, comptime; classification only): a multi-output
     classifier, `labels_q` the rows x `n_out_in` codes (row-major, each in
     [0, `stride_in`)), the cell's accumulators `n_out_in * stride_in` (output
@@ -1829,8 +1892,12 @@ def _node_feature_score_body[
         in_max[unsafe_offset=slot],
         in_n_missing[unsafe_offset=slot],
     )
+    comptime if MISSING:
+        extent.n_missing = Int32(0)  # (lane w1101b) a cell with missing rows is scored: the refusal below is the other form's
     if extent.n_missing != Int32(0):
         return
+    comptime if MISSING:
+        extent.n_missing = in_n_missing[unsafe_offset=slot]  # the constant test counts the missing rows
     var constant: Bool
     constant = node_feature_is_constant(extent, Int32(range_len))
     if constant:
@@ -1905,6 +1972,10 @@ def _node_feature_score_body[
         comptime if WEIGHTED:
             wq = row_w[unsafe_offset=row]
         n_seen += 1
+        comptime if MISSING:
+            # (lane w1101b) a missing value is compared as the word that takes the cell's drawn side (missing_draw.mojo)
+            if missing_is(v):
+                v = et_missing_value(key, threshold)
 
         var goes_left: Bool
         goes_left = v <= threshold
@@ -2040,7 +2111,7 @@ def _node_feature_score_body[
 
 
 def node_feature_score_kernel[
-    TPB: Int, MAX_ACC: Int, CLASSIFICATION: Bool, ROW_MAJOR: Bool = False
+    TPB: Int, MAX_ACC: Int, CLASSIFICATION: Bool, ROW_MAJOR: Bool = False, MISSING: Bool = False
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -2066,8 +2137,9 @@ def node_feature_score_kernel[
 ):
     """Steps 2, 3 and 4 of DEVIATION 137: skip, draw, and accumulate.
     The unweighted kernel: `_node_feature_score_body` with WEIGHTED off
-    (`labels_q` stands in for the unread weight pointer)."""
-    _node_feature_score_body[TPB, MAX_ACC, CLASSIFICATION, ROW_MAJOR, False](
+    (`labels_q` stands in for the unread weight pointer). MISSING (lane w1101b): the body's form for a fit whose X
+    holds a NaN; False is the kernel as it was."""
+    _node_feature_score_body[TPB, MAX_ACC, CLASSIFICATION, ROW_MAJOR, False, MISSING=MISSING](
         out_n_left,
         out_n_total,
         out_acc_left,
@@ -2094,7 +2166,7 @@ def node_feature_score_kernel[
 
 
 def node_feature_score_weighted_kernel[
-    TPB: Int, MAX_ACC: Int, ROW_MAJOR: Bool = False
+    TPB: Int, MAX_ACC: Int, ROW_MAJOR: Bool = False, MISSING: Bool = False
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -2121,8 +2193,9 @@ def node_feature_score_weighted_kernel[
 ):
     """The classification score pass with row weights (lane sk-kernels):
     `row_w[row]` is the row's fixed-point weight (`DeviceDataset.d_weights`),
-    added to its class accumulators in place of 1."""
-    _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, True](
+    added to its class accumulators in place of 1. MISSING (lane w1101b): the body's form for a fit whose X holds a
+    NaN."""
+    _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, True, MISSING=MISSING](
         out_n_left,
         out_n_total,
         out_acc_left,
@@ -2149,7 +2222,7 @@ def node_feature_score_weighted_kernel[
 
 
 def node_feature_score_multi_kernel[
-    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, ROW_MAJOR: Bool = False, WIDE: Bool = False
+    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, ROW_MAJOR: Bool = False, WIDE: Bool = False, MISSING: Bool = False
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -2180,8 +2253,9 @@ def node_feature_score_multi_kernel[
     `labels_q` the rows x `n_out_in` codes, `n_acc_in` = `n_out_in * stride_in` accumulators a cell; WEIGHTED: each
     row's fixed-point weight `row_w[row]` in place of 1 (unweighted: `row_w` is unread; the caller passes `labels_q`).
     Launched only for a multi-output fit; the single-output kernels above are untouched. WIDE (audit trees-multi2 B):
-    a cell of more than `MAX_ACC` accumulators, added to the global cell words (the body's docstring)."""
-    _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, WEIGHTED, True, WIDE](
+    a cell of more than `MAX_ACC` accumulators, added to the global cell words (the body's docstring). MISSING (lane
+    w1101b): the body's form for a fit whose X holds a NaN."""
+    _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, WEIGHTED, True, WIDE, MISSING](
         out_n_left,
         out_n_total,
         out_acc_left,
@@ -2210,7 +2284,7 @@ def node_feature_score_multi_kernel[
 
 
 def node_feature_score_multi_reg_kernel[
-    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool = False
+    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool = False, MISSING: Bool = False
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -2241,8 +2315,9 @@ def node_feature_score_multi_reg_kernel[
     labels, `n_acc_in` = `n_out_in` (+1 WEIGHTED: the weight units) accumulators a cell; WIDE a cell of more than
     `MAX_ACC`, added to the global cell words. Column-major X (the single-output tiled regression kernels are not
     used for several targets: their one-accumulator tile is the single-output form). Launched only for a
-    multi-output regressor fit; the single-output kernels are untouched."""
-    _node_feature_score_body[TPB, MAX_ACC, False, False, WEIGHTED, True, WIDE](
+    multi-output regressor fit; the single-output kernels are untouched. MISSING (lane w1101b): the body's form for a
+    fit whose X holds a NaN."""
+    _node_feature_score_body[TPB, MAX_ACC, False, False, WEIGHTED, True, WIDE, MISSING](
         out_n_left,
         out_n_total,
         out_acc_left,
@@ -2271,7 +2346,7 @@ def node_feature_score_multi_reg_kernel[
 
 
 def node_feature_score_weighted_reg_kernel[
-    TPB: Int, MAX_ACC: Int, ROW_MAJOR: Bool = False
+    TPB: Int, MAX_ACC: Int, ROW_MAJOR: Bool = False, MISSING: Bool = False
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -2299,8 +2374,8 @@ def node_feature_score_weighted_reg_kernel[
     """The regression score pass with row weights (lane sk-final):
     `labels_q[row]` is the row's quantized `w * y`, `row_w[row]` its
     quantized weight; each cell publishes the two sums in slots 0 and 1
-    (`n_acc_in` = 2)."""
-    _node_feature_score_body[TPB, MAX_ACC, False, ROW_MAJOR, True](
+    (`n_acc_in` = 2). MISSING (lane w1101b): the body's form for a fit whose X holds a NaN."""
+    _node_feature_score_body[TPB, MAX_ACC, False, ROW_MAJOR, True, MISSING=MISSING](
         out_n_left,
         out_n_total,
         out_acc_left,
@@ -2498,7 +2573,7 @@ def node_feature_score_reg_tiled_kernel[
 
 @always_inline
 def _node_feature_score_finalize_body[
-    MAX_ACC: Int, CLASSIFICATION: Bool, WEIGHTED: Bool, MULTI: Bool = False
+    MAX_ACC: Int, CLASSIFICATION: Bool, WEIGHTED: Bool, MULTI: Bool = False, MISSING: Bool = False
 ](
     out_status: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -2524,6 +2599,10 @@ def _node_feature_score_finalize_body[
     stride_in: Int32 = 0,
 ):
     """Publish each cell's status, threshold and score.
+
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN): a cell with missing rows was scored
+    (`_node_feature_score_body`'s MISSING form) and is published as any other; its constant test counts them. Two
+    additions under `comptime if MISSING`, once a cell. MISSING False: the statements below are those every kernel ran.
 
     MULTI (lane trees-multi2, comptime; classification): `n_out_in` outputs of `stride_in` accumulators each. The
     node's total (rows, or WEIGHTED its weight units) is output 0's (every output holds the same rows); a node is pure
@@ -2575,10 +2654,14 @@ def _node_feature_score_finalize_body[
             in_max[unsafe_offset=slot],
             in_n_missing[unsafe_offset=slot],
         )
+        comptime if MISSING:
+            extent.n_missing = Int32(0)  # (lane w1101b) a cell with missing rows was scored: no refusal
         if extent.n_missing != Int32(0):
             out_status[unsafe_offset=slot] = SCORE_STATUS_MISSING_REFUSED
             slot += stride
             continue
+        comptime if MISSING:
+            extent.n_missing = in_n_missing[unsafe_offset=slot]  # the constant test counts the missing rows
         var constant: Bool
         constant = node_feature_is_constant(extent, Int32(range_len))
         if constant:
@@ -2799,7 +2882,7 @@ def _node_feature_score_finalize_body[
 
 
 def node_feature_score_finalize_kernel[
-    MAX_ACC: Int, CLASSIFICATION: Bool
+    MAX_ACC: Int, CLASSIFICATION: Bool, MISSING: Bool = False
 ](
     out_status: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -2822,8 +2905,9 @@ def node_feature_score_finalize_kernel[
     min_samples_leaf_in: Int32,
 ):
     """Publish each cell's status, threshold and score
-    (`_node_feature_score_finalize_body`, unweighted)."""
-    _node_feature_score_finalize_body[MAX_ACC, CLASSIFICATION, False](
+    (`_node_feature_score_finalize_body`, unweighted). MISSING (lane w1101b): the body's form for a fit whose X
+    holds a NaN."""
+    _node_feature_score_finalize_body[MAX_ACC, CLASSIFICATION, False, MISSING=MISSING](
         out_status,
         out_threshold,
         out_gini_num,
@@ -2847,7 +2931,7 @@ def node_feature_score_finalize_kernel[
     )
 
 
-def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool](
+def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool, MISSING: Bool = False](
     out_status: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
     out_gini_num: MutPointer[Int64, MutAnyOrigin],
@@ -2872,8 +2956,9 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool](
     stride_in: Int32,
 ):
     """The MULTI-OUTPUT classification finalize pass (lane trees-multi2; `_node_feature_score_finalize_body`'s MULTI
-    arm, WEIGHTED over the fixed-point weight units). Launched only for a multi-output fit."""
-    _node_feature_score_finalize_body[MAX_ACC, True, WEIGHTED, True](
+    arm, WEIGHTED over the fixed-point weight units). Launched only for a multi-output fit. MISSING (lane w1101b): the
+    body's form for a fit whose X holds a NaN."""
+    _node_feature_score_finalize_body[MAX_ACC, True, WEIGHTED, True, MISSING](
         out_status,
         out_threshold,
         out_gini_num,
@@ -2899,7 +2984,7 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool](
     )
 
 
-def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool](
+def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool, MISSING: Bool = False](
     out_status: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
     out_gini_num: MutPointer[Int64, MutAnyOrigin],
@@ -2924,8 +3009,9 @@ def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool](
 ):
     """The MULTI-OUTPUT regression finalize pass (audit trees-multi2, the multi-output ExtraTreesRegressor;
     `_node_feature_score_finalize_body`'s MULTI regression arm, WEIGHTED over the weight units in the cell's last
-    slot). Launched only for a multi-output regressor fit."""
-    _node_feature_score_finalize_body[MAX_ACC, False, WEIGHTED, True](
+    slot). Launched only for a multi-output regressor fit. MISSING (lane w1101b): the body's form for a fit whose X
+    holds a NaN."""
+    _node_feature_score_finalize_body[MAX_ACC, False, WEIGHTED, True, MISSING](
         out_status,
         out_threshold,
         out_gini_num,
@@ -2951,7 +3037,7 @@ def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool](
     )
 
 
-def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int](
+def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int, MISSING: Bool = False](
     out_status: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
     out_gini_num: MutPointer[Int64, MutAnyOrigin],
@@ -2974,8 +3060,9 @@ def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int](
     min_weight_units: Int64,
 ):
     """The classification finalize pass over weighted accumulators (lane
-    sk-kernels; `_node_feature_score_finalize_body`'s WEIGHTED arm)."""
-    _node_feature_score_finalize_body[MAX_ACC, True, True](
+    sk-kernels; `_node_feature_score_finalize_body`'s WEIGHTED arm). MISSING (lane w1101b): the body's form for a fit
+    whose X holds a NaN."""
+    _node_feature_score_finalize_body[MAX_ACC, True, True, MISSING=MISSING](
         out_status,
         out_threshold,
         out_gini_num,
@@ -2999,7 +3086,7 @@ def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int](
     )
 
 
-def node_feature_score_finalize_weighted_reg_kernel[MAX_ACC: Int](
+def node_feature_score_finalize_weighted_reg_kernel[MAX_ACC: Int, MISSING: Bool = False](
     out_status: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
     out_gini_num: MutPointer[Int64, MutAnyOrigin],
@@ -3023,8 +3110,8 @@ def node_feature_score_finalize_weighted_reg_kernel[MAX_ACC: Int](
 ):
     """The regression finalize pass over (Z, W) accumulators (lane
     sk-final; `_node_feature_score_finalize_body`'s weighted regression
-    arm, `n_acc_in` = 2)."""
-    _node_feature_score_finalize_body[MAX_ACC, False, True](
+    arm, `n_acc_in` = 2). MISSING (lane w1101b): the body's form for a fit whose X holds a NaN."""
+    _node_feature_score_finalize_body[MAX_ACC, False, True, MISSING=MISSING](
         out_status,
         out_threshold,
         out_gini_num,

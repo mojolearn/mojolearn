@@ -69,6 +69,8 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
     split_not_valid,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.split import Split
+# (lane w1101b) MISSING VALUES: the column word a split carries through the partition of a fit whose X holds a NaN
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_column, missing_is, missing_side
 
 
 # THE FAULT ARMS of these kernels are patches in extratrees/checks/sabotage (w1084b_part_mb_*.patch), with rows in
@@ -111,6 +113,25 @@ def _goes_left(
     return 1 if data[unsafe_offset = col_offset + row] <= quesval else 0
 
 
+def _goes_left_missing(
+    data: MutPointer[Float32, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    slot: Int,
+    col_offset: Int,
+    quesval: Float32,
+    word: Int32,
+) -> Int32:
+    """`_goes_left` of a fit whose X holds a NaN (lane w1101b; the count and scatter passes' MISSING form): a missing
+    value goes to the side the split's column word carries (`et_missing_mark_kernel` wrote it there for the
+    partition: ensemble/missing_side.mojo's word, `4 * column + side`), every other value by `<= quesval`. Written
+    once, so the two passes cannot drift."""
+    var row = Int(row_ids[unsafe_offset=slot])
+    var v = data[unsafe_offset = col_offset + row]
+    if missing_is(v):
+        return 1 if missing_side(word) == Int32(MISSING_SIDE_LEFT) else 0
+    return 1 if v <= quesval else 0
+
+
 def _skip_node(
     work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
     splits: MutPointer[Split, MutAnyOrigin],
@@ -135,7 +156,7 @@ def _skip_node(
 
 
 def partition_count_kernel[
-    TPB: Int, ROWS: Int = 1, FLAGS: Bool = False
+    TPB: Int, ROWS: Int = 1, FLAGS: Bool = False, MISSING: Bool = False
 ](
     blk_left: MutPointer[Int32, MutAnyOrigin],
     row_ids: MutPointer[Int32, MutAnyOrigin],
@@ -154,6 +175,10 @@ def partition_count_kernel[
     `workload[b]`, and covers rows `[offset_blockid * TPB, +TPB)` of that
     node -- the same tiling `build_workload_info` counted with
     `n_blocks_per_node = ceildiv(count, tpb)`.
+
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN, chosen once per fit): the split's column word carries
+    the side its missing rows take (`_goes_left_missing`); the column is the word's. MISSING False: the statements it
+    ran.
     """
     var b = Int(block_idx.x)
     var tid = Int(thread_idx.x)
@@ -181,6 +206,8 @@ def partition_count_kernel[
     var range_len = Int(work_items[unsafe_offset=nid].instances.count)
     var col_offset = Int(splits[unsafe_offset=nid].colid) * Int(m_in)
     var quesval = splits[unsafe_offset=nid].quesval
+    comptime if MISSING:
+        col_offset = Int(missing_column(splits[unsafe_offset=nid].colid)) * Int(m_in)
 
     comptime if ROWS > 1:
         # ROWS consecutive rows per thread; the block covers TPB * ROWS.
@@ -188,10 +215,16 @@ def partition_count_kernel[
         var mine = Int32(0)
         for r in range(ROWS):
             if first + r < range_len:
-                mine += _goes_left(
-                    data, row_ids, range_start + first + r, col_offset,
-                    quesval,
-                )
+                comptime if MISSING:
+                    mine += _goes_left_missing(
+                        data, row_ids, range_start + first + r, col_offset,
+                        quesval, splits[unsafe_offset=nid].colid,
+                    )
+                else:
+                    mine += _goes_left(
+                        data, row_ids, range_start + first + r, col_offset,
+                        quesval,
+                    )
         var total = block_sum[block_size=TPB, broadcast=False](mine)
         if tid == 0:
             blk_left[unsafe_offset=b] = total
@@ -200,9 +233,15 @@ def partition_count_kernel[
     var row_index = ob * TPB + tid
     var flag = Int32(0)
     if row_index < range_len:
-        flag = _goes_left(
-            data, row_ids, range_start + row_index, col_offset, quesval
-        )
+        comptime if MISSING:
+            flag = _goes_left_missing(
+                data, row_ids, range_start + row_index, col_offset, quesval,
+                splits[unsafe_offset=nid].colid,
+            )
+        else:
+            flag = _goes_left(
+                data, row_ids, range_start + row_index, col_offset, quesval
+            )
         comptime if FLAGS:
             # ET_PART_FLAGS: the scatter reads this instead of re-gathering.
             flags[unsafe_offset = range_start + row_index] = UInt8(Int(flag))
@@ -285,7 +324,7 @@ def partition_scan_kernel[
 
 
 def partition_scatter_kernel[
-    TPB: Int, ROWS: Int = 1, FLAGS: Bool = False
+    TPB: Int, ROWS: Int = 1, FLAGS: Bool = False, MISSING: Bool = False
 ](
     row_ids_out: MutPointer[Int32, MutAnyOrigin],
     row_ids: MutPointer[Int32, MutAnyOrigin],
@@ -306,6 +345,8 @@ def partition_scatter_kernel[
     it" is the cross-block prefix from `blk_off` plus the within-block prefix
     from the same scan the count pass ran. Rows before this block within the
     node number exactly `offset_blockid * TPB`, because the tiling is dense.
+
+    MISSING (lane w1101b, comptime): as the count pass (`_goes_left_missing`, the column of the split's word).
     """
     var b = Int(block_idx.x)
     var tid = Int(thread_idx.x)
@@ -332,6 +373,8 @@ def partition_scatter_kernel[
     var col_offset = Int(splits[unsafe_offset=nid].colid) * Int(m_in)
     var quesval = splits[unsafe_offset=nid].quesval
     var n_left = Int(splits[unsafe_offset=nid].n_left)
+    comptime if MISSING:
+        col_offset = Int(missing_column(splits[unsafe_offset=nid].colid)) * Int(m_in)
 
     # (Sweep 2026-11-15: the folded C48 FUSED_OFFSETS prefix branch was removed here.)
     var block_left_before = blk_off[unsafe_offset=b]
@@ -345,10 +388,17 @@ def partition_scatter_kernel[
         var valid = 0
         for r in range(ROWS):
             if first + r < range_len:
-                var f = _goes_left(
-                    data, row_ids, range_start + first + r, col_offset,
-                    quesval,
-                )
+                var f: Int32
+                comptime if MISSING:
+                    f = _goes_left_missing(
+                        data, row_ids, range_start + first + r, col_offset,
+                        quesval, splits[unsafe_offset=nid].colid,
+                    )
+                else:
+                    f = _goes_left(
+                        data, row_ids, range_start + first + r, col_offset,
+                        quesval,
+                    )
                 flags[r] = f
                 mine += f
                 valid += 1
@@ -375,6 +425,11 @@ def partition_scatter_kernel[
     if row_index < range_len:
         comptime if FLAGS:
             flag = Int32(Int(flags[unsafe_offset = range_start + row_index]))
+        elif MISSING:
+            flag = _goes_left_missing(
+                data, row_ids, range_start + row_index, col_offset, quesval,
+                splits[unsafe_offset=nid].colid,
+            )
         else:
             flag = _goes_left(
                 data, row_ids, range_start + row_index, col_offset, quesval

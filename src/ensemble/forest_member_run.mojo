@@ -1925,9 +1925,10 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # (lane w1101) MISSING VALUES: an X the caller hands untested (MEMBER_X_UNTESTED: the public door in place of its
     # admission's scan, a meta-estimator whose X held a NaN) is tested here, where the image does not test the plane it
     # uploads: an infinity refused, a NaN left to the image's own scan, which takes the missing-aware fit for it. One
-    # flag test for every other fit
+    # flag test for every other fit. (Lane w1101b) `x_nan`: this scan found a NaN, said to the image in its request
+    var x_nan = False
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
-        _fit_x_test(slot, call, estimator, key)
+        x_nan = _fit_x_test(slot, call, estimator, key)
     # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): a y of `y.cols` >= 2 label outputs (the core's codes rows x
     # outputs and `call.class_counts`, lane labels-2d) on the RF layout grows one tree per draw over every output
     # (ensemble/forest_multi_output.mojo). One compare (`y.cols != 1`) for every other fit; the shape is admitted once.
@@ -2267,6 +2268,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     request.outputs = mo.n_outputs if mo.multi() else (targets if targets > 1 else 0)
     # XF_W_MONOTONIC (lane w652): the constraint words' address, 0 for an unconstrained fit (one compare)
     request.monotonic = Int(mono_words.unsafe_ptr()) if len(mono_words) > 0 else 0
+    request.x_missing = x_nan  # XF_SHAPE_X_MISSING (lane w1101b): the member's own scan of X found a NaN
     var handle = 0
     try:
         if on_device:
@@ -4699,9 +4701,11 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     if call[].weights.rows > 0:
         raise Error("TypeError: RandomTreesEmbedding.fit() got an unexpected keyword argument 'sample_weight'")
     _dense(call[].x, MEMBER_F32, "X", estimator)
+    var x_nan = False
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
-        # (lane w1101) X handed untested (`_fit_x_test`): the embedding takes no NaN and no infinity
-        _fit_x_test(slot, call, estimator, key)
+        # (lane w1101) X handed untested (`_fit_x_test`): an infinity refused; (lane w1101b) a NaN is a missing value,
+        # as scikit-learn's RandomTreesEmbedding takes it (its forest is the random-threshold layout's)
+        x_nan = _fit_x_test(slot, call, estimator, key)
     var rows = call[].x.rows
     var cols = call[].x.cols
     # (lane w665) THE WARM START (`_fit`'s, scikit-learn's RandomTreesEmbedding.fit_transform -> BaseForest.fit): a
@@ -4732,7 +4736,8 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         # member passes the call's own words with the entry the door picks.
         var row_major = rows > 1 and cols > 1
         var seed = slot[].ints[13]
-        var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed, kept_trees)
+        var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed, kept_trees,
+                                 x_nan)
         var kept = _ForestTrees()
         if kept_trees > 0:
             kept = _take_trees(slot)  # (lane w665) moved out before the new trees' export takes their place
@@ -5059,16 +5064,18 @@ def _missing_ops(slot: _SlotPtr, x: Int, index: Int, rows: Int, cols: Int, row_m
 
 
 def _fit_x_test(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
-                key: EntryRef) raises:
+                key: EntryRef) raises -> Bool:
     """A FIT's X handed untested (MEMBER_X_UNTESTED): where the image scans the plane it uploads (XF_CAP_DEVICE_SCAN)
     the image answers; else ONE host scan here, the pass the caller's admission made before it deferred to the member:
-    an infinity is refused in the public words, a NaN is left to the image's own NaN scan (the missing-aware fit) and
-    refused here for the kinds that take none. The flag is cleared: X is tested once."""
+    an infinity is refused in the public words, a NaN is a missing value (refused here for the kinds that take none).
+    The flag is cleared: X is tested once. (Lane w1101b) Answers whether this scan found a NaN: the fit's request
+    says so to its image (XF_SHAPE_X_MISSING), so an image that scans nothing itself (the ExtraTrees images) takes
+    its missing-value form without a second pass; the RF images scan the plane they upload and do not read it."""
     call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     if not call[].x.dense_host(MEMBER_F32):
-        return
+        return False
     if (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0:
-        return
+        return False
     var state = missing_x_state(call[].x)
     if state == MISSING_X_INFINITE:
         raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
@@ -5076,16 +5083,16 @@ def _fit_x_test(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
         # the public non-finite words, then who does take a missing value
         raise Error(member_value_error_finite(_public_name(slot, estimator), "X") + " " + _public_name(slot, estimator)
             + " takes no missing values: " + FOREST_MISSING_TAKEN)
+    return state == MISSING_X_NAN
 
 
 def _takes_missing(slot: _SlotPtr) -> Bool:
     """Whether the state's FIT takes a NaN in X as a missing value (ensemble/missing_rows.mojo `member_takes_missing`
-    says the same of its plan): the layouts ensemble/missing_side.mojo FOREST_MISSING_* name; never
-    RandomTreesEmbedding. The criteria and settings an image does not serve with missing values are refused by the
-    image in words. (A PREDICTION takes a NaN for every tree kind: by the missing sides, or by the node counts.)"""
-    if slot[].rte:
-        return False
-    return FOREST_MISSING_ET if slot[].et else FOREST_MISSING_RF
+    says the same of its plan): the layouts ensemble/missing_side.mojo FOREST_MISSING_* name (lane w1101b: the
+    ExtraTrees layout and RandomTreesEmbedding, whose forest is that layout's, too). The criteria and settings an
+    image does not serve with missing values are refused by the image in words. (A PREDICTION takes a NaN for every
+    tree kind: by the missing sides, or by the node counts.)"""
+    return FOREST_MISSING_ET if (slot[].et or slot[].rte) else FOREST_MISSING_RF
 
 
 def _x_state(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> Int:

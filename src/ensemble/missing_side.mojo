@@ -34,17 +34,19 @@ from std.memory import bitcast
 #: WHICH FITS TAKE A NaN, by the forest member's layout (ensemble/forest_member_run.mojo `_takes_missing`,
 #: ensemble/missing_rows.mojo `member_takes_missing`): the RF layout (RandomForestClassifier / Regressor and
 #: DecisionTreeClassifier / Regressor with splitter='best', the binned builder: one output or several, every criterion,
-#: with or without sample weights or monotonic_cst, depth-wise or best-first, pruned or not), and not the ExtraTrees
-#: layout (ExtraTreesClassifier / Regressor, ExtraTreeClassifier / Regressor, DecisionTree* with splitter='random'),
-#: whose random-threshold builder has no missing-aware form: its fit refuses a NaN in the words below. A survival
-#: forest's fit is refused by its image entry (ensemble/nan_refusal.mojo RF_NAN_REFUSAL).
-#: scikit-learn serves the ExtraTrees layout too, the missing rows' side drawn at random (`_splitter.pyx:632-700`).
+#: with or without sample weights or monotonic_cst, depth-wise or best-first, pruned or not), and (lane w1101b) the
+#: ExtraTrees layout (ExtraTreesClassifier / Regressor, ExtraTreeClassifier / Regressor, DecisionTree* with
+#: splitter='random', RandomTreesEmbedding): the random-threshold builder's missing-value form, the missing rows' side
+#: drawn a (tree, node, feature) as scikit-learn's random splitter draws it (`_splitter.pyx:632-700`; extratrees/impl/
+#: decisiontree/batched_levelalgo/missing_draw.mojo). Still refused in words by their image entries
+#: (ensemble/nan_refusal.mojo RF_NAN_REFUSAL): a survival forest, and criterion='absolute_error' on the ExtraTrees
+#: layout (its grower's drawn-threshold search has no missing-value form: extratrees/absolute_error_host.mojo).
 comptime FOREST_MISSING_RF = True
-comptime FOREST_MISSING_ET = False
+comptime FOREST_MISSING_ET = True
 #: the tail of every refusal of a NaN by a tree fit that takes none: the estimators that do
 comptime FOREST_MISSING_TAKEN = (
-    "RandomForestClassifier, RandomForestRegressor, DecisionTreeClassifier and DecisionTreeRegressor (splitter='best')"
-    ", the bagging estimators over them and the"
+    "the random forests, the extra-trees estimators and the decision trees (with every criterion but"
+    " 'absolute_error' on a random-threshold tree), the bagging estimators over them and the"
     " histogram gradient boosting estimators take NaN as a missing value; otherwise impute the missing values"
     " (SimpleImputer) before this estimator"
 )

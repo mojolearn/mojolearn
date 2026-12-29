@@ -42,7 +42,7 @@ from core.shared_slot import SharedSlot
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
-    forest_export_moments_address,
+    forest_export_moments_address, forest_export_missing_address,
 )
 from xtrees.mojolearn_trees_host_impl import et_export_into
 
@@ -153,8 +153,8 @@ def et_store_take_column(ctx: DeviceContext, y_word: Int, idx_addr: Int, n_rows:
 #: (core/shared_slot.mojo): the name is the one the root used, so a process keeps
 #: one registry whichever module declares it, with the same process lifetime and
 #: the same release by handle. V2 (lane fx-gil, 2026-11-25): the registry gained its
-#: lock word.
-comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV4" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV4"), 3]
+#: lock word. V5 / 4 (lane w1101b): the kept trees gained `missing_left` (TreeMetaDataNode, a fit whose X held NaN).
+comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV5" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV5"), 4]
 
 
 def et_retain_handle(var result: FitResult) raises -> Int:
@@ -185,6 +185,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
+    var xp = forest_export_missing_address(dst)  # (lane w1101b) the nodes' missing sides, given a ninth
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -197,7 +198,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp, xp)
     except problem:
         failed = True
         words = String(problem)
