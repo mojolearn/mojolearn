@@ -90,17 +90,17 @@ def _row_set(dst: SP, src: SP, k: Int):
 
 
 @always_inline
-def _uc_observe[W: Int](spec: SP, n: Int, xr: SP, t: Int, state: SP, ws: SP) -> Float32:
+def _uc_observe[W: Int](xs: Int, kx: Int, n: Int, xr: SP, t: Int, state: SP, ws: SP) -> Float32:
     """The predicted observation of step t at the state `state`: h' state and the regressors' part, the filter's own form of
-    it (components.mojo `uc_filter`'s innovation), so a prediction is the word the filter took off the observation."""
+    it (components.mojo `uc_filter`'s innovation), so a prediction is the word the filter took off the observation. xs, kx:
+    the model's UCS_XS and UCS_KX, read once by the caller."""
     var h = uvec(ws, W, UV_H)
-    uc_row(spec, n, xr, t, h)
-    var kb = uw(spec, UCS_KX) if uw(spec, UCS_XS) < 0 else 0
-    return sadd(tdot[W](h, 1, state, 1, n), uc_explained(kb, xr, t, uvec(ws, W, UV_B)))
+    uc_row(xs, kx, xr, t, h)
+    return sadd(tdot[W](h, 1, state, 1, n), uc_explained(kx if xs < 0 else 0, xr, t, uvec(ws, W, UV_B)))
 
 
 @always_inline
-def _uc_ahead[W: Int](spec: SP, n: Int, xr: SP, first: Int, last: Int, ws: SP, o: SP):
+def _uc_ahead[W: Int](xs: Int, kx: Int, n: Int, xr: SP, first: Int, last: Int, ws: SP, o: SP):
     """The observations of steps first .. last - 1 by the transition alone, from the state in UV_T3 (step first - 1's)."""
     var f = wmat(ws, W, U_T)
     var state = uvec(ws, W, UV_T3)
@@ -108,7 +108,7 @@ def _uc_ahead[W: Int](spec: SP, n: Int, xr: SP, first: Int, last: Int, ws: SP, o
     for t in range(first, last):  # the steps ahead (serial by nature: each reads the previous state)
         for i in range(n):
             moved[unsafe_offset=i] = tdot[W](f.unsafe_offset(i * n), 1, state, 1, n)
-        o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, moved, ws)
+        o[unsafe_offset=t] = _uc_observe[W](xs, kx, n, xr, t, moved, ws)
         copy_words(state, moved, n)
 
 
@@ -123,13 +123,14 @@ def uc_forecast_one[W: Int](b: Int, steps: Int, spec: SP, xs: SP, params: SP, xr
     var n = uw(spec, UCS_N)
     var k = uw(spec, UCS_K)
     var kx = uw(spec, UCS_KX)
-    var kb = kx if uw(spec, UCS_XS) < 0 else 0
+    var beta_state = uw(spec, UCS_XS)  # the regressors' first state, -1 when their coefficients are parameters
+    var kb = kx if beta_state < 0 else 0
     var par = params.unsafe_offset(b * (k + kb))
     _ = uc_model(spec, par, ws, W)
     copy_words(uvec(ws, W, UV_H), spec.unsafe_offset(UCS_HEAD), n)
     copy_words(uvec(ws, W, UV_B), par.unsafe_offset(k), kb)
     copy_words(uvec(ws, W, UV_T3), xs.unsafe_offset(b * n), n)
-    _uc_ahead[W](spec, n, xreg.unsafe_offset(b * steps * kx), 0, steps, ws, dst.unsafe_offset(b * steps))
+    _uc_ahead[W](beta_state, kx, n, xreg.unsafe_offset(b * steps * kx), 0, steps, ws, dst.unsafe_offset(b * steps))
     return Int32(0)
 
 
@@ -150,10 +151,11 @@ def uc_predict_one[W: Int](
     columns' units. Returns 0, or SS_ST_UC_FAILED when the parameters give no likelihood."""
     var n = uw(spec, UCS_N)
     var kx = uw(spec, UCS_KX)
+    var xs = uw(spec, UCS_XS)
     var o = dst.unsafe_offset(b * span)
     var y = x.unsafe_offset(b * nt)
     var xr = xreg.unsafe_offset(b * xrows * kx)
-    var par = params.unsafe_offset(b * (uw(spec, UCS_K) + (kx if uw(spec, UCS_XS) < 0 else 0)))
+    var par = params.unsafe_offset(b * (uw(spec, UCS_K) + (kx if xs < 0 else 0)))
     var pmb = pm.unsafe_offset(b * nt * n)
     var pcb = pc.unsafe_offset(b * nt * n * n)
     var smb = smean.unsafe_offset(b * nt * n)
@@ -166,7 +168,7 @@ def uc_predict_one[W: Int](
         uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, smb, scb, dst, 0)
     var beta = uvec(ws, W, UV_B)
     var shift = uc_shift(spec, beta)
-    if info >= SS_UCP_SIGNAL and uw(spec, UCS_XS) < 0:
+    if info >= SS_UCP_SIGNAL and xs < 0:
         for j in range(kx):
             beta[unsafe_offset=j] = Float32(0.0)
     var inside = min(nt, span)
@@ -177,13 +179,13 @@ def uc_predict_one[W: Int](
         inside = d
         at = d + 1
         last = pmb.unsafe_offset(d * n)
-        o[unsafe_offset=d] = _uc_observe[W](spec, n, xr, d, last, ws)
+        o[unsafe_offset=d] = _uc_observe[W](xs, kx, n, xr, d, last, ws)
         if form == SS_UCP_DYNAMIC:
             held = pmb
     for t in range(inside):  # the steps' observations of the states held (independent: one dot each)
-        o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, held.unsafe_offset(t * n), ws)
+        o[unsafe_offset=t] = _uc_observe[W](xs, kx, n, xr, t, held.unsafe_offset(t * n), ws)
     copy_words(uvec(ws, W, UV_T3), last, n)
-    _uc_ahead[W](spec, n, xr, at, span, ws, o)
+    _uc_ahead[W](xs, kx, n, xr, at, span, ws, o)
     if info >= SS_UCP_SIGNAL and shift != Float32(0.0):
         for t in range(span):  # the columns' centres, which the level held
             o[unsafe_offset=t] = ssub(o[unsafe_offset=t], shift)
@@ -702,7 +704,8 @@ def uc_fit_one[W: Int, SEARCH: Bool = False](
                                     x_gain, x_pmean, x_pcov, x_llt, keep_llt)
     var k = uw(spec, UCS_K)
     var kx = uw(spec, UCS_KX)
-    var kb = kx if uw(spec, UCS_XS) < 0 else 0
+    var xs = uw(spec, UCS_XS)
+    var kb = kx if xs < 0 else 0
     var y = x.unsafe_offset(b * nt)
     var xr = xreg.unsafe_offset(b * nt * kx)
     var lt = llt.unsafe_offset(b * nt)
@@ -771,7 +774,7 @@ def uc_fit_one[W: Int, SEARCH: Bool = False](
         # the one-step-ahead predictions: the kept predicted means through the observation
         var pr = out_pred.unsafe_offset(b * nt)
         for t in range(nt):  # the steps' predicted observations (independent: one dot each)
-            pr[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, pmb.unsafe_offset(t * n), ws)
+            pr[unsafe_offset=t] = _uc_observe[W](xs, kx, n, xr, t, pmb.unsafe_offset(t * n), ws)
     var sd = x_sdist.unsafe_offset(b * uw(spec, UCS_NQ) * nt)
     uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, sm, sc, sd, keep_sdist)
     var om = out_mean.unsafe_offset(b * n * nt)

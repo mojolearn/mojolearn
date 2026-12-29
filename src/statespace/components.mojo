@@ -245,11 +245,10 @@ def uc_model(spec: SP, par: SP, ws: SP, w: Int) -> Float32:
 
 
 @always_inline
-def uc_row(spec: SP, n: Int, xr: SP, t: Int, h: SP):
-    """The regressor states' part of step t's observation row (the rest is the model's, `uc_filter`)."""
-    var xs = uw(spec, UCS_XS)
+def uc_row(xs: Int, kx: Int, xr: SP, t: Int, h: SP):
+    """The regressor states' part of step t's observation row (the rest is the model's, `uc_filter`); xs, kx: the model's
+    UCS_XS and UCS_KX, which a caller's loop over the steps reads once."""
     if xs >= 0:
-        var kx = uw(spec, UCS_KX)
         for j in range(kx):
             h[unsafe_offset=xs + j] = sload(xr, t * kx + j)
 
@@ -393,7 +392,8 @@ def uc_filter[W: Int, KEEP: Bool](
     var rank = uw(spec, UCS_RANK)
     var exact = uw(spec, UCS_EXACT) != 0
     var kx = uw(spec, UCS_KX)
-    var kb = kx if uw(spec, UCS_XS) < 0 else 0
+    var xs = uw(spec, UCS_XS)
+    var kb = kx if xs < 0 else 0
     var f = wmat(ws, W, U_T)
     var tmp = wmat(ws, W, U_F1)
     var a = wmat(ws, W, U_XA)
@@ -444,7 +444,7 @@ def uc_filter[W: Int, KEEP: Bool](
                 mirror_lower(p, n)
             for c in range(runs):
                 _advance[W](f, n, a.unsafe_offset(c * n), t1)
-        uc_row(spec, n, xr, t, h)
+        uc_row(xs, kx, xr, t, h)
         comptime if KEEP:
             copy_words(pm.unsafe_offset(t * n), a, n)
             copy_words(pc.unsafe_offset(t * n * n), wmat(ws, W, U_PS), n * n)
@@ -569,7 +569,9 @@ def uc_extras[W: Int](
     use_exact_diffuse, whose results hold P_star alone and, at a step with F_inf > 0, the gain T P_inf h / F_inf. A missing
     step: the innovation is NaN, the gain 0."""
     var n = uw(spec, UCS_N)
-    var kb = uw(spec, UCS_KX) if uw(spec, UCS_XS) < 0 else 0
+    var kx = uw(spec, UCS_KX)
+    var xs = uw(spec, UCS_XS)
+    var kb = kx if xs < 0 else 0
     var f = wmat(ws, W, U_T)
     var tmp = wmat(ws, W, U_F1)
     var p = wmat(ws, W, U_F2)
@@ -602,7 +604,7 @@ def uc_extras[W: Int](
         var a = pm.unsafe_offset(t * n)
         var ps = pc.unsafe_offset(t * n * n)
         var pinf = pi.unsafe_offset(t * n * n)
-        uc_row(spec, n, xr, t, h)
+        uc_row(xs, kx, xr, t, h)
         for i in range(n):
             m[unsafe_offset=i] = tdot[W](ps.unsafe_offset(i * n), 1, h, 1, n)
             mi[unsafe_offset=i] = tdot[W](pinf.unsafe_offset(i * n), 1, h, 1, n)
@@ -690,7 +692,9 @@ def uc_smooth[W: Int](
     steps where T has no inverse of ordinary size, and for a series that ends diffuse.
     sm holds the filtered means on entry (`uc_run`'s fm)."""
     var n = uw(spec, UCS_N)
-    var kb = uw(spec, UCS_KX) if uw(spec, UCS_XS) < 0 else 0
+    var kx = uw(spec, UCS_KX)
+    var xs = uw(spec, UCS_XS)
+    var kb = kx if xs < 0 else 0
     var f = wmat(ws, W, U_T)
     var pinf = wmat(ws, W, U_PI)
     var tmp = wmat(ws, W, U_F1)
@@ -786,7 +790,7 @@ def uc_smooth[W: Int](
                         big[unsafe_offset=i * n + j] = tdot[W](f.unsafe_offset(i), n, tmp.unsafe_offset(j), n, n)
                 mirror_lower(big, n)
         if not is_missing(y[unsafe_offset=t]):
-            uc_row(spec, n, xr, t, h)
+            uc_row(xs, kx, xr, t, h)
             for i in range(n):
                 m[unsafe_offset=i] = tdot[W](ps.unsafe_offset(i * n), 1, h, 1, n)
             var fs = sadd(tdot[W](h, 1, m, 1, n), r)
