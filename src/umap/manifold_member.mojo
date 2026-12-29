@@ -187,6 +187,7 @@ from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_Y_OPTIONAL
 from core.step_words import StepWords
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
+from core.member_labels import member_labels_encode_unlabeled, MEMBER_LABELS_ANY_FINITE  # `_fit_numbers`
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -784,6 +785,32 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     return Int(words.unsafe_ptr())
 
 
+def _numbers_as_labels(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A categorical target that comes as numbers: a meta-estimator whose own y is numbers (a regressor at a Pipeline's
+    end) hands its steps y as given. The C door's own fit has encoded its labels, the Python door's codes say so."""
+    var y = call[].y
+    return (y.rows > 0 and slot[].params[MF_TARGET_WORD] == 0.0 and (call[].flags & MANIFOLD_Y_CODES) == 0
+            and (y.dtype & 255) != MEMBER_I32 and y.home != MEMBER_HOME_DEVICE)
+
+
+def _fit_numbers(slot: _SlotPtr, call: _CallPtr) raises:
+    """The fit of a categorical target of numbers (`_numbers_as_labels`): every distinct number is a label and -1 an
+    unlabeled row, as umap-learn reads y (its categorical distance asks only whether two are equal). They are encoded by
+    the body the C door's own fit encodes them with, and the fit reads the codes. One encode per such fit."""
+    var y = call[].y
+    var classes = call[].classes
+    var codes = List[Int32]()
+    var labels = member_labels_encode_unlabeled(y, _EST, codes, MEMBER_LABELS_ANY_FINITE)
+    call[].y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+    call[].classes = labels.count()
+    try:
+        _fit(slot, call)
+    finally:
+        call[].y = y
+        call[].classes = classes
+    _ = len(codes)  # read through the call's view above
+
+
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`_umap_fit` over the whole X, or (MEMBER_CAN_ROW_INDEX, lane vdf-scope-cluster7) over a fold's rows: THE
     RESIDENT-STORE ROUTE takes them on the device out of the scope's one copy of X in the metrics store and the
@@ -1265,9 +1292,7 @@ def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool
             if y.rows * y.cols != n:
                 raise Error("UMAP categorical y must be one label per row")
             return UmapTargetWords(1, 1, Int(slot[].params[17]), slot[].params[18], y.data)
-        raise Error("NotImplementedError: UMAP reads y as class labels (target_metric='categorical', the default) when it is "
-            + "fitted itself, not inside another estimator, a search or a cross-validation; give no y there, or a "
-            + "target_metric of numbers such as 'l2'")
+        raise Error("TypeError: a UMAP member reads the labels of a categorical y from host memory")
     _dense(y, "y")
     var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
     return UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
@@ -2315,7 +2340,10 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
-        _fit(slot, call)
+        if _numbers_as_labels(slot, call):
+            _fit_numbers(slot, call)
+        else:
+            _fit(slot, call)
         _keep_config(slot, entry_ref_mode(call[].route.entry))  # (F14) THE FITTED CONFIG, once per fit
     elif operation == MEMBER_OP_TRANSFORM:
         _transform(slot, call)

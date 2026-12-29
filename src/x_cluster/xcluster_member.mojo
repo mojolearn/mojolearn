@@ -341,6 +341,9 @@ from x_cluster.flowsom_api import (
     FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN,
 )
 from core.member_labels import member_labels_encode, MemberLabels, MEMBER_LABELS_TEXT
+from core.label_values import label_values_places, label_values_texts, label_values_told_whole  # `_harmony_fit`
+from core.utf8_points import utf8_points_at
+from core.nan_canon import nan_f64
 from core.str_labels_table import StrTable
 from core.str_labels_native_run import _str_unique_native
 from core.host_parallel import host_parallelize
@@ -2340,6 +2343,17 @@ def _text_class_is(classes: MemberLabels, g: Int, value: List[UInt8]) -> Bool:
     return True
 
 
+def _told_text_is(told: List[Float64], starts: List[Int], counts: List[Int], code: Int, points: List[UInt32]) -> Bool:
+    """The text that class `code` stands for among the texts `told` (core/label_values.mojo) equals the characters
+    `points`."""
+    if code < 0 or code >= len(starts) or counts[code] != len(points):
+        return False
+    for q in range(len(points)):  # small-loop(the characters of one label)
+        if told[starts[code] + q] != Float64(points[q]):
+            return False
+    return True
+
+
 def _harmony_fit(slot: _Slot, call: _Call) raises:
     """`Harmony.fit(X, batch)` (fit_output TRANSFORM: fit_transform's embedding), the Python door's UNPACK and RUN
     (bindings/harmony_native_door.mojo `harmony_fit`), read for read, from the NEW words (module note, kind 6) and
@@ -2391,10 +2405,17 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
         if byte_count > 0:
             unsafe_memcpy(dest=ref_text.unsafe_ptr(),
                 src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(w) + 8 * _HM_WORDS), count=byte_count)
-    if has_ref and coded:
-        raise Error("NotImplementedError: mojolearn core C API: Harmony reference_values with the batch given as "
-            + "class codes (classes > 0, or labels the core encoded before the member) is not served (the member "
-            + "reads the codes, not the labels); pass the batch as given, numbers or TEXT labels, with classes 0")
+    # a batch of class codes: the labels they stand for, told by the meta-estimator that makes this fit
+    # (core/label_values.mojo, core/member_label_texts.mojo `member_label_reads`); none: the codes are the labels
+    var told = List[Float64]()
+    if has_ref and coded and (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        told = label_values_told_whole(call[].params, call[].param_count)
+    var told_starts = List[Int]()
+    var told_counts = List[Int]()
+    var ref_points = List[UInt32]()
+    if label_values_texts(told):
+        label_values_places(told, told_starts, told_counts)
+        ref_points = utf8_points_at(Int(ref_text.unsafe_ptr()), len(ref_text))
     # one covariate (a vector), or several (an n x c matrix of numbers, or n x c TEXT labels row-major: one column each)
     var c = 1
     var labels_n = y.rows * y.cols
@@ -2442,6 +2463,14 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
                 else:
                     var value = (bitcast[DType.float64](classes.words[g]) if classes.dtype == MEMBER_F64
                                  else Float64(bitcast[DType.int64](classes.words[g])))
+                    if len(told_starts) > 0:
+                        # class code `value` stands for a text, which no number equals
+                        if ref_mode == 2 and _told_text_is(told, told_starts, told_counts, Int(value), ref_points):
+                            hit = Int32(1)
+                        reflev.append(hit)
+                        continue
+                    if len(told) > 0:
+                        value = told[Int(value)] if Int(value) < len(told) else nan_f64()
                     for r in range(len(refs)):  # small-loop(the reference values given)
                         if refs[r] == value:
                             hit = Int32(1)
