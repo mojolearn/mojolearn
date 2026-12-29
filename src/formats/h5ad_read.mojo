@@ -46,7 +46,10 @@ int64 ones). Each dataset is read ONCE straight into a buffer of the word chosen
 AnnData 0.7's frames (dataframe 0.1.0) keep a categorical column's codes as a dataset whose attribute `categories` is an
 HDF5 object reference to its categories (`_legacy_categorical`): kind "categorical", the fields a categorical group gives.
 LINKS: an element, or a member dataset of one, that is a soft or an external link is what the link leads to
-(formats/hdf5_read.mojo `h5_find`), as h5py reads it; a link to nothing is h5py's KeyError.
+(formats/hdf5_read.mojo `h5_find`), as h5py reads it; a link to nothing is h5py's KeyError. An external link names a file
+beside this one or below its directory: h5py opens any path a file names, and here that is refused. A link back to a group
+that holds it, in this file or through others, is refused, as are more than H5AD_MAX_DEPTH groups one inside the other and
+links that lead to more elements than the files have bytes.
 REFUSED, as AnnData refuses it: awkward-array (AnnData reads it with the awkward package, which it does not install; no
 array of a C interface holds one), an encoding-type AnnData registers no reader for, a dataset of a datatype the HDF5
 reader refuses, variable-length sequences of numbers (AnnData writes none), a key the file does not hold (h5py's
@@ -129,7 +132,12 @@ struct H5adRead(Movable):
     var kinds: List[String]
     var starts: List[Int]
     var trail: List[Int]  # audit-dist: the object headers of the element being read and its ancestors (cycle guard)
+    var within: List[Int]  # the file each of them is in, by its place in `paths`
+    var paths: List[String]  # the files met: the one asked for and those external links name
+    var file: Int  # the one being read
     var files: Int  # the external links the element being read lies behind
+    var visits: Int  # the elements read, each time a link leads to one
+    var held: Int  # the bytes of the files met
 
     def __init__(out self):
         self.r = FnResult(List[String](), List[Int]())
@@ -137,7 +145,22 @@ struct H5adRead(Movable):
         self.kinds = List[String]()
         self.starts = List[Int]()
         self.trail = List[Int]()
+        self.within = List[Int]()
+        self.paths = List[String]()
+        self.file = 0
         self.files = 0
+        self.visits = 0
+        self.held = 0
+
+    def enter(mut self, f: H5File):
+        """`f` is the file read from here on (once per file opened)."""
+        for k in range(len(self.paths)):  # small-loop(the files met)
+            if self.paths[k] == f.path:
+                self.file = k
+                return
+        self.file = len(self.paths)
+        self.paths.append(f.path.copy())
+        self.held += len(f.data)
 
     def element(mut self, var key: String, var kind: String):
         """One more element: its fields are the ones added from here to the next element's (once per element)."""
@@ -157,6 +180,10 @@ struct H5adRead(Movable):
         if len(self.r.fields) > 0 and h5_is_bool(f, type_index):
             self.r.fields[len(self.r.fields) - 1].dtype = MEMBER_BOOL
 
+
+#: the groups an element may lie in, one inside the other: the read calls itself once a level, and a file's nesting must not
+#: use up the stack (anndata's own recursion ends at Python's limit)
+comptime H5AD_MAX_DEPTH = 64
 
 #: How a dataset's numbers are worded (module note, THE WIDTHS; lane w675): as stored, as a sparse matrix's index (int32
 #: or int64), as a categorical's codes (a signed integer).
@@ -351,7 +378,9 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
     var addr = h5_find(f, f.root, h5_parts(key), other)
     if addr == H5_UNDEF:
         raise _missing(key)
+    out.enter(f)
     if other:
+        out.enter(other.value())
         _element_at(other.value(), out, key, addr)
     else:
         _element_at(f, out, key, addr)
@@ -393,9 +422,18 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
     groups whose members are being read). An object reached by two separate paths (two hard links to one dataset)
     is read under each, as h5py lists it."""
     for k in range(len(out.trail)):  # small-loop(the element's ancestors: the file's nesting depth)
-        if out.trail[k] == addr:
+        if out.trail[k] == addr and out.within[k] == out.file:
             raise Error("ValueError: " + f.path + ": '" + key + "' is a link back to a group that holds it (a "
                 + "cycle), which Mojolearn's .h5ad reader does not follow")
+    if len(out.trail) >= H5AD_MAX_DEPTH:
+        raise Error("ValueError: " + f.path + ": '" + key + "' lies in " + String(len(out.trail)) + " groups one inside the "
+            + "other; Mojolearn's .h5ad reader reads " + String(H5AD_MAX_DEPTH))
+    # an object takes bytes of its file, so links that lead to the same few again and again are met here (thirty groups of two
+    # links to the next are 2^30 elements)
+    out.visits += 1
+    if out.visits > out.held:
+        raise Error("ValueError: " + f.path + ": its links lead to more elements than its " + String(out.held)
+            + " bytes hold")
     var o = H5Object(addr)
     if key.byte_length() == 0:
         o = h5_root(f)  # the root: a version 0 / 1 superblock's cached symbol table when its header names none
@@ -477,6 +515,7 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
     else:
         raise _refuse(f, key, enc)
     out.trail.append(addr)
+    out.within.append(out.file)
     for m in range(len(members)):  # driver-loop: over the frame's columns or the group's members (each its own element)
         ref link = links[members[m]]
         var path = _child(key, link.name)
@@ -488,17 +527,18 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         if not other:
             _element_at(f, out, path, at)
             continue
-        # another file: its addresses are its own, so the groups being read are set aside while it is
+        # another file, held whole in memory while it is read
         if out.files >= H5_MAX_LINKS:
             raise Error("ValueError: " + f.path + ": '" + path + "' is an external link inside " + String(out.files)
-                + " others, files that name one another in a circle")
-        var held = List[Int]()
-        swap(held, out.trail)
+                + " others; at most " + String(H5_MAX_LINKS) + " files are open at once")
+        var was = out.file
+        out.enter(other.value())
         out.files += 1
         _element_at(other.value(), out, path, at)
         out.files -= 1
-        swap(held, out.trail)
+        out.file = was
     _ = out.trail.pop()
+    _ = out.within.pop()
 
 
 def _refuse(f: H5File, key: String, enc: String) -> Error:

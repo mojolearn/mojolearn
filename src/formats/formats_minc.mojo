@@ -34,6 +34,7 @@ WRITE: nibabel writes no MINC file; write_nifti's targets are unchanged (a `.mnc
 CARE: once per file: one read (one inflate for `.mnc.gz`), one header / object parse, the image's chunks inflated in
 parallel (core/hdf5_data.mojo), one parallel pass writing every voxel. State: none."""
 from core.checked_size import checked_mul
+from core.memory_room import memory_room
 from std.math import isfinite
 # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: _scaling 1/0, _volume 1/0 through mi_minc_affine, and
 # its voxel task 1/0): the products that feed an add or a subtract are pinned (two roundings, numpy's); bits change on
@@ -217,7 +218,10 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
         # as every other format's does, and `nifti_volume` refuses it in the one wording ("expected a 2-D or 3-D
         # volume ...; got shape") before a voxel is asked for. The index split below holds four axes
         return f^
-    f.body = List[UInt8](unsafe_uninit_length=max(checked_mul(n, item, "a MINC volume's bytes"), 1))  # unfilled: the pass writes every voxel
+    var nbytes = checked_mul(n, item, "a MINC volume's bytes")
+    if not memory_room(nbytes):  # (a MINC2 image without stored chunks is its dimensions alone)
+        raise Error("MemoryError: " + path + ": unable to allocate " + String(nbytes) + " bytes for the volume")
+    f.body = List[UInt8](unsafe_uninit_length=max(nbytes, 1))  # unfilled: the pass writes every voxel
     if n == 0:
         return f^
     var dst = Int(f.body.unsafe_ptr())

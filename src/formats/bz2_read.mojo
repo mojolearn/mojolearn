@@ -30,6 +30,7 @@ blocks are apart, and the transform, the CRC and the runs are undone a block a t
 stream or of many (a parallel bzip2 writes a stream a block); at most 5 bytes of scratch a byte of a block. Leaf; no state."""
 from core.host_parallel import host_parallelize
 from core.step_words import StepWords
+from formats.unpack_room import unpack_room
 
 comptime _WAVE = 32
 #: the bits `_Code.quick` is read by: a longer code word is a symbol met less than once in 2^_QUICK, 2 KB a table
@@ -360,8 +361,8 @@ def _texts(mut places: List[UInt32], starts: List[Int], origins: List[Int], mixe
             raise _bad(what, "a block's CRC is not its text's")
         begins.append(total)
         total += Int(sizes[b])
-    if total > dst.capacity():  # (doubled: a wave of a long file does not move all the text before it)
-        dst.reserve(max(total, 2 * dst.capacity()))
+    # (doubled: a wave of a long file does not move all the text before it; 40 bytes can stand for 45 MB, so the system is asked)
+    unpack_room(dst, total - len(dst), what)
     dst.resize(unsafe_uninit_length=total)  # every byte is written below
     var text = _Bytes(dst.unsafe_ptr())
 

@@ -10,18 +10,20 @@ THE BYTES OF A DATASET (h5_read_data), in C order of its dataspace:
   contiguous   at the layout's address, read in place (never written: the fill value)
   chunked      the chunks found through the index - the version 1 B-tree (layout versions 1-3; node type 1: each
                key the chunk's stored size, filter mask and offsets), or a version 4 index: single chunk, implicit
-               (the chunks back to back in grid order over the maximum dimensions) or fixed array ("FAHD" / "FADB",
-               paged or not, filtered entries with their own size and mask) - each chunk read, its filters undone in
+               (the chunks back to back in grid order over the maximum dimensions), fixed array ("FAHD" / "FADB",
+               paged or not, filtered entries with their own size and mask), extensible array (one unlimited dimension:
+               "EAHD", "EAIB", "EASB", "EADB", `_extensible_array_chunks`) or version 2 B-tree (several unlimited
+               dimensions: record types 10 and 11, `_btree2_chunks`) - each chunk read, its filters undone in
                reverse order (a filter whose bit is set in the chunk's mask was skipped when it was written; a partial
                edge chunk stored unfiltered when the layout's flag says so) and its rows copied into place, the edge
                chunks clipped. A chunk the index does not name holds the fill value (h5py's default: zeros).
-  REFUSED BY NAME: the extensible array and version 2 B-tree chunk indexes, every filter but deflate (1), shuffle (2) and
-  h5py's lzf (32000) (fletcher32, szip, nbit, scaleoffset, blosc, lz4, zstd, ... by their registered names), a pipeline
-  of both deflate and lzf, external data files.
+  REFUSED BY NAME: every filter but deflate (1), shuffle (2), fletcher32 (3) and h5py's lzf (32000) (szip, nbit,
+  scaleoffset, blosc, lz4, zstd, ... by their registered names), a pipeline of both deflate and lzf, external data files.
 THE FILTERS: deflate is zlib's inflate (the zlib wrapper, windowBits 15) of the system zlib the archive reader and
   the medical image files already load (core/native_archive_write.mojo `archive_zlib`: one handle per process);
   shuffle puts byte b of element i back from byte plane b (the trailing bytes that are not a whole element unmoved);
-  lzf is formats/lzf.mojo's (`_lzf_worker`: a pipeline with it has a loop of its own, the others' do not test for it).
+  lzf is formats/lzf.mojo's (`_tracked_worker`: a pipeline with it has a loop of its own, the others' do not test for it);
+  fletcher32 is a checksum of four bytes behind the chunk, compared and cut off (`_summed_bytes`).
 PARALLEL: the chunks are independent units: they are split across the host's workers (host_parallelize), each worker
   resolving zlib's functions and opening one inflate stream once for all its chunks (inflateReset between them), with
   its own two scratch chunks; a chunk is written where it belongs in the output, so no task count moves a byte. The
@@ -51,13 +53,13 @@ from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32
 from core.member_dtypes import MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U16, MEMBER_U64, member_dtype_bytes
 from core.text_utf8 import text_utf8_values_end  # the text rule: a file's string elements checked where they enter
 from formats.hdf5_file import (
-    H5File, H5Type, H5_UNDEF, H5U8P, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
+    H5File, H5Type, H5_UNDEF, H5U8P, h5_log2, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
     h5_class_name,
 )
-from formats.hdf5_heap import h5_gcol_index
+from formats.hdf5_heap import h5_gcol_index, h5_btree2_records
 from formats.hdf5_read import (
     H5Object, H5Attr, H5Space, H5S_NULL, H5D_COMPACT, H5D_CONTIGUOUS, H5D_CHUNKED, H5I_BTREE1, H5I_SINGLE,
-    H5I_IMPLICIT, H5I_FIXED_ARRAY, H5I_EXT_ARRAY, H5I_BTREE2, H5Z_LZF, h5_filter_name, h5_int_at,
+    H5I_IMPLICIT, H5I_FIXED_ARRAY, H5I_EXT_ARRAY, H5Z_LZF, H5Z_FLETCHER32, h5_filter_name, h5_int_at,
 )
 from formats.lzf import LzfBytes, LZF_RATIO, lzf_decoded
 
@@ -194,6 +196,8 @@ struct _Chunks(Movable):
     var dims: List[Int]
     var chunk: List[Int]
     var chunk_bytes: Int
+    var limit: Int  # the most bytes a chunk has between two filters: a chunk and the checksums behind it
+    var summed: Bool  # the pipeline has a checksum filter
     var origin: List[Int]
     var address: List[Int]
     var stored: List[Int]
@@ -217,6 +221,8 @@ struct _Chunks(Movable):
         for d in range(rank):  # small-loop(the chunk's axes)
             b *= self.chunk[d]
         self.chunk_bytes = b
+        self.limit = b
+        self.summed = False
         self.origin = List[Int]()
         self.address = List[Int]()
         self.stored = List[Int]()
@@ -258,7 +264,7 @@ struct _Chunks(Movable):
 
 def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises -> List[UInt8]:
     var rank = len(o.space.dims)
-    if len(o.chunk) != rank:
+    if len(o.chunk) != rank or rank < 1:  # (a scalar is one element, never a grid of chunks)
         raise f.bad("a chunked layout of " + String(len(o.chunk)) + " axes for a dataspace of " + String(rank),
                     o.layout_at)
     var chunk_bytes = item
@@ -275,11 +281,16 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
         var fid = o.filter_ids[k]
         if fid == H5Z_LZF:
             plan.lzf = True
+        elif fid == H5Z_FLETCHER32:
+            plan.summed = True
+            plan.limit += 4
         elif fid != 1 and fid != 2:
             raise f.refuse("the " + h5_filter_name(fid) + " filter ('" + name + "')", "a filter pipeline message",
                            o.filters_at)
         plan.filter_ids.append(fid)
         plan.filter_value.append(o.filter_value[k])
+    if plan.limit > 0xFFFFFFFF:  # (zlib's count of the room it is given is a 32-bit word)
+        raise f.bad("a chunk of " + String(plan.limit) + " bytes with its checksums (HDF5 chunks hold under 4 GiB)", o.layout_at)
     plan.edge_raw = (o.chunk_flags & 1) != 0
     if o.index == H5I_BTREE1:
         _btree1_chunks(f, o, plan)
@@ -292,9 +303,9 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     elif o.index == H5I_FIXED_ARRAY:
         _fixed_array_chunks(f, o, plan)
     elif o.index == H5I_EXT_ARRAY:
-        raise f.refuse("the extensible array chunk index ('" + name + "')", "a data layout message", o.layout_at)
+        _extensible_array_chunks(f, o, plan)
     else:
-        raise f.refuse("the version 2 B-tree chunk index ('" + name + "')", "a data layout message", o.layout_at)
+        _btree2_chunks(f, o, plan)
     # the output: pre-filled with the fill value only when the index leaves a chunk out
     var grid = plan.grid(plan.dims)
     var total = 1
@@ -322,6 +333,10 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
         if plan.stored[k] < least:
             raise Error("ValueError: " + f.path + ": dataset '" + name + "': chunk " + String(k) + " holds "
                 + String(plan.stored[k]) + " bytes; a chunk is " + String(plan.chunk_bytes))
+    # a scratch chunk a worker (the second is written by a pipeline of two filters alone): a dataset of a few elements may
+    # state chunks of 4 GiB
+    if len(plan.filter_ids) > 0 and plan.count() > 0:
+        _room(f, plan.limit * host_predict_task_count_work(plan.count(), plan.count() * plan.chunk_bytes))
     var out = List[UInt8]()
     if covered < total:
         out = _filled(f, o, count, item)
@@ -543,6 +558,216 @@ def _fixed_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
             plan.add(origin, address, plan.chunk_bytes, 0)
 
 
+struct _ExtArray(Movable):
+    """What the entries of an extensible array's blocks are read by: an entry's `entry` bytes (its address; with `size_bytes`
+    > 0, the chunk's stored size in so many and its filter mask in 4), the chunk grids over the maximum dimensions and over
+    the dataset, the unlimited axis, and the structures met (each has one place in the array)."""
+    var entry: Int
+    var size_bytes: Int
+    var grid: List[Int]
+    var real: List[Int]
+    var axis: Int
+    var origin: List[Int]
+    var seen: Dict[Int, Bool]
+
+    def __init__(out self, entry: Int, size_bytes: Int, var grid: List[Int], var real: List[Int], axis: Int):
+        self.entry = entry
+        self.size_bytes = size_bytes
+        self.origin = List[Int](length=len(grid), fill=0)
+        self.grid = grid^
+        self.real = real^
+        self.axis = axis
+        self.seen = Dict[Int, Bool]()
+
+    def once(mut self, f: H5File, block: Int) raises:
+        """Refuse a block two pointers name: the walk is over the file's bytes, once each."""
+        if block in self.seen:
+            raise f.bad("an extensible array block reached twice", block)
+        self.seen[block] = True
+
+    def take(mut self, f: H5File, mut plan: _Chunks, base: Int, first: Int, count: Int) raises:
+        """Entries `first` ..< `first + count` of the array, which lie at byte `base` (the caller held them to the file): an
+        entry's number is its chunk's place in the C order of the grid with the unlimited axis moved to the front."""
+        for i in range(count):  # driver-loop: over a block's entries (addresses only; the bytes are read in parallel)
+            var at = base + i * self.entry
+            var address = f.address(at)
+            if address == H5_UNDEF:
+                continue
+            var rest = first + i
+            var inside = True
+            for d in range(plan.rank - 1, -1, -1):  # small-loop(the grid's axes)
+                if d == self.axis:
+                    continue
+                var c = rest % self.grid[d]
+                rest //= self.grid[d]
+                self.origin[d] = c * plan.chunk[d]
+                if c >= self.real[d]:
+                    inside = False
+            if not inside or rest >= self.real[self.axis]:
+                continue
+            self.origin[self.axis] = rest * plan.chunk[self.axis]
+            if self.size_bytes > 0:
+                plan.add(self.origin, address, f.le(at + f.so, self.size_bytes), f.le(at + f.so + self.size_bytes, 4))
+            else:
+                plan.add(self.origin, address, plan.chunk_bytes, 0)
+
+
+def _extensible_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
+    """The extensible array index (HDF5 File Format Specification, "Extensible Array Index"), for a dataset with one
+    unlimited dimension. The header ("EAHD") names an index block ("EAIB"), which holds the first entries, then the addresses
+    of data blocks ("EADB"), then those of super blocks ("EASB"), each of which holds the addresses of further data blocks.
+    The data blocks come in groups: group u has 2^(u // 2) blocks of 2^((u + 1) // 2) times the least block's entries, and the
+    first 2 log2(P) groups are named by the index block itself, P the least pointers of a super block. A data block of more
+    entries than a page is written page by page, its super block's bits saying which."""
+    var header = o.data_at
+    if header == H5_UNDEF:
+        return
+    var body = 12 + 6 * f.sl + f.so
+    f.need(header, body, "an extensible array header")
+    f.expect(header, "EAHD", "an extensible array header")
+    if f.u8(header + 4) != 0:
+        raise f.refuse("extensible array version " + String(f.u8(header + 4)), "an extensible array header", header + 4)
+    f.verify_sum(header, body, "an extensible array header")
+    var client = f.u8(header + 5)
+    var entry = f.u8(header + 6)
+    var bits = f.u8(header + 7)
+    var held = f.u8(header + 8)
+    var least = f.u8(header + 9)
+    var pointers = f.u8(header + 10)
+    var page_bits = f.u8(header + 11)
+    var block = f.address(header + 12 + 6 * f.sl)
+    if block == H5_UNDEF:
+        return
+    # the fields that size a read or a shift, before they do
+    if client > 1 or (client == 0 and entry != f.so) or (client == 1 and (entry < f.so + 5 or entry > f.so + 12)):
+        raise f.bad("an extensible array of client " + String(client) + " and " + String(entry) + "-byte entries", header + 5)
+    if least < 1 or least & (least - 1) != 0 or pointers < 1 or pointers & (pointers - 1) != 0:
+        raise f.bad("an extensible array whose least data block or super block is no power of two", header + 9)
+    var groups = 1 + bits - h5_log2(least)
+    var direct = 2 * h5_log2(pointers)
+    if bits > 60 or groups < direct or page_bits > 32:
+        raise f.bad("an extensible array of 2**" + String(bits) + " entries, " + String(direct) + " groups of blocks in its "
+            + "index block and pages of 2**" + String(page_bits), header + 7)
+    var axis = -1
+    var unlimited = 0
+    var extents = List[Int]()
+    for d in range(plan.rank):  # small-loop(the dataspace's axes)
+        var m = o.space.maxdims[d] if d < len(o.space.maxdims) else plan.dims[d]
+        if m < 0:
+            axis = d
+            unlimited += 1
+        extents.append(m if m >= 0 else plan.dims[d])
+    if unlimited != 1:
+        raise f.bad("an extensible array index of a dataset with " + String(unlimited) + " unlimited dimensions", o.layout_at)
+    var grid = plan.grid(extents)
+    var cells = 1
+    for d in range(plan.rank):  # small-loop(the grid's axes)
+        if d != axis and grid[d] < 1:
+            raise f.bad("a maximum dimension of 0", o.layout_at)
+        cells = f.mul(cells, grid[d], "an extensible array chunk index", o.layout_at)
+    var array = _ExtArray(entry, entry - f.so - 4 if client == 1 else 0, grid^, plan.grid(plan.dims), axis)
+    var prefix = 6 + f.so  # a block's signature, version, client and header address
+    var placed = prefix + (bits + 7) // 8  # and, for a data or super block, its first entry's number
+    f.need(block, prefix, "an extensible array index block")
+    f.expect(block, "EAIB", "an extensible array index block")
+    f.verify_sum(block, prefix + held * entry + (2 * (pointers - 1) + groups - direct) * f.so, "an extensible array index block")
+    array.take(f, plan, block + prefix, 0, held)
+    var word = block + prefix + held * entry
+    var first = held
+    for u in range(groups):  # small-loop(the groups of data blocks: at most 61)
+        var blocks = 1 << (u // 2)
+        var each = (1 << ((u + 1) // 2)) * least
+        if u < direct:
+            for _ in range(blocks):  # small-loop(at most 128 pointers a group, all in the index block)
+                var data = f.address(word)
+                word += f.so
+                if data != H5_UNDEF:
+                    _ext_data_block(f, plan, array, data, placed, first, each, page_bits, -1, 0)
+                first += each
+            continue
+        var upper = f.address(word)
+        word += f.so
+        if upper == H5_UNDEF:
+            first += blocks * each
+            continue
+        array.once(f, upper)
+        f.need(upper, placed, "an extensible array super block")
+        f.expect(upper, "EASB", "an extensible array super block")
+        var pages = each >> page_bits if each > 1 << page_bits else 0
+        var marks = upper + placed
+        var names = marks + blocks * ((pages + 7) // 8)
+        f.verify_sum(upper, names - upper + blocks * f.so, "an extensible array super block")
+        for b in range(blocks):  # driver-loop: over a super block's pointers, all in its bytes
+            var data = f.address(names + b * f.so)
+            if data != H5_UNDEF:
+                _ext_data_block(f, plan, array, data, placed, first, each, page_bits, marks, b * pages)
+            first += each
+
+
+def _ext_data_block(f: H5File, mut plan: _Chunks, mut array: _ExtArray, data: Int, placed: Int, first: Int, each: Int, page_bits: Int,
+                    marks: Int, mark: Int) raises:
+    """One data block of an extensible array: the `each` entries from number `first` on, behind `placed` bytes of prefix; in
+    pages where they are more than a page's, page p written where bit `mark + p` from byte `marks` on (the high bit of a byte
+    first) is set."""
+    array.once(f, data)
+    f.need(data, placed, "an extensible array data block")
+    f.expect(data, "EADB", "an extensible array data block")
+    var page = 1 << page_bits
+    if each <= page:
+        f.verify_sum(data, placed + f.mul(each, array.entry, "an extensible array data block", data),
+                     "an extensible array data block")
+        array.take(f, plan, data + placed, first, each)
+        return
+    if marks < 0:
+        raise f.bad("a paged data block in an extensible array's index block, which has no page bits", data)
+    f.verify_sum(data, placed, "an extensible array data block")
+    var span = page * array.entry + 4
+    var pages = each >> page_bits
+    f.need(data + placed + 4, f.mul(pages, span, "an extensible array data block", data), "an extensible array data block's pages")
+    for p in range(pages):  # driver-loop: over the block's pages, all in the file
+        var bit = mark + p
+        if f.u8(marks + (bit >> 3)) & (0x80 >> (bit & 7)) == 0:
+            continue
+        var at = data + placed + 4 + p * span
+        f.verify_sum(at, page * array.entry, "an extensible array data block page")
+        array.take(f, plan, at, first + p * page, page)
+
+
+def _btree2_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
+    """The version 2 B-tree index, for a dataset with more than one unlimited dimension: a record a chunk (formats/
+    hdf5_heap.mojo `h5_btree2_records`, which holds every record to the file), of type 10 its address and its place in the
+    chunk grid, 8 bytes an axis; of type 11, for a filtered dataset, its address, stored size, filter mask and place."""
+    if o.data_at == H5_UNDEF:
+        return
+    var records = h5_btree2_records(f, o.data_at)
+    var kind = f.u8(o.data_at + 5)
+    var size = f.le(o.data_at + 10, 2)
+    var size_bytes = size - f.so - 4 - 8 * plan.rank if kind == 11 else 0
+    if (kind != 10 and kind != 11) or (kind == 10 and size != f.so + 8 * plan.rank) or (kind == 11 and (
+            size_bytes < 1 or size_bytes > 8)):
+        raise f.bad("a chunk index B-tree of type " + String(kind) + " and " + String(size) + "-byte records", o.data_at)
+    var real = plan.grid(plan.dims)
+    var origin = List[Int](length=plan.rank, fill=0)
+    for k in range(len(records)):  # driver-loop: over the index's records (addresses only; the bytes are read in parallel)
+        var at = records[k]
+        var place = at + size - 8 * plan.rank
+        var inside = True
+        for d in range(plan.rank):  # small-loop(the grid's axes)
+            var c = f.le(place + 8 * d, 8)
+            if c < 0:
+                raise f.bad("a chunk at a place of 2**63 or more", at)
+            if c >= real[d]:
+                inside = False
+                break
+            origin[d] = c * plan.chunk[d]
+        if not inside:
+            continue
+        if kind == 11:
+            plan.add(origin, f.address(at), f.le(at + f.so, size_bytes), f.le(at + f.so + size_bytes, 4))
+        else:
+            plan.add(origin, f.address(at), plan.chunk_bytes, 0)
+
+
 def _decode_chunks(mut plan: _Chunks):
     """Every chunk of `plan` undone and written into place, split across the host's workers (module note,
     PARALLEL); a worker's first refusal is kept in plan.errors."""
@@ -559,8 +784,8 @@ def _decode_chunks(mut plan: _Chunks):
         var begin = worker * per
         var end = min(begin + per, p.count())
         try:
-            if p.lzf:
-                _lzf_worker(p, begin, end)
+            if p.lzf or (p.summed and p.zlib == 0):
+                _tracked_worker(p, begin, end)
             else:
                 _chunk_worker(p, begin, end)
         except error:
@@ -575,8 +800,9 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
     if begin >= end:
         return
     var cb = p.chunk_bytes
-    var scratch_a = List[UInt8](unsafe_uninit_length=max(cb, 1))
-    var scratch_b = List[UInt8](unsafe_uninit_length=max(cb, 1))
+    var limit = p.limit
+    var scratch_a = List[UInt8](unsafe_uninit_length=max(limit, 1))
+    var scratch_b = List[UInt8](unsafe_uninit_length=max(limit, 1))
     var a_at = Int(scratch_a.unsafe_ptr())
     var b_at = Int(scratch_b.unsafe_ptr())
     var nf = len(p.filter_ids)
@@ -612,7 +838,6 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
     try:
         for k in range(begin, end):  # driver-loop: over this worker's chunks
             var at = _chunk_source(p, k)
-            var source = at
             var bytes = p.stored[k]
             var skip_all = p.edge_raw and p.partial(k)
             for j in range(nf - 1, -1, -1):  # small-loop(the pipeline's filters, undone in reverse order)
@@ -624,27 +849,31 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
                     state[0] = UInt64(at)
                     u32[unsafe_offset=2] = UInt32(bytes)
                     state[3] = UInt64(target)
-                    u32[unsafe_offset=8] = UInt32(cb)
+                    u32[unsafe_offset=8] = UInt32(limit)
                     status = inflate(zp, Int32(4))
-                    var produced = cb - Int(u32[unsafe_offset=8])
+                    var produced = limit - Int(u32[unsafe_offset=8])
                     if status != 1:
                         raise Error("chunk " + String(k) + " holds a corrupt deflate stream (zlib status "
                             + String(status) + ")")
-                    if produced != cb:
+                    if produced < cb:  # (never more than `limit`, the room given)
                         raise Error("chunk " + String(k) + " inflates to " + String(produced) + " bytes; a chunk is "
                             + String(cb))
                     bytes = produced
+                elif p.filter_ids[j] == H5Z_FLETCHER32:
+                    bytes = _summed_bytes(at, bytes, k)  # (compared where it lies: nothing moves)
+                    continue
                 else:
                     # audit-dist: the shuffle undone into a chunk-sized scratch: `bytes` (the stored size when the
                     # deflate was skipped by the mask) may not pass it
                     if bytes < cb:
                         raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is "
                             + String(cb))
-                    _unshuffle(at, target, cb, p.filter_value[j])
-                    bytes = cb
+                    bytes = min(bytes, limit)
+                    _unshuffle(at, target, bytes, p.filter_value[j])
                 at = target
-            if at == source and bytes < cb:
-                # audit-dist: every filter skipped by the mask: the stored bytes are the chunk and must hold it
+            if bytes < cb:
+                # audit-dist: every filter skipped by the mask: the stored bytes are the chunk and must hold it (and so
+                # must what is left in front of a checksum)
                 raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is " + String(cb))
             _place(p, k, at)
     finally:
@@ -660,14 +889,60 @@ def _bytes_at(address: Int) -> LzfBytes:
     return LzfBytes(H5U8P(unsafe_from_address=address))
 
 
-def _lzf_worker(p: _Chunks, begin: Int, end: Int) raises:
-    """Chunks [begin, end) of one worker for a pipeline of lzf, shuffle or not: `_chunk_worker`'s loop with formats/lzf.mojo
-    in zlib's place. h5py stores a chunk that lzf does not make smaller as it is, the filter's bit set in its mask."""
+def _fletcher32(words: LzfBytes, count: Int) -> Int:
+    """The Fletcher-32 checksum of `count` bytes as HDF5 stores it: two sums mod 65535 over their 16-bit words, high byte
+    first (a last odd byte is a high byte), the second sum in the high half; a sum that is a multiple of 65535 and not 0
+    is written 65535."""
+    var a = UInt64(0)
+    var b = UInt64(0)
+    var i = 0
+    var whole = count - count % 2
+    while i < whole:  # (65,536 words a turn: `a` stays under 2^33 and `b` under 2^49, so neither wraps before it is folded)
+        var stop = min(whole, i + 131072)
+        while i < stop:  # serial by nature: the second sum is of the first one's values
+            a += (UInt64(words.load(i)) << UInt64(8)) | UInt64(words.load(i + 1))
+            b += a
+            i += 2
+        a = _folded(a)
+        b = _folded(b)
+    if whole < count:
+        a += UInt64(words.load(whole)) << UInt64(8)
+        b += a
+    return Int((_folded(b) << UInt64(16)) | _folded(a))
+
+
+@always_inline
+def _folded(sum: UInt64) -> UInt64:
+    """`sum` mod 65535, 65535 itself for its other multiples."""
+    var v = sum
+    while v > UInt64(0xFFFF):  # small-loop(at most four turns)
+        v = (v & UInt64(0xFFFF)) + (v >> UInt64(16))
+    return v
+
+
+def _summed_bytes(at: Int, bytes: Int, k: Int) raises -> Int:
+    """The fletcher32 filter undone: the checksum in the last four of chunk k's `bytes` bytes at memory address `at`
+    compared with that of the others; how many the others are. (HDF5 before 1.6.3 wrote the two bytes of each half the
+    other way round on little-endian machines; both are read, as HDF5 does.)"""
+    if bytes < 4:
+        raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes, fewer than its checksum's 4")
+    var stated = _u32_at(at + bytes - 4)
+    var sum = _fletcher32(_bytes_at(at), bytes - 4)
+    if stated != sum and stated != (((sum & 0x00FF00FF) << 8) | ((sum >> 8) & 0x00FF00FF)):
+        raise Error("chunk " + String(k) + "'s Fletcher-32 checksum is not its bytes'")
+    return bytes - 4
+
+
+def _tracked_worker(p: _Chunks, begin: Int, end: Int) raises:
+    """Chunks [begin, end) of one worker for a pipeline without deflate whose filters change a chunk's length: lzf, a checksum,
+    shuffle or not. `_chunk_worker`'s loop with formats/lzf.mojo in zlib's place. h5py stores a chunk that lzf does not make
+    smaller as it is, the filter's bit set in its mask."""
     if begin >= end:
         return
     var cb = p.chunk_bytes
-    var scratch_a = List[UInt8](unsafe_uninit_length=max(cb, 1))
-    var scratch_b = List[UInt8](unsafe_uninit_length=max(cb, 1))
+    var limit = p.limit
+    var scratch_a = List[UInt8](unsafe_uninit_length=max(limit, 1))
+    var scratch_b = List[UInt8](unsafe_uninit_length=max(limit, 1))
     var a_at = Int(scratch_a.unsafe_ptr())
     var b_at = Int(scratch_b.unsafe_ptr())
     for k in range(begin, end):  # driver-loop: over this worker's chunks
@@ -677,13 +952,18 @@ def _lzf_worker(p: _Chunks, begin: Int, end: Int) raises:
         for j in range(len(p.filter_ids) - 1, -1, -1):  # small-loop(the pipeline's filters, undone in reverse order)
             if skip_all or ((p.mask[k] >> j) & 1) == 1:
                 continue
+            var fid = p.filter_ids[j]
+            if fid == H5Z_FLETCHER32:
+                bytes = _summed_bytes(at, bytes, k)  # (compared where it lies: nothing moves)
+                continue
             var target = a_at if at != a_at else b_at
-            if p.filter_ids[j] == H5Z_LZF:
-                bytes = lzf_decoded(_bytes_at(at), bytes, _bytes_at(target), cb)
+            if fid == H5Z_LZF:
+                bytes = lzf_decoded(_bytes_at(at), bytes, _bytes_at(target), limit)
             if bytes < cb:
                 raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is " + String(cb))
-            if p.filter_ids[j] != H5Z_LZF:
-                _unshuffle(at, target, cb, p.filter_value[j])
+            if fid != H5Z_LZF:
+                bytes = min(bytes, limit)
+                _unshuffle(at, target, bytes, p.filter_value[j])
             at = target
         if bytes < cb:
             raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is " + String(cb))
@@ -714,7 +994,7 @@ def _unshuffle(src: Int, dst: Int, nbytes: Int, size: Int):
     last whole element are copied as they are."""
     var s = H5U8P(unsafe_from_address=src)
     var d = H5U8P(unsafe_from_address=dst)
-    if size <= 1:
+    if size <= 1 or size > nbytes:  # (no whole element: a size of 4 GiB from the file is not walked)
         unsafe_memcpy(dest=d, src=s, count=nbytes)
         return
     var n = nbytes // size
@@ -1043,8 +1323,10 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     the last split across the host's workers. `name`: the element, for a refusal's words."""
     ref t = f.types[type_index]
     var n = d.count
+    if n > len(f.data):  # (a filled dataset, whose elements are not in the file: three words of 8 bytes each below)
+        _room(f, 24 * n)
     var src = d.address(f) + offset
-    var starts = List[Int](length=max(n, 1), fill=0)
+    var starts =List[Int](length=max(n, 1), fill=0)
     var lengths = List[Int](length=max(n, 1), fill=0)
     var starts_at = Int(starts.unsafe_ptr())
     var lengths_at = Int(lengths.unsafe_ptr())
@@ -1071,6 +1353,8 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     var places = List[Int](length=n + 1, fill=0)
     for i in range(n):  # driver-loop: over the values (a prefix sum: each place depends on the last)
         places[i + 1] = places[i] + lengths[i] + 1
+    if places[n] > len(f.data):  # (many elements may name one object of the global heap)
+        _room(f, places[n])
     # unfilled: the copy below writes every byte (each value's bytes, then its NUL; the places tile the field)
     var out = List[UInt8](unsafe_uninit_length=max(places[n], 1))
     var dst = Int(out.unsafe_ptr())

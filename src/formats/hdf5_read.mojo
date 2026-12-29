@@ -25,7 +25,7 @@ GROUPS: old-style (the symbol table message: B-tree version 1 of group nodes "TR
   names in the local heap) and new-style (link messages in the header; dense: the link info message's fractal heap
   through its name-index version 2 B-tree). Children are listed in name order (h5py's default iteration order).
   Hard, soft and external links are followed (`h5_find`: a soft link's path from its group or the root, an external link's
-  file beside this one), at most H5_MAX_LINKS of the last two to one object.
+  file beside this one or below its directory and nowhere else), at most H5_MAX_LINKS of the last two to one object.
 ATTRIBUTES: compact (attribute messages) and dense (the attribute info message's fractal heap through its name-index
   B-tree); a shared datatype or dataspace inside an attribute is refused by name.
 
@@ -62,6 +62,10 @@ comptime H5I_BTREE2 = 5
 
 #: h5py's lzf filter (the HDF Group's registry of filters)
 comptime H5Z_LZF = 32000
+#: the checksum filter: four bytes behind each chunk
+comptime H5Z_FLETCHER32 = 3
+#: the most filters a pipeline has
+comptime H5Z_MAX_FILTERS = 32
 
 #: the soft and external links followed to one object (HDF5's own default)
 comptime H5_MAX_LINKS = 16
@@ -86,6 +90,8 @@ def h5_parse_type(mut f: H5File, at: Int, where: String, depth: Int = 0) raises 
     var version = first >> 4
     var bits = f.le(at + 1, 3)
     var size = f.le(at + 4, 4)
+    if size < 1:  # (elements of no bytes: a dataset of any count of them lies in no bytes, and nothing bounds the count)
+        raise f.bad("a datatype of 0 bytes", at)
     var t = H5Type(cls, size)
     var p = at + 8
     if cls == H5T_FIXED:
@@ -160,6 +166,8 @@ def h5_parse_type(mut f: H5File, at: Int, where: String, depth: Int = 0) raises 
         t.base = base[0]
         if f.types[base[0]].cls != H5T_FIXED:
             raise f.refuse("an enumeration over a " + h5_class_name(f.types[base[0]].cls) + " base", where, at)
+        if f.types[base[0]].size != size:  # (an element is read as its base: a wider one would be read past the last)
+            raise f.bad("an enumeration of " + String(size) + " bytes over a base of " + String(f.types[base[0]].size), at)
         for _ in range(n):  # small-loop(the enumeration's names)
             var name = f.cstring(p, "an enumeration name")
             var name_bytes = name.byte_length() + 1
@@ -591,6 +599,8 @@ def _pipeline(f: H5File, mut o: H5Object, body: Int) raises:
     var p = body + (8 if version == 1 else 2)
     if version != 1 and version != 2:
         raise f.refuse("filter pipeline message version " + String(version), "a filter pipeline message", body)
+    if n > H5Z_MAX_FILTERS:  # (a chunk's filter mask has a bit for each)
+        raise f.bad("a pipeline of " + String(n) + " filters (at most " + String(H5Z_MAX_FILTERS) + ")", body)
     for _ in range(n):  # small-loop(the pipeline's filters)
         f.need(p, 2, "a filter")
         var fid = f.le(p, 2)
@@ -619,8 +629,11 @@ def h5_filter_name(fid: Int) -> String:
         return "deflate"
     if fid == 2:
         return "shuffle"
-    if fid == 3:
+    if fid == H5Z_FLETCHER32:
         return "fletcher32"
+    # szip: by design. HDF5 reads and writes it through a library of its own that a build may leave out; h5py/_hl/filters.py:
+    # "SZIP is a non-mainstream compression format used in space science on integer and float datasets. SZIP is subject to
+    # license requirements, which means the encoder is not guaranteed to be always available."
     if fid == 4:
         return "szip"
     if fid == 5:
@@ -824,15 +837,30 @@ def h5_parts(path: String) -> List[String]:
     return parts^
 
 
-def _external_file(f: H5File, name: String) -> String:
-    """The path of the file an external link of `f` names, as HDF5 looks for it: an absolute name as it is, another beside
-    `f` first, then from the working directory."""
+def _external_file(f: H5File, name: String) raises -> String:
+    """The path of the file an external link of `f` names: beside `f`, or in a directory below the one `f` is in. h5py opens
+    whatever path the link holds (an absolute one, one with '..', one from the working directory); here a data file does
+    not choose which file of the machine is opened, so those are refused. One file has one path: '.' and empty names are
+    dropped."""
+    var parts = name.split("/")
+    var inside = not name.startswith("/")
+    var below = String("")
+    for k in range(len(parts)):  # small-loop(the path's names)
+        var part = String(parts[k])
+        if part == "..":
+            inside = False
+        if part.byte_length() == 0 or part == ".":
+            continue
+        if below.byte_length() > 0:
+            below += "/"
+        below += part
+    if not inside or below.byte_length() == 0:
+        raise Error("ValueError: " + f.path + ": an external link names '" + name + "', a file outside the directory of the "
+            + "file that holds it, which is not opened; put the file beside it and link to its name")
     var slash = f.path.rfind("/")
-    if slash >= 0 and not name.startswith("/"):
-        var beside = String(f.path[byte=0:slash + 1]) + name
-        if isfile(beside):
-            return beside^
-    return name.copy()
+    if slash < 0:
+        return below^
+    return String(f.path[byte=0:slash + 1]) + below
 
 
 def h5_find(mut f: H5File, start: Int, var parts: List[String], mut other: Optional[H5File], met: Int = 0) raises -> Int:

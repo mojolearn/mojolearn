@@ -716,6 +716,8 @@ def _frame_text(data: List[UInt8], src: _Bytes, f: _Frame, what: String) raises 
         else:
             o = _block(src, at, at + size, held, dst, o)
         at += 1 if kind == 1 else size
+        if f.content >= 0 and o > f.content:  # (a frame longer than it says is not unpacked to its end)
+            raise _bad("a frame of more than the " + String(f.content) + " bytes its header says")
     text.resize(unsafe_uninit_length=o)
     if f.content >= 0 and f.content != o:
         raise _bad("a frame of " + String(o) + " bytes whose header says " + String(f.content))
