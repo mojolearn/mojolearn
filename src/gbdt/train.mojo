@@ -205,6 +205,7 @@ from gbdt.data.ordered_plan import (
 from gbdt.metrics.optimal_const_device import (
     device_weighted_l2,
     optimum_const_approx_device,
+    target_starts_device,  # lane w1089d: MultiRMSE's starts of an Ordered fit
 )
 from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
@@ -1517,12 +1518,9 @@ def train(
             )
         if tscan.first_nonfinite >= 0:
             raise Error("MultiRMSE targets must be finite")
-        if boosting_type == "Ordered":
-            raise Error(
-                "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
-                " here: Ordered boosting is one-dimensional; use"
-                " boosting_type='Plain'"
-            )
+        # ((lane w1089d) boosting_type='Ordered' is served: `fit_ordered`'s
+        # `dims` instantiation, gbdt/methods/ordered_boosting.mojo THE
+        # DIMENSIONS. The refusal of the pair stood here.)
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # ---- `boosting_type`, and what an Ordered fit refuses BY NAME ----
@@ -3385,7 +3383,23 @@ def train(
     if ordered:
         var o_model = TAdditiveModel()
         var o_start = Float64(0.0)
-        if bfa:
+        # (lane w1089d) MultiRMSE: one starting point a dimension (the Plain
+        # fit's `target_starts_device`), and the ONE dimension's loss in the
+        # options (`fit_ordered`'s `dims` instantiation fits each dimension's
+        # folds with it); an empty list and the fit's own loss otherwise
+        var o_dims = objective == OBJECTIVE_MULTIRMSE
+        var o_dim_starts = List[Float32]()
+        if o_dims:
+            if bfa:
+                o_model.set_starts(
+                    target_starts_device(ctx, targets, weights, True, n_rows, target_dim)
+                )
+            o_dim_starts.append(Float32(o_model.bias))
+            for d in range(1, target_dim):  # small-loop(the target's dimensions, once per fit)
+                o_dim_starts.append(
+                    Float32(o_model.bias_rest[d - 1]) if len(o_model.bias_rest) > 0 else Float32(0.0)
+                )
+        elif bfa:
             # `StartingPoint = CalcOptimumConstApprox(...)`
             # (`dynamic_boosting.h:563-573`), the plain fit's own device
             # helper (gbdt/metrics/optimal_const_device.mojo)
@@ -3395,7 +3409,7 @@ def train(
             )
             o_model.bias = o_start
         var o_opts = OrderedBoostingOptions(
-            objective,
+            OBJECTIVE_RMSE if o_dims else objective,
             loss_desc.kernel_alpha(),
             loss_desc.get_alpha(),
             loss_desc.get_logloss_border(),
@@ -3418,7 +3432,36 @@ def train(
         var o_layout = build_layout(fold_counts, column_one_hot)
         var o_out: OrderedFitOutput
         var o_draws = len(split_constraints) == 1 and split_constraints[0].draws()
-        if o_draws or feature_fraction < 1:
+        if o_dims and (o_draws or feature_fraction < 1):
+            # (lane w1089d) MultiRMSE's fit that draws features a level: the
+            # two instantiations together, the call below with the
+            # dimensions' two words
+            o_out = fit_ordered[True, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
+                dim_count=target_dim,
+                dim_starts=o_dim_starts,
+            )
+        elif o_dims:
+            # (lane w1089d) MultiRMSE: the fit over a target of several
+            # dimensions; one test a fit
+            o_out = fit_ordered[False, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                dim_count=target_dim,
+                dim_starts=o_dim_starts,
+            )
+        elif o_draws or feature_fraction < 1:
             # (lane w1074b) rsm below 1: the fit whose structure searches
             # draw features a level (the draw is over the learner's columns,
             # as the Plain loop's); one test a fit. (lane w1089b) and

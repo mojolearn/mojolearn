@@ -80,10 +80,8 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
     if facts.loss_multi_output:
         raise Error("mojolearn: On GPU loss " + facts.loss_str + " can't be used with ordered "
                     + "boosting; pass boosting_type='Plain'")
-    if facts.loss_multi_regression:
-        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
-                    + "carried: the Ordered arm is one-dimensional; use "
-                    + "boosting_type='Plain'")
+    # ((lane w1089d) MultiRMSE under Ordered is served: gbdt/methods/ordered_boosting.mojo THE DIMENSIONS. Its refusal
+    # stood here; `loss_multi_regression` stays a fact of the request, read by the boosting type's resolution.)
     if not facts.score_cosine:
         raise Error("mojolearn: Score function " + facts.score_str + " can't be used with "
                     + "ordered boosting; pass score_function='Cosine' or boosting_type='Plain'")

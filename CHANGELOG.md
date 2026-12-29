@@ -119,6 +119,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   yet is scored down by `(1 + its feature's categories / the most) ** -model_size_reg`. Left unset nothing changes
   (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits of `'RMSE'` and `'Logloss'` with `boosting_type='Plain'`
   and single-feature statistics.
+- **`boosting_type='Ordered'` with `loss_function='MultiRMSE'`** in `GradientBoosting`: each tree's structure is searched
+  over the folds of every target dimension together. With `boosting_type` left unset a MultiRMSE fit stays `'Plain'`.
 - **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
 - **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
   as CatBoost's do.

@@ -887,13 +887,23 @@ def _gbdt_fit_ordered_arm(
             "Ordered boosting is not supported for nonsymmetric trees."
             " Pass grow_policy='SymmetricTree' or boosting_type='Plain'"
         )
-    if loss == String("MultiRMSE"):
-        # `train`'s words (`gbdt/train.mojo`)
-        raise Error(
-            "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
-            " here: Ordered boosting is one-dimensional; use"
-            " boosting_type='Plain'"
-        )
+    # (lane w1089d) MultiRMSE under Ordered is served (`gbdt_ordered_host_fit`'s
+    # `dims` instantiation; the refusal of the pair stood here): its target
+    # dimension, the one value of the +4 tail, and `train`'s refusals of it,
+    # in `train`'s words and order
+    var multi_rmse = loss == String("MultiRMSE")
+    var target_dim = 1
+    if multi_rmse:
+        if len(params) >= fixed_and_weights + 4:
+            target_dim = params.i(fixed_and_weights + 3)
+        if target_dim < 2:
+            raise Error(
+                "Only one class found, can't learn multiclass objective"
+                " (MultiRMSE needs a target dimension >= 2); got target_dim="
+                + String(target_dim)
+            )
+        if n_class_weights != 0:
+            raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     if loss == String("MultiClass") or loss == String("MultiClassOneVsAll"):
         raise Error(
             "On GPU loss " + loss + " can't be used with ordered boosting;"
@@ -986,6 +996,9 @@ def _gbdt_fit_ordered_arm(
     var ordered_bfa_losses = (
         loss == String("RMSE") or loss == String("MAE")
         or loss == String("Quantile") or loss == String("MAPE")
+        # ((lane w1089d) MultiRMSE starts at its targets' means, as `train`
+        # resolves it)
+        or multi_rmse
     )
     # lane gbdt-cpu-rest-4-sym (2026-11-23): boost_from_average=True
     # trains Logloss and CrossEntropy under Ordered too (their log-odds
@@ -1018,8 +1031,11 @@ def _gbdt_fit_ordered_arm(
     var border = GBDT_HOST_DEFAULT_BORDER
     if loss_border >= Float32(0.0):
         border = loss_border
-    if loss == String("RMSE") or loss == String("Logloss"):
-        var objective = GBDT_OBJ_RMSE if loss == String("RMSE") else GBDT_OBJ_LOGLOSS
+    # ((lane w1089d) MultiRMSE resolves as RMSE does: the ONE dimension's
+    # loss, which the fit's `dims` instantiation fits a dimension's folds
+    # with)
+    if loss == String("RMSE") or loss == String("Logloss") or multi_rmse:
+        var objective = GBDT_OBJ_LOGLOSS if loss == String("Logloss") else GBDT_OBJ_RMSE
         var method = GBDT_LEAF_NEWTON if leaf_method == -1 else leaf_method
         var iterations: Int
         if method == GBDT_LEAF_NEWTON:
@@ -1135,7 +1151,9 @@ def _gbdt_fit_ordered_arm(
     var best = 0
     var stopped = False
     var x = read_f32(x_address, n_rows * n_features)
-    var y = read_f32(y_address, n_rows)
+    # ((lane w1089d) MultiRMSE's `target_dim` dim-major planes; one value a
+    # row otherwise)
+    var y = read_f32(y_address, n_rows * target_dim)
     # `train`'s weight column: empty (the unit weight) without sample or
     # class weights; a negative sample weight refused at its first row, in
     # `train`'s words (`gbdt_host_binary_row_weights`)
@@ -1159,9 +1177,9 @@ def _gbdt_fit_ordered_arm(
     var ey = List[Float32]()
     if n_eval_rows > 0:
         ex = read_f32(eval_x_address, n_eval_rows * n_features)
-        ey = read_f32(eval_y_address, n_eval_rows)
+        ey = read_f32(eval_y_address, n_eval_rows * target_dim)
     # `UpdateUseBestModel` (`options_helper.cpp:100-113`), as `train`
-    var eval_const = gbdt_host_eval_const(ey, n_eval_rows)
+    var eval_const = gbdt_host_eval_const(ey, n_eval_rows * target_dim)
     var want_best = use_best_model
     if want_best == -1:
         want_best = 1 if (n_eval_rows > 0 and not eval_const) else 0
@@ -1177,6 +1195,43 @@ def _gbdt_fit_ordered_arm(
     # (lane w1089b) and feature_fraction below 1: the columns a tree left out
     # are masked at each of its levels
     var o_draw = _symmetric_draw_request(params, n_features)
+    if multi_rmse:
+        # (lane w1089d) MultiRMSE: the fit over a target of several
+        # dimensions (`gbdt_ordered_host_fit`'s `dims` instantiation), with
+        # each dimension's plane of the target and of the held-out target
+        # read once more as its own list (the fit's tasks take one target a
+        # list); one test a fit
+        var ys = List[List[Float32]]()
+        var eval_ys = List[List[Float32]]()
+        for d in range(target_dim):  # small-loop(the target's dimensions, once per fit): one read a plane
+            ys.append(read_f32(y_address + 4 * d * n_rows, n_rows))
+            if n_eval_rows > 0:
+                eval_ys.append(read_f32(eval_y_address + 4 * d * n_eval_rows, n_eval_rows))
+        if len(o_draw) == 1 or feature_fraction < 1.0:
+            var m_rsm = 1.0
+            var m_seed = UInt64(0)
+            if len(o_draw) == 1:
+                m_rsm = o_draw[0].rsm
+                m_seed = o_draw[0].draw_seed
+            var multi_drawn = gbdt_ordered_host_fit[True, True](
+                x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                max_ctr_complexity, row_weights,
+                level_rsm=m_rsm, draw_seed=m_seed, feature_fraction=feature_fraction,
+                dim_count=target_dim, ys=ys, eval_ys=eval_ys,
+            )
+            return _fit_outcome(
+                multi_drawn.text.copy(), multi_drawn.best_iteration, multi_drawn.stopped_early,
+                multi_drawn.losses.copy(), multi_drawn.test_losses.copy(), multi_drawn.fit_loop,
+            )
+        var multi_fit = gbdt_ordered_host_fit[False, True](
+            x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+            max_ctr_complexity, row_weights,
+            dim_count=target_dim, ys=ys, eval_ys=eval_ys,
+        )
+        return _fit_outcome(
+            multi_fit.text.copy(), multi_fit.best_iteration, multi_fit.stopped_early,
+            multi_fit.losses.copy(), multi_fit.test_losses.copy(), multi_fit.fit_loop,
+        )
     if len(o_draw) == 1 or feature_fraction < 1.0:
         var o_rsm = 1.0
         var o_seed = UInt64(0)

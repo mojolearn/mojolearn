@@ -2651,6 +2651,7 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_OBJ_MAE,
     GBDT_OBJ_MAPE,
     GBDT_OBJ_QUANTILE,
+    GBDT_OBJ_RMSE,  # lane w1089d: the one dimension's loss of a MultiRMSE fit
     GbdtHostLoss,
     _estimate_leaves_for_loss,
     _loss_row,
@@ -2667,6 +2668,7 @@ from gbdt.metrics.sample_quantile import (
 )
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
+    calc_target_starts,  # lane w1089d: MultiRMSE's starts of an Ordered fit
 )
 from checks.numerics import identical_log, identical_pow
 from std.math import sqrt
@@ -2675,6 +2677,7 @@ from gbdt.host.gbdt_oracle_ctr import (
     gbdt_ctr_host_prelude,
 )
 from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_bias
+from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_starts  # lane w1089d: one start a dimension
 from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.ctr_value_table import TCtrValueTable
 from gbdt.overfitting_detector.overfitting_detector import (
@@ -3370,6 +3373,13 @@ def gbdt_ordered_host_fit[
     # (`_ordered_tree_structure_levels`). The `False` one is the fit as it
     # was.
     level_draws: Bool = False,
+    # (lane w1089d) A TARGET OF SEVERAL DIMENSIONS (MultiRMSE):
+    # `fit_ordered`'s `dims` instantiation (gbdt/methods/ordered_boosting.mojo,
+    # THE DIMENSIONS), statement for statement: `y` holds `dim_count`
+    # dim-major planes, the fold plan is laid once a dimension, `loss` is the
+    # ONE dimension's (RMSE). Every statement it adds is under `comptime if
+    # dims`, so the `False` one is the fit as it was.
+    dims: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -3391,6 +3401,13 @@ def gbdt_ordered_host_fit[
     # fit's layout, and the columns a tree left out are no candidates of its
     # levels
     feature_fraction: Float64 = 1.0,
+    # (lane w1089d) the target's dimensions, and each dimension's plane of
+    # the target (`ys[d]`, `n_rows` values in row order) and of the held-out
+    # target (`eval_ys[d]`; empty without a held-out set), beside `y`, which
+    # holds the planes dim-major; read by the `dims` instantiation only
+    dim_count: Int = 1,
+    ys: List[List[Float32]] = List[List[Float32]](),
+    eval_ys: List[List[Float32]] = List[List[Float32]](),
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting on the host and
     return the model text (bias included), the learn and held-out losses,
@@ -3439,6 +3456,34 @@ def gbdt_ordered_host_fit[
     var max_depth = params.max_depth
     if params.n_estimators < 1 or max_depth < 1 or max_depth > 16:
         raise Error("ordered boosting needs iterations >= 1 and depth 1..16")
+    # (lane w1089d) THE DIMENSIONS: each dimension's starting point (double,
+    # and narrowed once as the cursors hold it). Empty lists for every other
+    # fit.
+    var dim_starts = List[Float64]()
+    var dim_start_values = List[Float32]()
+    comptime if dims:
+        var planes_ok = (
+            dim_count >= 2 and len(y) == dim_count * n_rows
+            and len(ys) == dim_count and loss.objective == GBDT_OBJ_RMSE
+            and (eval.n_rows == 0 or len(eval_ys) == dim_count)
+        )
+        if planes_ok:
+            for d in range(dim_count):  # small-loop(the target's dimensions, once per fit)
+                if len(ys[d]) != n_rows or (eval.n_rows > 0 and len(eval_ys[d]) != eval.n_rows):
+                    planes_ok = False
+        if not planes_ok:
+            raise Error(
+                "gbdt_ordered_host_fit: the instantiation of a target of"
+                " several dimensions was taken for another fit (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        if opts.boost_from_average:
+            # each plane's weighted mean, the Plain fit's own starts
+            dim_starts = calc_target_starts(y, weights, has_w, n_rows, dim_count)
+        else:
+            dim_starts = List[Float64](length=dim_count, fill=0.0)
+        for d in range(dim_count):  # small-loop(the target's dimensions, once per fit)
+            dim_start_values.append(Float32(dim_starts[d]))
     # ---- 1. the grid, the layout, the binarize, the helpers ----
     # `pidx` holds the fit's compressed indexes: one, or one per
     # permutation when the fit has permutation-dependent CTR columns
@@ -3457,15 +3502,28 @@ def gbdt_ordered_host_fit[
     if cat_on:
         # the estimation permutation is the last (-1) and the orders take
         # the fold permutation block
-        var shape = gbdt_ctr_host_prelude(
-            x_colmajor, y, n_rows, n_features, params, flags,
-            opts.permutation_count, -1, opts.permutation_block,
-            eval.x_colmajor, eval.n_rows, max_ctr_complexity, grid, pidx,
-            test_cindex, cat_one_hot, cat_tables, cat_tree_state, List[GbdtHostGrid](),
-        )
-        n_cols = shape.n_columns
-        cat_base_columns = shape.n_base_columns
-        cat_ctr_columns = shape.ctr_column_count
+        comptime if dims:
+            # (lane w1089d) MultiRMSE's category statistics read ONE target,
+            # the last, as the device's (`gbdt/train.mojo`, lane w1089b)
+            var dims_shape = gbdt_ctr_host_prelude(
+                x_colmajor, ys[dim_count - 1], n_rows, n_features, params, flags,
+                opts.permutation_count, -1, opts.permutation_block,
+                eval.x_colmajor, eval.n_rows, max_ctr_complexity, grid, pidx,
+                test_cindex, cat_one_hot, cat_tables, cat_tree_state, List[GbdtHostGrid](),
+            )
+            n_cols = dims_shape.n_columns
+            cat_base_columns = dims_shape.n_base_columns
+            cat_ctr_columns = dims_shape.ctr_column_count
+        else:
+            var shape = gbdt_ctr_host_prelude(
+                x_colmajor, y, n_rows, n_features, params, flags,
+                opts.permutation_count, -1, opts.permutation_block,
+                eval.x_colmajor, eval.n_rows, max_ctr_complexity, grid, pidx,
+                test_cindex, cat_one_hot, cat_tables, cat_tree_state, List[GbdtHostGrid](),
+            )
+            n_cols = shape.n_columns
+            cat_base_columns = shape.n_base_columns
+            cat_ctr_columns = shape.ctr_column_count
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -3578,6 +3636,15 @@ def gbdt_ordered_host_fit[
     #: buffer for the fit, rewritten per permutation per tree
     var lp_bins = List[Int](length=n if dep_on else 1, fill=0)
     var bounds = _ordered_folds(n, opts.fold_len_multiplier, opts.min_fold_size)
+    #: the fold plan's own folds; `bounds` holds them once a dimension under
+    #: `dims` (laid fold `v` is fold `v % base_folds` of dimension
+    #: `v // base_folds`), and is the plan itself otherwise
+    var base_folds = len(bounds) // 2
+    comptime if dims:
+        for _ in range(1, dim_count):  # driver-loop: over the target's dimensions, the fold plan once each
+            for k in range(2 * base_folds):
+                var again = bounds[k]
+                bounds.append(again)
     var n_folds = len(bounds) // 2
     var fold_count = 2 * n_folds
     var fold_bits = _int_log2_floor_ceil(fold_count)
@@ -3604,11 +3671,27 @@ def gbdt_ordered_host_fit[
     for _ in range(learn_count):  # driver-loop: over the learn permutations and folds, one cursor each
         var per = List[List[Float32]]()
         for f in range(n_folds):
-            per.append(List[Float32](length=bounds[2 * f + 1], fill=start_value))
+            comptime if dims:
+                # (lane w1089d) a laid fold starts at its dimension's point
+                per.append(List[Float32](length=bounds[2 * f + 1], fill=dim_start_values[f // base_folds]))
+            else:
+                per.append(List[Float32](length=bounds[2 * f + 1], fill=start_value))
         cursors.append(per^)
     var est_cursor = List[Float32](length=n, fill=start_value)
     var est_y = List[Float32](length=n, fill=Float32(0.0))
-    _gather_rows(y, perms[est_p], n, est_y)
+    # (lane w1089d) THE DIMENSIONS: one estimation cursor and one copy of the
+    # target in the estimation permutation's order a dimension; empty lists
+    # (and the one pair above) for every other fit
+    var est_cursors = List[List[Float32]]()
+    var est_ys = List[List[Float32]]()
+    comptime if dims:
+        for d in range(dim_count):  # driver-loop: over the target's dimensions, each one's rows across the workers
+            est_cursors.append(List[Float32](length=n, fill=dim_start_values[d]))
+            var one_y = List[Float32](length=n, fill=Float32(0.0))
+            _gather_rows(ys[d], perms[est_p], n, one_y)
+            est_ys.append(one_y^)
+    else:
+        _gather_rows(y, perms[est_p], n, est_y)
     # the estimation permutation's weights, for the learn loss (`est_w`);
     # empty is the unit weight
     var est_w = List[Float32]()
@@ -3632,6 +3715,11 @@ def gbdt_ordered_host_fit[
         test_feat_offset[f] = Int(layout.features[f].offset) * n_eval
     var test_bins = List[Int](length=n_eval, fill=0)
     var test_cursor = List[Float32](length=n_eval, fill=start_value)
+    # (lane w1089d) THE DIMENSIONS: one held-out cursor a dimension
+    var test_cursors = List[List[Float32]]()
+    comptime if dims:
+        for d in range(dim_count):  # driver-loop: over the target's dimensions, once per fit
+            test_cursors.append(List[Float32](length=n_eval, fill=dim_start_values[d]))
     var detector = make_overfitting_detector(
         eval.od_type, False, eval.od_pvalue, eval.od_wait, has_test
     )
@@ -3672,11 +3760,19 @@ def gbdt_ordered_host_fit[
         var sg = List[Float32](length=total, fill=Float32(0.0))
         var doc_ids = List[Int](length=total, fill=0)
         for f in range(n_folds):  # driver-loop: over the folds, each prefix's positions across the tasks
-            _ord_fold_planes(
-                loss.objective, loss.kernel_alpha, opts.score_function_newton,
-                y, weights, has_w, perms[learn_p], cursors[learn_p][f],
-                bounds[2 * f + 1], offsets[f], sw, sg, doc_ids,
-            )
+            comptime if dims:
+                # (lane w1089d) a laid fold reads its dimension's target
+                _ord_fold_planes(
+                    loss.objective, loss.kernel_alpha, opts.score_function_newton,
+                    ys[f // base_folds], weights, has_w, perms[learn_p], cursors[learn_p][f],
+                    bounds[2 * f + 1], offsets[f], sw, sg, doc_ids,
+                )
+            else:
+                _ord_fold_planes(
+                    loss.objective, loss.kernel_alpha, opts.score_function_newton,
+                    y, weights, has_w, perms[learn_p], cursors[learn_p][f],
+                    bounds[2 * f + 1], offsets[f], sw, sg, doc_ids,
+                )
         # ---- the score noise ----
         var score_std = Float32(0.0)
         if opts.random_strength != Float32(0.0):
@@ -3778,30 +3874,71 @@ def gbdt_ordered_host_fit[
                 )
             for f in range(n_folds):
                 var est = bounds[2 * f]
-                if dep_on:
-                    _ = _ordered_task_host(
-                        loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
-                        lp_bins, cursors[lp][f], lr, l2, weights,
-                    )
+                comptime if dims:
+                    # (lane w1089d) a laid fold's task reads its dimension's
+                    # target
+                    if dep_on:
+                        _ = _ordered_task_host(
+                            loss, est, bounds[2 * f + 1], n_leaves, ys[f // base_folds], perms[lp],
+                            lp_bins, cursors[lp][f], lr, l2, weights,
+                        )
+                    else:
+                        _ = _ordered_task_host(
+                            loss, est, bounds[2 * f + 1], n_leaves, ys[f // base_folds], perms[lp],
+                            bins, cursors[lp][f], lr, l2, weights,
+                        )
                 else:
-                    _ = _ordered_task_host(
-                        loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
-                        bins, cursors[lp][f], lr, l2, weights,
-                    )
-        var leaves = _ordered_task_host(
-            loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
-            weights,
-        )
-        for level in range(len(splits)):
-            split_features.append(splits[level].feature)
-            split_bins.append(splits[level].bin)
-        tree_split_offsets.append(len(split_features))
-        for leaf in range(n_leaves):
-            model_leaves.append(rescaled_leaf(leaves[leaf], lr))
-        tree_leaf_offsets.append(len(model_leaves))
-        # ---- the learn loss at the estimation cursor ----
-        var fv = _loss_value(loss, est_y, est_cursor, n, est_w)
-        losses.append(-Float64(fv) / Float64(n))
+                    if dep_on:
+                        _ = _ordered_task_host(
+                            loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
+                            lp_bins, cursors[lp][f], lr, l2, weights,
+                        )
+                    else:
+                        _ = _ordered_task_host(
+                            loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
+                            bins, cursors[lp][f], lr, l2, weights,
+                        )
+        var leaves: List[Float32]
+        comptime if dims:
+            # (lane w1089d) THE DIMENSIONS: each dimension's estimation task
+            # at its own cursor; the tree's leaf values bin-major
+            # (`[leaf * dim + d]`), `leaves` holding them RESCALED for the
+            # held-out apply below; the learn loss the dimensions' sum in
+            # dimension order
+            leaves = List[Float32](length=n_leaves * dim_count, fill=Float32(0.0))
+            for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
+                var dim_leaves = _ordered_task_host(
+                    loss, n, n, n_leaves, ys[d], perms[est_p], bins, est_cursors[d], lr, l2,
+                    weights,
+                )
+                for leaf in range(n_leaves):  # driver-loop: over the leaves
+                    leaves[leaf * dim_count + d] = rescaled_leaf(dim_leaves[leaf], lr)
+            for level in range(len(splits)):
+                split_features.append(splits[level].feature)
+                split_bins.append(splits[level].bin)
+            tree_split_offsets.append(len(split_features))
+            for i in range(n_leaves * dim_count):  # driver-loop: over the leaves and dimensions
+                model_leaves.append(leaves[i])
+            tree_leaf_offsets.append(len(model_leaves))
+            var dims_fv = Float64(0.0)
+            for d in range(dim_count):  # driver-loop: over the target's dimensions
+                dims_fv += Float64(_loss_value(loss, est_ys[d], est_cursors[d], n, est_w))
+            losses.append(-dims_fv / Float64(n))
+        else:
+            leaves = _ordered_task_host(
+                loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                weights,
+            )
+            for level in range(len(splits)):
+                split_features.append(splits[level].feature)
+                split_bins.append(splits[level].bin)
+            tree_split_offsets.append(len(split_features))
+            for leaf in range(n_leaves):
+                model_leaves.append(rescaled_leaf(leaves[leaf], lr))
+            tree_leaf_offsets.append(len(model_leaves))
+            # ---- the learn loss at the estimation cursor ----
+            var fv = _loss_value(loss, est_y, est_cursor, n, est_w)
+            losses.append(-Float64(fv) / Float64(n))
         # ---- the held-out cursor (`_apply_last_tree_to_test`: a depth-0
         # tree adds nothing), its loss, the detector ----
         if has_test:
@@ -3811,11 +3948,28 @@ def gbdt_ordered_host_fit[
                     test_cindex, splits, test_feat_offset, feat_shift,
                     feat_mask, cat_one_hot, n_eval, test_bins,
                 )
-                var tree_values = List[Float32](capacity=n_leaves)
-                for leaf in range(n_leaves):
-                    tree_values.append(rescaled_leaf(leaves[leaf], lr))
-                _add_tree_values(test_cursor, test_bins, tree_values)
-            var t_loss = -Float64(_loss_value(loss, eval.y, test_cursor, n_eval)) / Float64(n_eval)
+                comptime if dims:
+                    # (lane w1089d) each dimension's values onto its plane
+                    # (`leaves` holds them rescaled, bin-major)
+                    for d in range(dim_count):  # driver-loop: over the target's dimensions, each one's rows across the workers
+                        var dim_values = List[Float32](capacity=n_leaves)
+                        for leaf in range(n_leaves):
+                            dim_values.append(leaves[leaf * dim_count + d])
+                        _add_tree_values(test_cursors[d], test_bins, dim_values)
+                else:
+                    var tree_values = List[Float32](capacity=n_leaves)
+                    for leaf in range(n_leaves):
+                        tree_values.append(rescaled_leaf(leaves[leaf], lr))
+                    _add_tree_values(test_cursor, test_bins, tree_values)
+            var t_loss: Float64
+            comptime if dims:
+                # the dimensions' sum in dimension order, over the held-out rows
+                var t_fv = Float64(0.0)
+                for d in range(dim_count):  # driver-loop: over the target's dimensions
+                    t_fv += Float64(_loss_value(loss, eval_ys[d], test_cursors[d], n_eval))
+                t_loss = -t_fv / Float64(n_eval)
+            else:
+                t_loss = -Float64(_loss_value(loss, eval.y, test_cursor, n_eval)) / Float64(n_eval)
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
@@ -3887,14 +4041,36 @@ def gbdt_ordered_host_fit[
     # is the CTR one (the `ctr_columns` header, the `type ctr` features,
     # the tables)
     var base_text = String("")
-    if cat_on:
-        base_text = gbdt_ctr_host_model_text_of(
-            model, cat_one_hot, cat_tables, cat_ctr_columns,
-            combination_ctrs,
-        )
+    var text: String
+    comptime if dims:
+        # (lane w1089d) THE DIMENSIONS: `dim_count` values a leaf (the CTR
+        # fits' one writer, which for a fit with no categorical column
+        # writes the float fit's records), then one starting point a
+        # dimension when the fit starts from the average (none otherwise,
+        # as the Plain fit's text)
+        if cat_on:
+            base_text = gbdt_ctr_host_model_text_of(
+                model, cat_one_hot, cat_tables, cat_ctr_columns,
+                combination_ctrs, dim_count,
+            )
+        else:
+            base_text = gbdt_ctr_host_model_text_of(
+                model, List[Bool](length=n_cols, fill=False), cat_tables, 0,
+                combination_ctrs, dim_count,
+            )
+        if opts.boost_from_average:
+            text = gbdt_text_with_starts(base_text, len(model.losses), dim_starts)
+        else:
+            text = base_text.copy()
     else:
-        base_text = gbdt_host_model_text(model)
-    var text = gbdt_text_with_bias(base_text, len(model.losses), start)
+        if cat_on:
+            base_text = gbdt_ctr_host_model_text_of(
+                model, cat_one_hot, cat_tables, cat_ctr_columns,
+                combination_ctrs,
+            )
+        else:
+            base_text = gbdt_host_model_text(model)
+        text = gbdt_text_with_bias(base_text, len(model.losses), start)
     _ = len(cat_tree_state)
     _ = len(weights)
     _ = len(est_w)
