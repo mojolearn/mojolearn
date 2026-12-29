@@ -7,9 +7,8 @@ CPU. HOST ONLY: no `std.gpu`, no `max.gpu`, no DeviceContext. Each primitive
 walks the SAME `x_cluster/bodies.mojo` body as the device kernel, over the
 same indices, so the arithmetic of the two columns is one source.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` walks the lane's own folds
-descending (`bodies.mojo` REV: MeanShift's rows, the AP column, the Gaussian form), which moves the low
-bits of the fitted centers; the distances are distance_cells.mojo's (lane w530-t3), faulted by its own arms.
+THE FAULT ARMS of this file's folds are patches under x_cluster/checks/sabotage/ (5104_meanshift_fold,
+5106_host_ap_colfold, 5108_host_gauss_fold); the distances are distance_cells.mojo's (lane w530-t3), faulted by its own.
 
 THE THREAD SPLIT (lane cluster-cpu, 2026-09-28). Every primitive walks
 independent indices: each index writes only its own output cells and reads
@@ -19,7 +18,6 @@ caller's floating-point environment, DEVIATION 5900). An index's arithmetic is t
 the same order, so the bits are the same at every thread count; it is not a
 numeric row."""
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul
 from x_cluster.minibatch_cells import mb_center_update, mb_wdraw_cell
@@ -31,7 +29,6 @@ from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # lan
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t4: the body, not the deleted wrapper
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
-from cluster.plus_plus_cells import sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
 from x_cluster.bodies import (
     FPtr,
     splitmix_at,
@@ -51,7 +48,6 @@ from x_cluster.bodies import (
     ap_noise_cell,
     ap_responsibility_row,
     meanshift_seed,
-    nearest_row,
     SplitMix64,
     sqrt_cell,
     sqrt_within_cell,
@@ -105,8 +101,6 @@ from x_cluster.post_bodies import (
     rand_resp_row,
     single_walk_cell,
 )
-
-comptime X_CLUSTER_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: Rows per task in one step of the single-linkage walk.
 comptime WALK_CHUNK = 2048
@@ -252,12 +246,6 @@ struct HostOps(ClusterOps):
         var pb = self._fp(b)
         var po = self._fp(dst)
 
-        comptime if X_CLUSTER_HOST_SABOTAGE:
-            def body(t: Int) {imm pa, imm pb, imm po, imm na, imm nb, imm d}:
-                sqdist_cell(pa, na, pb, nb, d, po, t)
-
-            host_cells(body, na * nb, 3 * d)
-            return
         # Rows of `a` as tasks; DIST_W columns of `b` per vector (b
         # feature-major, flushed once): lane j is cell (i, j)'s own chain
         # (distance_cells.mojo `sqeuclidean_rows`).
@@ -283,12 +271,6 @@ struct HostOps(ClusterOps):
         var pl = self._ip(labels)
         var pd = self._fp(dist)
 
-        comptime if X_CLUSTER_HOST_SABOTAGE:
-            def body(t: Int) {imm pa, imm pb, imm pl, imm pd, imm nb, imm d}:
-                nearest_row(pa, pb, nb, d, pl, pd, t)
-
-            host_cells(body, na, 3 * d * nb)
-            return
         # `bodies.nearest_row` with DIST_W candidate rows per vector: the
         # distances are each pair's own chain, then the argmin walks the
         # candidates in order under the strict `<` (the lowest index on a tie).
@@ -388,7 +370,7 @@ struct HostOps(ClusterOps):
         var pt = self._ip(iters)
 
         def body(t: Int) {imm px, imm pc, imm ps, imm pi, imm pt, imm n, imm d, imm bw2, imm stop, imm max_iter}:
-            meanshift_seed[X_CLUSTER_HOST_SABOTAGE](px, n, d, bw2, stop, max_iter, pc, ps, pi, pt, t)
+            meanshift_seed[False](px, n, d, bw2, stop, max_iter, pc, ps, pi, pt, t)
 
         host_cells(body, ns, 3 * n * d)
 
@@ -405,13 +387,6 @@ struct HostOps(ClusterOps):
     def ap_a(mut self, r: Int, a: Int, n: Int, damping: Float32) raises:
         var pr = self._fp(r)
         var pa = self._fp(a)
-
-        comptime if X_CLUSTER_HOST_SABOTAGE:
-            def body(t: Int) {imm pr, imm pa, imm n, imm damping}:
-                ap_availability_col[X_CLUSTER_HOST_SABOTAGE](pr, pa, n, damping, t)
-
-            host_cells(body, n, 6 * n)
-            return
 
         # EIGHT COLUMNS PER VECTOR: lane l is column k0 + l, its own chains
         # (`bodies.ap_availability_col`: colsum over i ascending, then each
@@ -445,7 +420,7 @@ struct HostOps(ClusterOps):
 
         host_cells(group, n_groups, 12 * n * AP_W)
         for t in range(n_groups * AP_W, n):
-            ap_availability_col[X_CLUSTER_HOST_SABOTAGE](pr, pa, n, damping, t)
+            ap_availability_col[False](pr, pa, n, damping, t)
 
     def ap_noise(mut self, s: Int, m: Int, seed: UInt64) raises:
         var ps = self._fp(s)
@@ -469,7 +444,7 @@ struct HostOps(ClusterOps):
         var pl = self._ip(labels)
 
         def body(t: Int) {imm px, imm pc, imm pn, imm pl, imm d}:
-            tree_descend[X_CLUSTER_HOST_SABOTAGE](px, d, pc, pn, pl, t)
+            tree_descend[False](px, d, pc, pn, pl, t)
 
         host_cells(body, n, 24 * d)
 
@@ -548,13 +523,6 @@ struct HostOps(ClusterOps):
         var pp = self._fp(pchol)
         var pd = self._fp(dst)
 
-        comptime if X_CLUSTER_HOST_SABOTAGE:
-            def body(t: Int) {imm px, imm pm, imm pp, imm pd, imm d, imm kc}:
-                gauss_q_cell[X_CLUSTER_HOST_SABOTAGE](px, d, pm, pp, kc, pd, t)
-
-            host_cells(body, n * kc, 2 * d * d)
-            return
-
         # EIGHT ROWS PER VECTOR: lane l is cell (i0 + l, k), its own chains
         # (`bodies.gauss_q_cell`: y_j over a ascending, then the sum of y_j^2
         # over j ascending, the same flushes and pinned products). A block's
@@ -585,7 +553,7 @@ struct HostOps(ClusterOps):
 
         host_cells(block, n_blocks, kc * d * d * 2)
         for t in range(n_blocks * GAUSS_W * kc, n * kc):
-            gauss_q_cell[X_CLUSTER_HOST_SABOTAGE](px, d, pm, pp, kc, pd, t)
+            gauss_q_cell[False](px, d, pm, pp, kc, pd, t)
 
     def resp(mut self, q: Int, c: Int, n: Int, kc: Int, lpn: Int) raises:
         var pq = self._fp(q)

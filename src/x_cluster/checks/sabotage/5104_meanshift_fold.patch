@@ -1,6 +1,15 @@
 --- a/x_cluster/bodies.mojo
 +++ b/x_cluster/bodies.mojo
-@@ -183,7 +183,7 @@
+@@ -149,7 +149,7 @@
+             for f in range(d):
+                 scratch[unsafe_offset=pb + f] = Float32(0)
+             for rr in range(cn):
+-                var p = c0 + (cn - 1 - rr if REV else rr)
++                var p = c0 + (rr if REV else cn - 1 - rr)  # SABOTAGE 5104: the blocked fold (IDENTICAL) over each chunk's rows descending
+                 if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
+                     within += 1
+                     for f in range(d):
+@@ -195,7 +195,7 @@
          for f in range(d):
              scratch[unsafe_offset=s * d + f] = Float32(0)
          for pp in range(n):

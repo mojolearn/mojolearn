@@ -14,9 +14,9 @@ index order and every argmin/argmax with the lowest index on a tie.
 
 Nothing here imports `std.gpu` or `max.gpu`: this file is host-safe.
 
-`REV` is the host sabotage arm (`-D MOJOLEARN_HOST_SABOTAGE=1`, read by
-`x_cluster/host/host_ops.mojo`): it walks a fold of the lane's own bodies (the
-Gaussian quadratic form, the Affinity Propagation column, MeanShift's rows) descending;
+`REV` is False in every product call: it walks a fold of the lane's own bodies (the
+Gaussian quadratic form, the Affinity Propagation column, MeanShift's rows) descending,
+for the fault arm x_cluster/checks/sabotage/e2e_device_fold_reversed.patch;
 the distances are distance_cells.mojo's, whose arms are neighbors/sabotage/ (lane w530-t3).
 """
 from std.memory import bitcast
