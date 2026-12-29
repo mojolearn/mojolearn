@@ -15,7 +15,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from isolation_forest.checks.if_oracle import (
     OracleForest,
     oracle_fit,
+    oracle_missing_words,
     oracle_path_lengths,
+    oracle_path_lengths_missing,
     oracle_scores,
 )
 from isolation_forest.estimator import (
@@ -28,7 +30,7 @@ from isolation_forest.estimator import (
 )
 from isolation_forest.impl.isolation_forest import (
     IF_params,
-    check_finite_by_name_host,
+    if_missing_by_name_host,
 )
 from isolation_forest.impl.rng.xorwow import XORWOW_TABLES
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -49,7 +51,18 @@ def _iforest_host_scores(
             + " features, the model was fitted with "
             + String(forest.n_features)
         )
-    check_finite_by_name_host("X_query", x, n_rows, n_cols)
+    # (lane w1101b) a NaN is a missing value and an infinity is refused (isolation_forest/impl/missing_word.mojo):
+    # the one parallel pass the finite test was; rows with a NaN take the walk that reads the forest's coded words,
+    # its own when its fit saw a NaN, else made for this call from its leaves
+    if if_missing_by_name_host("X_query", x, n_rows, n_cols):
+        if forest.missing:
+            return oracle_scores(
+                forest, oracle_path_lengths_missing(forest, x, n_rows, n_cols, forest.marked, forest.marked_off)
+            )
+        var sides = oracle_missing_words(forest)
+        return oracle_scores(
+            forest, oracle_path_lengths_missing(forest, x, n_rows, n_cols, sides.words, sides.offsets)
+        )
     var pl = oracle_path_lengths(forest, x, n_rows, n_cols)
     return oracle_scores(forest, pl)
 
@@ -191,7 +204,9 @@ def _iforest_host_fit(
         raise Error(
             "n_estimators must be > 0, got " + String(if_params.n_estimators)
         )
-    check_finite_by_name_host("X", train, n_train, n_features)
+    # (lane w1101b) an infinity is refused; a NaN is a missing value, and the fit then builds its trees with the
+    # oracle's MISSING form
+    var x_missing = if_missing_by_name_host("X", train, n_train, n_features)
     var tables = XORWOW_TABLES.get_or_create_ptr()  # the process's one copy
     # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
     # flushed training matrix, the parameter resolution, the finite scan and
@@ -199,7 +214,11 @@ def _iforest_host_fit(
     # the last tree (the host column has no device to wait on). Nothing is
     # read inside the loop. Measurement only: no bit changes.
     var loop_start = fit_loop_start()
-    var forest = oracle_fit(train, n_train, n_features, if_params, tables[], tree_start)
+    var forest: OracleForest
+    if x_missing:
+        forest = oracle_fit[True](train, n_train, n_features, if_params, tables[], tree_start)
+    else:
+        forest = oracle_fit(train, n_train, n_features, if_params, tables[], tree_start)
     var loop = fit_loop_stop(loop_start, if_params.n_estimators)
     if use_quantile:
         offset_ = _iforest_host_quantile(forest, train, n_train, n_features, 100.0 * contamination)
@@ -319,10 +338,12 @@ struct _IForestHostStore(Defaultable, Movable):
 
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV3"
+comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV4"
 
-# Version 2: the lock word joined the layout. Version 3 (lane w707a): the key gained `tree_start`.
-comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 3]
+# Version 2: the lock word joined the layout. Version 3 (lane w707a): the key gained `tree_start`. Version 4 (lane
+# w1101b): the oracle forest and its trees gained the missing-value words (`OracleForest.missing`, `marked`,
+# `marked_off`; `OracleTree.marked`).
+comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 4]
 
 
 @always_inline

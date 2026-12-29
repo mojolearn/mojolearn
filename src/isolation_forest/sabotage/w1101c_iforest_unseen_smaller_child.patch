@@ -1,0 +1,14 @@
+--- a/isolation_forest/impl/isolation_tree_builder.mojo
++++ b/isolation_forest/impl/isolation_tree_builder.mojo
+@@ -1771,3 +1771,3 @@
+             var rows_right = marked.unsafe_load(off + Int(node_right.unsafe_load(off + i)))
+-            marked.unsafe_store(off + i, if_side_word(column, rows_left > rows_right))
++            marked.unsafe_store(off + i, if_side_word(column, rows_left < rows_right))  # SABOTAGE w1101c-iforest-unseen-smaller-child: a node that met no missing row sends a NaN to the child with FEWER rows
+         else:
+--- a/isolation_forest/checks/if_oracle.mojo
++++ b/isolation_forest/checks/if_oracle.mojo
+@@ -729,3 +729,3 @@
+             var rows_right = dst[unsafe_offset=Int(right[unsafe_offset=i])]
+-            dst[unsafe_offset=i] = if_side_word(column, rows_left > rows_right)
++            dst[unsafe_offset=i] = if_side_word(column, rows_left < rows_right)  # SABOTAGE w1101c-iforest-unseen-smaller-child: the host column's child with FEWER rows
+         else:

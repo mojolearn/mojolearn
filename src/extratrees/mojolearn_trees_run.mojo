@@ -35,6 +35,7 @@ from extratrees.impl.decisiontree.decisiontree import (
 from ensemble.forest_inference_model import (
     resident_prepare, resident_predict_into, resident_release, ET_CTX_SLOT,
 )
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
 from core.fold_x_device import fold_x_fill_i32
@@ -43,7 +44,7 @@ from core.shared_slot import SharedSlot
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
-    forest_export_moments_address,
+    forest_export_moments_address, forest_export_missing_address,
 )
 from xtrees.mojolearn_trees_host_impl import et_export_into
 
@@ -167,8 +168,8 @@ def et_lent_words[LT: DType](ctx: DeviceContext, y_word: Int, n: Int) raises -> 
 #: (core/shared_slot.mojo): the name is the one the root used, so a process keeps
 #: one registry whichever module declares it, with the same process lifetime and
 #: the same release by handle. V2 (lane fx-gil, 2026-11-25): the registry gained its
-#: lock word.
-comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV4" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV4"), 3]
+#: lock word. V6 / 5 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode), the entry `missing`.
+comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV6" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV6"), 5]
 
 
 def et_retain_handle(var result: FitResult) raises -> Int:
@@ -187,7 +188,8 @@ def et_retain_handle(var result: FitResult) raises -> Int:
     var outputs = Int(result.forest.num_outputs)
     if trees != Int(result.forest.n_trees):
         raise Error("fitted ET tree metadata differs from export dimensions")
-    return ET_EXPORTS.get_or_create_ptr()[].insert_native(result^, trees, nodes, outputs, meta^)
+    var missing = trees > 0 and len(result.forest.trees[0].missing_left) > 0  # the fit's X held a NaN
+    return ET_EXPORTS.get_or_create_ptr()[].insert_native(result^, trees, nodes, outputs, meta^, missing)
 
 
 def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
@@ -199,6 +201,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
+    var xp = forest_export_missing_address(dst)  # (lane w1101b) the nodes' missing sides, given a ninth
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -211,7 +214,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp, xp)
     except problem:
         failed = True
         words = String(problem)
@@ -498,7 +501,8 @@ def et_predict_native(model: List[Int], x_address: Int, out_address: Int, n_rows
     var left = list_i32(left_p, n_nodes)
     var leaves = list_f32(leaves_p, n_nodes * num_outputs)
     var handle = resident_prepare[False](
-        offsets, columns, thresholds, left, leaves, n_features, num_outputs, True
+        offsets, columns, thresholds, left, leaves, n_features, num_outputs, True,
+        forest_model_missing(model),  # (lane w1101b) a MISSING model: the one-call snapshot is a MISSING snapshot
     )
     try:
         resident_predict_into[False](

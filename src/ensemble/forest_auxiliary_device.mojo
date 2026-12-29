@@ -25,18 +25,21 @@ from ensemble.oob_device import (
 from xtrees.oob import E64_FLAGS, E64_LIMBS, E64_MAX_ROWS, E64_THREADS, limb_reduce_kernel, round_kernel
 
 
-def _auxiliary_kernel[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,
+def _auxiliary_kernel[RF_INPUT: Bool, MISSING: Bool = False](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,
     x: AuxF32, leaf_out: AuxI32, prefix_out: AuxF32, pred_out: AuxF32, totals: AuxF32, bad: AuxI32,
     rows: Int32, features: Int32, trees: Int32, outputs: Int32, emit_leaf: Int32, emit_prefix: Int32, emit_pred: Int32):
     var row = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
     if row < Int(rows):
-        if not forest_auxiliary_row[RF_INPUT](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, pred_out,
+        if not forest_auxiliary_row[RF_INPUT, MISSING](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, pred_out,
             totals, row, Int(features), Int(trees), Int(outputs), emit_leaf != 0, emit_prefix != 0, emit_pred != 0):
             _ = Atomic.max(bad, Int32(1))
 
 
 def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out: Int, pred_out: Int,
-                            rows: Int, features: Int, trees: Int, outputs: Int, rf_input: Bool) raises:
+                            rows: Int, features: Int, trees: Int, outputs: Int, rf_input: Bool,
+                            missing: Bool = False) raises:
+    """`missing` (lane w1101b; one compare a call): the model is a MISSING model and the rows may hold a NaN: the
+    traversal kernel's MISSING instantiation (ensemble/forest_auxiliary_units.mojo)."""
     if rows == 0:
         return
     var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
@@ -61,7 +64,18 @@ def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out
     if prefix_out!=0 or pred_out!=0:
         ctx.enqueue_copy(dst_buf=dleaf, src_ptr=AuxF32(unsafe_from_address=forest[4]))
     ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
-    if rf_input:
+    if missing:
+        if rf_input:
+            ctx.enqueue_function[_auxiliary_kernel[True, True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(),
+                dx.unsafe_ptr(), did.unsafe_ptr(), dpre.unsafe_ptr(), dpred.unsafe_ptr(), sums.unsafe_ptr(), bad.unsafe_ptr(),
+                Int32(rows), Int32(features), Int32(trees), Int32(outputs), Int32(leaf_out!=0), Int32(prefix_out!=0), Int32(pred_out!=0),
+                grid_dim=(rows+127)//128, block_dim=128)
+        else:
+            ctx.enqueue_function[_auxiliary_kernel[False, True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(),
+                dx.unsafe_ptr(), did.unsafe_ptr(), dpre.unsafe_ptr(), dpred.unsafe_ptr(), sums.unsafe_ptr(), bad.unsafe_ptr(),
+                Int32(rows), Int32(features), Int32(trees), Int32(outputs), Int32(leaf_out!=0), Int32(prefix_out!=0), Int32(pred_out!=0),
+                grid_dim=(rows+127)//128, block_dim=128)
+    elif rf_input:
         ctx.enqueue_function[_auxiliary_kernel[True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(),
             dx.unsafe_ptr(), did.unsafe_ptr(), dpre.unsafe_ptr(), dpred.unsafe_ptr(), sums.unsafe_ptr(), bad.unsafe_ptr(),
             Int32(rows), Int32(features), Int32(trees), Int32(outputs), Int32(leaf_out!=0), Int32(prefix_out!=0), Int32(pred_out!=0),
@@ -131,9 +145,11 @@ def _path_fill_kernel(leaf_of: AuxI32, parent: AuxI32, first: AuxI32, starts: Au
 
 
 def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: Int, features: Int, trees: Int,
-                                outputs: Int, rf_input: Bool, phase: Int, starts: Int, columns: Int) raises:
+                                outputs: Int, rf_input: Bool, phase: Int, starts: Int, columns: Int,
+                                missing: Bool = False) raises:
     """`forest_decision_path_host` on the device (the section note): `starts` rows + 1 int64 (written in phase
-    FOREST_PATH_STARTS, read in FOREST_PATH_COLUMNS), `columns` the int64 node columns."""
+    FOREST_PATH_STARTS, read in FOREST_PATH_COLUMNS), `columns` the int64 node columns. `missing` (lane w1101b):
+    `forest_auxiliary_device`'s."""
     if rows == 0:
         return
     var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
@@ -161,7 +177,18 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     ctx.enqueue_copy(dst_buf=dparent, src_ptr=AuxI32(unsafe_from_address=parent))
     ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
     var blocks = (rows + 127) // 128
-    if rf_input:
+    if missing:
+        if rf_input:
+            ctx.enqueue_function[_auxiliary_kernel[True, True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(),
+                dleft.unsafe_ptr(), dleaf_u.unsafe_ptr(), dx.unsafe_ptr(), did.unsafe_ptr(), dpre_u.unsafe_ptr(),
+                dpred_u.unsafe_ptr(), dsum_u.unsafe_ptr(), bad.unsafe_ptr(), Int32(rows), Int32(features), Int32(trees),
+                Int32(outputs), Int32(1), Int32(0), Int32(0), grid_dim=blocks, block_dim=128)
+        else:
+            ctx.enqueue_function[_auxiliary_kernel[False, True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(),
+                dleft.unsafe_ptr(), dleaf_u.unsafe_ptr(), dx.unsafe_ptr(), did.unsafe_ptr(), dpre_u.unsafe_ptr(),
+                dpred_u.unsafe_ptr(), dsum_u.unsafe_ptr(), bad.unsafe_ptr(), Int32(rows), Int32(features), Int32(trees),
+                Int32(outputs), Int32(1), Int32(0), Int32(0), grid_dim=blocks, block_dim=128)
+    elif rf_input:
         ctx.enqueue_function[_auxiliary_kernel[True]](doff.unsafe_ptr(), dcol.unsafe_ptr(), dthr.unsafe_ptr(),
             dleft.unsafe_ptr(), dleaf_u.unsafe_ptr(), dx.unsafe_ptr(), did.unsafe_ptr(), dpre_u.unsafe_ptr(),
             dpred_u.unsafe_ptr(), dsum_u.unsafe_ptr(), bad.unsafe_ptr(), Int32(rows), Int32(features), Int32(trees),
@@ -338,10 +365,17 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
             Int32(sampled), grid_dim=(sampled + 255) // 256, block_dim=256)
     var dacc = ctx.enqueue_create_buffer[DType.uint64](max(rows * outputs, 1))
     var dcnt = ctx.enqueue_create_buffer[DType.int32](max(rows, 1))
-    ctx.enqueue_function[rf_oob_rows_kernel](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
-        dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
-        Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
-        grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
+    if draws.missing:
+        # (lane w1101b) a MISSING model and rows that may hold a NaN (`ForestOobDraws.missing`): the walk's missing form
+        ctx.enqueue_function[rf_oob_rows_kernel[True]](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
+            dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
+            Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
+            grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
+    else:
+        ctx.enqueue_function[rf_oob_rows_kernel[False]](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
+            dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
+            Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
+            grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
     var dwords = ctx.enqueue_create_buffer[DType.uint64](OOB_WORDS)
     ctx.enqueue_memset(dwords, UInt64(0))
     var dstats = ctx.enqueue_create_buffer[DType.int32](OOB_STATS)

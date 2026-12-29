@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest's time grid and class codes (lane nf-portfolio-rsf, 2026-12-01): operation 1 of
-"mojolearn.survx_rsf.v1", the same function on both columns (survx/rsf_native.mojo and survx/rsf_host_native.mojo
+"mojolearn.survx_rsf.v2", the same function on both columns (survx/rsf_native.mojo and survx/rsf_host_native.mojo
 both call `rsf_grid`). It is label encoding, the survival counterpart of a classifier's `classes_`: the distinct
 event times and each subject's code (survx/rsf_body.mojo "THE ENCODING"). No arithmetic on the data beyond
 comparisons; the sort is the tree's one parallel stable host sort (core/host_sort64.mojo). Host only: no GPU import.

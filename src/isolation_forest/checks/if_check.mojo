@@ -119,7 +119,9 @@ from isolation_forest.checks.if_fixture import (
 from isolation_forest.checks.if_oracle import (
     OracleForest,
     oracle_fit,
+    oracle_missing_words,
     oracle_path_lengths,
+    oracle_path_lengths_missing,
     oracle_scores,
     oracle_scores_f64,
 )
@@ -887,13 +889,25 @@ def check_if_refusals() raises:
     var model = IsolationForestModel(ctx)
     var trace = IdentityTrace.disabled()
     var params = _params(4, 32, 1)
+    # (lane w1101b) an infinity in the fit's X is refused by name; a NaN is a missing value and is fitted
+    # (`check_if_missing_values`)
     raised = False
     try:
-        fit(ctx, model, to_column_major(x_nan, n, d), n, d, params, trace)
+        fit(ctx, model, to_column_major(x_inf, n, d), n, d, params, trace)
     except e:
         raised = True
         msg = String(e)
-    _expect_raise("fit(NaN)", raised, msg, "DEVIATION 680")
+    _expect_raise("fit(inf)", raised, msg, "X contains infinity")
+    n_refused += 1
+    var x_both = x_nan.copy()
+    x_both[9 * d + 3] = bitcast[DType.float32](UInt32(0x7F800000))
+    raised = False
+    try:
+        fit(ctx, model, to_column_major(x_both, n, d), n, d, params, trace)
+    except e:
+        raised = True
+        msg = String(e)
+    _expect_raise("fit(NaN and inf)", raised, msg, "X contains infinity")
     n_refused += 1
     raised = False
     try:
@@ -1006,10 +1020,121 @@ def check_if_refusals() raises:
         raise Error("max_nodes(40, 10) != 19")
     print(
         "check_if_refusals OK" + _tag() + ": " + String(n_refused)
-        + " refusals by name (NaN/inf in X and X_query with row/column, unfitted score, feature mismatch,"
+        + " refusals by name (the named scan's NaN/inf with row/column, an infinity in the fit's X alone and beside a"
+        + " NaN, an infinity in X_query, unfitted score, feature mismatch,"
         + " n_estimators/max_samples/n_rows, float max_samples, contamination, max_features, warm_start);"
         + " ceil_log2_int == ceil(log2(n)) for n = 1..4097; node capacity bounds 511/15/19"
     )
+
+
+# ---------------------------------------------------------------------------
+# 2b. Missing values (lane w1101b; impl/missing_word.mojo)
+# ---------------------------------------------------------------------------
+
+
+def check_if_missing_values() raises:
+    """A NaN in X is a missing value. Three small parts, the first two worked by hand (they hold for every draw):
+
+    (a) one column, the rows 0, 0, NaN, every row in the one tree of each of sixteen fits (seeds 1 to 16). The root's
+        known values are equal, so its missing row's side is a coin. Drawn to the 0 rows' side, the draw is rejected
+        and the root is a leaf: every query has one path, c(3). Drawn right, the 0 rows are the left leaf (depth 1,
+        two rows, path 1 + c(2) = 2) and the NaN row the right one (path 1): a NaN and the query 5 walk 1, the query
+        -1 walks 2, exact in float32 in every mode. Each fit is one of the two, the same on both columns, and both
+        occur (all sixteen alike: one chance in 32,768).
+    (b) one column, the rows 0, 0, 0, 1 and no NaN (max_samples 4): any threshold in (0, 1] sends the three 0 rows
+        left (a leaf at depth 1 of three rows) and the 1 row right (one row, path 1). A NaN query met no missing
+        row at the root, so it goes to the child with more rows, the left one: its path is the query 0's, to the
+        bit, and not the query 1's.
+    (c) a blob of 64 x 4 with a NaN in thirteen cells: the device's path lengths equal the host column's to the
+        bit under IDENTICAL (the draws, the skipped rows, the stored sides and the walk agree)."""
+    var ctx = DeviceContext()
+    var tables = build_xorwow_tables()
+    var trace = IdentityTrace.disabled()
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    # (a)
+    var xa: List[Float32] = [Float32(0.0), Float32(0.0), nan]
+    var qa: List[Float32] = [nan, Float32(5.0), Float32(-1.0)]
+    var want_a: List[Float32] = [Float32(1.0), Float32(1.0), Float32(2.0)]
+    var parted = 0
+    for seed in range(1, 17):
+        var pa = _params(1, 3, seed)
+        var model_a = IsolationForestModel(ctx)
+        fit(ctx, model_a, to_column_major(xa, 3, 1), 3, 1, pa, trace)
+        if not model_a.missing:
+            raise Error("check_if_missing_values FAILED: a fit of an X with a NaN did not record its sides")
+        var d_a = path_lengths(ctx, model_a, qa, 3, 1)
+        var f_a = oracle_fit[True](xa, 3, 1, pa, tables)
+        var o_a = oracle_path_lengths_missing(f_a, qa, 3, 1, f_a.marked, f_a.marked_off)
+        var split = _bits_equal(d_a[2], Float32(2.0))
+        if split:
+            parted += 1
+        for i in range(3):
+            # a leaf's one path is c(3) = 1.2073924, above 1.2 and below 1.21
+            var good = _bits_equal(d_a[i], want_a[i]) if split else (
+                _bits_equal(d_a[i], d_a[0]) and d_a[i] > Float32(1.2) and d_a[i] < Float32(1.21)
+            )
+            if not good or (IDENTICAL and not _bits_equal(o_a[i], d_a[i])):
+                raise Error(
+                    "check_if_missing_values FAILED (a): seed " + String(seed) + ", query " + String(i) + " walks "
+                    + String(d_a[i]) + " on the device and " + String(o_a[i]) + " on the host; worked by hand 1, 1, 2"
+                    + " for a parted root and 1.2074 for a leaf"
+                )
+        _ = model_a^
+    if parted == 0 or parted == 16:
+        raise Error("check_if_missing_values FAILED (a): " + String(parted) + " of 16 roots parted; half are expected")
+    # (b)
+    var xb: List[Float32] = [Float32(0.0), Float32(0.0), Float32(0.0), Float32(1.0)]
+    var qb: List[Float32] = [nan, Float32(0.0), Float32(1.0)]
+    var pb = _params(4, 4, 1)
+    var model_b = IsolationForestModel(ctx)
+    fit(ctx, model_b, to_column_major(xb, 4, 1), 4, 1, pb, trace)
+    if model_b.missing:
+        raise Error("check_if_missing_values FAILED: a fit of an X without a NaN recorded sides")
+    var d_b = path_lengths(ctx, model_b, qb, 3, 1)
+    var f_b = oracle_fit(xb, 4, 1, pb, tables)
+    var w_b = oracle_missing_words(f_b)
+    var o_b = oracle_path_lengths_missing(f_b, qb, 3, 1, w_b.words, w_b.offsets)
+    if (not _bits_equal(d_b[0], d_b[1]) or not _bits_equal(o_b[0], o_b[1])
+            or not _bits_equal(d_b[2], Float32(1.0)) or not _bits_equal(o_b[2], Float32(1.0))
+            or _bits_equal(d_b[0], Float32(1.0))):
+        raise Error(
+            "check_if_missing_values FAILED (b): the NaN query walks " + String(d_b[0]) + " (device) and "
+            + String(o_b[0]) + " (host); the larger child's rows walk " + String(d_b[1]) + ", the other child's 1"
+        )
+    # (c)
+    var n = 64
+    var d = 4
+    var xc = blob_fixture(n, d, 3, 2)
+    var planted = 0
+    for r in range(0, n, 5):  # rows 0, 5, .. 60: one NaN each, the column moving
+        xc[r * d + (r % d)] = nan
+        planted += 1
+    var pc = _params(8, 32, 7)
+    var model_c = IsolationForestModel(ctx)
+    fit(ctx, model_c, to_column_major(xc, n, d), n, d, pc, trace)
+    var d_c = path_lengths(ctx, model_c, xc, n, d)
+    var f_c = oracle_fit[True](xc, n, d, pc, tables)
+    var o_c = oracle_path_lengths_missing(f_c, xc, n, d, f_c.marked, f_c.marked_off)
+    var differ = 0
+    for i in range(n):
+        if not _bits_equal(d_c[i], o_c[i]):
+            differ += 1
+    comptime if IDENTICAL:
+        if differ != 0:
+            raise Error(
+                "check_if_missing_values FAILED (c): " + String(differ) + " of " + String(n)
+                + " path lengths differ between the device and the host column"
+            )
+    print(
+        "check_if_missing_values OK" + _tag() + ": rows 0, 0, NaN part at the root in " + String(parted) + " of 16 fits"
+        + " (1, 1, 2 for NaN, 5, -1; worked by hand, device and host) and are one leaf in the others;"
+        + " a forest fitted without a NaN sends a NaN query to the larger child; "+ String(planted) + " planted NaN in 64 x 4: " + String(differ)
+        + " path lengths differ between the device and the host column"
+    )
+    _ = tables^
+    _ = model_b^
+    _ = model_c^
+    _ = ctx^  # DEVIATION 1946: the context dies last
 
 
 # ---------------------------------------------------------------------------
@@ -1462,6 +1587,7 @@ def main() raises:
     check_if_xorwow_matches_curand()
     check_if_xorwow_on_device()
     check_if_refusals()
+    check_if_missing_values()
     check_if_oracle_semantics()
     check_if_device_equals_oracle()
     check_if_launch_invariance()

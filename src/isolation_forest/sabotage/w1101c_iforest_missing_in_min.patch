@@ -1,0 +1,16 @@
+--- a/isolation_forest/impl/isolation_tree_builder.mojo
++++ b/isolation_forest/impl/isolation_tree_builder.mojo
+@@ -943,4 +943,4 @@
+         var v = local_data.unsafe_load(Int(work_indices.unsafe_load(r)) * n_cols + candidate)
+-        if if_missing_is(v):
++        if False and if_missing_is(v):  # SABOTAGE w1101c-iforest-missing-in-min: a missing row is read as a number by the block's min and max
+             lmissing += 1
+         else:
+--- a/isolation_forest/checks/if_oracle.mojo
++++ b/isolation_forest/checks/if_oracle.mojo
+@@ -380,4 +380,4 @@
+             var v = t.local[idx[r] * n_cols + candidate]
+-            if if_missing_is(v):
++            if False and if_missing_is(v):  # SABOTAGE w1101c-iforest-missing-in-min: the host column's min and max read a missing row as a number
+                 continue
+             if known == 0:

@@ -315,6 +315,10 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
     `n_rows`; an int -> itself; a float f -> `max(int(f * n_rows), 1)`).
     Honoured when `bootstrap`; refused by name otherwise, as sklearn does
     (`_forest.py:411-416`). DEVIATION 460."""
+    var x_missing: Bool
+    """(lane w1101b) The fit's X holds a NaN and no infinity, as the request says (ensemble/forest_fit_request.mojo
+    XF_SHAPE_X_MISSING: the caller's one scan of X found it): the trainers take their missing-value form
+    (impl/decisiontree/batched_levelalgo/missing_draw.mojo), chosen once per fit. False for every other fit."""
 
     def __init__(out self):
         """`ExtraTreesClassifier()`'s defaults, name for name."""
@@ -338,6 +342,7 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
         self.has_monotonic_cst = False
         self.monotonic = 0
         self.max_samples = 0
+        self.x_missing = False
 
 
     def for_regression(self) -> Self:
@@ -705,6 +710,7 @@ def fit_extra_trees_classifier_device(
         n_outputs=n_outputs,
         stride=stride,
         monotonic=config.monotonic,
+        missing=config.x_missing,  # lane w1101b
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -816,6 +822,7 @@ def fit_extra_trees_regressor_device(
         x_dev_rows=x_dev_rows,
         y_dev=y_dev,  # lane vdf2-tail2: the labels on the device (XF_FIT_ROWS)
         monotonic=config.monotonic,
+        missing=config.x_missing,  # lane w1101b
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -866,6 +873,7 @@ def fit_extra_trees_regressor_device_multi(
         min_weight_fraction=(
             config.min_weight_fraction_leaf if weights_addr != 0 else 0.0
         ),
+        missing=config.x_missing,  # lane w1101b
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)

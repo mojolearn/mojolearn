@@ -89,7 +89,8 @@ def _predict_on[host: Bool](x: List[Float32], n: Int, d: Int, offsets: List[Int3
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                         Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                         Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr())]
-    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL]  # every output: the suite compares all three
+    # every output: the suite compares all three; the last word 0: a model whose fit held no NaN
+    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL, 0]
     comptime if host:
         _ = host_operation(RSF_OP_PREDICT, a, p, List[Float64]())
     else:

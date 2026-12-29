@@ -1,0 +1,16 @@
+--- a/isolation_forest/impl/isolation_tree_builder.mojo
++++ b/isolation_forest/impl/isolation_tree_builder.mojo
+@@ -1496,4 +1496,4 @@
+             var goes_left = value < thr
+-            if if_missing_is(value):
++            if False and if_missing_is(value):  # SABOTAGE w1101c-iforest-walk-side-unread: the walk compares a NaN as a number and never reads its node's side
+                 goes_left = if_word_side(Int32(f)) == IF_SIDE_LEFT
+             if goes_left:
+--- a/isolation_forest/checks/if_oracle.mojo
++++ b/isolation_forest/checks/if_oracle.mojo
+@@ -805,4 +805,4 @@
+                     var goes_left = v < tp[unsafe_offset=t].thr[node]
+-                    if if_missing_is(v):
++                    if False and if_missing_is(v):  # SABOTAGE w1101c-iforest-walk-side-unread: the host walk never reads its node's side
+                         goes_left = if_word_side(word) == IF_SIDE_LEFT
+                     if goes_left:

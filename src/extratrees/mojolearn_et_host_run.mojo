@@ -26,9 +26,10 @@ from ensemble.forest_multi_output import multi_output_gather_rows
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
-    forest_export_moments_address,
+    forest_export_moments_address, forest_export_missing_address,
 )
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
 from xtrees.mojolearn_trees_host_impl import et_export_into
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
@@ -73,7 +74,8 @@ same order (that docstring is the contract; slot 20 is `device`, 21 the
 criterion code)."""
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
-comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV4", 3]
+# V6 / 5 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode), the entry `missing`.
+comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV6", 5]
 
 
 def _read_x_col_major(
@@ -100,8 +102,9 @@ def et_host_retain(var result: FitResult) raises -> Int:
     var outputs = Int(result.forest.num_outputs)
     if trees != Int(result.forest.n_trees):
         raise Error("fitted ET tree metadata differs from export dimensions")
+    var missing = trees > 0 and len(result.forest.trees[0].missing_left) > 0  # the fit's X held a NaN
     return ET_HOST_EXPORTS.get_or_create_ptr()[].insert_native(
-        result^, trees, nodes, outputs, meta^
+        result^, trees, nodes, outputs, meta^, missing
     )
 
 
@@ -279,6 +282,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
+    var xp = forest_export_missing_address(dst)  # (lane w1101b) the nodes' missing sides, given a ninth
     var op = i32_ptr(dst[0])
     var cp = i32_ptr(dst[1])
     var tp = f32_ptr(dst[2])
@@ -289,7 +293,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp, xp)
     except problem:
         failed = True
         words = String(problem)
@@ -324,6 +328,7 @@ def et_host_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows
     forest_host_vote_into(
         False, rows, offsets_p, colid_p, quesval_p, left_p,
         leaves_p, op, n_rows, n_features, n_trees, num_outputs, n_nodes,
+        forest_model_missing(model),  # (lane w1101b) a MISSING model: the walk's missing form, chosen here once
     )
     return n_rows
 

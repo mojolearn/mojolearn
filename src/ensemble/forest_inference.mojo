@@ -32,6 +32,9 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_div, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.kernel_matrix import TARGET_COLUMN, forest_row_threads_for
+from ensemble.missing_side import (  # lane w1101b
+    MISSING_SIDE_LEFT, missing_column, missing_is, missing_side, missing_word_bound,
+)
 # (Sweep 2026-11-15: core/forest_experiments.mojo was removed: its folded T34-T38/C50 constants had no reader
 # after the fold, and forest_chunk_finish was used only by the unlaunched T38 helpers. Its markers follow.)
 # TOMBSTONE: MOJOLEARN_TREES_T31_PACKED_A (dead code) deleted 2026-10-07 by bad9c74ce; code recoverable at bad9c74ce^.
@@ -129,8 +132,21 @@ comptime FOREST_ROW_THREADS_MAX_FEATURES = 32
 comptime FOREST_PACKED_NODES = True
 
 
+#: MISSING VALUES IN THE WALK (lane w1101b). Every traversal kernel of this module and of ensemble/forest_inference_pool
+#: takes a trailing compile-time `MISSING: Bool = False`. False (every instantiation there was before): the statements
+#: below as they were, no word added. True (launched only for a snapshot made for rows that hold a NaN,
+#: `ResidentForest.missing`, chosen once per call by the forest member from its one non-finite test): a value whose
+#: bits are a NaN's goes to the side its node stores, every other value by the unchanged compare. The side travels in
+#: words the walk already holds, so the missing form adds one select a node visit and NO load:
+#:   * packed nodes: the fourth word of the node's one 16-byte load, padding (0) in every other snapshot, 1 when a
+#:     missing value goes LEFT (`forest_pack_sides_kernel`, once per snapshot);
+#:   * separate arrays: the column word itself, `4 * column + side` (ensemble/missing_side.mojo `missing_word`,
+#:     MISSING_SIDE_LEFT / MISSING_SIDE_RIGHT), the form the member hands a missing snapshot's column array in.
+#: The NaN is told by its bits (`missing_is`), never by a compare a backend may fold. An infinity is refused before
+#: the launch (`forest_infinite_kernel`: `enqueue_infinite_flag`, `device_all_finite`'s `nan_passes`), as it is at fit.
 @always_inline
-def reached_leaf[xorigin: MutOrigin, xspace: AddressSpace, //, RF_INPUT: Bool, PACKED: Bool = False](
+def reached_leaf[xorigin: MutOrigin, xspace: AddressSpace, //, RF_INPUT: Bool, PACKED: Bool = False,
+                 MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     x: MutPointer[Float32, xorigin, address_space=xspace], tree: Int, row: Int, features: Int,
@@ -151,10 +167,29 @@ def reached_leaf[xorigin: MutOrigin, xspace: AddressSpace, //, RF_INPUT: Bool, P
                 value = ftz(value)
             var threshold = bitcast[DType.float32](words[0])
             var go_left = finite_key(value) <= finite_key(threshold)
+            comptime if MISSING:
+                if missing_is(value):  # the node's stored side, the word this visit already loaded
+                    go_left = words[3] != Int32(0)
             node = base + child + (0 if go_left else 1)
             words = columns.unsafe_load[width=4](node * 4)
             child = Int(words[1])
         return Int(words[0])
+    comptime if MISSING:
+        # separate arrays, the missing form: the column word carries the side (`missing_word`)
+        var base_m = Int(offsets.unsafe_load(tree))
+        var node_m = base_m
+        var child_m = Int(left.unsafe_load(node_m))
+        while child_m != -1:
+            var word = columns.unsafe_load(node_m)
+            var value_m = x.unsafe_load(row*features + Int(missing_column(word)))
+            comptime if RF_INPUT:
+                value_m = ftz(value_m)
+            var left_m = finite_key(value_m) <= finite_key(thresholds.unsafe_load(node_m))
+            if missing_is(value_m):
+                left_m = missing_side(word) == Int32(MISSING_SIDE_LEFT)
+            node_m = base_m + child_m + (0 if left_m else 1)
+            child_m = Int(left.unsafe_load(node_m))
+        return node_m
     var base = Int(offsets.unsafe_load(tree))
     var node = base
     var child = Int(left.unsafe_load(node))
@@ -168,7 +203,7 @@ def reached_leaf[xorigin: MutOrigin, xspace: AddressSpace, //, RF_INPUT: Bool, P
     return node
 
 
-def forest_ordered_kernel[RF_INPUT: Bool, PACKED: Bool = False](
+def forest_ordered_kernel[RF_INPUT: Bool, PACKED: Bool = False, MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin],
@@ -182,7 +217,7 @@ def forest_ordered_kernel[RF_INPUT: Bool, PACKED: Bool = False](
     if worker < rows*outputs:
         var total = Float32(0)
         for tree in range(trees):
-            var node = reached_leaf[RF_INPUT, PACKED](offsets,columns,thresholds,left,x,tree,worker//outputs,features)
+            var node = reached_leaf[RF_INPUT, PACKED, MISSING](offsets,columns,thresholds,left,x,tree,worker//outputs,features)
             total = forest_add(total,leaves.unsafe_load(node*outputs+worker%outputs))
         output.unsafe_store(worker,ftz(identical_div(ftz(total),Float32(trees))))
 
@@ -355,7 +390,7 @@ def forest_count_equal_groups(ctx: DeviceContext, mut codes: DeviceBuffer[DType.
     return hits
 
 
-def forest_grove32_kernel[RF_INPUT: Bool, PACKED: Bool = False](
+def forest_grove32_kernel[RF_INPUT: Bool, PACKED: Bool = False, MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin],
@@ -374,7 +409,7 @@ def forest_grove32_kernel[RF_INPUT: Bool, PACKED: Bool = False](
     if item < rows*outputs:
         var tree = lane
         while tree < trees:
-            var node = reached_leaf[RF_INPUT, PACKED](offsets,columns,thresholds,left,x,tree,item//outputs,features)
+            var node = reached_leaf[RF_INPUT, PACKED, MISSING](offsets,columns,thresholds,left,x,tree,item//outputs,features)
             total = forest_add(total,leaves.unsafe_load(node*outputs+item%outputs))
             tree += 32
     var sums = stack_allocation[traversal_tpb,Float32,address_space=AddressSpace.SHARED]()
@@ -404,7 +439,7 @@ def vector_groves_for(outputs: Int) -> Bool:
     return outputs >= 2 and outputs <= 8
 
 
-def forest_vector_grove32_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKED: Bool = False](
+def forest_vector_grove32_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKED: Bool = False, MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin],
@@ -434,7 +469,7 @@ def forest_vector_grove32_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKED: B
     if row < rows:
         var tree = lane
         while tree < trees:
-            var node = reached_leaf[RF_INPUT, PACKED](offsets,columns,thresholds,left,x,tree,row,features)
+            var node = reached_leaf[RF_INPUT, PACKED, MISSING](offsets,columns,thresholds,left,x,tree,row,features)
             comptime for c in range(OUTPUT_CAPACITY):
                 if c < outputs:
                     totals[unsafe_offset=c] = forest_add(totals[unsafe_offset=c],leaves.unsafe_load(node*outputs+c))
@@ -456,7 +491,7 @@ def forest_vector_grove32_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKED: B
                 output.unsafe_store(row*outputs+c,ftz(identical_div(ftz(sums[unsafe_offset=c*traversal_tpb+tid]),Float32(trees))))
 
 
-def forest_grove32_row_kernel[RF_INPUT: Bool, PACKED: Bool = False](
+def forest_grove32_row_kernel[RF_INPUT: Bool, PACKED: Bool = False, MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin],
@@ -486,7 +521,7 @@ def forest_grove32_row_kernel[RF_INPUT: Bool, PACKED: Bool = False](
             var total = Float32(0)
             var tree = lane
             while tree < trees:
-                var node = reached_leaf[RF_INPUT, PACKED](offsets,columns,thresholds,left,x,tree,row,features)
+                var node = reached_leaf[RF_INPUT, PACKED, MISSING](offsets,columns,thresholds,left,x,tree,row,features)
                 total = forest_add(total,leaves.unsafe_load(node*outputs+out))
                 tree += 32
             sums[unsafe_offset=lane] = total
@@ -498,7 +533,7 @@ def forest_grove32_row_kernel[RF_INPUT: Bool, PACKED: Bool = False](
         output.unsafe_store(item,ftz(identical_div(ftz(sums[unsafe_offset=0]),Float32(trees))))
 
 
-def forest_vector_grove32_row_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKED: Bool = False](
+def forest_vector_grove32_row_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKED: Bool = False, MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin],
@@ -521,7 +556,7 @@ def forest_vector_grove32_row_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKE
             var totals = SIMD[DType.float32, OUTPUT_CAPACITY](0)
             var tree = lane
             while tree < trees:
-                var node = reached_leaf[RF_INPUT, PACKED](offsets,columns,thresholds,left,x,tree,row,features)
+                var node = reached_leaf[RF_INPUT, PACKED, MISSING](offsets,columns,thresholds,left,x,tree,row,features)
                 comptime for c in range(OUTPUT_CAPACITY):
                     if c < outputs:
                         totals[c] = forest_add(totals[c],leaves.unsafe_load(node*outputs+c))
@@ -545,14 +580,34 @@ def launch_forest_inference[RF_INPUT: Bool, GROVE: Bool, PACKED: Bool = False](
     mut dthr: DeviceBuffer[DType.float32], mut dleft: DeviceBuffer[DType.int32],
     mut dleaf: DeviceBuffer[DType.float32], mut dx: DeviceBuffer[DType.float32],
     mut dout: DeviceBuffer[DType.float32], n_rows: Int, n_features: Int,
-    n_outputs: Int, trees: Int,
+    n_outputs: Int, trees: Int, missing: Bool = False,
 ) raises:
     """One shared enqueue dispatcher for transient and resident model owners.
 
     Caller validates all shapes/indices/finite values, owns buffer lifetimes
     through completion and performs required readback/synchronization. No
     allocations or device drains occur here. Empty row batches enqueue nothing.
+
+    `missing` (lane w1101b; one compare a launch): the model is a missing snapshot's (its nodes carry their missing
+    sides, `reached_leaf`'s note) and the rows may hold a NaN: the same kernels in their MISSING instantiation.
     """
+    if missing:
+        _launch_forest[RF_INPUT, GROVE, PACKED, True](
+            ctx, doff, dcol, dthr, dleft, dleaf, dx, dout, n_rows, n_features, n_outputs, trees)
+        return
+    _launch_forest[RF_INPUT, GROVE, PACKED, False](
+        ctx, doff, dcol, dthr, dleft, dleaf, dx, dout, n_rows, n_features, n_outputs, trees)
+
+
+def _launch_forest[RF_INPUT: Bool, GROVE: Bool, PACKED: Bool, MISSING: Bool](
+    ctx: DeviceContext,
+    mut doff: DeviceBuffer[DType.int32], mut dcol: DeviceBuffer[DType.int32],
+    mut dthr: DeviceBuffer[DType.float32], mut dleft: DeviceBuffer[DType.int32],
+    mut dleaf: DeviceBuffer[DType.float32], mut dx: DeviceBuffer[DType.float32],
+    mut dout: DeviceBuffer[DType.float32], n_rows: Int, n_features: Int,
+    n_outputs: Int, trees: Int,
+) raises:
+    """`launch_forest_inference`'s body, as it was, with the kernels' MISSING parameter passed through."""
     comptime traversal_tpb = FOREST_GROVE_TPB
     if n_rows == 0:
         return
@@ -565,18 +620,18 @@ def launch_forest_inference[RF_INPUT: Bool, GROVE: Bool, PACKED: Bool = False](
         # Restore: git apply experiments/removed/MOJOLEARN_TREES_T33_COST_SCHEDULE.patch; record in docs/TOMBSTONES.md.
         comptime if FOREST_ROW_THREADS:
             if n_features <= FOREST_ROW_THREADS_MAX_FEATURES:
-                _launch_grove_rows[RF_INPUT, PACKED](ctx, doff, dcol, dthr, dleft, dleaf, dx, dout, n_rows, n_features, n_outputs, trees)
+                _launch_grove_rows[RF_INPUT, PACKED, MISSING](ctx, doff, dcol, dthr, dleft, dleaf, dx, dout, n_rows, n_features, n_outputs, trees)
                 return
-        _launch_grove_lanes[RF_INPUT, PACKED](ctx, doff, dcol, dthr, dleft, dleaf, dx, dout, n_rows, n_features, n_outputs, trees)
+        _launch_grove_lanes[RF_INPUT, PACKED, MISSING](ctx, doff, dcol, dthr, dleft, dleaf, dx, dout, n_rows, n_features, n_outputs, trees)
     else:
-        ctx.enqueue_function[forest_ordered_kernel[RF_INPUT,PACKED]](
+        ctx.enqueue_function[forest_ordered_kernel[RF_INPUT,PACKED,MISSING]](
             doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
             dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
             grid_dim=(n_rows*n_outputs+127)//128,block_dim=128,
         )
 
 
-def _launch_grove_lanes[RF_INPUT: Bool, PACKED: Bool](
+def _launch_grove_lanes[RF_INPUT: Bool, PACKED: Bool, MISSING: Bool = False](
     ctx: DeviceContext,
     mut doff: DeviceBuffer[DType.int32], mut dcol: DeviceBuffer[DType.int32],
     mut dthr: DeviceBuffer[DType.float32], mut dleft: DeviceBuffer[DType.int32],
@@ -589,32 +644,32 @@ def _launch_grove_lanes[RF_INPUT: Bool, PACKED: Bool](
     comptime traversal_rows = traversal_tpb // 32
     if vector_groves_for(n_outputs):
         if n_outputs <= 2:
-            ctx.enqueue_function[forest_vector_grove32_kernel[RF_INPUT,2,PACKED]](
+            ctx.enqueue_function[forest_vector_grove32_kernel[RF_INPUT,2,PACKED,MISSING]](
                 doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
                 dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
                 grid_dim=(n_rows+traversal_rows-1)//traversal_rows,block_dim=traversal_tpb,
             )
         elif n_outputs <= 4:
-            ctx.enqueue_function[forest_vector_grove32_kernel[RF_INPUT,4,PACKED]](
+            ctx.enqueue_function[forest_vector_grove32_kernel[RF_INPUT,4,PACKED,MISSING]](
                 doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
                 dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
                 grid_dim=(n_rows+traversal_rows-1)//traversal_rows,block_dim=traversal_tpb,
             )
         else:
-            ctx.enqueue_function[forest_vector_grove32_kernel[RF_INPUT,8,PACKED]](
+            ctx.enqueue_function[forest_vector_grove32_kernel[RF_INPUT,8,PACKED,MISSING]](
                 doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
                 dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
                 grid_dim=(n_rows+traversal_rows-1)//traversal_rows,block_dim=traversal_tpb,
             )
     else:
-        ctx.enqueue_function[forest_grove32_kernel[RF_INPUT,PACKED]](
+        ctx.enqueue_function[forest_grove32_kernel[RF_INPUT,PACKED,MISSING]](
             doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
             dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
             grid_dim=(n_rows*n_outputs+traversal_rows-1)//traversal_rows,block_dim=traversal_tpb,
         )
 
 
-def _launch_grove_rows[RF_INPUT: Bool, PACKED: Bool](
+def _launch_grove_rows[RF_INPUT: Bool, PACKED: Bool, MISSING: Bool = False](
     ctx: DeviceContext,
     mut doff: DeviceBuffer[DType.int32], mut dcol: DeviceBuffer[DType.int32],
     mut dthr: DeviceBuffer[DType.float32], mut dleft: DeviceBuffer[DType.int32],
@@ -627,25 +682,25 @@ def _launch_grove_rows[RF_INPUT: Bool, PACKED: Bool](
     comptime traversal_rows = traversal_tpb // 32
     if vector_groves_for(n_outputs):
         if n_outputs <= 2:
-            ctx.enqueue_function[forest_vector_grove32_row_kernel[RF_INPUT,2,PACKED]](
+            ctx.enqueue_function[forest_vector_grove32_row_kernel[RF_INPUT,2,PACKED,MISSING]](
                 doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
                 dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
                 grid_dim=(n_rows+traversal_tpb-1)//traversal_tpb,block_dim=traversal_tpb,
             )
         elif n_outputs <= 4:
-            ctx.enqueue_function[forest_vector_grove32_row_kernel[RF_INPUT,4,PACKED]](
+            ctx.enqueue_function[forest_vector_grove32_row_kernel[RF_INPUT,4,PACKED,MISSING]](
                 doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
                 dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
                 grid_dim=(n_rows+traversal_tpb-1)//traversal_tpb,block_dim=traversal_tpb,
             )
         else:
-            ctx.enqueue_function[forest_vector_grove32_row_kernel[RF_INPUT,8,PACKED]](
+            ctx.enqueue_function[forest_vector_grove32_row_kernel[RF_INPUT,8,PACKED,MISSING]](
                 doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
                 dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
                 grid_dim=(n_rows+traversal_tpb-1)//traversal_tpb,block_dim=traversal_tpb,
             )
     else:
-        ctx.enqueue_function[forest_grove32_row_kernel[RF_INPUT,PACKED]](
+        ctx.enqueue_function[forest_grove32_row_kernel[RF_INPUT,PACKED,MISSING]](
             doff.unsafe_ptr(),dcol.unsafe_ptr(),dthr.unsafe_ptr(),dleft.unsafe_ptr(),
             dleaf.unsafe_ptr(),dx.unsafe_ptr(),dout.unsafe_ptr(),Int32(n_rows),Int32(n_features),Int32(n_outputs),Int32(trees),
             grid_dim=(n_rows*n_outputs+traversal_tpb-1)//traversal_tpb,block_dim=traversal_tpb,
@@ -671,25 +726,52 @@ def forest_nonfinite_kernel(v: MutPointer[Float32, MutAnyOrigin], n: Int32, flag
             flag.unsafe_store(0, Int32(1))
 
 
-def device_all_finite(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int) raises -> Bool:
+def forest_infinite_kernel(v: MutPointer[Float32, MutAnyOrigin], n: Int32, flag: MutPointer[Int32, MutAnyOrigin]):
+    """(lane w1101b) The input test of a MISSING snapshot's rows, one thread a value: an INFINITY (the exponent field
+    all ones and the fraction zero) sets flag[0]; a NaN is a missing value and passes. On bits, as
+    `forest_nonfinite_kernel`; every writer stores the same 1."""
+    var i = Int(block_idx.x) * FOREST_FINITE_TPB + Int(thread_idx.x)
+    if i < Int(n):
+        if (bitcast[DType.uint32](v.unsafe_load(i)) & UInt32(0x7fffffff)) == UInt32(0x7f800000):
+            flag.unsafe_store(0, Int32(1))
+
+
+def enqueue_infinite_flag(ctx: DeviceContext, v: MutPointer[Float32, MutAnyOrigin], n: Int,
+                          flag: MutPointer[Int32, MutAnyOrigin]) raises:
+    """(lane w1101b) Enqueue `forest_infinite_kernel` over the n values at device address `v`: `flag[0]` (a word the
+    caller zeroed and reads back with its result) becomes 1 when one of them is an infinity. No synchronisation."""
+    if n > 0:
+        ctx.enqueue_function[forest_infinite_kernel](
+            v, Int32(n), flag,
+            grid_dim=(n + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB, block_dim=FOREST_FINITE_TPB,
+        )
+
+
+def device_all_finite(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int,
+                      nan_passes: Bool = False) raises -> Bool:
     """True when the first n values of `buf` are finite: the scan runs on
     the device and one int comes back (cpu-gpu-cleanup: the forest predict
-    paths scanned their inputs and outputs on host threads)."""
-    return device_ptr_all_finite(ctx, buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n)
+    paths scanned their inputs and outputs on host threads). `nan_passes` (lane w1101b: the rows of a MISSING
+    snapshot): only an infinity fails."""
+    return device_ptr_all_finite(ctx, buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, nan_passes)
 
 
-def device_ptr_all_finite(ctx: DeviceContext, v: MutPointer[Float32, MutAnyOrigin], n: Int) raises -> Bool:
+def device_ptr_all_finite(ctx: DeviceContext, v: MutPointer[Float32, MutAnyOrigin], n: Int,
+                          nan_passes: Bool = False) raises -> Bool:
     """`device_all_finite` on n values at device address `v` (a slice of a
     larger device buffer)."""
     if n <= 0:
         return True
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(flag, Int32(0))
-    ctx.enqueue_function[forest_nonfinite_kernel](
-        v, Int32(n),
-        flag.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        grid_dim=(n + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB, block_dim=FOREST_FINITE_TPB,
-    )
+    if nan_passes:
+        enqueue_infinite_flag(ctx, v, n, flag.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    else:
+        ctx.enqueue_function[forest_nonfinite_kernel](
+            v, Int32(n),
+            flag.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            grid_dim=(n + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB, block_dim=FOREST_FINITE_TPB,
+        )
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=flag)
     ctx.synchronize()
@@ -997,17 +1079,34 @@ def forest_pack_nodes_kernel(
     packed.unsafe_store(4 * i + 3, Int32(0))
 
 
+def forest_pack_sides_kernel(packed: MutPointer[Int32, MutAnyOrigin], nodes_in: Int32):
+    """(lane w1101b) One thread a node of a MISSING snapshot, after `forest_pack_nodes_kernel`: a split node's column
+    word arrived as `4 * column + side` (ensemble/missing_side.mojo `missing_word`); the node's third word becomes the
+    column and its fourth, the padding, 1 when a missing value goes left (`reached_leaf`'s note). A leaf is left as
+    packed. Integer moves; once per snapshot."""
+    var i = Int(block_idx.x) * FOREST_FINITE_TPB + Int(thread_idx.x)
+    if i >= Int(nodes_in):
+        return
+    if packed.unsafe_load(4 * i + 1) == Int32(-1):
+        return
+    var word = packed.unsafe_load(4 * i + 2)
+    packed.unsafe_store(4 * i + 2, missing_column(word))
+    packed.unsafe_store(4 * i + 3, Int32(1) if missing_side(word) == Int32(MISSING_SIDE_LEFT) else Int32(0))
+
+
 def forest_pack_device(
     ctx: DeviceContext, offsets: List[Int32], columns: List[Int32],
     thresholds: List[Float32], left: List[Int32], leaves: List[Float32],
     features: Int, outputs: Int,
     mut packed_out: Optional[DeviceBuffer[DType.int32]],
     mut leaves_out: Optional[DeviceBuffer[DType.float32]],
+    missing: Bool = False,
 ) raises:
     """Upload the flat forest once, validate it on the device
     (`forest_validate_device`) and pack it there (FOREST-PACKED-1 layout):
     the host packing loop over every node is gone (lane cpu3-core). One
-    word, the leaf count, comes back to size the compact leaves."""
+    word, the leaf count, comes back to size the compact leaves. `missing` (lane w1101b): `columns` holds a MISSING
+    model's column words (`forest_pack_resident`)."""
     var nodes = len(columns)
     var trees = len(offsets) - 1
     var doff = ctx.enqueue_create_buffer[DType.int32](len(offsets))
@@ -1023,7 +1122,7 @@ def forest_pack_device(
     # validates and drains: the host lists are read by the time it returns
     forest_pack_resident(
         ctx, doff, dcol, dthr, dleft, dleaf, trees, nodes, features, outputs,
-        packed_out, leaves_out,
+        packed_out, leaves_out, missing,
     )
     _ = len(offsets)
     _ = len(columns)
@@ -1043,12 +1142,16 @@ def forest_pack_resident(
     mut dleaf: DeviceBuffer[DType.float32], trees: Int, nodes: Int, features: Int, outputs: Int,
     mut packed_out: Optional[DeviceBuffer[DType.int32]],
     mut leaves_out: Optional[DeviceBuffer[DType.float32]],
+    missing: Bool = False,
 ) raises:
     """`forest_pack_device` on a flat forest already resident on `ctx`
     (lane cpu4-misc: the multi-GPU grove owners gather their groves on the
     device and pack them here). Validates, then packs; the input buffers
-    stay the caller's. One word, the leaf count, comes back."""
-    forest_validate_device(ctx, doff, dcol, dthr, dleft, dleaf, trees, nodes, features, outputs)
+    stay the caller's. One word, the leaf count, comes back. `missing` (lane w1101b; one compare a snapshot): `dcol`
+    holds a MISSING model's column words, validated under `missing_word_bound` (the unchanged `forest_edges_kernel`)
+    and parted into the packed nodes' column and side words by one more launch (`forest_pack_sides_kernel`)."""
+    forest_validate_device(ctx, doff, dcol, dthr, dleft, dleaf, trees, nodes,
+                           missing_word_bound(features) if missing else features, outputs)
     var rank = ctx.enqueue_create_buffer[DType.int32](nodes + 1)
     var grid = (nodes + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB
     ctx.enqueue_function[forest_leaf_flag_kernel](
@@ -1079,6 +1182,11 @@ def forest_pack_resident(
         compact.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         grid_dim=grid, block_dim=FOREST_FINITE_TPB,
     )
+    if missing:
+        ctx.enqueue_function[forest_pack_sides_kernel](
+            packed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(nodes),
+            grid_dim=grid, block_dim=FOREST_FINITE_TPB,
+        )
     ctx.synchronize()
     _ = rank^
     packed_out = packed^

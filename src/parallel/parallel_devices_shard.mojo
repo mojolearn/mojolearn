@@ -36,7 +36,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT,
     MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_SERIES_MAJOR, MEMBER_EXPORT_OWN, MEMBER_SEEDS_LENT,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_SERIES_MAJOR, MEMBER_EXPORT_OWN, MEMBER_SEEDS_LENT,
     MEMBER_HOME_HOST, member_dtype_bytes,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT, MemberLabels, member_labels_encode
@@ -56,6 +56,8 @@ from core.member_schema_run import schema_attribute_find, schema_attribute_read,
 from core.result_store import ResultArray
 from ensemble.forest_member_flags import FM_FLAG_TREE_START  # lane untangle2-meta: the word, not the forest run
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # the node counts' block number (the words leaf)
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_MOMENTS  # lane w1101: the missing sides (the same leaf)
+from ensemble.forest_missing import missing_sides_of
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN  # lane untangle3
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
 from tsa.exog_rows import forecast_exog_rows
@@ -416,7 +418,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     return True
 
 
-def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: Int) raises:
+def _forest_publish(entry: MemberStatePtr, mut parts: List[DevicesBlocks], count: Int) raises:
     """The joined model imported into the caller's state: offsets rebased, colid / quesval / left_child and leaves
     joined in range order, the node counts joined the same way (`_join_node_counts`), the first range's SCALARS with
     the joined tree and node counts."""
@@ -462,6 +464,7 @@ def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: In
     _import_block(entry, parts[0].names[4], nodes, outputs, parts[0].dtypes[4], Int(leaves.unsafe_ptr()), False, 0)
     _ = len(leaves)
     _join_node_counts(entry, parts, nodes)
+    _join_missing_sides(entry, parts, nodes)
     # SCALARS (float64): word 1 the trees, word 2 the nodes, word 4 the classes (the import's class count)
     var words = parts[0].cols[5]
     var scalars = List[Float64](length=max(words, 1), fill=0.0)
@@ -512,6 +515,72 @@ def _join_node_counts(entry: MemberStatePtr, parts: List[DevicesBlocks], nodes: 
                           src=ParU8P(unsafe_from_address=Int(parts[p].data[k].unsafe_ptr())), count=4 * count)
         at += count
     _import_block(entry, FM_BLOCK_NODE_COUNTS, 1, nodes, MEMBER_I32, Int(flat.unsafe_ptr()), False, 0)
+    _ = len(flat)
+
+
+def _block_index(part: DevicesBlocks, block: Int) -> Int:
+    """The walk position of the range's block `block`, or -1 when the range holds none."""
+    for i in range(len(part.names)):  # small-loop(one range's fitted blocks: under a dozen)
+        if part.names[i] == block:
+            return i
+    return -1
+
+
+def _block_words[D: DType](part: DevicesBlocks, at: Int) -> List[Scalar[D]]:
+    """The words of the range's block at walk position `at` (-1: none), one copy: the range keeps its own."""
+    if at < 0:
+        return List[Scalar[D]]()
+    var count = part.rows[at] * part.cols[at]
+    var words = List[Scalar[D]](length=count, fill=Scalar[D](0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(),
+                      src=MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=Int(part.data[at].unsafe_ptr())),
+                      count=count)
+    return words^
+
+
+def _join_missing_sides(entry: MemberStatePtr, mut parts: List[DevicesBlocks], nodes: Int) raises:
+    """THE MISSING SIDES (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT, one byte a node, of a fit whose X held
+    a NaN), joined in range order like the node counts and imported before the completing scalars: the joined forest
+    sends a NaN as the one-device fit does. The ranges read the same X, so all hold them or none does; a warm fit's kept
+    trees (the first part) and its new ones may differ, and the part without them goes by its nodes' rows, as the
+    one-device warm fit's (ensemble/forest_missing.mojo `missing_sides_of`). Nothing for a fit without a NaN but the look
+    at the parts' block names."""
+    var any = False
+    for p in range(len(parts)):  # driver-loop: over the tree ranges
+        any = any or _block_index(parts[p], FM_BLOCK_MISSING_LEFT) >= 0
+    if not any:
+        return
+    for p in range(len(parts)):  # driver-loop: over the tree ranges
+        if _block_index(parts[p], FM_BLOCK_MISSING_LEFT) >= 0:
+            continue
+        var sides = missing_sides_of(
+            List[UInt8](), _block_words[DType.int32](parts[p], 0), _block_words[DType.int32](parts[p], 3),
+            _block_words[DType.float64](parts[p], _block_index(parts[p], FM_BLOCK_NODE_MOMENTS)),
+            _block_words[DType.int32](parts[p], _block_index(parts[p], FM_BLOCK_NODE_COUNTS)))
+        parts[p].names.append(FM_BLOCK_MISSING_LEFT)
+        parts[p].rows.append(1)
+        parts[p].cols.append(len(sides))
+        parts[p].dtypes.append(MEMBER_U8)
+        parts[p].data.append(sides^)
+    var flat = List[UInt8](length=max(nodes, 1), fill=UInt8(0))
+    var at = 0
+    for p in range(len(parts)):  # driver-loop: over the tree ranges
+        for k in range(len(parts[p].names)):  # small-loop(one range's fitted blocks: under a dozen)
+            if parts[p].names[k] != FM_BLOCK_MISSING_LEFT:
+                continue
+            var count = parts[p].rows[k] * parts[p].cols[k]
+            if count != parts[p].cols[1] or at + count > nodes:
+                raise Error("RuntimeError: mojolearn core C API: a forest fit over several devices: tree range "
+                    + String(p) + " holds " + String(count) + " missing sides for " + String(parts[p].cols[1])
+                    + " nodes")
+            unsafe_memcpy(dest=ParU8P(unsafe_from_address=Int(flat.unsafe_ptr()) + at),
+                          src=ParU8P(unsafe_from_address=Int(parts[p].data[k].unsafe_ptr())), count=count)
+            at += count
+    if at != nodes:
+        raise Error("RuntimeError: mojolearn core C API: a forest fit over several devices: the tree ranges hold "
+            + String(at) + " missing sides for " + String(nodes) + " nodes")
+    _import_block(entry, FM_BLOCK_MISSING_LEFT, 1, nodes, MEMBER_U8, Int(flat.unsafe_ptr()), False, 0)
     _ = len(flat)
 
 

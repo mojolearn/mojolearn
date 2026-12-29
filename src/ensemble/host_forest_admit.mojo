@@ -4,7 +4,7 @@
 the named constructors RandomForestClassifier.from_arrays, RandomForestRegressor.from_arrays,
 ExtraTreesClassifier.from_arrays and ExtraTreesRegressor.from_arrays (core/schema/forest.json, extra_trees.json:
 *, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes (the classifiers),
-inference_engine='sequential', n_node_samples=None, device=None). The old door's checks (bindings/
+inference_engine='sequential', missing_go_to_left=None, n_node_samples=None, device=None). The old door's checks (bindings/
 host_tree_native_door.mojo `host_tree_initialize_forest` :213-275) in their order and words, then THE ONE TAIL of every
 model file's load (core/archive_load_state.mojo `archive_load_state`): the class the name constructs, made by name ON
 THE DEVICE `device` NAMES, the five model arrays and the scalars imported as `archive_load_forest` imports a saved
@@ -18,7 +18,9 @@ The C library's construction by name reaches `host_forest_new_named` through cor
 suffix). SECOND BINARY: the C library only (it imports the archive load tail); no state of its own. Cost: once per
 construction, one copy of each array into its block (the import copies it once more, as a loaded file's blocks are);
 nothing per row."""
-from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from std.math import inf
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_COUNTS
+from ensemble.missing_side import MISSING_ALL_LEFT
 from core.member_host_make import MemberNamed
 from core.member_schema import schema_check_on
 from core.member_schema_types import (
@@ -27,7 +29,7 @@ from core.member_schema_types import (
 )
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_HOST_FOREST_NEW
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_U8
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_value_text,
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,
@@ -143,6 +145,11 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
             raise Error("a classifier archive must carry num_outputs classes")
     elif outputs != 1:
         raise Error("a regressor archive must carry one output")
+    # (lane w1101) scikit-learn stores inf as the threshold of a node that sends every number left and the missing
+    # values right; this layout stores the largest float32 there (ensemble/missing_side.mojo MISSING_ALL_LEFT)
+    for i in range(nodes):  # driver-loop: over the given thresholds (once per construction)
+        if arrays[2][i] == inf[DType.float64]():
+            arrays[2][i] = Float64(MISSING_ALL_LEFT)
     # the blocks, as `archive_load_forest` imports a saved file's (core/archive_member_trees.mojo)
     load.block(_block_i32(MEMBER_BLOCK_FAMILY, arrays[0], 1, len(arrays[0])))
     load.block(_block_i32(MEMBER_BLOCK_FAMILY + 1, arrays[1], 1, nodes))
@@ -191,6 +198,24 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
                         + String(Int(node_counts[child + 1])) + "; a split node's value must be the sum of its two "
                         + "children's")
         load.block(_block_i32(FM_BLOCK_NODE_COUNTS, node_counts, 1, nodes))
+    # (lane w1101) THE MISSING SIDES (optional `missing_go_to_left`, scikit-learn's tree_ array): one word a node, 1 when
+    # a missing value goes left, imported as a model file's member of that name is. Not given: the completing import
+    # makes them from the node counts when those are given (the child with more training samples)
+    var given_sides = _value(e, keys, values, "missing_go_to_left")
+    if given_sides.kind != SCHEMA_VALUE_NONE:
+        if not _is_array(given_sides):
+            raise Error("TypeError: missing_go_to_left must be a native buffer array")
+        var sides = _numbers(given_sides^)
+        if len(sides) != nodes:
+            raise Error("ValueError: missing_go_to_left must hold one value per node (" + String(nodes) + "), got "
+                + String(len(sides)))
+        var bytes = List[UInt8](length=nodes, fill=UInt8(0))
+        for i in range(nodes):  # driver-loop: over the given sides (once per construction)
+            if sides[i] != 0.0 and sides[i] != 1.0:
+                raise Error("ValueError: missing_go_to_left must hold 0 (right) or 1 (left) for each node")
+            if sides[i] == 1.0 and arrays[3][i] >= 0.0:
+                bytes[i] = UInt8(1)
+        load.block(ArchiveBlock(FM_BLOCK_MISSING_LEFT, 1, nodes, MEMBER_U8, bytes^))
     var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs),
                                   Float64(outputs) if classifier else 0.0]
     if extra:

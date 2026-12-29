@@ -74,11 +74,15 @@ def et_export_into(
     counts_addr: Int = 0,
     gains_addr: Int = 0,
     moments_addr: Int = 0,
+    missing_addr: Int = 0,
 ) raises:
     """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
     node's training row count, the kept node's `instance_count` read in the same node loop (one store a node, no pass
-    over the data)."""
+    over the data). `missing_addr` (lane w1101b; nonzero: a byte per node, the export's ninth array): each tree's
+    missing sides, written only by a fit whose X held a NaN (its trees hold `missing_left`): one length test a tree for
+    every other export, nothing in the node loop."""
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
+    from ensemble.forest_export_binding_impl import forest_export_missing_sides  # (lane w1101b)
     var total = 0
     op[unsafe_offset=0] = 0
     var with_counts = counts_addr != 0
@@ -112,6 +116,8 @@ def et_export_into(
         copy_forest_export_leaves(
             tree.vector_leaf, leaves_addr, total * outputs
         )
+        if missing_addr != 0 and len(tree.missing_left) == tree.num_nodes():
+            forest_export_missing_sides(missing_addr, total, tree.missing_left)  # one copy a tree
         total += tree.num_nodes()
         op[unsafe_offset=t + 1] = Int32(total)
     if by_target:

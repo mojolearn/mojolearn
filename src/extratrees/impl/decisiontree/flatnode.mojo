@@ -60,6 +60,7 @@ to neither lane.
 
 Checked by `extratrees/checks/flatnode_check.mojo`.
 """
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_column, missing_is, missing_side  # lane w1101b
 
 
 comptime NODE_IS_LEAF: Int32 = -1
@@ -383,6 +384,12 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     2 x targets words a node, each target's [q, z] at its own scale in target order; the export dequantizes them
     (ensemble/forest_export_binding_impl.mojo `forest_export_target_moments`)."""
 
+    var missing_left: List[UInt8]
+    """(lane w1101b) A fit whose X held a NaN only, else empty: one byte a node, 1 when a missing value goes to the
+    node's LEFT child (batched_levelalgo/missing_draw.mojo `et_missing_side`: the side the split's cell drew when the
+    node held a missing row in its split column, else the child with more training rows), a leaf's byte 0. The export
+    hands them on as its ninth array (ensemble/forest_export_binding_impl.mojo `forest_export_missing_sides`)."""
+
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, num_outputs: Int32,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
                  var leaf_units: List[Int32]):
@@ -398,6 +405,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.label_scale = Float32(0)
         self.weight_scale = Float32(0)
         self.target_scales = List[Float32]()
+        self.missing_left = List[UInt8]()
 
     def num_nodes(self) -> Int:
         """Not in their struct; they call `tree.sparsetree.size()`
@@ -424,7 +432,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
 
 
 def predict_leaf[
-    dtype: DType
+    dtype: DType, MISSING: Bool = False
 ](
     tree: TreeMetaDataNode[dtype],
     row: List[Scalar[dtype]],
@@ -461,9 +469,26 @@ def predict_leaf[
 
     `row_offset` replaces their pointer arithmetic
     `&rows[row_id * n_cols]` (`decisiontree.cuh:390`).
+
+    MISSING (lane w1101b, compile time; False: every statement below as it was): the tree is a MISSING model's
+    (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD): a split node's column word is `4 * column + side`
+    and a value whose bits are a NaN's goes to that side. The missing form's own loop reaches the leaf; the loop
+    after it then tests that leaf once and does not run.
     """
     var idx = 0
     var n = tree.sparsetree[idx]
+    comptime if MISSING:
+        while not n.IsLeaf():
+            var word = n.ColumnId()
+            var value_m = row[row_offset + Int(missing_column(word))]
+            var left_m = value_m <= n.QueryValue()
+            if missing_is(value_m):
+                left_m = missing_side(word) == Int32(MISSING_SIDE_LEFT)
+            if left_m:
+                idx = Int(n.LeftChildId())
+            else:
+                idx = Int(n.RightChildId())
+            n = tree.sparsetree[idx]
     while not n.IsLeaf():
         if row[row_offset + Int(n.ColumnId())] <= n.QueryValue():
             idx = Int(n.LeftChildId())
@@ -515,7 +540,7 @@ def predict_leaf[
 
 
 def predict_one_accumulate[
-    dtype: DType
+    dtype: DType, MISSING: Bool = False
 ](
     row: List[Scalar[dtype]],
     row_offset: Int,
@@ -525,8 +550,8 @@ def predict_one_accumulate[
     num_outputs: Int,
 ):
     """`predict_one`, `decisiontree.cuh:394-413`. ACCUMULATES (`+=`), and
-    does NOT zero `preds_out`. See DEVIATION 147."""
-    var idx = predict_leaf(tree, row, row_offset)
+    does NOT zero `preds_out`. See DEVIATION 147. MISSING (lane w1101b): `predict_leaf`'s."""
+    var idx = predict_leaf[dtype, MISSING](tree, row, row_offset)
     var base = tree.leaf_base(idx)
     for i in range(num_outputs):
         preds_out[preds_offset + i] += tree.vector_leaf[base + i]

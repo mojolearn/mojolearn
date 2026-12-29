@@ -87,6 +87,7 @@ from core.member_abi import MEMBER_CAN_TEST_ROWS, MEMBER_X_UNTESTED  # `_prove_s
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.admitted_refusals import META_NONFINITE
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_takes_missing
+from ensemble.missing_rows import member_tree_takes_missing  # lane w1101
 from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
@@ -623,7 +624,12 @@ def _prove_step(plan: MemberPlan, mask: Int, cur: MemberMatrix, mut fit: MemberC
     if plan.family == MEMBER_FAMILY_ENSEMBLE and (mask & MEMBER_CAN_TEST_ROWS) != 0:
         fit.flags |= MEMBER_X_UNTESTED
         return
-    if member_takes_missing(plan) or sparse_given(cur):  # (a CSR's stored values are tested by the step that reads it)
+    if sparse_given(cur):  # (a CSR's stored values are tested by the step that reads it)
+        return
+    if member_takes_missing(plan):
+        if member_tree_takes_missing(plan):
+            # (lane w1101) a tree or a forest that takes a NaN makes its own test of this block (an infinity refused)
+            fit.flags |= MEMBER_X_UNTESTED
         return
     out.unproven = False
     if (mask & MEMBER_CAN_TEST_ROWS) != 0:

@@ -1,0 +1,16 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+@@ -65,3 +65,3 @@ def et_goes_left(value: Float32, threshold: Float32, key: SplitKey) -> Bool:
+     if missing_is(value):
+-        return et_missing_left(key)
++        return not et_missing_left(key)  # SABOTAGE w1101b-et-partition-opposite: the host partition, against the draw
+     return value <= threshold
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
+@@ -130,3 +130,3 @@ def _goes_left_missing(
+     if missing_is(v):
+-        return 1 if missing_side(word) == Int32(MISSING_SIDE_LEFT) else 0
++        return 1 if missing_side(word) != Int32(MISSING_SIDE_LEFT) else 0  # SABOTAGE w1101b-et-partition-opposite: the device partition, against the draw
+     return 1 if v <= quesval else 0

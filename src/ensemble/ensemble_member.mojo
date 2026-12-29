@@ -381,6 +381,7 @@ from xtrees.trees_forest_run import forest_export_counts
 from core.member_admit_words import FM_HEAD, member_value_error_finite
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT  # lane w1101: a bagged tree's missing sides
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM  # lane w1001: THE WARM BAG's one forest
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
 from core.member_notice_code_calibration_weights import MEMBER_NOTICE_CALIBRATION_WEIGHTS
@@ -484,6 +485,7 @@ from core.member_device_io import member_handoff_class_counts, member_handoff_ma
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
+from ensemble.missing_rows import member_tree_untested  # lane w1101: a nested tree that takes a NaN tests X itself
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over labels its fit did not see
@@ -4993,6 +4995,9 @@ def _unproven_tell(slot: _SlotPtr, mut plan: MemberPlan):
     MEMBER_X_UNTESTED) when this fit's X holds a NaN or an infinity. One test for every other fit, once per unit."""
     if slot[].x_unproven and plan.family == MEMBER_FAMILY_ENSEMBLE:
         plan.fit_flags |= MEMBER_X_UNTESTED
+    elif slot[].x_unproven:
+        # (lane w1101) a nested tree or forest that takes a NaN makes its own test of such an X (an infinity refused)
+        member_tree_untested(plan)
 
 
 def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
@@ -6924,6 +6929,7 @@ struct BagForestViews(Movable):
     var model: List[MemberMatrix]
     var tree_imp: MemberMatrix
     var node_counts: MemberMatrix
+    var missing: MemberMatrix  # (lane w1101) the nodes' missing sides: a tree sends a NaN as the forest's does
     var trees: Int
     var features: Int
     var outputs: Int
@@ -6947,6 +6953,13 @@ struct BagForestViews(Movable):
             self.node_counts = dense_block_view(src, forest, FM_BLOCK_NODE_COUNTS)
         except:
             self.node_counts = MemberMatrix()
+        self.missing = MemberMatrix()
+        try:
+            self.missing = dense_block_view(src, forest, FM_BLOCK_MISSING_LEFT)
+        except:
+            self.missing = MemberMatrix()
+        if self.missing.data == 0 or self.missing.rows * self.missing.cols != self.model[1].rows * self.model[1].cols:
+            self.missing = MemberMatrix()
         if self.model[0].rows * self.model[0].cols != self.trees + 1:
             raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
         if (self.tree_imp.data == 0 or self.tree_imp.rows != self.trees or self.tree_imp.cols != self.features
@@ -6967,7 +6980,7 @@ struct BagForestViews(Movable):
         if Int(self.scalars[5]) >= 1 and len(own_scalars) > 6:
             own_scalars[6] = 1.0  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
         var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
-        var parts = List[MemberMatrix](capacity=8)
+        var parts = List[MemberMatrix](capacity=9)
         parts.append(MemberMatrix(Int(own_offsets.unsafe_ptr()), 1, 2, MEMBER_I32))
         parts.append(MemberMatrix(self.model[1].data + 4 * lo, 1, nodes, MEMBER_I32))
         parts.append(MemberMatrix(self.model[2].data + 4 * lo, 1, nodes, MEMBER_F32))
@@ -6982,6 +6995,9 @@ struct BagForestViews(Movable):
         if self.node_counts.data != 0:
             parts.append(MemberMatrix(self.node_counts.data + 4 * lo, 1, nodes, MEMBER_I32))
             names.append(FM_BLOCK_NODE_COUNTS)
+        if self.missing.data != 0:
+            parts.append(MemberMatrix(self.missing.data + lo, 1, nodes, MEMBER_U8))
+            names.append(FM_BLOCK_MISSING_LEFT)
         parts.append(MemberMatrix(Int(own_scalars.unsafe_ptr()), 1, len(own_scalars), MEMBER_F64))
         names.append(MEMBER_BLOCK_SCALARS)
         for b in range(len(parts)):  # small-loop(the tree's blocks: the model arrays, its importances, the scalars)
@@ -8962,6 +8978,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 plan.masks[c] |= MEMBER_CAN_TEST_ROWS
             elif plan.plans[c].family == MEMBER_FAMILY_ENSEMBLE and (plan.masks[c] & MEMBER_CAN_TEST_ROWS) != 0:
                 plan.plans[c].fit_flags |= MEMBER_X_UNTESTED
+        for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit of such an X; lane w1101)
+            member_tree_untested(plan.plans[c])  # a tree candidate that takes a NaN refuses an infinity itself
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
     if len(slot[].seeded) > 0:
         # THE SEED OF EVERY FIT (core/seed_stream.mojo): an estimator given a RandomStream (one length test otherwise)
@@ -18778,6 +18796,9 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     var tree_imp = List[Float32]()
     if imp_all:
         tree_imp = List[Float32](capacity=trees * features)
+    # (lane w1101) the trees' missing sides, one byte a node, when every given tree holds its own (a tree of a file
+    # written before they were stored holds none: the rebuilt forest then refuses a NaN in words)
+    var sides = List[UInt8](capacity=nodes)
     offsets.append(Int32(0))
     for u in range(trees):  # driver-loop: over the member trees (one append of each tree's arrays)
         var given = member_state_find(Int(handles[u]))
@@ -18803,6 +18824,14 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         for i in range(count * outputs):  # small-loop(one tree's leaves: a copy, once per assignment)
             leaves.append(pf[unsafe_offset=i])
         offsets.append(offsets[u] + Int32(count))
+        try:
+            var t_miss = dense_block_view(given[].plan, given[].state, FM_BLOCK_MISSING_LEFT)
+            if t_miss.rows * t_miss.cols == count:
+                var ps = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=t_miss.data)
+                for i in range(count):  # small-loop(one tree's nodes: a copy, once per assignment)
+                    sides.append(ps[unsafe_offset=i])
+        except:
+            pass  # (none held: the count below says so)
         if imp_all:
             var t_imp = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
             var pi = _F32P(unsafe_from_address=t_imp.data)
@@ -18823,6 +18852,9 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         # after block 0, which clears them (ensemble/forest_member_run.mojo `_import`)
         parts.append(MemberMatrix(Int(tree_imp.unsafe_ptr()), trees, features, MEMBER_F32))
         names.append(FM_BLOCK_TREE_IMPORTANCES)
+    if len(sides) == nodes and nodes > 0:
+        parts.append(MemberMatrix(Int(sides.unsafe_ptr()), 1, nodes, MEMBER_U8))
+        names.append(FM_BLOCK_MISSING_LEFT)
     parts.append(MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64))
     names.append(MEMBER_BLOCK_SCALARS)
     var made = member_new(plan)
@@ -18843,6 +18875,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     _ = len(left)
     _ = len(leaves)
     _ = len(tree_imp)
+    _ = len(sides)
     _ = len(scalars)
     var old = MemberCall(plan.route, forest)
     member_free(plan, old)

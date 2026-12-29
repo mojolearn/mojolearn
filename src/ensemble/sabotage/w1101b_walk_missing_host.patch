@@ -1,0 +1,20 @@
+diff --git a/ensemble/decisiontree/decisiontree.mojo b/ensemble/decisiontree/decisiontree.mojo
+--- a/ensemble/decisiontree/decisiontree.mojo
++++ b/ensemble/decisiontree/decisiontree.mojo
+@@ -634,5 +634,5 @@
+                 var left_m = value_m <= n.QueryValue()
+                 if missing_is(value_m):
+-                    left_m = missing_side(word) == Int32(MISSING_SIDE_LEFT)
++                    left_m = missing_side(word) != Int32(MISSING_SIDE_LEFT)  # SABOTAGE w1101b-walk-missing-host: a NaN goes against its node's side
+                 if left_m:
+                     idx = Int(n.LeftChildId())
+diff --git a/extratrees/impl/decisiontree/flatnode.mojo b/extratrees/impl/decisiontree/flatnode.mojo
+--- a/extratrees/impl/decisiontree/flatnode.mojo
++++ b/extratrees/impl/decisiontree/flatnode.mojo
+@@ -484,5 +484,5 @@
+             var left_m = value_m <= n.QueryValue()
+             if missing_is(value_m):
+-                left_m = missing_side(word) == Int32(MISSING_SIDE_LEFT)
++                left_m = missing_side(word) != Int32(MISSING_SIDE_LEFT)  # SABOTAGE w1101b-walk-missing-host: a NaN goes against its node's side
+             if left_m:
+                 idx = Int(n.LeftChildId())

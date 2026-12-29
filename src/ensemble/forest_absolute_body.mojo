@@ -35,6 +35,14 @@ doubling of rows x outputs, never under 8: beyond 2^28 the fit is refused in wor
 as a row. Integer weights up to 2^w_frac and their dyadic fractions are exact. Infinite or NaN targets and weights
 are refused before the fit.
 
+MISSING VALUES IN X (the binned splitter of a fit whose X holds a NaN, the MISSING form of the view `AbsView`;
+ensemble/missing_side.mojo states scikit-learn's rule). Every column's last bin is the missing rows'
+(quantiles_missing.mojo), so the rows' codes and the cells are the ones above and code <= b keeps a missing row on the
+right. A split that sends them left is written as its bin plus ABS_MISS_LEFT, one word through every stage, and read by
+the one test `abs_cut` / `abs_is_right`: right means code > cut and code not the skipped one (the missing bin of such
+a split; else a code no row has). Each bin is tried with the missing rows on the right, then on the left; among equal
+sums the right wins, then the lowest bin (scikit-learn's right pass runs first).
+
 THE PARALLEL FORM. A tree keeps, for each output, its drawn rows arranged so that every node's rows are one contiguous
 run in ascending target order (one stable radix sort a tree, then a stable partition a split). For a node of m rows
 and a column of B candidate bins (the forest's quantile bins, or 2 for a drawn threshold):
@@ -62,6 +70,7 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_mul_add
 from core.sort_key_words import float_to_sortable
 from core.step_words import StepWords
+from ensemble.missing_side import missing_is
 from ensemble.monotonic_cst import mono_middle, mono_split_ok
 
 comptime AI = StepWords[DType.int32]
@@ -160,11 +169,19 @@ comptime ABS_FLAG_WEIGHTED = 1
 comptime ABS_FLAG_RANDOM = 2
 comptime ABS_FLAG_ALL_COLS = 4
 comptime ABS_FLAG_MONO = 8
+#: added to a split's bin word (the module note's MISSING VALUES): the node's missing rows go left; and, in a detail's
+#: word alone, the node holds no missing row in the split's column. Above every bin number (a fit's rows a tree and
+#: their bins stay far below 2^29: the bin table alone would be 2 GB a column)
+comptime ABS_MISS_LEFT = 1 << 30
+comptime ABS_MISS_NONE = 1 << 29
 
 
 @fieldwise_init
-struct AbsView(ImplicitlyCopyable, Movable):
-    """The arrays and words a cell of the search reads: built once at the top of a launch's thread or a host task."""
+struct AbsView[MISSING: Bool](ImplicitlyCopyable, Movable):
+    """The arrays and words a cell of the search reads: built once at the top of a launch's thread or a host task.
+    MISSING: X holds a NaN, so every column's last bin is the missing rows'. A compile-time word, chosen once a group
+    by the two drivers (`grow_group`): the functions below read it under `comptime if` alone, so a fit whose X holds
+    no NaN runs no test, load or compare for it in any loop."""
 
     var order: AI       # the level's arrangement: n_out x slots row numbers, each node's run ascending in its output
     var yq: AI          # n_out x rows quantized targets
@@ -193,11 +210,11 @@ struct AbsView(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def abs_view(order: AI, yq: AI, wq: AI, codes: AI, x: AF, yv: AF, nbins: AI, nodes: AI, bounds: AF, node_cols: AI,
-             items: AI, cells: AL, thr: AF, best: AL, cst: AI, plan: AI) -> AbsView:
+def abs_view[M: Bool](order: AI, yq: AI, wq: AI, codes: AI, x: AF, yv: AF, nbins: AI, nodes: AI, bounds: AF,
+                      node_cols: AI, items: AI, cells: AL, thr: AF, best: AL, cst: AI, plan: AI) -> AbsView[M]:
     """The view of a launch's arguments and its plan words."""
     var flags = Int(plan.load(PL_FLAGS))
-    return AbsView(order=order, yq=yq, wq=wq, codes=codes, x=x, yv=yv, nbins=nbins, nodes=nodes, bounds=bounds,
+    return AbsView[M](order=order, yq=yq, wq=wq, codes=codes, x=x, yv=yv, nbins=nbins, nodes=nodes, bounds=bounds,
                    node_cols=node_cols, items=items, cells=cells, thr=thr, best=best, cst=cst,
                    n_rows=Int(plan.load(PL_ROWS)), slots=Int(plan.load(PL_SLOTS)), n_out=Int(plan.load(PL_OUT)),
                    bmax=Int(plan.load(PL_BMAX)), min_leaf=Int(plan.load(PL_MIN_LEAF)),
@@ -325,14 +342,14 @@ def abs_supers(k0: Int) -> Int:
 
 
 @always_inline
-def abs_min_weight(v: AbsView, f: Int) -> Int64:
+def abs_min_weight[M: Bool, //](v: AbsView[M], f: Int) -> Int64:
     """Node f's least child weight (two table words)."""
     var lo = Int64(Int(v.nodes.load(f * ABS_NODE + N_MINW_LO))) & Int64(0xFFFFFFFF)
     return lo | (Int64(Int(v.nodes.load(f * ABS_NODE + N_MINW_HI))) << Int64(32))
 
 
 @always_inline
-def abs_item_col(v: AbsView, i: Int, c: Int) -> Int:
+def abs_item_col[M: Bool, //](v: AbsView[M], i: Int, c: Int) -> Int:
     """The column of item i's slot c."""
     var f = Int(v.items.load(i * ABS_ITEM + I_NODE))
     var mode = Int(v.items.load(i * ABS_ITEM + I_MODE))
@@ -347,7 +364,7 @@ def abs_item_col(v: AbsView, i: Int, c: Int) -> Int:
 
 
 @always_inline
-def abs_item_thr(v: AbsView, i: Int, c: Int) -> Float32:
+def abs_item_thr[M: Bool, //](v: AbsView[M], i: Int, c: Int) -> Float32:
     """The drawn threshold of item i's slot c (0 where codes are bins or the item is the node itself)."""
     var mode = Int(v.items.load(i * ABS_ITEM + I_MODE))
     if not v.random or mode == ABS_MODE_SELF:
@@ -359,42 +376,111 @@ def abs_item_thr(v: AbsView, i: Int, c: Int) -> Float32:
 
 
 @always_inline
-def abs_col_bins(v: AbsView, col: Int, mode: Int) -> Int:
-    """The bins of a column's codes: 1 for the node itself (every row code 0), 2 under a drawn threshold."""
+def abs_col_bins[M: Bool, //](v: AbsView[M], col: Int, mode: Int) -> Int:
+    """The bins of a column's codes: 1 for the node itself (every row code 0), 2 under a drawn threshold (3 when X
+    holds a NaN: the last is the missing rows', as the binned splitter's last bin is; MISSING VALUES UNDER A DRAWN
+    THRESHOLD, the comment block above `abs_minmax_block_missing`)."""
     if mode == ABS_MODE_SELF:
         return 1
     if v.random:
+        comptime if M:
+            return 3
         return 2
     return Int(v.nbins.load(col))
 
 
 @always_inline
-def abs_code(v: AbsView, row: Int, col: Int, mode: Int, thr: Float32) -> Int:
+def abs_tried_bins[M: Bool, //](v: AbsView[M], col: Int) -> AbsCut:
+    """A column's last code (`cut`: `abs_col_bins` - 1) and the bins tried as a split (`skip`: bins 0 .. skip - 1),
+    read together. They are equal except under a drawn threshold with missing values, where the one candidate is bin
+    0 (the numbers at most the threshold against the numbers above it): the bin that sends every number left and the
+    missing rows right is the reference's untried edge case (sklearn/tree/_splitter.pyx:643)."""
+    if v.random:
+        comptime if M:
+            return AbsCut(2, 1)
+        return AbsCut(1, 1)
+    var last = Int(v.nbins.load(col)) - 1
+    return AbsCut(last, last)
+
+
+@always_inline
+def abs_drawn_left[M: Bool, //](v: AbsView[M], f: Int, col: Int) -> Bool:
+    """THE SIDE node f's missing rows of column col are drawn to under a drawn threshold: the top bit of the draw
+    after the threshold's (the same (tree, node, round) word and column: `abs_draw_col`), so the side is a function
+    of the cell as the threshold is. Read only by a fit with missing values, once a (node, column)."""
+    var word = abs_mix(bitcast[DType.uint32](v.nodes.load(f * ABS_NODE + N_HASH)), UInt32(col))
+    return (abs_mix(word, UInt32(0x4D495353)) >> UInt32(31)) != UInt32(0)
+
+
+@always_inline
+def abs_code[M: Bool, //](v: AbsView[M], row: Int, col: Int, mode: Int, thr: Float32) -> Int:
     """A row's code in a column: its quantile bin, or 0 / 1 for at most / above the drawn threshold (the walk's
     compare, `x <= threshold` goes left). The split at bin b sends code <= b left."""
     if mode == ABS_MODE_SELF:
         return 0
     if v.random:
-        if v.x.load(col * v.n_rows + row) <= thr:
+        var value = v.x.load(col * v.n_rows + row)
+        comptime if M:
+            # a NaN is the column's last code, tested by its bits before any compare reads it
+            if missing_is(value):
+                return 2
+        if value <= thr:
             return 0
         return 1
     return Int(v.codes.load(col * v.n_rows + row))
 
 
+@fieldwise_init
+struct AbsCut(ImplicitlyCopyable, Movable):
+    """A split's bin word as the two codes a row's is compared with (`abs_is_right`)."""
+
+    var cut: Int
+    var skip: Int
+
+
 @always_inline
-def abs_row(v: AbsView, o: Int, pos: Int) -> Int:
+def abs_cut[M: Bool, //](v: AbsView[M], col: Int, b: Int) -> AbsCut:
+    """The bin word b of a split on column col, read once before a loop over rows: the missing rows go left when it
+    carries ABS_MISS_LEFT (their code, the column's last, is skipped), else they are where their code puts them. A fit
+    without missing values has no such word: the cut is the bin."""
+    comptime if M:
+        if b >= ABS_MISS_LEFT:
+            # the column's last code by `abs_col_bins`: the bin table's, or 2 under a drawn threshold
+            return AbsCut(b - ABS_MISS_LEFT, abs_col_bins(v, col, ABS_MODE_CAND) - 1)
+    return AbsCut(b, -1)
+
+
+@always_inline
+def abs_is_right[M: Bool](code: Int, at: AbsCut) -> Bool:
+    """Whether a row of this code goes right of the split."""
+    comptime if M:
+        return code > at.cut and code != at.skip
+    return code > at.cut
+
+
+@always_inline
+def abs_wide[M: Bool, //](v: AbsView[M]) -> Int:
+    """The candidate words of a column slot with cells: a word a bin, and with missing values a second run of them,
+    the same bins with the missing rows on the left."""
+    comptime if M:
+        return 2 * v.bmax
+    return v.bmax
+
+
+@always_inline
+def abs_row[M: Bool, //](v: AbsView[M], o: Int, pos: Int) -> Int:
     return Int(v.order.load(o * v.slots + pos))
 
 
 @always_inline
-def abs_w(v: AbsView, row: Int) -> Int64:
+def abs_w[M: Bool, //](v: AbsView[M], row: Int) -> Int64:
     if v.weighted:
         return Int64(Int(v.wq.load(row)))
     return Int64(1)
 
 
 @always_inline
-def abs_y(v: AbsView, o: Int, row: Int) -> Int64:
+def abs_y[M: Bool, //](v: AbsView[M], o: Int, row: Int) -> Int64:
     return Int64(Int(v.yq.load(o * v.n_rows + row)))
 
 
@@ -411,9 +497,19 @@ def abs_cell_put(cells: AL, at: Int, value: AbsSum):
 
 
 @always_inline
-def abs_side_cum(cells: AL, block: Int, b: Int, hi: Int, right: Bool) -> AbsSum:
-    """A block's cumulative cell for a side of the split at bin b: code <= b, or (right) the rest up to bin hi."""
-    var a = abs_cell(cells, block + b)
+def abs_side_cum[M: Bool](cells: AL, block: Int, b: Int, hi: Int, right: Bool) -> AbsSum:
+    """A block's cumulative cell for a side of the split at bin b: code <= b, or (right) the rest up to bin hi. With
+    the missing rows on the left (ABS_MISS_LEFT): code <= b and the last bin's own rows."""
+    var bin = b
+    comptime if M:
+        if b >= ABS_MISS_LEFT:
+            bin = b - ABS_MISS_LEFT
+    var a = abs_cell(cells, block + bin)
+    comptime if M:
+        if b >= ABS_MISS_LEFT:
+            var through = abs_cell(cells, block + hi)
+            var numbers = abs_cell(cells, block + hi - 1)
+            a = AbsSum(a.n + through.n - numbers.n, a.w + through.w - numbers.w, a.s + through.s - numbers.s)
     if not right:
         return a
     var t = abs_cell(cells, block + hi)
@@ -421,7 +517,7 @@ def abs_side_cum(cells: AL, block: Int, b: Int, hi: Int, right: Bool) -> AbsSum:
 
 
 @always_inline
-def abs_region(v: AbsView, i: Int, c: Int, o: Int) -> Int:
+def abs_region[M: Bool, //](v: AbsView[M], i: Int, c: Int, o: Int) -> Int:
     """The first cell of item i's slot c in output o: its K0 leaf blocks, then its super blocks, bmax cells each."""
     var k0 = Int(v.items.load(i * ABS_ITEM + I_K0))
     return Int(v.items.load(i * ABS_ITEM + I_CELLS)) + (c * v.n_out + o) * (k0 + abs_supers(k0)) * v.bmax
@@ -430,7 +526,7 @@ def abs_region(v: AbsView, i: Int, c: Int, o: Int) -> Int:
 # ---------------------------------------------------------------------------------------------- the cells
 
 @always_inline
-def abs_fill_block(v: AbsView, i: Int, c: Int, blk: Int):
+def abs_fill_block[M: Bool, //](v: AbsView[M], i: Int, c: Int, blk: Int):
     """One (item, column slot, leaf block): its rows counted into the block's cells, cumulative over the bins, in
     every output. A chosen-split item of a node with no split writes nothing."""
     var at = i * ABS_ITEM
@@ -464,7 +560,7 @@ def abs_fill_block(v: AbsView, i: Int, c: Int, blk: Int):
 
 
 @always_inline
-def abs_fill_super(v: AbsView, i: Int, c: Int, sb: Int):
+def abs_fill_super[M: Bool, //](v: AbsView[M], i: Int, c: Int, sb: Int):
     """One (item, column slot, super block): its leaf blocks made cumulative over the blocks before them in the super
     block, and the super block's own cells their total."""
     var at = i * ABS_ITEM
@@ -488,7 +584,7 @@ def abs_fill_super(v: AbsView, i: Int, c: Int, sb: Int):
 
 
 @always_inline
-def abs_fill_node(v: AbsView, i: Int, c: Int):
+def abs_fill_node[M: Bool, //](v: AbsView[M], i: Int, c: Int):
     """One (item, column slot): its super blocks made cumulative over the node."""
     var at = i * ABS_ITEM
     var f = Int(v.items.load(at + I_NODE))
@@ -519,16 +615,17 @@ def abs_reached(cum: Int64, total: Int64, strict: Bool) -> Bool:
 
 
 @always_inline
-def abs_hit_rows(v: AbsView, o: Int, first: Int, last: Int, col: Int, b: Int, mode: Int, thr: Float32, right: Bool,
+def abs_hit_rows[M: Bool, //](v: AbsView[M], o: Int, first: Int, last: Int, col: Int, b: Int, mode: Int, thr: Float32, right: Bool,
                  total: Int64, strict: Bool, before: AbsSum) -> AbsHit:
     """The walk over the positions [first, last) of output o's arrangement, entered with the side's sums `before`
     them: the first row of positive weight at which the side's cumulative weight reaches half of `total`."""
     var cum_w = before.w
     var cum_s = before.s
     var p = first
+    var split_at = abs_cut(v, col, b)
     while p < last:  # small-loop(a leaf block's rows, or a small node's)
         var row = abs_row(v, o, p)
-        if (abs_code(v, row, col, mode, thr) > b) == right:
+        if abs_is_right[M](abs_code(v, row, col, mode, thr), split_at) == right:
             var w = abs_w(v, row)
             cum_w += w
             cum_s += w * abs_y(v, o, row)
@@ -539,7 +636,7 @@ def abs_hit_rows(v: AbsView, o: Int, first: Int, last: Int, col: Int, b: Int, mo
 
 
 @always_inline
-def abs_hit_block(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32,
+def abs_hit_block[M: Bool, //](v: AbsView[M], o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32,
                   right: Bool, total: Int64, strict: Bool) -> AbsHit:
     """`abs_hit_rows` for a node with cells: the super block, then the leaf block, in which the half is reached (the
     cumulative cells), then that leaf block's rows."""
@@ -556,7 +653,7 @@ def abs_hit_block(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int,
     var before = zero
     var sb = 0
     while sb < k1 - 1:  # small-loop(the node's super blocks: at most ABS_FAN)
-        var through = abs_side_cum(v.cells, supers + sb * v.bmax, b, hi, right)
+        var through = abs_side_cum[M](v.cells, supers + sb * v.bmax, b, hi, right)
         if abs_reached(through.w, total, strict):
             break
         before = through
@@ -565,7 +662,7 @@ def abs_hit_block(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int,
     var last = min(blk + ABS_FAN, k0) - 1
     var inside = zero
     while blk < last:  # small-loop(the super block's leaf blocks: at most ABS_FAN)
-        var through = abs_side_cum(v.cells, region + blk * v.bmax, b, hi, right)
+        var through = abs_side_cum[M](v.cells, region + blk * v.bmax, b, hi, right)
         if abs_reached(before.w + through.w, total, strict):
             break
         inside = through
@@ -576,27 +673,28 @@ def abs_hit_block(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int,
 
 
 @always_inline
-def abs_totals(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32,
+def abs_totals[M: Bool, //](v: AbsView[M], o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32,
                right: Bool) -> AbsSum:
     """A side's rows, weight and weighted sum: the node's last cumulative cell, or (no cells) one pass over its rows."""
     var at = i * ABS_ITEM
     var f = Int(v.items.load(at + I_NODE))
     var k0 = Int(v.items.load(at + I_K0))
     if k0 > 0:
-        return abs_side_cum(v.cells, abs_region(v, i, c, o) + (k0 + abs_supers(k0) - 1) * v.bmax, b, hi, right)
+        return abs_side_cum[M](v.cells, abs_region(v, i, c, o) + (k0 + abs_supers(k0) - 1) * v.bmax, b, hi, right)
     var start = Int(v.nodes.load(f * ABS_NODE + N_START))
     var count = Int(v.nodes.load(f * ABS_NODE + N_COUNT))
     var sum = AbsSum(Int64(0), Int64(0), Int64(0))
+    var split_at = abs_cut(v, col, b)
     for p in range(start, start + count):  # small-loop(a small node's rows: at most ABS_DIRECT)
         var row = abs_row(v, o, p)
-        if (abs_code(v, row, col, mode, thr) > b) == right:
+        if abs_is_right[M](abs_code(v, row, col, mode, thr), split_at) == right:
             var w = abs_w(v, row)
             sum = AbsSum(sum.n + Int64(1), sum.w + w, sum.s + w * abs_y(v, o, row))
     return sum
 
 
 @always_inline
-def abs_hit(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32, right: Bool,
+def abs_hit[M: Bool, //](v: AbsView[M], o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32, right: Bool,
             total: Int64, strict: Bool) -> AbsHit:
     """The half of a side: by its cells, or (no cells) by one walk of the node's rows."""
     var at = i * ABS_ITEM
@@ -610,7 +708,7 @@ def abs_hit(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode:
 
 
 @always_inline
-def abs_side(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32,
+def abs_side[M: Bool, //](v: AbsView[M], o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode: Int, thr: Float32,
              right: Bool) -> AbsSide:
     """One child of the split at bin b in output o (the module note's median rule). A side of no weight has no rows
     named (-1)."""
@@ -625,7 +723,7 @@ def abs_side(v: AbsView, o: Int, i: Int, c: Int, col: Int, b: Int, hi: Int, mode
 
 
 @always_inline
-def abs_sad(v: AbsView, o: Int, side: AbsSide) -> Int64:
+def abs_sad[M: Bool, //](v: AbsView[M], o: Int, side: AbsSide) -> Int64:
     """The side's summed absolute deviations from its median, in target x weight units (the module note's identity)."""
     if side.row_a < 0:
         return Int64(0)
@@ -633,7 +731,7 @@ def abs_sad(v: AbsView, o: Int, side: AbsSide) -> Int64:
 
 
 @always_inline
-def abs_median(v: AbsView, o: Int, side: AbsSide) -> Float32:
+def abs_median[M: Bool, //](v: AbsView[M], o: Int, side: AbsSide) -> Float32:
     """The side's median as a float32: its median row's target, or the middle of its two (the constraint's own body
     of the two halves added, ensemble/monotonic_cst.mojo `mono_middle`: one rounding)."""
     var a = v.yv.load(side.row_a * v.n_out + o)
@@ -643,7 +741,7 @@ def abs_median(v: AbsView, o: Int, side: AbsSide) -> Float32:
 
 
 @always_inline
-def abs_candidate(v: AbsView, i: Int, c: Int, col: Int, b: Int, hi: Int, thr: Float32) -> Int64:
+def abs_candidate[M: Bool, //](v: AbsView[M], i: Int, c: Int, col: Int, b: Int, hi: Int, thr: Float32) -> Int64:
     """The split of item i's slot c at bin b: its children's summed deviations over the outputs, or -1 when it is no
     split (a child short of min_samples_leaf rows, of the node's least weight or of any weight, or, on a constrained
     column, children that break the constraint or the node's bounds: scikit-learn's `check_monotonicity`)."""
@@ -670,14 +768,22 @@ def abs_candidate(v: AbsView, i: Int, c: Int, col: Int, b: Int, hi: Int, thr: Fl
 # ---------------------------------------------------------------------------------------------- the candidates
 
 @always_inline
-def abs_candidate_bin(v: AbsView, i: Int, c: Int, b: Int, cand: AL):
-    """One (item, column slot, bin) of a node with cells: the bin's score into `cand` (-1: no split; a bin past the
-    column's last split, or one that holds no row of the node, is none)."""
+def abs_candidate_bin[M: Bool, //](v: AbsView[M], i: Int, c: Int, word: Int, cand: AL):
+    """One (item, column slot, candidate word) of a node with cells: the score of the word's bin into `cand` (-1: no
+    split; a bin past the column's last split, or one that holds no row of the node, is none). The words from bmax on
+    (`abs_wide`) are the bins again with the missing rows on the left: none for a node that holds no missing row in
+    the column, nor for a bin with no number at or below it (the missing rows alone: the split that sends every number
+    left and them right, already tried)."""
     var at = i * ABS_ITEM
-    var slot = (Int(v.items.load(at + I_U4)) + c) * v.bmax + b
+    var slot = (Int(v.items.load(at + I_U4)) + c) * abs_wide(v) + word
     var col = abs_item_col(v, i, c)
-    var hi = abs_col_bins(v, col, ABS_MODE_CAND) - 1
-    if b >= hi:
+    var span = abs_tried_bins(v, col)
+    var hi = span.cut
+    var b = word
+    comptime if M:
+        if word >= v.bmax:
+            b = word - v.bmax
+    if b >= span.skip:
         cand.store(slot, Int64(-1))
         return
     if b > 0:
@@ -686,34 +792,84 @@ def abs_candidate_bin(v: AbsView, i: Int, c: Int, b: Int, cand: AL):
         if v.cells.load(ABS_CELL * (top + b)) == v.cells.load(ABS_CELL * (top + b - 1)):
             cand.store(slot, Int64(-1))
             return
-    cand.store(slot, abs_candidate(v, i, c, col, b, hi, abs_item_thr(v, i, c)))
+    var split = b
+    comptime if M:
+        if word >= v.bmax:
+            var last = Int(v.items.load(at + I_K0))
+            var node = abs_region(v, i, c, 0) + (last + abs_supers(last) - 1) * v.bmax
+            if (v.cells.load(ABS_CELL * (node + hi)) == v.cells.load(ABS_CELL * (node + hi - 1))
+                    or v.cells.load(ABS_CELL * (node + b)) == Int64(0)):
+                cand.store(slot, Int64(-1))
+                return
+            if v.random:
+                # a drawn threshold tries ONE side, the cell's drawn one (`abs_candidate_col` reads this word only
+                # when it is 'left'): no score is formed for the other
+                if not abs_drawn_left(v, Int(v.items.load(at + I_NODE)), col):
+                    cand.store(slot, Int64(-1))
+                    return
+            split = b + ABS_MISS_LEFT
+    cand.store(slot, abs_candidate(v, i, c, col, split, hi, abs_item_thr(v, i, c)))
 
 
 @always_inline
-def abs_candidate_col(v: AbsView, i: Int, c: Int, cand: AL, colbest: AL):
+def abs_holds_missing[M: Bool, //](v: AbsView[M], start: Int, count: Int, col: Int, hi: Int, thr: Float32) -> Bool:
+    """Whether a small node's run holds a row whose value in column col is missing (its code is the last bin, hi).
+    Called by a fit with missing values alone. (Lane w1101c: the code by `abs_code`, so a drawn threshold's rows are
+    read too; `thr` is the column's threshold there, unread by the binned splitter.)"""
+    for p in range(start, start + count):  # small-loop(a small node's rows: at most ABS_DIRECT)
+        if abs_code(v, abs_row(v, 0, p), col, ABS_MODE_CAND, thr) == hi:
+            return True
+    return False
+
+
+@always_inline
+def abs_candidate_col[M: Bool, //](v: AbsView[M], i: Int, c: Int, cand: AL, colbest: AL):
     """One (item, column slot): its best bin into `colbest` [score, bin] (-1: none), the lowest bin among equal
     scores. A node with cells reads its bins' scores; a small node tries each distinct bin its rows hold."""
     var at = i * ABS_ITEM
     var slot = 2 * (Int(v.items.load(at + I_U3)) + c)
     var col = abs_item_col(v, i, c)
-    var hi = abs_col_bins(v, col, ABS_MODE_CAND) - 1
+    var span = abs_tried_bins(v, col)
+    var hi = span.cut
+    var tried = span.skip
     var best = Int64(-1)
     var bin = 0
     if Int(v.items.load(at + I_K0)) > 0:
-        var first = (Int(v.items.load(at + I_U4)) + c) * v.bmax
+        var first = (Int(v.items.load(at + I_U4)) + c) * abs_wide(v)
         for b in range(hi):  # small-loop(the column's bins)
             var s = cand.load(first + b)
             if s >= Int64(0) and (best < Int64(0) or s < best):
                 best = s
                 bin = b
+        comptime if M:
+            if v.random:
+                # a drawn threshold (its bin 1, never tried, is the -1 `abs_candidate_bin` wrote): ONE side, the
+                # cell's drawn one. A node that holds a missing row in the column (its cumulative cells: the last
+                # code's count) and draws 'left' has the left word alone as its candidate, split or not; every other
+                # node keeps bin 0 as scored above.
+                var k0 = Int(v.items.load(at + I_K0))
+                var node = abs_region(v, i, c, 0) + (k0 + abs_supers(k0) - 1) * v.bmax
+                if (v.cells.load(ABS_CELL * (node + hi)) != v.cells.load(ABS_CELL * (node + hi - 1))
+                        and abs_drawn_left(v, Int(v.items.load(at + I_NODE)), col)):
+                    best = cand.load(first + v.bmax)
+                    bin = ABS_MISS_LEFT
+            else:
+                for b in range(hi):  # small-loop(the column's bins, the missing rows on the left)
+                    var other = cand.load(first + v.bmax + b)
+                    if other >= Int64(0) and (best < Int64(0) or other < best):
+                        best = other
+                        bin = b + ABS_MISS_LEFT
     else:
         var f = Int(v.items.load(at + I_NODE))
         var start = Int(v.nodes.load(f * ABS_NODE + N_START))
         var count = Int(v.nodes.load(f * ABS_NODE + N_COUNT))
         var thr = abs_item_thr(v, i, c)
+        var gone = False
+        comptime if M:
+            gone = abs_holds_missing(v, start, count, col, hi, thr)
         for p in range(count):  # small-loop(a small node's rows: at most ABS_DIRECT)
             var b = abs_code(v, abs_row(v, 0, start + p), col, ABS_MODE_CAND, thr)
-            if b >= hi:
+            if b >= tried:
                 continue
             var seen = False
             for q in range(p):  # small-loop(the rows before it: has this bin been tried)
@@ -726,12 +882,29 @@ def abs_candidate_col(v: AbsView, i: Int, c: Int, cand: AL, colbest: AL):
             if s >= Int64(0) and (best < Int64(0) or s < best or (s == best and b < bin)):
                 best = s
                 bin = b
+            comptime if M:
+                if not gone:
+                    continue
+                # the same bin with the missing rows on the left: its word is above every plain bin's, so an equal
+                # score keeps the right side
+                var word = b + ABS_MISS_LEFT
+                if v.random:
+                    # a drawn threshold: ONE side, the cell's drawn one; bin 0 is the only bin tried, so `best` is its
+                    # plain score here, kept when the draw is 'right' and replaced, split or not, when it is 'left'
+                    if abs_drawn_left(v, f, col):
+                        best = abs_candidate(v, i, c, col, word, hi, thr)
+                        bin = word
+                    continue
+                var other = abs_candidate(v, i, c, col, word, hi, thr)
+                if other >= Int64(0) and (best < Int64(0) or other < best or (other == best and word < bin)):
+                    best = other
+                    bin = word
     colbest.store(slot, best)
     colbest.store(slot + 1, Int64(bin))
 
 
 @always_inline
-def abs_merge_item(v: AbsView, i: Int, colbest: AL):
+def abs_merge_item[M: Bool, //](v: AbsView[M], i: Int, colbest: AL):
     """One item: its columns' best bins merged into its node's best split (the smallest score, then the lowest column
     number). A node's items come in successive launches, so one thread writes a node's words at a time."""
     var at = i * ABS_ITEM
@@ -760,13 +933,13 @@ def abs_merge_item(v: AbsView, i: Int, colbest: AL):
 
 
 @always_inline
-def abs_value_word(v: AbsView, o: Int, side: AbsSide) -> Int64:
+def abs_value_word[M: Bool, //](v: AbsView[M], o: Int, side: AbsSide) -> Int64:
     """The float32 bits of a side's median (0 for a side of no weight), read where the targets lie."""
     return Int64(0) if side.row_a < 0 else Int64(Int(bitcast[DType.uint32](abs_median(v, o, side))))
 
 
 @always_inline
-def abs_range_middle(v: AbsView, i: Int, col: Int, b: Int, hi: Int) -> Int:
+def abs_range_middle[M: Bool, //](v: AbsView[M], i: Int, col: Int, b: Int, hi: Int) -> Int:
     """The bin a chosen split at bin b STORES (the binned splitter): the middle of the bins that part the node's rows
     as b does, b up to the bin below the next one the node holds a row in. The rule of this class for every criterion
     (audit w1048a; ensemble/decisiontree/batched_levelalgo/split.mojo `select_split_range_midpoint`: "several
@@ -794,7 +967,45 @@ def abs_range_middle(v: AbsView, i: Int, col: Int, b: Int, hi: Int) -> Int:
 
 
 @always_inline
-def abs_detail(v: AbsView, i: Int, det: AL):
+def abs_missing_middle[M: Bool, //](v: AbsView[M], i: Int, col: Int, word: Int, hi: Int) -> Int:
+    """`abs_range_middle` of a fit with missing values: the split's word with its bin moved to the middle one. A split
+    that sends every number left and the missing rows right stores the last bin of numbers, whose value is the largest
+    finite float32 (missing_side.mojo MISSING_ALL_LEFT: a value above every one the node saw goes with the numbers)."""
+    var side = ABS_MISS_LEFT if word >= ABS_MISS_LEFT else 0
+    var b = word - side
+    var at = i * ABS_ITEM
+    var k0 = Int(v.items.load(at + I_K0))
+    var beyond = False  # whether the node holds a number above bin b
+    if k0 > 0:
+        var top = abs_region(v, i, 0, 0) + (k0 + abs_supers(k0) - 1) * v.bmax
+        beyond = v.cells.load(ABS_CELL * (top + hi - 1)) != v.cells.load(ABS_CELL * (top + b))
+    else:
+        var start = Int(v.nodes.load(Int(v.items.load(at + I_NODE)) * ABS_NODE + N_START))
+        for p in range(Int(v.nodes.load(Int(v.items.load(at + I_NODE)) * ABS_NODE + N_COUNT))):  # small-loop(a small node's rows)
+            var code = Int(v.codes.load(col * v.n_rows + abs_row(v, 0, start + p)))
+            if code > b and code < hi:
+                beyond = True
+    if not beyond:
+        return hi - 1 + side
+    return abs_range_middle(v, i, col, b, hi) + side
+
+
+@always_inline
+def abs_no_missing[M: Bool, //](v: AbsView[M], i: Int, col: Int, hi: Int, thr: Float32) -> Bool:
+    """Whether item i's node holds no missing row in its chosen split's column: the model then stores the side of the
+    child with more rows (missing_side.mojo `missing_goes_left_bit`)."""
+    var at = i * ABS_ITEM
+    var k0 = Int(v.items.load(at + I_K0))
+    if k0 > 0:
+        var top = abs_region(v, i, 0, 0) + (k0 + abs_supers(k0) - 1) * v.bmax
+        return v.cells.load(ABS_CELL * (top + hi)) == v.cells.load(ABS_CELL * (top + hi - 1))
+    var f = Int(v.items.load(at + I_NODE))
+    return not abs_holds_missing(v, Int(v.nodes.load(f * ABS_NODE + N_START)),
+                                 Int(v.nodes.load(f * ABS_NODE + N_COUNT)), col, hi, thr)
+
+
+@always_inline
+def abs_detail[M: Bool, //](v: AbsView[M], i: Int, det: AL):
     """One item of the chosen splits, or of the nodes themselves: the node's detail words (ABS_DETAIL_HEAD, then
     ABS_DETAIL_SIDE a side and output). The node itself is written as a left side holding every row."""
     var at = i * ABS_ITEM
@@ -814,9 +1025,16 @@ def abs_detail(v: AbsView, i: Int, det: AL):
         hi = abs_col_bins(v, col, mode) - 1
         thr = abs_item_thr(v, i, 0)
         if not v.random:
-            b = abs_range_middle(v, i, col, b, hi)  # the same rows on each side; the stored bin is the range's middle
+            # the same rows on each side; the stored bin is the range's middle
+            comptime if M:
+                b = abs_missing_middle(v, i, col, b, hi)
+            else:
+                b = abs_range_middle(v, i, col, b, hi)
     det.store(d + 1, Int64(col))
     det.store(d + 2, Int64(b))
+    comptime if M:
+        if mode == ABS_MODE_WINNER and abs_no_missing(v, i, col, hi, thr):
+            det.store(d + 2, Int64(b + ABS_MISS_NONE))
     det.store(d + 3, Int64(Int(bitcast[DType.uint32](thr))))
     for o in range(v.n_out):  # small-loop(the outputs)
         var left = abs_side(v, o, i, 0, col, b, hi, mode, thr, False)
@@ -837,7 +1055,7 @@ def abs_detail(v: AbsView, i: Int, det: AL):
 # ---------------------------------------------------------------------------------------------- drawn thresholds
 
 @always_inline
-def abs_minmax_block(v: AbsView, i: Int, c: Int, blk: Int, mm: AF):
+def abs_minmax_block[M: Bool, //](v: AbsView[M], i: Int, c: Int, blk: Int, mm: AF):
     """One (item, column slot, leaf block) under the drawn-threshold splitter: the least and the greatest value of
     the column over the block's rows, into `mm` at the unit's two words."""
     var at = i * ABS_ITEM
@@ -863,7 +1081,7 @@ def abs_minmax_block(v: AbsView, i: Int, c: Int, blk: Int, mm: AF):
 
 
 @always_inline
-def abs_draw_col(v: AbsView, i: Int, c: Int, mm: AF):
+def abs_draw_col[M: Bool, //](v: AbsView[M], i: Int, c: Int, mm: AF):
     """One (item, column slot) under the drawn-threshold splitter: the column's least and greatest value over the
     node (its leaf blocks' words, or a small node's rows) and the threshold drawn between them, hashed from the
     node's word and the column number, into `thr`."""
@@ -896,10 +1114,84 @@ def abs_draw_col(v: AbsView, i: Int, c: Int, mm: AF):
     v.thr.store(Int(v.items.load(at + I_U3)) + c, abs_threshold(least, most, word))
 
 
+# MISSING VALUES UNDER A DRAWN THRESHOLD (lane w1101c; scikit-learn 1.9.1's random splitter, restated in
+# extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo): the threshold is drawn between the least and the
+# greatest NON-missing value of the node; the node's missing rows of the column all go to ONE drawn side
+# (`abs_drawn_left`); the bin that sends every number left and the missing rows right is not tried. A column whose
+# node rows are all missing is no split; one that holds one number and missing rows draws that number (the numbers go
+# left) and is a split only when the missing rows are drawn right. Here: a row's code is 0 / 1 for a number at most /
+# above the threshold and 2 for a NaN (`abs_code`), the column has three bins (`abs_col_bins`), bin 0 alone is tried
+# (`abs_tried_bins`) with the drawn side (`abs_candidate_bin`, `abs_candidate_col`), and the chosen split's word
+# carries the side as the binned splitter's does (ABS_MISS_LEFT, ABS_MISS_NONE), so the detail, the plan's stored
+# side and the partition are the ones a binned fit with missing values runs. The two functions below are the range
+# and the draw of such a fit: second functions, so `abs_minmax_block` and `abs_draw_col` keep their statements.
+
+@always_inline
+def abs_minmax_block_missing[M: Bool, //](v: AbsView[M], i: Int, c: Int, blk: Int, mm: AF):
+    """`abs_minmax_block` over the block's rows whose value is not a NaN. A block of missing rows alone writes the
+    largest finite float32 as its least and the smallest as its greatest (least above greatest: no number)."""
+    var at = i * ABS_ITEM
+    var f = Int(v.items.load(at + I_NODE))
+    var t0 = Int(v.items.load(at + I_T0))
+    var k0 = Int(v.items.load(at + I_K0))
+    var start = Int(v.nodes.load(f * ABS_NODE + N_START))
+    var count = Int(v.nodes.load(f * ABS_NODE + N_COUNT))
+    var col = abs_item_col(v, i, c)
+    var lo = blk * t0
+    var least = bitcast[DType.float32](UInt32(0x7F7FFFFF))
+    var most = bitcast[DType.float32](UInt32(0xFF7FFFFF))
+    for p in range(lo, min(lo + t0, count)):  # small-loop(the leaf block's rows)
+        var value = v.x.load(col * v.n_rows + abs_row(v, 0, start + p))
+        if missing_is(value):
+            continue
+        if value < least:
+            least = value
+        if value > most:
+            most = value
+    var u = 2 * (Int(v.items.load(at + I_U1)) + c * k0 + blk)
+    mm.store(u, least)
+    mm.store(u + 1, most)
+
+
+@always_inline
+def abs_draw_col_missing[M: Bool, //](v: AbsView[M], i: Int, c: Int, mm: AF):
+    """`abs_draw_col` of a fit whose X holds a NaN: the range over the node's numbers alone, the same draw. A column
+    with no number in the node gets the largest finite float32 as its threshold: no row is at most it or above it
+    (its rows are all code 2), so neither side of bin 0 holds a row and the column is no split."""
+    var at = i * ABS_ITEM
+    var f = Int(v.items.load(at + I_NODE))
+    var k0 = Int(v.items.load(at + I_K0))
+    var col = abs_item_col(v, i, c)
+    var least = bitcast[DType.float32](UInt32(0x7F7FFFFF))
+    var most = bitcast[DType.float32](UInt32(0xFF7FFFFF))
+    if k0 > 0:
+        var u = 2 * (Int(v.items.load(at + I_U1)) + c * k0)
+        for blk in range(k0):  # small-loop(the node's leaf blocks: at most ABS_FAN x ABS_FAN)
+            if mm.load(u + 2 * blk) < least:
+                least = mm.load(u + 2 * blk)
+            if mm.load(u + 2 * blk + 1) > most:
+                most = mm.load(u + 2 * blk + 1)
+    else:
+        var start = Int(v.nodes.load(f * ABS_NODE + N_START))
+        for p in range(Int(v.nodes.load(f * ABS_NODE + N_COUNT))):  # small-loop(a small node's rows)
+            var value = v.x.load(col * v.n_rows + abs_row(v, 0, start + p))
+            if missing_is(value):
+                continue
+            if value < least:
+                least = value
+            if value > most:
+                most = value
+    var thr = bitcast[DType.float32](UInt32(0x7F7FFFFF))
+    if not (most < least):
+        var word = abs_mix(bitcast[DType.uint32](v.nodes.load(f * ABS_NODE + N_HASH)), UInt32(col))
+        thr = abs_threshold(least, most, word)
+    v.thr.store(Int(v.items.load(at + I_U3)) + c, thr)
+
+
 # ---------------------------------------------------------------------------------------------- the partition
 
 @always_inline
-def abs_flag_rows(v: AbsView, pnodes: AI, count: Int, u: Int, o: Int, flags: AI):
+def abs_flag_rows[M: Bool, //](v: AbsView[M], pnodes: AI, count: Int, u: Int, o: Int, flags: AI):
     """One partition unit (ABS_PART_ROWS positions of a split node's run in output o): 1 at each position whose row
     goes left."""
     var n = abs_find(pnodes, count, ABS_PNODE, P_UNIT, u)
@@ -910,13 +1202,14 @@ def abs_flag_rows(v: AbsView, pnodes: AI, count: Int, u: Int, o: Int, flags: AI)
     var thr = bitcast[DType.float32](pnodes.load(at + P_THR))
     var lo = (u - Int(pnodes.load(at + P_UNIT))) * ABS_PART_ROWS
     var hi = min(lo + ABS_PART_ROWS, Int(pnodes.load(at + P_COUNT)))
+    var split_at = abs_cut(v, col, bin)
     for p in range(lo, hi):  # small-loop(the unit's rows)
-        var left = abs_code(v, abs_row(v, o, start + p), col, ABS_MODE_CAND, thr) <= bin
-        flags.store(start + p, Int32(1) if left else Int32(0))
+        var right = abs_is_right[M](abs_code(v, abs_row(v, o, start + p), col, ABS_MODE_CAND, thr), split_at)
+        flags.store(start + p, Int32(0) if right else Int32(1))
 
 
 @always_inline
-def abs_scatter_rows(v: AbsView, pnodes: AI, count: Int, u: Int, o: Int, scan: AI, dst: AI):
+def abs_scatter_rows[M: Bool, //](v: AbsView[M], pnodes: AI, count: Int, u: Int, o: Int, scan: AI, dst: AI):
     """One partition unit: each of its rows to its place in the next level's arrangement, the left rows first and
     both sides in their old order (so each child's run stays ascending in its output). `scan` holds the exclusive
     prefix counts of the left flags (one word past the last position)."""
@@ -940,7 +1233,7 @@ def abs_scatter_rows(v: AbsView, pnodes: AI, count: Int, u: Int, o: Int, scan: A
 # A device thread and a host task both call these, so the two columns walk the units by the same statements.
 
 @always_inline
-def abs_unit_fill(v: AbsView, n_items: Int, u: Int):
+def abs_unit_fill[M: Bool, //](v: AbsView[M], n_items: Int, u: Int):
     """Unit u of the (column slot, leaf block) units: `abs_fill_block`."""
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U1, u)
     var k0 = Int(v.items.load(i * ABS_ITEM + I_K0))
@@ -949,16 +1242,19 @@ def abs_unit_fill(v: AbsView, n_items: Int, u: Int):
 
 
 @always_inline
-def abs_unit_minmax(v: AbsView, n_items: Int, u: Int, mm: AF):
+def abs_unit_minmax[M: Bool, //](v: AbsView[M], n_items: Int, u: Int, mm: AF):
     """Unit u of the (column slot, leaf block) units: `abs_minmax_block`."""
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U1, u)
     var k0 = Int(v.items.load(i * ABS_ITEM + I_K0))
     var local = u - Int(v.items.load(i * ABS_ITEM + I_U1))
-    abs_minmax_block(v, i, local // k0, local % k0, mm)
+    comptime if M:
+        abs_minmax_block_missing(v, i, local // k0, local % k0, mm)
+    else:
+        abs_minmax_block(v, i, local // k0, local % k0, mm)
 
 
 @always_inline
-def abs_unit_super(v: AbsView, n_items: Int, u: Int):
+def abs_unit_super[M: Bool, //](v: AbsView[M], n_items: Int, u: Int):
     """Unit u of the (column slot, super block) units: `abs_fill_super`."""
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U2, u)
     var k1 = abs_supers(Int(v.items.load(i * ABS_ITEM + I_K0)))
@@ -967,29 +1263,33 @@ def abs_unit_super(v: AbsView, n_items: Int, u: Int):
 
 
 @always_inline
-def abs_unit_node(v: AbsView, n_items: Int, u: Int):
+def abs_unit_node[M: Bool, //](v: AbsView[M], n_items: Int, u: Int):
     """Unit u of the column slots: `abs_fill_node` (a slot without cells does nothing)."""
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U3, u)
     abs_fill_node(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)))
 
 
 @always_inline
-def abs_unit_draw(v: AbsView, n_items: Int, u: Int, mm: AF):
+def abs_unit_draw[M: Bool, //](v: AbsView[M], n_items: Int, u: Int, mm: AF):
     """Unit u of the column slots: `abs_draw_col`."""
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U3, u)
-    abs_draw_col(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)), mm)
+    comptime if M:
+        abs_draw_col_missing(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)), mm)
+    else:
+        abs_draw_col(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)), mm)
 
 
 @always_inline
-def abs_unit_bin(v: AbsView, n_items: Int, u: Int, cand: AL):
-    """Unit u of the (column slot with cells, bin) units: `abs_candidate_bin`."""
-    var q = u // v.bmax
+def abs_unit_bin[M: Bool, //](v: AbsView[M], n_items: Int, u: Int, cand: AL):
+    """Unit u of the (column slot with cells, candidate word) units: `abs_candidate_bin`."""
+    var wide = abs_wide(v)
+    var q = u // wide
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U4, q)
-    abs_candidate_bin(v, i, q - Int(v.items.load(i * ABS_ITEM + I_U4)), u % v.bmax, cand)
+    abs_candidate_bin(v, i, q - Int(v.items.load(i * ABS_ITEM + I_U4)), u % wide, cand)
 
 
 @always_inline
-def abs_unit_col(v: AbsView, n_items: Int, u: Int, cand: AL, colbest: AL):
+def abs_unit_col[M: Bool, //](v: AbsView[M], n_items: Int, u: Int, cand: AL, colbest: AL):
     """Unit u of the column slots: `abs_candidate_col`."""
     var i = abs_find(v.items, n_items, ABS_ITEM, I_U3, u)
     abs_candidate_col(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)), cand, colbest)
@@ -1014,10 +1314,19 @@ def abs_bin_of(values: AF, base: Int, n: Int, element: Float32) -> Int:
 
 
 @always_inline
-def abs_code_cell(cell: Int, n_rows: Int, stride: Int, x: AF, values: AF, nbins: AI, codes: AI):
+def abs_code_cell[MISSING: Bool](cell: Int, n_rows: Int, stride: Int, x: AF, values: AF, nbins: AI, codes: AI):
     """One cell of the column-major X: its bin into `codes` (a device launch's thread; the CPU column takes the
-    forest's own binned matrix, which holds these words)."""
+    forest's own binned matrix, which holds these words). MISSING: a NaN's bin is the column's last and every number
+    is binned among those before it (`bin_dataset_missing_kernel`)."""
     var col = cell // n_rows
+    comptime if MISSING:
+        var last = Int(nbins.load(col)) - 1
+        var value = x.load(cell)
+        var bin = last
+        if not missing_is(value):
+            bin = abs_bin_of(values, col * stride, last, value)
+        codes.store(cell, Int32(bin))
+        return
     codes.store(cell, Int32(abs_bin_of(values, col * stride, Int(nbins.load(col)), x.load(cell))))
 
 

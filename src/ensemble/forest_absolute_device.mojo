@@ -67,82 +67,83 @@ def _grow[dt: DType](ctx: DeviceContext, mut held: DeviceBuffer[dt], words: Int)
 
 
 @always_inline
-def _kview(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF, node_cols: KI,
-           items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI) -> AbsView:
-    return abs_view(AI(order), AI(yq), AI(wq), AI(codes), AF(x), AF(yv), AI(nbins), AI(nodes), AF(bounds),
-                    AI(node_cols), AI(items), AL(cells), AF(thr), AL(best), AI(cst), AI(plan))
+def _kview[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+                    node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI) -> AbsView[M]:
+    return abs_view[M](AI(order), AI(yq), AI(wq), AI(codes), AF(x), AF(yv), AI(nbins), AI(nodes), AF(bounds),
+                       AI(node_cols), AI(items), AL(cells), AF(thr), AL(best), AI(cst), AI(plan))
 
 
 # ---- the stage kernels: one signature (the view's sixteen arrays, the stage's own la, lb, fa, ia, ib, ic, three
-# counts), one thread a unit, the unit's cell of the body.
+# counts), one thread a unit, the unit's cell of the body. M: the fit's X holds a NaN (`grow_group` picks the form once
+# a group). The merge and the scatter read no word a missing value changes, so they have one form.
 
-def abs_fill_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_fill_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_fill(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_fill(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                          plan), Int(n_items), u)
 
 
-def abs_super_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_super_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                      node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                      fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_super(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_super(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                           plan), Int(n_items), u)
 
 
-def abs_node_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_node_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_node(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_node(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                          plan), Int(n_items), u)
 
 
-def abs_minmax_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_minmax_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                       node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                       fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_minmax(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_minmax(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                            plan), Int(n_items), u, AF(fa))
 
 
-def abs_draw_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_draw_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_draw(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_draw(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                          plan), Int(n_items), u, AF(fa))
 
 
-def abs_bin_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_bin_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                    node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                    ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_bin(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_bin(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                         plan), Int(n_items), u, AL(la))
 
 
-def abs_col_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_col_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                    node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                    ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_unit_col(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_unit_col(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                         plan), Int(n_items), u, AL(la), AL(lb))
 
 
@@ -152,27 +153,27 @@ def abs_merge_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins:
     var u = _gid()
     if u >= Int(units):
         return
-    abs_merge_item(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_merge_item(_kview[False](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                           plan), u, AL(lb))
 
 
-def abs_detail_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_detail_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                       node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                       fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_detail(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_detail(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                       plan), u, AL(la))
 
 
-def abs_flag_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_flag_kernel[M: Bool](order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
     if u >= Int(units):
         return
-    abs_flag_rows(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
+    abs_flag_rows(_kview[M](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best, cst,
                          plan), AI(ia), Int(n_items), u, Int(o), AI(ib))
 
 
@@ -182,7 +183,7 @@ def abs_scatter_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbin
     var u = _gid()
     if u >= Int(units):
         return
-    abs_scatter_rows(_kview(order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best,
+    abs_scatter_rows(_kview[False](order, yq, wq, codes, x, yv, nbins, nodes, bounds, node_cols, items, cells, thr, best,
                             cst, plan), AI(ia), Int(n_items), u, Int(o), AI(ib), AI(ic))
 
 
@@ -223,12 +224,13 @@ def abs_quant_kernel(yv: KF, w: KF, yq: KI, wq: KI, n_rows: Int32, n_out: Int32,
                   Int(w_frac), weighted != Int32(0))
 
 
-def abs_code_kernel(x: KF, values: KF, nbins: KI, codes: KI, cells: Int64, n_rows: Int32, stride: Int32):
+def abs_code_kernel[MISSING: Bool](x: KF, values: KF, nbins: KI, codes: KI, cells: Int64, n_rows: Int32,
+                                   stride: Int32):
     """One cell of the column-major X a thread: its bin among its column's split values (any n_bins: a word a cell)."""
     var cell = _gid()
     if cell >= Int(cells):
         return
-    abs_code_cell(cell, Int(n_rows), Int(stride), AF(x), AF(values), AI(nbins), AI(codes))
+    abs_code_cell[MISSING](cell, Int(n_rows), Int(stride), AF(x), AF(values), AI(nbins), AI(codes))
 
 
 def abs_copy_rows_kernel(src: KI, dst: KI, base: Int32, n: Int32):
@@ -291,12 +293,19 @@ def abs_device_flush(ctx: DeviceContext, x: DeviceBuffer[DType.float32], n: Int)
 
 def abs_device_codes(ctx: DeviceContext, x: DeviceBuffer[DType.float32], values: DeviceBuffer[DType.float32],
                      nbins: DeviceBuffer[DType.int32], codes: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int,
-                     stride: Int) raises:
+                     stride: Int, missing: Bool) raises:
     """Every cell's bin into `codes` by one launch: `values` the forest's quantile table (`stride` split values a
-    column), `nbins` a column's bins. The caller holds the four buffers past its next wait."""
+    column), `nbins` a column's bins (`missing`: the last is the missing rows'; the kernel's form is chosen here, once).
+    The caller holds the four buffers past its next wait."""
     var cells = n_rows * n_cols
-    ctx.enqueue_function[abs_code_kernel](_dp(x), _dp(values), _dp(nbins), _dp(codes), Int64(cells), Int32(n_rows),
-                                          Int32(stride), grid_dim=_grid(cells), block_dim=ABS_TPB)
+    if missing:
+        ctx.enqueue_function[abs_code_kernel[True]](_dp(x), _dp(values), _dp(nbins), _dp(codes), Int64(cells),
+                                                    Int32(n_rows), Int32(stride), grid_dim=_grid(cells),
+                                                    block_dim=ABS_TPB)
+        return
+    ctx.enqueue_function[abs_code_kernel[False]](_dp(x), _dp(values), _dp(nbins), _dp(codes), Int64(cells),
+                                                 Int32(n_rows), Int32(stride), grid_dim=_grid(cells),
+                                                 block_dim=ABS_TPB)
 
 
 def abs_device_sequence(ctx: DeviceContext, dst: DeviceBuffer[DType.int32], n: Int) raises:
@@ -465,7 +474,7 @@ struct AbsDeviceFit(Movable):
         ctx.enqueue_function[abs_copy_rows_kernel](_dp(rows), _dp(self.drawn), Int32(tree * sampled), Int32(sampled),
                                                    grid_dim=_grid(sampled), block_dim=ABS_TPB)
 
-    def _launch(mut self, ctx: DeviceContext, stage: Int, n_items: Int, units: Int, o: Int) raises:
+    def _launch[M: Bool](mut self, ctx: DeviceContext, stage: Int, n_items: Int, units: Int, o: Int) raises:
         """One stage's launch over `units` threads: the view's sixteen arrays and the stage's own (module note)."""
         if units <= 0:
             return
@@ -473,49 +482,49 @@ struct AbsDeviceFit(Movable):
         var other = _dp(self.order_a) if self.flipped else _dp(self.order_b)
         var g = _grid(units)
         if stage == ST_FILL:
-            ctx.enqueue_function[abs_fill_kernel](
+            ctx.enqueue_function[abs_fill_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.no_la), _dp(self.no_lb),
                 _dp(self.no_fa), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_SUPER:
-            ctx.enqueue_function[abs_super_kernel](
+            ctx.enqueue_function[abs_super_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.no_la), _dp(self.no_lb),
                 _dp(self.no_fa), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_NODE:
-            ctx.enqueue_function[abs_node_kernel](
+            ctx.enqueue_function[abs_node_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.no_la), _dp(self.no_lb),
                 _dp(self.no_fa), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_MINMAX:
-            ctx.enqueue_function[abs_minmax_kernel](
+            ctx.enqueue_function[abs_minmax_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.no_la), _dp(self.no_lb),
                 _dp(self.mm), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_DRAW:
-            ctx.enqueue_function[abs_draw_kernel](
+            ctx.enqueue_function[abs_draw_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.no_la), _dp(self.no_lb),
                 _dp(self.mm), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_BIN:
-            ctx.enqueue_function[abs_bin_kernel](
+            ctx.enqueue_function[abs_bin_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.cand), _dp(self.no_lb),
                 _dp(self.no_fa), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_COL:
-            ctx.enqueue_function[abs_col_kernel](
+            ctx.enqueue_function[abs_col_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.cand), _dp(self.colbest),
@@ -529,14 +538,14 @@ struct AbsDeviceFit(Movable):
                 _dp(self.no_fa), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_DETAIL:
-            ctx.enqueue_function[abs_detail_kernel](
+            ctx.enqueue_function[abs_detail_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.det), _dp(self.no_lb),
                 _dp(self.no_fa), _dp(self.no_ia), _dp(self.no_ib), _dp(self.no_ic), Int32(n_items), Int32(units),
                 Int32(o), grid_dim=g, block_dim=ABS_TPB)
         elif stage == ST_FLAG:
-            ctx.enqueue_function[abs_flag_kernel](
+            ctx.enqueue_function[abs_flag_kernel[M]](
                 order, _dp(self.yq), _dp(self.wq), _dp(self.codes), _dp(self.x), _dp(self.yv), _dp(self.nbins),
                 _dp(self.nodes), _dp(self.bounds), _dp(self.node_cols), _dp(self.items), _dp(self.cells),
                 _dp(self.thr), _dp(self.best), _dp(self.cst), _dp(self.plan), _dp(self.no_la), _dp(self.no_lb),
@@ -581,16 +590,16 @@ struct AbsDeviceFit(Movable):
         self.bounds = _up[DType.float32](ctx, self.grower.bounds)
         self.node_cols = _up[DType.int32](ctx, self.grower.node_cols)
 
-    def _fill(mut self, ctx: DeviceContext) raises:
+    def _fill[M: Bool](mut self, ctx: DeviceContext) raises:
         """The round's cells: the leaf blocks, the super blocks, the nodes."""
         var n_items = self.grower.n_items()
         if self.grower.u1 == 0:
             return
-        self._launch(ctx, ST_FILL, n_items, self.grower.u1, 0)
-        self._launch(ctx, ST_SUPER, n_items, self.grower.u2, 0)
-        self._launch(ctx, ST_NODE, n_items, self.grower.u3, 0)
+        self._launch[M](ctx, ST_FILL, n_items, self.grower.u1, 0)
+        self._launch[M](ctx, ST_SUPER, n_items, self.grower.u2, 0)
+        self._launch[M](ctx, ST_NODE, n_items, self.grower.u3, 0)
 
-    def _details(mut self, ctx: DeviceContext, mode: Int) raises:
+    def _details[M: Bool](mut self, ctx: DeviceContext, mode: Int) raises:
         """The pending nodes' detail words (of their chosen splits, or of the nodes themselves), a round at a time,
         then read back: the one download of the pass."""
         var pending = len(self.grower.pending)
@@ -600,12 +609,12 @@ struct AbsDeviceFit(Movable):
         while self.grower.plan_items(mode):  # driver-loop: over the launch rounds
             self.items = _up[DType.int32](ctx, self.grower.items)
             _grow[DType.int64](ctx, self.cells, self.grower.round_cells * ABS_CELL)
-            self._fill(ctx)
-            self._launch(ctx, ST_DETAIL, self.grower.n_items(), self.grower.n_items(), 0)
+            self._fill[M](ctx)
+            self._launch[M](ctx, ST_DETAIL, self.grower.n_items(), self.grower.n_items(), 0)
             ctx.synchronize()
         self.grower.det = transfer_download_list[DType.int64](ctx, self.det, words)  # waits inside
 
-    def _candidates(mut self, ctx: DeviceContext) raises:
+    def _candidates[M: Bool](mut self, ctx: DeviceContext) raises:
         """The pending nodes' best splits among their round's columns into `best`, a round of items at a time."""
         var pending = len(self.grower.pending)
         var none = List[Int64](length=max(pending, 1) * ABS_BEST, fill=Int64(0))
@@ -613,7 +622,7 @@ struct AbsDeviceFit(Movable):
             none[f * ABS_BEST] = Int64(-1)
         self.best = _up[DType.int64](ctx, none)  # (waits inside: the queue does not read the list after it)
         var random = self.grower.params.random
-        var bmax = self.grower.params.bmax
+        var wide = self.grower.candidate_words()
         self.grower.start_items()
         while self.grower.plan_items(ABS_MODE_CAND):  # driver-loop: over the launch rounds
             var n_items = self.grower.n_items()
@@ -622,20 +631,20 @@ struct AbsDeviceFit(Movable):
             var u4 = self.grower.u4
             self.items = _up[DType.int32](ctx, self.grower.items)
             _grow[DType.int64](ctx, self.cells, self.grower.round_cells * ABS_CELL)
-            _grow[DType.int64](ctx, self.cand, u4 * bmax)
+            _grow[DType.int64](ctx, self.cand, u4 * wide)
             _grow[DType.int64](ctx, self.colbest, 2 * u3)
             if random:
                 _grow[DType.float32](ctx, self.thr, u3)
                 _grow[DType.float32](ctx, self.mm, 2 * u1)
-                self._launch(ctx, ST_MINMAX, n_items, u1, 0)
-                self._launch(ctx, ST_DRAW, n_items, u3, 0)
-            self._fill(ctx)
-            self._launch(ctx, ST_BIN, n_items, u4 * bmax, 0)
-            self._launch(ctx, ST_COL, n_items, u3, 0)
-            self._launch(ctx, ST_MERGE, n_items, n_items, 0)
+                self._launch[M](ctx, ST_MINMAX, n_items, u1, 0)
+                self._launch[M](ctx, ST_DRAW, n_items, u3, 0)
+            self._fill[M](ctx)
+            self._launch[M](ctx, ST_BIN, n_items, u4 * wide, 0)
+            self._launch[M](ctx, ST_COL, n_items, u3, 0)
+            self._launch[M](ctx, ST_MERGE, n_items, n_items, 0)
             ctx.synchronize()
 
-    def _partition(mut self, ctx: DeviceContext) raises:
+    def _partition[M: Bool](mut self, ctx: DeviceContext) raises:
         """The level's split nodes' rows to their children's runs in the other copy of the arrangement, both sides in
         their old order: an output at a time the left flags, their exclusive scan and the scatter."""
         var n_out = self.grower.params.n_out
@@ -644,28 +653,35 @@ struct AbsDeviceFit(Movable):
         self.pnodes = _up[DType.int32](ctx, self.grower.pnodes)
         for o in range(n_out):  # driver-loop: over the outputs
             ctx.enqueue_memset(self.flags, Int32(0))
-            self._launch(ctx, ST_FLAG, count, units, o)
+            self._launch[M](ctx, ST_FLAG, count, units, o)
             frs_exclusive_scan(ctx, self.flags, self.slots + 1, self.fsum)
-            self._launch(ctx, ST_SCATTER, count, units, o)
+            self._launch[M](ctx, ST_SCATTER, count, units, o)
         ctx.synchronize()
         self.flipped = not self.flipped
 
     def grow_group(mut self, ctx: DeviceContext) raises:
-        """The group's trees grown level by level (the sequence the CPU column runs)."""
+        """The group's trees grown level by level, by the form of the search the fit's X asks for (one test a group)."""
+        if self.grower.params.missing:
+            self._grow_trees[True](ctx)
+        else:
+            self._grow_trees[False](ctx)
+
+    def _grow_trees[M: Bool](mut self, ctx: DeviceContext) raises:
+        """`grow_group`'s sequence, the one the CPU column runs. M: X holds a NaN."""
         self._arrange(ctx)
         self._level_tables(ctx)
-        self._details(ctx, ABS_MODE_SELF)
+        self._details[M](ctx, ABS_MODE_SELF)
         self.grower.take_roots()
         while self.grower.open_level():  # driver-loop: over the levels
             var more = True
             while more:  # driver-loop: over the column rounds of the level's nodes
                 self._level_tables(ctx)
-                self._candidates(ctx)
-                self._details(ctx, ABS_MODE_WINNER)
-                more = self.grower.take_splits()
+                self._candidates[M](ctx)
+                self._details[M](ctx, ABS_MODE_WINNER)
+                more = self.grower.take_splits[M]()
             if self.grower.n_pnodes() > 0:
-                self._partition(ctx)
-        self.grower.end_group()
+                self._partition[M](ctx)
+        self.grower.end_group[M]()
 
     def finish(mut self) -> AbsForest:
         """The fitted forest, moved out (the fit holds an empty one after)."""

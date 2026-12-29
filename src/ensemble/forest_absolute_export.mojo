@@ -18,7 +18,8 @@ from std.memory import unsafe_memcpy
 from core.shared_slot import SharedSlot
 from ensemble.forest_absolute_plan import AbsForest
 from ensemble.forest_export_binding_impl import (
-    forest_export_counts_address, forest_export_gains_address, forest_export_moments_address,
+    forest_export_counts_address, forest_export_gains_address, forest_export_missing_address,
+    forest_export_moments_address,
     validate_forest_export_destinations,
 )
 from ensemble.forest_export_run import ForestExportRegistry
@@ -32,7 +33,8 @@ comptime FOREST_ET_CRITERION_SLOT = 21
 #: the handles of this registry lie above every image registry's (those count up from 1)
 comptime FOREST_ABS_HANDLE = 1 << 56
 
-comptime FOREST_ABS_EXPORTS = SharedSlot[ForestExportRegistry[AbsForest], "MojolearnForestAbsoluteExportV1", 1]
+# V2 (lane w1101): AbsForest gained `missing`, the entry `missing`.
+comptime FOREST_ABS_EXPORTS = SharedSlot[ForestExportRegistry[AbsForest], "MojolearnForestAbsoluteExportV2", 2]
 
 
 @always_inline
@@ -64,7 +66,8 @@ def forest_absolute_keep(var forest: AbsForest, args: ForestFitArgs, n_cols: Int
     var nodes = len(forest.left)
     var outputs = forest.n_out
     var meta = forest.meta.copy()
-    var id = FOREST_ABS_EXPORTS.get_or_create_ptr()[].insert_native(forest^, trees, nodes, outputs, meta^)
+    var missing = len(forest.missing) > 0  # the fit's X held a NaN
+    var id = FOREST_ABS_EXPORTS.get_or_create_ptr()[].insert_native(forest^, trees, nodes, outputs, meta^, missing)
     return FOREST_ABS_HANDLE | id
 
 
@@ -90,6 +93,7 @@ def forest_absolute_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, ou
     var counts = forest_export_counts_address(dst)
     var gains = forest_export_gains_address(dst)
     var moments = forest_export_moments_address(dst)
+    var missing = forest_export_missing_address(dst)
     var entry = registry[].take(id)
     _put[DType.int32](dst[0], entry.model.offsets)
     _put[DType.int32](dst[1], entry.model.colid)
@@ -102,6 +106,8 @@ def forest_absolute_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, ou
         _put[DType.uint64](gains, entry.model.gains)
     if moments != 0:
         _put[DType.float64](moments, entry.model.moments)
+    if missing != 0:
+        _put[DType.uint8](missing, entry.model.missing)  # (empty, so untouched, for a fit whose X held no NaN)
     registry[].put_back(id, entry^)
 
 

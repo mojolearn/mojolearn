@@ -110,6 +110,16 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.partition_multiblock
     partition_scatter_kernel,
     partition_writeback_kernel,
 )
+# (lane w1101b) MISSING VALUES in the random-threshold builder (missing_draw.mojo has the rule): the three launches
+# only a fit whose X holds a NaN makes, and the stored side of a node
+from extratrees.impl.decisiontree.batched_levelalgo.kernels.et_missing_kernels import (
+    ET_MISSING_TPB,
+    et_missing_mark_kernel,
+    et_missing_seen_kernel,
+    et_missing_unmark_kernel,
+)
+from extratrees.impl.decisiontree.batched_levelalgo.missing_draw import et_missing_side
+from ensemble.missing_side import missing_is
 from extratrees.impl.decisiontree.batched_levelalgo.kernels.et_loop_kernels import (
     ETL_HDR_WORDS,
     ETL_H_CUR,
@@ -1170,7 +1180,7 @@ def _exact_mono_values(cell: ScoredCandidate, n_acc: Int, is_classification: Boo
     return values
 
 
-def _exact_middle(
+def _exact_middle[MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1185,11 +1195,11 @@ def _exact_middle(
     inv_scale: Float32,
 ) -> Float32:
     """The middle value of a node's winning split (`et_mono_middle_kernel` on the host; lane w707): its cell scored
-    again, once per split node of a constrained fit."""
+    again, once per split node of a constrained fit. MISSING (lane w1101b): as the search scored it."""
     var key = key_for(
         seed, UInt32(Int(tree_id)), UInt32(Int(item.idx)), UInt32(Int(split.colid))
     )
-    var cell = node_feature_score_host(
+    var cell = node_feature_score_host[MISSING](
         dataset.data.unsafe_origin_cast[MutAnyOrigin](),
         dataset.row_ids.unsafe_origin_cast[MutAnyOrigin](),
         labels_q,
@@ -1243,7 +1253,7 @@ struct EtHostMonoTree(Movable):
                 tree.vector_leaf[i * k + 1] = raw
 
 
-def _exact_candidate[MONO: Bool = False](
+def _exact_candidate[MONO: Bool = False, MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1268,6 +1278,9 @@ def _exact_candidate[MONO: Bool = False](
     node's bounds is the absent candidate (`et_mono_filter_kernel`). `mono_scale` is the leaf scale. The four are read
     by that instantiation only.
 
+    MISSING (lane w1101b; a fit whose X holds a NaN): the cell is `node_feature_score_host`'s MISSING form (a cell
+    with missing rows is scored, a missing value on the side the cell drew). False: every statement it ran.
+
     lane trees-multi2: `n_out` > 1 is a multi-output classifier (`labels_q` rows x `n_out` codes, `n_acc` =
     `n_out * stride`): the cell is `node_feature_score_host`'s MULTI arm and its metric
     `multi_gain_per_split` (`score_to_candidate_multi_kernel`'s policy). `n_out` 1: every statement it ran.
@@ -1282,7 +1295,7 @@ def _exact_candidate[MONO: Bool = False](
         seed, UInt32(Int(tree_id)), UInt32(Int(item.idx)), UInt32(Int(col))
     )
     var cell: ScoredCandidate
-    cell = node_feature_score_host(
+    cell = node_feature_score_host[MISSING](
         dataset.data.unsafe_origin_cast[MutAnyOrigin](),
         dataset.row_ids.unsafe_origin_cast[MutAnyOrigin](),
         labels_q,
@@ -1461,7 +1474,7 @@ def _exact_node_is_pure(
     return True
 
 
-def _exact_node_split[MONO: Bool = False](
+def _exact_node_split[MONO: Bool = False, MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1493,7 +1506,7 @@ def _exact_node_split[MONO: Bool = False](
     var acc = SplitExact()
     for ci in range(len(colids)):
         comptime if MONO:
-            var held = _exact_candidate[True](
+            var held = _exact_candidate[True, MISSING](
                 dataset, labels_q, item, colids[ci], n_acc, is_classification,
                 criterion, min_samples_leaf, seed, tree_id, row_w_addr,
                 min_weight_units, n_out, stride, tscales_addr,
@@ -1502,7 +1515,7 @@ def _exact_node_split[MONO: Bool = False](
             )
             _ = acc.update(held, tie_salt)
         else:
-            var cand = _exact_candidate(
+            var cand = _exact_candidate[False, MISSING](
                 dataset, labels_q, item, colids[ci], n_acc, is_classification,
                 criterion, min_samples_leaf, seed, tree_id, row_w_addr,
                 min_weight_units, n_out, stride, tscales_addr,
@@ -1730,7 +1743,44 @@ def set_leaf_predictions_exact_host(
                     )
 
 
-def train_tree_exact[MONO: Bool = False](
+def _exact_missing_sides(
+    dataset: Dataset,
+    tree: TreeMetaDataNode[DType.float32],
+    node_instances: List[InstanceRange],
+    seed: UInt64,
+    tree_id: Int32,
+) raises -> List[UInt8]:
+    """THE STORED SIDES of one tree of a fit whose X holds a NaN, on the host (lane w1101b; missing_draw.mojo
+    `et_missing_side`; the device: `et_missing_seen_kernel` and `_et_take_missing_sides`): one byte a node, a split
+    node's from whether any of its training rows is missing in its split column (its range of the tree's final row
+    ids holds exactly its rows: a partition permutes within its node's range), a leaf's 0. One pass over each split
+    node's rows, to its first missing one, once per tree; never for a fit without a NaN."""
+    var n_nodes = tree.num_nodes()
+    if len(node_instances) != n_nodes:
+        raise Error("ExtraTrees missing sides: the tree's nodes and its instance ranges differ in number")
+    var sides = List[UInt8](length=n_nodes, fill=UInt8(0))
+    for i in range(n_nodes):  # driver-loop: over one tree's nodes
+        if tree.sparsetree[i].IsLeaf():
+            continue
+        var col = tree.sparsetree[i].colid
+        var left = Int(tree.sparsetree[i].left_child_id)
+        if left < 0 or left + 1 >= n_nodes:
+            raise Error("ExtraTrees missing sides: a split node's children are not in its tree")
+        var col_base = Int(col) * Int(dataset.m)
+        var seen = False
+        var lo = Int(node_instances[i].begin)
+        for p in range(lo, lo + Int(node_instances[i].count)):  # native data loop (the node's rows, to the first missing one)
+            if missing_is(dataset.data[unsafe_offset = col_base + Int(dataset.row_ids[unsafe_offset=p])]):
+                seen = True
+                break
+        sides[i] = et_missing_side(
+            seen, key_for(seed, UInt32(Int(tree_id)), UInt32(i), UInt32(Int(col))),
+            Int(tree.sparsetree[left].InstanceCount()), Int(tree.sparsetree[left + 1].InstanceCount()),
+        )
+    return sides^
+
+
+def train_tree_exact[MONO: Bool = False, MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     params: DecisionTreeParams,
@@ -1751,20 +1801,22 @@ def train_tree_exact[MONO: Bool = False](
     (lane sk-kernels, 0: none) is the classifier's fixed-point row-weight
     plane, `min_weight_units` its min_weight_leaf (`DeviceDataset`). MONO
     (lane w707): a fit with `monotonic_cst`, its constraints at `mono_addr`,
-    grown by `train_tree_exact_mono`."""
+    grown by `train_tree_exact_mono`. MISSING (lane w1101b): a fit whose X
+    holds a NaN (missing_draw.mojo), chosen once per fit by the caller; its
+    trees carry `missing_left`. False: every statement it ran."""
     comptime if MONO:
-        return train_tree_exact_mono(
+        return train_tree_exact_mono[MISSING](
             dataset, labels_q, params, tree_id, seed, is_classification,
             n_acc, inv_scale, mono_addr, row_w_addr, min_weight_units,
         )
     else:
-        return train_tree_exact_host(
+        return train_tree_exact_host[MISSING](
             dataset, labels_q, params, tree_id, seed, is_classification, n_acc,
             inv_scale, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
         )
 
 
-def train_tree_exact_host(
+def train_tree_exact_host[MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     params: DecisionTreeParams,
@@ -1787,7 +1839,7 @@ def train_tree_exact_host(
     if params.max_leaf_nodes != -1:
         # DEVIATION 466's growth mode, restated on the exact key
         # (et-clf-entropy-bestfirst, 2026-09-15): see the function below.
-        return train_tree_exact_bestfirst(
+        return train_tree_exact_bestfirst[MISSING](
             dataset, labels_q, params, tree_id, seed, is_classification,
             n_acc, inv_scale, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
         )
@@ -1816,7 +1868,7 @@ def train_tree_exact_host(
             var my_colids = List[Int32]()
             for c in range(Int(k)):
                 my_colids.append(colids[i * Int(k) + c])
-            var split = _exact_node_split(
+            var split = _exact_node_split[False, MISSING](
                 dataset, labels_q, item, my_colids, n_acc, is_classification,
                 params.split_criterion, params.min_samples_leaf, seed, tree_id,
                 row_w_addr, min_weight_units, n_out, stride, tscales_addr,
@@ -1841,7 +1893,7 @@ def train_tree_exact_host(
                     )
                     var one = List[Int32]()
                     one.append(nonconst[u])
-                    split = _exact_node_split(
+                    split = _exact_node_split[False, MISSING](
                         dataset, labels_q, item, one, n_acc, is_classification,
                         params.split_criterion, params.min_samples_leaf, seed,
                         tree_id, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
@@ -1853,17 +1905,29 @@ def train_tree_exact_host(
                 params.min_samples_leaf,
                 item.instances.count,
             ):
-                partition_samples(dataset, split, item)
+                _exact_partition[MISSING](dataset, split, item, seed, tree_id)
         queue.push(work_items, splits)
     var tree = queue.get_tree()
     set_leaf_predictions_exact_host(
         dataset, labels_q, tree, queue.node_instances, inv_scale, is_classification,
         row_w_addr, n_out, stride, tscales_addr,
     )
+    comptime if MISSING:
+        tree.missing_left = _exact_missing_sides(dataset, tree, queue.node_instances, seed, tree_id)
     return tree^
 
 
-def _exact_search_one[MONO: Bool = False](
+@always_inline
+def _exact_partition[MISSING: Bool](dataset: Dataset, split: Split, item: NodeWorkItem, seed: UInt64, tree_id: Int32):
+    """`partition_samples` of the host column: its MISSING form (lane w1101b: a missing value by its cell's drawn side,
+    under the node's own key) for a fit whose X holds a NaN, else the call every fit made."""
+    comptime if MISSING:
+        partition_samples[True](dataset, split, item, seed=seed, tree_id=tree_id)
+    else:
+        partition_samples(dataset, split, item)
+
+
+def _exact_search_one[MONO: Bool = False, MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1895,7 +1959,7 @@ def _exact_search_one[MONO: Bool = False](
     var one_item = List[NodeWorkItem]()
     one_item.append(item)
     _ = sample_features(colids, one_item, tree_id, seed, Int(dataset.n), Int(k))
-    var split = _exact_node_split[MONO](
+    var split = _exact_node_split[MONO, MISSING](
         dataset, labels_q, item, colids, n_acc, is_classification,
         params.split_criterion, params.min_samples_leaf, seed, tree_id,
         row_w_addr, min_weight_units, n_out, stride, tscales_addr,
@@ -1913,7 +1977,7 @@ def _exact_search_one[MONO: Bool = False](
             )
             var one = List[Int32]()
             one.append(nonconst[u])
-            split = _exact_node_split[MONO](
+            split = _exact_node_split[MONO, MISSING](
                 dataset, labels_q, item, one, n_acc, is_classification,
                 params.split_criterion, params.min_samples_leaf, seed, tree_id,
                 row_w_addr, min_weight_units, n_out, stride, tscales_addr,
@@ -1922,7 +1986,7 @@ def _exact_search_one[MONO: Bool = False](
     return split
 
 
-def train_tree_exact_mono(
+def train_tree_exact_mono[MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     params: DecisionTreeParams,
@@ -1977,7 +2041,7 @@ def train_tree_exact_mono(
         for i in range(len(items)):  # driver-loop: over the batch's nodes
             var item = items[i]
             var node = Int(item.idx)
-            var split = _exact_search_one[True](
+            var split = _exact_search_one[True, MISSING](
                 dataset, labels_q, item, params, tree_id, seed,
                 is_classification, n_acc, k, row_w_addr, min_weight_units,
                 1, 0, 0, mono_addr, mono.bounds[2 * node],
@@ -1990,7 +2054,7 @@ def train_tree_exact_mono(
                 item.instances.count,
             )
             if valid:
-                middles[node] = _exact_middle(
+                middles[node] = _exact_middle[MISSING](
                     dataset, labels_q, item, split, n_acc, is_classification,
                     params.min_samples_leaf, seed, tree_id, row_w_addr,
                     min_weight_units, inv_scale,
@@ -2005,13 +2069,13 @@ def train_tree_exact_mono(
                 _ = queue.bestfirst_admit(item, split, tree_id, units)
             else:
                 if valid:
-                    partition_samples(dataset, split, item)
+                    _exact_partition[MISSING](dataset, split, item, seed, tree_id)
                 splits.append(split)
         if bestfirst:
             if not queue.bestfirst_can_pop():
                 break
             var rec = queue.bestfirst_pop()
-            partition_samples(dataset, rec.split, rec.item)
+            _exact_partition[MISSING](dataset, rec.split, rec.item, seed, tree_id)
             items = queue.bestfirst_expand(rec.item, rec.split)
             mono.push(queue.tree, Int(rec.item.idx), rec.split.colid, middles[Int(rec.item.idx)])
         else:
@@ -2027,10 +2091,12 @@ def train_tree_exact_mono(
         row_w_addr,
     )
     mono.clip(tree, is_classification)
+    comptime if MISSING:
+        tree.missing_left = _exact_missing_sides(dataset, tree, queue.node_instances, seed, tree_id)
     return tree^
 
 
-def train_tree_exact_bestfirst(
+def train_tree_exact_bestfirst[MISSING: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     params: DecisionTreeParams,
@@ -2090,7 +2156,7 @@ def train_tree_exact_bestfirst(
     var pending = queue.bestfirst_seed()
     while True:
         for i in range(len(pending)):
-            var split = _exact_search_one(
+            var split = _exact_search_one[False, MISSING](
                 dataset, labels_q, pending[i], params, tree_id, seed,
                 is_classification, n_acc, k, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
             )
@@ -2104,13 +2170,15 @@ def train_tree_exact_bestfirst(
         if not queue.bestfirst_can_pop():
             break
         var rec = queue.bestfirst_pop()
-        partition_samples(dataset, rec.split, rec.item)
+        _exact_partition[MISSING](dataset, rec.split, rec.item, seed, tree_id)
         pending = queue.bestfirst_expand(rec.item, rec.split)
     var tree = queue.get_tree()
     set_leaf_predictions_exact_host(
         dataset, labels_q, tree, queue.node_instances, inv_scale, is_classification,
         row_w_addr, n_out, stride, tscales_addr,
     )
+    comptime if MISSING:
+        tree.missing_left = _exact_missing_sides(dataset, tree, queue.node_instances, seed, tree_id)
     return tree^
 
 
@@ -3229,6 +3297,11 @@ struct DeviceDataset(Movable):
     var mono: List[EtMonoDevice]
     """(lane w707) a fit with scikit-learn's `monotonic_cst`: its one constraint state (mono_device.mojo). Empty for
     every other fit."""
+    var x_nan: Bool
+    """(lane w1101b) The uploaded X holds a NaN (and no infinity), as the upload's own device scan found it: set only
+    where the image scans the plane it uploads (ensemble/device_finite.mojo FOREST_DEVICE_FINITE); False on every other
+    build, where the fit's caller says so (`fit_classification_device`'s `missing`). The forest fits take their
+    missing-value trainer on it, once per fit."""
 
     @always_inline
     def bins_active(self) -> Bool:
@@ -3479,7 +3552,8 @@ struct DeviceDataset(Movable):
 
 
 from ensemble.device_layout import upload_forest_x, forest_x_from_device_rows
-from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
+from ensemble.device_finite import FOREST_DEVICE_FINITE
+from ensemble.device_missing import ForestMissingScan  # lane w1101b: the two-flag scan (a NaN told from an infinity)
 
 
 def upload_dataset(
@@ -3563,11 +3637,18 @@ def upload_dataset(
     # FAST on Apple (lane apple-fast-rfet-scan): the non-finite refusal is
     # this device scan of the uploaded X; the Python fit skips its host scan
     # (`trees_device_finite_scan`). See ensemble/device_finite.mojo.
+    # (lane w1101b) the same launch with two flags (ensemble/device_missing.mojo): an infinity refused in the words the
+    # one-flag scan raised, a NaN a missing value the fit's trainer takes (`DeviceDataset.x_nan`)
+    var x_nan = False
     comptime if FOREST_DEVICE_FINITE:
-        var fscan = ForestFiniteScan(ctx)
+        var fscan = ForestMissingScan(ctx)
         fscan.enqueue(ctx, d_data, count)
         ctx.synchronize()
-        fscan.refuse_if_bad("upload_dataset: ")
+        try:
+            fscan.refuse_infinity()
+        except problem:
+            raise Error("upload_dataset: " + String(problem))
+        x_nan = fscan.any_nan()
     else:
         ctx.synchronize()
     _ = h_labels^
@@ -3583,7 +3664,7 @@ def upload_dataset(
         d_bins_rm^, d_quant^, d_nbins^, False, d_weights^, False, Int64(0),
         Float64(1.0), Int32(1), n_classes, ctx.enqueue_create_buffer[DType.float32](1),
         ctx.enqueue_create_buffer[DType.float32](1), List[Float32](),
-        List[EtMonoDevice](),
+        List[EtMonoDevice](), x_nan,
     )
 
 
@@ -5421,7 +5502,7 @@ def stage_batch(
     # `doSplit` enqueues its `update_device` calls the same way and drains
     # ONCE, at `handle.sync_stream` (`builder.cuh:492-494`).
 
-def _enqueue_multi_reg_score(
+def _enqueue_multi_reg_score[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -5435,23 +5516,26 @@ def _enqueue_multi_reg_score(
     """audit trees-multi2: the multi-output regressor's score pass (`node_feature_score_multi_reg_kernel`): one
     fixed-point label sum per target (+ the weight units, WEIGHTED), the same workspace cells, grid and block as the
     single-output launch; a cell of more than DEVICE_MAX_ACC accumulators takes the WIDE form (global atomic
-    accumulators). Unweighted, the weight pointer is the dataset's (empty) weight plane, unread."""
+    accumulators). Unweighted, the weight pointer is the dataset's (empty) weight plane, unread. MISSING (lane
+    w1101b): the kernels' form for a fit whose X holds a NaN."""
     comptime TPB = DEVICE_TPB
     if n_acc > DEVICE_MAX_ACC:
         if dataset.weighted:
-            _launch_multi_reg_score[1, True, True](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc)
+            _launch_multi_reg_score[1, True, True, MISSING](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks,
+                                                           n_acc)
         else:
-            _launch_multi_reg_score[1, False, True](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc)
+            _launch_multi_reg_score[1, False, True, MISSING](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks,
+                                                            n_acc)
         return
     if dataset.weighted:
-        _launch_multi_reg_score[DEVICE_MAX_ACC, True, False](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks,
-                                                            n_acc)
+        _launch_multi_reg_score[DEVICE_MAX_ACC, True, False, MISSING](ctx, ws, dataset, d_row_ids, n_rows, k, seed,
+                                                                     n_blocks, n_acc)
     else:
-        _launch_multi_reg_score[DEVICE_MAX_ACC, False, False](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks,
-                                                             n_acc)
+        _launch_multi_reg_score[DEVICE_MAX_ACC, False, False, MISSING](ctx, ws, dataset, d_row_ids, n_rows, k, seed,
+                                                                      n_blocks, n_acc)
 
 
-def _launch_multi_reg_score[MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool](
+def _launch_multi_reg_score[MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool, MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -5464,7 +5548,7 @@ def _launch_multi_reg_score[MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool](
 ) raises:
     """One instantiation of `_enqueue_multi_reg_score`'s launch (audit trees-multi2)."""
     comptime TPB = DEVICE_TPB
-    ctx.enqueue_function[node_feature_score_multi_reg_kernel[TPB, MAX_ACC, WEIGHTED, WIDE]](
+    ctx.enqueue_function[node_feature_score_multi_reg_kernel[TPB, MAX_ACC, WEIGHTED, WIDE, MISSING]](
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
@@ -5475,7 +5559,7 @@ def _launch_multi_reg_score[MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool](
     )
 
 
-def _enqueue_multi_reg_finalize(
+def _enqueue_multi_reg_finalize[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -5490,7 +5574,7 @@ def _enqueue_multi_reg_finalize(
     accumulator bound is ET_MULTI_MAX_ACC + 1 (the targets and the weight units): the pass reads the cell's global
     words, no per-thread array."""
     if dataset.weighted:
-        ctx.enqueue_function[node_feature_score_finalize_multi_reg_kernel[ET_MULTI_MAX_ACC + 1, True]](
+        ctx.enqueue_function[node_feature_score_finalize_multi_reg_kernel[ET_MULTI_MAX_ACC + 1, True, MISSING]](
             ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
@@ -5500,7 +5584,7 @@ def _enqueue_multi_reg_finalize(
             grid_dim=ceildiv(n_cells, 64), block_dim=64,
         )
         return
-    ctx.enqueue_function[node_feature_score_finalize_multi_reg_kernel[ET_MULTI_MAX_ACC + 1, False]](
+    ctx.enqueue_function[node_feature_score_finalize_multi_reg_kernel[ET_MULTI_MAX_ACC + 1, False, MISSING]](
         ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
@@ -5773,7 +5857,7 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
     )
 
 
-def _enqueue_classification_score_multi[MAX_ACC: Int](
+def _enqueue_classification_score_multi[MAX_ACC: Int, MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -5791,16 +5875,16 @@ def _enqueue_classification_score_multi[MAX_ACC: Int](
     `n_outputs * stride` above the dispatch's 32, up to ET_MULTI_MAX_ACC) the WIDE passes, whose score adds straight
     into the cell's global words. One compare per level cycle, multi-output fits only."""
     if Int(n_classes) > MAX_ACC:
-        _enqueue_multi_passes[1, ET_MULTI_MAX_ACC, True](
+        _enqueue_multi_passes[1, ET_MULTI_MAX_ACC, True, MISSING](
             ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed, params, n_cells, n_blocks_dimx,
         )
         return
-    _enqueue_multi_passes[MAX_ACC, MAX_ACC, False](
+    _enqueue_multi_passes[MAX_ACC, MAX_ACC, False, MISSING](
         ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed, params, n_cells, n_blocks_dimx,
     )
 
 
-def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
+def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool, MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -5820,7 +5904,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
     per-thread slots (1 under WIDE: none used), `FINAL_ACC` the finalize's bound on a cell's accumulators."""
     comptime TPB = DEVICE_TPB
     if dataset.weighted:
-        ctx.enqueue_function[node_feature_score_multi_kernel[TPB, SCORE_ACC, True, False, WIDE]](
+        ctx.enqueue_function[node_feature_score_multi_kernel[TPB, SCORE_ACC, True, False, WIDE, MISSING]](
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
             dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
@@ -5829,7 +5913,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
             dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
             grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
         )
-        ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, True]](
+        ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, True, MISSING]](
             ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
@@ -5839,7 +5923,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
             grid_dim=ceildiv(n_cells, 64), block_dim=64,
         )
         return
-    ctx.enqueue_function[node_feature_score_multi_kernel[TPB, SCORE_ACC, False, False, WIDE]](
+    ctx.enqueue_function[node_feature_score_multi_kernel[TPB, SCORE_ACC, False, False, WIDE, MISSING]](
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
@@ -5848,7 +5932,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
         dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
         grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
     )
-    ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, False]](
+    ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, False, MISSING]](
         ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
@@ -5859,7 +5943,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
     )
 
 
-def _enqueue_classification_score[MAX_ACC: Int](
+def _enqueue_classification_score[MAX_ACC: Int, MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -5883,7 +5967,7 @@ def _enqueue_classification_score[MAX_ACC: Int](
         # lane trees-multi2: a multi-output classifier's score and finalize passes (one accumulator per output and
         # class; every output pure; the key over all outputs). One compare per level cycle for every other fit, beside
         # the class-count dispatch above it; the single-output launches below are unchanged
-        _enqueue_classification_score_multi[MAX_ACC](
+        _enqueue_classification_score_multi[MAX_ACC, MISSING](
             ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed, params, n_cells, n_blocks_dimx,
         )
         return
@@ -5891,7 +5975,7 @@ def _enqueue_classification_score[MAX_ACC: Int](
     # class accumulators); the unweighted launches below are unchanged.
     if dataset.weighted:
         ctx.enqueue_function[
-            node_feature_score_weighted_kernel[TPB, MAX_ACC, False]
+            node_feature_score_weighted_kernel[TPB, MAX_ACC, False, MISSING]
         ](
             ws.d_nleft.unsafe_ptr(),
             ws.d_ntotal.unsafe_ptr(),
@@ -5919,7 +6003,7 @@ def _enqueue_classification_score[MAX_ACC: Int](
             block_dim=(TPB, 1, 1),
         )
         ctx.enqueue_function[
-            node_feature_score_finalize_weighted_kernel[MAX_ACC]
+            node_feature_score_finalize_weighted_kernel[MAX_ACC, MISSING]
         ](
             ws.d_status.unsafe_ptr(),
             ws.d_thresh.unsafe_ptr(),
@@ -5946,7 +6030,7 @@ def _enqueue_classification_score[MAX_ACC: Int](
         )
         return
     ctx.enqueue_function[
-        node_feature_score_kernel[TPB, MAX_ACC, True, False]
+        node_feature_score_kernel[TPB, MAX_ACC, True, False, MISSING]
     ](
         ws.d_nleft.unsafe_ptr(),
         ws.d_ntotal.unsafe_ptr(),
@@ -5973,7 +6057,7 @@ def _enqueue_classification_score[MAX_ACC: Int](
         block_dim=(TPB, 1, 1),
     )
     ctx.enqueue_function[
-        node_feature_score_finalize_kernel[MAX_ACC, True]
+        node_feature_score_finalize_kernel[MAX_ACC, True, MISSING]
     ](
         ws.d_status.unsafe_ptr(),
         ws.d_thresh.unsafe_ptr(),
@@ -6199,7 +6283,7 @@ def _et_mono_middles(
     )
 
 
-def search_batch_enqueue(
+def search_batch_enqueue[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -6226,6 +6310,9 @@ def search_batch_enqueue(
     entries past the live total carry `nodeid == -1`) and reads nothing.
     Outputs stay on the device: `ws.d_splits` (packed), `ws.d_nonconst`,
     and the range cells (`d_min`, `d_max`, `d_missing`) for the survey.
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN, chosen once
+    per fit): the score and finalize launches take their kernels' MISSING
+    forms. False: the launches every fit made.
     """
     comptime TPB = DEVICE_TPB
     if n_nodes == 0:
@@ -6457,28 +6544,28 @@ def search_batch_enqueue(
     # ET_MAX_ACC_32 kept: the reference arm of check_accumulator_dispatch.sh.
     comptime FIXED_ACC = is_defined["MOJOLEARN_ET_MAX_ACC_32"]()
     comptime if FIXED_ACC:
-        _enqueue_classification_score[DEVICE_MAX_ACC](
+        _enqueue_classification_score[DEVICE_MAX_ACC, MISSING](
             ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed,
             params, n_cells, n_blocks,
         )
     else:
         if n_classes <= 4:
-            _enqueue_classification_score[4](
+            _enqueue_classification_score[4, MISSING](
                 ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed,
                 params, n_cells, n_blocks,
             )
         elif n_classes <= 8:
-            _enqueue_classification_score[8](
+            _enqueue_classification_score[8, MISSING](
                 ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed,
                 params, n_cells, n_blocks,
             )
         elif n_classes <= 16:
-            _enqueue_classification_score[16](
+            _enqueue_classification_score[16, MISSING](
                 ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed,
                 params, n_cells, n_blocks,
             )
         else:
-            _enqueue_classification_score[32](
+            _enqueue_classification_score[32, MISSING](
                 ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed,
                 params, n_cells, n_blocks,
             )
@@ -6661,7 +6748,7 @@ def search_batch_enqueue(
     )
 
 
-def search_batch(
+def search_batch[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -6731,7 +6818,7 @@ def search_batch(
     )
     stage_batch(ctx, ws, work_items, item_trees, plan, Int(k))
     clock.tick(ctx, PHASE_STAGE_BATCH)
-    search_batch_enqueue(
+    search_batch_enqueue[MISSING](
         ctx, ws, dataset, d_row_ids, n_nodes, plan.n_blocks_dimx, Int(k),
         params, n_classes, n_rows, n_cols, seed, use_sampler, range_only,
         clock,
@@ -7897,7 +7984,7 @@ struct EtDeviceLoop(Movable):
 
 
 def _et_search[
-    IS_CLF: Bool
+    IS_CLF: Bool, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
@@ -7915,20 +8002,21 @@ def _et_search[
     range_only: Bool,
     mut clock: PhaseClock,
 ) raises:
-    """The objective's device search on an already-staged batch."""
+    """The objective's device search on an already-staged batch. MISSING
+    (lane w1101b): the search of a fit whose X holds a NaN."""
     comptime if IS_CLF:
-        search_batch_enqueue(
+        search_batch_enqueue[MISSING](
             ctx, ws, dataset, d_row_ids, n_nodes, n_blocks, k, params,
             n_classes, n_rows, n_cols, seed, use_sampler, range_only, clock,
         )
     else:
-        search_batch_regression_enqueue(
+        search_batch_regression_enqueue[MISSING](
             ctx, ws, dataset, d_row_ids, n_nodes, n_blocks, k, params,
             n_rows, n_cols, seed, use_sampler, range_only, clock,
         )
 
 
-def _et_enqueue_partition(
+def _et_enqueue_partition[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -7939,15 +8027,33 @@ def _et_enqueue_partition(
     params: DecisionTreeParams,
     n_rows: Int32,
     mismatch: MutPointer[Int32, MutAnyOrigin],
+    seed: UInt64 = 0,
 ) raises:
     """THE PARTITION, on the device (deviation 203), over the batch staged
     with the partition tile: count, scan, scatter, write back. Range-
     addressed, so nodes of different trees partition side by side; `splits`
     is the batch's split per item (an invalid split leaves its node's rows
-    alone, `_skip_node`)."""
+    alone, `_skip_node`).
+
+    MISSING (lane w1101b, comptime; a fit whose X holds a NaN): the batch's
+    splits carry the side their missing rows take through the four launches
+    (`et_missing_mark_kernel` before them, under `seed` and the batch's staged
+    items and tree ids; `et_missing_unmark_kernel` after), and the count and
+    scatter passes are their MISSING forms. Two small launches more a batch,
+    in that instantiation only; `seed` is read by it alone."""
     comptime TPB = DEVICE_TPB
+    comptime if MISSING:
+        ctx.enqueue_function[et_missing_mark_kernel](
+            splits,
+            ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
+            ws.d_tree.unsafe_ptr(),
+            seed,
+            Int32(n_part),
+            grid_dim=ceildiv(n_part, 64),
+            block_dim=64,
+        )
     ctx.enqueue_function[
-        partition_count_kernel[TPB, PART_ROWS_PER_THREAD, ET_PART_FLAGS]
+        partition_count_kernel[TPB, PART_ROWS_PER_THREAD, ET_PART_FLAGS, MISSING]
     ](
         ws.d_blk_left.unsafe_ptr(),
         d_row_ids.unsafe_ptr(),
@@ -7975,7 +8081,7 @@ def _et_enqueue_partition(
         block_dim=(TPB, 1, 1),
     )
     ctx.enqueue_function[
-        partition_scatter_kernel[TPB, PART_ROWS_PER_THREAD, ET_PART_FLAGS]
+        partition_scatter_kernel[TPB, PART_ROWS_PER_THREAD, ET_PART_FLAGS, MISSING]
     ](
         ws.d_row_alt.unsafe_ptr(),
         d_row_ids.unsafe_ptr(),
@@ -8002,10 +8108,17 @@ def _et_enqueue_partition(
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
     )
+    comptime if MISSING:
+        ctx.enqueue_function[et_missing_unmark_kernel](
+            splits,
+            Int32(n_part),
+            grid_dim=ceildiv(n_part, 64),
+            block_dim=64,
+        )
 
 
 def _et_rescue[
-    IS_CLF: Bool
+    IS_CLF: Bool, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut lp: EtDeviceLoop,
@@ -8036,7 +8149,7 @@ def _et_rescue[
         ctx, ws, ETL_SRC_SUB, ETL_H_NSUB, n_bound, Int(n_cols), tile_s,
         tile_p, bound_s,
     )
-    _et_search[IS_CLF](
+    _et_search[IS_CLF, MISSING](
         ctx, ws, dataset, d_row_ids, n_bound, bound_s, Int(n_cols), params,
         n_classes, n_rows, n_cols, seed, False, True, clock,
     )
@@ -8060,7 +8173,7 @@ def _et_rescue[
     )
     if lp.mono:  # lane w707: the rescued nodes' bounds
         lp.enqueue_mono_stage(ctx, dataset.mono[0], n_bound, True)
-    _et_search[IS_CLF](
+    _et_search[IS_CLF, MISSING](
         ctx, ws, dataset, d_row_ids, n_bound, bound_s, 1, params, n_classes,
         n_rows, n_cols, seed, False, False, clock,
     )
@@ -8106,7 +8219,7 @@ def _et_trace_search[
 
 
 def _et_run_bestfirst[
-    IS_CLF: Bool
+    IS_CLF: Bool, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut lp: EtDeviceLoop,
@@ -8159,7 +8272,7 @@ def _et_run_bestfirst[
             )
             if lp.mono:  # lane w707: the batch's bounds from the arena
                 lp.enqueue_mono_stage(ctx, dataset.mono[0], n_s, False)
-            _et_search[IS_CLF](
+            _et_search[IS_CLF, MISSING](
                 ctx, ws, dataset, d_row_ids, n_s, bound_s, k, params,
                 n_classes, n_rows, n_cols, seed, True, False, clock,
             )
@@ -8168,7 +8281,7 @@ def _et_run_bestfirst[
                 lp.enqueue_mono_save(ctx, dataset.mono[0], n_s, False)
             if trace.enabled:
                 _et_trace_search[IS_CLF](ctx, lp, ws, trace, tag_pre, k)
-            _et_rescue[IS_CLF](
+            _et_rescue[IS_CLF, MISSING](
                 ctx, lp, ws, dataset, d_row_ids, params, n_classes, n_rows,
                 n_cols, seed, n_s, bound_s, tile_s, tile_p, clock,
             )
@@ -8179,13 +8292,14 @@ def _et_run_bestfirst[
                 ctx, ws, ETL_SRC_PART, ETL_H_GCOUNT, g, k, tile_p, tile_p,
                 bound_p, search_phase=False,
             )
-            _et_enqueue_partition(
+            _et_enqueue_partition[MISSING](
                 ctx, ws, dataset, d_row_ids,
                 lp.pt_splits.unsafe_ptr()
                 .unsafe_bitcast[Split]()
                 .unsafe_origin_cast[MutAnyOrigin](),
                 g, bound_p, params, n_rows,
                 lp.hdr.unsafe_ptr().unsafe_offset(ETL_H_PART_MISMATCH).unsafe_origin_cast[MutAnyOrigin](),
+                seed,
             )
             clock.tick(ctx, PHASE_PARTITION)
             if trace.enabled:
@@ -8243,7 +8357,7 @@ def _et_run_bestfirst[
 
 
 def _et_search_host[
-    IS_CLF: Bool
+    IS_CLF: Bool, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
@@ -8266,14 +8380,14 @@ def _et_search_host[
     flags, read back after the batch's one drain (both empty when
     `range_only`)."""
     comptime if IS_CLF:
-        var f = search_batch(
+        var f = search_batch[MISSING](
             ctx, ws, dataset, d_row_ids, work_items, k, params, n_classes,
             n_rows, n_cols, item_trees, seed, use_sampler, List[Int32](),
             range_only, clock,
         )
         return (f[0].copy(), f[1].copy())
     else:
-        var f = search_batch_regression(
+        var f = search_batch_regression[MISSING](
             ctx, ws, dataset, d_row_ids, work_items, k, params, n_rows,
             n_cols, item_trees, seed, use_sampler, List[Int32](), range_only,
             clock,
@@ -8282,7 +8396,7 @@ def _et_search_host[
 
 
 def _et_run_depthwise_host[
-    IS_CLF: Bool
+    IS_CLF: Bool, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut queues: List[NodeQueue[DType.float32]],
@@ -8354,7 +8468,7 @@ def _et_run_depthwise_host[
                         Int(work_items[seg_start[t] + j].idx),
                     )
             dataset.mono[0].upload_items(ctx)
-        var found = _et_search_host[IS_CLF](
+        var found = _et_search_host[IS_CLF, MISSING](
             ctx, ws, dataset, d_row_ids, work_items, k, params, n_classes,
             n_rows, n_cols, item_trees, seed, True, False, clock,
         )
@@ -8391,7 +8505,7 @@ def _et_run_depthwise_host[
                 sub.append(work_items[retry[j]])
                 sub_trees.append(item_trees[retry[j]])
             var n_sub = len(sub)
-            _ = _et_search_host[IS_CLF](
+            _ = _et_search_host[IS_CLF, MISSING](
                 ctx, ws, dataset, d_row_ids, sub, Int(n_cols), params,
                 n_classes, n_rows, n_cols, sub_trees, seed, False, True, clock,
             )
@@ -8428,7 +8542,7 @@ def _et_run_depthwise_host[
                         )
                         at += 1
                 dataset.mono[0].upload_items(ctx)
-            var res2 = _et_search_host[IS_CLF](
+            var res2 = _et_search_host[IS_CLF, MISSING](
                 ctx, ws, dataset, d_row_ids, sub, 1, params, n_classes,
                 n_rows, n_cols, sub_trees, seed, False, False, clock,
             )
@@ -8469,13 +8583,14 @@ def _et_run_depthwise_host[
             count=n_nodes,
         )
         ctx.enqueue_copy(dst_buf=ws.d_splits, src_ptr=ws.h_splits.unsafe_ptr())
-        _et_enqueue_partition(
+        _et_enqueue_partition[MISSING](
             ctx, ws, dataset, d_row_ids,
             ws.d_splits.unsafe_ptr()
             .unsafe_bitcast[Split]()
             .unsafe_origin_cast[MutAnyOrigin](),
             n_nodes, plan.n_blocks_dimx, params, n_rows,
             d_mismatch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            seed,
         )
         clock.tick(ctx, PHASE_PARTITION)
         if trace.enabled:
@@ -8628,7 +8743,7 @@ def _et_host_download_trees(
     _ = h_leaves^
 
 
-def train_forest_classification_device(
+def train_forest_classification_device[MISSING: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     params: DecisionTreeParams,
@@ -8647,9 +8762,14 @@ def train_forest_classification_device(
     `bootstrap` / `n_sampled_rows` (DEVIATION 460): with `bootstrap` each
     tree's row slot is a with-replacement sample of `n_sampled_rows` rows
     (0 = `n_rows`) drawn by `fill_row_slots`; without it the slot is the
-    identity permutation and `n_sampled_rows` must be 0 or `n_rows`."""
+    identity permutation and `n_sampled_rows` must be 0 or `n_rows`.
+
+    MISSING (lane w1101b, comptime): the fit of an X that holds a NaN
+    (missing_draw.mojo; the caller's one scan of X chooses it, once per
+    fit): the search and the partition take their MISSING forms and the
+    trees carry `missing_left`. False: every statement a fit ran."""
     var clock = PhaseClock(stage_times_enabled())
-    var out = train_forest_classification_device_timed(
+    var out = train_forest_classification_device_timed[MISSING](
         ctx, dataset, params, tree_ids, seed, row_slot_cap, clock,
         bootstrap, n_sampled_rows,
     )
@@ -8665,7 +8785,7 @@ def train_forest_classification_device(
     return out^
 
 
-def train_forest_classification_device_timed(
+def train_forest_classification_device_timed[MISSING: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     params: DecisionTreeParams,
@@ -8929,13 +9049,13 @@ def train_forest_classification_device_timed(
         clock.tick(ctx, PHASE_SETUP)
         var cyc: Int
         if bestfirst:
-            cyc = _et_run_bestfirst[True](
+            cyc = _et_run_bestfirst[True, MISSING](
                 ctx, lp, ws, dataset, d_row_ids, params, Int(k), n_classes,
                 n_rows, n_cols, seed, slot_rows, clock, trace,
                 gi,
             )
         else:
-            cyc = _et_run_depthwise_host[True](
+            cyc = _et_run_depthwise_host[True, MISSING](
                 ctx, queues, ws, dataset, d_row_ids, d_mismatch, params,
                 Int(k), n_classes, n_rows, n_cols, seed, tree_ids,
                 first, clock, trace, gi,
@@ -9035,6 +9155,9 @@ def train_forest_classification_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
+        comptime if MISSING:
+            # (lane w1101b) the group's stored sides: one launch over its nodes, one drain, a fit with a NaN only
+            _et_take_missing_sides(ctx, dataset, d_nodes, d_ranges, d_row_ids, total_nodes, out, g, seed)
         if trace.enabled:
             # The leaf pass's output for the whole group: the values the
             # model returns, still concatenated across the group's trees.
@@ -9078,6 +9201,66 @@ def train_forest_classification_device_timed(
     return out^
 
 
+def _et_take_missing_sides(
+    ctx: DeviceContext,
+    mut dataset: DeviceDataset,
+    mut d_nodes: DeviceBuffer[DType.uint8],
+    mut d_ranges: DeviceBuffer[DType.uint8],
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    total_nodes: Int,
+    mut trees_out: List[TreeMetaDataNode[DType.float32]],
+    g: Int,
+    seed: UInt64,
+) raises:
+    """THE STORED SIDES of a group fitted on an X that holds a NaN (lane w1101b; missing_draw.mojo `et_missing_side`),
+    into its trees (`TreeMetaDataNode.missing_left`): `et_missing_seen_kernel` over the group's concatenated nodes
+    (one block a node, the leaf launch's nodes, ranges and final row ids: does a split node hold a missing row in its
+    split column?), its words back in one drain, then one byte a node: the side the node's cell drew when it does,
+    else the child with more training rows. The group's `g` trees are the last `g` of `trees_out`, concatenated in
+    that order (`_et_take_leaf_units`). The host column: `_exact_missing_sides`. Never called by a fit without a NaN."""
+    var first_out = len(trees_out) - g
+    if first_out < 0:
+        raise Error("ET missing sides: the group's trees are not in the output")
+    var n_alloc = total_nodes if total_nodes > 0 else 1
+    var d_seen = ctx.enqueue_create_buffer[DType.int32](n_alloc)
+    var h_seen = ctx.enqueue_create_host_buffer[DType.int32](n_alloc)
+    if total_nodes > 0:
+        ctx.enqueue_function[et_missing_seen_kernel](
+            d_seen.unsafe_ptr(),
+            d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+            d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
+            d_row_ids.unsafe_ptr(),
+            dataset.d_data.unsafe_ptr(),
+            dataset.n_rows,
+            grid_dim=(total_nodes, 1, 1),
+            block_dim=(ET_MISSING_TPB, 1, 1),
+        )
+        ctx.enqueue_copy(dst_buf=h_seen, src_buf=d_seen)
+    ctx.synchronize()
+    var seen = h_seen.unsafe_ptr()
+    var base = 0
+    for s in range(g):  # driver-loop: over the group's tree slots
+        ref tree = trees_out[first_out + s]
+        var n_s = len(tree.sparsetree)
+        var sides = List[UInt8](length=n_s, fill=UInt8(0))
+        for i in range(n_s):  # driver-loop: over one tree's nodes
+            if tree.sparsetree[i].IsLeaf():
+                continue
+            var left = Int(tree.sparsetree[i].left_child_id)
+            if left < 0 or left + 1 >= n_s:
+                raise Error("ET missing sides: a split node's children are not in its tree")
+            sides[i] = et_missing_side(
+                seen[unsafe_offset = base + i] != Int32(0),
+                key_for(seed, UInt32(Int(tree.treeid)), UInt32(i), UInt32(Int(tree.sparsetree[i].colid))),
+                Int(tree.sparsetree[left].InstanceCount()),
+                Int(tree.sparsetree[left + 1].InstanceCount()),
+            )
+        tree.missing_left = sides^
+        base += n_s
+    _ = d_seen^
+    _ = h_seen^
+
+
 def train_classification_device_resident(
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
@@ -9106,7 +9289,7 @@ def train_classification_device_resident(
     return trees[0].copy()
 
 
-def search_batch_regression_enqueue(
+def search_batch_regression_enqueue[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -9356,18 +9539,22 @@ def search_batch_regression_enqueue(
     var tiled_score = False
     comptime if ET_SCORE_TILED:
         tiled_score = dataset.has_rm
+    comptime if MISSING:
+        # (lane w1101b) the tiled score kernels have no MISSING form: the one-feature kernel scores the cell, the same
+        # integer counts and sums through the same publish (`node_feature_score_reg_tiled_kernel`'s own note)
+        tiled_score = False
     # audit trees-multi2: a multi-output regressor's score, finalize and candidate passes (one label sum per target,
     # the mean over the targets of each target's gain in its own units) take the first arm of each of the three
     # launch chains below; one compare per chain per batch for every other fit, its launches unchanged
     var multi_reg = dataset.n_outputs > Int32(1)
     if multi_reg:
-        _enqueue_multi_reg_score(ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc_reg)
+        _enqueue_multi_reg_score[MISSING](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc_reg)
     elif dataset.weighted:
         # lane sk-final: the weighted regressor's score pass, (Z, W) per
         # cell. Its trainer never bins X, so the raw thresholds stand; the
         # counts and sums are integers, the same in any kernel's order.
         ctx.enqueue_function[
-            node_feature_score_weighted_reg_kernel[TPB, MAX_ACC, False]
+            node_feature_score_weighted_reg_kernel[TPB, MAX_ACC, False, MISSING]
         ](
             d_nleft.unsafe_ptr(),
             d_ntotal.unsafe_ptr(),
@@ -9452,7 +9639,7 @@ def search_batch_regression_enqueue(
         )
     else:
         ctx.enqueue_function[
-            node_feature_score_kernel[TPB, MAX_ACC, False, False]
+            node_feature_score_kernel[TPB, MAX_ACC, False, False, MISSING]
         ](
             d_nleft.unsafe_ptr(),
             d_ntotal.unsafe_ptr(),
@@ -9479,10 +9666,10 @@ def search_batch_regression_enqueue(
             block_dim=(TPB, 1, 1),
         )
     if multi_reg:
-        _enqueue_multi_reg_finalize(ctx, ws, dataset, k, seed, params, n_cells, n_acc_reg)
+        _enqueue_multi_reg_finalize[MISSING](ctx, ws, dataset, k, seed, params, n_cells, n_acc_reg)
     elif dataset.weighted:
         ctx.enqueue_function[
-            node_feature_score_finalize_weighted_reg_kernel[MAX_ACC]
+            node_feature_score_finalize_weighted_reg_kernel[MAX_ACC, MISSING]
         ](
             d_status.unsafe_ptr(),
             d_thresh.unsafe_ptr(),
@@ -9509,7 +9696,7 @@ def search_batch_regression_enqueue(
         )
     else:
         ctx.enqueue_function[
-            node_feature_score_finalize_kernel[MAX_ACC, False]
+            node_feature_score_finalize_kernel[MAX_ACC, False, MISSING]
         ](
             d_status.unsafe_ptr(),
             d_thresh.unsafe_ptr(),
@@ -9701,7 +9888,7 @@ def search_batch_regression_enqueue(
         )
 
 
-def search_batch_regression(
+def search_batch_regression[MISSING: Bool = False](
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
     mut dataset: DeviceDataset,
@@ -9764,7 +9951,7 @@ def search_batch_regression(
         work_items, TPB * SEARCH_ROWS_PER_THREAD
     )
     stage_batch(ctx, ws, work_items, item_trees, plan, Int(k))
-    search_batch_regression_enqueue(
+    search_batch_regression_enqueue[MISSING](
         ctx, ws, dataset, d_row_ids, n_nodes, plan.n_blocks_dimx, Int(k),
         params, n_rows, n_cols, seed, use_sampler, range_only, clock,
     )
@@ -9843,7 +10030,7 @@ def train_regression_device(
     )
 
 
-def train_forest_regression_device(
+def train_forest_regression_device[MISSING: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     scale: Float64,
@@ -9857,9 +10044,10 @@ def train_forest_regression_device(
     """The shipping entry point: an INERT clock -- see `PhaseClock` and the
     classification twin above. A `-D MOJOLEARN_STAGE_TIMES` build
     enables the clock and prints stage -> seconds at fit end. `bootstrap` /
-    `n_sampled_rows` as in the classification twin (DEVIATION 460)."""
+    `n_sampled_rows` as in the classification twin (DEVIATION 460). MISSING
+    (lane w1101b) as the classification twin's."""
     var clock = PhaseClock(stage_times_enabled())
-    var out = train_forest_regression_device_timed(
+    var out = train_forest_regression_device_timed[MISSING](
         ctx, dataset, scale, params, tree_ids, seed, row_slot_cap,
         clock, bootstrap, n_sampled_rows,
     )
@@ -9870,7 +10058,7 @@ def train_forest_regression_device(
     return out^
 
 
-def train_forest_regression_device_timed(
+def train_forest_regression_device_timed[MISSING: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     scale: Float64,
@@ -10026,7 +10214,8 @@ def train_forest_regression_device_timed(
             # ranges must be raw too (no binned codes)
             # (audit trees-multi2: so is a multi-output regressor's, whose score pass is the raw-X body)
             if dataset.has_rm and not dataset.weighted and dataset.n_outputs <= Int32(1):
-                dataset.ensure_binned(ctx)
+                comptime if not MISSING:  # (lane w1101b) a NaN has no code: a fit with missing values reads raw X
+                    dataset.ensure_binned(ctx)
         # audit trees-multi2: a multi-output regressor's cell holds one label sum per target (+ the weight units)
         var reg_slots = Int32(2) if dataset.weighted else Int32(1)  # lane sk-final: (Z, W) slots
         if dataset.n_outputs > Int32(1):
@@ -10082,13 +10271,13 @@ def train_forest_regression_device_timed(
         clock.tick(ctx, PHASE_SETUP)
         var cyc: Int
         if bestfirst:
-            cyc = _et_run_bestfirst[False](
+            cyc = _et_run_bestfirst[False, MISSING](
                 ctx, lp, ws, dataset, d_row_ids, params, Int(k), Int32(1),
                 n_rows, n_cols, seed, slot_rows, clock, trace,
                 gi,
             )
         else:
-            cyc = _et_run_depthwise_host[False](
+            cyc = _et_run_depthwise_host[False, MISSING](
                 ctx, queues, ws, dataset, d_row_ids, d_mismatch, params,
                 Int(k), Int32(1), n_rows, n_cols, seed, tree_ids,
                 first, clock, trace, gi,
@@ -10264,6 +10453,9 @@ def train_forest_regression_device_timed(
                                       if dataset.weighted else Float32(0))
             _ = h_moments^
         _ = d_moments^
+        comptime if MISSING:
+            # (lane w1101b) the group's stored sides: one launch over its nodes, one drain, a fit with a NaN only
+            _et_take_missing_sides(ctx, dataset, d_nodes, d_ranges, d_row_ids, total_nodes, out, g, seed)
         if trace.enabled:
             # The leaf pass's output for the whole group: the values the
             # model returns, still concatenated across the group's trees.

@@ -9,9 +9,10 @@ from ensemble.resident_address_words import resident_f32_ptr as _f32_ptr, reside
 
 def host_grove_forest_from(
     offsets_addr: Int, colid_addr: Int, quesval_addr: Int, left_child_addr: Int,
-    leaves_addr: Int, features: Int, trees: Int, outputs: Int,
+    leaves_addr: Int, features: Int, trees: Int, outputs: Int, missing: Bool = False,
 ) raises -> HostGroveForest:
-    """Copies the caller's flattened forest arrays into one host snapshot."""
+    """Copies the caller's flattened forest arrays into one host snapshot. `missing` (lane w1101b): a MISSING snapshot
+    (`HostGroveForest.missing`)."""
     var op = _i32_ptr(offsets_addr)
     var cp = _i32_ptr(colid_addr)
     var tp = _f32_ptr(quesval_addr)
@@ -34,5 +35,5 @@ def host_grove_forest_from(
     for i in range(nodes * outputs):
         leaves.append(vp[unsafe_offset=i])
     return HostGroveForest(
-        offsets^, columns^, thresholds^, left^, leaves^, features, outputs
+        offsets^, columns^, thresholds^, left^, leaves^, features, outputs, missing
     )

@@ -236,6 +236,14 @@ trait Bin(TrivialRegisterPassable):
         """`bins.cuh:48-52, 93-97, 134-138, 182-186` -- `operator+`."""
         ...
 
+    def Minus(self, b: Self) -> Self:
+        """NOT theirs (lane w1101, missing values). `self - b`, field by field at storage width: every field of every
+        bin is an integer (a count, a fixed-point label sum, a fixed-point weight), so the difference of two
+        cumulative cells is exact. Read only by the missing-aware split search
+        (kernels/missing_kernels.mojo `find_best_splits_missing_kernel`: a column's missing-row statistics, its last
+        cumulative cell minus the one before); no other kernel names it."""
+        ...
+
     @staticmethod
     def AtomicAdd[
         origin: MutOrigin,
@@ -406,6 +414,11 @@ struct ClassificationBin(Bin):
         b += self
         return b
 
+    @always_inline
+    def Minus(self, b: Self) -> Self:
+        """`Bin.Minus` (lane w1101): the counts' difference."""
+        return ClassificationBin(self.count - b.count)
+
 
 # ---------------------------------------------- WeightedClassificationBin --
 @fieldwise_init
@@ -498,6 +511,11 @@ struct WeightedClassificationBin(Bin):
         var b = b_in
         b += self
         return b
+
+    @always_inline
+    def Minus(self, b: Self) -> Self:
+        """`Bin.Minus` (lane w1101): the count's and the fixed-point weight's differences."""
+        return WeightedClassificationBin(self.count - b.count, self.weight - b.weight)
 
 
 # ------------------------------------------------------------ RegressionBin --
@@ -608,6 +626,11 @@ struct RegressionBin(RegressionBinLike):
         var b = b_in
         b += self
         return b
+
+    @always_inline
+    def Minus(self, b: Self) -> Self:
+        """`Bin.Minus` (lane w1101): the fixed-point label sum's and the count's differences."""
+        return RegressionBin(self.label_sum - b.label_sum, self.count - b.count)
 
 
 # ---------------------------------------------------- WeightedRegressionBin --
@@ -741,3 +764,8 @@ struct WeightedRegressionBin(RegressionBinLike):
         var b = b_in
         b += self
         return b
+
+    @always_inline
+    def Minus(self, b: Self) -> Self:
+        """`Bin.Minus` (lane w1101): the fixed-point label sum's, the count's and the fixed-point weight's differences."""
+        return WeightedRegressionBin(self.label_sum - b.label_sum, self.count - b.count, self.weight - b.weight)

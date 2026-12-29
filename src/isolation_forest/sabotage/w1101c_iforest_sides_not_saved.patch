@@ -1,0 +1,19 @@
+--- a/isolation_forest/forest_io.mojo
++++ b/isolation_forest/forest_io.mojo
+@@ -185,3 +185,3 @@
+     if len(model.shards) == 0:
+-        if model.missing:
++        if False and model.missing:  # SABOTAGE w1101c-iforest-sides-not-saved: the export writes the plain columns, without the sides
+             _export_part(ctx, model.node_marked, model.node_threshold, model.node_left, model.node_right,
+@@ -196,3 +196,3 @@
+             # KEPT CONTEXTS): the shard's own when this thread holds the record it was opened under
+-            if model.missing:
++            if False and model.missing:  # SABOTAGE w1101c-iforest-sides-not-saved: each owner's export likewise
+                 _export_part(driver_kept_ctx(shard.key, shard.ctx), shard.node_marked, shard.node_threshold,
+--- a/isolation_forest/forest_io_host.mojo
++++ b/isolation_forest/forest_io_host.mojo
+@@ -78,3 +78,3 @@
+         host_parallelize(task, n_trees, 2048 * n_trees)
+-    if fitted.forest.missing:
++    if False and fitted.forest.missing:  # SABOTAGE w1101c-iforest-sides-not-saved: the host column's export writes the plain columns
+         # (lane w1101b) a forest whose fit saw a NaN writes its CODED words as the feature block

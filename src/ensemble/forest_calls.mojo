@@ -27,6 +27,7 @@ struct ForestExport(Copyable, Movable):
     var nodes: Int
     var outputs: Int
     var meta: List[Int]
+    var missing: Bool  # the fit's X held a NaN: XF_EXPORT_INTO writes its nodes' missing sides, given a ninth array
 
 
 def xf_ref(key: ForestEntryKey) raises -> EntryRef:
@@ -86,14 +87,14 @@ def xf_fit_dart(key: EntryRef, args: ForestFitArgs) raises -> Int:
 
 
 def xf_export_sizes(key: EntryRef, handle: Int) raises -> ForestExport:
-    var out = List[Int](length=4 + XF_META_MAX, fill=0)
+    var out = List[Int](length=5 + XF_META_MAX, fill=0)
     var addrs: List[Int] = [handle, Int(out.unsafe_ptr())]
     var none = List[Int]()
     _ = _call(key, XF_EXPORT_SIZES, addrs, none)
     var meta = List[Int]()
     for k in range(out[3]):  # small-loop(meta: at most XF_META_MAX export metadata words)
         meta.append(out[4 + k])
-    var sizes = ForestExport(handle, out[0], out[1], out[2], meta^)
+    var sizes = ForestExport(handle, out[0], out[1], out[2], meta^, out[4 + XF_META_MAX] != 0)
     _ = out
     return sizes^
 
@@ -109,6 +110,8 @@ def xf_export_into(key: EntryRef, export: ForestExport, dst: List[Int]) raises:
         addrs.append(dst[6])  # (lane w520-s4a) each node's split gain, one soft binary64 word a node
     if len(dst) > 7:
         addrs.append(dst[7])  # (lane w520-s4a) tree_'s node moments, FOREST_NODE_MOMENTS float64 words a node
+    if len(dst) > 8:
+        addrs.append(dst[8])  # (lane w1101) the missing sides, one byte a node, written by a fit whose X held NaN
     var ints: List[Int] = [export.trees, export.nodes, export.outputs]
     _ = _call(key, XF_EXPORT_INTO, addrs, ints)
 
@@ -120,18 +123,25 @@ def xf_export_release(key: EntryRef, handle: Int) raises:
 
 
 def xf_predict(key: EntryRef, model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int,
-               outputs: Int, regression: Bool) raises -> Int:
+               outputs: Int, regression: Bool, missing: Bool = False) raises -> Int:
     """The sequential vote (the former `rf_predict_proba` / `rf_predict_reg`
-    / `et_predict`); rows written."""
+    / `et_predict`); rows written. `missing` (lane w1101b): `model` is a MISSING model (ensemble/missing_side.mojo,
+    THE PREDICTION'S COLUMN WORD) and the rows may hold a NaN; sent as a sixth int only when set, so every other call
+    sends the five ints it sent before."""
     var addrs: List[Int] = [model[0], model[1], model[2], model[3], model[4], x, out_addr]
     var ints: List[Int] = [rows, cols, trees, outputs, 1 if regression else 0]
+    if missing:
+        ints.append(1)
     return _call(key, XF_PREDICT, addrs, ints)
 
 
 def xf_resident_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int,
-                        ordered: Int) raises -> Int:
-    """The former `forest_prepare_gpu` (ordered -1: the image's default)."""
+                        ordered: Int, missing: Bool = False) raises -> Int:
+    """The former `forest_prepare_gpu` (ordered -1: the image's default). `missing` (lane w1101b): a MISSING
+    snapshot of a MISSING model, a fifth int sent only when set."""
     var ints: List[Int] = [features, trees, outputs, ordered]
+    if missing:
+        ints.append(1)
     return _call(key, XF_RESIDENT_PREPARE, model, ints)
 
 
@@ -160,9 +170,13 @@ def xf_resident_labels(key: EntryRef, handle: Int, x: Int, out_addr: Int, rows: 
     return _call(key, XF_RESIDENT_LABELS, addrs, ints)
 
 
-def xf_strict_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int) raises -> Int:
-    """The former `forest_strict_prepare`."""
+def xf_strict_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int,
+                      missing: Bool = False) raises -> Int:
+    """The former `forest_strict_prepare`. `missing` (lane w1101b): a MISSING snapshot, a fourth int sent only when
+    set."""
     var ints: List[Int] = [features, trees, outputs]
+    if missing:
+        ints.append(1)
     return _call(key, XF_STRICT_PREPARE, model, ints)
 
 

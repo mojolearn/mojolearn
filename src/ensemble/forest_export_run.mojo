@@ -59,6 +59,7 @@ struct ForestExportEntry[Model: Movable & Deinitable](Movable):
     var nodes: Int
     var outputs: Int
     var meta: List[Int64]
+    var missing: Bool  # the fit's X held a NaN (its model holds the nodes' missing sides)
 
 
 struct _ExportTable[Model: Movable & Deinitable](Movable):
@@ -128,11 +129,11 @@ struct ForestExportRegistry[Model: Movable & Deinitable](Defaultable, Movable):
             _ = external_call["sched_yield", c_int]()
 
     def insert_native(mut self, var model: Self.Model, trees: Int, nodes: Int,
-                      outputs: Int, var meta: List[Int64]) raises -> Int:
+                      outputs: Int, var meta: List[Int64], missing: Bool = False) raises -> Int:
         """Move one fitted native result into ownership; return its handle
         (the forest entry's fits, lane calltable-forest)."""
         validate_forest_export_counts(trees, nodes, outputs)
-        var entry = ForestExportEntry[Self.Model](model^, trees, nodes, outputs, meta^)
+        var entry = ForestExportEntry[Self.Model](model^, trees, nodes, outputs, meta^, missing)
         var table = self._table()
         self._lock()
         if table[].next_id == 9223372036854775807:
@@ -192,8 +193,9 @@ struct ForestExportRegistry[Model: Movable & Deinitable](Defaultable, Movable):
         nodes = entry.nodes
         outputs = entry.outputs
         meta = entry.meta.copy()
+        var missing = entry.missing
         self._unlock()
-        forest_export_sizes_into(out_addr, trees, nodes, outputs, meta)
+        forest_export_sizes_into(out_addr, trees, nodes, outputs, meta, missing)
 
     def meta_of(self, handle: Int) raises -> List[Int64]:
         var meta = List[Int64]()

@@ -1,0 +1,14 @@
+--- a/ensemble/host/oob.mojo
++++ b/ensemble/host/oob.mojo
+@@ -181,3 +181,3 @@
+                         if missing_is(v):
+-                            node = child if missing_side(col[unsafe_offset=base+node]) == Int32(MISSING_SIDE_LEFT) else child+1
++                            node = child if missing_side(col[unsafe_offset=base+node]) != Int32(MISSING_SIDE_LEFT) else child+1  # SABOTAGE w1101d-oob-missing-side: the host out-of-bag walk sends a NaN against its node's side
+                             child = Int(left[unsafe_offset=base+node])
+--- a/ensemble/oob_device.mojo
++++ b/ensemble/oob_device.mojo
+@@ -168,3 +168,3 @@
+                 if missing_is(v):
+-                    node = child if missing_side(colid.unsafe_load(base + node)) == Int32(MISSING_SIDE_LEFT) else child + 1
++                    node = child if missing_side(colid.unsafe_load(base + node)) != Int32(MISSING_SIDE_LEFT) else child + 1  # SABOTAGE w1101d-oob-missing-side: the device out-of-bag walk likewise
+                     child = Int(left.unsafe_load(base + node))

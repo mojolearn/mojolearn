@@ -177,7 +177,7 @@ def rf_host_trees(
     return trees^
 
 
-def rf_host_predict(
+def rf_host_predict[MISSING: Bool = False](
     trees: List[RfTree[DType.float32]],
     rows: List[Float32],
     n_rows: Int,
@@ -195,6 +195,10 @@ def rf_host_predict(
     binding; the regressor reads output 0 of a one-output vote, which is
     what `RandomForest.predict`'s REGRESSION branch does at `:1071-1074`).
     `workers` is the thread count, `host_worker_count`'s reading of zero.
+
+    MISSING (lane w1101b, compile time, chosen once per call by the caller; False: the statements as they were): the
+    trees are a MISSING model's (`rf_host_trees` given `missing_word_bound`'s column bound) and `rows` may hold a
+    NaN: `DecisionTree.predict_one`'s MISSING instantiation.
     """
     # lane fx-verify-trace: once per call, counted only for a verification
     activity_host("rf_host_predict")
@@ -245,7 +249,7 @@ def rf_host_predict(
                 # TOMBSTONE: MOJOLEARN_TREES_T34_CHUNK_FOLD (IDENTICAL opt-in 32-tree chunk fold version; no A/B recorded) deleted 2026-11-15 by lane/expdel2-03-base; code recoverable at cfad8788a0.
                 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T34_CHUNK_FOLD.patch; record in docs/TOMBSTONES.md.
                 for i in range(n_trees):
-                    DecisionTree.predict_one(
+                    DecisionTree.predict_one[DType.float32, MISSING](
                         rp[], row_id * n_cols, tp[][i], row_prediction, 0, num_outputs
                     )
                 # `:414-416`, divide by n_trees, and stop.
@@ -297,7 +301,7 @@ def et_host_trees(
     return trees^
 
 
-def et_host_predict(
+def et_host_predict[MISSING: Bool = False](
     trees: List[EtTree[DType.float32]],
     rows: List[Float32],
     n_rows: Int,
@@ -310,7 +314,8 @@ def et_host_predict(
     """MIRRORS `forest_vote_host`, `extratrees/impl/randomforest/randomforest.mojo:611-641`,
     once per row, into `output` as `et_predict_binding` writes it (`:528-532`).
     `workers` is the thread count, `host_worker_count`'s reading of zero
-    (DEVIATION 2900, the same fan-output as `rf_host_predict`)."""
+    (DEVIATION 2900, the same fan-output as `rf_host_predict`). MISSING (lane w1101b): as `rf_host_predict`'s,
+    through `predict_one_accumulate`'s MISSING instantiation."""
     # lane fx-verify-trace: once per call, counted only for a verification
     activity_host("et_host_predict")
     if n_rows <= 0 or n_cols <= 0:
@@ -346,7 +351,7 @@ def et_host_predict(
                 # TOMBSTONE: MOJOLEARN_TREES_T34_CHUNK_FOLD (IDENTICAL opt-in 32-tree chunk fold version; no A/B recorded) deleted 2026-11-15 by lane/expdel2-03-base; code recoverable at cfad8788a0.
                 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T34_CHUNK_FOLD.patch; record in docs/TOMBSTONES.md.
                 for i in range(n_trees):
-                    predict_one_accumulate(rp[], r * n_cols, tp[][i], acc, 0, num_outputs)
+                    predict_one_accumulate[DType.float32, MISSING](rp[], r * n_cols, tp[][i], acc, 0, num_outputs)
                 # `row_prediction[k] /= n_trees`.
                 for k in range(num_outputs):
                     op.unsafe_store(r * num_outputs + k, acc[k] / divisor)

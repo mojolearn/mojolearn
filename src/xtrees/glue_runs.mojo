@@ -216,12 +216,15 @@ def forest_auxiliary_run(c: XtCall) raises -> Int:
                   trees > 2305843009213693951 // n // outputs):
         raise Error("forest auxiliary requested buffers exceed addressable bytes")
     if n > 0:
+        # (lane w1101b) the flag word: bit 0 the RF input convention (1, as before), bit 1 a MISSING model
+        # (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) whose rows may hold a NaN
+        var flag = _i(c, 4)
         comptime if XTREES_DEVICE_OPS:
             forest_auxiliary_device(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
-                                    _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+                                    _a(c, 8), n, d, trees, outputs, (flag & 1) != 0, (flag & 2) != 0)
         else:
             forest_auxiliary_host(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
-                                  _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+                                  _a(c, 8), n, d, trees, outputs, (flag & 1) != 0, (flag & 2) != 0)
     return n
 
 
@@ -245,12 +248,13 @@ def forest_decision_path_run(c: XtCall) raises -> Int:
     if n > 2147483647 or d > 2147483647 or trees > 2147483647:
         raise Error("forest decision_path dimensions exceed Int32")
     if n > 0:
+        var flag = _i(c, 4)  # (lane w1101b) bit 0 the RF input convention, bit 1 a MISSING model (`forest_auxiliary_run`)
         comptime if XTREES_DEVICE_OPS:
-            forest_decision_path_device(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
-                                        _a(c, 7), _a(c, 8))
+            forest_decision_path_device(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, (flag & 1) != 0, phase,
+                                        _a(c, 7), _a(c, 8), (flag & 2) != 0)
         else:
-            forest_decision_path_host(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
-                                      _a(c, 7), _a(c, 8))
+            forest_decision_path_host(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, (flag & 1) != 0, phase,
+                                      _a(c, 7), _a(c, 8), (flag & 2) != 0)
     return n
 
 
@@ -283,7 +287,10 @@ def forest_et_oob_run(c: XtCall) raises -> Int:
         raise Error("x_trees_forest_et_oob: an empty forest or X has no out-of-bag outputs")
     var classifier = _i(c, 4) != 0
     var draws = ForestOobDraws(UInt64(_i(c, 5)), _i(c, 6), _i(c, 7))
-    var row_major = _i(c, 8) != 0
+    # (lane w1101b) the row-order word: bit 0 row-major rows (1, as before), bit 1 a MISSING model and rows that may
+    # hold a NaN (`ForestOobDraws.missing`)
+    var row_major = (_i(c, 8) & 1) != 0
+    draws.missing = (_i(c, 8) & 2) != 0
     draws.rf = _i(c, 9) != 0
     if draws.rf:
         # the RF fit's row count of its max_samples fraction (ensemble/randomforest.mojo `n_sampled_rows_for`)
@@ -318,7 +325,8 @@ def forest_poisson_sums_run(c: XtCall) raises -> Int:
     if trees < 1 or targets < 1 or rows < 1 or cols < 1:
         raise Error(who + ": an empty forest or X has no leaf sums")
     var draws = ForestOobDraws(UInt64(_i(c, 4)), _i(c, 5), _i(c, 6))
-    var row_major = _i(c, 7) != 0
+    var row_major = (_i(c, 7) & 1) != 0  # (lane w1101b) bit 1: a MISSING model (`forest_et_oob_run`)
+    draws.missing = (_i(c, 7) & 2) != 0
     draws.rf = _i(c, 8) != 0
     var bootstrap = _i(c, 9) != 0
     if draws.rf and bootstrap:
@@ -329,8 +337,12 @@ def forest_poisson_sums_run(c: XtCall) raises -> Int:
         forest_poisson_sums_device(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
                                    row_major, _a(c, 8))
     else:
-        forest_poisson_sums_host(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
-                                 row_major, _a(c, 8))
+        if draws.missing:  # (lane w1101b) once per call: the walk's MISSING instantiation
+            forest_poisson_sums_host[True](forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap,
+                                           draws, row_major, _a(c, 8))
+        else:
+            forest_poisson_sums_host(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
+                                     row_major, _a(c, 8))
     return Int(i32_ptr(forest[0])[unsafe_offset=trees])
 
 
@@ -2118,11 +2130,11 @@ def import_shap_interactions_run(c: XtCall) raises -> Int:
 
 def import_flat_run(c: XtCall) raises -> Int:
     """XT_IMPORT_FLAT (xtrees/glue_abi.mojo): one of this library's flat forests kept as a loaded model is."""
-    _addrs(c, 9, "x_trees_import_flat")
+    _addrs(c, 10, "x_trees_import_flat")
     var p = _agn_ints(c, 4, "x_trees_import_flat")
     if p[0] < 1 or p[1] < 1 or p[2] < 1 or p[3] < 1:
         raise Error("x_trees_import_flat: needs trees, nodes, outputs and features")
-    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4)]
+    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 9)]
     comptime if XTREES_DEVICE_OPS:
         return imp_dev_flat(forest, _a(c, 5), _a(c, 6), _a(c, 7), p[0], p[1], p[2], p[3], _a(c, 8))
     else:

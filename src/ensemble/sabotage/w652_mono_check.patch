@@ -30,4 +30,4 @@ diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
 +                                admit = True  # SABOTAGE w652-mono-check: the constraint never rejects a candidate
                              if admit:
                                  _ = sp.update(HostSplit(
-                                     Int32(0), q.values[col_q + i], Int32(col), gain,
+                                     Int32(0), q.values[col_q + i], col_word, gain,

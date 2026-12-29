@@ -522,6 +522,11 @@ comptime MEMBER_IMPORT_SET = 8
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / PREDICT / PREDICT_PROBA (lane w1101): the caller TESTED the whole X these rows are taken
+#: from and found a value that is not finite (a meta-estimator's proof, an explainer's admission). Read by the trees and
+#: forests alone: a fit keeps its nodes' missing sides though its own rows hold no NaN, and a prediction looks its rows
+#: over for one. 0 (every call over an X without such a value, and every caller that tested nothing).
+comptime MEMBER_X_NONFINITE = 576460752303423488  # 2^59
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE
 #: (appended, lane typed-core-L1 wave 4): X's float32 words are COLUMN-major
 #: (F order: element (r, c) at `data + 4 * (c * rows + r)`), as the
@@ -865,7 +870,7 @@ comptime MEMBER_X_COO = 288230376151711744
 #: (umap/tsne_member.mojo) / XDECOMP_ISO_RECON / MANIFOLD_GRAPH_OUT / KERNEL_RIDGE_Y_TESTED
 #: (core/kernel_family_admit.mojo: set by the core admission), 2^58 MEMBER_X_COO; the bits named for one member
 #: family are read by that member only. A C caller sets none of them: capi/mojolearn_core_capi.mojo refuses a
-#: nonzero fit `flags` in words, and a call's flags are its query field only (ABI 8). Next free: 2^59.
+#: nonzero fit `flags` in words, and a call's flags are its query field only (ABI 8). 2^59 MEMBER_X_NONFINITE. Next free: 2^60.
 
 #: Element types of a `MemberMatrix`: THE ONE DTYPE TABLE (MEMBER_F32 .. MEMBER_TIMEDELTA, MEMBER_DTYPE_MASK and
 #: `member_dtype_bytes`) is in core/member_dtypes.mojo, imported back at the top of this module.

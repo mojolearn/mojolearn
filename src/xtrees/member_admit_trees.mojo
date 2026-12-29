@@ -5,17 +5,12 @@ admission for the forests, trees, ExtraTrees, Dart and IsolationForest (the GPU 
 entry's capability word, Dart / IsolationForest's admission, the forests' deviance targets after FIT_XY, Tree /
 ExtraTrees' weights), moved here unchanged (core/member_admit_linear.mojo's note). Family code (the trees unit's).
 Once per public call."""
-from core.member_abi import (
-    MemberMatrix, MemberPlan, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE,
-)
+from core.member_abi import MemberMatrix, MemberPlan
 from core.member_families import (
     MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_ISOLATION_FOREST,
 )
 from xtrees.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
-from ensemble.forest_calls import xf_caps
-from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
-from ensemble.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
 from isolation_forest.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
 from core.seam_words import seam_word
 from core.seam_admit_answers import seam_admit_value_with, seam_admit_after_xy_with, seam_admit_weights_with
@@ -24,19 +19,10 @@ from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WE
 
 def trees_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     """`member_host_x_deferred` on a GPU column (the caller answers False on the CPU column at compile time):
-    IsolationForest when its entry scans X on the device; the forests, Tree and ExtraTrees by the door's rule (the
-    fit's device scan; a predict on the resident route)."""
+    IsolationForest when its entry scans X on the device. (The forests, Tree and ExtraTrees are deferred on every
+    column before this is asked: lane w1101.)"""
     if plan.family == MEMBER_FAMILY_ISOLATION_FOREST:
         return (if_entry_caps(plan.route.entry) & IF_CAP_DEVICE_SCAN) != 0
-    if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
-            or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-        var caps = xf_caps(plan.route.entry)
-        if operation == MEMBER_OP_FIT:
-            return (caps & XF_CAP_DEVICE_SCAN) != 0
-        if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_SCORE:
-            # resident whichever engine the state holds (the sequential engine is resident only on an image
-            # with the ordered snapshot; parallel groves always)
-            return forest_route(False, caps) == FOREST_ROUTE_RESIDENT
     return False
 
 

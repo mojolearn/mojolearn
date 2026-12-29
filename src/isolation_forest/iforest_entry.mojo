@@ -71,7 +71,11 @@ from core.shared_slot import SharedSlot
 
 # v4 (lane alm-forest, 2026-11-24): the RUN loop address (IF_A_LOOP).
 # v5 (lane w707a): the warm start's words, IF_P_TREE_START among the RUN ints and the forest run's percentile float.
-comptime IF_ENTRY_ABI = "mojolearn.iforest_entry.v5"
+# v6: a forest's feature words (IF_OP_EXPORT, IF_OP_FOREST_RUN) may carry a split's missing side in bits 29 and 30
+# (isolation_forest/impl/missing_word.mojo; the plain column when the fit saw no NaN, so a forest saved before v6 reads
+# as it did), and IF_OP_RUN takes a NaN in its train and query words. A v5 image would refuse such a forest as "a split
+# outside its features", so the two are never paired.
+comptime IF_ENTRY_ABI = "mojolearn.iforest_entry.v6"
 """v2 (round 4): IF_P_SINGLE joined the RUN ints; IF_OP_EXPORT and IF_OP_FOREST_RUN.
 v3 (sweep-b, 2026-11-21): IF_P_DEVICES and IF_P_DEVICE_COUNT joined the RUN ints
 (a member's device plan, MEMBER-ABI-V2 item 28)."""
