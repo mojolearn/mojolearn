@@ -1663,8 +1663,7 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].machines[q].support = _copy_i32(call[].x, "a machine's support")
     elif block == KSVM_BLOCK_FP_ROWS:
-        # A fingerprint state's fitted rows (module docstring): BORROWED, not
-        # copied; the caller keeps them alive for the state's life. Float32
+        # A fingerprint state's fitted rows (module docstring), copied once here (`_fp_own`). Float32
         # counts are MinMax rows, bytes Tanimoto rows.
         var rows = call[].x
         var metric = FP_MINMAX if rows.dtype == MEMBER_F32 else FP_TANIMOTO
@@ -1676,9 +1675,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].fp_width = rows.cols
         slot[].fp_n = rows.rows
         slot[].fp_metric = metric
-        if slot[].fp_kernel >= 0:
-            # a state made with a fingerprint kernel code owns its rows (lane M-SVM, `_fp_own`): copied once here
-            _fp_own(slot)
+        _fp_own(slot)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a kernel SVM member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

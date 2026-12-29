@@ -573,8 +573,6 @@ def _csr_block(call: _Call, center: Bool, mean: Int, projection: Int, noise: Int
 
 
 def _csr_route(call: _Call, estimator: String) raises:
-    if not call[].route.has_second:
-        raise Error("TypeError: a " + estimator + " member reads a CSR X only on a route with the CSR entry")
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads a CSR X whole (no row or column index)")
 
@@ -1283,9 +1281,6 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
     var estimator = String("PCA")
     if not slot[].fitted:
         raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
-    if not call[].route.has_second:
-        raise Error("TypeError: a PCA member answers its covariance and scores only on a route with the "
-            + "decomposition provider")
     var d = slot[].features
     var nc = slot[].keep
     var scalars: List[Float64] = [slot[].noise, slot[].words[5], 0.0]

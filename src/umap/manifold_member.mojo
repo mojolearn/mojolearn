@@ -720,14 +720,11 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
     door's spectral-sample refusal (made here, where the door makes it: the
     caller's own test below is skipped for it, as for every start that is
-    not 'spectral'). It is decided by its code BEFORE the image test (audit
-    lane afam2-e): the C library's route carries the two x_decomp images for
-    every init (core/member_route_rows_fam2e.mojo `manifold_route_row`: the
-    route is resolved without the parameters), so behind that test a C fit
-    of 'multi_component' ran the pca start on zero image words. The Python
-    door never gives this start the images (bindings/member_manifold_boundary_door.mojo
-    :267, `init_words[0] > SPECTRAL`), so it answers exactly as before; a
-    'random' / 'pca' fit makes one compare more, once per fit."""
+    not 'spectral'). It is decided by its code before the images are read:
+    the route carries the two x_decomp images for every init, on both columns
+    (decomposition/member_route_rows_fam2e.mojo `manifold_route_row`: the
+    route is resolved without the parameters), and this start's image words
+    are zero."""
     var code = Int(slot[].params[MF_INIT_WORD])
     if code == MANIFOLD_INIT_SPECTRAL:
         return 0
@@ -754,9 +751,6 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     if code == MANIFOLD_INIT_COMPONENTS:
         umap_check_spectral_samples(False, n, nc)
         return MF_START_COMPONENTS
-    if not call[].route.has_second or not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a UMAP member's random, pca or array start needs the route's x_decomp images "
-            + "(second, third)")
     ref w = slot[].params
     var seed_word = _exact(slot, 2) & 0xFFFFFFFF
     var run = MRun()

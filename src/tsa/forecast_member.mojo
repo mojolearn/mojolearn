@@ -818,8 +818,6 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     var level = _F64P(unsafe_from_address=call[].params)[unsafe_offset=at] if count > at else 0.95
     if not (level > 0.0 and level < 1.0):
         raise Error("ValueError: ARIMA: level must be between 0 and 1, got " + String(level))
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): this ARIMA's route has no entry for the intervals")
     var batch = Int(slot[].scalars[1])
     var made = ForecastIntervals(batch, steps, 0, 1, False)
     var inner = MemberCall(call[].route, call[].state)

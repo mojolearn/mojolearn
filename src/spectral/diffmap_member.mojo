@@ -154,8 +154,6 @@ def diffmap_fit(call: _Call, k: Int, seed: Int, mut embedding: List[Float32],
         # its words, which say affinity='precomputed' for every caller of that helper), the shape as Python's tuple
         raise Error("mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy"
                     + " sparse matrix, got shape (" + String(n) + ", " + String(call[].x.cols) + ")")
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a DiffusionMap member's route holds no preparation entry")
     var preparation = SpectralPreparationDriver(call[].route.fourth.call)
     # the nonzero count and fill of the dense float32 X (the door scans its float64 widen: the same zeros and values)
     var nnz = preparation.count(SpectralCOOCountRequest(call[].x.data, n * n, False)) if n > 0 else 0

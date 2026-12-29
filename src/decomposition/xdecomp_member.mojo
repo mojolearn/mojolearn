@@ -1285,9 +1285,6 @@ def _derived_ipca(slot: _Slot, call: _Call) raises:
     var op = call[].block
     if op != _IPCA_COVARIANCE and op != _IPCA_PRECISION:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IncrementalPCA member derives query 1 (get_covariance) or 2 (get_precision)")
-    if not call[].route.has_second:
-        raise Error("TypeError: an IncrementalPCA member answers its covariance only on a route with the "
-            + "decomposition provider")
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
     if call[].dst.rows != d or call[].dst.cols != d:
@@ -3317,9 +3314,6 @@ def _error_norm_mcd(slot: _Slot, call: _Call) raises:
     var norm = Int(_mcd_option(call, 0, Float64(COV_NORM_FROBENIUS)))
     if norm != COV_NORM_FROBENIUS and norm != COV_NORM_SPECTRAL:
         raise Error("NotImplementedError: Only spectral and frobenius norms are implemented")
-    if not call[].route.has_second:
-        raise Error("TypeError: a " + estimator + " member answers error_norm only on a route with the x_prep "
-            + "transport")
     var flags = naive_bayes_route_image_flags[not MEMBER_ROUTE_COLUMN_HOST]()
     var dev_store = (flags & NB_ROUTE_DEV_STORE) != 0
     var plan = ClsRunPlan(call[].route.second, (flags & NB_ROUTE_OUT) != 0, (flags & NB_ROUTE_SCRATCH) != 0,
