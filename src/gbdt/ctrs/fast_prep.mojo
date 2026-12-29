@@ -62,7 +62,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_zero import enqueue_fill
-from core.transfer import transfer_download_list, transfer_upload_list
 from gbdt.ctrs.ctr import (
     CTR_BORDERS,
     CTR_BUCKETS,
@@ -530,33 +529,6 @@ def device_target_histogram(
     _ = _read_counts_wide(ctx, d_hist, hist_len, False, histogram)
     _ = d_counts^  # past the drain
     return histogram^
-
-
-def read_codes(
-    ctx: DeviceContext, mut codes: DeviceBuffer[DType.uint32], n: Int
-) raises -> List[UInt32]:
-    """The host copy of a device code column, for a caller that still runs
-    main's host drivers over it."""
-    # core/transfer.mojo (lane fx-dup-next, 2026-11-19): one copy into the
-    # list's own words. Gone: a pinned host buffer of the column per call, a
-    # zero fill of the list and a memcpy over it. The wait for an empty
-    # column is kept.
-    if n <= 0:
-        ctx.synchronize()
-        return List[UInt32]()
-    return transfer_download_list[DType.uint32](ctx, codes, n)
-
-
-def upload_codes(
-    ctx: DeviceContext, codes: List[UInt32]
-) raises -> DeviceBuffer[DType.uint32]:
-    """Host codes (main's `dense_category_code` loop) onto the device once
-    per feature, for the fast drivers when `CTR_ONEHOT_DEVICE` is off."""
-    # core/transfer.mojo (lane fx-dup-next, 2026-11-19): copied in place from
-    # the caller's list, one wait. Gone: a pinned host buffer of the column
-    # per feature and a memcpy into it.
-    var n = len(codes)
-    return transfer_upload_list[DType.uint32](ctx, codes, n, n)
 
 
 # --- the device min/max and the Uniform grid (CTR_INDEX_FUSED) ----------------
