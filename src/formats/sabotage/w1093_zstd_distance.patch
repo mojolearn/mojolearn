@@ -1,0 +1,8 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -590,3 +590,3 @@
+             if distance > 3:
+-                distance -= 3
++                distance -= 2  # SABOTAGE w1093-zstd-distance
+                 held.recent[2] = held.recent[1]

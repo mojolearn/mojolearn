@@ -13,7 +13,7 @@ The check is now the fit's own: the device grid (`x_linear/device.mojo`
     has_pos   some y > 0
     has_zero  some y == 0
 
-scikit-learn's rule (their `_check_y`; the message in `_expansion_linear.py` `_GLMBase.fit`): for 1 <= power < 2
+scikit-learn's rule (their `_check_y`; the message in `_expansion_linear.py` `_GLMBase.fit`): for 0 < power < 2
 the range fails when `min(y) < 0 or sum(y) <= 0`; with no negative target the
 sum is `<= 0` exactly when no target is positive, so that is `has_neg or not
 has_pos`. For power >= 2 it fails when `min(y) <= 0`: `has_neg or has_zero`.
@@ -40,7 +40,7 @@ def glm_ydom_bad(power: Float32, has_neg: Bool, has_pos: Bool, has_zero: Bool) -
     """True when the targets are outside the loss's range (see the header)."""
     if power >= Float32(2):
         return has_neg or has_zero
-    if power >= Float32(1):
+    if power > Float32(0):
         return has_neg or not has_pos
     return False
 

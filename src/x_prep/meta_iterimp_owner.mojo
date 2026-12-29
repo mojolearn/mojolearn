@@ -48,12 +48,10 @@ THE SAVE (lane iterimp-save, 2026-12-10; section "THE SAVE" below): a fitted sta
 the walk core/member_meta_archive.mojo saves and loads (model file, state blob, every adapter's pickle and copy), with
 the supplied estimator's step states as its nested states; a loaded state transforms with the same bits.
 
-C_PENDING (refused in words, never silently different; core/schema/ensemble_select.json): imputation_sequence_ and
-initial_imputer_ (fitted estimators as attributes: no ABI 9 value form hands out a state handle as an attribute,
-audit-p3-e1d SHARED NEED 8). A LabelPropagation / LabelSpreading step reads -1 as unlabeled (C43, the schema row's
-`unlabeled`; x_prep/iterimp_run.mojo `iterimp_unlabeled_codes`, wave34). (Lane w6-core:
-a DecisionTree* with splitter='random' is served, its tree made by name runs its inner ExtraTrees forest; a class_weight
-dict was served by nested-meta AUDIT H.)
+FITTED ESTIMATORS READ BACK (core/schema/ensemble_select.json): initial_imputer_ is a fitted SimpleImputer state the
+caller owns (`_initial_export`), imputation_sequence_ a result that holds each step's (ensemble/meta_admit_result.mojo).
+A LabelPropagation / LabelSpreading step reads -1 as unlabeled (C43, the schema row's `unlabeled`; x_prep/iterimp_run.mojo
+`iterimp_unlabeled_codes`).
 
 Cost (AGENTS.md "Care"): per construction one route read, one capability call and one NEW of the inner state; per
 fit the door's UNPACK words (a handful of lists over the columns), the kind's RUN, and ONCE the transform steps (the

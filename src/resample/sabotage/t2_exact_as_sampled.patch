@@ -1,22 +1,22 @@
 diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 --- a/resample/fn_entry.mojo
 +++ b/resample/fn_entry.mojo
-@@ -468,7 +468,7 @@
-         if m > 2:
-             others = _side_by_side(a, m, ny)
-             y = Int(host_list_ptr(others))
--        var exact = exact_sign_count(n, r, max(m, 2)) if first == 0 else 0
-+        var exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w602a): the enumeration replaced by sampling
-         if exact > 0:
-             count = exact
-         if q[unsafe_offset=_I_CAP + 1] < count:
-@@ -537,8 +537,7 @@
+@@ -625,7 +625,7 @@
+                 raise Error("ValueError: mojolearn " + where + ": the " + ("two " if m == 2 else "")
+                             + "samples must be PAIRED, the same length; "
+                             + "got n_x=" + String(nx) + ", n_y=" + String(cut.sizes[j]))
+-        exact = exact_sign_count(nx, r, max(m, 2)) if first == 0 else 0
++        exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w1092c): the enumeration replaced by sampling
+     else:
+         var pairings = q[unsafe_offset=_I_PTYPE] == 2
+         if m < 2 and not pairings:
+@@ -647,8 +647,7 @@
              exact = exact_pairing_count(nx, r, m)
          elif first == 0:
-             var ways = exact_partitions_count(sizes, r)
+             var ways = exact_partitions_count(cut.sizes, r)
 -            exact = ways[0]
 -            each = max(ways[1], 1)
-+            exact = 0 * ways[0]  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w793): the enumeration replaced by sampling
-         if m > 2 and not pairings:
-             # a statistic of the first sample sees who is in it and not how the rest is shared: the rest is one pool
-             ny = 0
++            exact = 0 * ways[0]  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w1092c): the enumeration replaced by sampling
+         # (a statistic of the first of more than two samples sees who is in it and not how the rest is shared: the rest is
+         # one pool)
+         form = _FORM_SPLIT if split else (_FORM_STILL if pairings and code != STAT_PEARSON else _FORM_POOL)

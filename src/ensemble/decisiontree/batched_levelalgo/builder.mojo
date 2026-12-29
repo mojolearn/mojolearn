@@ -52,6 +52,9 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import
     merge_split_candidates_kernel,
     launch_gather_sampled_order_kernel,
     launch_leaf_kernel,
+    launch_leaf_wide_kernels,  # audit w1092b: a leaf of more planes than the shared histogram holds
+    LEAF_SMEM_MAX_OUTPUTS,
+    LEAF_WIDE_WINDOW_BYTES,
     launch_leaf_target_moments_kernel,  # lane w702: a multi-output regressor's leaf moments
     launch_node_split_kernel,
     launch_finalize_pure_splits_kernel,
@@ -1601,6 +1604,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
     var leaf_moment_capacity: Int
     var leaf_d_moments: Optional[DeviceBuffer[DType.int64]]
     var leaf_h_moments: Optional[HostBuffer[DType.int64]]
+    #: (audit w1092b) the wide leaf's bins of one window of nodes (`_enqueue_wide_leaves`) and their bytes. None, 0 and
+    #: never touched by a fit whose leaf fits the leaf kernel's shared histogram
+    var leaf_wide_bytes: Int
+    var leaf_d_wide: Optional[DeviceBuffer[DType.uint8]]
 
     # --- MONO (lane w652): the constrained builder's state. `Optional` so the unconstrained builder (MONO False)
     # allocates NOTHING (as `labels_s` above); the host lists stay empty there and are never touched. -------------
@@ -1876,6 +1883,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         self.leaf_moment_capacity = 0
         self.leaf_d_moments = Optional[DeviceBuffer[DType.int64]]()
         self.leaf_h_moments = Optional[HostBuffer[DType.int64]]()
+        self.leaf_wide_bytes = 0
+        self.leaf_d_wide = Optional[DeviceBuffer[DType.uint8]]()
 
         # MONO (lane w652): the constrained builder's buffers, once per builder (a fit); none for MONO False
         self.mono_host_cst = List[Int32]()
@@ -3357,6 +3366,31 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             self.leaf_d_moments = Optional(ctx.enqueue_create_buffer[DType.int64](2 * n_nodes * n_out))
             self.leaf_h_moments = Optional(ctx.enqueue_create_host_buffer[DType.int64](2 * n_nodes * n_out))
 
+    def _enqueue_wide_leaves(
+        mut self, ctx: DeviceContext, n_nodes: Int, n_out: Int,
+        tp: MutPointer[SparseTreeNode[Self.O.DataT], MutUntrackedOrigin],
+        rp: MutPointer[InstanceRange, MutUntrackedOrigin],
+        lp: MutPointer[Scalar[Self.O.DataT], MutUntrackedOrigin],
+        leaf_argsp: MutPointer[LeafArgs[Self.O], MutUntrackedOrigin],
+    ) raises:
+        """(audit w1092b) `_enqueue_leaf_pass` for a leaf of more than LEAF_SMEM_MAX_OUTPUTS planes: windows of as many
+        nodes as LEAF_WIDE_WINDOW_BYTES of bins hold (one at least), each window's bins zeroed, counted and read in
+        that order on the one queue, so every window uses the same bytes. The buffer grows as `_ensure_leaf_capacity`
+        grows its own (the previous tree's leaf pass has drained)."""
+        var node_bytes = n_out * size_of[Self.O.BinT]()
+        var span = min(n_nodes, max(1, LEAF_WIDE_WINDOW_BYTES // node_bytes))
+        if span * node_bytes > self.leaf_wide_bytes:
+            self.leaf_wide_bytes = span * node_bytes
+            self.leaf_d_wide = Optional(ctx.enqueue_create_buffer[DType.uint8](span * node_bytes))
+        var counts = self.leaf_d_wide.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        var at = 0
+        while at < n_nodes:  # driver-loop: over the tree's launch windows
+            launch_leaf_wide_kernels[Self.O, sampled_labels = Self.sampled_labels, cover = Self.O.BinT.weighted](
+                ctx, tp.unsafe_offset(at), rp.unsafe_offset(at), lp.unsafe_offset(at * n_out), counts,
+                min(span, n_nodes - at), n_out, leaf_argsp,
+            )
+            at += span
+
     def _enqueue_leaf_pass(
         mut self,
         ctx: DeviceContext,
@@ -3409,6 +3443,11 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
                     min(span, n_nodes - at), n_out, leaf_argsp,
                 )
                 at += span
+        comptime if Self.O.BinT.is_classification or Self.O.leaf_reads_self:
+            # audit w1092b: more planes than the shared histogram holds (one compare a tree)
+            if n_out > LEAF_SMEM_MAX_OUTPUTS:
+                self._enqueue_wide_leaves(ctx, n_nodes, n_out, tp, rp, lp, leaf_argsp)
+                return
         var begin = 0
         while begin < n_nodes:
             var end = min(begin + batch, n_nodes)

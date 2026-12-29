@@ -166,7 +166,7 @@ def _transformer_bwd(c: OracleCase) raises -> List[List[Float64]]:
     a.append(Int(dy.unsafe_ptr()))
     for i in range(10):  # small-loop(ten gradient addresses)
         a.append(Int(grads[i].unsafe_ptr()))
-    _backward_run(a, b, l, dm, nh, nkv, hd, it, c.word("WINDOW", 0))
+    _backward_run(a, b, l, dm, nh, nkv, hd, it, c.word("WINDOW", 0), BlockOptions())
     _ = x^
     _ = w^
     _ = dy^

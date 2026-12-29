@@ -40,6 +40,14 @@ from formats.formats_dicom import dicom_parse
 from formats.jpeg_frames import jpeg_decode_frame
 from formats.formats_analyze import _mat_find
 from formats.formats_afni import afni_open
+from checks.native_tests.packed_real_files import (
+    real_zstd_text, real_zstd_streams, real_zstd_frames, real_zstd_blocks, real_zstd_dictionary, real_compress_wide,
+    real_compress_clear, real_cdf5,
+)
+from formats.netcdf_read import nc_from_bytes, nc_runs, nc_gathered
+from formats.compress_read import lzw_unpacked
+from formats.lzf import LzfBytes, lzf_decoded
+from formats.zstd_read import zstd_unpacked, xxh64
 from formats.formats_entry import _like_bytes, _like_of
 from formats.formats_scale import mi_label_layout
 
@@ -501,6 +509,156 @@ def test_damaged_inputs() raises:
 
 def test_hand_cases() raises:
     check_cases("safe input: one hand-made case per gap fixed", 7, _hand)
+
+
+def _packed(which: Int) -> List[UInt8]:
+    """The hand-written packed texts of core/schema/verify_lanes.d/file_formats_w1093.json, whose notes work them out: the zstd
+    frame, the `.Z` file and the lzf chunk."""
+    if which == 0:
+        var zstd: List[UInt8] = [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x10, 0x65, 0x00, 0x00, 0x72, 0x00, 0x01, 0x81, 0x21, 0xDC, 0x08,
+            0x01, 0x00, 0x17, 0x8E, 0x08]
+        return zstd^
+    if which == 1:
+        var lzw: List[UInt8] = [0x1F, 0x9D, 0x90, 0x01, 0x04, 0x04, 0x1C, 0x38, 0x00, 0x20, 0x00, 0x00, 0x05, 0x00]
+        return lzw^
+    var lzf: List[UInt8] = [0x02, 0x01, 0x02, 0x03, 0xE0, 0x01, 0x02, 0x00, 0x04]
+    return lzf^
+
+
+def _unpacked(which: Int, var bytes: List[UInt8]) raises -> List[UInt8]:
+    if which == 0:
+        return zstd_unpacked(bytes, String("check.zst"))
+    if which == 1:
+        return lzw_unpacked(bytes, String("check.Z"))
+    var text = List[UInt8](length=14, fill=UInt8(0))
+    var n = lzf_decoded(LzfBytes(bytes.unsafe_ptr()), len(bytes), LzfBytes(text.unsafe_ptr()), len(text))
+    _ = len(bytes)  # read through its words above
+    text.resize(n, UInt8(0))
+    return text^
+
+
+def test_packed_texts() raises:
+    """The three texts, and every damaged copy of their files an answer or a refusal."""
+    var want: List[List[UInt8]] = [[1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 0, 0, 1], [1, 2, 1, 2, 1, 2, 1, 3, 5],
+        [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 4]]
+    for which in range(3):  # small-loop(the three forms)
+        var got = _unpacked(which, _packed(which))
+        require(len(got) == len(want[which]), "packed form " + String(which) + ": " + String(len(got)) + " bytes")
+        for k in range(len(got)):  # small-loop(the text's bytes)
+            require(got[k] == want[which][k], "packed form " + String(which) + ": byte " + String(k))
+        var cases = damaged_cases(_packed(which), 1093, _CASES)
+        for k in range(_CASES):  # small-loop(a few dozen bytes each)
+            try:
+                _ = _unpacked(which, cases[k].copy())
+            except:
+                pass
+
+
+def test_packed_bounds() raises:
+    """A length, a table's size, a stream's place, a code width: each number the file gives past what it may be is refused in
+    its own words, before it sizes or places anything. Six zstd frames, which state one segment and their length in a byte
+    (a block's three bytes are its size x 8 + 4 (compressed) + 1 (the last)), a `.Z` file and an lzf chunk of 14 bytes:
+      0  the copy 'abc' in a frame of 2 bytes
+      1  no literals, one sequence, its literals lengths' own table of 2^(5 + 5) states
+      2  4 literals in 8 bytes, 2 + 4 + 4 x 16 + 8 x 2^14: a tree of 2 bytes and 4 streams, the first of 65535 bytes
+      3  a sequence in the table of the block before the first
+      4  a literal of a byte in the tree of the block before the first, 3 + 1 x 16 + 1 x 2^14
+      5  a frame of the dictionary 5
+      6  codes of at most 17 bits
+      7  a byte, then a copy of 264 from 1 back."""
+    var files: List[List[UInt8]] = [
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x02, 0x19, 0x00, 0x00, 0x61, 0x62, 0x63],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x01, 0x25, 0x00, 0x00, 0x00, 0x01, 0x80, 0x05],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x04, 0x5D, 0x00, 0x00, 0x46, 0x00, 0x02, 0x81, 0x21, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x01, 0x1D, 0x00, 0x00, 0x00, 0x01, 0xC0],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x01, 0x25, 0x00, 0x00, 0x13, 0x40, 0x00, 0x01],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x21, 0x05, 0x01, 0x09, 0x00, 0x00, 0x61],
+        [0x1F, 0x9D, 0x91],
+        [0x00, 0x01, 0xE0, 0xFF, 0x00]]
+    var words: List[String] = [
+        String("a frame of more than the 2 bytes its header says"),
+        String("an FSE table of more states than its code can have"),
+        String("literals cut short"),
+        String("sequences in the table of a block before them, which has none"),
+        String("literals in the tree of a block before them, which has none"),
+        String("written with a dictionary"),
+        String("codes of at most 17 bits"),
+        String("more text than a chunk")]
+    for which in range(8):  # small-loop(a dozen bytes each)
+        var said = String("")
+        try:
+            _ = _unpacked(max(which - 5, 0), files[which].copy())
+        except error:
+            said = String(error)
+        require(said.find(words[which]) >= 0, "packed bound " + String(which) + ": '" + words[which] + "' expected, got '"
+            + said + "'")
+
+
+def test_xxh64() raises:
+    """XXH64 with the seed 0 of nothing, of 'abc' and of 39 bytes (one stripe, no word, a half word and three bytes behind
+    it): the published values, the third the xxhash package's own (4.1.0)."""
+    var none = List[UInt8]()
+    require(xxh64(none) == UInt64(0xEF46DB3751D8E999), "XXH64 of nothing")
+    require(xxh64(mi_text_bytes("abc")) == UInt64(0x44BC2CF5AD770999), "XXH64 of abc")
+    require(xxh64(mi_text_bytes("Nobody inspects the spammish repetition")) == UInt64(0xFBCEA83C8A378BF1), "XXH64 of 39 bytes")
+
+
+def _of_hex(text: String) -> List[UInt8]:
+    var digits = text.as_bytes()
+    var out = List[UInt8](capacity=len(digits) // 2)
+    for k in range(0, len(digits) - 1, 2):  # small-loop(a few kilobytes)
+        var byte = 0
+        for j in range(2):  # small-loop(two digits, lower case)
+            var d = Int(digits[k + j])
+            byte = 16 * byte + (d - 48 if d < 58 else d - 87)
+        out.append(UInt8(byte))
+    return out^
+
+
+def test_real_packed_files() raises:
+    """Files the reference writers made (checks/native_tests/packed_real_files.mojo), each text's length and the sum of its
+    bytes as its writer said them: zstd's Huffman trees in FSE codes, sequences in tables of their own and of the block before
+    them, four streams of literals, several frames and blocks, a skippable frame, checksums; compress's codes of 9 to 13 bits
+    and its cleared table. A frame written with a dictionary is refused."""
+    var files: List[String] = [real_zstd_text(), real_zstd_streams(), real_zstd_frames(), real_zstd_blocks(),
+        real_compress_wide(), real_compress_clear()]
+    var lengths: List[Int] = [1819, 1500, 900, 1600, 9000, 86000]
+    var sums: List[Int] = [162169, 164759, 73072, 130611, 67637, 8563404]
+    for which in range(6):  # small-loop(the files)
+        var got = _unpacked(0 if which < 4 else 1, _of_hex(files[which]))
+        var total = 0
+        for k in range(len(got)):  # small-loop(at most 86000 bytes)
+            total += Int(got[k])
+        require(len(got) == lengths[which] and total == sums[which], "real packed file " + String(which) + ": "
+            + String(lengths[which]) + " bytes of the sum " + String(sums[which]) + ", got " + String(len(got)) + " and "
+            + String(total))
+    var said = String("")
+    try:
+        _ = _unpacked(0, _of_hex(real_zstd_dictionary()))
+    except error:
+        said = String(error)
+    require(said.find("written with a dictionary") >= 0, "a frame of a dictionary: '" + said + "'")
+
+
+def test_real_cdf5() raises:
+    """The 64-bit data file netCDF4 wrote: two record variables, so a record is 24 bytes of a and 3 of b padded to 4, and a
+    fixed one."""
+    var f = nc_from_bytes(String("check.nc"), _of_hex(real_cdf5()))
+    require(f.record_size == 28, "a record is 28 bytes, got " + String(f.record_size))
+    var names: List[String] = [String("a"), String("b"), String("c")]
+    var sizes: List[Int] = [8, 1, 4]
+    var base = 1099511627776.0  # 2^40
+    var want: List[List[Float64]] = [[base, base + 1.0, base + 2.0, base + 3.0, base + 4.0, base + 5.0],
+        [1.0, 2.0, 3.0, 250.0, 251.0, 252.0], [0.5, 1.5, -2.0]]
+    for which in range(3):  # small-loop(the variables)
+        var k = f.var_index(names[which])
+        require(k >= 0, "the variable '" + names[which] + "'")
+        var runs = nc_runs(f, f.vars[k])
+        require(runs.runs * runs.values == len(want[which]), "the values of '" + names[which] + "'")
+        require(len(nc_gathered(f, f.vars[k], runs)) == len(want[which]) * sizes[which], "the bytes of '" + names[which] + "'")
+        for i in range(len(want[which])):  # small-loop(at most six values)
+            var at = runs.begin + (i // runs.values) * runs.stride + (i % runs.values) * sizes[which]
+            require(f.number(f.vars[k].nc_type, at) == want[which][i], "'" + names[which] + "' value " + String(i))
 
 
 def main() raises:

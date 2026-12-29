@@ -4,10 +4,10 @@
 """`svrFit` / `svrPredict`, the epsilon-SVR entry points, dense FP32.
 
 Reference: `cuml/cpp/src/svm/svr_impl.cuh` + `svr.cu` (cuML v26.08.00):
-`svrFitX` (dense) and the `SVR` class's `fit`. NOT implemented: `svrFitSparse`
-and the CSR arms, which this surface has no shape for at all, and the
-PRECOMPUTED kernel and the weighted `InitPenalty` arm behind
-`sample_weight`, which `check_rung1_scope` refuses by name.
+`svrFitX` (dense) and the `SVR` class's `fit`; the weighted `InitPenalty` arm
+behind `sample_weight` takes the caller's per-row bounds (`c_rows`). NOT
+implemented: `svrFitSparse` and the CSR arms, which this surface has no shape
+for at all (a sparse X arrives dense).
 
 WHAT `svrFit` IS, AND WHAT IT IS NOT
 ------------------------------------
@@ -85,7 +85,6 @@ def svr_fit_borrowed(
     mut trace: SmoTrace,
     mut status: List[Int32],
     scale_gamma: Bool,
-    has_sample_weight: Bool = False,
     kernel_tile_byte_limit: Int = 1 << 30,
     block_solve_threads: Int = 0,
     record_iterations: Bool = False,
@@ -138,7 +137,7 @@ def svr_fit_borrowed(
             "svr_fit: svmType must be EPSILON_SVR (" + String(EPSILON_SVR) + ") or NU_SVR ("
             + String(NU_SVR) + "), got " + String(param.svmType)
         )
-    check_rung1_scope(param, kp, has_sample_weight)
+    check_rung1_scope(param, kp)
     check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: the host List copy of X and its serial check_finite_list walk (DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr: one copy to the device, the finite word on the stream; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     check_finite_list(targets_host, "labels")

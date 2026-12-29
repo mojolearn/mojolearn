@@ -35,12 +35,9 @@ the two share only the seam functions themselves (`ftz`,
 `identical_sin`, `identical_cos`, `identical_fmax`, `identical_silu`,
 `portable_powf`), by design.
 
-**NOTHING IN THIS FILE HAS BEEN COMPILED OR RUN.** It was written on
-2026-08-25 by a lane that is forbidden to execute anything. Every statement
-below about what it computes is CONSTRUCTION; every statement about what
-that would mean across vendors is PREDICTION. No claim here is measured, and
-in particular no sentence in this file says the block is bit-identical
-across vendors, because no leg has run.
+The checks of this file are `transformer/checks/transformer_check.mojo` (every
+stage against the host oracle) and the fault arms listed with it in
+`tools/identity_lanes/neural.checks`.
 
 WHAT THIS FILE DOES NOT REBUILD, PER CONTRACT SECTION 0
 ---------------------------------------------------------
@@ -409,10 +406,12 @@ from transformer.block_options import (
     NORM_LAYERNORM,
     NORM_RMSNORM,
     NORM_RMSNORM_OFFSET,
+    ROPE_SCALING_DYNAMIC,
     ROPE_SCALING_LINEAR,
     ROPE_SCALING_LLAMA3,
     rope_angle_domain,
 )
+from transformer.rope_scaling import rope_follows_length, rope_length_key, rope_scaled_inv_freq  # lane w1088
 
 
 # ===========================================================================
@@ -1569,6 +1568,25 @@ and the width (twice the bytes at d_model 768; four times the `aexp` bytes
 at L doubled), and is thirty queued fills and one wait at any shape."""
 
 
+struct LlamaQkRaw(Movable):
+    """The queries and keys before `qk_norm`'s RMSNorm, which the backward
+    reads, and that norm's sum of squares a head. A call swaps `q` with the
+    stages' `q_proj` (and `k` with `k_proj`) after the projection and norms
+    from one buffer into the other, so nothing is copied; every word is
+    written before it is read, so nothing is filled."""
+
+    var q: DeviceBuffer[DType.float32]  # [M, n_heads*head_dim]
+    var k: DeviceBuffer[DType.float32]  # [M, n_kv*head_dim]
+    var q_sumsq: DeviceBuffer[DType.float32]  # [M * n_heads]
+    var k_sumsq: DeviceBuffer[DType.float32]  # [M * n_kv]
+
+    def __init__(out self, ctx: DeviceContext, m: Int, dims: LlamaDims) raises:
+        self.q = ctx.enqueue_create_buffer[DType.float32](m * dims.q_width())
+        self.k = ctx.enqueue_create_buffer[DType.float32](m * dims.kv_width())
+        self.q_sumsq = ctx.enqueue_create_buffer[DType.float32](m * dims.n_heads)
+        self.k_sumsq = ctx.enqueue_create_buffer[DType.float32](m * dims.n_kv)
+
+
 struct LlamaDeviceStages(Movable):
     """Every recorded stage of one block call, contract section 9, in card
     order, in the layouts that section names. `M = B * L` token-major rows.
@@ -1623,12 +1641,10 @@ struct LlamaDeviceStages(Movable):
     var qbh: DeviceBuffer[DType.float32]  # [L, head_dim]     (no tag)
     var kbh: DeviceBuffer[DType.float32]  # [s_max, head_dim] (no tag)
     var sbh: DeviceBuffer[DType.float32]  # [L, s_max]        (no tag)
-    var qk_sumsq: DeviceBuffer[DType.float32]  # [M * n_heads]  (no tag)
-    """DEVIATION 2946 (lane/block-options): the per-head sum of squares
-    scratch of the q/k RMSNorm under `qk_norm`; an internal, never
-    recorded, sized for q (`n_heads >= n_kv`). Allocated always because it
-    is `M * n_heads` floats and a conditional field is a second struct
-    shape to get wrong."""
+    var qk_raw: Optional[LlamaQkRaw]
+    """DEVIATION 2946 (lane/block-options): q and k before the RMSNorm of
+    `qk_norm` and the norm's sums of squares, untagged; made by the first
+    call under the option, None on every other block."""
     var gemm_workspace: GemmWorkspace
     var int15: Optional[LlamaInt15Stage]
     """lane/lowbit-blocks: the profile's per-call scratch, created by the
@@ -1782,7 +1798,7 @@ struct LlamaDeviceStages(Movable):
         self.qbh = _zeros[False](ctx, l * hd, arena)
         self.kbh = _zeros[False](ctx, sc * hd, arena)
         self.sbh = _zeros[False](ctx, sbh_n, arena)
-        self.qk_sumsq = _zeros[False](ctx, m * nh, arena)
+        self.qk_raw = Optional[LlamaQkRaw]()
         self.attn_prefer_eager = False
         self.attn_recompute_backward = False
         self.attn_forward_status = -1
@@ -1792,7 +1808,7 @@ struct LlamaDeviceStages(Movable):
         self.attn_fwd_scan = AttnFwdScan()
         self.refuse_batch = Optional[DeviceNonfiniteBatch]()
 
-        # All 30 buffers are owned by self through this fence. Preserve every
+        # All 29 buffers are owned by self through this fence. Preserve every
         # zero fill, but submit them together instead of waiting per buffer.
         step_count_sync()
         ctx.synchronize()
@@ -1863,8 +1879,6 @@ struct LlamaDeviceStages(Movable):
         self.kbh.enqueue_fill(Float32(0))
         step_count_launch()
         self.sbh.enqueue_fill(Float32(0))
-        step_count_launch()
-        self.qk_sumsq.enqueue_fill(Float32(0))
         self.attn_prefer_eager = False
         self.attn_recompute_backward = False
         self.attn_forward_status = -1
@@ -2249,8 +2263,9 @@ def llama_norm(
 #
 # `attention_scaling` is EXACTLY 1.0 for `rope_type = "default"`
 # (`compute_default_rope_parameters` :105 `attention_factor = 1.0`), so the
-# multiply at :124-125 is bit-inert on every finite input and both zero signs
-# and IS NOT SPELLED. Contract section 3, DEVIATION 810.
+# multiply at :124-125 is bit-inert on every finite input and both zero signs.
+# Contract section 3, DEVIATION 810. (yarn and longrope have another factor:
+# transformer/rope_scaling.mojo.)
 #
 # `cat(freqs, freqs)` is a COPY and is not materialized: only `[p_max, half]`
 # is stored and column `j` of a head reads table column `j % half`.
@@ -2314,9 +2329,13 @@ def llama_rope_inv_freq_scaled_host(
     `((1 - s) * inv_l) / factor + s * inv_l` with `s = (old / wl - low) /
     (high - low)`, products through `pinned_mul`, the final add UNFUSED.
     `attention_factor` is 1.0 for all three, so nothing scales cos or sin.
+    dynamic, yarn and longrope: transformer/rope_scaling.mojo, one body for
+    every column.
     """
     if rope_dim <= 0 or rope_dim % 2 != 0:
         raise Error("transformer: rope needs an even positive rope_dim")
+    if opts.rope_scaling >= ROPE_SCALING_DYNAMIC:
+        return rope_scaled_inv_freq(opts, rope_dim, rope_length_key(opts, 0))
     var half = rope_dim // 2
     var out = List[Float32]()
     var theta = opts.rope_theta
@@ -2386,8 +2405,14 @@ def llama_rope_table_kernel(
     inv_freq: MutPointer[Float32, MutAnyOrigin],
     p_max_in: Int32,
     half_in: Int32,
+    attention: Float32,
 ):
     """S7 and S8. One thread per `(position, frequency)` cell.
+
+    `attention` multiplies both (the reference's `* self.attention_scaling`,
+    :124-125; lane w1088): exactly 1.0 but for yarn and longrope
+    (transformer/rope_scaling.mojo), where the product is the other factor's
+    bits.
 
     S7, PRODUCT: `identical_mul(Float32(abs_pos), inv_freq[i])`. In the reference this
     is a `k = 1` matmul in FP32 with autocast explicitly disabled
@@ -2423,8 +2448,8 @@ def llama_rope_table_kernel(
     var angle = ftz(
         identical_mul(Float32(pos), ftz(inv_freq.unsafe_load(f)))
     )
-    cos_tab.unsafe_store(i, ftz(identical_cos(angle)))
-    sin_tab.unsafe_store(i, ftz(identical_sin(angle)))
+    cos_tab.unsafe_store(i, ftz(identical_mul(ftz(identical_cos(angle)), attention)))
+    sin_tab.unsafe_store(i, ftz(identical_mul(ftz(identical_sin(angle)), attention)))
 
 
 struct LlamaRopeTable(Movable):
@@ -2459,6 +2484,11 @@ struct LlamaRopeTable(Movable):
     var inv_freq: DeviceBuffer[DType.float32]  # [half]
     var cos: DeviceBuffer[DType.float32]  # [p_max, half]
     var sin: DeviceBuffer[DType.float32]  # [p_max, half]
+    var reach: Int
+    """The end a call may have without a look at the table (`fit`): `p_max`,
+    or 0 for a table that follows the sequence's length."""
+    var key: Int
+    """`rope_length_key` of the table held."""
 
     def __init__(
         out self,
@@ -2506,6 +2536,8 @@ struct LlamaRopeTable(Movable):
         self.half = self.rope_dim // 2
         self.p_max = p_max
         self.theta = opts.rope_theta
+        self.reach = 0 if rope_follows_length(opts) else p_max
+        self.key = rope_length_key(opts, 0)
         var inv = llama_rope_inv_freq_scaled_host(opts, self.rope_dim)
         llama_refuse_rope_angle_domain(inv, p_max)
         self.inv_freq = _upload(ctx, inv, arena)
@@ -2518,11 +2550,50 @@ struct LlamaRopeTable(Movable):
             self.inv_freq.unsafe_ptr(),
             Int32(p_max),
             Int32(self.half),
+            ftz(opts.rope_attention),
             grid_dim=(_grid(p_max * self.half), 1, 1),
             block_dim=(LLAMA_TPB, 1, 1),
         )
         step_count_sync()
         ctx.synchronize()
+
+    def fit(mut self, ctx: DeviceContext, opts: BlockOptions, end: Int) raises:
+        """The table of a call that ends past `reach` (lane w1088;
+        transformer/rope_scaling.mojo): refused past `p_max`, else the table
+        of a dynamic or longrope record, rebuilt when it scales that length
+        another way than the table held. One launch and one upload then,
+        nothing for a call of the same word. Every other record's `reach` is
+        `p_max`, the compare the block's forward made before: it pays
+        nothing. `opts` is the record the table was made with. A dynamic
+        table holds the rows up to its own length: a longer call has another
+        word. The upload waits for the queue, so the frequencies it replaces
+        are read no more."""
+        if end > self.p_max:
+            raise Error(
+                String("llama_decoder_layer_forward: absolute position ")
+                + String(end - 1)
+                + " is past the rotary table's p_max "
+                + String(self.p_max)
+            )
+        var key = rope_length_key(opts, end)
+        if key == self.key:
+            return
+        var inv = rope_scaled_inv_freq(opts, self.rope_dim, key)
+        llama_refuse_rope_angle_domain(inv, self.p_max)
+        var rows = min(self.p_max, key) if opts.rope_scaling == ROPE_SCALING_DYNAMIC else self.p_max
+        self.inv_freq = _upload(ctx, inv)
+        step_count_launch()
+        ctx.enqueue_function[llama_rope_table_kernel](
+            self.cos.unsafe_ptr(),
+            self.sin.unsafe_ptr(),
+            self.inv_freq.unsafe_ptr(),
+            Int32(rows),
+            Int32(self.half),
+            ftz(opts.rope_attention),
+            grid_dim=(_grid(rows * self.half), 1, 1),
+            block_dim=(LLAMA_TPB, 1, 1),
+        )
+        self.key = key
 
 
 # ===========================================================================
@@ -4780,21 +4851,21 @@ def llama_attention_forward(
     # vector of q (and of k below), BEFORE RoPE, `M * n_heads` rows of
     # width `head_dim` in the token-major layout, the shared `[head_dim]`
     # weight, the block's eps, the block's RMSNorm form (plain or Gemma's
-    # offset), no bias. Written into `q_rope` as a TEMPORARY and copied
-    # back over `q_proj` (a device copy, not a seam; `q_rope` is
-    # overwritten by RoPE below and one buffer may not be both operands of
-    # one launcher under Mojo's exclusivity rule). The sum of squares goes
-    # to the untagged `qk_sumsq` scratch. Recorded INTO `q_proj.out`.
+    # offset), no bias. The projection stays in `qk_raw` (the backward
+    # reads it) and the norm writes `q_proj` from there. Recorded INTO
+    # `q_proj.out`.
     if opts.qk_norm:
+        if not stages.qk_raw:
+            stages.qk_raw = Optional[LlamaQkRaw](LlamaQkRaw(ctx, m, dims))
+        swap(stages.q_proj, stages.qk_raw.value().q)
         # `w.norm1_b` fills the bias slot and is NEVER READ (has_bias is
         # False); one buffer may not be two arguments of one call.
+        ref raw = stages.qk_raw.value()
         llama_norm(
-            ctx, stages.qk_sumsq, stages.q_rope, stages.q_proj, w.qn_w,
+            ctx, raw.q_sumsq, stages.q_proj, raw.q, w.qn_w,
             w.norm1_b, m * dims.n_heads, hd, opts.norm_eps, opts.qk_norm_kind(),
             False,
         )
-        step_count_d2d()
-        ctx.enqueue_copy(dst_buf=stages.q_proj, src_buf=stages.q_rope)
     trace.record_device[DType.float32](
         ctx, prefix + ".q_proj.out", stages.q_proj, m * qw
     )
@@ -4815,12 +4886,12 @@ def llama_attention_forward(
             block_dim=(LLAMA_TPB, 1, 1),
         )
     if opts.qk_norm:
+        swap(stages.k_proj, stages.qk_raw.value().k)
+        ref raw = stages.qk_raw.value()
         llama_norm(
-            ctx, stages.qk_sumsq, stages.k_rope, stages.k_proj, w.kn_w,
+            ctx, raw.k_sumsq, stages.k_proj, raw.k, w.kn_w,
             w.norm2_b, m * nkv, hd, opts.norm_eps, opts.qk_norm_kind(), False,
         )
-        step_count_d2d()
-        ctx.enqueue_copy(dst_buf=stages.k_proj, src_buf=stages.k_rope)
     trace.record_device[DType.float32](
         ctx, prefix + ".k_proj.out", stages.k_proj, m * kw
     )
@@ -5340,8 +5411,6 @@ def llama_decoder_layer_forward_planted(
     order, under `prefix`. Tags must be UNIQUE within a trace
     (`core/identity_trace.mojo`'s tag invariant), so the DRIVER supplies the
     prefix -- one per block call -- and it carries no machine property.
-
-    **NOTHING BELOW HAS BEEN COMPILED OR RUN.** Read the header.
     """
     var dims = stages.dims.copy()
     dims.validate()
@@ -5421,13 +5490,8 @@ def llama_decoder_layer_forward_planted(
             "llama_decoder_layer_forward: this call's key span exceeds the"
             " stages' attention buffers"
         )
-    if pos0 + l > rope.p_max:
-        raise Error(
-            String("llama_decoder_layer_forward: absolute position ")
-            + String(pos0 + l - 1)
-            + " is past the rotary table's p_max "
-            + String(rope.p_max)
-        )
+    if pos0 + l > rope.reach:
+        rope.fit(ctx, w.opts, pos0 + l)
     # DEVIATION 2933 (lane/block-options): the model's declared ceiling;
     # the rotary reduction's ANGLE domain was enforced when the table was
     # built, which is the only place it can be.

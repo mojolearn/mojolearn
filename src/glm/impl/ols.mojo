@@ -74,10 +74,9 @@ WHAT IS STILL REFUSED HERE, AND WHY EACH ONE IS HONEST
                                     are served above.
     algo = 2 (lstsqQR)              not written.
     algo = 3 (lstsqSvdQR)           not written.
-    fit_intercept / normalize       `preProcessData` / `postProcessData`
-                                    are not called from here; the intercept
-                                    is the Python layer's host centering
-                                    (DEVIATION 517). See below.
+
+The intercept (`preProcessData` / `postProcessData`) is the caller's: it
+centers X and y before this layer. See below.
 
 WHICH ALGO IS "THEIR DEFAULT" DEPENDS ON WHICH DOOR YOU COME IN
 ----------------------------------------------------------------
@@ -101,12 +100,10 @@ wrapped around the solver. cuML's default Python fit is
       -> postProcessData  (intercept = mean(y) - mu_X . coef; then UNDO the
                      centering of X and y in place)
 
-This implementation refuses `fit_intercept` and defaults it to False, so what it
-mirrors is the `fit_intercept=False` BRANCH of the Python default path --
-which on their side skips both wrappers and sets `*intercept = 0`
-(`ols.cuh:156`). It is a real arm of theirs; it is not the arm a Python user
-lands on without asking. `python/mojolearn/linear_model.py` does the
-centering on the host instead and says so (DEVIATION 517).
+What this layer is, is the `fit_intercept=False` BRANCH of that path, which on
+their side skips both wrappers and sets `*intercept = 0` (`ols.cuh:156`).
+LinearRegression's fit centers X and y before it and forms the intercept after
+it (`glm/estimator.mojo` `ols_fit_resident_host`).
 
 SAMPLE WEIGHTS ARE A RESCALE, NOT A SOLVER (`ols.cuh:99-110`, `:129-141`)
 --------------------------------------------------------------------------
@@ -135,12 +132,9 @@ least squares IS an unweighted least squares on rescaled rows. No solver
 learns about weights, which is why this closes at the door and not in
 `lstsq_eig`.
 
-WEIGHTS AND `fit_intercept` TOGETHER ARE STILL REFUSED. Theirs computes
-WEIGHTED column means in `preProcessData` (`raft::stats::weightedMean`,
-`preprocess.cuh:95-97`, `:110-112`), which is a different centering from the
-unweighted one, and `preProcessData` is not called from here at all. A
-caller who asks for both gets the `fit_intercept` refusal, which is the
-existing one.
+WEIGHTS AND AN INTERCEPT TOGETHER need the WEIGHTED column means
+(`raft::stats::weightedMean`, `preprocess.cuh:95-97`, `:110-112`): the
+caller that centers takes them.
 
 IDENTITY. The six weight kernels are one thread per cell with no fold, so
 their block width is SCHEDULING; the one sqrt is `identical_sqrt` and the
@@ -198,8 +192,6 @@ def ols_fit(
     n_rows: Int,
     n_cols: Int,
     algo: Int = OLS_ALGO_EIG,
-    fit_intercept: Bool = False,
-    normalize: Bool = False,
     elem_tpb: Int = OLS_ELEM_TPB,
 ) raises:
     """`olsFit`, their guards and their dispatch, in their order, unweighted.
@@ -218,7 +210,7 @@ def ols_fit(
     var off = IdentityTrace.disabled()
     ols_fit_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        n_rows, n_cols, off, algo, fit_intercept, normalize, elem_tpb,
+        n_rows, n_cols, off, algo, elem_tpb,
     )
 
 
@@ -239,8 +231,6 @@ def ols_fit_traced(
     n_cols: Int,
     mut trace: IdentityTrace,
     algo: Int = OLS_ALGO_EIG,
-    fit_intercept: Bool = False,
-    normalize: Bool = False,
     elem_tpb: Int = OLS_ELEM_TPB,
 ) raises:
     """`olsFit` with the DEVIATION 527 stage card, unweighted.
@@ -255,8 +245,7 @@ def ols_fit_traced(
     ctx.synchronize()
     ols_fit_weighted_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        no_weights, False, n_rows, n_cols, trace, algo, fit_intercept,
-        normalize, elem_tpb,
+        no_weights, False, n_rows, n_cols, trace, algo, elem_tpb,
     )
     _ = no_weights^
 
@@ -278,8 +267,6 @@ def ols_fit_weighted(
     n_rows: Int,
     n_cols: Int,
     algo: Int = OLS_ALGO_EIG,
-    fit_intercept: Bool = False,
-    normalize: Bool = False,
     elem_tpb: Int = OLS_ELEM_TPB,
 ) raises:
     """`olsFit` with `sample_weight != nullptr`. The untraced entry.
@@ -291,8 +278,7 @@ def ols_fit_weighted(
     var off = IdentityTrace.disabled()
     ols_fit_weighted_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        sample_weight, True, n_rows, n_cols, off, algo, fit_intercept,
-        normalize, elem_tpb,
+        sample_weight, True, n_rows, n_cols, off, algo, elem_tpb,
     )
 
 
@@ -315,8 +301,6 @@ def ols_fit_weighted_traced(
     n_cols: Int,
     mut trace: IdentityTrace,
     algo: Int = OLS_ALGO_EIG,
-    fit_intercept: Bool = False,
-    normalize: Bool = False,
     elem_tpb: Int = OLS_ELEM_TPB,
 ) raises:
     """**THE ONE IMPLEMENTATION** of `olsFit`'s guards, weight block and
@@ -335,16 +319,6 @@ def ols_fit_weighted_traced(
     if n_rows <= 1:
         raise Error("olsFit: number of rows cannot be less than two")
 
-    if fit_intercept:
-        raise Error(
-            "olsFit: fit_intercept is not implemented at this layer; center X"
-            " and y before the call (the LinearRegression estimator does)"
-        )
-    if normalize:
-        raise Error(
-            "olsFit: normalize is not implemented, and cuML's is only reachable"
-            " with fit_intercept; scale the columns before the call"
-        )
     if has_sample_weight and len(sample_weight) < n_rows:
         raise Error(
             "olsFit: sample_weight must hold n_rows = " + String(n_rows)

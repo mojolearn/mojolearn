@@ -23,9 +23,12 @@ program
                       (PyPortfolioOpt's efficient_risk)
 
 solved by the optimize family's PDLP body (optimize/lp_body.mojo: restarted average PDHG, float32, Ruiz scaling, the
-pinned termination test) on the formed dense program in this portfolio's scratch, every input stride 0 (each portfolio
-hands the solver its own formed program), exactly as portfolio/qp_form.mojo hands the ADMM body its formed quadratic
-program. NO NEW SOLVER.
+pinned termination test) on the program written straight into its words. NO NEW SOLVER.
+
+THE STRUCTURE. A scenario's row holds -r_t, -1 and one unit, its own u_t's: over the slacks the T scenario rows are a
+diagonal (optimize/lp_body.mojo A DIAGONAL TAIL, `DIAG`). So the program is kept as T x (n + 1) words, the T units and
+the few rows behind them whole (a target's, the caller's k, the budget's), and a product with it reads those alone. The
+words left out are zeros, which add nothing to a fold and scale to zeros.
 
 THE OUTPUTS (the info row CI_*): the status (PS_SOLVED when PDLP's test holds, PS_MAX_ITER at its iteration limit,
 PS_INVALID for a bound pair lo > hi or a NaN input: weights NaN), the iterations, mu . w (NaN without mu), the CVaR
@@ -35,12 +38,10 @@ one minimiser among several and only to the solver's tolerance),
 and the constraint residuals: |sum(w) - budget|, the largest bound violation, the target's violation (return below
 target, or CVaR above the ceiling) and the largest violation of A w <= b. Every fold ascending from +0.
 
-COST (one portfolio): the formed program holds (T + 1 + k) x (n + 1 + T) words and the PDLP scratch a copy of it;
-each PDHG iteration is two dense products over it. The iterations are a chain; the portfolios of a batch (an efficient
-frontier's targets, resampled scenario sets) are independent, and within one iteration the rows and the variables are:
-above the optimize family's cost rule (`pf_cvar_spreads`) a portfolio's program runs on every device thread.
-A structured product (the scenario rows are -r_t, -1 and one unit: O(T n) per product, threads over the scenarios)
-is PROPOSED NEXT in the lane's RESULT.
+COST (one portfolio): the program is T (n + 2) + (k + 1 or 2) (n + 1 + T) words, once; each PDHG iteration is two
+products over it. The iterations are a chain; the portfolios of a batch (an efficient frontier's targets, resampled
+scenario sets) are independent, and within one iteration the rows and the variables are: above the optimize family's
+cost rule (`pf_cvar_spreads`, on the words a product reads) a portfolio's program runs on every device thread.
 """
 from std.memory import bitcast
 from core.d64_words import dfrom_f32, dfrom_int, dmul, dsub, dceil_int
@@ -48,14 +49,14 @@ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
 from core.canonical_nan import canonicalize_nan
 from optimize.linalg_body import PF, opt_abs, opt_max, opt_dot
 from optimize.lp_body import (
-    LP_INF, LpLayout, PS_LIMIT, opt_pdlp_close, opt_pdlp_scratch, opt_pdlp_spread_scratch, opt_pdlp_spreads, pd_advance,
-    pd_layout_of, pd_load_column, pd_load_row, pd_open_state,
+    LP_INF, LpLayout, PS_AVERAGE, PS_CUR, PS_ITERS, PS_LIMIT, PS_STATUS, opt_pdlp_scratch, opt_pdlp_spread_scratch,
+    pd_advance, pd_open_state, pd_set_column, pd_set_side,
 )
 from optimize.simplex_body import VF, VI
 from optimize.words import (
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER, LW_CHECK, LW_SCALING, LW_LEN, LF_EPS_ABS, LF_EPS_REL, LF_STEP,
     LF_RESTART_SUFFICIENT, LF_RESTART_NECESSARY, LF_RESTART_ARTIFICIAL, LF_WEIGHT_SMOOTHING, LF_LEN,
-    LI_STATUS, LI_ITER, LI_LEN, LP_SUCCESS, LP_ITERATION_LIMIT,
+    LP_SUCCESS, LP_ITERATION_LIMIT, opt_lp_gradient_spread, opt_range,
 )
 from portfolio.words import (
     CW_N, CW_METHOD, CW_T, CW_HAS_MU, CW_HAS_TARGET, CW_K, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA, CW_SB,
@@ -64,7 +65,7 @@ from portfolio.words import (
     PS_SOLVED, PS_MAX_ITER, PS_INVALID,
 )
 
-#: PDLP's schedule and defaults for the formed program (Google PDLP's names; bindings/mojolearn/optimize.py
+#: PDLP's schedule and defaults for the program (Google PDLP's names; bindings/mojolearn/optimize.py
 #: linprog(method='pdlp') documents the same defaults): termination and restart checks every 64 iterations, 10 Ruiz
 #: passes, first-step factor 1 (PDLP's first step, 1 over the largest entry: optimize/lp_body.mojo R4; audit w1038a,
 #: it was 0.9 with the constant step), restart thresholds 0.2 / 0.8 / 0.36, primal weight smoothing 0.5.
@@ -90,57 +91,46 @@ def pf_cvar_rows(T: Int, k: Int, has_target: Bool) -> Int:
     return T + (1 if has_target else 0) + k
 
 
-struct PfCvarLayout(ImplicitlyCopyable, Movable):
-    """Offsets of one portfolio's scratch: the formed program (A_ub, b_ub, the budget row, c, the bounds), PDLP's
-    outputs (x, the marginals and residuals, its info row) and PDLP's own scratch."""
-    var aub: Int
-    var bub: Int
-    var aeq: Int
-    var beq: Int
-    var c: Int
-    var lb: Int
-    var ub: Int
-    var x: Int
-    var dual: Int
-    var info: Int
-    var lp: Int
-
-    @always_inline
-    def __init__(out self, nv: Int, mub: Int):
-        self.aub = 0
-        self.bub = mub * nv
-        self.aeq = self.bub + mub
-        self.beq = self.aeq + nv
-        self.c = self.beq + 1
-        self.lb = self.c + nv
-        self.ub = self.lb + nv
-        self.x = self.ub + nv
-        self.dual = self.x + nv
-        self.info = self.dual + 2 * (mub + 1)
-        self.lp = self.info + LI_LEN
-
-
 @always_inline
 def pf_cvar_scratch[SPREAD: Bool = False](n: Int, T: Int, k: Int, has_target: Bool) -> Int:
-    """Float32 words of one portfolio's scratch: the formed program, then PDLP's words (`SPREAD`: with the partial sums a
-    solve on many threads keeps)."""
+    """Float32 words of one portfolio's scratch: the scenarios' losses (T), then PDLP's words, the program first (`SPREAD`:
+    with the partial sums a solve on many threads keeps)."""
     var nv = pf_cvar_vars(n, T)
-    var rows = pf_cvar_rows(T, k, has_target)
+    var m = pf_cvar_rows(T, k, has_target) + 1
     comptime if SPREAD:
-        return PfCvarLayout(nv, rows).lp + opt_pdlp_spread_scratch(nv, rows + 1)
+        return T + opt_pdlp_spread_scratch(nv, m, T)
     else:
-        return PfCvarLayout(nv, rows).lp + opt_pdlp_scratch(nv, rows + 1)
+        return T + opt_pdlp_scratch(nv, m, T)
+
+
+def pf_cvar_words(n: Int, T: Int, k: Int, has_target: Bool) -> Int:
+    """The words of the program that a product with it reads (module note, THE STRUCTURE)."""
+    var m = pf_cvar_rows(T, k, has_target) + 1
+    return LpLayout(pf_cvar_vars(n, T), m, m, T).c
 
 
 def pf_cvar_spreads(n: Int, T: Int, k: Int, has_target: Bool, batch: Int) -> Bool:
-    """The optimize family's COST RULE (optimize/lp_body.mojo `opt_pdlp_spreads`) for a batch of these portfolios."""
-    return opt_pdlp_spreads(pf_cvar_vars(n, T), pf_cvar_rows(T, k, has_target), 1, batch)
+    """The optimize family's COST RULE (optimize/words.mojo `opt_lp_spread`, its line for 'pdlp') for a batch of these
+    portfolios, by the words their products read; the batch the portfolios that really run side by side."""
+    return opt_lp_gradient_spread(pf_cvar_words(n, T, k, has_target), opt_range(pf_cvar_scratch(n, T, k, has_target), batch))
+
+
+#: the plan's own word behind the table's LW_*: the scenarios, whose rows are the diagonal's
+comptime PF_LP_TAIL = LW_LEN
+
+
+@always_inline
+def pf_cvar_layout(lpi: VI) -> LpLayout:
+    """PDLP's layout of the program the plan words `lpi` (`pf_cvar_plan`) describe."""
+    var mub = Int(lpi[LW_MUB])
+    return LpLayout(Int(lpi[LW_N]), mub + 1, mub, Int(lpi[PF_LP_TAIL]))
 
 
 def pf_cvar_plan(n: Int, T: Int, k: Int, has_target: Bool, max_iter: Int) -> List[Int]:
-    """The optimize table's PDLP plan words (optimize/words.mojo LW_*) of ONE formed program: its own dimensions, a
-    batch of one, every stride 0, PDLP's schedule. The same words on both columns."""
-    var p = List[Int](length=LW_LEN, fill=0)
+    """The optimize table's PDLP plan words (optimize/words.mojo LW_*) of ONE program: its own dimensions, a batch of
+    one, every stride 0, PDLP's schedule; then PF_LP_TAIL. The same words on both columns."""
+    var p = List[Int](length=LW_LEN + 1, fill=0)
+    p[PF_LP_TAIL] = T
     p[LW_N] = pf_cvar_vars(n, T)
     p[LW_MUB] = pf_cvar_rows(T, k, has_target)
     p[LW_MEQ] = 1
@@ -239,12 +229,12 @@ def pf_cvar_problem[SPREAD: Bool](bidx: Int, R: VF, mu: VF, lo: VF, hi: VF, tgt:
     (`pf_cvar_scratch[SPREAD]` words), the PDLP plan `lpi` / `lpf` (`pf_cvar_plan`, `pf_cvar_settings`), outputs
     w_out[bidx] (n) and info[bidx] (CI_LEN). `SPREAD`: the solve across the host's workers, a large program's."""
     var C = PfCvarCall(bidx, R, mu, lo, hi, tgt, A, bvec, pi, pf)
-    pf_cvar_open(C, lpi, lpf, ws)
-    var lay = C.layout()
-    var L = pd_layout_of(lpi)
-    while pd_advance[SPREAD](L, ws.words_from(lay.lp), 1 << 30):  # native data loop (one pass: the steps are above any limit)
+    var L = pf_cvar_layout(lpi)
+    var lp = ws.words_from(C.T)
+    pf_cvar_open(C, L, lpi, lpf, lp)
+    while pd_advance[SPREAD, True](L, lp, 1 << 30):  # native data loop (one pass: the steps are above any limit)
         pass
-    pf_cvar_close[SPREAD](C, lpi, ws, wo.words_from(bidx * C.n), info.words_from(bidx * CI_LEN))
+    pf_cvar_finish(C, L, lp, ws, wo.words_from(bidx * C.n), info.words_from(bidx * CI_LEN))
 
 
 struct PfCvarCall(ImplicitlyCopyable, Movable):
@@ -258,8 +248,6 @@ struct PfCvarCall(ImplicitlyCopyable, Movable):
     var beta: Float32
     var budget: Float32
     var kappa: Float32
-    var nv: Int      # the formed program's variables and inequality rows
-    var rows: Int
     var r: VF
     var mu: VF
     var lo: VF
@@ -280,8 +268,6 @@ struct PfCvarCall(ImplicitlyCopyable, Movable):
         self.beta = pf[CF_BETA]
         self.budget = pf[CF_BUDGET]
         self.kappa = _nd_div(Float32(1), _nd_mul(_nd_sub(Float32(1), self.beta), Float32(self.T)))
-        self.nv = pf_cvar_vars(self.n, self.T)
-        self.rows = pf_cvar_rows(self.T, self.k, self.has_target)
         self.r = R.words_from(bidx * Int(pi[CW_SR]))
         self.mu = mu.words_from(bidx * Int(pi[CW_SMU]))
         self.lo = lo.words_from(bidx * Int(pi[CW_SLO]))
@@ -290,27 +276,30 @@ struct PfCvarCall(ImplicitlyCopyable, Movable):
         self.a = A.words_from(bidx * Int(pi[CW_SA]))
         self.b = bvec.words_from(bidx * Int(pi[CW_SB]))
 
-    @always_inline
-    def layout(self) -> PfCvarLayout:
-        return PfCvarLayout(self.nv, self.rows)
-
 
 @always_inline
-def pf_cvar_row_cell(C: PfCvarCall, ws: VF, i: Int):
-    """Inequality row i of the formed program and its side (module note, THE PROGRAM)."""
-    var lay = C.layout()
+def pf_cvar_row_cell(C: PfCvarCall, L: LpLayout, lp: VF, i: Int):
+    """Row i of the program (module note, THE PROGRAM; the budget's last) and its side into PDLP's words `lp`."""
     var n = C.n
-    var row = ws.words_from(lay.aub + i * C.nv)
-    for j in range(C.nv):  # small-loop(over the row's words: zero first)
+    if i < C.T:
+        # -r_t . w - alpha - u_t <= 0: the row's n + 1 first words, and its word of the diagonal
+        var head = lp.words_from(L.k + i * (n + 1))
+        for j in range(n):  # small-loop(over the assets)
+            head[j] = -C.r[i * n + j]
+        head[n] = Float32(-1)
+        lp[L.kd + i] = Float32(-1)
+        pd_set_side(L, lp, i, Float32(0))
+        return
+    var own = i - C.T  # the rows behind the scenarios': the target's, then the caller's, then the budget's
+    var row = lp.words_from(L.kr + own * L.n)
+    for j in range(L.n):  # small-loop(over the row's words: zero first)
         row[j] = Float32(0)
     var side = Float32(0)
-    var own = i - C.T  # the rows behind the scenarios': the target's, then the caller's
-    if own < 0:
-        # -r_t . w - alpha - u_t <= 0
+    if i == L.mub:
+        # sum(w) = budget
         for j in range(n):  # small-loop(over the assets)
-            row[j] = -C.r[i * n + j]
-        row[n] = Float32(-1)
-        row[n + 1 + i] = Float32(-1)
+            row[j] = Float32(1)
+        side = C.budget
     elif C.has_target and own == 0:
         if C.method == CM_MAX_RETURN:
             # alpha + kappa sum u <= target_cvar
@@ -328,14 +317,12 @@ def pf_cvar_row_cell(C: PfCvarCall, ws: VF, i: Int):
         for j in range(n):  # small-loop(over the assets)
             row[j] = C.a[at * n + j]
         side = C.b[at]
-    ws[lay.bub + i] = side
+    pd_set_side(L, lp, i, side)
 
 
 @always_inline
-def pf_cvar_column_cell(C: PfCvarCall, ws: VF, j: Int):
-    """Variable j of the formed program: its cost, its bounds and its entry of the budget row (whose side is variable
-    0's to write)."""
-    var lay = C.layout()
+def pf_cvar_column_cell(C: PfCvarCall, L: LpLayout, lp: VF, j: Int):
+    """Variable j's cost and bounds into PDLP's words `lp`."""
     var n = C.n
     var cost = Float32(0)
     var low = Float32(0)
@@ -349,92 +336,63 @@ def pf_cvar_column_cell(C: PfCvarCall, ws: VF, j: Int):
         cost = Float32(1) if j == n else C.kappa
     if j == n:
         low = -LP_INF
-    ws[lay.c + j] = cost
-    ws[lay.lb + j] = low
-    ws[lay.ub + j] = high
-    ws[lay.aeq + j] = Float32(1) if j < n else Float32(0)
-    if j == 0:
-        ws[lay.beq] = C.budget
+    pd_set_column(L, lp, j, cost, low, high)
 
 
 @always_inline
-def pf_cvar_admits(ws: VF, lay: PfCvarLayout, n: Int) -> Bool:
-    """Whether the formed program's bounds admit a portfolio: no pair lo > hi, no NaN (a NaN return or mu was refused by
-    the caller's finite test)."""
-    for j in range(n):  # small-loop(over the assets)
-        if not (ws[lay.lb + j] <= ws[lay.ub + j]):
+def pf_cvar_admits(C: PfCvarCall) -> Bool:
+    """Whether the bounds admit a portfolio: no pair lo > hi, no NaN (a NaN return or mu was refused by the caller's
+    finite test)."""
+    for j in range(C.n):  # small-loop(over the assets)
+        if not (C.lo[j] <= C.hi[j]):
             return False
     return True
 
 
 @always_inline
-def pf_cvar_open_state(L: LpLayout, lay: PfCvarLayout, ws: VF, lp: VF, lpi: VI, lpf: VF, n: Int):
-    """PDLP's state (its words `lp`) for the formed program at `ws`; one that admits no portfolio takes no iteration."""
-    pd_open_state(L, lp, lpi, lpf)
-    if not pf_cvar_admits(ws, lay, n):
-        lp[L.st + PS_LIMIT] = Float32(0)
-
-
-@always_inline
-def pf_cvar_open(C: PfCvarCall, lpi: VI, lpf: VF, ws: VF):
-    """The program formed in the scratch `ws` and loaded into PDLP's words behind it, in one thread."""
-    var lay = C.layout()
-    for i in range(C.rows):  # small-loop(over the formed program's inequality rows)
-        pf_cvar_row_cell(C, ws, i)
-    for j in range(C.nv):  # small-loop(over its variables)
-        pf_cvar_column_cell(C, ws, j)
-    var L = pd_layout_of(lpi)
-    var lp = ws.words_from(lay.lp)
-    for i in range(L.m):  # small-loop(over the rows, the budget's last)
-        pf_cvar_load_cell(L, lay, ws, lp, i)
-    for j in range(L.n):  # small-loop(over the variables)
-        pf_cvar_load_cell(L, lay, ws, lp, L.m + j)
-    pf_cvar_open_state(L, lay, ws, lp, lpi, lpf, C.n)
-
-
-@always_inline
-def pf_cvar_load_cell(L: LpLayout, lay: PfCvarLayout, ws: VF, lp: VF, t: Int):
-    """Cell t of the formed program's load into PDLP's words `lp`: row t < m, then the variables."""
+def pf_cvar_open_cell(C: PfCvarCall, L: LpLayout, lp: VF, lpi: VI, lpf: VF, t: Int):
+    """Cell t < m + n + 1 of the program's load into PDLP's words `lp`: the rows, the variables, then PDLP's state (a program
+    that admits no portfolio takes no iteration)."""
     if t < L.m:
-        pd_load_row(L, lp, t, ws.words_from(lay.aub), ws.words_from(lay.bub), ws.words_from(lay.aeq), ws.words_from(lay.beq))
+        pf_cvar_row_cell(C, L, lp, t)
+    elif t < L.m + L.n:
+        pf_cvar_column_cell(C, L, lp, t - L.m)
     else:
-        pd_load_column(L, lp, t - L.m, ws.words_from(lay.c), ws.words_from(lay.lb), ws.words_from(lay.ub))
+        pd_open_state(L, lp, lpi, lpf)
+        if not pf_cvar_admits(C):
+            lp[L.st + PS_LIMIT] = Float32(0)
 
 
 @always_inline
-def pf_cvar_close[SPREAD: Bool](C: PfCvarCall, lpi: VI, ws: VF, wob: VF, ib: VF):
-    """After the solve in the words behind `ws`: PDLP's answer, then the portfolio's (`pf_cvar_finish`)."""
-    var lay = C.layout()
-    opt_pdlp_close[SPREAD](0, ws.words_from(lay.c), ws.words_from(lay.aub), ws.words_from(lay.bub), ws.words_from(lay.aeq),
-                           ws.words_from(lay.beq), ws.words_from(lay.x), ws.words_from(lay.dual), ws.words_from(lay.info),
-                           lpi, ws.words_from(lay.lp))
-    pf_cvar_finish(C, ws, wob, ib)
+def pf_cvar_open(C: PfCvarCall, L: LpLayout, lpi: VI, lpf: VF, lp: VF):
+    """The program into PDLP's words, in one thread."""
+    for t in range(L.m + L.n + 1):  # small-loop(over the rows, the variables and the state)
+        pf_cvar_open_cell(C, L, lp, lpi, lpf, t)
 
 
 @always_inline
-def pf_cvar_finish(C: PfCvarCall, ws: VF, wob: VF, ib: VF):
-    """The weights and the info row from PDLP's x and info row (at lay.x and lay.info of `ws`), in one thread: T folds
-    of n words and a sort of T."""
-    var lay = C.layout()
+def pf_cvar_finish(C: PfCvarCall, L: LpLayout, lp: VF, losses: VF, wob: VF, ib: VF):
+    """The weights and the info row from PDLP's words after the solve, in one thread: T folds of n words and a sort of the T
+    words at `losses`."""
     var n = C.n
-    if not pf_cvar_admits(ws, lay, n):
+    if not pf_cvar_admits(C):
         _invalid(wob, ib, n)
         return
-    for j in range(n):  # small-loop(over the assets): a solver's NaN is the one NaN word (portfolio/stats_body.mojo)
-        wob[j] = canonicalize_nan(ws[lay.x + j])
-    var code = Int(ws[lay.info + LI_STATUS])
+    var x = L.xa if lp[L.st + PS_AVERAGE] != Float32(0) else L.x + Int(lp[L.st + PS_CUR]) * L.n
+    for j in range(n):  # small-loop(over the assets): x = D x~; a solver's NaN is the one NaN word (portfolio/stats_body.mojo)
+        wob[j] = canonicalize_nan(_nd_mul(lp[L.d + j], lp[x + j]))
+    var code = Int(lp[L.st + PS_STATUS])
     ib[CI_STATUS] = Float32(PS_SOLVED) if code == LP_SUCCESS else (
         Float32(PS_MAX_ITER) if code == LP_ITERATION_LIMIT else Float32(PS_INVALID))
-    ib[CI_ITER] = ws[lay.info + LI_ITER]
+    ib[CI_ITER] = lp[L.st + PS_ITERS]
     var ret = _nd_nan()
     if C.has_mu:
         ret = opt_dot(C.mu.raw(), wob.raw(), n)
     ib[CI_RETURN] = ret
     # CVaR and VaR of the returned weights by the definition (audit-new-finance: they were read at the program's
     # alpha, which is one point of the minimiser set and only to the solver's tolerance, so the CVaR was an upper
-    # bound and the VaR any point of [L_(m), L_(m+1)]). The formed program's inequality block is dead after the
-    # solve: its first T words hold the losses.
-    var by_def = pf_cvar_by_definition(C.r.raw(), n, C.T, wob.raw(), C.beta, C.kappa, ws.words_from(lay.aub).raw())
+    # bound and the VaR any point of [L_(m), L_(m+1)])
+    var by_def = pf_cvar_by_definition(C.r.raw(), n, C.T, wob.raw(), C.beta, C.kappa, losses.raw())
     var cvar = by_def[0]
     ib[CI_CVAR] = cvar
     ib[CI_VAR] = by_def[1]

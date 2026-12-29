@@ -9019,8 +9019,8 @@ def write_h5ad(filepath, adata, *, compression=_FD_F_adapters_h5ad_write_h5ad[0]
     varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With
     convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose
     values repeat is written as a categorical; unlike AnnData, the container itself is not changed.
-    compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf'
-    is not supported. Returns None.
+    compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4),
+    compression='lzf' with h5py's faster LZF filter. Returns None.
 
     Parameters
     ----------
@@ -9029,8 +9029,8 @@ def write_h5ad(filepath, adata, *, compression=_FD_F_adapters_h5ad_write_h5ad[0]
     adata : estimator
         The container to write (its arrays are written from its own buffers, never copied to be written).
     compression : str or None, default=None
-        None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an
-        integer level, True) are refused: write compression='gzip' with compression_opts.
+        None (no compression), 'gzip' or 'lzf' (which takes no compression_opts). h5py's older spellings (an integer
+        level, True) are refused: write compression='gzip' with compression_opts.
     compression_opts : int or None, default=None
         The gzip level, 0 to 9 (None: 4, h5py's default). Given without compression, h5py's TypeError.
     as_dense : list or None, default=None
@@ -22641,13 +22641,13 @@ _FD_F_adapters_medimage_read_image = (2,)
 def read_image(source, *, slice_axis=_FD_F_adapters_medimage_read_image[0]):
     """Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img
     pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with
-    bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of
-    the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit
-    or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline,
-    JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the
-    JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are
-    refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the
-    file's geometry (affine, spacing, orientation).
+    bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series
+    (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM
+    file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed
+    with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless);
+    JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and
+    brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept,
+    float32. Returns the image and the file's geometry (affine, spacing, orientation).
 
     Parameters
     ----------
@@ -24777,8 +24777,8 @@ def mutual_info_score(labels_true, labels_pred, *, contingency=None, device=_FD_
     labels_pred : array (labels), optional
         The predicted cluster of each sample; None with contingency.
     contingency : array (F32/F64/I32/I64), optional
-        The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers
-        of any dtype. None makes it from the labels.
+        The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a
+        fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -24858,7 +24858,7 @@ def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0],
     """
     return _function_call(_F_metrics_silhouette_samples, (('X', X), ('labels', labels), ('w', w), ('V', V), ('VI', VI)), (('metric', metric, _FD_F_metrics_silhouette_samples[0]), ('p', p, _FD_F_metrics_silhouette_samples[1]), ('chunksize', chunksize, _FD_F_metrics_silhouette_samples[2]), ('device', device, _FD_F_metrics_silhouette_samples[3])))
 
-_F_metrics_silhouette_score = _Function('metrics.silhouette_score', {})
+_F_metrics_silhouette_score = _Function('metrics.silhouette_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_silhouette_score = ('euclidean', None, None, None, None, None)
 
 
@@ -24905,9 +24905,11 @@ def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sam
 
     Returns
     -------
-    its output
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
     score : F64
         The mean silhouette coefficient.
+    warning : I64
+        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     """
     return _function_call(_F_metrics_silhouette_score, (('X', X), ('labels', labels), ('w', w), ('V', V), ('VI', VI)), (('metric', metric, _FD_F_metrics_silhouette_score[0]), ('sample_size', sample_size, _FD_F_metrics_silhouette_score[1]), ('random_state', random_state, _FD_F_metrics_silhouette_score[2]), ('p', p, _FD_F_metrics_silhouette_score[3]), ('chunksize', chunksize, _FD_F_metrics_silhouette_score[4]), ('device', device, _FD_F_metrics_silhouette_score[5])))
 
@@ -25576,7 +25578,7 @@ def adjusted_mutual_info_score(labels_true, labels_pred, *, average_method=_FD_F
     """
     return _function_call(_F_metrics_adjusted_mutual_info_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('average_method', average_method, _FD_F_metrics_adjusted_mutual_info_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_adjusted_mutual_info_score[1]), ('device', device, _FD_F_metrics_adjusted_mutual_info_score[2])))
 
-_F_metrics_calinski_harabasz_score = _Function('metrics.calinski_harabasz_score', {})
+_F_metrics_calinski_harabasz_score = _Function('metrics.calinski_harabasz_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_calinski_harabasz_score = (None, None)
 
 
@@ -25596,9 +25598,11 @@ def calinski_harabasz_score(X, labels, *, numeric_mode=_FD_F_metrics_calinski_ha
 
     Returns
     -------
-    its output
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
     score : F64
         The Calinski-Harabasz index.
+    warning : I64
+        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     """
     return _function_call(_F_metrics_calinski_harabasz_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_calinski_harabasz_score[0]), ('device', device, _FD_F_metrics_calinski_harabasz_score[1])))
 
@@ -25638,7 +25642,7 @@ def contingency_matrix(labels_true, labels_pred, *, eps=_FD_F_metrics_contingenc
     """
     return _function_call(_F_metrics_contingency_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('eps', eps, _FD_F_metrics_contingency_matrix[0]), ('sparse', sparse, _FD_F_metrics_contingency_matrix[1]), ('dtype', dtype, _FD_F_metrics_contingency_matrix[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_contingency_matrix[3]), ('device', device, _FD_F_metrics_contingency_matrix[4])))
 
-_F_metrics_davies_bouldin_score = _Function('metrics.davies_bouldin_score', {})
+_F_metrics_davies_bouldin_score = _Function('metrics.davies_bouldin_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_davies_bouldin_score = (None, None)
 
 
@@ -25658,9 +25662,11 @@ def davies_bouldin_score(X, labels, *, numeric_mode=_FD_F_metrics_davies_bouldin
 
     Returns
     -------
-    its output
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
     score : F64
         The Davies-Bouldin index.
+    warning : I64
+        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     """
     return _function_call(_F_metrics_davies_bouldin_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_davies_bouldin_score[0]), ('device', device, _FD_F_metrics_davies_bouldin_score[1])))
 
@@ -32067,23 +32073,27 @@ _FD_F_cross_entropy = (None, -100, None, 'mean', 0.0, None, False, None, None)
 
 
 def cross_entropy(input, target, weight=None, size_average=_FD_F_cross_entropy[0], ignore_index=_FD_F_cross_entropy[1], reduce=_FD_F_cross_entropy[2], reduction=_FD_F_cross_entropy[3], label_smoothing=_FD_F_cross_entropy[4], *, num_items=_FD_F_cross_entropy[5], return_grad=_FD_F_cross_entropy[6], numeric_mode=_FD_F_cross_entropy[7], device=_FD_F_cross_entropy[8], **_unknown):
-    """Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with
-    respect to the logits.
+    """Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy,
+    optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p *
+    log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
 
     Parameters
     ----------
     input : array (F32)
         (N, V) float32 logits (unnormalized class scores), torch's input.
-    target : array (I32)
-        (N,) integer class indices or ignore_index.
+    target : array (I32/F32/F64)
+        (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class probabilities of each
+        row.
     weight : array (F32), optional
         (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and
-        'mean' divides by the sum of the kept targets' weights.
+        'mean' divides by the sum of the kept targets' weights (with class probabilities each class's term is
+        scaled, and 'mean' divides by the rows).
     size_average : None or bool or int or float or str, default=None
         Must be None: torch's deprecated alias for reduction; give reduction.
     ignore_index : int, default=-100
         Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target
-        ignored 'mean' is NaN, as torch.
+        ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or
+        more raises, as torch.
     reduce : None or bool or int or float or str, default=None
         Must be None: torch's deprecated alias for reduction; give reduction.
     reduction : str, default='mean'
@@ -32279,10 +32289,10 @@ def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], si
     return _function_call(_F_optimize_solve_qp, (('P', P), ('q', q), ('A', A), ('l', l), ('u', u)), (('rho', rho, _FD_F_optimize_solve_qp[0]), ('sigma', sigma, _FD_F_optimize_solve_qp[1]), ('alpha', alpha, _FD_F_optimize_solve_qp[2]), ('eps_abs', eps_abs, _FD_F_optimize_solve_qp[3]), ('eps_rel', eps_rel, _FD_F_optimize_solve_qp[4]), ('eps_prim_inf', eps_prim_inf, _FD_F_optimize_solve_qp[5]), ('eps_dual_inf', eps_dual_inf, _FD_F_optimize_solve_qp[6]), ('max_iter', max_iter, _FD_F_optimize_solve_qp[7]), ('scaling', scaling, _FD_F_optimize_solve_qp[8]), ('adaptive_rho', adaptive_rho, _FD_F_optimize_solve_qp[9]), ('adaptive_rho_interval', adaptive_rho_interval, _FD_F_optimize_solve_qp[10]), ('adaptive_rho_tolerance', adaptive_rho_tolerance, _FD_F_optimize_solve_qp[11]), ('check_termination', check_termination, _FD_F_optimize_solve_qp[12]), ('polish', polish, _FD_F_optimize_solve_qp[13]), ('verbose', verbose, _FD_F_optimize_solve_qp[14]), ('numeric_mode', numeric_mode, _FD_F_optimize_solve_qp[15]), ('device', device, _FD_F_optimize_solve_qp[16])))
 
 _F_optimize_linprog = _Function('optimize.linprog', {'integrality': 'int|array|None'}, result_class=('OptimizeResult', ('x', 'fun', 'slack', 'con', 'success', 'status', 'message', 'nit', 'mip_node_count', 'mip_dual_bound', 'mip_gap', 'digest_', 'training_digest_'), (('ineqlin', 'OptimizeResult', (('residual', 'slack'), ('marginals', 'ineqlin_marginals'))), ('eqlin', 'OptimizeResult', (('residual', 'con'), ('marginals', 'eqlin_marginals'))), ('lower', 'OptimizeResult', (('residual', 'lower_residual'), ('marginals', 'lower_marginals'))), ('upper', 'OptimizeResult', (('residual', 'upper_residual'), ('marginals', 'upper_marginals'))))), texts={'success': 'bool'})
-_FD_F_optimize_linprog = ('highs', None, None, None, None, None, None)
+_FD_F_optimize_linprog = ('highs', None, None, None, None, None, None, None)
 
 
-def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_FD_F_optimize_linprog[0], callback=_FD_F_optimize_linprog[1], options=_FD_F_optimize_linprog[2], x0=_FD_F_optimize_linprog[3], integrality=_FD_F_optimize_linprog[4], *, numeric_mode=_FD_F_optimize_linprog[5], device=_FD_F_optimize_linprog[6]):
+def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_FD_F_optimize_linprog[0], callback=_FD_F_optimize_linprog[1], options=_FD_F_optimize_linprog[2], x0=_FD_F_optimize_linprog[3], integrality=_FD_F_optimize_linprog[4], *, simplex_dual_edge_weight_strategy=_FD_F_optimize_linprog[5], numeric_mode=_FD_F_optimize_linprog[6], device=_FD_F_optimize_linprog[7]):
     """The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog).
     Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a
     dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm'
@@ -32365,6 +32375,14 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
         value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and
         mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of
         more than 64 branchings a variable, with the best point found so far.
+    simplex_dual_edge_weight_strategy : str or None, default=None
+        scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold
+        numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the
+        largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex'
+        Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None is 'steepest' (scipy's
+        None is 'steepest-devex', which changes from the one to the other at a point its documentation does not
+        state; that word is refused). The rule decides the path and the number of pivots, not the optimum. Refused
+        with a method that is not the dual simplex method.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -32419,7 +32437,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
     training_digest_ : TEXT
         The digest of how the solve ran (iterations and the message): 64 hex digits.
     """
-    return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[5]), ('device', device, _FD_F_optimize_linprog[6])))
+    return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('simplex_dual_edge_weight_strategy', simplex_dual_edge_weight_strategy, _FD_F_optimize_linprog[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[6]), ('device', device, _FD_F_optimize_linprog[7])))
 
 _F_optimize_milp = _Function('optimize.milp', {'integrality': 'int|array|None'}, lists={'constraints_A': 'list', 'constraints_lb': 'list', 'constraints_ub': 'list'}, result_class=('OptimizeResult', ('x', 'fun', 'status', 'message', 'success', 'mip_node_count', 'mip_dual_bound', 'mip_gap'), ()), texts={'success': 'bool'})
 _FD_F_optimize_milp = (None, None, None, None)
@@ -32528,27 +32546,28 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
     trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact
     (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol,
     barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter,
-    initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its
-    evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius,
-    final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True:
-    the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass
-    over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are
-    arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is
-    trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps,
-    finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted
-    coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False;
-    scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is
-    minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an
-    objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its
-    Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback
-    are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than
-    float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at
-    about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7;
-    trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists;
-    L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix);
-    TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are
-    3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the
-    bounds.
+    initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or
+    as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA:
+    rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol,
+    initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr,
+    COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0,
+    which costs a second pass over the iterations: each one's point is solved for again, all of them side by side);
+    scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset
+    (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol,
+    eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's
+    dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step,
+    workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex,
+    an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences,
+    which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step
+    of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and
+    callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer
+    than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a
+    step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at
+    1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy
+    lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the
+    matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and
+    final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and
+    both start inside the bounds.
 
     Parameters
     ----------
@@ -36704,10 +36723,10 @@ def vpc(time, observed, simulated, *, bins=_FD_F_pharmacometrics_vpc[0], stratif
     return _function_call(_F_pharmacometrics_vpc, (('time', time), ('observed', observed), ('simulated', simulated), ('stratify', stratify), ('pred', pred)), (('bins', bins, _FD_F_pharmacometrics_vpc[0]), ('pi', pi, _FD_F_pharmacometrics_vpc[1]), ('ci', ci, _FD_F_pharmacometrics_vpc[2]), ('pred_corr', pred_corr, _FD_F_pharmacometrics_vpc[3]), ('pred_corr_lower_bnd', pred_corr_lower_bnd, _FD_F_pharmacometrics_vpc[4]), ('lloq', lloq, _FD_F_pharmacometrics_vpc[5]), ('uloq', uloq, _FD_F_pharmacometrics_vpc[6]), ('bin_mid', bin_mid, _FD_F_pharmacometrics_vpc[7]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_vpc[8]), ('device', device, _FD_F_pharmacometrics_vpc[9])))
 
 _F_pharmacometrics_npde = _Function('pharmacometrics.npde', {}, nested_outputs=('npde_tests', 'npd_tests'), python_result='dict')
-_FD_F_pharmacometrics_npde = ('cholesky', None, 'omit', True, None, None)
+_FD_F_pharmacometrics_npde = ('cholesky', None, 'omit', True, None, None, None)
 
 
-def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0], lloq=_FD_F_pharmacometrics_npde[1], cens_method=_FD_F_pharmacometrics_npde[2], ties=_FD_F_pharmacometrics_npde[3], numeric_mode=_FD_F_pharmacometrics_npde[4], device=_FD_F_pharmacometrics_npde[5]):
+def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0], lloq=_FD_F_pharmacometrics_npde[1], cens_method=_FD_F_pharmacometrics_npde[2], ties=_FD_F_pharmacometrics_npde[3], ipred=None, random_state=_FD_F_pharmacometrics_npde[4], numeric_mode=_FD_F_pharmacometrics_npde[5], device=_FD_F_pharmacometrics_npde[6]):
     """Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
 
     Parameters
@@ -36718,14 +36737,23 @@ def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0
         The simulated values, one row for each replicate and one column for each record.
     ids : array (I32)
         The subject of each record.
+    ipred : array (F32), optional
+        The individual prediction of each record, which cens_method='ipred' needs.
     decorr_method : str, default='cholesky'
-        'cholesky' or 'inverse'.
+        'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix:
+        the symmetric factor of the polar decomposition of the Cholesky factor is that square root.
     lloq : float or None, default=None
-        The lower limit of quantification; observations below it are omitted.
+        The lower limit of quantification; cens_method says what an observation below it counts as.
     cens_method : str, default='omit'
-        'omit'.
+        What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its
+        predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction;
+        'ppred', the mean of its simulated values; 'fix', lloq.
     ties : bool, default=True
-        True (an exact bool).
+        True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between
+        that and the next, so that no two are tied.
+    random_state : int or None or estimator, default=None
+        The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`:
+        each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -36749,7 +36777,7 @@ def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0
     npd_tests : F32
         The same eleven values of npd.
     """
-    return _function_call(_F_pharmacometrics_npde, (('observed', observed), ('simulated', simulated), ('ids', ids)), (('decorr_method', decorr_method, _FD_F_pharmacometrics_npde[0]), ('lloq', lloq, _FD_F_pharmacometrics_npde[1]), ('cens_method', cens_method, _FD_F_pharmacometrics_npde[2]), ('ties', ties, _FD_F_pharmacometrics_npde[3]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_npde[4]), ('device', device, _FD_F_pharmacometrics_npde[5])))
+    return _function_call(_F_pharmacometrics_npde, (('observed', observed), ('simulated', simulated), ('ids', ids), ('ipred', ipred)), (('decorr_method', decorr_method, _FD_F_pharmacometrics_npde[0]), ('lloq', lloq, _FD_F_pharmacometrics_npde[1]), ('cens_method', cens_method, _FD_F_pharmacometrics_npde[2]), ('ties', ties, _FD_F_pharmacometrics_npde[3]), ('random_state', random_state, _FD_F_pharmacometrics_npde[4]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_npde[5]), ('device', device, _FD_F_pharmacometrics_npde[6])))
 
 _F_pharmacometrics_read_nmtran = _Function('pharmacometrics.read_nmtran', {}, json_outputs=('value',))
 
@@ -39895,7 +39923,8 @@ def dwt(data, wavelet, mode=_FD_F_signal_dwt[0], axis=_FD_F_signal_dwt[1], *, de
     data : array (F32)
         The signal, any rank.
     wavelet : str
-        The wavelet's name: haar, db1 .. db8, sym2, sym3.
+        The wavelet's name: haar, db1 to db38, sym2 to sym20, coif1 to coif17, bior and rbio 1.1, 1.3, 1.5, 2.2,
+        2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5 and 6.8 (bior2.2, rbio4.4).
     mode : str, default='symmetric'
         How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect',
         'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two
@@ -41348,17 +41377,17 @@ _FD_F_signal_firwin_2d = (None, 2.0, False, True, True, None)
 
 def firwin_2d(hsize, window, *, fc=_FD_F_signal_firwin_2d[0], fs=_FD_F_signal_firwin_2d[1], circular=_FD_F_signal_firwin_2d[2], pass_zero=_FD_F_signal_firwin_2d[3], scale=_FD_F_signal_firwin_2d[4], device=_FD_F_signal_firwin_2d[5]):
     """A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of
-    hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about
-    the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to
-    firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar',
-    'boxcar'), fc=0.5) is [[1]].
+    hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned
+    about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are
+    handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1),
+    ('boxcar', 'boxcar'), fc=0.5) is [[1]].
 
     Parameters
     ----------
     hsize : list or tuple
         The taps of each dimension.
     window : str or tuple
-        Two window names, or (circular) one window: a name, or (name, *parameters).
+        Two windows, or (circular) one: each a name, or (name, *parameters).
     fc : float or list or tuple or None, default=None
         The cutoff, or the band edges, in fs's units.
     fs : float, default=2.0
@@ -65291,7 +65320,8 @@ def multipletests(pvals, alpha=_FD_F_stats_multipletests[0], method=_FD_F_stats_
         Family-wise error rate (or false discovery rate for the 'fdr' methods).
     method : str, default='hs'
         The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm,
-        simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs.
+        simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate,
+        1 over Grenander's estimate of the p-values' density; every p-value above 0).
     maxiter : int or float or bool or None, default=1
         Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage.
     is_sorted : bool or int, default=False
@@ -77555,7 +77585,7 @@ def covariance_from_diagonal(diagonal, *, device=_FD_F_stats_covariance_from_dia
     Parameters
     ----------
     diagonal : array (F64)
-        The variances, (n,); at most 4096 of them.
+        The variances, (n,).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -79369,13 +79399,13 @@ _F_stats_density_fit = _Function('stats.density_fit', {})
 _FD_F_stats_density_fit = (None, None, None, None, None, None, None, 'MLE', None, None, None)
 
 
-def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], a=_FD_F_stats_density_fit[8], b=_FD_F_stats_density_fit[9], device=_FD_F_stats_density_fit[10]):
+def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None, a=_FD_F_stats_density_fit[8], b=_FD_F_stats_density_fit[9], device=_FD_F_stats_density_fit[10]):
     """The parameters of a distribution given by its density that make a sample most likely
     (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log
     likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and
     scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends
-    at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program
-    of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+    at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs
+    (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
 
     Parameters
     ----------
@@ -79383,6 +79413,9 @@ def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_
         The sample, read as one.
     args : array (F64), optional
         Where the search starts for the first shape parameters; the others start at 1.
+    fargs : array (F64), optional
+        The first shape parameters held at these values, NaN for one that is searched: SciPy's f0, f1, f2, f3, .. as
+        one array, for a density of many.
     density : estimator or None, default=None
         The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy
         subclass writes as _pdf. It must integrate to 1 over the support.
@@ -79415,7 +79448,7 @@ def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_
     parameters : F64
         The shape parameters, loc and scale.
     """
-    return _function_call(_F_stats_density_fit, (('data', data), ('args', args)), (('density', density, _REQUIRED), ('f0', f0, _FD_F_stats_density_fit[0]), ('f1', f1, _FD_F_stats_density_fit[1]), ('f2', f2, _FD_F_stats_density_fit[2]), ('floc', floc, _FD_F_stats_density_fit[3]), ('fscale', fscale, _FD_F_stats_density_fit[4]), ('loc', loc, _FD_F_stats_density_fit[5]), ('scale', scale, _FD_F_stats_density_fit[6]), ('method', method, _FD_F_stats_density_fit[7]), ('a', a, _FD_F_stats_density_fit[8]), ('b', b, _FD_F_stats_density_fit[9]), ('device', device, _FD_F_stats_density_fit[10])))
+    return _function_call(_F_stats_density_fit, (('data', data), ('args', args), ('fargs', fargs)), (('density', density, _REQUIRED), ('f0', f0, _FD_F_stats_density_fit[0]), ('f1', f1, _FD_F_stats_density_fit[1]), ('f2', f2, _FD_F_stats_density_fit[2]), ('floc', floc, _FD_F_stats_density_fit[3]), ('fscale', fscale, _FD_F_stats_density_fit[4]), ('loc', loc, _FD_F_stats_density_fit[5]), ('scale', scale, _FD_F_stats_density_fit[6]), ('method', method, _FD_F_stats_density_fit[7]), ('a', a, _FD_F_stats_density_fit[8]), ('b', b, _FD_F_stats_density_fit[9]), ('device', device, _FD_F_stats_density_fit[10])))
 
 _F_stats_dgamma_pdf = _Function('stats.dgamma.pdf', {})
 _FD_F_stats_dgamma_pdf = (None,)
@@ -107720,9 +107753,9 @@ def stats_invwishart__pdf(x, df, scale, *, device=_FD_F_stats_invwishart_pdf[0])
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107753,9 +107786,9 @@ def stats_invwishart__logpdf(x, df, scale, *, device=_FD_F_stats_invwishart_logp
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107783,7 +107816,7 @@ def stats_invwishart__mode(df, scale, *, device=_FD_F_stats_invwishart_mode[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107813,7 +107846,7 @@ def stats_invwishart__rvs(df, scale, size=_FD_F_stats_invwishart_rvs[0], random_
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     size : int or tuple or None, default=[1]
@@ -107849,7 +107882,7 @@ def stats_invwishart__entropy(df, scale, *, device=_FD_F_stats_invwishart_entrop
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107877,7 +107910,7 @@ def stats_invwishart__mean(df, scale, *, device=_FD_F_stats_invwishart_mean[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107905,7 +107938,7 @@ def stats_invwishart__var(df, scale, *, device=_FD_F_stats_invwishart_var[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -124360,9 +124393,9 @@ def stats_matrix_normal__pdf(X, mean=None, rowcov=1, colcov=1, *, device=_FD_F_s
         The mean, a matrix; None is 0.
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -124394,9 +124427,9 @@ def stats_matrix_normal__logpdf(X, mean=None, rowcov=1, colcov=1, *, device=_FD_
         The mean, a matrix; None is 0.
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -124428,9 +124461,9 @@ def stats_matrix_normal__rvs(mean=None, rowcov=1, colcov=1, size=_FD_F_stats_mat
         The mean, a matrix; None is 0.
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     size : int or tuple or None, default=[1]
         The number of draws, or their shape; one draw has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -124462,9 +124495,9 @@ def stats_matrix_normal__entropy(rowcov=1, colcov=1, *, device=_FD_F_stats_matri
     ----------
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -124494,10 +124527,9 @@ def stats_matrix_t__pdf(X, mean=None, row_spread=1, col_spread=1, df=_FD_F_stats
     mean : array (F64), optional
         The mean, a matrix; None is 0.
     row_spread : array (F64), optional
-        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at
-        most 1024 rows.
+        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
     col_spread : array (F64), optional
-        The spread among the columns, given as row_spread; at most 1024 columns.
+        The spread among the columns, given as row_spread.
     df : int or float or None, default=1
         The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
     device : str or None, default=None
@@ -124529,10 +124561,9 @@ def stats_matrix_t__logpdf(X, mean=None, row_spread=1, col_spread=1, df=_FD_F_st
     mean : array (F64), optional
         The mean, a matrix; None is 0.
     row_spread : array (F64), optional
-        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at
-        most 1024 rows.
+        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
     col_spread : array (F64), optional
-        The spread among the columns, given as row_spread; at most 1024 columns.
+        The spread among the columns, given as row_spread.
     df : int or float or None, default=1
         The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
     device : str or None, default=None
@@ -124565,10 +124596,9 @@ def stats_matrix_t__rvs(mean=None, row_spread=1, col_spread=1, df=_FD_F_stats_ma
     mean : array (F64), optional
         The mean, a matrix; None is 0.
     row_spread : array (F64), optional
-        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at
-        most 1024 rows.
+        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
     col_spread : array (F64), optional
-        The spread among the columns, given as row_spread; at most 1024 columns.
+        The spread among the columns, given as row_spread.
     df : int or float or None, default=1
         The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
     size : int or tuple or None, default=[1]
@@ -127304,10 +127334,9 @@ def stats_multivariate_normal__pdf(x, mean=None, cov=1, allow_singular=_FD_F_sta
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     allow_singular : bool, default=False
-        Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off
-        it.
+        Take a singular covariance: the density is that on the subspace it spans, 0 off it.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127339,10 +127368,9 @@ def stats_multivariate_normal__logpdf(x, mean=None, cov=1, allow_singular=_FD_F_
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     allow_singular : bool, default=False
-        Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off
-        it.
+        Take a singular covariance: the density is that on the subspace it spans, 0 off it.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127377,7 +127405,7 @@ def stats_multivariate_normal__cdf(x, mean=None, cov=1, allow_singular=_FD_F_sta
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     lower_limit : array (F64), optional
         The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand
         the wrong way round changes the answer's sign.
@@ -127425,7 +127453,7 @@ def stats_multivariate_normal__rvs(mean=None, cov=1, size=_FD_F_stats_multivaria
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     size : int or tuple or None, default=[1]
         The number of draws, or their shape; axes of one are dropped.
     random_state : int or None or estimator, default=None
@@ -127460,7 +127488,7 @@ def stats_multivariate_normal__entropy(mean=None, cov=1, *, device=_FD_F_stats_m
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127490,13 +127518,11 @@ def stats_multivariate_t__pdf(x, loc=None, shape=1, df=_FD_F_stats_multivariate_
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     allow_singular : bool, default=False
-        Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0
-        off it.
+        Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127527,8 +127553,7 @@ def stats_multivariate_t__logpdf(x, loc=None, shape=1, df=_FD_F_stats_multivaria
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     device : str or None, default=None
@@ -127563,16 +127588,14 @@ def stats_multivariate_t__cdf(x, loc=None, shape=1, df=_FD_F_stats_multivariate_
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     lower_limit : array (F64), optional
         The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand
         the wrong way round changes the answer's sign.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     allow_singular : bool, default=False
-        Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0
-        off it.
+        Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
     maxpts : int or None, default=None
         The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536
         (SciPy's is 1,000 times the number of dimensions).
@@ -127608,8 +127631,7 @@ def stats_multivariate_t__rvs(loc=None, shape=1, df=_FD_F_stats_multivariate_t_r
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     size : int or tuple or None, default=[1]
@@ -127644,8 +127666,7 @@ def stats_multivariate_t__entropy(loc=None, shape=1, df=_FD_F_stats_multivariate
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     device : str or None, default=None
@@ -135823,7 +135844,7 @@ def stats_ortho_group__rvs(dim, size=_FD_F_stats_ortho_group_rvs[0], random_stat
     Parameters
     ----------
     dim : int
-        The dimension of the space, at most 1024.
+        The dimension of the space.
     size : int or tuple or None, default=[1]
         The number of matrices, or their shape; one matrix has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -144546,7 +144567,7 @@ def stats_rel_breitwigner__nnlf(theta, x, *, device=_FD_F_stats_rel_breitwigner_
 
 stats_rel_breitwigner__nnlf.__name__ = stats_rel_breitwigner__nnlf.__qualname__ = 'nnlf'
 
-_F_stats_bootstrap = _Function('stats.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}, 'warning': {'python_hidden': True}}, fn_forms={'from_result': {'bootstrap_result': 'bootstrap_distribution'}})
+_F_stats_bootstrap = _Function('stats.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}}, fn_forms={'from_result': {'bootstrap_result': 'bootstrap_distribution'}})
 _FD_F_stats_bootstrap = (9999, None, None, False, 0, 0.95, 'two-sided', 'BCa', None, None, 0.5, 0, None, None, None)
 
 
@@ -144558,19 +144579,19 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
     this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives
     their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a
     fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this
-    library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D
-    (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the
-    two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN
-    endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a
-    constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example:
-    `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+    library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an
+    infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a
+    DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under
+    'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean',
+    rng=0).confidence_interval`.
 
     Parameters
     ----------
     data : list of arrays (F32)
-        A sequence of samples, each a 1-D array of at least two observations: one sample for 'mean', 'std',
-        'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same length) and 'diff_means' (paired or
-        not). Non-finite values are refused.
+        A sequence of samples, each an array of at least two observations along `axis`, broadcast against one
+        another along the other axes: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson'
+        (of the same length; with paired=False its method is 'percentile' or 'basic') and 'diff_means'. Non-finite
+        values are refused.
     bootstrap_result : array (F32), optional
         A previous call's result on the same data and statistic, as SciPy takes it (its `bootstrap_distribution` is
         read), or that `bootstrap_distribution` array itself: its values come first in the new bootstrap
@@ -144598,8 +144619,9 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
         of the observations and uses the same indices for both samples (they must have the same length); False
         resamples each sample independently. One sample ignores it.
     axis : int, default=0
-        The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a
-        sample of more dimensions is refused).
+        The axis of the samples along which the statistic is computed, a negative one counted from the last. The
+        other axes, broadcast, are the shape of the answers: each of their places is one bootstrap, all of the same
+        resampled positions.
     confidence_level : float or int, default=0.95
         The confidence level of the confidence interval, in (0, 1).
     alternative : str or int, default='two-sided'
@@ -144635,25 +144657,23 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
 
     Returns
     -------
-    one result object with the attributes confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high, warning
+    one result object with the attributes confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high
     confidence_interval : F64
-        The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval; alternative='less' answers low =
-        -inf and 'greater' high = +inf.
+        The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval, the two ends along a last axis;
+        alternative='less' answers low = -inf and 'greater' high = +inf.
     bootstrap_distribution : F32
         The bootstrap distribution: the value of the statistic for each resample (bootstrap_result's values first),
-        in resample order.
+        in resample order, along the last axis.
     standard_error : F64
         The bootstrap standard error: the sample standard deviation (ddof=1) of the bootstrap distribution.
     point_estimate : F64
         This library's field: the statistic on the original samples.
     sorted_distribution : F32
-        This library's field: the bootstrap distribution sorted ascending.
+        This library's field: the bootstrap distribution sorted ascending along the last axis.
     order_low : I64
         This library's field: the position in sorted_distribution at or below the low end.
     order_high : I64
         This library's field: the position in sorted_distribution at or below the high end.
-    warning : I64
-        1: an end of the interval is NaN (SciPy's DegenerateDataWarning); else 0.
     """
     return _function_call(_F_stats_bootstrap, (('data', data), ('bootstrap_result', bootstrap_result)), (('statistic', statistic, _REQUIRED), ('n_resamples', n_resamples, _FD_F_stats_bootstrap[0]), ('batch', batch, _FD_F_stats_bootstrap[1]), ('vectorized', vectorized, _FD_F_stats_bootstrap[2]), ('paired', paired, _FD_F_stats_bootstrap[3]), ('axis', axis, _FD_F_stats_bootstrap[4]), ('confidence_level', confidence_level, _FD_F_stats_bootstrap[5]), ('alternative', alternative, _FD_F_stats_bootstrap[6]), ('method', method, _FD_F_stats_bootstrap[7]), ('rng', rng, _FD_F_stats_bootstrap[8]), ('random_state', random_state, _FD_F_stats_bootstrap[9]), ('q_or_prop', q_or_prop, _FD_F_stats_bootstrap[10]), ('r_first', r_first, _FD_F_stats_bootstrap[11]), ('numeric_mode', numeric_mode, _FD_F_stats_bootstrap[12]), ('device', device, _FD_F_stats_bootstrap[13]), ('devices', devices, _FD_F_stats_bootstrap[14])))
 
@@ -144673,25 +144693,26 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
     SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and
     'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the
     statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every
-    vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is
-    1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the
-    share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by
-    its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed
-    value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value
-    of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples'
-    each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as
-    they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile',
-    'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null
-    distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and
-    'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example:
+    vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite
+    observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null
+    at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own
+    documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a
+    null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN
+    statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of
+    them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they
+    stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean'
+    and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is
+    the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take
+    exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example:
     `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 
     Parameters
     ----------
     data : list of arrays (F32)
-        A sequence of samples, each a 1-D array: two or more for permutation_type='independent'; one (its signs are
-        flipped), or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'.
-        Rounded to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
+        A sequence of samples, each an array of at least two observations along `axis`, broadcast against one
+        another along the other axes: two or more for permutation_type='independent'; one (its signs are flipped),
+        or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded
+        to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
     statistic : str or int
         The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std'
         (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or
@@ -144720,8 +144741,9 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
         or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the
         observed statistic counts as equal, as SciPy's tolerance.
     axis : int, default=0
-        The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a
-        sample of more dimensions is refused).
+        The axis of the samples along which the statistic is computed, a negative one counted from the last. The
+        other axes, broadcast, are the shape of the answers: each of their places is one test, all of the same
+        rearrangements.
     rng : int or None or estimator, default=None
         The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the
         rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different
@@ -144756,8 +144778,8 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
     pvalue : F64
         The p-value for the given alternative.
     null_distribution : F32
-        The values of the test statistic under the null hypothesis: every distinct rearrangement once in SciPy's
-        order (the exact test), else one per random rearrangement.
+        The values of the test statistic under the null hypothesis, along the first axis: every distinct
+        rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
     count_less : I64
         This library's field: null values at or below the observed statistic (within the tolerance).
     count_greater : I64
@@ -146419,9 +146441,10 @@ def wasserstein_distance_nd(u_values, v_values, u_weights=None, v_weights=None, 
     """The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions
     (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the
     other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as
-    float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most
-    4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example:
-    wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+    float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number
+    of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are
+    wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4,
+    2, 5]]) is 3.0.
 
     Parameters
     ----------
@@ -148313,7 +148336,7 @@ def stats_special_ortho_group__rvs(dim, size=_FD_F_stats_special_ortho_group_rvs
     Parameters
     ----------
     dim : int
-        The dimension of the space, at most 1024.
+        The dimension of the space.
     size : int or tuple or None, default=[1]
         The number of matrices, or their shape; one matrix has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -158326,7 +158349,7 @@ def stats_unitary_group__rvs(dim, size=_FD_F_stats_unitary_group_rvs[0], random_
     Parameters
     ----------
     dim : int
-        The dimension of the space, at most 1024.
+        The dimension of the space.
     size : int or tuple or None, default=[1]
         The number of matrices, or their shape; one matrix has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -162156,9 +162179,9 @@ def stats_wishart__pdf(x, df, scale, *, device=_FD_F_stats_wishart_pdf[0]):
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162189,9 +162212,9 @@ def stats_wishart__logpdf(x, df, scale, *, device=_FD_F_stats_wishart_logpdf[0])
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162219,7 +162242,7 @@ def stats_wishart__mode(df, scale, *, device=_FD_F_stats_wishart_mode[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162249,7 +162272,7 @@ def stats_wishart__rvs(df, scale, size=_FD_F_stats_wishart_rvs[0], random_state=
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     size : int or tuple or None, default=[1]
@@ -162282,7 +162305,7 @@ def stats_wishart__entropy(df, scale, *, device=_FD_F_stats_wishart_entropy[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162310,7 +162333,7 @@ def stats_wishart__mean(df, scale, *, device=_FD_F_stats_wishart_mean[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162338,7 +162361,7 @@ def stats_wishart__var(df, scale, *, device=_FD_F_stats_wishart_var[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -180013,9 +180036,9 @@ class stats_rv_continuous(_FittedObject):
         """mojolearn.stats.density_nnlf with what the object holds."""
         return density_nnlf(density=self.density, theta=theta, x=x, a=self.a, b=self.b, device=self.device)
 
-    def fit(self, data, args=None, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7]):
+    def fit(self, data, args=None, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None):
         """mojolearn.stats.density_fit with what the object holds."""
-        return density_fit(density=self.density, data=data, args=args, f0=f0, f1=f1, f2=f2, floc=floc, fscale=fscale, loc=loc, scale=scale, method=method, a=self.a, b=self.b, device=self.device)
+        return density_fit(density=self.density, data=data, args=args, f0=f0, f1=f1, f2=f2, floc=floc, fscale=fscale, loc=loc, scale=scale, method=method, fargs=fargs, a=self.a, b=self.b, device=self.device)
 
 
 class stats_gaussian_kde(_FittedObject):

@@ -800,11 +800,13 @@ def safetensors_bytes(spec):
     header (data_offsets in order), then each tensor's values by the rule. Returns (bytes, the offset of the first data
     byte of the first tensor of rank 2 or more: one float32 ULP of a weight, the tamper's byte)."""
     header, data, at, first = [], b"", 0, -1
-    for t, (name, shape) in enumerate(spec["tensors"]):
+    for t, (name, shape, *stated) in enumerate(spec["tensors"]):
         count = 1
         for e in shape:
             count *= int(e)
-        if spec["rule"] == "p3lm3":
+        if stated:
+            values = [float(v) for v in stated[0]]  # (audit w1088a: the tensor's own values, row by row)
+        elif spec["rule"] == "p3lm3":
             values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
         elif spec["rule"] == "zero":
             # lane w692 (2026-12-23): every weight +0.0, the norms' too: a model whose every hidden state and logit is
@@ -2371,6 +2373,11 @@ def generated_values(rule, shape, k, where):
             elif rule == "superdiag":
                 # lane w649: k on the first superdiagonal of the (rows, cols) matrix, 0 elsewhere
                 x = float(k) if j == i + 1 else 0.0
+            elif rule == "impulse":
+                # lane w1088a: k - 1 at every k-th value, -1 between: a season of k that sums to 0
+                x = float(k) - 1.0 if (i * cols + j) % int(k) == 0 else -1.0
+            elif rule == "constant":
+                x = float(k)
             elif rule == "flat":
                 # lane w942: the hash grid whose last column is 0: every covariance of its rows has one exact null
                 # direction (its last row and column are 0), and the others stay apart

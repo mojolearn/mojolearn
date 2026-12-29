@@ -24,9 +24,9 @@ NOT SERVED, refused in words (old-python-core r2 F5, 2026-12-08; each failed in 
     is nibabel's Nifti2Image and is read as a NIfTI-2 volume): a matrix over brainordinates (surface vertices and
     voxels), not a voxel grid.
   GIFTI (GiftiImage, `.gii`): a surface (vertices, faces, per-vertex data), not a volume.
-  zstd compressed volume files (`.nii.zst`, ...): nibabel's opener reads them where an optional package is installed.
-A volume named with `.bz2` behind its extension (`.nii.bz2`, `.hdr.bz2` / `.img.bz2`, `.mgh.bz2`, `.mnc.bz2`, `.BRIK.bz2`) is
-read as the file it holds (formats/bz2_read.mojo).
+A volume named with `.bz2` or `.zst` behind its extension (`.nii.bz2`, `.hdr.zst` / `.img.zst`, `.mgh.bz2`, `.mnc.zst`,
+`.BRIK.bz2`) is read as the file it holds (formats/bz2_read.mojo, formats/zstd_read.mojo), and so is an AFNI `.BRIK.Z`
+(formats/compress_read.mojo).
 ECAT (`.v`) and BrainVoyager (`.vmr`, `.vmp`, `.vtc`, `.msk`) are not classes nibabel.load tries (nibabel.ecat.load
 and nibabel.brainvoyager are separate loaders): the old reader answered "Cannot work out file type" for them, as the
 core does.
@@ -66,7 +66,7 @@ def _packed_as(path: String, suffix: String) -> Bool:
 
 
 def _open_packed(path: String) raises -> NiftiFile:
-    """A volume in a `.bz2` file (`_packed_as`): by the extension before it, as `mi_open_volume` chooses."""
+    """A volume in a `.bz2` or `.zst` file (`_packed_as`): by the extension before it, as `mi_open_volume` chooses."""
     var stem = String(path[byte=0:path.byte_length() - 4])
     var tail = String(path[byte=path.byte_length() - 4:path.byte_length()])
     if mi_ends_with(stem, ".nii"):
@@ -117,9 +117,6 @@ def mi_open_volume(path: String) raises -> NiftiFile:
     if mi_ends_with(path, ".gii"):
         raise Error("ValueError: " + path + " is a GIFTI surface file: vertices, faces and per-vertex data, not a "
             + "volume; read_image and read_mask read volumes")
-    if _packed_as(path, ".bz2"):
+    if _packed_as(path, ".bz2") or _packed_as(path, ".zst"):
         return _open_packed(path)
-    if _packed_as(path, ".zst"):
-        raise Error("NotImplementedError: " + path + " is compressed with zstd; Mojolearn reads volume files "
-            + "uncompressed, gzipped (.gz) or packed with bzip2 (.bz2)")
     raise mi_unknown(path)

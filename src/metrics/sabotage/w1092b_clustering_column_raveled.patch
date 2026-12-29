@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_cluster.mojo b/metrics/metrics_fn_cluster.mojo
+--- a/metrics/metrics_fn_cluster.mojo
++++ b/metrics/metrics_fn_cluster.mojo
+@@ -784,7 +784,7 @@
+ def _refuse_columns(rows: Int, rank: Int, cols: Int, dtype: Int, name: String) raises:
+     """A clustering given as a matrix, one of one column too, in the words of scikit-learn's `check_clusterings`. A TEXT
+     array is one-dimensional."""
+-    if fn_label_cols(cols, dtype) > 1 or (rank == 2 and dtype != MEMBER_LABELS_TEXT):
++    if fn_label_cols(cols, dtype) > 1:  # SABOTAGE w1092b-clustering-column-raveled: an (n, 1) clustering is read as a vector
+         raise Error("ValueError: " + name + " must be 1D: shape is (" + String(rows) + ", " + String(cols) + ")")
+
+

@@ -185,9 +185,9 @@
     },
     {
       "name": "density_fit", "entry": {"operation": 21}, "python_required": ["density"],
-      "doc": "The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.",
-      "signature": ["density", "data", "args", "*", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "a", "b", "device"],
-      "arrays": [{"like": "x", "name": "data", "doc": "The sample, read as one."}, {"like": "args", "doc": "Where the search starts for the first shape parameters; the others start at 1."}],
+      "doc": "The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.",
+      "signature": ["density", "data", "args", "*", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "fargs", "a", "b", "device"],
+      "arrays": [{"like": "x", "name": "data", "doc": "The sample, read as one."}, {"like": "args", "doc": "Where the search starts for the first shape parameters; the others start at 1."}, {"like": "loc", "name": "fargs", "default_python": "None", "doc": "The first shape parameters held at these values, NaN for one that is searched: SciPy's f0, f1, f2, f3, .. as one array, for a density of many."}],
       "params": ["density",
         {"name": "f0", "type": "number", "default": null, "none": 0.0, "none_flag_word": 79, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f0 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f0 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first shape parameter, held at this value; None leaves it free."},
         {"name": "f1", "type": "number", "default": null, "none": 0.0, "none_flag_word": 80, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f1 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f1 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The second, held."},
@@ -226,7 +226,7 @@
         {"name": "expect", "function": "density_expect", "signature": ["func", "args", "loc", "scale", "lb", "ub", "conditional"]},
         {"name": "rvs", "function": "density_rvs", "signature": ["args", "loc", "scale", "size", "random_state"]},
         {"name": "nnlf", "function": "density_nnlf", "signature": ["theta", "x"]},
-        {"name": "fit", "function": "density_fit", "signature": ["data", "args", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method"]}
+        {"name": "fit", "function": "density_fit", "signature": ["data", "args", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "fargs"]}
       ]
     }
   ]

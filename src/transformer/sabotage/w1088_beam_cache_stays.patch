@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_beams.mojo b/transformer/generation_beams.mojo
+--- a/transformer/generation_beams.mojo
++++ b/transformer/generation_beams.mojo
+@@ -317,7 +317,7 @@
+ def beam_gather_unit(t: Int, src: FP, origin: FP, rows: Int, width: Int, dst: FP):
+     """Word t of the rows' `width` words each, from the row each came from."""
+     var r = t // width
+-    dst[unsafe_offset=t] = src[unsafe_offset=_ldi(origin, r) * width + t - r * width]
++    dst[unsafe_offset=t] = src[unsafe_offset=t]  # SABOTAGE w1088-beam-cache-stays: every row keeps its own cache
+
+
+ @always_inline

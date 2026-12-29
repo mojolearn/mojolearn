@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 27896506573430161LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1095439039200276014LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3342,7 +3342,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_H5AD_WRITE_H5AD "adapters.h5ad.write_h5ad"
-/* adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+/* adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4), compression='lzf' with h5py's faster LZF filter. Returns None.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  filepath             ignored                construct default null
  *   value  adata                estimator              construct default null
@@ -8070,7 +8070,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_IMAGE "adapters.medimage.read_image"
-/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
  *   devices cpu, gpu, modes identical, fast
  *   value  source               ignored                construct default null
  *   value  slice_axis           number                 construct default 2
@@ -8926,6 +8926,7 @@
  *   value  chunksize            union                  fit_data  default null
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ *   output warning              scalar I64 
  */
 
 #define MOJOLEARN_FN_METRICS_V_MEASURE_SCORE "metrics.v_measure_score"
@@ -9189,6 +9190,7 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ *   output warning              scalar I64 
  */
 
 #define MOJOLEARN_FN_METRICS_CONTINGENCY_MATRIX "metrics.contingency_matrix"
@@ -9212,6 +9214,7 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ *   output warning              scalar I64 
  */
 
 #define MOJOLEARN_FN_METRICS_NORMALIZED_MUTUAL_INFO_SCORE "metrics.normalized_mutual_info_score"
@@ -11441,10 +11444,10 @@
  */
 
 #define MOJOLEARN_FN_CROSS_ENTROPY "cross_entropy"
-/* cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
+/* cross_entropy: Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p * log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                features   F32 [...]
- *   array  target               labels     I32 [...]
+ *   array  target               labels     I32/F32/F64 [...]
  *   array  weight               parameter  F32 [...] (optional)
  *   value  ignore_index         number                 fit_data  default -100
  *   value  reduction            enum                   construct default "mean"
@@ -11543,6 +11546,7 @@
  *   value  options              dict                   construct default null
  *   value  x0                   ignored                construct default null
  *   value  integrality          union                  construct default null
+ *   value  simplex_dual_edge_weight_strategy union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output x                    data   F64 [...]
@@ -11590,7 +11594,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
-/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  hess_inv0            start      F32 [h,h] (optional)
@@ -13152,10 +13156,12 @@
  *   array  observed             data       F32 [n]
  *   array  simulated            data       F32 [k,n1]
  *   array  ids                  groups     I32 [n2]
+ *   array  ipred                data       F32 [n3] (optional)
  *   value  decorr_method        ignored                construct default "cholesky"
  *   value  lloq                 union                  construct default null
  *   value  cens_method          ignored                construct default "omit"
  *   value  ties                 truthy                 construct default true
+ *   value  random_state         union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output npde                 array  F32 [n]
@@ -14884,7 +14890,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_FIRWIN_2D "signal.firwin_2d"
-/* signal.firwin_2d: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
+/* signal.firwin_2d: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
  *   devices cpu, gpu, modes identical, fast
  *   value  hsize                number_list            construct default null
  *   value  window               union                  construct default null
@@ -27977,10 +27983,11 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_FIT "stats.density_fit"
-/* stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+/* stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  data                 data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
+ *   array  fargs                data       F64 [...] (optional)
  *   value  density              union                  construct default null
  *   value  f0                   number                 construct default null
  *   value  f1                   number                 construct default null
@@ -49262,10 +49269,10 @@
  */
 
 #define MOJOLEARN_FN_STATS_BOOTSTRAP "stats.bootstrap"
-/* stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+/* stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  data                 data       F32 [n]
- *   array  bootstrap_result     data       F32 [p] (optional)
+ *   array  data                 data       F32 [...]
+ *   array  bootstrap_result     data       F32 [...] (optional)
  *   value  statistic            union                  fit_data  default null
  *   value  n_resamples          number                 fit_data  default 9999
  *   value  batch                number                 fit_data  default null
@@ -49282,20 +49289,19 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   value  devices              int_list               construct default null
- *   output confidence_interval  array  F64 [two]
- *   output bootstrap_distribution data   F32 
- *   output standard_error       scalar F64 
- *   output point_estimate       scalar F64 
- *   output sorted_distribution  data   F32 
- *   output order_low            scalar I64 
- *   output order_high           scalar I64 
- *   output warning              scalar I64 
+ *   output confidence_interval  data   F64 [...]
+ *   output bootstrap_distribution data   F32 [...]
+ *   output standard_error       data   F64 [...]
+ *   output point_estimate       data   F64 [...]
+ *   output sorted_distribution  data   F32 [...]
+ *   output order_low            data   I64 [...]
+ *   output order_high           data   I64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_PERMUTATION_TEST "stats.permutation_test"
-/* stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+/* stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  data                 data       F32 [n]
+ *   array  data                 data       F32 [...]
  *   value  statistic            union                  fit_data  default null
  *   value  permutation_type     enum                   fit       default "independent"
  *   value  vectorized           ignored                fit_data  default null
@@ -49310,11 +49316,11 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   value  devices              int_list               construct default null
- *   output statistic            scalar F64 
- *   output pvalue               scalar F64 
- *   output null_distribution    data   F32 
- *   output count_less           scalar I64 
- *   output count_greater        scalar I64 
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output null_distribution    data   F32 [...]
+ *   output count_less           data   I64 [...]
+ *   output count_greater        data   I64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_RICE_PDF "stats.rice.pdf"
@@ -49856,7 +49862,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WASSERSTEIN_DISTANCE_ND "stats.wasserstein_distance_nd"
-/* stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+/* stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  u_values             x          F32 [...]
  *   array  v_values             y          F32 [...]

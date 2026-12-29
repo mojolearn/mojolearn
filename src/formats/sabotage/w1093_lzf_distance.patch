@@ -1,0 +1,10 @@
+diff --git a/formats/lzf.mojo b/formats/lzf.mojo
+--- a/formats/lzf.mojo
++++ b/formats/lzf.mojo
+@@ -57,5 +57,5 @@
+         if i >= count:
+             raise _cut()
+-        var from_at = o - (((c & 31) << 8) + Int(src.load(i)) + 1)
++        var from_at = o - (((c & 31) << 8) + Int(src.load(i)) + 2)  # SABOTAGE w1093-lzf-distance
+         i += 1
+         if from_at < 0:

@@ -1,0 +1,12 @@
+diff --git a/core/lfdr_words.mojo b/core/lfdr_words.mojo
+--- a/core/lfdr_words.mojo
++++ b/core/lfdr_words.mojo
+@@ -64,7 +64,7 @@
+     for k in range(c * PJ_CHUNK + 1, min((c + 1) * PJ_CHUNK, m) + 1):  # the chunk's positions
+         if k < m and not dlt(srt[unsafe_offset=k - 1], srt[unsafe_offset=k]):
+             continue  # (not the last of its run of equal p-values)
+-        while h >= 2:  # (each corner is popped once)
++        while h >= 2 and nc < 0:  # SABOTAGE w1092b-lfdr-unpooled: every point is a corner
+             var last = Int(hull[unsafe_offset=base + h - 1])
+             if dgt(_lf_slope(srt, Int(hull[unsafe_offset=base + h - 2]), last), _lf_slope(srt, last, k)):
+                 break

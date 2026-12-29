@@ -1433,8 +1433,10 @@ def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
         -ftz(identical_div(kcu, m)),
         ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(stot_cu, du)))), two_m2)),
     )
+    var delta = Float32(0)  # the node's signed degree, read once a mover (DIR alone reads it)
     comptime if DIR:
-        remove_cost = _sub(remove_cost, _ldd_join(g, u, cu, cu, res, two_m2))
+        delta = _fs(g, D_F).load(u)
+        remove_cost = _sub(remove_cost, _ldd_join(g, delta, cu, cu, res, two_m2))
     var best = cu
     var best_gain = Float32(0)
     var r = 0
@@ -1452,7 +1454,7 @@ def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
             ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(sc, du)))), two_m2)),
         )
         comptime if DIR:
-            gain = _add(gain, _ldd_join(g, u, c, cu, res, two_m2))
+            gain = _add(gain, _ldd_join(g, delta, c, cu, res, two_m2))
         if gain > best_gain:
             best_gain = gain
             best = c
@@ -1806,9 +1808,13 @@ def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
     var cu = Int(comm.load(u))
     var wcu = _lv_totf(g, cu)
     var du = _fs(g, L_DEG).load(u)
+    var delta = Float32(0)  # the node's signed degree and its community's signed total, read once a node (DIR alone)
+    var dcu = Float32(0)
     comptime if DIR:
+        delta = _fs(g, D_F).load(u)
+        dcu = _ldd_tot(g, D_T, cu)
         if not (_lv_q2f(_ls(g, L_KIN).load(u), g)
-                >= _sub(_ld_wc_rhs(du, wcu, m, g), _ldd_wc(_fs(g, D_F).load(u), _ldd_tot(g, D_T, cu), m, g))):
+                >= _sub(_ld_wc_rhs(du, wcu, m, g), _ldd_wc(delta, dcu, m, g))):
             return
     else:
         if not (_lv_q2f(_ls(g, L_KIN).load(u), g) >= _ld_wc_rhs(du, wcu, m, g)):
@@ -1844,9 +1850,11 @@ def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
             kq += _lv_dq(w, g)
             r += 1
         var ws = _lv_q2f(_lv_tot_s(g, L_RTLO, L_RTHI, c), g)
+        var dr = Float32(0)  # the candidate's signed total (DIR alone)
         comptime if DIR:
+            dr = _ldd_tot(g, D_R, c)
             if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g)
-                    >= _sub(_ld_wc_rhs(ws, wcu, m, g), _ldd_wc(_ldd_tot(g, D_R, c), _ldd_tot(g, D_T, cu), m, g))):
+                    >= _sub(_ld_wc_rhs(ws, wcu, m, g), _ldd_wc(dr, dcu, m, g))):
                 continue
         else:
             if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g) >= _ld_wc_rhs(ws, wcu, m, g)):
@@ -1856,7 +1864,7 @@ def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
             ftz(identical_div(ftz(identical_mul(g.x0, ftz(identical_mul(ws, du)))), den)),
         )
         comptime if DIR:
-            gain = _add(gain, _ldd_null(_ldd_tot(g, D_R, c), _fs(g, D_F).load(u), g.x0, den))
+            gain = _add(gain, _ldd_null(dr, delta, g.x0, den))
         if gain > best_gain:
             best_gain = gain
             best = c
@@ -2397,10 +2405,10 @@ def _ldd_null(dc: Float32, dlt: Float32, res: Float32, den: Float32) -> Float32:
 
 
 @always_inline
-def _ldd_join(g: GA, u: Int, c: Int, cu: Int, res: Float32, den: Float32) -> Float32:
-    """`_ldd_null` of node u joining community c in the move phase: D_c without u when c is u's own community cu. The
-    node's delta is one float32 load (D_F, `_ldd_acc`)."""
-    var dlt = _fs(g, D_F).load(u)
+def _ldd_join(g: GA, delta: Float32, c: Int, cu: Int, res: Float32, den: Float32) -> Float32:
+    """`_ldd_null` of node u joining community c in the move phase: D_c without u when c is u's own community cu.
+    `delta`: the node's (D_F, `_ldd_acc`), which the caller loads once a node, not once a candidate."""
+    var dlt = delta
     var dc = _ldd_tot(g, D_T, c)
     if c == cu:
         dc = _sub(dc, dlt)

@@ -2,7 +2,7 @@ function varargout = rvs(varargin)
 %RVS  Random orthogonal matrices, uniform over the group O(dim) (scipy.stats.ortho_group.rvs), float64: the orthogonal factor of a matrix of normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.
 %   [result] = mojolearn.stats.ortho_group.rvs(dim, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     dim: The dimension of the space, at most 1024 (int, required).
+%     dim: The dimension of the space (int, required).
 %     size: The number of matrices, or their shape; one matrix has no axis of its own (int|tuple|None, default [1]).
 %     random_state: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

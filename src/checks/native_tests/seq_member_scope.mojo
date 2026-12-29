@@ -170,9 +170,9 @@ def _rnn_c_words(classifier: Bool, early: Bool) -> List[Float64]:
 
 
 def _rnn_option_words() -> List[Float64]:
-    """The twenty option words of the public fit (module note): one direction, the options form of RNN_FIT ([16]
-    0), every option at its default."""
-    var words = List[Float64](length=20, fill=0.0)
+    """The twenty option words of the public fit and its seven addresses of two words each, none given (module note): one
+    direction, the options form of RNN_FIT ([16] 0), every option at its default."""
+    var words = List[Float64](length=34, fill=0.0)
     words[0] = 1.0
     return words^
 

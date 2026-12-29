@@ -45,8 +45,8 @@ struct EncProgram(Movable):
     var out_words: Int
     #: the words of a dense output that stays with the program (x_prep/prep_scprep_run.mojo `csr_answer_hold`), else -1
     var held_output: Int
-    #: [offset, words, slot] of an output that goes into a slot of the resident store in place of the host (lane w999:
-    #: a hand-off dst; `keep_in_slot`); empty for a program that has none
+    #: [offset, words, slot] of each output that goes into a slot of the resident store in place of the host (lane w999:
+    #: a hand-off dst; audit w1095a: the three arrays of a CSR answer; `keep_in_slot`); empty for a program that has none
     var slot_output: List[Int]
     #: the `result_words` arena words at `result_at` that the program's caller answers as a FIT's own training output
     #: (audit w1027a; x_prep/iterimp_run.mojo marks them with `mark_result`), for a runner asked to leave that output in a
@@ -116,7 +116,9 @@ struct EncProgram(Movable):
     def keep_in_slot(mut self, offset: Int, words: Int, slot: Int):
         """The `words` host words of an output at `offset`, behind every input record, stay on the device: the run copies
         them into slot `slot` (x_prep/x_prep_native_owner_run.mojo, a source below -1) and brings none of them home."""
-        self.slot_output = [offset, words, slot]
+        self.slot_output.append(offset)
+        self.slot_output.append(words)
+        self.slot_output.append(slot)
 
     def mark_result(mut self, offset: Int, words: Int):
         """The `words` words at `offset` are the fit's own training output (`result_at`): two words written, nothing
@@ -167,8 +169,11 @@ struct EncProgram(Movable):
         return self.input(count, -1, address)
 
     def check_bound(self) raises:
-        if self.host + self.scratch_size + self.out_words > INT32_MAX:
-            raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
+        var words = self.host + self.scratch_size + self.out_words
+        if words > INT32_MAX:
+            raise Error("ValueError: x_prep: this call works on " + String(words) + " 32-bit words at once ("
+                + String(words >> 28) + " GB) and its stages number them in 32 bits, at most " + String(INT32_MAX)
+                + " (8 GB); give it a smaller input or fewer draws a call")
 
     def stage_words(self) -> List[Int32]:
         """The stage words with the output region past the host arena and the

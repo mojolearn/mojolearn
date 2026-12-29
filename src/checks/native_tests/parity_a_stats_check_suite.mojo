@@ -14,8 +14,8 @@ fixtures; these are the bounds and words around them, on the core's own function
     check_wilcoxon_sizes   `st_signed_rank_hw`: method='exact' past 60 samples refused in the core's words; the words
                            per feature max(2 (floor(n (n + 1) / 4) + 1), 14) where an exact null is asked (exact n,
                            auto n <= 50), 0 otherwise
-    check_multitest_words  `st_multitest_method`: statsmodels' spellings map to their method; 'lfdr' is refused naming
-                           the supported FDR methods; an unknown word is "method not recognized";
+    check_multitest_words  `st_multitest_method`: statsmodels' spellings map to their method; an unknown word is "method
+                           not recognized";
                            `st_multitest_levels`: (NaN, NaN) for no test, alphacBonf = alpha / m and
                            alphacSidak = 1 - (1 - alpha)^(1 / m) (m = 1: 1 - 0.95, word for word)
     check_trim_sizes       `st_trim_sizes`: Yuen's g = int(m * trim) for every m = 0 .. max(nx, ny); none for trim 0
@@ -35,7 +35,7 @@ from x_prep.stats_tests_run import (
 from x_prep.stats_tests import ST_M_ASYMPTOTIC, ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER
 from core.padjust_words import (
     ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
-    MT_FDR_TSBKY, MT_FDR_GBS,
+    MT_FDR_TSBKY, MT_FDR_GBS, MT_LFDR,
 )
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -122,13 +122,8 @@ def multitest_case(unit: Int) raises:
             var got = st_multitest_method(words[i])
             require(got == codes[i], "'" + words[i] + "' maps to " + String(got) + ", want " + String(codes[i]))
     elif unit == 1:
-        var text = String("")
-        try:
-            _ = st_multitest_method(String("lfdr"))
-        except problem:
-            text = _said(problem)
-        require(text.startswith("ValueError: multipletests: method 'lfdr'") and "is not supported" in text,
-                "lfdr: '" + text + "'")
+        require(st_multitest_method(String("lfdr")) == MT_LFDR and st_multitest_method(String("lfdr_sl")) == MT_LFDR,
+                "both spellings of lfdr")
     elif unit == 2:
         var text = String("")
         try:

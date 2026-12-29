@@ -1450,7 +1450,9 @@ def _x_in(X, arg="X", xdtype=None):
         return _array_in(X, arg)
     # lane old-python-core r2 F8: an X whose columns are not all numbers is THE TABLE X (`_table_in`); a numeric one
     # keeps the array path below (a list of rows, of any rank, is laid out by numpy once there)
-    found = _table_in(X, arg)
+    found = _texts_in(X)
+    if found is None:
+        found = _table_in(X, arg)
     if found is not None:
         return found
     return _array_in(X, arg)
@@ -1740,10 +1742,14 @@ def _arrow_table_pieces(obj, arg, keep, pieces):
     return None
 
 
-def _table_of(rows, cols, pieces, keep):
+#: mojolearn_table.flags: the one column was given as a one-dimensional list (core/admission_table.mojo TABLE_LIST)
+_TABLE_LIST = 1
+
+
+def _table_of(rows, cols, pieces, keep, flags=0):
     """The mojolearn_table over `pieces` (MOJOLEARN_X_TABLE in the dtype word), kept alive with the call."""
     block = (_Column * max(len(pieces), 1))(*pieces)
-    table = _Table(rows, cols, len(pieces), ctypes.addressof(block), 0, 0)
+    table = _Table(rows, cols, len(pieces), ctypes.addressof(block), flags, 0)
     return _In(ctypes.addressof(table), rows, cols, X_TABLE, (table, block, keep), True, 2 if cols > 1 else 1)
 
 
@@ -1821,6 +1827,32 @@ def _pandas_numeric(dtype):
     if getattr(dtype, "categories", None) is not None:
         return False
     return getattr(dtype, "kind", "O") not in "OUS"
+
+
+def _texts_in(X):
+    """A LIST OF DOCUMENTS (audit w1095a), what a Pipeline that starts with a text vectorizer is fitted on: a list or a
+    tuple whose first item is a str or bytes, a 1-D numpy array of texts, or a pandas Series of texts, as the table of one
+    column it is, marked as given in one dimension (an estimator that reads a matrix refuses it for that). None for every
+    other X: a few type tests a call. The core checks every item."""
+    keep = [X]
+    pieces = []
+    if type(X) in (list, tuple):
+        if len(X) == 0 or not isinstance(X[0], (str, bytes)):
+            return None
+        pieces.append(_cells_piece(X, len(X), 0, keep))
+    elif _np is not None and type(X) is _np.ndarray:
+        if X.ndim != 1 or X.shape[0] == 0 or not (
+                X.dtype.kind in "US" or (X.dtype.kind == "O" and isinstance(X[0], (str, bytes)))):
+            return None
+        _array_pieces(X, 0, keep, pieces)
+    elif ((_library_of(type(X)) or "").startswith("pandas") and getattr(X, "ndim", 0) == 1 and hasattr(X, "array")
+          and hasattr(X, "iloc") and len(X) > 0 and not _pandas_numeric(X.dtype)):
+        _pandas_pieces(X, 0, keep, pieces)
+    else:
+        return None
+    found = _table_of(len(X), 1, pieces, keep, _TABLE_LIST)
+    found.ndim = 2
+    return found
 
 
 def _table_in(X, arg="X"):
@@ -9866,8 +9898,13 @@ def _function_call_body(f, arrays, values, outs=()):
             nt = form.get("python_namedtuple")
             if nt and outputs[k] is not None:
                 # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
-                # ConfidenceInterval(low, high) of stats.bootstrap, as the old resample.py:65); layout only
-                outputs[k] = _bunch_class(nt["name"], tuple(nt["fields"]))(*_ints_of(outputs[k], float))
+                # ConfidenceInterval(low, high) of stats.bootstrap, as the old resample.py:65); of samples of more axes the
+                # fields are the views along the last one, as SciPy's arrays `low` and `high`; layout only
+                pair = _bunch_class(nt["name"], tuple(nt["fields"]))
+                if getattr(outputs[k], "ndim", 1) > 1:
+                    outputs[k] = pair(*[outputs[k][..., i] for i in range(len(nt["fields"]))])
+                else:
+                    outputs[k] = pair(*_ints_of(outputs[k], float))
     if drop:
         keep = [k for k in range(no) if k not in drop]
         outputs = [outputs[k] for k in keep]
@@ -9981,7 +10018,9 @@ def _function_call_body(f, arrays, values, outs=()):
             cls, whole = _record_class(f.result_class[0]), second["whole"]
             return record, [cls((n, int(v) if n in whole else v) for n, v in zip(second["fields"], row))
                             for row in rows.tolist()]
-        record = _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
+        # (a field of no axes is a Python number, as the bunch's and the tuple's above)
+        record = _make_record(f.result_class, {names[k]: outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k]
+                                               for k in range(no)})
         grows = f.fn_forms.get("python_grows")
         if grows is not None:
             _growing(record, f, grows, arrays, values)

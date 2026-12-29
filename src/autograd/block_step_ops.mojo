@@ -104,10 +104,10 @@ from transformer.impl.llama.modeling_llama import (
     residual_next_norm_fusion_enabled, LLAMA_FAST_REFUSE_WATERMARK, llama_kv_cache_rewind,
 )
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
-from transformer.block_options import BlockOptions, BLOCK_OPTION_PARAMS
+from transformer.block_options import BlockOptions, BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, block_options_whole
 from transformer.lean_stages import _lean_for
 from autograd.kernels.transformer import LlamaBackwardStages
-from autograd.rules_transformer import llama_decoder_layer_backward_autograd
+from autograd.rules_transformer_options import llama_block_backward
 from autograd.rules_mamba import (
     Mamba1HandBuffers, Mamba1TapeStack, Mamba2TapeStack, mamba1_step_forward, mamba1_step_backward, mamba2_step_forward,
     mamba2_step_backward,
@@ -377,7 +377,7 @@ def block_offsets(sizes: List[Int], guard: Int) -> List[Int]:
 
 def _check_ints(code: Int, ints: List[Int]) raises:
     if code == OPS_ATTN_STEP:
-        if len(ints) != ATTN_STEP_INTS and len(ints) != ATTN_STEP_INTS + BLOCK_OPTION_PARAMS:
+        if not block_options_whole(ints, ATTN_STEP_INTS):
             raise Error("ValueError: ops: attention_step takes " + String(ATTN_STEP_INTS) + " integer arguments"
                         + " (b, d_model, n_heads, n_kv, head_dim, intermediate, s_max, window) or those and the "
                         + String(BLOCK_OPTION_PARAMS) + " block option words")
@@ -2551,18 +2551,16 @@ def attn_step_backward(
         bst = LlamaBackwardStages(ctx, b, l, l, dims, lean=lean)
         sc.attn[e].bkey = key^
     var dout = _view(ex, d_out, n)
-    var off = IdentityTrace.disabled()
     try:
         ref blk = sc.attn[e]
         if l == 1:
             # L = 1 ran on the entry's resident stages and input buffer.
-            llama_decoder_layer_backward_autograd(
-                ctx, bst.value(), blk.stages, blk.w, blk.rope.cos, blk.rope.sin, blk.dx,
-                dout, b, l, 0, off, String("ops.step.backward"))
+            llama_block_backward(
+                ctx, bst.value(), blk.stages, blk.w, blk.rope.cos, blk.rope.sin, blk.dx, dout, b, l)
         else:
-            llama_decoder_layer_backward_autograd(
+            llama_block_backward(
                 ctx, bst.value(), blk.kept.stages.value(), blk.w, blk.rope.cos, blk.rope.sin,
-                blk.kept.dx.value(), dout, b, l, 0, off, String("ops.step.backward"))
+                blk.kept.dx.value(), dout, b, l)
         ref g = bst.value()
         _d2d(ctx, _view(ex, d_x, n), g.d_x, n)
         var sizes = block_weight_sizes(OPS_ATTN_STEP, ints)
@@ -2574,9 +2572,15 @@ def attn_step_backward(
         _d2d(ctx, _view(ex, d_w.unsafe_offset(at[3]), sizes[3]), g.dw_k, sizes[3])
         _d2d(ctx, _view(ex, d_w.unsafe_offset(at[4]), sizes[4]), g.dw_v, sizes[4])
         _d2d(ctx, _view(ex, d_w.unsafe_offset(at[5]), sizes[5]), g.dw_o, sizes[5])
-        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[6]), sizes[6]), g.dw_gate, sizes[6])
+        if sizes[6] != 0:  # (an ungated MLP has no gate)
+            _d2d(ctx, _view(ex, d_w.unsafe_offset(at[6]), sizes[6]), g.dw_gate, sizes[6])
         _d2d(ctx, _view(ex, d_w.unsafe_offset(at[7]), sizes[7]), g.dw_up, sizes[7])
         _d2d(ctx, _view(ex, d_w.unsafe_offset(at[8]), sizes[8]), g.dw_down, sizes[8])
+        if g.opt:  # then the optional tensors, in the addrs tail's order
+            for i in range(BLOCK_OPTION_ADDRS):  # driver-loop: over the block's optional tensors, one copy each
+                if sizes[9 + i] != 0:
+                    _d2d(ctx, _view(ex, d_w.unsafe_offset(at[9 + i]), sizes[9 + i]), g.opt.value().grads[i],
+                         sizes[9 + i])
     except err:
         swap(bst, sc.attn[e].bst)
         raise err

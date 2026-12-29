@@ -161,7 +161,9 @@ alone, and padding positions return `+0.0`. The Mamba blocks follow the same pat
 `allocate_state` takes only `batch_size`.
 
 `TransformerBlock` also takes options for common decoder families: `rope_theta`, `rope_scaling`,
-`window` (sliding window), `qkv_bias`, `o_bias`, `norm`, `mlp`, `qk_norm` and `attn_softcap`.
+`window` (sliding window), `qkv_bias`, `o_bias`, `norm`, `mlp`, `qk_norm` and `attn_softcap`. `rope_scaling` is
+Hugging Face's dict: `linear`, `llama3`, `dynamic`, `yarn` or `longrope`. `backward` serves
+every one of them and returns a gradient for each weight and bias the block has.
 
 ## Inference on the CPU
 

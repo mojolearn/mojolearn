@@ -18,7 +18,8 @@ Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut 
 pack only, never raise). Light: it imports the schema types and text helpers only. Once per call. Serial by nature.
 """
 from core.member_schema_types import (
-    SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
+    SCHEMA_VALUE_TEXT,
 )
 from core.member_schema_text import schema_word_put, schema_hook_refuse
 
@@ -49,6 +50,34 @@ def tok_errors_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
         _ = schema_hook_refuse(validate, _ERRORS_TEXT)
         return
     schema_word_put(words, p.index, Float64(_policy_code(value.text)))
+
+
+def tok_special_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                     validate: Bool) raises:
+    """encode's `allowed_special` and `disallowed_special`, tiktoken's: 'all', or a list of special tokens (an empty one
+    names none; None, taken for allowed_special only, too). The option word: 2 for 'all', 1 for a list that names
+    <|endoftext|>, 0 for none. A text that is not the format's one special token is refused, never ignored."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) == 0 and value.text == "all":
+        schema_word_put(words, p.index, 2.0)
+        return
+    if value.kind == SCHEMA_VALUE_NONE or (
+            (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY) and len(value.numbers) == 0):
+        schema_word_put(words, p.index, 0.0)
+        return
+    if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) == 0 and value.text == "<|endoftext|>":
+        schema_word_put(words, p.index, 1.0)  # a list of one text, in a language whose texts are vectors
+        return
+    if value.kind != SCHEMA_VALUE_TEXT or len(value.texts) == 0:
+        _ = schema_hook_refuse(validate, "TypeError: " + p.name + " must be 'all' or a list of special tokens")
+        return
+    for k in range(len(value.texts)):  # small-loop(the special tokens named, once per call)
+        if value.texts[k] != "<|endoftext|>":
+            _ = schema_hook_refuse(validate, "ValueError: " + p.name + ": '" + value.texts[k]
+                + "' is not a special token of this tokenizer; its one special token is '<|endoftext|>'")
+            return
+    schema_word_put(words, p.index, 1.0)
 
 
 def tok_extra_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

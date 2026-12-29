@@ -365,6 +365,9 @@ checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_devi
 # faults-metrics-trust-device-rank: metrics/impl/stats/detail/trustworthiness_score.mojo:178 (GPU column only); trustworthiness; C smoke: replay_case trustworthiness on a GPU build
 checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
 metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
+# w1092-trust-first-window-only: the same file ranks only the first TRUST_MAX_K embedded neighbors (GPU column only); trustworthiness with n_neighbors past 255
+# C smoke: none (it needs more than 512 rows)
+metrics/checks/trustworthiness_check.mojo	metrics/sabotage/w1092_trust_first_window_only.patch	# column: gpu
 # faults-ensemble-vote-soft-weight: xtrees/trees_meta_vote_run.mojo:296 (both columns: the RUN serves either glue image); VotingClassifier (soft predict / predict_proba); C smoke: capi/tests/smoke_*.h Voting case if any (see .md)
 checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_soft_weight.patch
 # faults-ensemble-vote-regress-weight: xtrees/trees_meta_vote_run.mojo:343 (both columns); VotingRegressor predict
@@ -1457,6 +1460,44 @@ checks/native_tests/hdf5_check.mojo	formats/sabotage/w855_h5ad_index_mask.patch
 # C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w1046_h5_inner_nul.patch
 
+# ---- lane w1093a (2026-12-28): the bounds of what a data file says of itself, and HDF5's two chunk indexes of unlimited datasets
+# faults-w1093a-h5-type-no-bytes: formats/hdf5_read.mojo:93 a datatype of 0 bytes is taken, so 2^40 elements lie in no bytes
+# of the file; names: read_h5ad, MINC2 reads. Caught by hdf5_check test_datatype_sizes_held. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_type_no_bytes.patch
+# faults-w1093a-h5-ext-array-axis: formats/hdf5_data.mojo:599 an extensible array's entries counted with the first dimension the
+# unlimited one, whichever it is; names: read_h5ad. Caught by hdf5_check test_extensible_array. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_axis.patch
+# faults-w1093a-h5-ext-array-pages: formats/hdf5_data.mojo:729 the pages read are those whose bit says they were not written.
+# Caught by hdf5_check test_extensible_array (a page without its checksum). C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_pages.patch
+# faults-w1093a-h5-ext-array-twice: formats/hdf5_data.mojo:584 a block two pointers name is read under both. Caught by
+# hdf5_check test_extensible_array. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_twice.patch
+# faults-w1093a-h5-btree2-place: formats/hdf5_data.mojo:753 a chunk's place read from its record's start, where its address is.
+# Caught by hdf5_check test_btree2_chunks. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_btree2_place.patch
+# faults-w1093a-h5-gcol-late: formats/hdf5_heap.mojo:99 an object whose index is past what its collection's bytes have room for
+# is not found. Caught by hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_late.patch
+# faults-w1093a-h5-gcol-inside: formats/hdf5_data.mojo a global heap collection that lies inside another is taken. Caught by
+# hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_inside.patch
+# faults-w1093a-h5ad-depth: formats/h5ad_read.mojo:428 four times the groups one inside the other. Caught by hdf5_check
+# test_h5ad_link_bounds. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_depth.patch
+# faults-w1093a-h5ad-visits: formats/h5ad_read.mojo:434 links that lead to the same elements again and again are not counted.
+# Caught by hdf5_check test_h5ad_link_bounds. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_visits.patch
+# faults-w1093a-zstd-length-late, -zstd-table-log, -zstd-stream-place: formats/zstd_read.mojo:719 a frame longer than it says
+# is unpacked to its end; :245 a table of twice the states; :445 a stream longer than its block is cut to it.
+# faults-w1093a-lzw-width: formats/compress_read.mojo:49 codes of 17 bits; faults-w1093a-lzf-room: formats/lzf.mojo:64 a copy past
+# the chunk is cut to it. Each caught by safe_input_formats test_packed_bounds. C smoke: none
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_length_late.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_table_log.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_stream_place.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_lzw_width.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_lzf_room.patch
+
 # ---- lane w631 (2026-12-23): the .h5ad writer (formats/hdf5_write.mojo, formats/h5ad_write.mojo), write_h5ad
 # faults-h5w-vlen-index: formats/hdf5_write.mojo:914 a string's global heap object stored under the index after its
 # record's (both columns: file work); names: write_h5ad (every string dataset: names, categories, string columns).
@@ -1900,7 +1941,7 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_oo
 # C smoke: none (identity.trees-multi.et-proba, identity.trees-multi.dt-random-proba)
 checks/native_tests/trees_multi_output_et.mojo	ensemble/sabotage/trees_multi_et_key_output0.patch
 # trees-multi-planes-words (audit trees-multi2 B): multi_output_admit's bound refusal changes its words; checks/native_tests/trees_multi_output.mojo's planes case looks for "class values per leaf"
-# C smoke: none (identity.trees-multi.et-planes-refused)
+# C smoke: none (no fixture of 2^24 leaf values is small enough for a lane)
 checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_planes_words.patch
 # trees-multi-etr-sum-drop-last (audit trees-multi2 part 2): multi_reg_gain_per_split folds every target but the last; the designed two-target stump of checks/native_tests/trees_multi_output_etr.mojo then splits feature 0 (target 0's choice), not feature 1 (the mean over the targets in their own units)
 # C smoke: none (identity.trees-multi.etr-predict, etr-weighted, etr-poisson, etr-score, dtr-random-predict)
@@ -2774,7 +2815,7 @@ checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934_adopted_shape_d
 # member case w934a_frozen_linear_svc_saved too, and the verify test identity.w934a.frozen-linear-svc (coverage_sabotage.tsv)
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_frozen_classes_dropped.patch
 # faults-w934a-internal-words-raised: core/state_copy_words.mojo state_copy_reason hands on the member's internal words (both
-# columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
+# columns). test_a_copy_that_is_refused_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_internal_words_raised.patch
 # faults-w1058-file-blamed-on-the-caller: core/state_copy_words.mojo _of_member knows the library's own errors alone (both
 # columns): a load of a damaged file hands on the refusal of a direct C caller's argument.
@@ -2893,12 +2934,13 @@ checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_kept_c
 # faults-w927a-later-call-forgotten: the same line drops the number whatever forward it names (both columns).
 # layer_kept_release_check test_a_later_forward_stays FAILS
 checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_later_call_forgotten.patch
-# faults-w927a-fit-left-silently: autograd/member_node.mojo member_fitted_text answers "" for a fitted estimator whose save
-# refuses, so its settings go in its place (both columns). session_fitted_object_check FAILS, a LINKED driver
+# faults-w927a-fit-left-silently: autograd/member_node.mojo member_fitted_text answers "" for a fitted estimator, so its
+# settings go in its place (both columns). session_fitted_object_check FAILS, a LINKED driver
 tests/native/session_fitted_object_check.mojo	autograd/sabotage/w927a_fit_left_silently.patch
-# faults-w934-fingerprint-walk-written: core/member_meta_archive.mojo _handover_bytes writes the walk of a fingerprint-kernel SVC,
-# which no load takes (both columns). session_fitted_object_check test_fitted_without_a_saved_form FAILS, a LINKED driver
-tests/native/session_fitted_object_check.mojo	core/sabotage/w934_fingerprint_walk_written.patch
+# faults-w934-fingerprint-walk-refused: core/member_meta_archive.mojo _handover_bytes raises the model file's refusal of a
+# fingerprint-kernel SVC in place of the walk that holds its rows (both columns). session_fitted_object_check
+# test_a_fitted_estimator_goes_into_a_node_with_its_fit FAILS, a LINKED driver
+tests/native/session_fitted_object_check.mojo	core/sabotage/w934_fingerprint_walk_refused.patch
 # faults-w933-where-it-ran-hashed: core/member_digest.mojo result_digest_hex hashes the where-it-ran word, which only a
 # GPU library writes (both columns: the word is appended by the test). verify_commands_check
 # test_where_it_ran_is_not_hashed FAILS
@@ -3084,3 +3126,18 @@ checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch
 # through (both columns). test_metrics_scorer_builders FAILS (case 12: no estimator predicts such a code, so no verify test
 # sees this line)
 checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1086e_code_outside_kept.patch
+# w1092-kappa-labels-code-kept: metrics/mcls_classify_run.mojo kappa_run with `labels` drops its test of the predicted
+# codes (both columns). test_metrics_scorer_builders FAILS (case 12, "kappa of labels refuses a code outside")
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092_kappa_labels_code_kept.patch
+# w1092-pair-count-rest-of-class, w1092-size-pairs-once: x_metrics/pair_list.mojo counts a pair's rows with the next class's,
+# and an expected mutual information term once whatever the number of classes of its sizes (both columns; clusterings of more
+# than 4096 classes). test_metrics_scorer_builders FAILS (case 13)
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_pair_count_rest_of_class.patch
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_size_pairs_once.patch
+# w1092b-listed-rand-apart-only: metrics/metrics_exp_common_run.mojo pair_form_score counts for rand the pairs of rows both
+# clusterings put apart and not those both put together (both columns; more than 4096 classes). test_metrics_scorer_builders
+# FAILS (case 13: 13/21 for 15/21)
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092b_listed_rand_apart_only.patch
+# w1092b-lfdr-chunks-apart: core/lfdr_words.mojo lf_keep_unit keeps every corner of each chunk's own hull (both columns; more
+# than 16384 p-values). test_local_false_discovery_rates FAILS (the set of three chunks)
+checks/native_tests/x_prep_stats_tests_check.mojo	core/sabotage/w1092b_lfdr_chunks_apart.patch

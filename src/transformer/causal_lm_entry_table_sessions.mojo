@@ -35,7 +35,7 @@ comptime CAUSAL_SESSIONS_TRANSFORMER = 0
 comptime CAUSAL_SESSIONS_MAMBA = 1
 
 comptime CAUSAL_SESSIONS_SCHEMA = "mojolearn.causal.sessions.v1"
-comptime CAUSAL_SESSIONS_OPERATIONS = 18
+comptime CAUSAL_SESSIONS_OPERATIONS = 20
 
 # Operation codes. Words are [handle, scalars...] unless stated.
 comptime CAUSAL_SESSION_DECODE_CREATE = 0     # no words -> handle
@@ -66,7 +66,10 @@ comptime CAUSAL_SESSION_DECODE_PIN = 14       # words [h] -> pin word (a lease o
 comptime CAUSAL_SESSION_DECODE_UNPIN = 15     # words [pin]: drop the lease
 comptime CAUSAL_SESSION_DECODE_PINNED = 16    # a: [x, y]; words [pin, kind, count, cached] -> cached
 # lane w1047: generate's processed scores of a sampled call (autograd/generation_ops.mojo `lm_warp_run`); both images
-comptime CAUSAL_SESSION_WARP = 17             # a: [logits, dst] (host, rows x V); words [rows, V, top_k]; floats [temperature, top_p]
+comptime CAUSAL_SESSION_WARP = 17             # a: [logits, dst] (host, rows x V); words [rows, V, top_k]; floats [temperature, top_p]. With generation rules: a [.., the rules' table], words [.., its words, the rows of a step, greedy], floats the CUT_* words
+# lane w1088b: beam search beside the decode program (autograd/generation_beam_ops.mojo); both images
+comptime CAUSAL_SESSION_SEARCH_SCORES = 18    # a: [logits, dst, the rules' table]; words [rows, V, top_k, table words, end ids, greedy]; floats the CUT_* words
+comptime CAUSAL_SESSION_SEARCH_STEP = 19      # a: [logits, the rows state's words, next, state arrays...]; words [logits, state words, the step's integers..., each array's floats...]; floats the CUT_* words
 #: `kind` of CAUSAL_SESSION_DECODE_PINNED (count is unused by a step).
 comptime CAUSAL_DECODE_PINNED_STEP = 0        # x, y: B * d_model
 comptime CAUSAL_DECODE_PINNED_RUN = 1         # x, y: B * N * d_model, count N

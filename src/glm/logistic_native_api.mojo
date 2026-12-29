@@ -77,12 +77,15 @@ struct QnFitRequest(Copyable, Movable):
     # THE PENALIZED INTERCEPT (glm/impl/linear_model/qn.mojo; scikit-learn's intercept_scaling): the value the solver's
     # bias word is the penalized weight of; 0 (every other caller): the intercept has no penalty.
     var intercept_scaling: Float64
+    # THE SPARSE X: `x` is the address of the member's CSR block ([indptr, indices, data, nnz], core/member_abi.mojo
+    # MEMBER_X_CSR) and the solver reads the stored entries alone (glm/impl/qn/sparse_x.mojo). False: dense rows.
+    var csr: Bool
 
     def __init__(out self, x: Int, y: Int, coefficients: Int, info: Int, weights: Int, status: Int, rows: Int,
                  features: Int, classes: Int, max_iter: Int, linesearch_max_iter: Int, memory: Int, intercept: Bool,
                  normalized: Bool, loss: Int, l1: Float64, l2: Float64, gradient_tolerance: Float64,
                  change_tolerance: Float64, svr_epsilon: Float64, warm: Bool = False, history: Int = 0,
-                 intercept_scaling: Float64 = 0.0):
+                 intercept_scaling: Float64 = 0.0, csr: Bool = False):
         self.x = x
         self.y = y
         self.coefficients = coefficients
@@ -106,9 +109,9 @@ struct QnFitRequest(Copyable, Movable):
         self.warm = warm
         self.history = history
         self.intercept_scaling = intercept_scaling
+        self.csr = csr
 
 
-@fieldwise_init
 struct QnQueryRequest(Copyable, Movable):
     var x: Int
     var coefficients: Int
@@ -119,6 +122,21 @@ struct QnQueryRequest(Copyable, Movable):
     var targets: Int
     var intercept: Bool
     var logarithm: Bool
+    # THE SPARSE X (QnFitRequest.csr)
+    var csr: Bool
+
+    def __init__(out self, x: Int, coefficients: Int, dst: Int, status: Int, rows: Int, features: Int, targets: Int,
+                 intercept: Bool, logarithm: Bool, csr: Bool = False):
+        self.x = x
+        self.coefficients = coefficients
+        self.dst = dst
+        self.status = status
+        self.rows = rows
+        self.features = features
+        self.targets = targets
+        self.intercept = intercept
+        self.logarithm = logarithm
+        self.csr = csr
 
 
 @fieldwise_init
@@ -160,11 +178,11 @@ def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var floats = 0
     if operation == QN_NATIVE_FIT:
         addresses = 7  # the seventh: THE FIT HISTORY (QnFitRequest.history, lane w530-t11; 0: none)
-        integers = 10  # the tenth: THE WARM START (QnFitRequest.warm, lane w520-s1)
+        integers = 11  # the tenth: THE WARM START (QnFitRequest.warm, lane w520-s1); the last: THE SPARSE X (`csr`)
         floats = 6  # the sixth: THE PENALIZED INTERCEPT (QnFitRequest.intercept_scaling; 0: none)
     elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
         addresses = 4
-        integers = 5
+        integers = 6  # the last: THE SPARSE X (QnQueryRequest.csr)
     elif operation == QN_NATIVE_SIGMOID or operation == QN_NATIVE_SOFTMAX:
         raise Error("logistic native ABI: the stand-alone link operations were retired; predict_proba is QN_NATIVE_PROBA")
     elif operation == QN_NATIVE_LOG:
@@ -190,10 +208,12 @@ def qn_native_dispatch[K: QnNativeKernels](operation: Int, aa: Int, na: Int,
         if operation == QN_NATIVE_FIT:
             value = K.fit(QnFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5],
                 p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0,
-                p[unsafe_offset=8], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], p[unsafe_offset=9] != 0, a[unsafe_offset=6], f[unsafe_offset=5]))
+                p[unsafe_offset=8], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], p[unsafe_offset=9] != 0, a[unsafe_offset=6], f[unsafe_offset=5],
+                p[unsafe_offset=10] != 0))
         elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
             K.query(operation, QnQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
-                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0))
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0,
+                p[unsafe_offset=5] != 0))
         elif operation == QN_NATIVE_LOG:
             K.logarithm(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0])
         elif operation == QN_NATIVE_MODE:
@@ -216,17 +236,18 @@ struct QnNativeDriver(Copyable, Movable):
     def fit(self, request: QnFitRequest) raises -> Int:
         var addresses: Array[Int, 7] = [request.x, request.y,
             request.coefficients, request.info, request.weights, request.status, request.history]
-        var ints: Array[Int, 10] = [request.rows, request.features,
+        var ints: Array[Int, 11] = [request.rows, request.features,
             request.classes, request.max_iter, request.linesearch_max_iter,
-            request.memory, Int(request.intercept), Int(request.normalized), request.loss, Int(request.warm)]
+            request.memory, Int(request.intercept), Int(request.normalized), request.loss, Int(request.warm),
+            Int(request.csr)]
         var floats: Array[Float64, 6] = [request.l1, request.l2,
             request.gradient_tolerance, request.change_tolerance, request.svr_epsilon, request.intercept_scaling]
         return native_descriptor_call_fixed(self.entry, QN_NATIVE_FIT, addresses, ints, floats)
 
     def query(self, operation: Int, request: QnQueryRequest) raises:
         var addresses: Array[Int, 4] = [request.x, request.coefficients, request.dst, request.status]
-        var ints: Array[Int, 5] = [request.rows, request.features,
-            request.targets, Int(request.intercept), Int(request.logarithm)]
+        var ints: Array[Int, 6] = [request.rows, request.features,
+            request.targets, Int(request.intercept), Int(request.logarithm), Int(request.csr)]
         var floats: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, operation, addresses, ints, floats)
 

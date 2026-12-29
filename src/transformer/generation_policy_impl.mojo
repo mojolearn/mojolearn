@@ -9,11 +9,14 @@ the rows and the inside of each row spread over every core. Chunk boundaries nev
 RNG or vendor math is used, so a host loop's tokens are the GPU decode program's.
 """
 from std.math import isfinite
-from core.f32_pointer import FP
+from core.f32_pointer import FP, floats_of, ids_of
 from core.host_parallel import host_parallelize
 from transformer.generation_sampling_f32 import (
     sampling_random, sampling_sort_words, sampling_work_words, sampling_pick_rows_host, greedy_pick_rows_host,
     sampling_row_result, sampling_sort_length, sampling_warp_unit,
+)
+from transformer.generation_rules import (
+    GenerationRules, RULE_REMOVED, rules_ban_units, rules_host, rules_shown_unit, ruled_sampling_host, ruled_warp_unit, ruled_words,
 )
 
 
@@ -27,20 +30,22 @@ struct GenerationSamplingScratch(Movable):
     var keys: List[Float32]
     var order: List[Float32]
     var work: List[Float32]
+    var scores: List[Float32]  # a ruled pick's: the rules' scores, the cuts' second work area
+    var second: List[Float32]
+    var cuts: List[Float32]  # its CUT_* words, made at the first pick: the settings are the operation's
 
     def __init__(out self):
         self.keys = List[Float32]()
         self.order = List[Float32]()
         self.work = List[Float32]()
+        self.scores = List[Float32]()
+        self.second = List[Float32]()
+        self.cuts = List[Float32]()
 
 
-def generation_pick_rows(
-    logits: FP, b: Int, l: Int, v: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64,
-    seed: UInt64, row0: Int, position: Int, mut workspace: GenerationSamplingScratch,
-) raises:
-    """The pick of rows row0 .. row0 + b - 1 (row r's logits at its last position of l, V tokens) into the
-    workspace; read each row's (token, lowest non-finite id or -1) with `generation_row_result`. The caller retains
-    the logits' owner until this synchronous call returns."""
+def _admit(b: Int, v: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64,
+           mut workspace: GenerationSamplingScratch) raises:
+    """The policy's ranges, and the workspace grown to the rows."""
     if v == 0:
         raise Error("generation: empty vocabulary")
     if temperature <= 0 or not isfinite(temperature):
@@ -56,6 +61,73 @@ def generation_pick_rows(
         workspace.order.resize(sort_words, 0)
     if len(workspace.work) < work_words:
         workspace.work.resize(work_words, 0)
+
+
+def generation_ruled_pick_rows(
+    logits: FP, b: Int, l: Int, v: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
+    position: Int, rules: GenerationRules, table: List[Int32], held: Int, mut workspace: GenerationSamplingScratch,
+) raises:
+    """`generation_pick_rows` of rows 0 .. b - 1 after the generation's rules and cuts (transformer/generation_rules.mojo).
+    `table` holds the sequences of `held` rows: b itself, or the rows of one step of a call's scores."""
+    _admit(b, v, greedy, temperature, top_k, top_p, workspace)
+    var second_words = 1 if greedy else ruled_words(b, v)
+    if len(workspace.scores) < b * v:
+        workspace.scores.resize(b * v, 0)
+    if len(workspace.second) < second_words:
+        workspace.second.resize(second_words, 0)
+    var tp = ids_of(table)
+    var sp = floats_of(workspace.scores)
+    var wp = floats_of(workspace.work)
+    rules_host(logits, tp, held, b, v, l, position, Float32(rules.penalty), rules_ban_units(tp, b), sp)
+    if greedy:
+        greedy_pick_rows_host(sp, b, 1, v, wp)
+    else:
+        if len(workspace.cuts) == 0:
+            workspace.cuts = rules.floats(temperature, Float32(top_p))
+        ruled_sampling_host(sp, b, v, top_k, workspace.cuts, seed, position, floats_of(workspace.keys),
+                            floats_of(workspace.order), wp, floats_of(workspace.second))
+    _ = len(table)  # read through `tp`
+    _ = workspace
+
+
+def generation_ruled_scores(
+    logits: List[Float32], steps: Int, b: Int, v: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64,
+    rules: GenerationRules, table: List[Int32], mut workspace: GenerationSamplingScratch,
+) raises -> List[Float32]:
+    """`generation_warp_rows` of a ruled call: every step's scores after the rules and, sampled, after the cuts."""
+    var scores = List[Float32](unsafe_uninit_length=len(logits))  # every token's word is written
+    var src = FP(unsafe_from_address=Int(logits.unsafe_ptr()))
+    var dst = FP(unsafe_from_address=Int(scores.unsafe_ptr()))
+    var lp = sampling_sort_length(v)
+    for t in range(steps):  # driver-loop: over the generated steps (one (b, v) block each)
+        generation_ruled_pick_rows(src.unsafe_offset(t * b * v), b, 1, v, greedy, temperature, top_k, top_p, UInt64(0), t,
+                                   rules, table, b, workspace)
+        var kept = dst.unsafe_offset(t * b * v)
+        var made = floats_of(workspace.scores)
+        var ids = floats_of(workspace.order)
+        var work = floats_of(workspace.work)
+        var second = floats_of(workspace.second)
+
+        def _score(u: Int) {imm made, imm kept, imm ids, imm work, imm second, imm b, imm v, imm lp, imm temperature,
+                            imm greedy}:
+            if greedy:
+                rules_shown_unit(u, made, kept)
+            else:
+                ruled_warp_unit(u, made, ids, work, second, b, v, lp, temperature, RULE_REMOVED, kept)
+
+        host_parallelize(_score, b * v, b * v)
+    _ = len(logits)  # read through `src`
+    return scores^
+
+
+def generation_pick_rows(
+    logits: FP, b: Int, l: Int, v: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64,
+    seed: UInt64, row0: Int, position: Int, mut workspace: GenerationSamplingScratch,
+) raises:
+    """The pick of rows row0 .. row0 + b - 1 (row r's logits at its last position of l, V tokens) into the
+    workspace; read each row's (token, lowest non-finite id or -1) with `generation_row_result`. The caller retains
+    the logits' owner until this synchronous call returns."""
+    _admit(b, v, greedy, temperature, top_k, top_p, workspace)
     var wp = FP(unsafe_from_address=Int(workspace.work.unsafe_ptr()))
     if greedy:
         greedy_pick_rows_host(logits, b, l, v, wp)

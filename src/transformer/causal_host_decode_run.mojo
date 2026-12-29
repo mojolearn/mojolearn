@@ -35,6 +35,8 @@ from transformer.causal_lm_entry_table import (
     CAUSAL_PRIM_LINEAR_FORWARD,
 )
 from transformer.causal_lm_public_impl import causal_lm_pick_step, causal_lm_rows_done
+from transformer.causal_search import CausalSearch
+from transformer.generation_rules import GenerationRules
 
 
 trait CausalHostDecodeCalls:
@@ -288,8 +290,8 @@ struct CausalHostDecodePlan(Movable):
 def causal_host_decode_run[C: CausalHostDecodeCalls](
     mut plan: CausalHostDecodePlan, capacity: Int, max_new: Int, mut produced: Int,
     mut finished: List[Bool], mut lengths: List[Int], eos: List[Int], pad: Int, greedy: Bool,
-    temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
-    mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
+    temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64, rules: GenerationRules, mut table: List[Int32],
+    mut search: CausalSearch, mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
 ) raises:
     """`_causal_host_decode_steps` with, for a placed the retired layer-placed causal LM class (a layer owner kept), one device plan held for
     the whole run and pointed at each layer's owner by a word compare (leftovers2, 2026-12-07: before, each placed
@@ -299,20 +301,37 @@ def causal_host_decode_run[C: CausalHostDecodeCalls](
     if len(plan.layers) > 0 and plan.layers[0].owner >= 0:
         hold = device_plan_hold(0)
     try:
-        _causal_host_decode_steps[C](hold, plan, capacity, max_new, produced, finished, lengths, eos, pad, greedy,
-                                     temperature, top_k, top_p, seed, tokens, sampling)
+        # what follows each forward is chosen here, once a read: a token without rules or beams asks for neither
+        if search.beams > 0:
+            _causal_host_decode_steps[C, _SEARCHED](hold, plan, capacity, max_new, produced, finished, lengths, eos, pad,
+                                                    greedy, temperature, top_k, top_p, seed, rules, table, search, tokens,
+                                                    sampling)
+        elif len(table) > 0:
+            _causal_host_decode_steps[C, _RULED](hold, plan, capacity, max_new, produced, finished, lengths, eos, pad, greedy,
+                                                 temperature, top_k, top_p, seed, rules, table, search, tokens, sampling)
+        else:
+            _causal_host_decode_steps[C, _PLAIN](hold, plan, capacity, max_new, produced, finished, lengths, eos, pad, greedy,
+                                                 temperature, top_k, top_p, seed, rules, table, search, tokens, sampling)
     finally:
         device_plan_release(hold)
 
 
-def _causal_host_decode_steps[C: CausalHostDecodeCalls](
+# what the loop does with a forward's logits
+comptime _PLAIN = 0
+comptime _RULED = 1
+comptime _SEARCHED = 2
+
+
+def _causal_host_decode_steps[C: CausalHostDecodeCalls, AFTER: Int](
     mut hold: DevicePlanHold, mut plan: CausalHostDecodePlan, capacity: Int, max_new: Int, mut produced: Int,
     mut finished: List[Bool], mut lengths: List[Int], eos: List[Int], pad: Int, greedy: Bool,
-    temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
-    mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
+    temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64, rules: GenerationRules, mut table: List[Int32],
+    mut search: CausalSearch, mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
 ) raises:
     """RUN of the typed host decode loop: up to `capacity` tokens, while a row
-    is unfinished. `produced` .. `seed` are the stream's typed fields
+    is unfinished. `rules`, `table`: the generation's rules, read under
+    _RULED; `search`: under _SEARCHED a beam search in place of the pick, which
+    records no token (its state holds them). `produced` .. `seed` are the stream's typed fields
     (`GenerationHandle`), passed by reference: `produced`, `finished` and
     `lengths` advance in place exactly as the door's loop advanced them.
     `plan.wrote`, `plan.committed`, the counters and the position record the
@@ -410,8 +429,13 @@ def _causal_host_decode_steps[C: CausalHostDecodeCalls](
         # Pick into the half the committed tokens are not in.
         var half = 1 if plan.committed == 0 else 0
         var dst = Int(plan.tokens2.unsafe_ptr()) + half * b * 4
-        causal_lm_pick_step(f32_ptr(logits_address), i32_ptr(dst), b, l, v, finished, lengths, eos, pad,
-                            greedy, temperature, top_k, top_p, seed, produced, tokens, sampling)
+        comptime if AFTER == _SEARCHED:
+            if not search.step(f32_ptr(logits_address), l, v, table, f32_ptr(dst)):
+                for r in range(b):  # small-loop(the search ends: its rows' flags, once)
+                    finished[r] = True
+        else:
+            causal_lm_pick_step[AFTER == _RULED](f32_ptr(logits_address), i32_ptr(dst), b, l, v, finished, lengths, eos, pad,
+                                greedy, temperature, top_k, top_p, seed, produced, rules, table, tokens, sampling)
         plan.committed = half
         emb_addresses[2] = dst
         plan.l = 1

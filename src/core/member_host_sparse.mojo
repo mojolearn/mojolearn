@@ -8,7 +8,8 @@ from the schema's "sparse" key) applied ONCE per public call, before the door's 
 loop.
 
   rule        what the member gets in `call.x`
-  UNSET       the descriptor, untouched (a table written before C60: the member admits it or refuses it itself)
+  UNSET       the descriptor, untouched (a table written before C60: the member admits it or refuses it itself); the member
+              block of KERNEL BLOCK for a state whose mask has MEMBER_CAN_X_CSR (a Pipeline or a search, by what it holds)
   REFUSE      nothing: scikit-learn's refusal with the estimator's name (2.5)
   (lane core-admission, row 34) a descriptor carrying MOJOLEARN_SPARSE_DENSIFY on UNSET, REFUSE or a refusing
               KERNEL_OR_REFUSE: the dense float32 copy (DENSIFY's), refused above the descriptor's limit word (0: 5e7
@@ -32,6 +33,8 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO, MEMBER_OP_FIT,
     MEMBER_OP_PARTIAL_FIT,
 )
+from core.member_abi import MEMBER_CAN_X_CSR
+from core.member_csr_x import SummedRows, member_csr_mark, member_csr_view, member_documents_given
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_result import member_result_sparse_same_owned  # lane core-labels-out (NOT_IN_CORE row 25)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -44,7 +47,7 @@ from core.member_schema_types import (
 from core.sparse_admit import (
     SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
     sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
-    SPARSE_COO, SPARSE_CSC, SPARSE_DENSIFY, sparse_csr_desc,
+    SPARSE_COO, SPARSE_CSC, SPARSE_DENSIFY, SPARSE_CANONICAL_YES, sparse_csr_desc,
 )
 # lane split-seams-b: the decomposition and naive Bayes words this door reads, from their light module (neither member
 # is compiled into the shared door)
@@ -68,6 +71,7 @@ struct MemberSparseHeld(Movable):
     var form: Int
     var desc: SparseDesc
     var csr: SparseCsr32
+    var summed: SummedRows  # (the block of a MEMBER_CAN_X_CSR state, where `csr`'s rows do not ascend)
     var coo: SparseCoo32
     var dense: List[Float32]
     var record: List[Int64]
@@ -88,6 +92,7 @@ struct MemberSparseHeld(Movable):
         self.form = SPARSE_HELD_NONE
         self.desc = SparseDesc()
         self.csr = SparseCsr32()
+        self.summed = SummedRows()
         self.coo = SparseCoo32()
         self.dense = List[Float32]()
         self.record = List[Int64]()
@@ -155,6 +160,16 @@ def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) rais
         call.flags |= MEMBER_X_FROM_SPARSE  # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549)
 
 
+def member_sparse_copy_text(held: MemberSparseHeld) -> String:
+    """THE WARNING of a fit whose sparse X was made dense (lane w1092c), with the copy's shape and bytes: the core never
+    makes one unsaid. "" where the caller asked for the copy (MOJOLEARN_SPARSE_DENSIFY). Once per such fit."""
+    if (held.desc.flags & SPARSE_DENSIFY) != 0:
+        return String("")
+    return (held.est + ": X is sparse and this fit reads dense rows, so a dense float32 copy of it was made: "
+            + String(held.desc.rows) + " x " + String(held.desc.cols) + ", " + String(4 * held.desc.rows * held.desc.cols)
+            + " bytes.")
+
+
 def _densify_asked(address: Int) -> Bool:
     """The descriptor at `address` carries MOJOLEARN_SPARSE_DENSIFY (one load; only on a refusing rule's path)."""
     if address == 0:
@@ -183,12 +198,39 @@ def _densify_asked_copy(mut call: MemberCall, mut held: MemberSparseHeld, family
     _densify(call, held, family)
 
 
+def _block_view(mut call: MemberCall, mut held: MemberSparseHeld):
+    """`held.csr` as the member block (MEMBER_X_CSR): call.x.data the block's address, the shape the matrix's; the layout
+    bit stays in the dtype word so the door's dense-only steps pass the view by."""
+    call.x = member_csr_view(Int(held.csr.block.unsafe_ptr()), call.x.rows, call.x.cols)
+    member_csr_mark(call)
+    held.form = SPARSE_HELD_BLOCK
+
+
+def _summed_view(mut call: MemberCall, mut held: MemberSparseHeld) raises:
+    """`_block_view` for a state that reads the block as MEMBER_CAN_X_CSR says it (each row's columns ascending, no place
+    twice): one pass over the columns, and a summed copy only of a matrix that is stored otherwise. Once a public call,
+    whatever folds, candidates and steps read it after."""
+    _block_view(call, held)
+    if held.csr.canonical != SPARSE_CANONICAL_YES:
+        call.x.data = held.summed.of(call.x.data, call.x.rows, call.x.cols)
+
+
 def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], operation: Int, query: Int,
-                         mut call: MemberCall, mut held: MemberSparseHeld) raises:
+                         mut call: MemberCall, mut held: MemberSparseHeld, mask: Int = 0) raises:
     """THE RULE (module docstring) for `call`'s sparse X, once per public call, before the door's cast. `e` the
-    state's schema estimator, `words` its NEW words, `operation` / `query` the call's. A call whose X is dense never
-    comes here (the caller tests `sparse_given`)."""
+    state's schema estimator, `words` its NEW words, `operation` / `query` the call's, `mask` the state's kind-exact
+    mask. A call whose X is dense never comes here (the caller tests `sparse_given`); a list of documents, which its
+    admission made for a state that reads one (core/admission_table.mojo `table_call_in`), goes on as it is."""
+    if member_documents_given(call.x):
+        return
     var at = member_sparse_method(e, operation, query, call.fit_output if operation == MEMBER_OP_FIT else 0)
+    if (mask & MEMBER_CAN_X_CSR) != 0 and (at < 0 or e.methods[at].sparse_rule == SCHEMA_SPARSE_UNSET):
+        # (lane w1095) a Pipeline or a search whose estimators read a CSR: which ones it holds says so, not its schema
+        held.est = e.name.copy()
+        held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
+        held.csr = sparse_admit_csr32(held.desc, e.name, True, False, False)
+        _summed_view(call, held)
+        return
     if at < 0:
         return  # a method the schema does not describe: the member takes or refuses the descriptor, as before
     ref m = e.methods[at]
@@ -272,12 +314,10 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
         call.value = 0.0  # NB_CSR_DENSIFY is the member's answer, read after the call
         call.x = MemberMatrix(Int(held.csr.block.unsafe_ptr()), rows, cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
         held.form = SPARSE_HELD_NB
+    elif (mask & MEMBER_CAN_X_CSR) != 0:
+        _summed_view(call, held)
     else:
-        # the member block (MEMBER_X_CSR): call.x.data the block's address, the shape the matrix's; the layout bit
-        # stays in the dtype word so the door's dense-only steps pass the view by
-        call.x = MemberMatrix(Int(held.csr.block.unsafe_ptr()), rows, cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
-        call.flags |= MEMBER_X_CSR
-        held.form = SPARSE_HELD_BLOCK
+        _block_view(call, held)
     held.same = same
     # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a NEW structure (HighlyVariableGenes.transform keeps some columns)
     # is answered by the member as the RESULT fields data / indices / indptr / shape (core/sparse_result.mojo) into

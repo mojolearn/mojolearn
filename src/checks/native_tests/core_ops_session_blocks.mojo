@@ -84,6 +84,7 @@ from autograd.ops_block_frontend import (
 )
 from sequence.ops import CELL_LSTM, CELL_GRU
 from autograd.ops_frontend_impl import clip_high_unbounded
+from transformer.rope_scaling_words import RopeScaling
 from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras, ops_optimizer_codes
 from core.cast_in import CastIn
 from sequence.exec_trait import Exec
@@ -652,7 +653,7 @@ def _option_words(ints: List[Int], qkv_bias: Bool, o_bias: Bool, norm_bias: Bool
     s_max ints[6]) with the four bias switches; everything else default."""
     return session_attention_option_words(
         ints[4], ints[6], "rmsnorm", "swiglu", Float32(10000.0), "", Float32(1.0), Float32(1.0), Float32(4.0),
-        8192, 0, qkv_bias, o_bias, Float32(1e-6), norm_bias, mlp_bias, False, Float32(0.0))
+        8192, 0, qkv_bias, o_bias, Float32(1e-6), norm_bias, mlp_bias, False, Float32(0.0), RopeScaling(0))
 
 
 def _attention_options[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:

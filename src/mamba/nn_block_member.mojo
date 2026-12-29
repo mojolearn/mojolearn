@@ -44,8 +44,10 @@ NEW WORDS (after word 0):
                     1 layernorm, 2 rmsnorm_offset), [14] norm_eps, [15] norm_bias, [16] mlp (0 swiglu, 1 gelu,
                     2 gelu_tanh, 3 geglu, 4 geglu_tanh), [17] mlp_bias, [18] qk_norm, [19] attn_softcap, [20] given,
                     [21] numeric_profile (0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22] rope_scaling (0 None, 1 'linear',
-                    2 'llama3'), [23] factor, [24] low_freq_factor, [25] high_freq_factor,
-                    [26] original_max_position_embeddings (core/nn_blocks_schema.mojo `nn_rope_scaling_hook`)
+                    2 'llama3', 3 'dynamic', 4 'yarn', 5 'yarn' without truncate, 6 'longrope'), [23] factor,
+                    [24] low_freq_factor or beta_slow, [25] high_freq_factor or beta_fast,
+                    [26] original_max_position_embeddings, and from 3 on [29] the attention factor, [30] the count of
+                    longrope's factors, [31 ..] them (transformer/nn_blocks_schema.mojo `nn_rope_scaling_hook`)
                     fixed15_v1 (lane nn3b): the parts mask once per load (the door's `_model_parts_mask`);
                     a GPU column also quantizes the projections' int15 planes once per
                     load (linalg op 6); every forward / step then takes the door's fixed15 entry (CPU: neural host op
@@ -150,13 +152,13 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
 from core.member_lent import MEMBER_GIVEN_FLAT  # lane leftovers-b: a piece given as a vector
-from core.member_schema_text import schema_float_repr
 # lane w776: the block, state or session handed whole to a save and taken back from it
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,
     saved_part_refused,
 )
 from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i64
+from transformer.block_options import BLOCK_OPTION_EXTRA_MAX, BlockOptions
 from transformer.neural_block_public_impl import neural_copy_row_prefixes
 from transformer.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_FORWARD_FRESH,
@@ -253,7 +255,7 @@ comptime _T_HOST_FORWARD = 33     # transformer/host/native_block_dispatch.mojo:
 #: A GPU column's Transformer words lead with the block session's handle word (`_transformer_reserved`).
 comptime _TW = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
 #: The NEW words of a TransformerBlock (module note): 22 options, then rope_scaling's five (core/nn_blocks_schema.mojo).
-comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); leftovers2: word 28 rope_scaling's key order
+comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); word 28 always 0
 #: numeric_profile (NEW word 21): 0 None, 1 'fixed15_v1', 2 'fp32_v1' (core/schema/nn_blocks.json spellings).
 comptime NNB_PROFILE_FIXED15 = 1
 comptime NNB_PROFILE_FP32 = 2
@@ -864,6 +866,21 @@ def _transformer_config(mut blk: NNBlockSlot, dm: Int, gate_rows: Int, up_rows: 
             if w[25] <= w[24] or tail[5] < 1:
                 raise Error("CausalLM: llama3 rope_scaling needs high_freq_factor > low_freq_factor "
                             + "and a positive original_max_position_embeddings")
+    elif scaling > 2:
+        if len(w) < NNB_TRANSFORMER_WORDS + 2:
+            raise Error("CausalLM: the rope_scaling words are not whole")
+        # lane w1088: dynamic, yarn and longrope (transformer/nn_blocks_schema.mojo `RopeScaling`): the words 29 on are the
+        # attention factor, the factors' count and the factors; the record's `validate` below refuses the values
+        tail[1] = scaling
+        tail[2] = _f32_bits(w[23], "rope_scaling factor")
+        tail[3] = _f32_bits(w[24], "beta_slow")
+        tail[4] = _f32_bits(w[25], "beta_fast")
+        tail[5] = Int(w[26])
+        tail.append(_f32_bits(w[NNB_TRANSFORMER_WORDS], "attention_factor"))
+        var factors = min(max(Int(w[NNB_TRANSFORMER_WORDS + 1]), 0), len(w) - NNB_TRANSFORMER_WORDS - 2)
+        tail.append(factors)
+        for i in range(factors):  # small-loop(longrope's factors, one each rotated column)
+            tail.append(_f32_bits(w[NNB_TRANSFORMER_WORDS + 2 + i], "short_factor and long_factor"))
     var rd = Int(w[8]) if w[9] != 0.0 else hd
     if rd < 1 or rd > hd or rd % 2 != 0:
         raise Error("CausalLM: rope_dim must be positive even and no larger than head_dim")
@@ -884,6 +901,8 @@ def _transformer_config(mut blk: NNBlockSlot, dm: Int, gate_rows: Int, up_rows: 
         raise Error("CausalLM: norm_bias=True needs norm='layernorm'")
     if tail[15] != 0 and norm_code == 1:
         raise Error("CausalLM: qk_norm=True with norm='layernorm' is not supported (qk_norm is an RMSNorm)")
+    if scaling > 2:
+        BlockOptions.from_params(tail, 0).validate(hd)
     if Int(w[6]) < 0:
         raise Error("CausalLM: sliding window must be nonnegative")
     var extended = False
@@ -1126,6 +1145,14 @@ def _w(blk: _SlotPtr, i: Int) -> Int:
     return Int(blk[].weights[i].unsafe_ptr())
 
 
+@always_inline
+def _grad(blk: _SlotPtr, i: Int) -> Int:
+    """A gradient buffer's address (0 x's, then a weight's each; 0: an absent tensor's)."""
+    if len(blk[].grads[i]) == 0:
+        return 0
+    return Int(blk[].grads[i].unsafe_ptr())
+
+
 def _report(owner: _SlotPtr, i: Int, n: Int) -> Int:
     """Report buffer `i` of `owner` sized `n` (kept: the block's h_last_ .. theta_last_ attributes; resized only when
     the shape changes)."""
@@ -1311,7 +1338,7 @@ def _carried_lists(blk: _SlotPtr, owner: _SlotPtr, st: _SlotPtr, x: Int, y: Int,
         words.append(st[].cached)       # index 8 + _TW: rewritten by a session's step
         words.append(blk[].window)
         if blk[].extended or fixed15:
-            for i in range(17):  # small-loop(the block options tail)
+            for i in range(len(blk[].tail)):  # small-loop(the block options tail)
                 words.append(blk[].tail[i])
         if fixed15:
             words.append(blk[].parts)
@@ -1431,7 +1458,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
         if blk[].extended:
             for i in range(11):  # small-loop(the optional tensors)
                 addresses.append(_w(blk, 9 + i))
-            for i in range(17):  # small-loop(the block options tail)
+            for i in range(len(blk[].tail)):  # small-loop(the block options tail)
                 words.append(blk[].tail[i])
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
@@ -1593,12 +1620,14 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
 
 def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     """backward(x, grad_output): grad x and one gradient per weight (bindings/neural_block_public_door.mojo:1610-1790;
-    the Transformer only at the default float32 options)."""
+    the Transformer in float32, under any of its options: autograd/rules_transformer_options.mojo). A Transformer block
+    with options has a gradient per optional tensor too, in the state_dict order; an absent tensor's is empty."""
     _require_loaded(blk)
     var kind = blk[].kind
     var d = blk[].d_model
-    if kind == NNB_TRANSFORMER and (blk[].extended or Int(blk[].config[21]) == NNB_PROFILE_FIXED15):
-        raise Error(_backward_refusal(blk))
+    if kind == NNB_TRANSFORMER and Int(blk[].config[21]) == NNB_PROFILE_FIXED15:
+        raise Error("NotImplementedError: TransformerBlock.backward requires float32 arithmetic (numeric_profile=None or "
+                    + "'fp32_v1'); numeric_profile='fixed15_v1' is inference only")
     var x = _sequence(call[].x, d, False)
     var dy = call[].y
     if not dy.given() or dy.dtype != MEMBER_F32 or dy.rows != x.b or dy.cols != x.l * d or dy.stride != dy.cols:
@@ -1612,22 +1641,29 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     # grad_output per backward call that the door never made, and a refusal it never gave: removed
     # (a check with no old counterpart, not an experiment). Nothing scans a Transformer's grad_output.
     var base = _base_count(kind)
-    var shapes = _weight_shapes(blk[])
-    blk[].grads = List[List[Float32]](capacity=base + 1)
+    var tensors = len(blk[].weights) if kind == NNB_TRANSFORMER else base
+    blk[].grads = List[List[Float32]](capacity=tensors + 1)
     blk[].grads.append(List[Float32](length=x.b * x.l * d, fill=0.0))
-    for i in range(base):  # small-loop(one gradient per base weight)
-        blk[].grads.append(List[Float32](length=_count(shapes[i]), fill=0.0))
-    var addresses = List[Int](capacity=2 * base + 3)
+    for i in range(tensors):  # small-loop(one gradient per weight, an absent one's empty)
+        blk[].grads.append(List[Float32](length=len(blk[].weights[i]), fill=0.0))
+    var addresses = List[Int](capacity=2 * tensors + 3)
     addresses.append(x.data)
     for i in range(base):  # small-loop(the base weights)
         addresses.append(_w(blk, i))
     addresses.append(dy.data)
     for i in range(base + 1):  # small-loop(grad x, then the weight gradients)
-        addresses.append(Int(blk[].grads[i].unsafe_ptr()))
+        addresses.append(_grad(blk, i))
+    if blk[].extended:  # (a Transformer block with options: transformer/block_options.mojo BLOCK_BACKWARD_ADDRS)
+        for i in range(base, tensors):  # small-loop(the optional tensors)
+            addresses.append(_w(blk, i))
+        for i in range(base, tensors):  # small-loop(their gradients)
+            addresses.append(_grad(blk, i + 1))
     if kind == NNB_TRANSFORMER:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
+            if blk[].extended:
+                words.extend(blk[].tail.copy())
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
             _ = entry_ref_call(blk[].entries.transformer, NEURAL_BLOCK_BACKWARD | _host_admit(blk), addresses, words,
                                List[Float64]())
@@ -1636,6 +1672,8 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
             # :1750-1771, the image publishes one entry for forward and training, so the forward's session serves it)
             var words: List[Int] = [0, x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
+            if blk[].extended:
+                words.extend(blk[].tail.copy())
             _ = _transformer_reserved(blk[].entries.transformer, _transformer_session(blk), NEURAL_BLOCK_SESSION_BACKWARD,
                                       addresses, words)
         return
@@ -1653,67 +1691,6 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     elif kind == NNB_MAMBA3:
         operation = NEURAL_MAMBA3_BACKWARD
     _ = entry_ref_call(blk[].entries.mamba_block, operation, addresses, words, floats)
-
-
-def _py_bool(word: Float64) -> String:
-    """Python's repr of a bool option word."""
-    if word != 0.0:
-        return String("True")
-    return String("False")
-
-
-def _backward_refusal(blk: _SlotPtr) -> String:
-    """The door's refusal of a Transformer backward off the default float32 options, in its words
-    (bindings/neural_block_public_door.mojo:1614-1620): numeric_profile, then each named block option's repr."""
-    var w = blk[].config.copy()
-    var profile = Int(w[21])
-    var text = String("NotImplementedError: TransformerBlock.backward requires default float32 block options (the "
-                      + "default block options only); numeric_profile=")
-    var profiles: List[String] = [String("None"), String("fixed15_v1"), String("fp32_v1")]
-    text += profiles[profile if profile >= 0 and profile <= 2 else 0]
-    var norms: List[String] = [String("'rmsnorm'"), String("'layernorm'"), String("'rmsnorm_offset'")]
-    var mlps: List[String] = [String("'swiglu'"), String("'gelu'"), String("'gelu_tanh'"), String("'geglu'"),
-                              String("'geglu_tanh'")]
-    text += ", norm=" + norms[Int(w[13])] + ", mlp=" + mlps[Int(w[16])]
-    text += ", qkv_bias=" + _py_bool(w[11]) + ", o_bias=" + _py_bool(w[12])
-    text += ", norm_bias=" + _py_bool(w[15]) + ", mlp_bias=" + _py_bool(w[17])
-    text += ", qk_norm=" + _py_bool(w[18]) + ", rope_scaling="
-    var scaling = Int(w[22]) if len(w) > 22 else 0
-    var order = Int(w[28]) if len(w) > 28 else 0
-    if scaling != 0 and order > 0:
-        # leftovers2: the keys in the order the caller's dict gave them (core/nn_blocks_schema.mojo `_key_order`),
-        # as Python's repr of that dict
-        var ids = List[Int]()
-        while order > 0:  # small-loop(at most six keys)
-            ids.append(order % 8)
-            order //= 8
-        text += "{"
-        for j in range(len(ids)):  # small-loop(at most six keys)
-            var id = ids[len(ids) - 1 - j]
-            if j > 0:
-                text += ", "
-            if id == 1:
-                text += "'type': " + ("'linear'" if scaling == 1 else "'llama3'")
-            elif id == 2:
-                text += "'rope_type': " + ("'linear'" if scaling == 1 else "'llama3'")
-            elif id == 3:
-                text += "'factor': " + schema_float_repr(w[23])
-            elif id == 4:
-                text += "'low_freq_factor': " + schema_float_repr(w[24])
-            elif id == 5:
-                text += "'high_freq_factor': " + schema_float_repr(w[25])
-            else:
-                text += "'original_max_position_embeddings': " + String(Int(w[26]))
-        text += "}"
-    elif scaling == 0:
-        text += "None"
-    elif scaling == 1:
-        text += "{'type': 'linear', 'factor': " + schema_float_repr(w[23]) + "}"
-    else:
-        text += ("{'type': 'llama3', 'factor': " + schema_float_repr(w[23]) + ", 'low_freq_factor': "
-                 + schema_float_repr(w[24]) + ", 'high_freq_factor': " + schema_float_repr(w[25])
-                 + ", 'original_max_position_embeddings': " + String(Int(w[26])) + "}")
-    return text
 
 
 def _made(slot: _SlotPtr, kind: Int, word: Int):
@@ -1892,7 +1869,7 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
                 words.append(st[].max_tokens)
                 words.append(st[].cached)
                 words.append(blk[].window)
-                for i in range(17):  # small-loop(the block options tail)
+                for i in range(len(blk[].tail)):  # small-loop(the block options tail)
                     words.append(blk[].tail[i])
                 if packed:
                     words.append(blk[].parts)
@@ -2423,9 +2400,11 @@ def _new(call: _CallPtr) raises:
     if kind == NNB_TRANSFORMER:
         if count < 22:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TransformerBlock takes 22 NEW words")
-        # words 22 .. 26 (rope_scaling) are packed by its hook; an older pack without them reads as None
-        blk.config = List[Float64](length=NNB_TRANSFORMER_WORDS, fill=0.0)
-        for i in range(min(count, NNB_TRANSFORMER_WORDS)):  # small-loop(the configuration words)
+        # words 22 .. 26 (rope_scaling), and 29 on for a scaling that has them, are packed by its hook; an older pack
+        # without them reads as None
+        var kept = max(NNB_TRANSFORMER_WORDS, min(count, NNB_TRANSFORMER_WORDS + BLOCK_OPTION_EXTRA_MAX))
+        blk.config = List[Float64](length=kept, fill=0.0)
+        for i in range(min(count, kept)):  # small-loop(the configuration words)
             blk.config[i] = w[unsafe_offset=i]
         if Int(w[unsafe_offset=1]) < 1:
             raise Error("CausalLM: n_heads must be positive")
@@ -2578,7 +2557,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(_w(slot, k), n // cols if cols > 0 else 0, cols, MEMBER_F32)
     elif k >= NNB_BLOCK_GRAD_X and k < NNB_BLOCK_GRAD_X + len(slot[].grads):
         var g = k - NNB_BLOCK_GRAD_X
-        call[].dst = MemberMatrix(Int(slot[].grads[g].unsafe_ptr()), 1, len(slot[].grads[g]), MEMBER_F32)
+        # an absent tensor's gradient is an empty block, as its state_dict entry
+        call[].dst = MemberMatrix(_grad(slot, g), 1, len(slot[].grads[g]), MEMBER_F32) if len(
+            slot[].grads[g]) > 0 else MemberMatrix()
     elif k >= NNB_BLOCK_REPORTS and k < NNB_BLOCK_REPORTS + len(slot[].reports):
         var r = k - NNB_BLOCK_REPORTS
         call[].dst = MemberMatrix(Int(slot[].reports[r].unsafe_ptr()), 1, len(slot[].reports[r]), MEMBER_F32)
@@ -2769,13 +2750,15 @@ def _import_saved(slot: _SlotPtr, call: MemberCall, part: Int) raises:
     if kind < NNB_SESSION:
         var words = walk_take_f64(call.x, owner, "configuration")
         var configured = kind == NNB_TRANSFORMER
-        if len(words) != 2 + (NNB_TRANSFORMER_WORDS if configured else 0):
+        if (len(words) != 2 and not configured) or (configured and (
+                len(words) < 2 + NNB_TRANSFORMER_WORDS
+                or len(words) > 2 + NNB_TRANSFORMER_WORDS + BLOCK_OPTION_EXTRA_MAX)):
             raise saved_damaged(owner, "its configuration is " + String(len(words)) + " words")
         slot[].dt_lo = words[0]
         slot[].dt_hi = words[1]
         if configured:
-            var config = List[Float64](capacity=NNB_TRANSFORMER_WORDS)
-            for i in range(NNB_TRANSFORMER_WORDS):  # small-loop(the configuration words)
+            var config = List[Float64](capacity=len(words) - 2)
+            for i in range(len(words) - 2):  # small-loop(the configuration words)
                 if not isfinite(words[2 + i]):
                     raise saved_damaged(owner, "a configuration word is not finite")
                 config.append(words[2 + i])

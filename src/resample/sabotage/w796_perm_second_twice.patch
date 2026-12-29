@@ -1,12 +1,13 @@
 diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 --- a/resample/fn_entry.mojo
 +++ b/resample/fn_entry.mojo
-@@ -428,7 +428,7 @@
-     sample and one array beside it. Each is copied once, from the caller's array."""
-     var others = List[Float32](capacity=total)
-     for s in range(1, m):  # driver-loop: over the samples after the first
--        var item = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
-+        var item = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)  # SABOTAGE w796-perm-second-twice: the second sample stands for every later one
-         others.extend(Span(unsafe_ptr=f32_ptr(Int(item[unsafe_offset=0])), length=Int(item[unsafe_offset=RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
-     return others^
+@@ -558,7 +558,8 @@
+     and one array beside it. Each is copied once a slice."""
+     others.clear()
+     for j in range(1, len(cut.sizes)):  # driver-loop: over the samples after the first
+-        others.extend(Span(unsafe_ptr=f32_ptr(cut.sample(j, s)), length=cut.sizes[j]))
++        # SABOTAGE w796-perm-second-twice: the second sample stands for every later one
++        others.extend(Span(unsafe_ptr=f32_ptr(cut.sample(1, s)), length=cut.sizes[1]))
 
+
+ #: what the table is asked of a permutation test: operation 3 with its `split` 0 or 1, operation 2, or one value repeated

@@ -19,6 +19,7 @@ from glm.estimator import (
     qn_decision_function_host,
     qn_predict_binary_host,
     qn_predict_multiclass_host,
+    qn_predict_sparse_host,
 )
 
 comptime _CONTEXT = "MojolearnEstimatorsContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnEstimatorsContextFastV3"
@@ -49,7 +50,7 @@ struct QnDeviceKernels(QnNativeKernels):
             r.classes, r.l1, r.l2, r.gradient_tolerance, r.change_tolerance,
             r.max_iter, r.linesearch_max_iter, r.memory, r.intercept,
             r.normalized, r.weights != 0, sw, r.loss, r.svr_epsilon, r.status, r.warm, r.history,
-            r.intercept_scaling)
+            r.intercept_scaling, r.csr)
         ctx.synchronize()
         return iterations
 
@@ -64,21 +65,24 @@ struct QnDeviceKernels(QnNativeKernels):
             # Preserve the measured fused path: scores stay on the device.
             var scores = ctx.enqueue_create_buffer[DType.float32](max(r.rows * targets, 1))
             qn_decision_function_device(ctx, xp, wp, scores, r.rows,
-                r.features, r.intercept, targets, r.status)
+                r.features, r.intercept, targets, r.status, r.csr)
             qn_link_from_device(ctx, scores, dst, r.rows, targets, r.logarithm)
             _ = scores^
             _ = ctx^
             return
         if operation == QN_NATIVE_DECISION:
             qn_decision_function_host(ctx, xp, wp, f32_ptr(r.dst), r.rows,
-                r.features, r.intercept, r.targets, r.status)
-        elif operation == QN_NATIVE_BINARY:
+                r.features, r.intercept, r.targets, r.status, r.csr)
+        elif operation == QN_NATIVE_BINARY or operation == QN_NATIVE_MULTICLASS:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.dst)
-            qn_predict_binary_host(ctx, xp, wp, dst, r.rows, r.features, r.intercept, r.status)
-        elif operation == QN_NATIVE_MULTICLASS:
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.dst)
-            qn_predict_multiclass_host(ctx, xp, wp, dst, r.rows,
-                r.features, r.intercept, r.targets, r.status)
+            if r.csr:
+                qn_predict_sparse_host(ctx, r.x, wp, dst, r.rows, r.features, r.intercept,
+                    r.targets if operation == QN_NATIVE_MULTICLASS else 1, r.status)
+            elif operation == QN_NATIVE_BINARY:
+                qn_predict_binary_host(ctx, xp, wp, dst, r.rows, r.features, r.intercept, r.status)
+            else:
+                qn_predict_multiclass_host(ctx, xp, wp, dst, r.rows,
+                    r.features, r.intercept, r.targets, r.status)
         else:
             raise Error("logistic native ABI: invalid query operation")
         ctx.synchronize()

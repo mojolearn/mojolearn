@@ -174,32 +174,11 @@ def _refuse(mut r: RuleBuild, words: String) raises -> Bool:
     return True
 
 
-def _near(call: RuleCall, name: String, default: Float64) -> Bool:
-    """Whether the block's number `name` is its default in the float32 word the block keeps."""
-    return Float32(call.real(name, default)) == Float32(default)
-
-
-def _default_options(call: RuleCall, width: Int) -> Bool:
-    """Whether a TransformerBlock runs with the default float32 options, which are those its backward serves (mamba/
-    nn_block_member.mojo `_backward`, `extended`). Decided when the rule is bound: the class's own refusal comes when the
-    backward runs, after gradients of the layers behind it were written."""
-    if (call.truth("qkv_bias", False) or call.truth("o_bias", False) or call.truth("norm_bias", False)
-            or call.truth("mlp_bias", False) or call.truth("qk_norm", False)):
-        return False
-    if call.at("rope_scaling") >= 0 or call.at("attn_softcap") >= 0:
-        return False
-    if call.text("norm", String("rmsnorm")) != "rmsnorm" or call.text("mlp", String("swiglu")) != "swiglu":
-        return False
+def _float32_block(call: RuleCall) -> Bool:
+    """Whether a TransformerBlock computes in float32, as its backward does. Decided when the rule is bound: the class's
+    own refusal comes when the backward runs, after gradients of the layers behind it were written."""
     var profile = call.at("numeric_profile")
-    if profile >= 0 and (call.values[profile].kind != SCHEMA_VALUE_TEXT or call.values[profile].text != "fp32_v1"):
-        return False
-    if (not _near(call, "rope_theta", 10000.0) or not _near(call, "norm_eps", 1e-06)
-            or call.whole("max_positions", 8192) != 8192):
-        return False
-    if call.at("rope_dim") < 0:
-        return True
-    var head = call.whole("head_dim", width // max(call.whole("n_heads", 1), 1))
-    return call.whole("rope_dim", head) == head  # (the whole head is the default)
+    return profile < 0 or (call.values[profile].kind == SCHEMA_VALUE_TEXT and call.values[profile].text == "fp32_v1")
 
 
 def member_net_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) raises -> Bool:
@@ -232,8 +211,9 @@ def member_net_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) rai
     var like_x = columns[4] == "as_x"
     if like_x and call.out_shape.count() != call.in_shapes[x].count():
         return False
-    if call.name == "TransformerBlock.forward" and not _default_options(call, extents[len(extents) - 1]):
-        return _refuse(r, String("TransformerBlock.backward serves the default float32 block options only"))
+    if call.name == "TransformerBlock.forward" and not _float32_block(call):
+        return _refuse(r, String("TransformerBlock.backward requires float32 arithmetic: numeric_profile='fixed15_v1' is "
+                                 + "inference only"))
     var names = rule_cut(columns[2], ord(","))
     var held = r.keep_input(state)  # the FIRST thing kept: the session gives it its state back (ops_api.mojo `_member_graph`)
     var args: List[Int] = [held]

@@ -476,7 +476,7 @@
        {"method": "close", "on": "$s3"},
        {"method": "backward", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3, 8], "fill": {"rule": "tile", "values": [-0.625, 0.25, -0.25, 0.625, 0.125, -0.375, 0.5, 0.0, -0.5, 0.375, -0.125]}},
                                          {"key": "y", "dtype": "F32", "shape": [2, 3, 8], "fill": {"rule": "tile", "values": [0.25]}}],
-        "refusal": {"contains": "NotImplementedError: TransformerBlock.backward requires default float32 block options (the default block options only); numeric_profile=fixed15_v1, norm='rmsnorm'"}}
+        "refusal": {"contains": "NotImplementedError: TransformerBlock.backward requires float32 arithmetic (numeric_profile=None or 'fp32_v1'); numeric_profile='fixed15_v1' is inference only"}}
      ]},
     {"name": "p1c2_trainer_part_cpu", "column": "cpu",
      "fixture": "capi/tests/smoke_p1c2.h:67-108 (5962180d95) p1c2_trainer_part on the CPU library: a light LanguageModelTrainer (smoke_p3lm2.h lm2_config(4) / lm2_trainer: LanguageModelConfig(batch 1, length 4, d_model 4, n_heads 2, n_kv 1, head_dim 2, intermediate 4, n_layers 1, vocab_size 8); parameters the 8-value cycle over 168, data_schedule {\"corpus\": \"mojolearn-smoke\"}) made with devices, logical_shards and pool_optimizer False (lane w540-p4, NO_DUPLICATES P4: was the retired multi-device byte LM trainer class(state, ...)): logical_shards 0 and repeated devices refused in the door's words; devices [0], logical_shards 2 constructs; its state_dict refused in the door's by-design sentence (lane conv-b, version 2 construct ref, vector); lane w685: the removed names export_checkpoint and save_checkpoint refused naming save(path) (a name lookup: no state is read)",

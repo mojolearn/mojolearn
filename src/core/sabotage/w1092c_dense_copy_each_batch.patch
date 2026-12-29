@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -2518,7 +2518,7 @@
+     them rendered here, after it, in their order (scikit-learn raises the conversion warning in validate_data, before
+     the fit's own). Only a fit given either pays it. One body for the C path and the Mojo API (r3 MY)."""
+     if dense_copy.byte_length() > 0 and not record.dense_copy_told:
+-        record.dense_copy_told = True  # once a state: a partial_fit's next batches, and a refit, do not say it again
++        record.dense_copy_told = False  # SABOTAGE w1092c-dense-copy-each-batch
+         record.add_call_notice(MEMBER_NOTICE_CATEGORY_EFFICIENCY, dense_copy.copy())
+     if y_column:
+         record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))

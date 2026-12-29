@@ -16,10 +16,9 @@ DEVIATION 545. The checks, in order:
                                       solver that ignored alpha passes the
                                       closed-form check at alpha = 0 and
                                       fails this one
-    check_ridge_dispatch_guard        `ridge.cuh:210`'s `n_cols == 1` and
-                                      `algo == 0` arms RAISE by name;
-                                      `fit_intercept`, `normalize`, a
-                                      negative alpha RAISE by name
+    check_ridge_dispatch_guard        `ridge.cuh:210`'s `n_cols == 1` arm, an
+                                      unknown algo and a negative alpha RAISE
+                                      by name
     check_ridge_device_equals_host    every kernel THIS lane added, replayed
                                       on the host from the device's own
                                       eigendecomposition: `U = A V / S`, the
@@ -69,7 +68,6 @@ from core.host_tile_fold import IDN_XTY_TILED, host_xty_tiled
 from core.identity_trace import IdentityTrace, first_divergence
 from glm.impl.ridge import (
     RIDGE_ALGO_EIG,
-    RIDGE_ALGO_SVD,
     RIDGE_SMALL_THRESH,
     ridge_fit,
     ridge_fit_traced,
@@ -285,7 +283,6 @@ def check_ridge_alpha_reaches() raises:
 
 def _fit_raises(
     ctx: DeviceContext, n: Int, d: Int, alpha: Float32, algo: Int,
-    fit_intercept: Bool, normalize: Bool,
 ) raises -> String:
     var a = ctx.enqueue_create_buffer[DType.float32](n * d)
     var b = ctx.enqueue_create_buffer[DType.float32](n)
@@ -294,7 +291,7 @@ def _fit_raises(
     ctx.enqueue_memset(b, Float32(1.0))
     ctx.synchronize()
     try:
-        ridge_fit(ctx, a, b, w, n, d, alpha, algo, fit_intercept, normalize)
+        ridge_fit(ctx, a, b, w, n, d, alpha, algo)
     except e:
         return String(e)
     return String("")
@@ -302,31 +299,21 @@ def _fit_raises(
 
 def check_ridge_dispatch_guard() raises:
     var ctx = DeviceContext()
-    var m1 = _fit_raises(ctx, 64, 1, Float32(1.0), RIDGE_ALGO_EIG, False, False)
-    if m1.find("(n_cols == 1) needs the SVD solver") < 0:
+    var m1 = _fit_raises(ctx, 64, 1, Float32(1.0), RIDGE_ALGO_EIG)
+    if m1.find("one column is solved by the Cholesky solver") < 0:
         raise Error("n_cols == 1 did not raise by name; got: " + m1)
-    var m2 = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_SVD, False, False)
-    if m2.find("solver 'svd' is not implemented") < 0:
-        raise Error("algo 0 did not raise by name; got: " + m2)
-    var m3 = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_EIG, True, False)
-    if m3.find("fit_intercept is not implemented") < 0:
-        raise Error("fit_intercept did not raise by name; got: " + m3)
-    var m4 = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_EIG, False, True)
-    if m4.find("normalize is not implemented") < 0:
-        raise Error("normalize did not raise by name; got: " + m4)
-    var m5 = _fit_raises(ctx, 64, 4, Float32(-1.0), RIDGE_ALGO_EIG, False, False)
+    var m5 = _fit_raises(ctx, 64, 4, Float32(-1.0), RIDGE_ALGO_EIG)
     if m5.find("alpha must be non-negative") < 0:
         raise Error("negative alpha did not raise by name; got: " + m5)
-    var m6 = _fit_raises(ctx, 64, 4, Float32(1.0), 7, False, False)
+    var m6 = _fit_raises(ctx, 64, 4, Float32(1.0), 7)
     if m6.find("no algorithm with this id") < 0:
         raise Error("algo 7 did not raise with their text; got: " + m6)
-    var ok = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_EIG, False, False)
+    var ok = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_EIG)
     if ok != "":
         raise Error("the eig arm at 64 x 4 raised: " + ok)
     print(
-        "check_ridge_dispatch_guard OK: n_cols==1, algo 0, fit_intercept,"
-        " normalize, alpha<0 and an unknown algo each RAISE by name; the"
-        " eig arm fits"
+        "check_ridge_dispatch_guard OK: n_cols==1, alpha<0 and an unknown"
+        " algo each RAISE by name; the eig arm fits"
     )
 
 

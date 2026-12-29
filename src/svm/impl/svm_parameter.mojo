@@ -29,8 +29,7 @@ happens to it:
     degree, coef0          read by POLYNOMIAL (both) and TANH (coef0)
     sample_weight          InitPenalty's weighted arm: the caller's per-row
                            bounds C * w (`check_c_rows`, SmoSolver `c_rows`,
-                           smo_oracle_fit `c_rows`); the has_sample_weight
-                           flag below is the List entry's old refusal
+                           smo_oracle_fit `c_rows`)
 
 # =========================================================================
 # DEVIATION 636 (IDENTITY_PATHS row 39, FACT 2): NON-FINITE inputs are
@@ -184,9 +183,7 @@ def kernel_params_checked(
     return KernelParams(kernel, degree, gamma, coef0)
 
 
-def check_rung1_scope(
-    param: SvmParameter, kp: KernelParams, has_sample_weight: Bool
-) raises:
+def check_rung1_scope(param: SvmParameter, kp: KernelParams) raises:
     """Every parameter of theirs is honored or refused by NAME. Rung 1."""
     # RUNG 2 ADMITS EPSILON_SVR (2026-08-31). This block used to refuse every
     # svmType but C_SVC and refuse a non-zero `epsilon` outright. Upstream
@@ -275,9 +272,6 @@ def check_rung1_scope(
                 "svm: coef0 must be finite for the POLYNOMIAL kernel, got "
                 + String(kp.coef0)
             )
-    if has_sample_weight:
-        raise Error("svm: sample_weight is not implemented on this solver; fit without it, or repeat"
-                    + " rows to weight them")
     # DEVIATION 636: NaN fails `<= 0.0` and would pass; ask for finite first.
     if not isfinite(param.C):
         raise Error("svm: C must be finite, got " + String(param.C))

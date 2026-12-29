@@ -1,0 +1,11 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1217,5 +1217,6 @@
+             # walk (`archive_save_settings_refused`, exact words class by class); every other save error is raised.
+             # Was: a bare `except`, so a lost member or a bad block was hidden behind the walk.
+-            if not archive_save_settings_refused(String(error), record):
++            # SABOTAGE w934-fingerprint-walk-refused: the refusal in place of the walk's bytes (host code of both columns)
++            if not archive_save_settings_refused(String(error), record) or String(error).find(" fitted on a fingerprint ") >= 0:
+                 raise error^
+     return _archive_bytes(plan, record, state, whole, whole, places)

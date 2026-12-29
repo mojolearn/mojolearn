@@ -51,8 +51,11 @@ def h5_local_heap_data(f: H5File, heap: Int) raises -> Int:
 
 
 def h5_gcol_index(f: H5File, collection: Int) raises -> List[Int]:
-    """The objects of the global heap collection at `collection`: entry 2 i the absolute offset of object i's bytes,
-    entry 2 i + 1 its size; -1 / 0 for an index the collection does not hold."""
+    """The objects of the global heap collection at `collection`: word 2 i the absolute offset of object i's bytes, word
+    2 i + 1 its size; -1 / 0 for an index the collection does not hold. An object is named by any index to 65535, and a
+    collection has room for one object in 8 + the size of lengths of its bytes: an index past that many (objects were freed
+    before it) stands behind the others as three words, itself, offset and size (`h5_gcol_late`), so the words are no more
+    than the collection's bytes can account for. Word 1 (no object is 0) says where those start."""
     f.need(collection, 8 + f.sl, "a global heap collection")
     f.expect(collection, "GCOL", "a global heap collection")
     if f.u8(collection + 4) != 1:
@@ -61,7 +64,9 @@ def h5_gcol_index(f: H5File, collection: Int) raises -> List[Int]:
     var size = f.length(collection + 8)
     f.need(collection, size, "a global heap collection")
     var end = collection + size
-    var objects = List[Int]()
+    var objects: List[Int] = [-1, 0]
+    var late = List[Int]()
+    var most = size // (8 + f.sl)
     var at = collection + 8 + f.sl
     while at + 8 + f.sl <= end:  # small-loop(one collection's objects: a few kilobytes)
         var index = f.le(at, 2)
@@ -71,13 +76,29 @@ def h5_gcol_index(f: H5File, collection: Int) raises -> List[Int]:
         var start = at + 8 + f.sl
         if bytes > end - start:  # audit-dist: was `start + bytes > end` (a size near 2**63 wrapped past the test)
             raise f.bad("a global heap object past its collection's end", at)
+        at = start + h5_pad8(bytes)
+        if index > most:
+            late.append(index)
+            late.append(start)
+            late.append(bytes)
+            continue
         while len(objects) < 2 * (index + 1):  # small-loop(the index's slots)
             objects.append(-1)
             objects.append(0)
         objects[2 * index] = start
         objects[2 * index + 1] = bytes
-        at = start + h5_pad8(bytes)
+    objects[1] = len(objects)
+    objects.extend(Span(late))
     return objects^
+
+
+def h5_gcol_late(objects: List[Int], index: Int) -> Int:
+    """The place in `h5_gcol_index`'s words of the offset of an object whose index is past the first of them; 0, whose word is
+    -1, for one the collection does not hold."""
+    for k in range(objects[1], len(objects), 3):  # small-loop(the objects of such an index: none in most files)
+        if objects[k] == index:
+            return k + 1
+    return 0
 
 
 # ---- fractal heap

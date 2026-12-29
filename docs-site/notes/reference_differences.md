@@ -60,7 +60,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `sort_graph_by_row_values` | may sort the graph in place, and warns for an unsorted one | always a new matrix, no warning | the input stays as it was |
 | `OneHotEncoder`: `sparse_output` | True: `transform` returns a sparse CSR matrix | False: a dense array; `sparse_output=True` returns the CSR matrix | a dense array is what every other estimator here takes on every device |
 | `LinearSVC` with `loss='hinge'`, `LinearSVR` with `loss='epsilon_insensitive'` | the dual solved one row at a time | the primal solved with the loss's corner rounded over a width of 2**-12 | every row is computed in parallel; the mean loss is within 1.3e-4 of the exact one |
-| Linear models of a sparse X | solved on the stored entries | made dense once, then solved as a dense X; refused above 2^31 - 1 places | the same answer as for the dense matrix |
+| Linear models of a sparse X, but `LogisticRegression`, `LinearSVC` and `LinearSVR` | solved on the stored entries | made dense once, then solved as a dense X; refused above 2^31 - 1 places | the same answer as for the dense matrix |
 | `SGDClassifier`, `SGDRegressor`, `SGDOneClassSVM`, `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor` of a sparse X: the intercept | moved by a hundredth of the step | moved by the whole step, as for a dense X | the same answer as for the dense matrix |
 | `FunctionTransformer`: `feature_names_out=None` | has no `get_feature_names_out` | returns the input names, as with 'one-to-one' | the functions served keep the columns one to one |
 
@@ -175,6 +175,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 |---|---|---|---|
 | `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 for an edge list, 2 for a sparse matrix | they weigh 2 | one answer for one graph, the option's own definition, A + 2I |
 | `GCNConv.cached` set to `False` after a forward that kept its graph | the kept graph stays in use | each forward uses its own edges | the layer does what its setting says |
+| `SAGEConv(aggr='lstm')`: the order of a node's neighbours | the order of the edges, which must be sorted | ascending node number, for edges in any order | the same answer for the same graph |
 | `SAGEConv`: `cached` | no such parameter | keeps the graph of the first forward | the same option on both graph layers |
 
 ## statsforecast

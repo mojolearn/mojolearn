@@ -356,7 +356,7 @@ def dc_check_kernel(
         st.unsafe_store(DC_STOP, stop)
 
 
-def dconv_applies(param: LBFGSParam, mut f: GLMWithData, tracing: Bool) -> Bool:
+def dconv_applies[SP: Bool, //](param: LBFGSParam, mut f: GLMWithData[SP], tracing: Bool) -> Bool:
     """The device loop serves this fit: FAST on Apple under the define, no
     identity trace (the card records every iteration), the fused objective
     (C == 1, d <= QNF_MAX_D, n_param <= STATS_TPB), the Armijo search, a
@@ -373,10 +373,10 @@ def dconv_applies(param: LBFGSParam, mut f: GLMWithData, tracing: Bool) -> Bool:
         )
 
 
-def dconv_run(
+def dconv_run[SP: Bool, //](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut x: DeviceBuffer[DType.float32],
     mut xp: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],

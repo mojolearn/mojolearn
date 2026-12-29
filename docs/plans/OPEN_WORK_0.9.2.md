@@ -572,7 +572,7 @@ Written by lane w805 (2026-12-23), NOT compiled, generated or run: the distribut
 Mixture, make_distribution, truncate, order_statistic, abs, exp, log, rv_histogram, rv_discrete(values=)
 (`core/dist_law_*.mojo`), CensoredData in every continuous law's `fit` (`x_prep/stats_censored.mojo`), rv_continuous of a density
 that is a saved program (`optimize/density_*.mojo`), Covariance (`x_prep/stats_covariance*.mojo`), FitError and the three
-warnings, qmc.QMCEngine. rv_continuous(density=).fit takes at most 3 shape parameters. make_distribution takes a frozen
+warnings, qmc.QMCEngine. make_distribution takes a frozen
 distribution as its argument in Python, R, Julia, MATLAB and C++; in Rust, Go, Lean and Mojo the frozen form answers it (`law`).
 Written by lane w808 (2026-12-23), NOT compiled or run: the continuous dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss,
 irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss, studentized_range (`core/contin_laws_integral.mojo`), the discrete
@@ -1496,6 +1496,33 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `launchsums`, the unit that holds it, is 540,009, and no kernel of the ten units is over the budget (the largest of the last
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
+
+### F1b. Items lanes w1092b, w1092c and w1095 did not write (2026-12-28; items 5 and 6 found by audit w1095a)
+
+1. **Missing values (NaN) in the X of trees and forests.** scikit-learn 1.9.1's rule (`sklearn/ensemble/_forest.py`, RandomForest's
+   docstring): "During training, the tree grower learns at each split point whether samples with missing values should go to the left or
+   right child, based on the potential gain. ... If no missing values were encountered for a given feature during training, then samples
+   with missing values are mapped to whichever child has the most samples." `tree/_splitter.pyx:404-469`: both sides are tried, the
+   missing rows alone on one side is a split too, and a feature without missing rows in the node keeps `n_left > n_right`.
+   ExtraTrees and `splitter='random'`: the threshold is drawn between the non-missing extremes and the side at random
+   (`_splitter.pyx:649`). What it touches here: one bit a node in `SparseTreeNode` and the model file, a missing bin in the
+   RandomForest builder's histogram and the two sides in its split search, the ExtraTrees range, score and partition passes, the host
+   columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
+   missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
+2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
+   compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
+   of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.
+3. **A text vectorizer as a step of a Pipeline.** WRITTEN by audit w1095a (2026-12-29; not compiled, not run): a list of documents is
+   a form of a composition's X (`core/member_csr_x.mojo` FORM_DOCUMENTS, laid out by `core/admission_table.mojo`
+   `table_documents`), read by CountVectorizer, TfidfVectorizer and HashingVectorizer as the first step of a Pipeline, as the
+   entries of a FeatureUnion and inside a search, whose folds name the caller's texts and copy none.
+4. **A sparse X in `cross_validate`, `cross_val_score` and the other cross-validation functions.** WRITTEN by audit w1095a
+   (2026-12-29; not compiled, not run): `model_selection/msel_cv_entry.mojo` hands the descriptor to its carrier search.
+5. **Documents as the X of the six cross-validation functions.** A function's X is an array (`core/function_call.mojo`): it has no
+   table form, which is how a list of texts reaches an estimator's fit. GridSearchCV over the same Pipeline takes documents.
+6. **A sparse block out of a FeatureUnion or a ColumnTransformer into the next step.** Their entries' blocks are joined as dense
+   rows (`ensemble/meta_union_run.mojo` `union_transform_held`), so a union of vectorizers holds rows x vocabulary words. A Pipeline
+   that starts or ends with one vectorizer or encoder holds the stored entries alone.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

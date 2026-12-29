@@ -56,8 +56,15 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      B^-1|^2, the squared norm of the dual edge the row moves along; an equal quotient goes to the smaller basic
      column index. THE WEIGHTS ARE EXACT: B^-1 is explicit here, so w_r is folded from the row itself in the stage
      that updates the row (m products a row, the cost of the update it shares a loop with), where a factored basis
-     must carry w by Forrest and Goldfarb's recurrence, which needs one more solve a pivot and drifts. (Was
-     Dantzig's rule, the largest infeasibility: lane w747.)
+     must carry w by Forrest and Goldfarb's recurrence, which needs one more solve a pivot and drifts.
+     The caller may ask for two other weights (linprog's simplex_dual_edge_weight_strategy; words.mojo LP_EDGE_*):
+       'dantzig'  w_r = 1: the greatest infeasibility leaves.
+       'devex'    Harris's reference weights (1973), for the dual method as Forrest and Goldfarb state them (1992): 1 at
+                  the solve's start and after each factorization (D5: the reference framework is that basis); a pivot on
+                  row p with the entering column a = B^-1 a_q makes w_r = max(w_r, (a_r / a_p)^2 w_p) for r != p, and
+                  w_p = max(w_p / a_p^2, 1).
+     HiGHS's 'steepest-devex' starts with the exact weights and changes to devex when they become too costly or inexact; its
+     documentation does not say at what cost or error, so the word is refused (functions/optimize.json), not run as another.
   D2 entering: THE BOUND-FLIPPING RATIO TEST (the "long step" rule: Kostina 2002; Maros 2003; Koberstein 2005,
      section 6.2). A nonbasic column is a CANDIDATE when its entry alpha_j of the pivot row has the sign that
      moves the leaving value toward its bound (|alpha_j| > tol); its breakpoint is t_j = |d_j| / |alpha_j|. Passing
@@ -97,7 +104,8 @@ SOURCES (public descriptions only; PROVENANCE.md): J. J. Forrest and D. Goldfarb
 algorithms for linear programming", Mathematical Programming 57 (1992); A. Koberstein, "The dual simplex method,
 techniques for a fast and stable implementation", dissertation, Paderborn (2005); I. Maros, "A generalized dual
 phase-2 simplex algorithm", European Journal of Operational Research 149 (2003); E. Kostina, "The long step rule in
-the bounded-variable dual simplex method", Optimization 51 (2002).
+the bounded-variable dual simplex method", Optimization 51 (2002); P. M. J. Harris, "Pivot selection methods of the
+Devex LP code", Mathematical Programming 5 (1973).
 """
 from cholesky.trsm_cell import trsm_term_d64
 from core.d64_words import (
@@ -107,7 +115,7 @@ from core.d64_words import (
 from optimize.simplex_body import VI, VW, SxLayout, _layout_at, _finite, lp64_publish, lp_chunks, lp_slice, lp_width
 from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_NUMERICAL, LP_UNBOUNDED, LP_SOLVER_DUAL_SIMPLEX
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
-from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL
+from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL, LP_EDGE_DEVEX, LP_EDGE_STEEPEST, LP_EDGE_STEP
 
 # ---- the state's Int32 words (D.ist + these)
 comptime DS_RUN = 0        # 1 while a run's pivots act
@@ -128,6 +136,7 @@ comptime DS_LU_P = 14
 comptime DS_MAXITER = 15
 comptime DS_BOXED = 16     # 1: some column of the run's bounds is boxed (a driver queues D2's halvings only then)
 comptime DS_MARK = 17      # 1: a test over the columns failed somewhere (`DS_FEAS`, `DS_SUIT`)
+comptime DS_EDGE = 19      # D1's weights (LP_EDGE_*); word 18 is the primal method's own
 comptime DS_ST_LEN = 20
 # ---- the state's float64 words (D.sc + these)
 comptime DC_TOL = 0
@@ -144,6 +153,7 @@ comptime DC_THETA = 10     # d_q / alpha_q
 comptime DC_XBP = 11       # the pivot row's new basic value, less the entering column's
 comptime DC_RLIMIT = 12    # D5's residual limit
 comptime DC_XQ = 13
+comptime DC_WP = 14        # the leaving row's weight, before the pivot changes it (devex; the primal method's words 14, 15)
 comptime DC_LEN = 16
 # ---- a candidate's mark (D.icand)
 comptime DK_NONE = 0
@@ -158,7 +168,7 @@ comptime DG_TEST = 3       # D5's residual test is due
 
 # ---- THE STAGES (`ds_cell[S]`); (count) and what `arg` is
 comptime DS_INIT = 0          # (cols) the logical basis, the costs
-comptime DS_CLEAR = 1         # (1) the marks; arg: maxiter when it starts a solve (-1: keep the solve's)
+comptime DS_CLEAR = 1         # (1) the marks; arg: SW_MAX_ITER's word when it starts a solve (-1: keep the solve's)
 comptime DS_BOUNDS = 2        # (cols) the working bounds; arg 1: the box subproblem's
 comptime DS_PLACE = 3         # (cols) a nonbasic column to the bound its reduced cost wants
 comptime DS_BV_PART = 4       # (m cn) row k of N x_N, a chunk of columns; arg: gate
@@ -426,7 +436,8 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         _dput(D, wi, DS_BOXED, 0)
         _dput(D, wi, DS_MARK, 0)
         if arg >= 0:
-            _dput(D, wi, DS_MAXITER, arg)
+            _dput(D, wi, DS_MAXITER, arg & (LP_EDGE_STEP - 1))
+            _dput(D, wi, DS_EDGE, arg // LP_EDGE_STEP)
             _dput(D, wi, DS_NIT, 0)
             _dput(D, wi, DS_RUN, 0)
             _dput(D, wi, DS_STATUS, 0)
@@ -656,6 +667,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             _dput(D, wi, DS_STATUS, LP_ITERATION_LIMIT)
             return
         var low = False
+        ws[D.sc + DC_WP] = ws[D.dse + p]
         ws[D.sc + DC_DELTA] = _ds_infeasible(L, D, ws, wi, p, ws[D.sc + DC_TOLP], low)
         var jp = Int(wi[D.ib + p])
         ws[D.sc + DC_TARGET] = ws[D.lo + jp] if low else ws[D.hi + jp]
@@ -871,7 +883,11 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         else:
             if not ds_row_operation(L, D, ws, t, step):
                 return  # (the row, its value and its weight are as they were)
-        ws[D.dse + t] = _ds_weight(L, ws, m, t)
+        var edge = _dst(D, wi, DS_EDGE)
+        if edge == LP_EDGE_STEEPEST:
+            ws[D.dse + t] = _ds_weight(L, ws, m, t)
+        elif edge == LP_EDGE_DEVEX:
+            ws[D.dse + t] = _ds_devex(L, D, ws, t, p)
     elif S == DS_PIVOT_FIN:
         if _dst(D, wi, DS_RUN) == 0:
             return
@@ -985,7 +1001,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
     elif S == DS_DSE:
         if not _ds_gate(D, wi, arg):
             return
-        ws[D.dse + t] = _ds_weight(L, ws, m, t)
+        ws[D.dse + t] = _ds_weight(L, ws, m, t) if _dst(D, wi, DS_EDGE) == LP_EDGE_STEEPEST else D64_ONE
     else:
         # DS_REFAC_END
         _dput(D, wi, DS_REFAC, 0)
@@ -1081,6 +1097,17 @@ def _ds_weight(L: SxLayout, ws: VW, m: Int, r: Int) -> D64:
         var v = ws[L.binv + r * m + k]
         acc = dadd(acc, dmul(v, v))
     return acc
+
+
+@always_inline
+def _ds_devex(L: SxLayout, D: DsLayout, ws: VW, t: Int, p: Int) -> D64:
+    """D1's devex weight of row t after a pivot on row p: from words the earlier stages wrote, and row t's own weight."""
+    var piv = ws[L.col + p]
+    var wp = ws[D.sc + DC_WP]
+    if t == p:
+        return dmax(ddiv(wp, dmul(piv, piv)), D64_ONE)
+    var ratio = ddiv(ws[L.col + t], piv)
+    return dmax(ws[D.dse + t], dmul(dmul(ratio, ratio), wp))
 
 
 @always_inline

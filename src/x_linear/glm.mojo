@@ -20,6 +20,7 @@ from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fabs, fmax, ld, st, ldi, i2f,
     fill, copy, row_dot, cholesky, chol_solve, mean_of, axpy_acc, seq_rows, row_dots,
 )
+from std.memory import bitcast
 from std.sys.info import is_gpu
 from max.gpu import WARP_SIZE
 from std.sys.compile import is_defined
@@ -62,12 +63,32 @@ def glm_start(y: FP, n: Int, den: Float32, link: Int, sw: Bool) -> Float32:
 
 
 def _unit(power: Float32, link: Int, y: Float32, eta: Float32, what: Int) -> Float32:
-    """what 0: loss, 1: d/deta, 2: d2/deta2 (clamped at zero by the caller)."""
+    """what 0: loss, 1: d/deta, 2: d2/deta2 (clamped at zero by the caller).
+
+    The identity link (scikit-learn's HalfTweedieLossIdentity, its constant dropped): the prediction is eta itself, which
+    every power but 0 takes above 0 alone. Elsewhere the loss is a number no step is accepted at and the derivatives are
+    NaN, so a fit that stands there does not take itself for converged."""
     if link == GLM_LINK_IDENTITY:
         var r = fs(eta, y)
+        if power == 0:
+            if what == 0:
+                return fm(Float32(0.5), fm(r, r))
+            return r if what == 1 else Float32(1)
+        if not (eta > 0):
+            return Float32(3.0e38) if what == 0 else bitcast[DType.float32](UInt32(0x7FC00000))
+        var log_eta = flog(eta)
         if what == 0:
-            return fm(Float32(0.5), fm(r, r))
-        return r if what == 1 else Float32(1)
+            if power == 1:
+                return fs(eta, fm(y, log_eta))
+            if power == 2:
+                return fa(log_eta, fd(y, eta))
+        var a = fexp(fm(-power, log_eta))  # eta^-p
+        if what == 0:
+            var a1 = fm(a, eta)
+            return fs(fd(fm(eta, a1), fs(Float32(2), power)), fd(fm(y, a1), fs(Float32(1), power)))
+        if what == 1:
+            return fm(a, r)
+        return fd(fm(a, fa(fm(fs(Float32(1), power), eta), fm(power, y))), eta)
     if power == 0:
         var mu = fexp(eta)
         var r = fs(mu, y)

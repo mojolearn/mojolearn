@@ -74,7 +74,7 @@ core/msel_search_run.mojo). THE NESTED LENT ARRAYS (P3 a3): a leaf's lent array 
 ONCE per construction into the clone (`MetaNested.aux`), owned by the META's plan store entry from `meta_admit_plan`
 on (core/ensemble_member.mojo `MetaPlanSlot.lent`, freed with the META), and lent by address to every nested fit
 (`member_fit_lent`). THE NESTED class_weight DICT (P3 b): a leaf's dict is kept as its value and read over the labels
-the META's fit hands it (core/ensemble_member.mojo `meta_state_nested_cw`, at the fit-time admission).
+the META's fit hands it (core/member_plan_cw.mojo `member_plan_cw_values`, told the labels by the fit-time admission).
 REFUSED IN WORDS: a nested state made by raw
 words (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
@@ -153,7 +153,8 @@ from core.column_forward import column_forward_owned, column_forward_clone, colu
 from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
 from core.member_class_weight import member_cw_given_family  # the MEMBER_CW_GIVEN families' table (lane core-owed-e)
-from core.member_plan_cw import member_plan_cw_spec  # lane nested-meta P3 b
+from core.member_plan_cw import member_nested_class_dict, member_plan_cw_spec  # lane nested-meta P3 b
+from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_label_one import member_label_one_carry  # lane w708c
 from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-meta: `meta_nested_lend`'s slot rule
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
@@ -339,6 +340,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     # only for an estimator whose standalone fit refuses a dict too: every other family (no class_weight, or a
     # class_weight that is not a dict: the sequence regressors' "class_weight is for classifiers"); its own schema
     # refuses the dict before a state exists, so the refusal here is a guard for a plan built by hand.
+    if name == "TfidfTransformer" or name == "CountVectorizer" or name == "TfidfVectorizer" or name == "HashingVectorizer":
+        plan.answers_sparse = True  # (whatever its parameters, as scikit-learn's)
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "sparse_output":
             plan.answers_sparse = _truthy(values[k])  # (an encoder: `MemberPlan.answers_sparse`)
@@ -365,6 +368,12 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)
             plan.cw_keys = member_plan_cw_spec(values[k])
+    if family == MEMBER_FAMILY_DUMMY and name == "DummyClassifier":
+        # its constant, matched to the classes of each fit as a dict is (core/member_plan_cw.mojo)
+        var constant = member_nested_class_dict(keys, values)
+        if constant.kind == SCHEMA_VALUE_DICT:
+            plan.cw_form = MEMBER_CW_FORM_GIVEN
+            plan.cw_keys = member_plan_cw_spec(constant)
     member_label_one_carry(family, plan.kind, words)  # lane w708c: a RidgeClassifierCV's `scoring` reads the label 1
     if len(words) > 0 and (nonzero or not zero_free):
         plan.fit_options = words^

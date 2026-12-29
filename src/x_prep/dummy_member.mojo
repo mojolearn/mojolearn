@@ -18,7 +18,8 @@ MEMBER_OP_NEW parameters, float64 words:
 FIT reads the classifier's y as the core's int32 codes, rows x outputs, with each output's class count, and the
 regressor's as float32, rows x outputs; weights float32, one a row. A classifier's given constant is matched to the
 fit's classes by the core (cluster/member_outlier_label.mojo) and arrives as the fit's one array block, int32 (class
-column, code) pairs, one an output.
+column, code) pairs, one an output; inside another estimator, matched there to the classes of each fit, as the
+MEMBER_CW_GIVEN table of a dict (core/member_plan_cw.mojo `member_nested_class_dict`).
 
 PREDICT writes int32 codes (classifier) or float32 values, rows x outputs; PREDICT_PROBA float64, each output's classes
 in turn, and its query DUMMY_QUERY_LOG_PROBA their natural logarithms; PREDICT_STD zeros into dst and the predicted
@@ -52,8 +53,9 @@ from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_route
 from core.member_family_dummy import (
-    DUMMY_KIND_CLASSIFIER, DUMMY_STRATEGY_CONSTANT, DUMMY_WORD_CONSTANT, DUMMY_WORD_STRATEGY,
+    DUMMY_CONSTANT_WEIGHT, DUMMY_KIND_CLASSIFIER, DUMMY_STRATEGY_CONSTANT, DUMMY_WORD_CONSTANT, DUMMY_WORD_STRATEGY,
 )
+from core.member_abi import MEMBER_CW_GIVEN  # a nested estimator's constant
 from core.member_store import MemberStore
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -209,13 +211,26 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
         first += classes
     var codes = List[Int32]()
     if slot[].strategy() == DUMMY_STRATEGY_CONSTANT:
-        if call[].array_count != 1 or call[].arrays == 0:
-            raise Error("NotImplementedError: DummyClassifier(strategy='constant') is supported when it is fitted itself, where "
-                + "its constant is matched to the classes of y, not inside another estimator, a search or a cross-validation; "
-                + "use strategy='most_frequent' or 'prior' there")
-        var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
-        for j in range(outputs):  # small-loop(the outputs)
-            codes.append(pairs[unsafe_offset=2 * j])
+        if (call[].flags & MEMBER_CW_GIVEN) != 0 and outputs == 1:
+            # inside another estimator: the table its constant was matched into (core/member_family_dummy.mojo
+            # DUMMY_CONSTANT_WEIGHT)
+            if call[].y_given.rows * call[].y_given.cols != Int(counts[0]) or not call[].y_given.dense_host(MEMBER_F32):
+                raise Error("TypeError: a DummyClassifier member reads its constant's class as one float32 word a class")
+            var table = DmF(unsafe_from_address=call[].y_given.data)
+            for c in range(Int(counts[0])):  # small-loop(the classes)
+                if table[unsafe_offset=c] == Float32(DUMMY_CONSTANT_WEIGHT):
+                    codes.append(Int32(c))
+                    break
+        elif call[].array_count == 1 and call[].arrays != 0:
+            var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
+            for j in range(outputs):  # small-loop(the outputs)
+                codes.append(pairs[unsafe_offset=2 * j])
+        if len(codes) != outputs and outputs == 1:
+            # (every meta-estimator matches one constant to its fit's classes: this one was given several)
+            raise Error("ValueError: Constant target value should have shape (1, 1).")
+        if len(codes) != outputs:
+            raise Error("NotImplementedError: DummyClassifier(strategy='constant') of several outputs is fitted itself; inside "
+                + "another estimator give a MultiOutputClassifier one constant, or use strategy='most_frequent' or 'prior'")
     slot[].scalars[1] = Float64(len(shares))
     slot[].values = shares^
     slot[].counts = counts^

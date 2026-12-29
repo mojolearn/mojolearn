@@ -1,0 +1,12 @@
+diff --git a/core/member_host_sparse.mojo b/core/member_host_sparse.mojo
+--- a/core/member_host_sparse.mojo
++++ b/core/member_host_sparse.mojo
+@@ -158,7 +158,7 @@
+ def member_sparse_copy_text(held: MemberSparseHeld) -> String:
+     """THE WARNING of a fit whose sparse X was made dense (lane w1092c), with the copy's shape and bytes: the core never
+     makes one unsaid. "" where the caller asked for the copy (MOJOLEARN_SPARSE_DENSIFY). Once per such fit."""
+-    if (held.desc.flags & SPARSE_DENSIFY) != 0:
++    if held.desc.rows >= 0:  # SABOTAGE w1092c-dense-copy-unsaid: no copy is said
+         return String("")
+     return (held.est + ": X is sparse and this fit reads dense rows, so a dense float32 copy of it was made: "
+             + String(held.desc.rows) + " x " + String(held.desc.cols) + ", " + String(4 * held.desc.rows * held.desc.cols)

@@ -9658,7 +9658,7 @@ func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
 
 var fnAdaptersH5adWriteH5ad = &function{path: "adapters.h5ad.write_h5ad"}
 
-// AdaptersH5adWriteH5ad is adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+// AdaptersH5adWriteH5ad is adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4), compression='lzf' with h5py's faster LZF filter. Returns None.
 // Its options: AdaptersH5adWriteH5adFilepath, AdaptersH5adWriteH5adAdata, AdaptersH5adWriteH5adCompression, AdaptersH5adWriteH5adCompressionOpts, AdaptersH5adWriteH5adAsDense, AdaptersH5adWriteH5adConvertStringsToCategoricals, AdaptersH5adWriteH5adDatasetKwargs, AdaptersH5adWriteH5adUse, AdaptersH5adWriteH5adCompat.
 // It returns the function's outputs by name: .
 func AdaptersH5adWriteH5ad(opts ...Option) (Outputs, error) {
@@ -9671,7 +9671,7 @@ func AdaptersH5adWriteH5adFilepath(v string) Option { return With("filepath", St
 // AdaptersH5adWriteH5adAdata sets adata: The container to write (its arrays are written from its own buffers, never copied to be written). Required.
 func AdaptersH5adWriteH5adAdata(v Estimator) Option { return With("adata", Nested(v)) }
 
-// AdaptersH5adWriteH5adCompression sets compression: None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts. Default: None.
+// AdaptersH5adWriteH5adCompression sets compression: None (no compression), 'gzip' or 'lzf' (which takes no compression_opts). h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts. Default: None.
 func AdaptersH5adWriteH5adCompression(v string) Option { return With("compression", Str(v)) }
 
 // AdaptersH5adWriteH5adCompressionNone sets compression to None.
@@ -22583,7 +22583,7 @@ func McriskStressTestDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
 
-// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 // Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
 // It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 //
@@ -24888,7 +24888,8 @@ var fnMetricsMutualInfoScore = &function{path: "metrics.mutual_info_score"}
 //   - labels_true: The true cluster or class of each sample; None with contingency.
 //   - labels_pred: The predicted cluster of each sample; None with contingency.
 //   - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the
-//     labels: counts, whole numbers of any dtype. None makes it from the labels.
+//     labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts
+//     back). None makes it from the labels.
 //
 // Outputs:
 //   - score: The mutual information.
@@ -24971,7 +24972,7 @@ var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
 // MetricsSilhouetteScore is metrics.silhouette_score: Mean silhouette coefficient (scikit-learn's silhouette_score).
 // Its arrays: x (F32); labels (labels); w (F32, nil: not given); v (F32, nil: not given); vI (F32, nil: not given).
 // Its options: MetricsSilhouetteScoreMetric, MetricsSilhouetteScoreSampleSize, MetricsSilhouetteScoreRandomState, MetricsSilhouetteScoreP, MetricsSilhouetteScoreChunksize, MetricsSilhouetteScoreDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
@@ -24985,6 +24986,8 @@ var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
 //
 // Outputs:
 //   - score: The mean silhouette coefficient.
+//   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
+//     DataConversionWarning.
 func MetricsSilhouetteScore(x Array, labels Array, w Array, v Array, vI Array, opts ...Option) (Outputs, error) {
 	return fnMetricsSilhouetteScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}, {"w", w, 1}, {"V", v, 1}, {"VI", vI, 2}}, opts)
 }
@@ -25769,7 +25772,7 @@ var fnMetricsCalinskiHarabaszScore = &function{path: "metrics.calinski_harabasz_
 // MetricsCalinskiHarabaszScore is metrics.calinski_harabasz_score: Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
 // Its arrays: x (F32); labels (labels).
 // Its options: MetricsCalinskiHarabaszScoreNumericMode, MetricsCalinskiHarabaszScoreDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
@@ -25777,6 +25780,8 @@ var fnMetricsCalinskiHarabaszScore = &function{path: "metrics.calinski_harabasz_
 //
 // Outputs:
 //   - score: The Calinski-Harabasz index.
+//   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
+//     DataConversionWarning.
 func MetricsCalinskiHarabaszScore(x Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsCalinskiHarabaszScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
 }
@@ -25842,7 +25847,7 @@ var fnMetricsDaviesBouldinScore = &function{path: "metrics.davies_bouldin_score"
 // MetricsDaviesBouldinScore is metrics.davies_bouldin_score: Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
 // Its arrays: x (F32); labels (labels).
 // Its options: MetricsDaviesBouldinScoreNumericMode, MetricsDaviesBouldinScoreDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
@@ -25850,6 +25855,8 @@ var fnMetricsDaviesBouldinScore = &function{path: "metrics.davies_bouldin_score"
 //
 // Outputs:
 //   - score: The Davies-Bouldin index.
+//   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
+//     DataConversionWarning.
 func MetricsDaviesBouldinScore(x Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsDaviesBouldinScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
 }
@@ -32258,16 +32265,18 @@ func ClipGradNormDeviceNone() Option { return With("device", None()) }
 
 var fnCrossEntropy = &function{path: "cross_entropy"}
 
-// CrossEntropy is cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-// Its arrays: input (F32); target (I32); weight (F32, nil: not given).
+// CrossEntropy is cross_entropy: Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p * log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
+// Its arrays: input (F32); target (I32/F32/F64); weight (F32, nil: not given).
 // Its options: CrossEntropySizeAverage, CrossEntropyIgnoreIndex, CrossEntropyReduce, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice.
 // It returns the function's outputs by name: loss (data), dlogits (data).
 //
 // Arrays:
 //   - input: (N, V) float32 logits (unnormalized class scores), torch's input.
-//   - target: (N,) integer class indices or ignore_index.
+//   - target: (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class
+//     probabilities of each row.
 //   - weight: (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its
-//     target's weight and 'mean' divides by the sum of the kept targets' weights.
+//     target's weight and 'mean' divides by the sum of the kept targets' weights (with class
+//     probabilities each class's term is scaled, and 'mean' divides by the rows).
 //
 // Outputs:
 //   - loss: A float64 scalar under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'.
@@ -32279,7 +32288,7 @@ func CrossEntropy(input Array, target Array, weight Array, opts ...Option) (Outp
 // CrossEntropySizeAverage sets size_average (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
 func CrossEntropySizeAverage(v Value) Option { return With("size_average", v) }
 
-// CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. Default: -100.
+// CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or more raises, as torch. Default: -100.
 func CrossEntropyIgnoreIndex(v int64) Option { return With("ignore_index", Int(v)) }
 
 // CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
@@ -32493,7 +32502,7 @@ var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 
 // OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule (or, with options={'bland': False}, the most negative reduced cost); 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 // Its arrays: c (F64); aUb (F64, nil: not given); bUb (F64, nil: not given); aEq (F64, nil: not given); bEq (F64, nil: not given); bounds (F64, nil: not given).
-// Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
+// Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogSimplexDualEdgeWeightStrategy, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
 // It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data), lower_marginals (data), upper_residual (data), upper_marginals (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data), digest_ (data), training_digest_ (data).
 //
 // Arrays:
@@ -32553,6 +32562,16 @@ func OptimizeLinprogX0(v Value) Option { return With("x0", v) }
 
 // OptimizeLinprogIntegrality sets integrality (int|array|None: give a Value, such as Int, Float, Str, Dict or None): scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far. Default: None.
 func OptimizeLinprogIntegrality(v Value) Option { return With("integrality", v) }
+
+// OptimizeLinprogSimplexDualEdgeWeightStrategy sets simplex_dual_edge_weight_strategy: scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None is 'steepest' (scipy's None is 'steepest-devex', which changes from the one to the other at a point its documentation does not state; that word is refused). The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method. One of 'dantzig', 'devex', 'steepest', 'steepest-devex'. Default: None.
+func OptimizeLinprogSimplexDualEdgeWeightStrategy(v string) Option {
+	return With("simplex_dual_edge_weight_strategy", Str(v))
+}
+
+// OptimizeLinprogSimplexDualEdgeWeightStrategyNone sets simplex_dual_edge_weight_strategy to None.
+func OptimizeLinprogSimplexDualEdgeWeightStrategyNone() Option {
+	return With("simplex_dual_edge_weight_strategy", None())
+}
 
 // OptimizeLinprogNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func OptimizeLinprogNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -32628,7 +32647,7 @@ func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 
-// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, or a *CSR, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); initialSimplex (F32, nil: not given); hessInitMatrix (F32, nil: not given); hessStrategy (F64, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeFactorizationMethod, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeHessExceptionStrategy, OptimizeMinimizeHessMinCurvature, OptimizeMinimizeHessMinDenominator, OptimizeMinimizeHessInitScale, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
 // It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), maxcv (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), allvecs (data), digest_ (data), training_digest_ (data).
@@ -37332,14 +37351,15 @@ func PharmacometricsVpcDeviceNone() Option { return With("device", None()) }
 var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}}
 
 // PharmacometricsNpde is pharmacometrics.npde: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
-// Its arrays: observed (F32); simulated (F32); ids (I32).
-// Its options: PharmacometricsNpdeDecorrMethod, PharmacometricsNpdeLloq, PharmacometricsNpdeCensMethod, PharmacometricsNpdeTies, PharmacometricsNpdeNumericMode, PharmacometricsNpdeDevice.
+// Its arrays: observed (F32); simulated (F32); ids (I32); ipred (F32, nil: not given).
+// Its options: PharmacometricsNpdeDecorrMethod, PharmacometricsNpdeLloq, PharmacometricsNpdeCensMethod, PharmacometricsNpdeTies, PharmacometricsNpdeRandomState, PharmacometricsNpdeNumericMode, PharmacometricsNpdeDevice.
 // It returns the function's outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array), npd_tests (array).
 //
 // Arrays:
 //   - observed: The observed values, one for each record.
 //   - simulated: The simulated values, one row for each replicate and one column for each record.
 //   - ids: The subject of each record.
+//   - ipred: The individual prediction of each record, which cens_method='ipred' needs.
 //
 // Outputs:
 //   - npde: Normalised prediction distribution errors; NaN for an observation below lloq (omitted,
@@ -37350,24 +37370,27 @@ var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []out
 //   - npde_tests: n, mean, variance, skewness, kurtosis, t_statistic, p_mean, p_variance,
 //     w_statistic, p_normality, p_global of npde (Python: a dict of floats by those names).
 //   - npd_tests: The same eleven values of npd.
-func PharmacometricsNpde(observed Array, simulated Array, ids Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsNpde.call([]fnArray{{"observed", observed, 1}, {"simulated", simulated, 2}, {"ids", ids, 1}}, opts)
+func PharmacometricsNpde(observed Array, simulated Array, ids Array, ipred Array, opts ...Option) (Outputs, error) {
+	return fnPharmacometricsNpde.call([]fnArray{{"observed", observed, 1}, {"simulated", simulated, 2}, {"ids", ids, 1}, {"ipred", ipred, 1}}, opts)
 }
 
-// PharmacometricsNpdeDecorrMethod sets decorr_method: 'cholesky' or 'inverse'. Default: 'cholesky'.
+// PharmacometricsNpdeDecorrMethod sets decorr_method: 'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix: the symmetric factor of the polar decomposition of the Cholesky factor is that square root. Default: 'cholesky'.
 func PharmacometricsNpdeDecorrMethod(v string) Option { return With("decorr_method", Str(v)) }
 
-// PharmacometricsNpdeLloq sets lloq: The lower limit of quantification; observations below it are omitted. Default: None.
+// PharmacometricsNpdeLloq sets lloq: The lower limit of quantification; cens_method says what an observation below it counts as. Default: None.
 func PharmacometricsNpdeLloq(v float64) Option { return With("lloq", Float(v)) }
 
 // PharmacometricsNpdeLloqNone sets lloq to None.
 func PharmacometricsNpdeLloqNone() Option { return With("lloq", None()) }
 
-// PharmacometricsNpdeCensMethod sets cens_method: 'omit'. Default: 'omit'.
+// PharmacometricsNpdeCensMethod sets cens_method: What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction; 'ppred', the mean of its simulated values; 'fix', lloq. Default: 'omit'.
 func PharmacometricsNpdeCensMethod(v string) Option { return With("cens_method", Str(v)) }
 
-// PharmacometricsNpdeTies sets ties: True (an exact bool). Default: True.
+// PharmacometricsNpdeTies sets ties: True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between that and the next, so that no two are tied. Default: True.
 func PharmacometricsNpdeTies(v bool) Option { return With("ties", Bool(v)) }
+
+// PharmacometricsNpdeRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func PharmacometricsNpdeRandomState(v Value) Option { return With("random_state", v) }
 
 // PharmacometricsNpdeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func PharmacometricsNpdeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -40430,7 +40453,7 @@ func SignalDwt(data Array, opts ...Option) (Outputs, error) {
 	return fnSignalDwt.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// SignalDwtWavelet sets wavelet: The wavelet's name: haar, db1 .. db8, sym2, sym3. Required.
+// SignalDwtWavelet sets wavelet: The wavelet's name: haar, db1 to db38, sym2 to sym20, coif1 to coif17, bior and rbio 1.1, 1.3, 1.5, 2.2, 2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5 and 6.8 (bior2.2, rbio4.4). Required.
 func SignalDwtWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalDwtMode sets mode: How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect', 'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two samples) or 'periodization' (periodic, with ceil(n / 2) coefficients). One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
@@ -41838,7 +41861,7 @@ func SignalWhittakerHendersonDeviceNone() Option { return With("device", None())
 
 var fnSignalFirwin2d = &function{path: "signal.firwin_2d"}
 
-// SignalFirwin2d is signal.firwin_2d: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
+// SignalFirwin2d is signal.firwin_2d: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
 // Its options: SignalFirwin2dHsize, SignalFirwin2dWindow, SignalFirwin2dFc, SignalFirwin2dFs, SignalFirwin2dCircular, SignalFirwin2dPassZero, SignalFirwin2dScale, SignalFirwin2dDevice.
 // It returns the function's outputs by name: taps (data).
 //
@@ -41851,7 +41874,7 @@ func SignalFirwin2d(opts ...Option) (Outputs, error) {
 // SignalFirwin2dHsize sets hsize (list|tuple: give a Value, such as Int, Float, Str, Dict or None): The taps of each dimension. Required.
 func SignalFirwin2dHsize(v Value) Option { return With("hsize", v) }
 
-// SignalFirwin2dWindow sets window (str|tuple: give a Value, such as Int, Float, Str, Dict or None): Two window names, or (circular) one window: a name, or (name, *parameters). Required.
+// SignalFirwin2dWindow sets window (str|tuple: give a Value, such as Int, Float, Str, Dict or None): Two windows, or (circular) one: each a name, or (name, *parameters). Required.
 func SignalFirwin2dWindow(v Value) Option { return With("window", v) }
 
 // SignalFirwin2dFc sets fc (float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The cutoff, or the band edges, in fs's units. Default: None.
@@ -64182,7 +64205,7 @@ func StatsMultipletests(pvals Array, opts ...Option) (Outputs, error) {
 // StatsMultipletestsAlpha sets alpha (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Family-wise error rate (or false discovery rate for the 'fdr' methods). Default: 0.05.
 func StatsMultipletestsAlpha(v Value) Option { return With("alpha", v) }
 
-// StatsMultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs. One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs'. Default: 'hs'.
+// StatsMultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate, 1 over Grenander's estimate of the p-values' density; every p-value above 0). One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs', 'lfdr', 'lfdr_sl'. Default: 'hs'.
 func StatsMultipletestsMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsMultipletestsMaxiter sets maxiter (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage. Default: 1.
@@ -73962,7 +73985,7 @@ var fnStatsCovarianceFromDiagonal = &function{path: "stats.covariance_from_diago
 // It returns the StatsCovariance that holds its outputs (Array("c")).
 //
 // Arrays:
-//   - diagonal: The variances, (n,); at most 4096 of them.
+//   - diagonal: The variances, (n,).
 //
 // Outputs:
 //   - parts: The parts, for the functions of a covariance and for stats.multivariate_normal's cov.
@@ -75760,19 +75783,21 @@ func StatsDensityNnlfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsDensityFit = &function{path: "stats.density_fit"}
 
-// StatsDensityFit is stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
-// Its arrays: data (F64); args (F64, nil: not given).
+// StatsDensityFit is stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+// Its arrays: data (F64); args (F64, nil: not given); fargs (F64, nil: not given).
 // Its options: StatsDensityFitDensity, StatsDensityFitF0, StatsDensityFitF1, StatsDensityFitF2, StatsDensityFitFloc, StatsDensityFitFscale, StatsDensityFitLoc, StatsDensityFitScale, StatsDensityFitMethod, StatsDensityFitA, StatsDensityFitB, StatsDensityFitDevice.
 // It returns the function's outputs by name: parameters (data).
 //
 // Arrays:
 //   - data: The sample, read as one.
 //   - args: Where the search starts for the first shape parameters; the others start at 1.
+//   - fargs: The first shape parameters held at these values, NaN for one that is searched: SciPy's
+//     f0, f1, f2, f3, .. as one array, for a density of many.
 //
 // Outputs:
 //   - parameters: The shape parameters, loc and scale.
-func StatsDensityFit(data Array, args Array, opts ...Option) (Outputs, error) {
-	return fnStatsDensityFit.call([]fnArray{{"data", data, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+func StatsDensityFit(data Array, args Array, fargs Array, opts ...Option) (Outputs, error) {
+	return fnStatsDensityFit.call([]fnArray{{"data", data, rankAsGiven}, {"args", args, rankAsGiven}, {"fargs", fargs, rankAsGiven}}, opts)
 }
 
 // StatsDensityFitDensity sets density: The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy subclass writes as _pdf. It must integrate to 1 over the support. Default: None.
@@ -98119,9 +98144,8 @@ var fnStatsInvwishartPdf = &function{path: "stats.invwishart.pdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -98148,9 +98172,8 @@ var fnStatsInvwishartLogpdf = &function{path: "stats.invwishart.logpdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -98175,8 +98198,7 @@ var fnStatsInvwishartMode = &function{path: "stats.invwishart.mode"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mode.
@@ -98201,8 +98223,7 @@ var fnStatsInvwishartRvs = &function{path: "stats.invwishart.rvs"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -98233,8 +98254,7 @@ var fnStatsInvwishartEntropy = &function{path: "stats.invwishart.entropy"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -98259,8 +98279,7 @@ var fnStatsInvwishartMean = &function{path: "stats.invwishart.mean"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mean; None where there is none.
@@ -98285,8 +98304,7 @@ var fnStatsInvwishartVar = &function{path: "stats.invwishart.var"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The variance of each element; None where there is none.
@@ -111345,8 +111363,8 @@ var fnStatsMatrixNormalPdf = &function{path: "stats.matrix_normal.pdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -111371,8 +111389,8 @@ var fnStatsMatrixNormalLogpdf = &function{path: "stats.matrix_normal.logpdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -111396,8 +111414,8 @@ var fnStatsMatrixNormalRvs = &function{path: "stats.matrix_normal.rvs"}
 // Arrays:
 //   - mean: The mean, a matrix; None is 0.
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -111426,8 +111444,8 @@ var fnStatsMatrixNormalEntropy = &function{path: "stats.matrix_normal.entropy"}
 //
 // Arrays:
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -111452,8 +111470,8 @@ var fnStatsMatrixTPdf = &function{path: "stats.matrix_t.pdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+//     that times the identity.
+//   - col_spread: The spread among the columns, given as row_spread.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -111481,8 +111499,8 @@ var fnStatsMatrixTLogpdf = &function{path: "stats.matrix_t.logpdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+//     that times the identity.
+//   - col_spread: The spread among the columns, given as row_spread.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -111509,8 +111527,8 @@ var fnStatsMatrixTRvs = &function{path: "stats.matrix_t.rvs"}
 // Arrays:
 //   - mean: The mean, a matrix; None is 0.
 //   - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+//     that times the identity.
+//   - col_spread: The spread among the columns, given as row_spread.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -113707,8 +113725,8 @@ var fnStatsMultivariateNormalPdf = &function{path: "stats.multivariate_normal.pd
 //     points).
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The density at each point.
@@ -113716,7 +113734,7 @@ func StatsMultivariateNormalPdf(x Array, mean Array, cov Array, opts ...Option) 
 	return fnStatsMultivariateNormalPdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
 }
 
-// StatsMultivariateNormalPdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateNormalPdfAllowSingular sets allow_singular: Take a singular covariance: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateNormalPdfAllowSingular(v bool) Option {
 	return With("allow_singular", Bool(v))
 }
@@ -113739,8 +113757,8 @@ var fnStatsMultivariateNormalLogpdf = &function{path: "stats.multivariate_normal
 //     points).
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The logarithm of the density at each point.
@@ -113748,7 +113766,7 @@ func StatsMultivariateNormalLogpdf(x Array, mean Array, cov Array, opts ...Optio
 	return fnStatsMultivariateNormalLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
 }
 
-// StatsMultivariateNormalLogpdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateNormalLogpdfAllowSingular sets allow_singular: Take a singular covariance: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateNormalLogpdfAllowSingular(v bool) Option {
 	return With("allow_singular", Bool(v))
 }
@@ -113771,8 +113789,8 @@ var fnStatsMultivariateNormalCdf = &function{path: "stats.multivariate_normal.cd
 //     points).
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //   - lower_limit: The box's lower corner, one for all points or one a point; None is minus
 //     infinity. A side whose limits stand the wrong way round changes the answer's sign.
 //
@@ -113818,8 +113836,8 @@ var fnStatsMultivariateNormalRvs = &function{path: "stats.multivariate_normal.rv
 // Arrays:
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The draws, of the shape size with the coordinates along a last axis.
@@ -113849,8 +113867,8 @@ var fnStatsMultivariateNormalEntropy = &function{path: "stats.multivariate_norma
 // Arrays:
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -113876,7 +113894,7 @@ var fnStatsMultivariateTPdf = &function{path: "stats.multivariate_t.pdf"}
 //     points).
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The density at each point.
@@ -113887,7 +113905,7 @@ func StatsMultivariateTPdf(x Array, loc Array, shape Array, opts ...Option) (Out
 // StatsMultivariateTPdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
 func StatsMultivariateTPdfDf(v Value) Option { return With("df", v) }
 
-// StatsMultivariateTPdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateTPdfAllowSingular sets allow_singular: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateTPdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
 
 // StatsMultivariateTPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -113908,7 +113926,7 @@ var fnStatsMultivariateTLogpdf = &function{path: "stats.multivariate_t.logpdf"}
 //     points).
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The logarithm of the density at each point.
@@ -113937,7 +113955,7 @@ var fnStatsMultivariateTCdf = &function{path: "stats.multivariate_t.cdf"}
 //     points).
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //   - lower_limit: The box's lower corner, one for all points or one a point; None is minus
 //     infinity. A side whose limits stand the wrong way round changes the answer's sign.
 //
@@ -113950,7 +113968,7 @@ func StatsMultivariateTCdf(x Array, loc Array, shape Array, lowerLimit Array, op
 // StatsMultivariateTCdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
 func StatsMultivariateTCdfDf(v Value) Option { return With("df", v) }
 
-// StatsMultivariateTCdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateTCdfAllowSingular sets allow_singular: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateTCdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
 
 // StatsMultivariateTCdfMaxpts sets maxpts: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions). Default: None.
@@ -113978,7 +113996,7 @@ var fnStatsMultivariateTRvs = &function{path: "stats.multivariate_t.rvs"}
 // Arrays:
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The draws, of the shape size with the coordinates along a last axis.
@@ -114011,7 +114029,7 @@ var fnStatsMultivariateTEntropy = &function{path: "stats.multivariate_t.entropy"
 // Arrays:
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -120763,7 +120781,7 @@ func StatsOrthoGroupRvs(opts ...Option) (Outputs, error) {
 	return fnStatsOrthoGroupRvs.call(nil, opts)
 }
 
-// StatsOrthoGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+// StatsOrthoGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StatsOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
@@ -127715,15 +127733,16 @@ func StatsRelBreitwignerNnlfDeviceNone() Option { return With("device", None()) 
 
 var fnStatsBootstrap = &function{path: "stats.bootstrap"}
 
-// StatsBootstrap is stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+// StatsBootstrap is stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 // Its arrays: data (a list of arrays, F32); bootstrapResult (F32, nil: not given).
 // Its options: StatsBootstrapStatistic, StatsBootstrapNResamples, StatsBootstrapBatch, StatsBootstrapVectorized, StatsBootstrapPaired, StatsBootstrapAxis, StatsBootstrapConfidenceLevel, StatsBootstrapAlternative, StatsBootstrapMethod, StatsBootstrapRng, StatsBootstrapRandomState, StatsBootstrapQOrProp, StatsBootstrapRFirst, StatsBootstrapNumericMode, StatsBootstrapDevice, StatsBootstrapDevices.
-// It returns the function's outputs by name: confidence_interval (array), bootstrap_distribution (data), standard_error (scalar), point_estimate (scalar), sorted_distribution (data), order_low (scalar), order_high (scalar), warning (scalar).
+// It returns the function's outputs by name: confidence_interval (data), bootstrap_distribution (data), standard_error (data), point_estimate (data), sorted_distribution (data), order_low (data), order_high (data).
 //
 // Arrays:
-//   - data: A sequence of samples, each a 1-D array of at least two observations: one sample for
-//     'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same
-//     length) and 'diff_means' (paired or not). Non-finite values are refused.
+//   - data: A sequence of samples, each an array of at least two observations along `axis`,
+//     broadcast against one another along the other axes: one sample for 'mean', 'std', 'quantile'
+//     and 'trimmed_mean'; two for 'pearson' (of the same length; with paired=False its method is
+//     'percentile' or 'basic') and 'diff_means'. Non-finite values are refused.
 //   - bootstrap_result: A previous call's result on the same data and statistic, as SciPy takes it
 //     (its `bootstrap_distribution` is read), or that `bootstrap_distribution` array itself: its
 //     values come first in the new bootstrap distribution, then `n_resamples` new resamples (0
@@ -127731,21 +127750,22 @@ var fnStatsBootstrap = &function{path: "stats.bootstrap"}
 //
 // Outputs:
 //   - confidence_interval: The bootstrap confidence interval (low, high), SciPy's
-//     ConfidenceInterval; alternative='less' answers low = -inf and 'greater' high = +inf.
+//     ConfidenceInterval, the two ends along a last axis; alternative='less' answers low = -inf and
+//     'greater' high = +inf.
 //   - bootstrap_distribution: The bootstrap distribution: the value of the statistic for each
-//     resample (bootstrap_result's values first), in resample order.
+//     resample (bootstrap_result's values first), in resample order, along the last axis.
 //   - standard_error: The bootstrap standard error: the sample standard deviation (ddof=1) of the
 //     bootstrap distribution.
 //   - point_estimate: This library's field: the statistic on the original samples.
-//   - sorted_distribution: This library's field: the bootstrap distribution sorted ascending.
+//   - sorted_distribution: This library's field: the bootstrap distribution sorted ascending along
+//     the last axis.
 //   - order_low: This library's field: the position in sorted_distribution at or below the low end.
 //   - order_high: This library's field: the position in sorted_distribution at or below the high
 //     end.
-//   - warning: 1: an end of the interval is NaN (SciPy's DegenerateDataWarning); else 0.
 func StatsBootstrap(data []Array, bootstrapResult Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 2)
-	arrays_ = appendList(arrays_, "data", data, 1)
-	arrays_ = append(arrays_, fnArray{"bootstrap_result", bootstrapResult, 1})
+	arrays_ = appendList(arrays_, "data", data, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"bootstrap_result", bootstrapResult, rankAsGiven})
 	return fnStatsBootstrap.call(arrays_, opts)
 }
 
@@ -127770,7 +127790,7 @@ func StatsBootstrapVectorizedNone() Option { return With("vectorized", None()) }
 // StatsBootstrapPaired sets paired: Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it. Default: False.
 func StatsBootstrapPaired(v bool) Option { return With("paired", Bool(v)) }
 
-// StatsBootstrapAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
+// StatsBootstrapAxis sets axis: The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one bootstrap, all of the same resampled positions. Default: 0.
 func StatsBootstrapAxis(v int64) Option { return With("axis", Int(v)) }
 
 // StatsBootstrapConfidenceLevel sets confidence_level (float|int: give a Value, such as Int, Float, Str, Dict or None): The confidence level of the confidence interval, in (0, 1). Default: 0.95.
@@ -127811,13 +127831,14 @@ func StatsBootstrapDevices(v Value) Option { return With("devices", v) }
 
 var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
 
-// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 // Its arrays: data (a list of arrays, F32).
 // Its options: StatsPermutationTestStatistic, StatsPermutationTestPermutationType, StatsPermutationTestVectorized, StatsPermutationTestNResamples, StatsPermutationTestBatch, StatsPermutationTestAlternative, StatsPermutationTestAxis, StatsPermutationTestRng, StatsPermutationTestRandomState, StatsPermutationTestQOrProp, StatsPermutationTestRFirst, StatsPermutationTestNumericMode, StatsPermutationTestDevice, StatsPermutationTestDevices.
-// It returns the function's outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
+// It returns the function's outputs by name: statistic (data), pvalue (data), null_distribution (data), count_less (data), count_greater (data).
 //
 // Arrays:
-//   - data: A sequence of samples, each a 1-D array: two or more for
+//   - data: A sequence of samples, each an array of at least two observations along `axis`,
+//     broadcast against one another along the other axes: two or more for
 //     permutation_type='independent'; one (its signs are flipped), or two or more of the same
 //     length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded to float32,
 //     so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
@@ -127825,15 +127846,16 @@ var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
 // Outputs:
 //   - statistic: The observed test statistic of the data.
 //   - pvalue: The p-value for the given alternative.
-//   - null_distribution: The values of the test statistic under the null hypothesis: every distinct
-//     rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
+//   - null_distribution: The values of the test statistic under the null hypothesis, along the
+//     first axis: every distinct rearrangement once in SciPy's order (the exact test), else one per
+//     random rearrangement.
 //   - count_less: This library's field: null values at or below the observed statistic (within the
 //     tolerance).
 //   - count_greater: This library's field: null values at or above the observed statistic (within
 //     the tolerance).
 func StatsPermutationTest(data []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
-	arrays_ = appendList(arrays_, "data", data, 1)
+	arrays_ = appendList(arrays_, "data", data, rankAsGiven)
 	return fnStatsPermutationTest.call(arrays_, opts)
 }
 
@@ -127863,7 +127885,7 @@ func StatsPermutationTestBatchNone() Option { return With("batch", None()) }
 // StatsPermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func StatsPermutationTestAlternative(v Value) Option { return With("alternative", v) }
 
-// StatsPermutationTestAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
+// StatsPermutationTestAxis sets axis: The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one test, all of the same rearrangements. Default: 0.
 func StatsPermutationTestAxis(v int64) Option { return With("axis", Int(v)) }
 
 // StatsPermutationTestRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -129241,7 +129263,7 @@ func StatsWassersteinDistanceDeviceNone() Option { return With("device", None())
 
 var fnStatsWassersteinDistanceNd = &function{path: "stats.wasserstein_distance_nd"}
 
-// StatsWassersteinDistanceNd is stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+// StatsWassersteinDistanceNd is stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
 // Its arrays: uValues (F32); vValues (F32); uWeights (F32, nil: not given); vWeights (F32, nil: not given).
 // Its options: StatsWassersteinDistanceNdDevice.
 // It returns the function's outputs by name: result (data).
@@ -130739,7 +130761,7 @@ func StatsSpecialOrthoGroupRvs(opts ...Option) (Outputs, error) {
 	return fnStatsSpecialOrthoGroupRvs.call(nil, opts)
 }
 
-// StatsSpecialOrthoGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+// StatsSpecialOrthoGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsSpecialOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StatsSpecialOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
@@ -139086,7 +139108,7 @@ func StatsUnitaryGroupRvs(opts ...Option) (Outputs, error) {
 	return fnStatsUnitaryGroupRvs.call(nil, opts)
 }
 
-// StatsUnitaryGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+// StatsUnitaryGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsUnitaryGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StatsUnitaryGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
@@ -142110,9 +142132,8 @@ var fnStatsWishartPdf = &function{path: "stats.wishart.pdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -142139,9 +142160,8 @@ var fnStatsWishartLogpdf = &function{path: "stats.wishart.logpdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -142166,8 +142186,7 @@ var fnStatsWishartMode = &function{path: "stats.wishart.mode"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mode; None where there is none.
@@ -142192,8 +142211,7 @@ var fnStatsWishartRvs = &function{path: "stats.wishart.rvs"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -142224,8 +142242,7 @@ var fnStatsWishartEntropy = &function{path: "stats.wishart.entropy"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -142250,8 +142267,7 @@ var fnStatsWishartMean = &function{path: "stats.wishart.mean"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mean.
@@ -142276,8 +142292,7 @@ var fnStatsWishartVar = &function{path: "stats.wishart.var"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The variance of each element.

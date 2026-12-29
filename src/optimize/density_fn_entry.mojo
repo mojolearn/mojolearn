@@ -39,7 +39,7 @@ from optimize.density_cells import (
     DB_RANGE, DB_ROOT, DB_UPPER, DB_WHOLE, DF_LOG, DF_NO_LB, DF_NO_LOC, DF_NO_UB, DF_SHARE, DF_UPPER, DG_LEN, DN_ANSWER,
     DN_BEGIN, DN_FIELDS, DN_HEIGHT, DN_KEEP, DN_NEXT, DN_POINT, DN_ROOT, DP_GIVEN, DP_HALF, DP_HIGH, DP_LOW, DP_UNIFORM,
     DS_LEN, DS_STATUS, DS_UNMET, DW_ENTROPY, DW_PLAIN, DW_POWER, DW_RAW, DW_SECOND, DN_BLOCK, DN_GATHER, DN_LIKELIHOOD,
-    DN_LIKELY, DN_RECORD, DN_SAMPLE, DN_SEARCH, density_place,
+    DN_LIKELY, DN_RECORD, DN_SAMPLE, DN_SEARCH, density_place, density_row,
 )
 from optimize.device_quad import QuadDevice
 from optimize.host.host_quad import QuadHost
@@ -53,7 +53,7 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 # (lane w815: the search step's leaf, in the place of x_prep/stats_fit.mojo, another library's units)
 from x_prep.stats_search_step import (
-    SF_SEARCH_HEAD, SF_SEARCH_ROW, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words,
+    SEARCH_RISE, SF_SEARCH_HEAD, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_state, sf_search_words,
 )
 
 comptime DENSITY_FN_ABI = "mojolearn.stats.density.v1"
@@ -89,6 +89,8 @@ comptime _FIT = 21
 comptime _A_X = 1
 comptime _A_LOC = 2
 comptime _A_SCALE = 3
+#: the shape parameters a fit holds, in loc's slot, whose own loc is a number
+comptime _A_FARGS = 2
 comptime _A_SIZE = 6
 comptime _A_LETTERS = 7
 comptime _I_DENSITY = 72
@@ -102,11 +104,11 @@ comptime _I_HELD = 79
 comptime _I_STARTED = 84
 comptime _F_HELD = 3
 comptime _F_START = 8
-#: a fit: the shape parameters its rows hold (the laws' own bound), the values of a sample, the words of the search's step, the
-#: rounds between two looks at its end, SciPy's evaluations a free parameter
-comptime _MOST_SHAPES = 3
+#: a fit: the shape parameters with an argument of their own (f0, f1, f2), the values of a sample, the integers of the search's
+#: step before its places, the rounds between two looks at its end, SciPy's evaluations a free parameter
+comptime _NAMED_SHAPES = 3
 comptime _MOST_SAMPLE = 134217728
-comptime _PACKED = 4
+comptime _STEP_INTS = 8
 comptime _ROUNDS = 32
 comptime _SEARCH_LIMIT = 200
 comptime _FINITE = Float64(1.7976931348623157e308)
@@ -446,13 +448,28 @@ def _sample_size(a: F5IntPtr, q: F5IntPtr, where: String, name: String) raises -
     return n
 
 
-def _shapes_of(density: QuadProgram, where: String) raises -> Int:
-    """The shape parameters of a density: its program's numbers after x."""
-    var m = density.inputs - 1
-    if m > _MOST_SHAPES:
-        raise Error("ValueError: " + where + ": a density of " + String(m) + " shape parameters is not served (at most "
-                    + String(_MOST_SHAPES) + ")")
-    return m
+def _held(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, m: Int, where: String) raises -> List[Float64]:
+    """What a fit holds, SciPy's order (the m shape parameters, loc, scale), NaN for what it searches: f0, f1, f2, floc and fscale,
+    and `fargs`, a number a shape parameter, NaN a free one."""
+    var held = List[Float64](length=m + 2, fill=dv(D64_NAN))
+    for k in range(_NAMED_SHAPES + 2):  # small-loop(f0, f1, f2, floc, fscale)
+        if q[unsafe_offset=_I_HELD + k] == 0:
+            continue
+        if k < _NAMED_SHAPES and k >= m:
+            raise Error("TypeError: Unknown arguments: f" + String(k) + ".")
+        held[k if k < _NAMED_SHAPES else m + k - _NAMED_SHAPES] = f[unsafe_offset=_F_HELD + k]
+    if a[unsafe_offset=_A_FARGS] != 0:
+        var given = fn_numbers(a[unsafe_offset=_A_FARGS], f5_count(_shape(q, _A_FARGS)))
+        if len(given) > m:
+            raise Error("ValueError: " + where + ": fargs holds " + String(len(given)) + " numbers and the density has "
+                        + String(m) + " shape parameters")
+        for k in range(len(given)):  # small-loop(the shape parameters)
+            if given[k] != given[k]:
+                continue
+            if held[k] == held[k]:
+                raise Error("ValueError: " + where + ": f" + String(k) + " and fargs both hold shape parameter " + String(k))
+            held[k] = given[k]
+    return held^
 
 
 def _density_program(handle: Int, where: String, mut plans: List[UInt64]) raises -> QuadProgram:
@@ -470,19 +487,20 @@ def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         raise Error("TypeError: " + where + ": give density, a mojolearn.optimize.UserObjective")
     var plans = List[UInt64]()
     var program = _density_program(q[unsafe_offset=_I_DENSITY], where, plans)
-    var m = _shapes_of(program, where)
+    var m = program.inputs - 1  # the shape parameters: the program's numbers after x
     var theta = fn_numbers(a[unsafe_offset=0], f5_count(_shape(q, 0)))
     if len(theta) != m + 2:
         raise Error("ValueError: " + where + ": theta holds the " + String(m) + " shape parameters, loc and scale: "
                     + String(m + 2) + " numbers, got " + String(len(theta)))
     var c = C(plans^)
     var nb = (n + DN_BLOCK - 1) // DN_BLOCK
-    var row = List[UInt64](length=DN_RECORD, fill=D64_ONE)
-    for k in range(m + 2):  # small-loop(the parameters: at most 5)
+    var wide = density_row(m)
+    var row = List[UInt64](length=wide, fill=D64_ONE)
+    for k in range(m + 2):  # small-loop(the parameters)
         row[density_place(k, m)] = dw(theta[k])
     var head: List[UInt64] = [dw(ends[0]), dw(ends[1]), D64_ZERO, D64_ZERO]
     var at_row = n
-    var at_head = at_row + DN_RECORD
+    var at_head = at_row + wide
     var records = at_head + DG_LEN
     var answer = records + DN_RECORD * nb
     c.room(0, answer + 1)
@@ -531,17 +549,14 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
         raise Error("TypeError: " + where + ": give density, a mojolearn.optimize.UserObjective")
     var plans = List[UInt64]()
     var program = _density_program(q[unsafe_offset=_I_DENSITY], where, plans)
-    var m = _shapes_of(program, where)
+    var m = program.inputs - 1  # the shape parameters: the program's numbers after x
     var starts = fn_numbers(a[unsafe_offset=0], f5_count(_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0)
     if len(starts) > m:
         raise Error("TypeError: Too many input arguments.")
+    var held = _held(a, q, f, m, where)
     var free = List[Int]()  # by SciPy's order
-    for k in range(_MOST_SHAPES):  # small-loop(f0, f1, f2)
-        if k >= m and q[unsafe_offset=_I_HELD + k] != 0:
-            raise Error("TypeError: Unknown arguments: f" + String(k) + ".")
     for k in range(m + 2):  # small-loop(the parameters)
-        var slot = k if k < m else _MOST_SHAPES + k - m
-        if q[unsafe_offset=_I_HELD + slot] == 0:
+        if held[k] != held[k]:
             free.append(k)
     if len(free) == 0:
         raise Error("ValueError: All parameters fixed. There is nothing to optimize.")
@@ -563,9 +578,10 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var centre = sample + n
     var summed = centre + 1
     var packed = summed + DN_RECORD
-    var state_at = packed + _PACKED
+    var state_at = packed + (_STEP_INTS + count + 1) // 2
+    var wide = density_row(m)
     var rows = state_at + sf_search_rows_at(count)
-    var records = state_at + sf_search_words(count)
+    var records = state_at + sf_search_words(count, wide)
     d.column.room(sample, records + DN_RECORD * nb * points)
     d.column.put_array(sample, a[unsafe_offset=_A_X], n)
     d.column.put(centre, List[UInt64](length=1, fill=D64_ZERO))
@@ -584,9 +600,8 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     sums = d.column.take(summed, DN_RECORD)
     var placed = _placed(low, high, ends[0], ends[1], mean, dv(sums[1]) / Float64(n), own_mean, own_variance)
     # ---- the row the search starts from: held, else the caller's guess, else SciPy's
-    var row = List[UInt64](length=DN_RECORD, fill=D64_ONE)
+    var row = List[UInt64](length=wide, fill=D64_ONE)
     for k in range(m + 2):  # small-loop(the parameters)
-        var slot = k if k < m else _MOST_SHAPES + k - m
         var v = Float64(1.0)
         if k >= m:
             v = placed[k - m]
@@ -594,28 +609,20 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
                 v = f[unsafe_offset=_F_START + k - m]
         elif k < len(starts):
             v = starts[k]
-        if q[unsafe_offset=_I_HELD + slot] != 0:
-            v = f[unsafe_offset=_F_HELD + slot]
+        if held[k] == held[k]:
+            v = held[k]
         row[density_place(k, m)] = dw(v)
     # ---- the state: fmin's first simplex as the rows of the points, then the row of what is held
-    var places = 0
+    var step: List[Int] = [n, nb, 2 * records, 2 * state_at, count, 0, _SEARCH_LIMIT * count, wide]
+    var places = List[Int](capacity=count)
     for j in range(count):  # small-loop(the free parameters)
-        places |= density_place(free[j], m) << (3 * j)
-    var state = List[UInt64](length=sf_search_words(count), fill=D64_ZERO)
-    var first = sf_search_rows_at(count)
-    for c in range(points + 1):  # small-loop(the points, then the held row: at most 7)
-        for j in range(SF_SEARCH_ROW):  # small-loop(a row's words)
-            state[first + SF_SEARCH_ROW * c + j] = row[j]
-        if c >= 1 and c <= count:
-            var at = first + SF_SEARCH_ROW * c + density_place(free[c - 1], m)
-            var v = dv(state[at])
-            state[at] = dw(0.00025 if v == 0.0 else 1.05 * v)
-        elif c > count and c < points:
-            state[first + SF_SEARCH_ROW * c + 3] = D64_NAN  # not evaluated in the first round
-    d.column.put(state_at, state^)
-    var step: List[Int] = [n, nb, 2 * records, 2 * state_at, count, places, _SEARCH_LIMIT * count, 0]
-    var pairs = List[UInt64](capacity=_PACKED)
-    for k in range(_PACKED):  # small-loop(the step's integers, two a word)
+        places.append(density_place(free[j], m))
+        step.append(places[j])
+    if len(step) % 2 == 1:
+        step.append(0)
+    d.column.put(state_at, sf_search_state(row, places, SEARCH_RISE))
+    var pairs = List[UInt64](capacity=len(step) // 2)
+    for k in range(len(step) // 2):  # small-loop(the step's integers, two a word)
         pairs.append(UInt64(step[2 * k]) | (UInt64(step[2 * k + 1]) << 32))
     d.column.put(packed, pairs^)
     var search = QuadArgs(packed)

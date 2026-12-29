@@ -83,10 +83,7 @@ from core.classical_fast_nvamd import CF_X0_FAST_LS
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
-from arima.impl.linalg.batched.least_squares import (
-    LS_MAX_COLS,
-    householder_qr_solve,
-)
+from arima.impl.linalg.batched.least_squares import householder_qr_solve
 from arima.impl.timeSeries.jones_body import JONES_MAX_PARAMS, test_invparams
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, validate_order
 # `FLS_MAX_COLS`, `FLS_TPB` and `fast_arma_ls_kernel` (arima/impl/fast_arma_ls.mojo, fast-only) are NOT imported at
@@ -524,14 +521,6 @@ def arma_least_squares(
         _ = zi^
         _ = zb^
         return LeastSquaresResult(info=info^, verdict=verdict^, degenerate=True)
-
-    if p + q + k > LS_MAX_COLS or p_ar > LS_MAX_COLS:
-        raise Error(
-            "ARIMA: the starting values need a least-squares fit of "
-            + String(max(p + q + k, p_ar))
-            + " columns (the AR and MA orders plus the exogenous regressors), above the limit of "
-            + String(LS_MAX_COLS) + "; lower the orders or the number of exogenous regressors"
-        )
 
     # TOMBSTONE: MOJOLEARN_IDN_X0_PAR_LS (opt-in IDENTICAL arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 8c2c6d7d01.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_X0_PAR_LS.patch; record in docs/TOMBSTONES.md.

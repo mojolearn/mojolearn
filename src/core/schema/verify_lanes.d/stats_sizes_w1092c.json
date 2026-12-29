@@ -1,0 +1,21 @@
+{"source": "lane w1092c (2026-12-28): the staged densities of 257 dimensions against SciPy 1.18.1, one probe each (evidence w1092/probes.txt Q1, Q2, Q3 and probe_runs/Q<n>/stdout.txt). Every array is generated. These densities are binary64 on every column (x_prep/stats_matrices_entry.mojo), so the tolerances are binary64's and not float32's: each says how it is made.",
+ "lanes": [
+  {"lane": "identity.w1092c.wishart-of-257", "function": "stats.wishart.logpdf", "profile": "identity",
+   "note": "300 degrees of freedom, the identity as scale and twice it as the point, each given by its diagonal, as SciPy takes a vector. Fault arm w1092b-density-squares-lost: half the trace, 257, is left out, WRONG.",
+   "values": [{"key": "df", "kind": "int", "integer": 300}],
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [257], "gen": "constant", "k": 2}, {"key": "scale", "dtype": "F64", "shape": [257], "gen": "constant", "k": 1}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-120287.4066426744], "tolerance": 1e-7}],
+   "expect_source": "scipy 1.18.1 stats.wishart(300, eye(257)).logpdf(2 * eye(257)), probe Q1. The tolerance: SciPy and this library each add some 260 logarithms and log gammas, partial sums up to 1.3e5 whose binary64 spacing is 1.5e-11: at a few spacings a term, 2e-8 apart at the most; 1e-7 is 1e-12 of the value"},
+  {"lane": "identity.w1092c.invwishart-of-257", "function": "stats.invwishart.logpdf", "profile": "identity",
+   "note": "The same of the inverse law. Fault arm w1092b-density-squares-lost: half the trace, 64.25, is left out, WRONG.",
+   "values": [{"key": "df", "kind": "int", "integer": 300}],
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [257], "gen": "constant", "k": 2}, {"key": "scale", "dtype": "F64", "shape": [257], "gen": "constant", "k": 1}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-173536.3042638462], "tolerance": 1e-7}],
+   "expect_source": "scipy 1.18.1 stats.invwishart(300, eye(257)).logpdf(2 * eye(257)), probe Q2; the tolerance as identity.w1092c.wishart-of-257's, partial sums up to 1.8e5 of spacing 2.9e-11"},
+  {"lane": "identity.w1092c.matrix-t-of-257", "function": "stats.matrix_t.logpdf", "profile": "identity",
+   "note": "A column of 257 elements 0, 1, 0, 1, ... (128 ones) at 3 degrees of freedom, the spreads the identity (the rows' given by its diagonal): log Gamma(130) - log Gamma(3/2) - 257/2 log pi - 130 log 129. Fault arm w1092c-student-power-off: the last factor is 130.5, 2.43 less, WRONG.",
+   "values": [{"key": "df", "kind": "int", "integer": 3}],
+   "arrays": [{"key": "X", "dtype": "F64", "shape": [257, 1], "gen": "mod", "k": 2}, {"key": "row_spread", "dtype": "F64", "shape": [257], "gen": "constant", "k": 1}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-277.48732976945075], "tolerance": 1e-7}],
+   "expect_source": "scipy 1.18.1 stats.matrix_t(row_spread=eye(257), df=3).logpdf of that column, probe Q3. The tolerance is the two others': the multivariate log Gamma of the 257 rows, where it is summed over them, has partial sums up to 1e5 (spacing 1.5e-11) that cancel to 5e2; this library sums over the one column"}
+ ]}

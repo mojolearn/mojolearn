@@ -95,9 +95,6 @@ from metrics.host.metrics_oracle import (
 comptime MAX_CONFUSION_CLASSES = 4096
 comptime MAX_PRF_CLASSES = 715827882
 
-#: `TRUST_MAX_K`, `trustworthiness_score.mojo:118`.
-comptime TRUST_MAX_K = 256
-
 #: `METRIC_FROM_IS_SQRT`, the default metric `knn_search_traced` receives
 #: from the trustworthiness call (`L2SqrtExpanded` under `return_sqrt`).
 comptime KNN_METRIC_FROM_IS_SQRT = -1
@@ -565,14 +562,6 @@ def host_trustworthiness(
             + String(n_neighbors)
             + ") must be >= 1 and < n_samples / 2; n_samples is "
             + String(n)
-        )
-    if n_neighbors + 1 > TRUST_MAX_K:
-        raise Error(
-            "ValueError: trustworthiness: n_neighbors + 1 = "
-            + String(n_neighbors + 1)
-            + " exceeds TRUST_MAX_K = "
-            + String(TRUST_MAX_K)
-            + " (refused by name)"
         )
     var k1 = n_neighbors + 1
     var emb_dist = List[Float32](length=n * k1, fill=Float32(0.0))

@@ -7,6 +7,6 @@ diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
              deflated = True
 -    var least = (plan.chunk_bytes - 1024 + 1031) // 1032 if deflated else plan.chunk_bytes
 +    var least = 0 if deflated else plan.chunk_bytes  # SABOTAGE safe-h5-chunk-ratio (lane w462a): a deflated chunk's stored bytes not held to deflate's ratio before the output and scratch are sized
-     for k in range(plan.count()):  # driver-loop: over the named chunks, one compare each
-         if plan.stored[k] < least:
-             raise Error("ValueError: " + f.path + ": dataset '" + name + "': chunk " + String(k) + " holds "
+     if plan.lzf:
+         if deflated:
+             raise f.refuse("a pipeline of both the deflate and the lzf filter ('" + name + "')", "a filter pipeline message",

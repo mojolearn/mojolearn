@@ -66,7 +66,8 @@ from transformer.block_shape import TransformerDims, TransformerWeights, ScorePl
 from transformer.checks.transformer_oracle import (
     RopeTable, TransformerKVCache, TransformerStages, build_rope_table_opts, transformer_block_oracle,
 )
-from transformer.checks.transformer_backward_oracle import transformer_block_backward_oracle
+from transformer.rope_scaling import rope_follows_length, rope_length_key
+from transformer.checks.transformer_backward_oracle import transformer_block_backward_any
 from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
 from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
 from mamba.host.mamba3_prefill_chain import mamba3_prefill_backward
@@ -226,10 +227,14 @@ struct _HostAttnBlock(Movable):
     #: left (`host_attn_append_restore` clears what runs past a loop's stop
     #: appended, the slots from the restored word up to here)
     var last: Int
+    #: the carried position a call may start at without a look at the rotary
+    #: table: s_max, or -1 for a table that follows the sequence's length
+    var reach: Int
 
     def __init__(out self, w: FP, s: FP, q: FP, ints: List[Int]) raises:
         var d = _attn_dims(ints)
         var opts = _attn_opts(ints)
+        self.reach = -1 if rope_follows_length(opts) else ints[6]
         # RoPE positions = s_max, as the device table `LlamaRopeTable(ctx,
         # dims, opts, s_max)` of the device entry.
         self.dims = TransformerDims(d.d_model, d.n_heads, d.n_kv, d.head_dim, d.intermediate, ints[6])
@@ -302,10 +307,15 @@ def _host_attn_on(mut blk: _HostAttnBlock, bufs: List[FP], counts: List[Int], in
     var dm = ints[1]
     var l = _tokens(OPS_ATTN_STEP, counts[0], b, dm)
     var smax = ints[6]
-    if pos0 < 0 or pos0 > smax:
-        raise Error("ValueError: ops: attention_step: cached tokens must be in [0, " + String(smax)
-                    + "], got " + String(pos0))
     var n = b * l * dm
+    if pos0 < 0 or pos0 > blk.reach:
+        if pos0 < 0 or pos0 > smax:
+            raise Error("ValueError: ops: attention_step: cached tokens must be in [0, " + String(smax)
+                        + "], got " + String(pos0))
+        # a table that follows the length, rebuilt for a call it does not hold
+        var opts = _attn_opts(ints)
+        if rope_length_key(opts, pos0 + l) != blk.rope.key:
+            blk.rope = build_rope_table_opts(blk.dims, opts, pos0 + l)
     var w = _host_attn_weights(bufs[1], ints, blk.dims)
     var ssz = block_state_sizes(OPS_ATTN_STEP, ints)
     var sat = block_offsets(ssz, block_guard(OPS_ATTN_STEP))
@@ -417,8 +427,8 @@ def host_attn_step_backward(
 ) raises:
     """`attn_step_backward` on the host: `transformer_block_backward_oracle`
     over the entry's kept stages and weights, d(residual2) `d_out`; writes
-    d_x and the nine weight gradients at their `block_offsets` slots of
-    `d_w` (the optional pieces' gradients are the device rule's: none)."""
+    d_x and every weight's gradient, the optional pieces' among them, at
+    their `block_offsets` slots of `d_w`."""
     var e = -1
     for i in range(len(sc.hattn)):  # driver-loop: over host attention entries
         if sc.hattn[i].w_addr == Int(w) and sc.hattn[i].s_addr == Int(s) and sc.hattn[i].q_addr == Int(q):
@@ -432,7 +442,7 @@ def host_attn_step_backward(
     var l = blk.train_l
     var n = b * l * ints[1]
     var dout = _host_take(d_out, 0, n)
-    var g = transformer_block_backward_oracle(blk.kept_w.value(), blk.kept.value(), dout, b, l, 0, blk.rope, ints[7])
+    var g = transformer_block_backward_any(blk.kept_w.value(), blk.kept.value(), dout, b, l, blk.rope, ints[7])
     _host_put(d_x, 0, g.d_x, n, "d_x")
     var sizes = block_weight_sizes(OPS_ATTN_STEP, ints)
     var at = block_offsets(sizes, block_guard(OPS_ATTN_STEP))
@@ -446,6 +456,9 @@ def host_attn_step_backward(
     _host_put(d_w, at[6], g.dw_gate, sizes[6], "dw_gate")
     _host_put(d_w, at[7], g.dw_up, sizes[7], "dw_up")
     _host_put(d_w, at[8], g.dw_down, sizes[8], "dw_down")
+    # then the optional tensors, in the addrs tail's order (none but for a block with options)
+    for i in range(len(g.optional)):  # small-loop(the eleven optional tensors)
+        _host_put(d_w, at[9 + i], g.optional[i], sizes[9 + i], "an optional tensor's gradient")
 
 
 struct _HostMambaBlock(Movable):

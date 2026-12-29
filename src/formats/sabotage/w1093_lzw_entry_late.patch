@@ -1,0 +1,8 @@
+diff --git a/formats/compress_read.mojo b/formats/compress_read.mojo
+--- a/formats/compress_read.mojo
++++ b/formats/compress_read.mojo
+@@ -108,3 +108,3 @@
+         if last > 0 and free < 1 << most:
+-            starts[free] = last_at
++            starts[free] = last_at + 1  # SABOTAGE w1093-lzw-entry-late
+             sizes[free] = last + 1

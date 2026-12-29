@@ -36,7 +36,10 @@ from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta over arrays
 from sequence.ets import ets_final_width, ets_scratch
-from sequence.ets_forms import OP_ETS_FORECAST_FORMS
+from sequence.ets_forms import OP_ETS_FORECAST_FORMS, ets_form
+from sequence.ets_wide import ets_wide_applies
+from sequence.ets_wide_impl import ets_wide_fits
+from core.host_predict_threads import host_list_ptr
 from sequence.ops import OP_ETS_FORECAST, OP_STL_STRENGTH
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, garch_general_words, garch_nm_words, garch_snap_words
 from sequence.garch_spec import OP_GARCH_LAW, GarchSpec
@@ -1256,8 +1259,8 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
     var m = ival(ip, 8) if season != 0 else 1
     if B < 1 or n < 4 or h < 1:
         raise Error("ets: B >= 1, n >= 4 and h >= 1")
-    if season < 0 or season > 2 or (season != 0 and (m < 2 or m > 58 or n <= m)):
-        raise Error("ets: a season needs 2 <= m <= 58 and n > m")
+    if season < 0 or season > 2 or (season != 0 and (m < 2 or n <= m)):
+        raise Error("ets: a season needs m >= 2 and n > m")
     var Y = ex.alloc(B * n)
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
@@ -1277,9 +1280,18 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
     a.i4 = ival(ip, 5)
     a.i6 = season
     a.i7 = m
-    a.i8 = ets_scratch(n, m)
-    a.p3 = ex.alloc(B * a.i8)
-    ex.launch[OP_ETS](a, B)
+    if ets_wide_applies(m):
+        # a season too long for a thread's registers: the one candidate of a table
+        var row: List[Float32] = [Float32(0.0), Float32(ets_form(a.i2, a.i3, season, a.i4 != 0))]
+        var table = ex.alloc(2)
+        ex.upload(table, host_list_ptr(row), 2)
+        a.i10 = B
+        ets_wide_fits(ex, a, table, 1)
+        _ = len(row)  # uploaded through its pointer above
+    else:
+        a.i8 = ets_scratch(n, m)
+        a.p3 = ex.alloc(B * a.i8)
+        ex.launch[OP_ETS](a, B)
     ex.download_async(fptr(addrs[1], "forecast"), F, B * h)
     ex.download_async(fptr(addrs[2], "info"), I, B * 10)
     if season != 0:
@@ -1303,8 +1315,8 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     var m = ival(ip, 4) if season != 0 else 1
     if B < 1 or h < 1:
         raise Error("ets_forecast: B >= 1 and h >= 1")
-    if season < 0 or season > (3 if ival(ip, 2) == 3 else 2) or (season != 0 and (m < 2 or m > 58)):
-        raise Error("ets_forecast: a season needs 2 <= m <= 58")
+    if season < 0 or season > (3 if ival(ip, 2) == 3 else 2) or (season != 0 and m < 2):
+        raise Error("ets_forecast: a season needs m >= 2")
     var width = ets_final_width(m)
     var S = ex.alloc(B * width)
     ex.upload(S, fptr(addrs[0], "final states"), B * width)

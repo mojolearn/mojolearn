@@ -1,0 +1,21 @@
+diff --git a/signal/wavelets.mojo b/signal/wavelets.mojo
+--- a/signal/wavelets.mojo
++++ b/signal/wavelets.mojo
+@@ -135,7 +135,7 @@ def _to_root2(var poly: List[Float64]) -> List[Float64]:
+     var total = Float64(0)
+     for i in range(len(poly)):  # the sum, ascending
+         total = total + poly[i]
+-    var scale = sqrt64(Float64(2)) / total
++    var scale = Float64(1) / total  # SABOTAGE w1091b-wavelet-filters: the filters sum to 1
+     for i in range(len(poly)):  # driver-loop: over the taps
+         poly[i] = m64(poly[i], scale)
+     return poly^
+@@ -257,7 +257,7 @@ struct WaveletFilters(Movable):
+                 self.rec_lo = turned^
+         else:
+             if code >= WAVE_COIF:
+-                self.rec_lo = coiflet_rec_lo(code - WAVE_COIF)
++                self.rec_lo = _reversed(coiflet_rec_lo(code - WAVE_COIF))  # SABOTAGE: the coiflet's mirror
+             elif code >= WAVE_SYM:
+                 self.rec_lo = _orthogonal_rec_lo(code - WAVE_SYM, symlet_flips(code - WAVE_SYM))
+             else:

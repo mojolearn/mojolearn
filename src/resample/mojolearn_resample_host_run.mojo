@@ -105,10 +105,11 @@ def _bootstrap_unpaired_run(
     prior_at: Int,
     n_prior: Int,
     batch: Int,
+    statistic: Int,
 ) raises:
     var r = host_bootstrap_unpaired(
         x, n_x, y, n_y, n_resamples, seed, method, confidence_level,
-        alternative, r_first, prior_at, n_prior, batch=batch,
+        alternative, r_first, prior_at, n_prior, batch=batch, statistic=statistic,
     )
     copy_f32(r.distribution.unsafe_ptr(), dp, n_prior + n_resamples)
     copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)

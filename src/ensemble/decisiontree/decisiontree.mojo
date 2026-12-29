@@ -79,9 +79,8 @@ before handing off to `Builder<ObjectiveT>::train()`:
      nullptr whenever bootstrapping is on (`randomforest.cuh:167`), so
      at their default `bootstrap=True` the UNWEIGHTED arm is what runs.
 
-`Builder` is `batched_levelalgo/builder.mojo`, which another lane is
-writing. `fit` here is a declared call site whose body raises by name;
-see `DecisionTreeParams.check_fit_supported()`.
+`Builder` is `batched_levelalgo/builder.mojo`; a tree is fitted as a
+one-tree forest (`ensemble/randomforest.mojo` `fit_forest`).
 
 ================= DEVIATION BLOCK (whole file) =================
 DEVIATION 118. Four departures, priced.
@@ -323,20 +322,17 @@ struct DecisionTreeParams(ImplicitlyCopyable, Movable):
         ignored is worse than one that is absent, because absent fails
         loudly and ignored fails silently.
 
-        What this method refuses is what a caller can set TODAY and get a
-        wrong answer from. Training parameters are a separate question
-        with a separate answer -- `fit` is not implemented, so it refuses ALL
-        of them, by name, in `check_fit_supported()` below rather than
-        letting one of them look honored.
+        What this method refuses is what a caller can set and get a
+        wrong answer from. Every other training field is read by the
+        builder (`batched_levelalgo/builder.mojo`): `criteria_check`.
         """
-        # Their own refusal, kept: MAE is enumerated (`algo_helper.h:14`)
-        # and rejected (`decisiontree.cu:28`). Their Python layer raises
-        # NotImplementedError for it too
-        # (`randomforest_common.pyx:147-151`).
+        # MAE is enumerated (`algo_helper.h:14`) and rejected
+        # (`decisiontree.cu:28`): a median is no sum over bins. The absolute-
+        # error trees are ensemble/forest_absolute_device.mojo's (and _host's).
         if self.split_criterion == MAE:
             raise Error(
-                "split_criterion=MAE (absolute error) is not implemented;"
-                " pass another criterion"
+                "RuntimeError: split_criterion=MAE (absolute error) is not grown by the binned"
+                " tree builder; pass another criterion"
             )
         if self.split_criterion < GINI or self.split_criterion > CRITERION_END:
             raise Error(
@@ -348,42 +344,6 @@ struct DecisionTreeParams(ImplicitlyCopyable, Movable):
         if self.max_leaf_nodes != -1 and self.max_leaf_nodes < 2:
             raise Error(max_leaf_nodes_refusal(Int(self.max_leaf_nodes)))
         self.validity_check()
-
-    def check_fit_supported(self) raises:
-        """Every training field now HAS a consumer. Nothing is refused here.
-
-        THIS METHOD USED TO RAISE, and the sentence it raised with --
-        "DecisionTree.fit is NOT IMPLEMENTED YET ... the only thing that reads
-        them is Builder<ObjectiveT>::train(), which does not exist yet" --
-        is deleted rather than annotated, because it is false. All nine
-        `DecisionTreeParams` fields are read:
-
-          max_depth, max_leaves, min_samples_split  -> `NodeQueue::
-            IsExpandable` and `Push` (`builder.cuh:82-88`, `:101`)
-          max_features        -> `n_sampled_cols_for` (`builder.cuh:240`)
-                                 and the round schedule (`:437-455`)
-          max_n_bins          -> `computeQuantiles` and every histogram
-          min_samples_leaf    -> `GainPerSplit` (`objectives.cuh:128-130`)
-          split_criterion     -> `GainPerSplit`'s switch, all six reachable
-                                 criteria exercised by `criteria_check`
-          min_impurity_decrease -> `Gain` (`objectives.cuh:173`, `:374`)
-          max_batch_size      -> `NodeQueue::Pop` (`builder.cuh:70-78`)
-
-        The three that go through the objective -- min_samples_leaf,
-        split_criterion, min_impurity_decrease -- reach it only because
-        `Builder` CONSTRUCTS the objective from `params`, at their
-        `builder.cuh:592-596` call site. While it took a pre-built
-        objective from the caller instead, those three rows were false:
-        nothing read them from `params` and nothing checked that the
-        caller's objective agreed. `criteria_check` arm F is what holds
-        them now, and it passes no objective at all.
-
-        It is kept as a method rather than deleted so that a future
-        unimplemented field has somewhere to be refused BY NAME. That is the
-        rule it exists for: an option present and ignored is worse than one
-        absent, because absent fails loudly.
-        """
-        pass
 
 
 def set_tree_params(

@@ -648,28 +648,27 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # argument, so a binary of the older slot layout never shares this store; one bump for the whole unreleased change)).
 # V7 / 7 (lane fix-slots, 2026-12-06): lanes M-TREES items 3 / 4 and audit M-TREES moved the layout from the recorded V5 / 6.
 # V10 / 10 (lane trees-multioutput, 2026-12-09): the slot gained `mo` (the multi-output classifier's shape); the four
-# store names (Forest, ExtraTrees, Tree and the hostent5 check's) moved together. RUN OWED: re-record the slot
-# layout (tools/ops/check_hand_numbers.py --record-slots).
+# store names (Forest, ExtraTrees, Tree and the hostent5 check's) moved together. (Every version's layout is recorded in
+# tools/ops/hand_numbers_slots.tsv, by tools/ops/check_hand_numbers.py --record-slots.)
 # V11 / 11 (lane stores-rest, 2026-12-11): THE STORE below, core/member_store.mojo, the process this file carried as
 # ForestMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals,
 # same family word), one store per family name as before: generation / live moved from the slot to the store's cell
 # (the store became MemberStoreTable[ForestMemberSlot]); the four names (Forest, ExtraTrees, Tree, the hostent5
 # check's) moved together again.
 # V13 / 13 (2026-12-15): the slot gained `counts` (THE NODE COUNTS, FM_BLOCK_NODE_COUNTS); the four names (Forest,
-# ExtraTrees, Tree, the hostent5 check's) and the store's version argument moved together. RUN OWED: re-record the slot
-# layout (tools/ops/check_hand_numbers.py --record-slots).
+# ExtraTrees, Tree, the hostent5 check's) and the store's version argument moved together.
 # V14 / 14: the slot lost `lent` / `lent_addrs` / `lent_counts` (the borrowed-block import no caller used); the four
-# names and the version argument moved together; the slot layout is re-recorded with --record-slots.
+# names and the version argument moved together.
 # V15 / 15 (lane w520-s4, 2026-12-20): the slot gained `path_indptr` / `path_indices` / `path_nodes` (decision_path) and
 # `n_outputs_word`, `est_words` / `est_scalars` / `est_offsets` (estimators_) and `max_features_word`; the four names
-# and the version argument moved together (RUN OWED: --record-slots).
+# and the version argument moved together.
 # V16 / 16 (lane w520-s4a, 2026-12-20): the slot gained `gains` (lazy importances), `moments` (tree_'s node moments,
 # FM_BLOCK_NODE_MOMENTS, in the walk), the out-of-bag ExtraTrees words and `tree_i64` / `tree_f64` /
-# `tree_impurity_note` (tree_ at its first read); the four names and the version argument moved together (RUN OWED:
-# --record-slots). A file written before the moments loads; its tree_ raises AttributeError.
+# `tree_impurity_note` (tree_ at its first read); the four names and the version argument moved together. A
+# file written before the moments loads; its tree_ raises AttributeError.
 # V17 / 17 (lane w665a, 2026-12-22): the slot gained `imp_acc` (THE IMPORTANCE ACCUMULATOR, which a warm start adds to).
 # V18 / 18 (lane w707a, 2026-12-22): the slot gained `ccp_alphas` / `ccp_impurities` (cost_complexity_pruning_path); the
-# four names and the version argument moved together (the layout is recorded with --record-slots).
+# four names and the version argument moved together.
 
 
 struct _ForestStore[name: StaticString]:

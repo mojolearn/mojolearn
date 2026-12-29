@@ -1,0 +1,12 @@
+diff --git a/x_metrics/pair_list.mojo b/x_metrics/pair_list.mojo
+--- a/x_metrics/pair_list.mojo
++++ b/x_metrics/pair_list.mojo
+@@ -92,7 +92,7 @@
+         var hi = ldi(f, p(q, 2) + a + 1)
+         while lo < hi:  # the first place of class a past b
+             var mid = (lo + hi) // 2
+-            if ldi(f, BB + mid) > b:
++            if ldi(f, BB + mid) > b + 1:  # SABOTAGE w1092-pair-count-rest-of-class
+                 hi = mid
+             else:
+                 lo = mid + 1

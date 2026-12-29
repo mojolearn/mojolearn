@@ -7,9 +7,8 @@ PowerTransformer (kind 6), SimpleImputer (kind 7), KBinsDiscretizer (kind 8),
 SplineTransformer (kind 9), OrdinalEncoder (kind 10) and OneHotEncoder
 (kind 11), the encoders in the restricted form (categories='auto', no
 infrequent grouping); TargetEncoder (kind 12, lane pyout-w5-L6: its public
-adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES; no meta
-caller admits it yet); IterativeImputer is not published (see the boundary
-file).
+adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES).
+IterativeImputer is a meta-estimator (x_prep/meta_iterimp_owner.mojo).
 
 One entry, `prep_member_v2`, published by each preprocessing image beside
 the scaler member (`prep_member_publish`, bindings/_mojolearn_preprocessing.mojo
@@ -369,7 +368,8 @@ from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: `_prep_member`
-from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_DST_CSR
+from core.member_csr_x import csr_slots_asked, csr_slots_counted, csr_slots_made  # audit w1095a: a CSR answer in slots
 from core.member_device_io import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff,
 )
@@ -2732,8 +2732,8 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     # THE STATE'S DEVICE COPY (lane pyout-w6-L6e): the state's fitted blocks among the records, inside a scope.
     if scoped:
         _dev_inputs(state, call, inputs, prog.inout_ranges, prog.scratch_size)
-    if len(prog.slot_output) == 3:  # (lane w999: a hand-off dst; one length test for every other run)
-        _slot_record(inputs, prog.slot_output[0], prog.slot_output[1], prog.slot_output[2])
+    for k in range(len(prog.slot_output) // 3):  # small-loop(the outputs kept in slots, three at most; none for every other run)
+        _slot_record(inputs, prog.slot_output[3 * k], prog.slot_output[3 * k + 1], prog.slot_output[3 * k + 2])
     var host = prog.host
     var scratch = prog.scratch_size
     # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
@@ -3342,8 +3342,23 @@ def _csr_answer_empty(call: _Call, rows: Int, cols: Int, dtype: Int) raises:
     _ = len(starts)  # read through its address above
 
 
+def _csr_answer_stays(call: _Call, mut prog: EncProgram, plan: CsrSelectPlan, rows: Int, most: Int) raises:
+    """A composition's step whose next one reads a CSR on the device (MEMBER_DEVICE_DST_CSR): the three arrays, `most` the
+    bound `csr_answer_stage` was given, stay in slots and none of them comes home. Three compares for any other answer."""
+    if not csr_slots_asked(call[].dst):
+        return
+    var ids = csr_slots_made(call[].route, call[].dst, rows, most)
+    prog.keep_in_slot(plan.indptr, rows + 1, ids[0])
+    prog.keep_in_slot(plan.indices, max(most, 1), ids[1])
+    prog.keep_in_slot(plan.data, max(most, 1), ids[2])
+
+
 def _csr_answer_take(call: _Call, base: Int, plan: CsrSelectPlan, rows: Int, cols: Int, dtype: Int) raises:
-    """The CSR answer a program's `csr_answer_stage` left in the member's own arena at `base`."""
+    """The CSR answer a program's `csr_answer_stage` left in the member's own arena at `base`, or in slots
+    (`_csr_answer_stays`)."""
+    if csr_slots_asked(call[].dst):
+        csr_slots_counted(call[].route, call[].dst, rows)
+        return
     sparse_csr_result(call[].result_sink, rows, cols, base + plan.indptr * 4, base + plan.indices * 4,
                       base + plan.data * 4, dtype)
 
@@ -3417,7 +3432,9 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     var kept = CsrSelectPlan(0, 0, 0)
     if csr:
         # (a value has degree + 1 splines at most, whatever the extrapolation: x_prep/spline.mojo `spline_apply_unit`)
-        kept = csr_answer_stage(prog, plan.applied, n, features, min(n * features, n * d * (k + 1)), True)
+        var most = min(n * features, n * d * (k + 1))
+        kept = csr_answer_stage(prog, plan.applied, n, features, most, True)
+        _csr_answer_stays(call, prog, kept, n, most)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -3515,6 +3532,7 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
     var ones = CsrSelectPlan(0, 0, 0)
     if csr and n * m > 0:
         ones = csr_answer_stage(prog, plan.out, n, m, n * m, True)
+        _csr_answer_stays(call, prog, ones, n, n * m)
     var stays = not csr and n * m > 0 and _kept_by(call, prog, plan.out, n * m)
     var arena = _enc_run(call, prog, List[Int](), call[].dst.data, True)  # no fitted block among the inputs
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -4650,6 +4668,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     var kept = CsrSelectPlan(0, 0, 0)
     if csr and total > 0:
         kept = csr_answer_stage(prog, plan.encoded, n, total, n * min(d, total), True)
+        _csr_answer_stays(call, prog, kept, n, n * min(d, total))
     elif total > 0:
         there = _kept_by(call, prog, plan.encoded, n * total)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
@@ -8873,6 +8892,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             var of = held[].kind()
             if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG:
                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+            if of == PREP_KIND_ONEHOT or of == PREP_KIND_SPLINE or _missing_kind(held):
+                mask |= MEMBER_DEVICE_DST_CSR  # (`_csr_answer_stays`: the classes with a sparse_output or a sparse)
             if of == PREP_KIND_TARGET:
                 # lane w1027: its fit leaves its cross-fitted output in a slot it makes (`_fit_target_c`), on the routes
                 # where its transform leaves a hand-off dst in its slot (the same runner: `EncProgram.keep_in_slot`)

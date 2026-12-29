@@ -3,11 +3,10 @@
 # GCNConv and SAGEConv backward on the tape: the recording and the address words, shared by the device rules
 # (autograd/rules_graph.mojo, the GPU binding, resident and host-form) and the host rules
 # (autograd/rules_graph_host.mojo, the CPU binding). Lane m1-followups-misc split it out of rules_graph.mojo so the
-# CPU binding and the host form (SAGE project=True, a non-resident FAST form) run the same tape entry as the resident
-# form; the host-form hand chains in bindings/xcnn_graph_native.mojo (`_gcn_backward` / `_sage_backward` host
+# CPU binding (the host form) runs the same tape entry as the resident form; the host-form hand chains in bindings/xcnn_graph_native.mojo (`_gcn_backward` / `_sage_backward` host
 # branches) are deleted (TOMBSTONE there). See rules_graph.mojo's header for the tape graphs and the accumulation
 # order; the projection adds:
-# SAGE project=True (host form only):
+# SAGE project=True:
 #       s = GRAPH_PROJ(x, W_p, b_p)              [n, d]   relu(x W_p^T + b_p), the aggregate's input; grad storage dsp
 #       the aggregate then reads s; GRAPH_PROJ's rule writes dx (joins the root term gr first, as the add did).
 # No device import here: the CPU binding compiles this file.
@@ -26,15 +25,18 @@ comptime GRAPH_PROJ = 104
 comptime LAYER_GCN = 0
 comptime LAYER_SAGE = 1
 
-# SAGE aggregations (the door's kind: 0 sum / add, 1 mean, 2 max)
+# SAGE aggregations (the door's kind: 0 sum / add, 1 mean, 2 max; lane w1088: 4 softmax, 5 LSTM; 3 is the schema's
+# word for add, which the layer keeps as 0)
 comptime AGG_SUM = 0
 comptime AGG_MEAN = 1
 comptime AGG_MAX = 2
+comptime AGG_SOFTMAX = 4
+comptime AGG_LSTM = 5
 
-# the address-list lengths: the resident form, and the host form's extended list
+# the request lengths, one form a layer (resident or host by its `resident` word)
 comptime GCN_ADDRS = 13
-comptime SAGE_ADDRS = 23
-comptime SAGE_HOST_ADDRS = 33
+comptime SAGE_ADDRS = 34
+comptime SAGE_INTS = 11
 
 
 @always_inline
@@ -74,6 +76,8 @@ struct GraphCfg(ImplicitlyCopyable, Movable):
     var pre: Int
     var dpre: Int
     var dxp: Int
+    var lstm: Int
+    var steps: Int
 
     def __init__(out self):
         self.layer = LAYER_GCN
@@ -102,6 +106,8 @@ struct GraphCfg(ImplicitlyCopyable, Movable):
         self.pre = 0
         self.dpre = 0
         self.dxp = 0
+        self.lstm = 0
+        self.steps = 0
 
 
 def gcn_cfg(a: List[Int], p: List[Int]) raises -> GraphCfg:
@@ -155,23 +161,27 @@ def gcn_record_backward[E: Exec, R: BackwardRules](mut ex: E, rules: R, c: Graph
 
 def sage_cfg(a: List[Int], p: List[Int]) raises -> GraphCfg:
     """a = [g, x, agg, out, W_l, b_l, dW_l, db_l, dagg, dx, dxs, vals_f,
-    csr_f, vals_t, csr_t, maxaux, dsc, W_r, gW_r, gr, pre, gpre, den] (the
-    resident form, 23 addresses) plus, in the host form (33 addresses), [s
+    csr_f, vals_t, csr_t, maxaux, dsc, W_r, gW_r, gr, pre, gpre, den, s
     (the projected x, relu output), pre_p (the projection's linear output),
     W_p, b_p, dW_p, db_p, dsp (s's gradient), dpre_p, l2 csr (n + 1 zero
-    offsets), dxp (the projection's dx before the root join)]; an address a
+    offsets; the host form's), dxp (the projection's dx before the root
+    join), the LSTM's weights and, after them, their gradient
+    (x_cnn/shape_words.mojo `sage_lstm_weights` words each)]; an address a
     configuration does not read is 0. p = [n, d, f, nnz, aggr (0 sum, 1
-    mean, 2 max), normalize, root weight, dx resident(, resident,
-    project)]."""
-    if not ((len(a) == SAGE_ADDRS and len(p) == 8) or (len(a) == SAGE_HOST_ADDRS and len(p) == 10)):
-        raise Error("sage backward (autograd): 23 addresses and 8 integers, or 33 and 10")
+    mean, 2 max, 4 softmax, 5 LSTM), normalize, root weight, dx resident,
+    resident, project, the LSTM's steps]. maxaux is what the max, softmax or
+    LSTM aggregation's forward saved. In the resident form the weights, their
+    gradients and (but with dx resident) dx are host arrays, every other
+    address a device handle; in the host form all are host arrays."""
+    if len(a) != SAGE_ADDRS or len(p) != SAGE_INTS:
+        raise Error("sage backward (autograd): 34 addresses and 11 integers")
     var c = GraphCfg()
     c.layer = LAYER_SAGE
     c.n = p[0]
     c.d = p[1]
     c.f = p[2]
-    if c.n <= 0 or c.d <= 0 or c.f <= 0 or p[3] < 0 or p[4] < AGG_SUM or p[4] > AGG_MAX:
-        raise Error("sage backward (autograd): positive n, in and out channels, nnz >= 0, aggr in 0..2")
+    if c.n <= 0 or c.d <= 0 or c.f <= 0 or p[3] < 0 or p[4] < AGG_SUM or p[4] > AGG_LSTM:
+        raise Error("sage backward (autograd): positive n, in and out channels, nnz >= 0, aggr in 0..5")
     c.nnz = p[3]
     c.aggr = p[4]
     c.root = p[6]
@@ -185,17 +195,18 @@ def sage_cfg(a: List[Int], p: List[Int]) raises -> GraphCfg:
     c.dsc = a[16]
     c.gr = a[19]
     c.den = a[22]
-    if len(p) == 10:
-        c.resident = p[8]
-        c.project = p[9]
-        c.pre = a[24]
-        c.dpre = a[30]
-        c.l2_csr = a[31]
-        c.dxp = a[32]
-    if c.resident != 0 and c.project != 0:
-        raise Error("sage backward (autograd): the projection runs in the host form only")
+    c.resident = p[8]
+    c.project = p[9]
+    c.steps = p[10]
+    c.pre = a[24]
+    c.dpre = a[30]
+    c.l2_csr = a[31]
+    c.dxp = a[32]
+    c.lstm = a[33]
     if c.resident == 0 and c.dx_dev != 0:
         raise Error("sage backward (autograd): the host form has no resident buffer")
+    if c.aggr == AGG_LSTM and (c.steps < 1 or c.maxaux == 0 or c.lstm == 0):
+        raise Error("sage backward (autograd): the LSTM aggregation takes its weights, its forward's state and its steps")
     return c
 
 
@@ -216,7 +227,7 @@ def sage_record_backward[E: Exec, R: BackwardRules](mut ex: E, rules: R, c: Grap
         var bp = tape.variable_into(ex, gt_ptr(a[26]), gt_ptr(a[28]), 1, d)
         src = tape.custom_into(ex, [x, wp, bp], gt_ptr(a[23]), gt_ptr(a[29]), n, d, GRAPH_PROJ, Args())
     var agg = tape.custom_into(
-        ex, [src], gt_ptr(a[2]), gt_ptr(a[8]), n, d, GRAPH_MAX if c.aggr == AGG_MAX else GRAPH_AGG, Args(),
+        ex, [src], gt_ptr(a[2]), gt_ptr(a[8]), n, d, GRAPH_MAX if c.aggr >= AGG_MAX else GRAPH_AGG, Args(),
     )
     # the layer output before the normalisation: pre / gpre with normalize, else out / g
     var ov = a[20] if normalize else a[3]

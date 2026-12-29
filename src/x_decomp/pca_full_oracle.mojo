@@ -83,6 +83,7 @@ measurement.
 """
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.eigh_scale import host_es_scale_ptr, host_es_unscale
 from x_decomp.pca_oracle import (
@@ -379,40 +380,43 @@ def _host_transpose(a: List[Float32], rows: Int, cols: Int) -> List[Float32]:
 
 def _host_apply_q(packed: List[Float32], r: List[Float32], mut basis: List[Float32], m: Int, n: Int):
     """`_wide_apply_q_kernel`: the reflectors `packed` holds (`n x m`), the last one first, applied to each column of the
-    `n x m` `basis`. The columns are independent, one task each."""
+    `n x m` `basis`. The columns are independent, split over the cores; a task's two work lists serve all of its columns."""
     var b = basis.unsafe_ptr()
+    var tasks = max(host_predict_task_count_work(m, 4 * m * m * n), 1)
+    var chunk = host_predict_chunk(m, tasks)
 
-    def column(c: Int) {imm packed, imm r, imm b, imm m, imm n}:
+    def columns(k: Int) {imm packed, imm r, imm b, imm m, imm n, imm chunk}:
         var partials = List[Float32](length=QR_TPB, fill=Float32(0.0))
         var own = List[Float32](length=n, fill=Float32(0.0))
-        for row in range(n):
-            own[row] = b[unsafe_offset=row * m + c]
-        for jj in range(m):
-            var j = m - 1 - jj
-            var rjj = r[j * m + j]
-            if rjj == Float32(0.0):
-                continue
-            # `qr_reflector_u1`, `qr_reflector_tau`
-            var ajj = ftz(packed[j * m + j])
-            var u1 = ftz(ajj - rjj)
-            var s = Float32(-1.0) if ajj >= Float32(0.0) else Float32(1.0)
-            var tau = ftz(identical_div(ftz(ftz(-s) * u1), abs(rjj)))
-            for t in range(QR_TPB):
-                var acc = Float32(0.0)
-                var row = j + 1 + t
-                while row < n:
-                    acc = ftz(identical_mul_add(packed[row * m + j], own[row], acc))
-                    row += QR_TPB
-                partials[t] = acc
-            var head = own[j]
-            var td = ftz(tau * ftz(head + host_halving_sum(partials)))
-            own[j] = ftz(head - td)
-            for row in range(j + 1, n):
-                own[row] = ftz(identical_mul_add(-td, packed[row * m + j], own[row]))
-        for row in range(n):
-            b[unsafe_offset=row * m + c] = own[row]
+        for c in range(k * chunk, min((k + 1) * chunk, m)):  # this task's columns
+            for row in range(n):
+                own[row] = b[unsafe_offset=row * m + c]
+            for jj in range(m):
+                var j = m - 1 - jj
+                var rjj = r[j * m + j]
+                if rjj == Float32(0.0):
+                    continue
+                # `qr_reflector_u1`, `qr_reflector_tau`
+                var ajj = ftz(packed[j * m + j])
+                var u1 = ftz(ajj - rjj)
+                var s = Float32(-1.0) if ajj >= Float32(0.0) else Float32(1.0)
+                var tau = ftz(identical_div(ftz(ftz(-s) * u1), abs(rjj)))
+                for t in range(QR_TPB):
+                    var acc = Float32(0.0)
+                    var row = j + 1 + t
+                    while row < n:
+                        acc = ftz(identical_mul_add(packed[row * m + j], own[row], acc))
+                        row += QR_TPB
+                    partials[t] = acc
+                var head = own[j]
+                var td = ftz(tau * ftz(head + host_halving_sum(partials)))
+                own[j] = ftz(head - td)
+                for row in range(j + 1, n):
+                    own[row] = ftz(identical_mul_add(-td, packed[row * m + j], own[row]))
+            for row in range(n):
+                b[unsafe_offset=row * m + c] = own[row]
 
-    host_parallelize(column, m, 4 * m * m * n)
+    host_parallelize(columns, tasks)
     _ = len(basis)  # written through its pointer above
 
 

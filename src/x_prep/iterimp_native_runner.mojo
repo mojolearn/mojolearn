@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE NATIVE ITERATIVEIMPUTER RUNNER (lane L7f, wave 6: step 1 of the IterativeImputer conversion; the
-resume point is in pyout-w4-L7-RESULT.md `# wave 6d`). NOT YET CALLED: its caller is the META ITERIMP kind
-(core/ensemble_member.mojo, step 2), which replaces the door's `_DoorRunner`
-(bindings/prep_iterimp_native_door.mojo). No Python (tools/python_free_dirs.sh).
+"""THE NATIVE ITERATIVEIMPUTER RUNNER (lane L7f, wave 6). Its caller is IterativeImputer's fit and transform
+(x_prep/meta_iterimp_run.mojo). No Python (tools/python_free_dirs.sh).
 
 `IterImpNativeRunner` is the `IterImpRunner` (x_prep/iterimp_run.mojo) of a member call. What it moves, and
 from where (every route the door's runner had, in the member form the prep member already runs):

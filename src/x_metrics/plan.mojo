@@ -26,6 +26,11 @@ from x_metrics.contingency import (
     OP_CONT_STATS, OP_CT_CELL, OP_CT_ROW, OP_CT_COL, OP_CT_ISUM, OP_CT_PAIRS, OP_CT_ENT, OP_FF_CHUNK, OP_FF_FIN,
     OP_MI_CELL, OP_EMI_CELL, CT_CH, CT_IREC, FF_REC, FF_ENT, FF_MI, FF_SUM,
 )
+from x_metrics.pair_list import (
+    OP_PAIR_STATS, OP_SIZE_EMI, OP_PL_PLACE, OP_PL_SIZE, OP_PL_COUNT, OP_PL_SQUARE, OP_PL_CONFUSION, OP_PL_MI, OP_PL_FILL,
+    OP_SE_HEAD, OP_SE_FILL, OP_SE_CELL, PL_CH,
+)
+from core.metrics_program_plan import PAIR_P, PAIR_E, PAIR_MI, PAIR_COUNT
 
 # TOMBSTONE: MOJOLEARN_AFCL_P09 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 74cbc6951a.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P09.patch; record in docs/TOMBSTONES.md.
@@ -137,6 +142,7 @@ def is_user_op(op: Int) -> Bool:
             or op == OP_CURVE_FOLD or op == OP_ONEHOT or op == OP_REP_ROWS or op == OP_PAIR_COLS
             or (op >= OP_CLS_EPI and op <= OP_LAST_TAIL) or op == OP_CURVE_OUT or op == OP_AUC_XY or op == OP_CONT_STATS or op == OP_APPROX_MODE
             or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE
+            or op == OP_PAIR_STATS or op == OP_SIZE_EMI
             or op == OP_GATHER_I32 or (op >= OP_VALUE_CODE and op <= OP_LOG_WORD) or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
 #: the chunk length the counting sort aims for, and the bound on its
 #: (groups x chunks) count table
@@ -316,6 +322,78 @@ def _plan_cont_stats(mut pl: Plan, r: IP, total: Int) raises:
         _plan_ff(pl, TE, m, _a(r, 12), FF_SUM, 0)
 
 
+def _plan_pair_stats(mut pl: Plan, r: IP, total: Int) raises:
+    """pair_stats (x_metrics/pair_list.mojo): q = [A, B, OFFA, OFFB, ORDA, ORDB, n, ka, kb, OUT, MI, LIST], one problem."""
+    var n = _a(r, 6)
+    var ka = _a(r, 7)
+    var kb = _a(r, 8)
+    if total != 1 or n <= 0 or ka <= 0 or kb <= 0:
+        raise Error("x_metrics: pair_stats sizes")
+    var OUT = _a(r, 9)
+    var NI = (max(ka, kb) + CT_CH - 1) // CT_CH
+    var NC = (n + PL_CH - 1) // PL_CH
+    var m = n if _a(r, 10) != 0 else 0
+    if not pl.fits(3 * n + 1 + 2 * (ka + kb) + CT_IREC * NI + 3 * NC + FF_REC * (ka + kb + m)
+                   + 2 * FF_REC * (NI + NC + 2)):
+        raise Error("mojolearn metrics: the problem exceeds the Int32 arena bound")
+    var AA = pl.alloc(n)
+    var BB = pl.alloc(n)
+    var V = pl.alloc(n)
+    var NW = pl.alloc(1)
+    pl.emit(OP_PL_PLACE, n, [_a(r, 0), _a(r, 1), _a(r, 4), _a(r, 5), AA, BB, NW, n])
+    pl.emit(OP_PL_COUNT, n, [AA, BB, _a(r, 2), V])
+    var R = pl.alloc(2 * ka)
+    var K = pl.alloc(2 * kb)
+    pl.emit(OP_PL_SIZE, ka, [_a(r, 2), R])
+    pl.emit(OP_PL_SIZE, kb, [_a(r, 3), K])
+    var S = pl.alloc(CT_IREC * NI)
+    var SV = pl.alloc(2 * NC)
+    pl.emit(OP_CT_ISUM, NI, [R, K, R, ka, kb, S, CT_CH, NI])  # (its third sum, of R's words, is not read)
+    pl.emit(OP_PL_SQUARE, NC, [V, n, SV, PL_CH])
+    pl.emit(OP_PL_CONFUSION, 1, [S, NI, SV, NC, n, OUT + PAIR_P])
+    var T = pl.alloc(FF_REC * (ka + kb))
+    pl.emit(OP_CT_ENT, ka + kb, [R, K, ka, kb, n, T])
+    _plan_ff(pl, T, ka, OUT + PAIR_E, FF_ENT, n)
+    _plan_ff(pl, T + FF_REC * ka, kb, OUT + PAIR_E + 2, FF_ENT, n)
+    if m > 0:
+        var TM = pl.alloc(FF_REC * n)
+        pl.emit(OP_PL_MI, n, [V, AA, BB, R, K, n, TM])
+        _plan_ff(pl, TM, n, OUT + PAIR_MI, FF_MI, 1 if (ka == 1 or kb == 1) else 0)
+    if _a(r, 11) >= 0:
+        var SL = pl.alloc(NC)
+        pl.emit(OP_CK_CNT, NC, [n, V, NW, SL, NC, PL_CH])
+        pl.emit(OP_CK_OFF, 1, [SL, NC, OUT + PAIR_COUNT])
+        pl.emit(OP_PL_FILL, NC, [V, AA, BB, SL, PL_CH, n, _a(r, 11)])
+
+
+def _plan_size_emi(mut pl: Plan, r: IP, total: Int) raises:
+    """size_emi (x_metrics/pair_list.mojo): q = [SZA, ORDA, OFFA, ka, SZB, ORDB, OFFB, kb, n, OUT, W], one problem."""
+    var W = _a(r, 10)
+    if total != 1 or W <= 0 or W * W > ARENA_BOUND // FF_REC:
+        raise Error("mojolearn metrics: the problem exceeds the Int32 arena bound")
+    var D: Array[Int, 2] = [0, 0]
+    var M: Array[Int, 2] = [0, 0]
+    for side in range(2):  # small-loop(the two sides)
+        var k = _a(r, 4 * side + 3)
+        var NC = (k + PL_CH - 1) // PL_CH
+        if k <= 0 or not pl.fits(k + NC + 2 * W + 2):
+            raise Error("mojolearn metrics: the problem exceeds the Int32 arena bound")
+        var KEEP = pl.alloc(k)
+        var S = pl.alloc(NC)
+        var NW = pl.alloc(1)
+        M[side] = pl.alloc(1)
+        D[side] = pl.alloc(2 * W)
+        pl.emit(OP_SE_HEAD, k, [_a(r, 4 * side), _a(r, 4 * side + 1), _a(r, 4 * side + 2), KEEP, k, NW])
+        pl.emit(OP_CK_CNT, NC, [k, KEEP, NW, S, NC, PL_CH])
+        pl.emit(OP_CK_OFF, 1, [S, NC, M[side]])
+        pl.emit(OP_SE_FILL, NC, [_a(r, 4 * side), _a(r, 4 * side + 1), KEEP, S, PL_CH, k, D[side], W])
+    if not pl.fits(FF_REC * (W * W + W * W // CT_CH + 1)):
+        raise Error("mojolearn metrics: the problem exceeds the Int32 arena bound")
+    var T = pl.alloc(FF_REC * W * W)
+    pl.emit(OP_SE_CELL, W * W, [D[0], M[0], D[1], M[1], W, _a(r, 8), T])
+    _plan_ff(pl, T, W * W, _a(r, 9), FF_SUM, 0)
+
+
 def plan_program(q: IP, stages: Int, arena_len: Int) raises -> Plan:
     var pl = Plan(arena_len)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C05_PHASE_SCRATCH (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 890e449c3d.
@@ -481,6 +559,10 @@ def plan_program(q: IP, stages: Int, arena_len: Int) raises -> Plan:
             _plan_curve_out(pl, r, total)
         elif op == OP_CONT_STATS:
             _plan_cont_stats(pl, r, total)
+        elif op == OP_PAIR_STATS:
+            _plan_pair_stats(pl, r, total)
+        elif op == OP_SIZE_EMI:
+            _plan_size_emi(pl, r, total)
         elif op == OP_AUC_XY:
             # q = [n, X, Y, OUT, CH] (lane cpu4-python, x_metrics/curve_out.mojo)
             var n = _a(r, 0)

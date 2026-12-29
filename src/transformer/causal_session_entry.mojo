@@ -136,7 +136,7 @@ def _lm_group(lease: ArcPointer[CausalLMSession], words: List[Int], a: List[Int]
 
 
 def causal_session_operation(op: Int, a: List[Int], words: List[Int], f: List[Float64]) raises -> Int:
-    if op == CAUSAL_SESSION_PROGRAM_READ or op == CAUSAL_SESSION_PROGRAM_RELEASE or op == CAUSAL_SESSION_WARP:
+    if op == CAUSAL_SESSION_PROGRAM_READ or op == CAUSAL_SESSION_PROGRAM_RELEASE or op >= CAUSAL_SESSION_WARP:
         return causal_program_operation[TRANSFORMER_PROGRAMS_NAME](op, a, words, f)
     if op == CAUSAL_SESSION_DECODE_CREATE or op == CAUSAL_SESSION_LM_CREATE:
         if len(a) != 0 or len(words) != 0 or len(f) != 0:

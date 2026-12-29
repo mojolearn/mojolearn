@@ -25,7 +25,7 @@ pinned GEMM's (TN over the N*OH*OW rows, DEVIATION 5701).
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.philox import philox4x32_10
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_rsqrt, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
 from gemm.contract import GEMM_NUMERICAL_PROFILE
 from core.lse_line import lse_line_best, lse_line_park_sum, lse_load, lse_log_total, lse_rest_at, lse_total
 # lane nf-neural-ops (2026-12-01, round 2): the graph bodies shared with mojolearn.neuralops (one body per operation)
@@ -36,6 +36,9 @@ from x_cnn.shape_words import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_SH
 from x_cnn.shape_words import CP_DH, CP_DW, CP_OH, CP_OW, CP_BIAS, CP_LEN, conv_params
 from x_cnn.shape_words import PP_N, PP_C, PP_H, PP_W, PP_KH, PP_KW, PP_SH, PP_SW, PP_PH, PP_PW
 from x_cnn.shape_words import PP_DH, PP_DW, PP_OH, PP_OW, PP_INCPAD, PP_CEIL, PP_DIVOVR, PP_LEN, pool_params
+from x_cnn.shape_words import (  # lane w1088: the graph op's kinds
+    GRAPH_OP_LSTM, GRAPH_OP_SOFTMAX, GRAPH_OP_SOFTMAX_BWD, graph_op_backward, graph_op_reads_csr,
+)
 
 # NN45/46/47: source-only A/B arms; default OFF, no quality/identity/time
 # claim. Shared element functions define every floating seam for host/GPU.
@@ -1613,6 +1616,51 @@ def sage_max_bwd_at(i: Int, h: FP, g: FP, aux: FP, dst: FP, q: IP, p: IP):
         var o = t * F + f
         if v == aux.unsafe_load(o) and aux.unsafe_load(n * F + o) > Float32(0):
             acc = ftz(acc + ftz(identical_div(ftz(g.unsafe_load(o)), aux.unsafe_load(n * F + o))))
+    dst.unsafe_store(i, acc)
+
+
+@always_inline
+def sage_softmax_fwd_at(i: Int, h: FP, f1: FP, aux: FP, dst: FP, q: IP, p: IP):
+    """PyG SoftmaxAggregation at its defaults (temperature 1, not learned): the sum of row r's entries in column
+    order, each times the softmax of its value among them, feature by feature; +0.0 for an empty row. aux[i] = the
+    maximum plus the logarithm of the sum of exp(value - maximum), aux[n*F + i] = the output (the backward's)."""
+    var n = _g(p, 0); var F = _g(p, 1)
+    var r = i // F
+    var f = i - r * F
+    var lo = _g(q, r)
+    var hi = _g(q, r + 1)
+    var top = Float32(0)
+    for e in range(lo, hi):
+        var v = ftz(h.unsafe_load(_g(q, n + 1 + e) * F + f))
+        if e == lo or v > top or v != v:
+            top = v
+    var total = Float32(0)
+    var acc = Float32(0)
+    for e in range(lo, hi):
+        var v = ftz(h.unsafe_load(_g(q, n + 1 + e) * F + f))
+        var w = ftz(identical_exp(ftz(v - top)))
+        total = ftz(total + w)
+        acc = ftz(acc + ftz(identical_mul(w, v)))
+    var out = Float32(0) if lo >= hi else ftz(identical_div(acc, total))
+    aux.unsafe_store(i, Float32(0) if lo >= hi else ftz(top + ftz(identical_log(total))))
+    aux.unsafe_store(n * F + i, out)
+    dst.unsafe_store(i, out)
+
+
+@always_inline
+def sage_softmax_bwd_at(i: Int, h: FP, g: FP, aux: FP, dst: FP, q: IP, p: IP):
+    """dx[s, f] = the sum over s's outgoing entries (the TRANSPOSED CSR, targets ascending) of g[t, f] w (1 + x - out),
+    w the entry's softmax at t and out t's output: the derivative of a softmax-weighted sum by one of its values."""
+    var n = _g(p, 0); var F = _g(p, 1)
+    var r = i // F
+    var f = i - r * F
+    var v = ftz(h.unsafe_load(i))
+    var acc = Float32(0)
+    for e in range(_g(q, r), _g(q, r + 1)):
+        var o = _g(q, n + 1 + e) * F + f
+        var w = ftz(identical_exp(ftz(v - aux.unsafe_load(o))))
+        var slope = ftz(identical_mul(w, ftz(Float32(1) + ftz(v - aux.unsafe_load(n * F + o)))))
+        acc = ftz(acc + ftz(identical_mul(ftz(g.unsafe_load(o)), slope)))
     dst.unsafe_store(i, acc)
 
 

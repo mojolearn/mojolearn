@@ -23,7 +23,6 @@ from transformer.block_shape import TransformerWeights
 from transformer.host.transformer_block_host import (
     transformer_host_backward,
     transformer_host_forward,
-    transformer_host_weights,
     transformer_host_weights_opts,
 )
 # lane/block-options (2026-09-17): the block options record and the two
@@ -58,11 +57,13 @@ from transformer.host.transformer_block_host import (
 #
 # Every forward entry accepts its old lists or the old lists plus the tails;
 # with an ungated MLP the base gate_proj.weight slot carries 0. The backward
-# keeps its old lists and the default record.
+# accepts the same, and the optional tensors' gradients after them.
 from transformer.block_options import (
+    BLOCK_BACKWARD_ADDRS,
     BLOCK_OPTION_ADDRS,
     BLOCK_OPTION_PARAMS,
     BlockOptions,
+    block_backward_forward_addrs,
 )
 from transformer.experiments.profile import transformer_arithmetic_profile, transformer_arithmetic_profile_changed
 
@@ -204,26 +205,25 @@ def _run_forward(
 
 def _backward_run(
     a: List[Int], b: Int, l: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
-    it: Int, window: Int, weights_admitted: Bool = False,
+    it: Int, window: Int, opts: BlockOptions, weights_admitted: Bool = False,
 ) raises:
     """`transformer_backward`'s GIL-free half: read the weights, x and the
-    output gradient, run the host VJP, write grad_x and the nine weight
-    gradients (`a` is the binding's 21 addresses). `weights_admitted` as
-    `_run_forward`'s."""
-    var qw = nh * hd
-    var kw = nkv * hd
-    var w = transformer_host_weights(
-        dm, nh, nkv, hd, it, l,
-        read_f32(a[1], dm), read_f32(a[2], dm), read_f32(a[3], qw * dm),
-        read_f32(a[4], kw * dm), read_f32(a[5], kw * dm), read_f32(a[6], dm * qw),
-        read_f32(a[7], it * dm), read_f32(a[8], it * dm), read_f32(a[9], dm * it),
-        weights_admitted=weights_admitted,
-    )
+    output gradient, run the host VJP, write grad_x, the nine weight
+    gradients and the optional tensors' (`a` is the backward's address list,
+    transformer/block_options.mojo `BLOCK_BACKWARD_ADDRS`);
+    `weights_admitted` as `_run_forward`'s."""
+    var wa = block_backward_forward_addrs(a)
+    var w = _host_weights_from(wa, dm, nh, nkv, hd, it, l, opts, String("transformer backward"), weights_admitted)
     var x = read_f32(a[0], b * l * dm)
     var d_out = read_f32(a[10], b * l * dm)
     var grads = transformer_host_backward(w, x, d_out, b, l, window)
-    for i in range(10):
-        _write(a[11 + i], grads[i])
+    # d_x and the nine weights', then (a block with options) the optional tensors' after their eleven addresses
+    for i in range(len(grads)):  # small-loop(at most 21 gradients)
+        if len(grads[i]) > 0:
+            var to = a[BLOCK_BACKWARD_ADDRS - 10 + i if i < 10 else BLOCK_BACKWARD_ADDRS + BLOCK_OPTION_ADDRS + i - 10]
+            if to == 0:
+                raise Error("transformer backward: null buffer address of gradient " + String(i))
+            _write(to, grads[i])
 
 
 # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.

@@ -1197,7 +1197,7 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     hand-off words of slots, read and written where they lie. A variance or a matrix left out is X's own, of all its rows.
     X with a NaN or an infinity is refused, and so is a pair without a finite distance (correlation of a constant row): no
     fit can use one; asked with THE MISSING WORD (core/pairwise_ask.mojo), X is tested as pairwise_distances tests it and
-    such a pair is answered NaN. Once per call.
+    such a pair is answered NaN. X is tested by the block of row 0, which a caller that asks by blocks asks first.
 
     With `others` (an address word as `x`) the distances are pairwise_distances(X, Y): of the m rows at `x` to the
     `n_others` rows there, m x n_others words; first 0 and rows m. The V and VI of the metrics that need one must be given."""
@@ -1225,7 +1225,7 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     q[_I_M] = m
     q[_I_D] = k
     q[_I_METRIC] = ask.code
-    q[_I_FINITE] = 1
+    q[_I_FINITE] = 1 if first == 0 else 0
     if ask.p != 0.0 and ask.code == PD_MINKOWSKI:
         q[_I_PGIVEN] = 1
         f[_F_P] = ask.p
@@ -1233,7 +1233,7 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     if ask.form != MSPACE_FORM_NONE:
         values = _ask_values(ask, k)
         a[_A_W if ask.form == MSPACE_FORM_W else (_A_V if ask.form == MSPACE_FORM_V else _A_VI)] = Int(values.unsafe_ptr())
-    if ask.code == PD_NAN_EUCLIDEAN and ask.missing == 0:
+    if ask.code == PD_NAN_EUCLIDEAN and ask.missing == 0 and first == 0:
         # (`_prepare` lets this metric's NaN through; an estimator that validates X itself refuses one whatever the metric)
         _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
         _finite_check[DEVICE](a[_A_Y], n_others * k, 1, "Y", q[_I_YDTYPE])

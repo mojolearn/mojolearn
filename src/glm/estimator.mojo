@@ -51,7 +51,11 @@ from glm.impl.qn.qn import qn_fit_x
 from glm.qn_resident import qn_loss_name, qn_check_loss_args, qn_fit_resident
 from core.admitted_finite_status import enqueue_finite_word
 from core.fit_history import history_at
-from glm.qn_infer import qn_x_status, qn_scores_resident, qn_codes_resident
+from glm.qn_infer import (
+    qn_x_status, qn_scores_resident, qn_codes_resident, qn_scores_sparse, qn_codes_of_scores,
+)
+from glm.qn_resident import qn_sparse_ready
+from glm.impl.qn.sparse_x import QnSparseX
 from glm.impl.ridge import RIDGE_ALGO_EIG, ridge_eig_scratch_traced, ridge_fit_traced
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS,
@@ -268,17 +272,10 @@ def ols_fit_weighted_host(
     """`olsFit` with `sample_weight != nullptr` (`ols.cuh:99-110`, `:129-141`),
     through the same dispatch `ols_fit_host` takes.
 
-    NOT YET REACHED FROM PYTHON, AND THAT IS RECORDED RATHER THAN HIDDEN.
-    `bindings/_mojolearn_estimators.mojo::ols_fit_binding` takes a fixed
-    four-argument shape with `len(params) == 2` and has no slot for a weight
-    pointer, and `bindings/` is not this lane's file. Until a weight
-    binding exists, `python/mojolearn/linear_model.py` applies the SAME two
-    operations on the host in numpy -- `sqrt` and a row multiply, both
-    single correctly-rounded float32 operations -- and calls the unweighted
-    entry, which it documents. `check_ols_sample_weight_host_rescale_matches
-    _device` in `glm/checks/ols_check.mojo` is the gate on those two being
-    the same fit, so the Python route is checked against THIS one rather
-    than asserted to match it.
+    `glm/checks/ols_check.mojo` calls it (`check_ols_sample_weight_host_
+    rescale_matches_device`: the weighted fit is the unweighted one of the
+    rescaled rows). LinearRegression's weighted fit is the member's own
+    (`glm/linear_member.mojo`).
 
     The weights are copied into a device buffer this function owns, so
     `olsFit`'s in-place mutation of them (their documented behaviour) is not
@@ -396,10 +393,8 @@ def ridge_fit_resident_host(
     if n_rows <= 1:
         raise Error("ridgeFit: number of rows cannot be less than two")
     if n_features == 1:
-        raise Error(
-            "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
-            " which is not implemented; pass X with at least two columns"
-        )
+        # (glm/linear_fit_run.mojo linear_ridge_run sends one column there)
+        raise Error("RuntimeError: ridgeFit: one column is solved by the Cholesky solver, not by the eigenvalue solver")
     if alpha < Float32(0.0):
         raise Error("ridgeFit: alpha must be non-negative")
     var cells = n_rows * n_features
@@ -505,8 +500,12 @@ def qn_fit_host(
     warm: Bool = False,
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
+    csr: Bool = False,
 ) raises -> Int:
-    """`warm` (lane w520-s1, LogisticRegression's warm_start): the solver
+    """`csr`: `x_ptr` is the address of a CSR block (core/member_abi.mojo
+    MEMBER_X_CSR); its stored entries alone are uploaded, tested and read
+    (glm/impl/qn/sparse_x.mojo). One choice a fit, here.
+    `warm` (lane w520-s1, LogisticRegression's warm_start): the solver
     starts from the `coef_ptr` words (its own layout) instead of zeros.
     `history` (lane w530-t11, store_history): the state's core FitHistory
     address for the solver loop; 0 keeps none.
@@ -531,6 +530,18 @@ def qn_fit_host(
     weights, uploaded here and installed into the objective; unset, `sw_ptr`
     is never read (any valid pointer will do)."""
     qn_check_loss_args(loss, n_classes, svr_eps)
+    if csr:
+        var held = QnSparseX(ctx, Int(x_ptr), n_rows, n_features)
+        var word = qn_x_status(ctx, held.val, held.nnz, status)
+        var unread = ctx.enqueue_create_buffer[DType.float32](1)
+        var solved = qn_fit_resident[True](
+            ctx, unread^, y_ptr, coef_ptr, info_ptr, n_rows, n_features, n_classes, penalty_l1, penalty_l2,
+            grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory, fit_intercept,
+            penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm, history,
+            intercept_scaling, held^,
+        )
+        _ = word^
+        return solved
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     # TOMBSTONE: MOJOLEARN_IDN_LINEAR_PINNED_UPLOAD_OFF (pinned stage slower) deleted 2026-10-11 by 47a3af928; code recoverable at 47a3af928^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_LINEAR_PINNED_UPLOAD.patch; record in docs/TOMBSTONES.md.
@@ -603,8 +614,11 @@ def qn_fit_ovr_host(
     sw_ptr: MutPointer[Float32, MutUntrackedOrigin],
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
+    csr: Bool = False,
 ) raises:
-    """`history` (lane w530-t11, store_history): the member state's core
+    """`csr`: `x_ptr` is the address of a CSR block (`qn_fit_host`), uploaded
+    and transposed once for every machine.
+    `history` (lane w530-t11, store_history): the member state's core
     FitHistory address; each fit's solver appends its rows (QNParams.history)
     and the fit's group is closed after it. 0 keeps none.
     `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
@@ -621,9 +635,14 @@ def qn_fit_ovr_host(
     if n_fits <= 0 or n_rows <= 0:
         raise Error("qn_fit_ovr: n_rows and n_fits must be positive")
     var n_param = n_features + (1 if fit_intercept else 0)
-    var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
+    var x = ctx.enqueue_create_buffer[DType.float32](1 if csr else n_rows * n_features)
     var codes = ctx.enqueue_create_buffer[DType.int32](n_rows)
-    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
+    var sparse = Optional[QnSparseX]()
+    if csr:
+        sparse = Optional[QnSparseX](QnSparseX(ctx, Int(x_ptr), n_rows, n_features))
+        qn_sparse_ready(ctx, sparse.value())
+    else:
+        fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     ctx.enqueue_copy(dst_buf=codes, src_ptr=codes_ptr)
     var sw_all = ctx.enqueue_create_buffer[DType.float32](n_rows if has_sample_weight else 1)
     if has_sample_weight:
@@ -682,10 +701,17 @@ def qn_fit_ovr_host(
             )
         var fx = Float32(0.0)
         var iters = 0
-        var ret = qn_fit_x(
-            ctx, pams, xk^, yk^, n_rows, n_features, 2, w, fx, iters,
-            has_sample_weight, trace, Float32(0.0), swk^,
-        )
+        var ret = 0
+        if csr:  # (one test a machine's fit; the handles of the one upload are shared, as X's)
+            ret = qn_fit_x[True](
+                ctx, pams, xk^, yk^, n_rows, n_features, 2, w, fx, iters,
+                has_sample_weight, trace, Float32(0.0), swk^, sparse.copy(),
+            )
+        else:
+            ret = qn_fit_x(
+                ctx, pams, xk^, yk^, n_rows, n_features, 2, w, fx, iters,
+                has_sample_weight, trace, Float32(0.0), swk^,
+            )
         ctx.enqueue_copy(
             dst_buf=w_all.create_sub_buffer[DType.float32](k * n_param, n_param), src_buf=w
         )
@@ -703,6 +729,7 @@ def qn_fit_ovr_host(
     _ = sw_all^
     _ = codes^
     _ = x^
+    _ = sparse^
 
 
 def qn_decision_function_host(
@@ -715,6 +742,7 @@ def qn_decision_function_host(
     fit_intercept: Bool,
     n_classes: Int = 1,
     status: Int = 0,
+    csr: Bool = False,
 ) raises:
     """`qnDecisionFunction` (`qn.cuh:231-243`): `scores = X w + b` on the
     device, the fitted `W` layout in. `n_classes` (lane/logistic-multiclass,
@@ -727,10 +755,11 @@ def qn_decision_function_host(
     column-major `z[c + C*i]`, `glm_base.mojo::linear_fwd`); `predict` is
     the row argmax and `predict_proba` the softmax (`qn_softmax_host`).
     `status` (lane a8c): the host address of the deferred finite status
-    word of X (glm/qn_infer.mojo `qn_x_status`), 0 when the door tested X."""
+    word of X (glm/qn_infer.mojo `qn_x_status`), 0 when the door tested X.
+    `csr`: `x_ptr` is the address of a CSR block (`qn_fit_host`)."""
     var n_targets = n_classes if n_classes > 2 else 1
     var scores = ctx.enqueue_create_buffer[DType.float32](n_rows * n_targets)
-    qn_decision_function_device(ctx, x_ptr, coef_ptr, scores, n_rows, n_features, fit_intercept, n_classes, status)
+    qn_decision_function_device(ctx, x_ptr, coef_ptr, scores, n_rows, n_features, fit_intercept, n_classes, status, csr)
     if Int(out_ptr) < 0:
         # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the scores stay on the device
         fold_x_store_into(ctx, Int(out_ptr), scores, n_rows * n_targets)
@@ -755,6 +784,7 @@ def qn_decision_function_device(
     fit_intercept: Bool,
     n_classes: Int,
     status: Int = 0,
+    csr: Bool = False,
 ) raises:
     """`qn_decision_function_host` with the scores left in the caller's
     device buffer (`n_rows * n_targets` floats, the same layout): the same
@@ -768,6 +798,9 @@ def qn_decision_function_device(
     # Lane a8c: the decision over the resident X is glm/qn_infer.mojo's
     # (the cross-validation fold entry glm/qn_fold.mojo calls it too).
     var n_targets = n_classes if n_classes > 2 else 1
+    if csr:
+        qn_scores_sparse(ctx, Int(x_ptr), coef_ptr, scores, n_rows, n_features, fit_intercept, n_targets, status)
+        return
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dstat = qn_x_status(ctx, x, n_rows * n_features, status)
@@ -776,6 +809,29 @@ def qn_decision_function_device(
     _ = x^
     _ = w^
     _ = dstat^
+
+
+def qn_predict_sparse_host(
+    ctx: DeviceContext,
+    block: Int,
+    coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_ptr: MutPointer[Int64, MutUntrackedOrigin],
+    n_rows: Int,
+    n_features: Int,
+    fit_intercept: Bool,
+    n_classes: Int,
+    status: Int = 0,
+) raises:
+    """`qn_predict` of the CSR block at `block`: the class codes of
+    `qn_predict_binary_host` (`n_classes` at most 2) or
+    `qn_predict_multiclass_host`, by their kernels, over the sparse scores."""
+    if n_rows <= 0:
+        return
+    var n_targets = n_classes if n_classes > 2 else 1
+    var scores = ctx.enqueue_create_buffer[DType.float32](n_rows * n_targets)
+    qn_scores_sparse(ctx, block, coef_ptr, scores, n_rows, n_features, fit_intercept, n_targets, status)
+    qn_codes_of_scores(ctx, scores, out_ptr, n_rows, n_targets)
+    _ = scores^
 
 
 def qn_predict_binary_host(

@@ -9,6 +9,7 @@ calls it with its finals. Once per stream; nothing per token.
 """
 from std.math import isfinite
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
+from transformer.generation_rules import GenerationRules
 
 
 struct CausalOptionWords(Copyable, Movable):
@@ -29,6 +30,41 @@ struct CausalOptionWords(Copyable, Movable):
         self.top_p = 1.0
         self.eos = List[Int]()
         self.pad = 0
+
+
+def causal_rules_admit(rules: GenerationRules, greedy: Bool, vocab: Int) raises:
+    """The ranges of the settings that change a step's scores, in Hugging Face's words. A greedy call reads none of the cuts,
+    as it reads no temperature."""
+    if not (rules.penalty > 0) or not isfinite(rules.penalty):
+        raise Error("ValueError: `penalty` has to be a strictly positive float, but is " + String(rules.penalty))
+    if rules.ngram < 0:
+        raise Error("ValueError: `ngram_size` has to be a strictly positive integer, but is " + String(rules.ngram))
+    if rules.shortest < 0:
+        raise Error("ValueError: `min_length` has to be a non-negative integer, but is " + String(rules.shortest))
+    for k in range(len(rules.words)):  # small-loop(the bad words)
+        if len(rules.words[k]) == 0:
+            raise Error("ValueError: `bad_words_ids` has to hold non-empty lists of token ids")
+        for j in range(len(rules.words[k])):  # small-loop(one bad word's ids)
+            if rules.words[k][j] < 0 or rules.words[k][j] >= vocab:
+                raise Error("ValueError: `bad_words_ids`: the token " + String(rules.words[k][j])
+                            + " is outside the vocabulary of " + String(vocab))
+    if rules.first >= vocab or rules.first < -1:
+        raise Error("generation: forced_bos_token_id is outside vocabulary")
+    for k in range(len(rules.last)):  # small-loop(the forced last ids)
+        if rules.last[k] < 0 or rules.last[k] >= vocab:
+            raise Error("generation: forced_eos_token_id is outside vocabulary")
+    if greedy:
+        return
+    if not (rules.typical > 0) or rules.typical > 1:
+        raise Error("ValueError: `typical_p` has to be a float > 0 and <= 1, but is " + String(rules.typical))
+    if not (rules.epsilon >= 0) or rules.epsilon >= 1:
+        raise Error("ValueError: `epsilon_cutoff` has to be a float >= 0 and < 1, but is " + String(rules.epsilon))
+    if not (rules.eta >= 0) or rules.eta >= 1:
+        raise Error("ValueError: `eta_cutoff` has to be a float >= 0 and < 1, but is " + String(rules.eta))
+    if not (rules.min_p >= 0) or rules.min_p > 1:
+        raise Error("ValueError: `min_p` has to be a float in the [0, 1] interval, but is " + String(rules.min_p))
+    if rules.top_h != 0 and (not (rules.top_h > 0) or rules.top_h > 1):  # (0: none; `generation_top_h`)
+        raise Error("ValueError: `top_h` must be in the range (0, 1].")
 
 
 def causal_options_admit(greedy: Bool, seed_given: Bool, seed: UInt64, temperature: Float64, top_k: Int, top_p: Float64,

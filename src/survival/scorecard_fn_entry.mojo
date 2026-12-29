@@ -1540,8 +1540,10 @@ struct _Model(Movable):
     `_logistic_inference`): the L2 strength, the intercept flag, the classes, and `rows` rows of parameters, each the
     intercept (with one) and the coefficients: the fit's one row for two classes, and for more a row for each class but
     the first, less the first class's (lane w1047: statsmodels' MNLogit parameters, x_prep/scorecard_mlogit.mojo).
-    `weights`: class_weight as given."""
+    `weights`: class_weight as given. `lam_first`: the L2 strength on the intercept itself, which solver='liblinear' alone
+    penalizes, as the coefficient of a column of intercept_scaling (lane w1091)."""
     var lam: Float64
+    var lam_first: Float64
     var icpt: Int
     var rows: Int
     var beta: List[Float32]
@@ -1550,6 +1552,7 @@ struct _Model(Movable):
 
     def __init__(out self):
         self.lam = 0.0
+        self.lam_first = 0.0
         self.icpt = 1
         self.rows = 1
         self.beta = List[Float32]()
@@ -1650,8 +1653,8 @@ def _model(handle: Int) raises -> _Model:
     model.icpt = 0 if (fi.kind != SCHEMA_VALUE_NONE and fi.kind != SCHEMA_VALUE_TEXT and fi.number == 0.0) else 1
     var solver = _param_value(record.keys, record.values, names, defaults, "solver")
     if model.icpt != 0 and solver.kind == SCHEMA_VALUE_TEXT and solver.text == "liblinear":
-        raise Error("NotImplementedError: logistic_inference: a fit with solver='liblinear' penalizes the intercept, "
-                    + "which the observed information here does not; refit with solver='lbfgs'")
+        var scaling = _param_value(record.keys, record.values, names, defaults, "intercept_scaling").number  # (the fit's, > 0)
+        model.lam_first = model.lam / (scaling * scaling)
     # coef_ is (n_targets, n_features): a multinomial fit has a row per class, also with ONE feature. Its parameters are each
     # class's difference from the first (lane w1047), formed in float64 and rounded once
     var several = coef.rows > 1 and coef.cols > 0
@@ -1760,13 +1763,14 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var slots = LentSlots()  # (lane w911: X lent on the device, read there; ints 6 its dtype word)
     var addresses: List[Int] = [slots.word(a[unsafe_offset=1], n * pf, on_device(q[unsafe_offset=6])), Int(codes.unsafe_ptr()),
                                 Int(model.beta.unsafe_ptr())]
-    if rows_of == 1 and model.weights.kind == SCHEMA_VALUE_NONE:
+    if rows_of == 1 and model.weights.kind == SCHEMA_VALUE_NONE and model.lam_first == 0.0:
         addresses.extend([Int(vec.unsafe_ptr()), _at(f_cov), Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())])
         var ints: List[Int] = [n, pf, icpt, cov_type]
         var floats: List[Float64] = [model.lam, alpha]
         _call(table, SC_OP_LOGIT, addresses, ints, floats)
     else:
-        # a class-weighted or multinomial fit (lane w1047; x_prep/scorecard_mlogit.mojo): the classes' weights and the
+        # a class-weighted or multinomial fit (lane w1047; x_prep/scorecard_mlogit.mojo), or one whose intercept is
+        # penalized: the classes' weights and the
         # constant-only model from the classes' counts, once a call
         var classes = len(model.classes)
         var counts = member_cw_counts(Int(codes.unsafe_ptr()), MEMBER_I32, n, classes)
@@ -1779,7 +1783,8 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
         var ints: List[Int] = [n, pf, icpt, cov_type, rows_of]
         # (the penalty of the contrasts: that module's THE INFORMATION)
         var shared = model.lam / Float64(classes) if rows_of > 1 else 0.0
-        var floats: List[Float64] = [model.lam - shared, -shared, alpha, Float64(sc_mlogit_llnull(totals))]
+        var floats: List[Float64] = [model.lam - shared, -shared, alpha, Float64(sc_mlogit_llnull(totals)),
+                                     model.lam_first]
         _call(table, SC_OP_MLOGIT, addresses, ints, floats)
         _ = len(weights)
     slots.keep()

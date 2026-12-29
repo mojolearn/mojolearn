@@ -2191,8 +2191,8 @@ def rv_continuous.nnlf (s : rv_continuous) (theta : NDArray) (x : NDArray) : IO 
   _root_.Mojolearn.Stats.densityNnlf (density := s.density) (theta := theta) (x := x) (a := s.a) (b := s.b) (device := s.device)
 
 /-- `densityFit` (Python's `stats.density_fit`) with what the object holds. -/
-def rv_continuous.fit (s : rv_continuous) (data : NDArray) (args : Option NDArray := Option.none) (f0 : Arg := .unset) (f1 : Arg := .unset) (f2 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Stats.densityFit (density := s.density) (data := data) (args := args) (f0 := f0) (f1 := f1) (f2 := f2) (floc := floc) (fscale := fscale) (loc := loc) (scale := scale) (method := method) (a := s.a) (b := s.b) (device := s.device)
+def rv_continuous.fit (s : rv_continuous) (data : NDArray) (args : Option NDArray := Option.none) (f0 : Arg := .unset) (f1 : Arg := .unset) (f2 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (fargs : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityFit (density := s.density) (data := data) (args := args) (f0 := f0) (f1 := f1) (f2 := f2) (floc := floc) (fscale := fscale) (loc := loc) (scale := scale) (method := method) (fargs := fargs) (a := s.a) (b := s.b) (device := s.device)
 
 /-- A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1). Python's `stats.gaussian_kde`. -/
 def gaussian_kde.new (dataset : NDArray) (bwMethod : Arg := .unset) (weights : NDArray) (device : Arg := .unset) : IO gaussian_kde := do
@@ -2601,7 +2601,7 @@ def CensoredData.new (uncensored : Option NDArray := Option.none) (left : Option
 def CensoredData.numCensored (s : CensoredData) : IO Value :=
   _root_.Mojolearn.Stats.numCensored (interval := s.interval) (device := s.device)
 
-/-- The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4. Arrays: `diagonal` (F64). Python's `stats.covariance_from_diagonal`; returns its output. Arrays: `diagonal`: The variances, (n,); at most 4096 of them. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `parts`: The parts, for the functions of a covariance and for stats.multivariate_normal's cov. They are held by the `Covariance` it returns. -/
+/-- The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4. Arrays: `diagonal` (F64). Python's `stats.covariance_from_diagonal`; returns its output. Arrays: `diagonal`: The variances, (n,). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `parts`: The parts, for the functions of a covariance and for stats.multivariate_normal's cov. They are held by the `Covariance` it returns. -/
 def covarianceFromDiagonal (diagonal : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
   let answer ← Runtime.function 2060 "stats.covariance_from_diagonal" (#[("diagonal", (Option.some diagonal))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_diagonal" "parts" answer }

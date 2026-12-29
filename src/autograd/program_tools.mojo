@@ -272,6 +272,8 @@ def program_op_name(code: Int) -> String:
         return "logsumexp"
     if code == 184 or code == 185:
         return "cross_entropy"
+    if code == 187:
+        return "embedding_bag"
     # session-ops-extra end
     # session-ops-rest begin: codes 160..174 (autograd/session_ops_rest.mojo sor_name)
     if code == 160:

@@ -13,7 +13,7 @@ from metrics.mcls_common_run import MC_NONE
 from metrics.metrics_exp_rank_run import PROBA_UNSUMMED_WORDS
 from core.metric_route import MAP_CODES, MAP_IDS
 from metrics.metric_side_labels import pair_classes, truth_classes, unasked_table
-from metrics.metric_side_run import side_codes_held, side_listed, side_mapped, side_marks
+from metrics.metric_side_run import SIDE_SCAN_NONFINITE, side_codes_held, side_listed, side_mapped, side_marks
 from std.memory import bitcast
 # lane seams (2026-12-10): the label metric, AVG and COUNT codes, moved unchanged to core (the search scorers' table
 # names them there); imported back
@@ -740,14 +740,23 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
             raise Error("ValueError: At least one label in `labels` must be present in `y1` (even though "
                         + "`cohen_kappa_score` is otherwise agnostic to the order of `y1` and `y2`).")
         chosen = sel_n
+        for c in range(k):  # small-loop(the classes outside the chosen labels: a code past theirs, in no cell)
+            if rank[c] < 0:
+                rank[c] = Int32(sel_n)
         tables.append(rank.copy())
-        tables.append(rank^)
+        tables.append(unasked_table(rank, k))
     else:
         chosen = label_present_tables(route, truth, pred, n, k, tables, asked, known)
     var plan = MetricProgramPlan()
     var at = kappa_stages(plan, n, chosen, w != 0, wm, not asked)
     var out = at[0]
-    if len(tables) > 0:
+    var stray = MC_NONE
+    if sel_n > 0:
+        # (a row of an unchosen class is in no cell, so the cells' count says nothing: only a code outside the classes is
+        # -1 after the map, and -1 is a word whose float32 is not finite)
+        stray = plan.want(plan.scan_flag(plan.input_offsets[1], n, SIDE_SCAN_NONFINITE), 1, -1, 1)
+        plan = _pair_mapped(plan, n, tables, False)
+    elif len(tables) > 0:
         plan = side_mapped(plan, 0, n, tables)
     var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
@@ -755,6 +764,8 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
+    if stray != MC_NONE:
+        side_codes_held(n - Int(arena.i32(stray)), n)
     if not asked:
         side_codes_held(arena.i32(at[1]), n)  # (every class is a label: a row in no cell has a code outside them)
     var bits = arena.i32(out)

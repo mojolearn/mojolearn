@@ -6,7 +6,11 @@ Every loop over batch rows, tokens or bytes lives here, over native pointers
 and lists. The shell only unpacks Python objects and calls these functions.
 """
 from std.memory import unsafe_memcpy
-from transformer.generation_policy_impl import generation_pick_rows, generation_row_result, GenerationSamplingScratch
+from core.f32_pointer import FP
+from transformer.generation_policy_impl import (
+    generation_pick_rows, generation_row_result, generation_ruled_pick_rows, GenerationSamplingScratch,
+)
+from transformer.generation_rules import GenerationRules, rules_append_unit
 
 
 def causal_lm_rows_done(finished: List[Bool]) -> Bool:
@@ -35,16 +39,20 @@ def causal_lm_join_continuation(
             unsafe_memcpy(dest=dest.unsafe_offset(r * (l + n)).unsafe_offset(l), src=tail.unsafe_offset(r * n), count=n)
 
 
-def causal_lm_pick_step(
+def causal_lm_pick_step[RULED: Bool](
     raw: MutPointer[Float32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin],
     b: Int, l: Int, v: Int, mut finished: List[Bool], mut lengths: List[Int], eos: List[Int],
     pad: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
-    produced: Int, mut tokens: List[Int32], mut workspace: GenerationSamplingScratch,
+    produced: Int, rules: GenerationRules, mut table: List[Int32], mut tokens: List[Int32],
+    mut workspace: GenerationSamplingScratch,
 ) raises:
     # every row's pick at once on the host pool (rows and the inside of a row over every core), then the commit in
-    # row order: rows before the first unfinished row with a non-finite logit commit, that row raises
-    generation_pick_rows(raw, b, l, v, greedy, temperature, top_k, top_p, seed, 0,
-                         produced, workspace)
+    # row order: rows before the first unfinished row with a non-finite logit commit, that row raises.
+    # `RULED`: `table` holds the generation's rules and its rows' sequences (transformer/generation_rules.mojo)
+    comptime if RULED:
+        generation_ruled_pick_rows(raw, b, l, v, greedy, temperature, top_k, top_p, seed, produced, rules, table, b, workspace)
+    else:
+        generation_pick_rows(raw, b, l, v, greedy, temperature, top_k, top_p, seed, 0, produced, workspace)
     for r in range(b):  # driver-loop: over the batch rows' commit (b words)
         var pick = pad
         if not finished[r]:
@@ -58,17 +66,17 @@ def causal_lm_pick_step(
                     finished[r] = True
         dst[unsafe_offset=r] = Int32(pick)
         tokens.append(Int32(pick))
+    comptime if RULED:
+        causal_lm_sequences_append(table, dst, b, produced)
 
 
-def causal_lm_pick_step(
-    raw: MutPointer[Float32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin],
-    b: Int, l: Int, v: Int, mut finished: List[Bool], mut lengths: List[Int], eos: List[Int],
-    pad: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
-    produced: Int, mut tokens: List[Int32],
-) raises:
-    var workspace = GenerationSamplingScratch()
-    causal_lm_pick_step(raw, dst, b, l, v, finished, lengths, eos, pad, greedy,
-                       temperature, top_k, top_p, seed, produced, tokens, workspace)
+def causal_lm_sequences_append(mut table: List[Int32], ids: MutPointer[Int32, MutUntrackedOrigin], b: Int, position: Int):
+    """One step's ids after the rows' sequences of a ruled generation (transformer/generation_rules.mojo THE TABLE)."""
+    var at = FP(unsafe_from_address=Int(table.unsafe_ptr()))
+    var step = FP(unsafe_from_address=Int(ids))
+    for r in range(b):  # driver-loop: over the batch rows (one id word each)
+        rules_append_unit(r, at, position, step)
+    _ = len(table)
 
 
 def causal_lm_tokens_row_major(

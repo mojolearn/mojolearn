@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_multi_output.mojo b/ensemble/forest_multi_output.mojo
+--- a/ensemble/forest_multi_output.mojo
++++ b/ensemble/forest_multi_output.mojo
+@@ -37,7 +37,7 @@
+ from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+ #: The most values a leaf holds: 2^24, the last count of the Float32 word that carries the stride (module note).
+-comptime MULTI_OUTPUT_PLANES_MAX = 16777216
++comptime MULTI_OUTPUT_PLANES_MAX = 1024  # SABOTAGE (w1092b-leaf-values-capped)
+
+ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]

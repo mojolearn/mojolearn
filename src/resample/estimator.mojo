@@ -4,11 +4,7 @@
 """The host-visible surface: `bootstrap`, `permutation_test`,
 `monte_carlo_integrate`.
 
-**NOT YET WIRED** into `bindings/_mojolearn_estimators.mojo` or
-`python/mojolearn/` -- those directories are not this lane's. The README's
-`WHAT THE MAINTAINER MUST WIRE` names the exact Python surface; this file is
-the entry it should reach, shaped like `kde/estimator.mojo::
-kde_score_samples_host` and `glm/estimator.mojo::ols_fit_host`.
+What the public functions of `resample` reach (resample/fn_entry.mojo).
 
 WHAT THESE THREE ARE, AND WHAT THEY ARE NOT. They take host lists, refuse
 BY NAME everything they cannot do, upload, run the device path with the
@@ -28,9 +24,6 @@ WHAT RUNS WHERE, once, so no reader has to work it out from the code:
     because a host float32 add/multiply/divide/sqrt is correctly rounded on
     every host this runs on with NOT ONE LIBM CALL among them
     (`intervals.mojo`'s header).
-
-BUILT AND GATED ON ONE APPLE M4 IN BOTH MODES, 2026-08-25. NO SECOND VENDOR
-HAS RUN THIS UNDER IDENTICAL. See `resample/README.md` under Status.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
@@ -181,6 +174,7 @@ from resample.resample_statistics import (
     PERM_SRC_FLIP,
     PERM_SRC_FLIP_EXACT,
     PERM_SRC_PARTITION,
+    PERM_SRC_REDRAWN,
     PERM_SRC_SHUFFLE,
     PERM_SRC_STANDS,
     host_pair_deviations,
@@ -189,6 +183,7 @@ from resample.resample_statistics import (
     pair_spread,
     pearson_point_kernel,
     perm_split_validate,
+    redrawn_pairs_validate,
     perm_samples_kernel,
     perm_samples_mirror_kernel,
     perm_samples_pearson_kernel,
@@ -1708,18 +1703,7 @@ def bootstrap_host_into(
     if method == METHOD_BCA:
         bca_validate(statistic, n)
     if stat_needs_sort(statistic):
-        # lane w602a (T2): the replicates are sorted in chunks of at most RESAMPLE_MAX_SORT_CELLS // n (and `batch`;
-        # `_bootstrap_theta`), so only ONE replicate has to fit (was: n_resamples * n refused above the cap)
-        if n > RESAMPLE_MAX_SORT_CELLS:
-            raise Error(
-                "bootstrap: statistic '"
-                + stat_name(statistic)
-                + "' needs each replicate SORTED, and one replicate of n = "
-                + String(n)
-                + " values exceeds RESAMPLE_MAX_SORT_CELLS = "
-                + String(RESAMPLE_MAX_SORT_CELLS)
-                + "."
-            )
+        # (the replicates are sorted in chunks, one replicate at the least: `_bootstrap_theta`)
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
                 raise Error(
@@ -1918,6 +1902,55 @@ def bootstrap_unpaired_host(
     return r^
 
 
+def _bootstrap_redrawn_pearson(
+    xp: ResampleF32Ptr, yp: ResampleF32Ptr, n: Int, n_y: Int, n_resamples: Int, key: UInt64, method: Int,
+    dist_out: ResampleF32Ptr, confidence_level: Float32, alternative: Int, r_first: Int, x_slot: Int, y_slot: Int,
+    prior_at: Int, n_prior: Int,
+) raises -> BootstrapResult:
+    """`bootstrap_unpaired_host_into` of `pearson` (its caller refused what it refuses): one pool x ++ y, a block a
+    replicate that draws each sample by itself (`perm_samples_pearson_kernel`, PERM_SRC_REDRAWN), the point estimate the
+    same kernel over the samples as they stand."""
+    redrawn_pairs_validate(n, n_y, r_first + n_resamples if n_resamples > 0 else 0, method == METHOD_BCA)
+    var total = n_prior + n_resamples
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var pool = _resample_pooled(ctx, xp, n, x_slot, yp, n, y_slot)
+    var theta = ctx.enqueue_create_buffer[DType.float32](total)
+    var one = ctx.enqueue_create_buffer[DType.float32](1)
+    ctx.synchronize()
+    if n_prior > 0:
+        var head = theta.create_sub_buffer[DType.float32](0, n_prior)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
+        ctx.synchronize()
+        _ = head^
+    if n_resamples > 0:
+        var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
+        _launch_arranged_pearson[PERM_SRC_REDRAWN](ctx, tail, pool, key, r_first, n_resamples, n)
+        ctx.synchronize()
+        _ = tail^
+    _launch_arranged_pearson[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n)
+    var theta_hat = _download_f32(ctx, one, 1)[0]
+    _download_f32_into(ctx, theta, dist_out, total)
+    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.synchronize()
+    _sort_segments(ctx, theta, sorted_buf, 1, total)
+    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
+    var alpha = alpha_for(confidence_level, alternative)
+    var interval = basic_interval(sorted_dist, total, alpha, theta_hat) if method == METHOD_BASIC else percentile_interval(
+        sorted_dist, total, alpha)
+    interval = narrow_for_alternative(interval, alternative)
+    var se = device_standard_error(ctx, theta, total)
+    _ = pool^
+    _ = theta^
+    _ = one^
+    _ = sorted_buf^
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
+    return BootstrapResult(
+        theta_hat, List[Float32](), sorted_dist^, se, interval, order_position(total, alpha),
+        order_position(total, ftz(Float32(1.0) - alpha))
+    )
+
+
 def bootstrap_unpaired_host_into(
     xp: ResampleF32Ptr,
     x_words: Int,
@@ -1937,6 +1970,7 @@ def bootstrap_unpaired_host_into(
     y_slot: Int = -1,
     prior_at: Int = 0,
     n_prior: Int = 0,
+    statistic: Int = STAT_DIFF_MEANS,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x, y), diff_means, paired=False, ...)`: the
     two samples resampled INDEPENDENTLY (2026-09-28), each by its own map --
@@ -1954,7 +1988,10 @@ def bootstrap_unpaired_host_into(
 
     BOOTSTRAP_RESULT (lane w602, T2): `n_prior` words at `prior_at` come
     first in the distribution, as `bootstrap_host_into`'s; `dist_out` holds
-    `n_prior + n_resamples` slots; `n_prior = 0` is the call as before."""
+    `n_prior + n_resamples` slots; `n_prior = 0` is the call as before.
+
+    `statistic` STAT_PEARSON: the correlation of the two resamples, paired as
+    they are drawn (`_bootstrap_redrawn_pearson`)."""
     # the refusals (the host twin keeps the same words,
     # resample/host/resample_host.mojo `_host_unpaired_validate`)
     if n_resamples != 0 or n_prior <= 0:
@@ -1992,6 +2029,10 @@ def bootstrap_unpaired_host_into(
             " n_x=" + String(n_x) + ", n_y=" + String(n_y)
         )
     var kx = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP)
+    if statistic == STAT_PEARSON:
+        return _bootstrap_redrawn_pearson(
+            xp, yp, n_x, n_y, n_resamples, kx, method, dist_out, confidence_level, alternative, r_first, x_slot, y_slot,
+            prior_at, n_prior)
     var ky = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP_SECOND)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): the

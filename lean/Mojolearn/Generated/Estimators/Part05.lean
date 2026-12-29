@@ -1167,7 +1167,7 @@ structure Params where
   window : Arg := .unset
   /-- RoPE base. Default: `10000.0`. -/
   ropeTheta : Arg := .unset
-  /-- None, {'type': 'linear', 'factor': f} or {'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n}. Default: `none`. -/
+  /-- None, or a dict as Hugging Face's rope_scaling, its 'type' (or 'rope_type') one of: 'linear' with 'factor'; 'llama3' with 'factor', 'low_freq_factor', 'high_freq_factor' and 'original_max_position_embeddings'; 'dynamic' with 'factor' and 'original_max_position_embeddings', the length the model was trained for (a longer sequence stretches the frequencies by its own length); 'yarn' with 'factor', 'original_max_position_embeddings' and optionally 'beta_fast' (32), 'beta_slow' (1), 'attention_factor', 'mscale' with 'mscale_all_dim', and 'truncate'; 'longrope' with 'short_factor' and 'long_factor' (lists of rope_dim / 2 numbers), 'original_max_position_embeddings', and 'factor' or 'attention_factor'. Default: `none`. -/
   ropeScaling : Arg := .unset
   /-- Rotary dimensions (partial rotary); None means head_dim. Default: `none`. -/
   ropeDim : Arg := .unset
@@ -1218,7 +1218,7 @@ def forward (m : TransformerBlock) (X : NDArray) (state : Arg := .unset) (length
 def step (m : TransformerBlock) (X : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 942 "step" (Option.some X) Option.none Option.none (Runtime.given #[("state", state)] kwargs)
 
-/-- The gradients of a prefill from an empty state: given the input `x` (B, L, d_model) and `grad_output`, the gradient of a loss with respect to the block's output (same shape, finite), returns the gradient with respect to `x` followed by the gradient of each weight, named and shaped as in `state_dict`. The weights are not changed. Outputs: `x`: Gradient with respect to x; `input_layernorm.weight`: Gradient; `post_attention_layernorm.weight`: Gradient; `q_proj.weight`: Gradient; `k_proj.weight`: Gradient; `v_proj.weight`: Gradient; `o_proj.weight`: Gradient; `gate_proj.weight`: Gradient; `up_proj.weight`: Gradient; `down_proj.weight`: Gradient. -/
+/-- The gradients of a prefill from an empty state: given the input `x` (B, L, d_model) and `grad_output`, the gradient of a loss with respect to the block's output (same shape, finite), returns the gradient with respect to `x` followed by the gradient of each weight, named and shaped as in `state_dict`. The weights are not changed. Outputs: `x`: Gradient with respect to x; `input_layernorm.weight`: Gradient; `post_attention_layernorm.weight`: Gradient; `q_proj.weight`: Gradient; `k_proj.weight`: Gradient; `v_proj.weight`: Gradient; `o_proj.weight`: Gradient; `gate_proj.weight`: Gradient; absent for an ungated mlp; `up_proj.weight`: Gradient; `down_proj.weight`: Gradient; `q_proj.bias`: Gradient, with qkv_bias; `k_proj.bias`: Gradient, with qkv_bias; `v_proj.bias`: Gradient, with qkv_bias; `o_proj.bias`: Gradient, with o_bias; `input_layernorm.bias`: Gradient, with norm_bias; `post_attention_layernorm.bias`: Gradient, with norm_bias; `up_proj.bias`: Gradient, with mlp_bias; `down_proj.bias`: Gradient, with mlp_bias; `gate_proj.bias`: Gradient, with mlp_bias and a gated mlp; `q_norm.weight`: Gradient, with qk_norm; `k_norm.weight`: Gradient, with qk_norm. -/
 def backward (m : TransformerBlock) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 943 "backward" (Option.some X) (Option.some y) Option.none kwargs
 
@@ -3013,7 +3013,7 @@ end GCNConv
 
 /-- GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i).
 
-Make it with `SAGEConv.new`. Methods: `forward`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `setCached`. Fitted attributes: `linLWeight_`, `linLBias_`, `linLGradWeight_`, `linLGradBias_`, `weightR_`, `gradWeightR_`, `linWeight_`, `linBias_`, `linGradWeight_`, `linGradBias_`, `inChannels`, `outChannels`, `cached`. -/
+Make it with `SAGEConv.new`. Methods: `forward`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `setCached`. Fitted attributes: `linLWeight_`, `linLBias_`, `linLGradWeight_`, `linLGradBias_`, `weightR_`, `gradWeightR_`, `linWeight_`, `linBias_`, `linGradWeight_`, `linGradBias_`, `lstmGradWeightIhL0_`, `lstmGradWeightHhL0_`, `lstmGradBiasIhL0_`, `lstmGradBiasHhL0_`, `inChannels`, `outChannels`, `cached`. -/
 mojolearn_model SAGEConv
 
 namespace SAGEConv
@@ -3024,7 +3024,7 @@ structure Params where
   inChannels : Arg := .unset
   /-- Features per output node. Required. -/
   outChannels : Arg := .unset
-  /-- 'mean', 'sum', 'add' or 'max'. One of: "sum", "mean", "max", "add". Default: `"mean"`. -/
+  /-- How a node's neighbours are combined: 'mean', 'sum', 'add', 'max', 'softmax' (their sum, each weighted by the softmax of its own value among them, feature by feature) or 'lstm' (the last output of an LSTM of in_channels features over them, in ascending order of node number and padded with zeros to the longest list, as PyTorch Geometric's; its weights are the layer's). One of: "sum", "mean", "max", "add", "softmax", "lstm". Default: `"mean"`. -/
   aggr : Arg := .unset
   /-- L2-normalize every output row. Default: `false`. -/
   normalize : Arg := .unset
@@ -3057,7 +3057,7 @@ def forward (m : SAGEConv) (x : NDArray) (edgeIndex : NDArray) (kwargs : Kwargs 
 def backward (m : SAGEConv) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1102 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("grad_x", 0)]
 
-/-- Copies of the layer's weights and biases under PyTorch Geometric's names and in its order, as an ordered mapping from name to float32 array. Outputs: `state_dict`: Copies of the layer's arrays by name: lin.weight and lin.bias with project=True, lin_l.weight, lin_l.bias with bias=True, and lin_r.weight with root_weight=True. -/
+/-- Copies of the layer's weights and biases under PyTorch Geometric's names and in its order, as an ordered mapping from name to float32 array. Outputs: `state_dict`: Copies of the layer's arrays by name: aggr_module.lstm.weight_ih_l0, weight_hh_l0, bias_ih_l0 and bias_hh_l0 with aggr='lstm', lin.weight and lin.bias with project=True, lin_l.weight, lin_l.bias with bias=True, and lin_r.weight with root_weight=True. -/
 def stateDict (m : SAGEConv) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1103 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
 
@@ -3106,6 +3106,18 @@ def linGradWeight_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin.g
 
 /-- Its bias gradient of the last backward. (Python's `lin.grad_bias_`, shape [d].) Its core name is `lin.grad_bias_`. -/
 def linGradBias_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin.grad_bias_" 0
+
+/-- With aggr='lstm': the gradient of the LSTM's input weight of the last backward (its weights are in state_dict). (Python's `lstm.grad_weight_ih_l0_`, shape [4d,d].) Its core name is `lstm.grad_weight_ih_l0_`. -/
+def lstmGradWeightIhL0_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lstm.grad_weight_ih_l0_" 0
+
+/-- The gradient of the LSTM's hidden weight. (Python's `lstm.grad_weight_hh_l0_`, shape [4d,d].) Its core name is `lstm.grad_weight_hh_l0_`. -/
+def lstmGradWeightHhL0_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lstm.grad_weight_hh_l0_" 0
+
+/-- The gradient of the LSTM's input bias. (Python's `lstm.grad_bias_ih_l0_`, shape [4d].) Its core name is `lstm.grad_bias_ih_l0_`. -/
+def lstmGradBiasIhL0_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lstm.grad_bias_ih_l0_" 0
+
+/-- The gradient of the LSTM's hidden bias. (Python's `lstm.grad_bias_hh_l0_`, shape [4d].) Its core name is `lstm.grad_bias_hh_l0_`. -/
+def lstmGradBiasHhL0_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lstm.grad_bias_hh_l0_" 0
 
 /-- Features per input node. (Python's `in_channels`, shape scalar.) -/
 def inChannels (m : SAGEConv) : IO Value := Runtime.attr m.model "in_channels"

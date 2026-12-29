@@ -1,0 +1,21 @@
+{"source": "audit w1092b (2026-12-28): sizes the distributions of vectors and matrices refused and serve now, just above the size where one unit's work is cut into stages: a covariance taken apart by rotations above 128 dimensions, the normal integral and a matrix's density above 256. SciPy 1.18.1 has no such bound. Every array is generated; every expected value is worked by hand in its note.",
+ "lanes": [
+  {"lane": "identity.w1092b.singular-of-130", "function": "stats.multivariate_normal.logpdf", "profile": "identity",
+   "note": "allow_singular=True and the 130 x 130 matrix whose element (i, j) is min(i, j) mod 2 (its lower triangle is read: j mod 2). Its rows and columns 1 and 2 are [[1, 1], [1, 0]], of determinant -1, so the matrix has an eigenvalue below 0 and is refused in SciPy's words; its diagonal alone, 0 and 1 in turn, has none. The size was refused in other words. Fault arm w1092b-rotations-of-none: the diagonal stands as the eigenvalues, the density is served, WRONG.",
+   "values": [{"key": "allow_singular", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [130], "gen": "mod", "k": 1}, {"key": "cov", "dtype": "F64", "shape": [130, 130], "gen": "mod", "k": 2}],
+   "expect_refusal": "The input matrix must be symmetric positive semidefinite."},
+
+  {"lane": "identity.w1092b.normal-integral-of-257", "function": "stats.multivariate_normal.cdf", "profile": "identity",
+   "note": "257 independent standard normal variables, each below its mean: 2^-257. The integrand is the product of 257 halves at every point, so any count of points gives it. The dimension was refused.",
+   "values": [{"key": "maxpts", "kind": "int", "integer": 64}],
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [257], "gen": "mod", "k": 1}, {"key": "mean", "dtype": "F64", "shape": [257], "gen": "mod", "k": 1}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [4.3180842775472223e-78], "tolerance": 1e-90}],
+   "expect_source": "Phi(0)^257 = 2^-257"},
+
+  {"lane": "identity.w1092b.matrix-density-in-stages", "function": "stats.matrix_normal.logpdf", "profile": "identity",
+   "note": "A column of 257 elements 0, 1, 0, 1, ... (128 ones) under 4 times the identity among the rows: -(257 log 2 pi + 257 log 4 + 128 / 4) / 2 = -(236.16720303360088 + 178.13882540390594 + 16). A side above 256 takes the density in stages. Fault arm w1092b-density-squares-lost: the 16 is left out, WRONG.",
+   "arrays": [{"key": "X", "dtype": "F64", "shape": [257, 1], "gen": "mod", "k": 2}, {"key": "mean", "dtype": "F64", "shape": [257, 1], "gen": "mod", "k": 1}, {"key": "rowcov", "dtype": "F64", "shape": [], "data": [4.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-430.3060284375068], "tolerance": 1e-9}],
+   "expect_source": "257 log(2 pi) / 2 = 236.16720303360088, 257 log 2 = 178.13882540390594, 128 / 8 = 16"}
+ ]}

@@ -34,6 +34,14 @@ then their natural log in their own dtype by the product's identical log (checks
 predict_proba), row tasks on the host cores over the caller's host dst.
 A TABLE X WITH COLUMNS OF TEXTS (lane w938a; `_texts_first`): the first fitted step reads them (an encoder, a
 ColumnTransformer or another composition that does); every block after it is numbers.
+A SPARSE BLOCK (lane w1095; core/member_abi.mojo MEMBER_CAN_X_CSR): a step made to answer a sparse matrix, before one that
+reads a CSR, hands on the entries its transform stores (`ChainStep.csr`, core/member_chain.mojo `member_step_csr`), never
+rows x columns words; and a sparse X given to the Pipeline goes to its first fitted step as it is when that step reads one.
+On a GPU route the entries stay in hand-off slots where the step leaves them there and the next one reads them there
+(MEMBER_DEVICE_DST_CSR; `ChainStep.csr_there`); a CSR made on the host (a vectorizer's counts) goes up once, with the step
+that reads it, and `execution_` and the step's notice say so.
+DOCUMENTS (audit w1095a; MEMBER_X_DOCUMENTS): a Pipeline whose first fitted step is a text vectorizer takes a list of texts,
+which that step alone reads; its fit answers the training rows' CSR too (`ChainStep.csr_fit`).
 SCORE of a final step without a member SCORE: composed from its PREDICT (accuracy over the class codes for a
 classifier, R^2 for a regressor, weighted when weights are given), as the core scores the class itself
 (`meta_score_composed`, ONE BODY with THE RFE KIND's composed score).
@@ -67,7 +75,8 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT,
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
-from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_SPARSE
+from core.member_chain import member_writes_csr
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from core.member_abi import MEMBER_Y_OPTIONAL  # a step whose fit reads y when there is one (UMAP)
@@ -82,8 +91,11 @@ from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
     member_step_notices, member_steps_free, member_step_texts, member_step_answer, member_fit_answered,
-    member_fit_slotted,
+    member_fit_slotted, member_step_csr, member_fit_csr,
 )
+from core.member_csr_x import CsrStep, member_csr_mark, member_documents_given
+from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_CSR, MEMBER_X_DOCUMENTS
+from core.sparse_admit import sparse_given
 from core.member_convert import member_convert
 from core.member_fit_handed import MemberFitViews, StepArrays  # what a step's fit is handed beside its rows and y
 from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
@@ -224,7 +236,8 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
     if inverse:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     if len(masks) > 0:
-        mask |= masks[0] & MEMBER_X_TEXTS  # the first fitted step reads the caller's X (`_texts_first`)
+        # the first fitted step reads the caller's X (`_texts_first`; a CSR or documents: module note)
+        mask |= masks[0] & (MEMBER_X_TEXTS | MEMBER_CAN_X_CSR | MEMBER_X_DOCUMENTS)
         # THE DEVICE HAND-OFF (lane w999): transform's dst is the last fitted step's own (`pipe_call`), a slot too
         mask |= masks[len(masks) - 1] & MEMBER_DEVICE_DST_TRANSFORM
     if ignores:
@@ -285,7 +298,7 @@ struct PipeFit(Movable):
     # lane w28-compose: a classifier pipeline's label values by class code (empty: no step reads y as numbers), and
     # which of `blocks` holds the float32 targets made of them once per fit for such steps (`_step_y`; -1: none): a
     # block, so a step that borrows its fit y keeps it alive with the state, as its X blocks (THE LIFETIME RULE)
-    var label_values: List[Float32]
+    var label_values: List[Float64]
     var label_block: Int
     # lane w973: the pipeline ends in an estimator that reads the label -1 as no label (the code -1 of the fit's y), and a
     # step before it reads y, for which -1 is a class: the codes of y with it, the first class, in one of `blocks` (their
@@ -332,7 +345,7 @@ struct PipeFit(Movable):
         self.blocks = List[List[Float32]]()
         self.owner = List[Int]()
         self.notices = List[List[Float64]]()
-        self.label_values = List[Float32]()
+        self.label_values = List[Float64]()
         self.label_block = -1
         self.step_codes = 0
         self.step_classes = 0
@@ -397,13 +410,16 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             # rows); a code outside the values flags its task and is refused after the tasks
             var n = call.y.rows
             var k = len(out.label_values)
+            var numbers = List[Float32](capacity=k)  # (a target is float32)
+            for c in range(k):  # small-loop(the classes)
+                numbers.append(Float32(out.label_values[c]))
             var targets = List[Float32](length=max(n, 1), fill=Float32(0.0))
             var tasks = max(1, min(n, native_unit_cores()))
             var per = (n + tasks - 1) // tasks
             var flags = List[UInt8](length=tasks, fill=UInt8(0))
             var codes_at = call.y.data if out.step_codes == 0 else out.step_codes
             var t_at = Int(targets.unsafe_ptr())
-            var v_at = Int(out.label_values.unsafe_ptr())
+            var v_at = Int(numbers.unsafe_ptr())
             var f_at = Int(flags.unsafe_ptr())
 
             def _part(t: Int) {imm codes_at, imm t_at, imm v_at, imm f_at, imm k, imm n, imm per}:
@@ -421,7 +437,7 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             for t in range(tasks):  # small-loop(the row tasks' flags)
                 if flags[t] != UInt8(0):
                     raise Error("mojolearn: internal error (please report it): a Pipeline's class code is outside its label values")
-            _ = len(out.label_values)  # read by the tasks above
+            _ = len(numbers)  # read by the tasks above
             out.blocks.append(targets^)
             out.label_block = len(out.blocks) - 1
         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
@@ -467,6 +483,9 @@ def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool
     if not y.dense_host(y.dtype) or (not coded and y.dtype != MEMBER_F32):
         raise Error("eval_set contains labels outside the training vocabulary")  # (texts beside a y of numbers)
     var n = y.rows * y.cols
+    var told = List[Float32](capacity=len(out.label_values))  # what the classes stand for, as a float32 y has them
+    for c in range(len(out.label_values)):  # small-loop(the classes)
+        told.append(Float32(out.label_values[c]))
     if classifier:
         var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)
         for i in range(n):  # native input marshaling: the held-out rows' classes, once per fit of such a step
@@ -478,13 +497,13 @@ def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool
             if reads:
                 codes.append(Int32(c))
             else:
-                numbers.append(out.label_values[c])
+                numbers.append(told[c])
     else:
         var given = _F32P(unsafe_from_address=y.data)
         for i in range(n):  # native input marshaling: the same
             var c = -1
-            for k in range(len(out.label_values)):  # small-loop(the classes)
-                if out.label_values[k] == given[unsafe_offset=i]:
+            for k in range(len(told)):  # small-loop(the classes)
+                if told[k] == given[unsafe_offset=i]:
                     c = k
                     break
             if c < 0:
@@ -523,7 +542,10 @@ def _host_step_notices(chain: MemberChain, mut out: PipeFit):
             # output came home as a result and the next step uploaded it)
             var at = chain.steps[i].plan
             var home = at < len(out.own) and out.own[at] and (m & MEMBER_FIT_OUTPUT_SLOT) == 0
-            if (home or not member_device_dst(m, MEMBER_OP_TRANSFORM)
+            # (audit w1095a: a CSR stays on the device by its own rule, `ChainStep.csr_there`; it crossed unsaid)
+            var leaves = (chain.steps[i].csr_there and chain.steps[i].fit_slot) if chain.steps[i].csr else (
+                member_device_dst(m, MEMBER_OP_TRANSFORM))
+            if (home or not leaves
                     or (i > 0 and not member_device_x(m, MEMBER_OP_TRANSFORM))):
                 member_notice_add(found, MEMBER_NOTICE_HOST_STEP, s, Float64(MEMBER_OP_TRANSFORM))
         elif (m & MEMBER_CAN_PREDICT) != 0:
@@ -579,7 +601,7 @@ def _prove_step(plan: MemberPlan, mask: Int, cur: MemberMatrix, mut fit: MemberC
     if plan.family == MEMBER_FAMILY_ENSEMBLE and (mask & MEMBER_CAN_TEST_ROWS) != 0:
         fit.flags |= MEMBER_X_UNTESTED
         return
-    if member_takes_missing(plan):
+    if member_takes_missing(plan) or sparse_given(cur):  # (a CSR's stored values are tested by the step that reads it)
         return
     out.unproven = False
     if (mask & MEMBER_CAN_TEST_ROWS) != 0:
@@ -603,7 +625,8 @@ def _answer_slot(block: MemberMatrix, mut slots: List[MemberHandoff], mut call: 
 
 @always_inline
 def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool, i: Int,
-                           device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut out: PipeFit) raises:
+                           device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut csr: List[CsrStep],
+                           mut out: PipeFit) raises:
     """Fitted step `i` of `pipe_fit`: fitted on `cur`, and unless it is the last its transform of `cur` is the next one.
     `texts` (the first step alone): the caller's X is a table with columns of texts, whose keys go with it."""
     ref chain = nodes.chain
@@ -634,6 +657,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     member_fit_own(plan, fit)
     var own = at.plan < len(out.own) and out.own[at.plan]
     var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
+    member_csr_mark(fit)
     # audit w1042a: this Pipeline is itself a step or an entry whose next reader takes the answer on the device
     # (MEMBER_FIT_OUTPUT_SLOT, `_pipe_slot_bits`)
     var asked = i == last and call.fit_output == MEMBER_OP_TRANSFORM and member_slot_asked(call.dst)
@@ -646,6 +670,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             fit.dst = call.dst
             fit.result_sink = call.result_sink if sunk else 0
     var held = List[ResultArray]()  # THE STEP'S OWN TRAINING OUTPUT (ensemble/ensemble_member.mojo `_own_output`)
+    var handed = MemberMatrix()  # what a fit that answers its CSR too hands on (`ChainStep.csr_fit`)
     try:
         if out.unproven:
             _prove_step(plan, at.mask, cur, fit, out)
@@ -662,6 +687,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
                 held.append(member_fit_answered(plan, fit, chain.counts))
         elif asked and own:
             _answer_slot(member_fit_slotted(plan, fit, slots), slots, call, out)
+        elif at.csr_fit:  # (the fit and its transform of these rows in one pass over them: the next step's X)
+            handed = member_fit_csr(plan, fit, device and at.fit_slot and at.csr_there, csr, chain.counts)
         else:
             _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     except error:
@@ -696,6 +723,19 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
+    if at.csr_fit:
+        cur = handed
+        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+        return
+    if at.csr:  # (its entries alone: one test a step that hands a block on)
+        var rows = MemberCall(plan.route, 0)
+        rows.x = cur
+        comptime if texts:
+            rows.x_text = call.x_text
+            rows.x_text_info = call.x_text_info
+        cur = member_step_csr(plan, fit.state, at.mask, rows, device and at.fit_slot and at.csr_there, csr, chain.counts)
+        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+        return
     comptime if texts:
         cur = member_step_texts(plan, fit.state, call, out.blocks, chain.counts)
     else:
@@ -711,7 +751,8 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
     `out.states` holds each fitted step's state; on a raise every state made is freed and nothing is kept."""
     ref chain = nodes.chain
     var last = chain.last()
-    var cur = call.x if member_is_handoff(call.x) else MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    var cur = call.x if (member_is_handoff(call.x) or sparse_given(call.x)) else MemberMatrix(call.x.data, call.x.rows,
+                                                                                              call.x.cols)
     cur.steps = call.x.steps  # (rows x steps x features: the first step's X, a recurrent network's; no other step's)
     # `execution_` (PIPE_RAN_*): the two counters read around the fit, on a GPU route alone
     out.counted = last >= 0 and plans[chain.steps[0].plan].route.device != DEVICE_CPU
@@ -722,15 +763,16 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
     # THE DEVICE HAND-OFF (module note): the training blocks between GPU steps are slots, freed when the fit returns
     var device = member_chain_on_device(chain, plans)
     var slots = List[MemberHandoff]()
+    var csr = List[CsrStep]()  # the sparse blocks between the steps, read until the fit returns
     var start = 0
     try:
         if call.x_text.rows > 0:
             _texts_first(chain, call.x_text_info)
             if last >= 0:
-                _fit_step[True](nodes, plans, call, classifier, 0, device, cur, slots, out)
+                _fit_step[True](nodes, plans, call, classifier, 0, device, cur, slots, csr, out)
                 start = 1
         for i in range(start, last + 1):  # driver-loop: over the steps in order (serial by nature: each reads its predecessor)
-            _fit_step[False](nodes, plans, call, classifier, i, device, cur, slots, out)
+            _fit_step[False](nodes, plans, call, classifier, i, device, cur, slots, csr, out)
         if last < 0 and call.fit_output == MEMBER_OP_TRANSFORM:
             pipe_x_into(call.x, call.dst)
             call.out_cols = call.x.cols
@@ -742,6 +784,7 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
         out.blocks = List[List[Float32]]()
         out.held = List[ResultArray]()
         raise error^
+    _ = len(csr)  # read by the steps' fits above (no FIT keeps a CSR: MEMBER_CAN_X_CSR)
     # every step that read a slot has returned (no FIT keeps a hand-off X: `member_device_x`)
     var failure = member_handoffs_free(slots)
     if failure.byte_length() > 0:
@@ -797,6 +840,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
         raise Error("TypeError: " + name + " member reads sample_weight as one dense host float32 column")
     var predict = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta)
     predict.x = x
+    member_csr_mark(predict)
     if classifier:
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
         predict.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
@@ -904,6 +948,14 @@ def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) rais
     return True
 
 
+def _csr_home(csr: List[CsrStep]) -> Bool:
+    """Whether a step of this call answered its CSR in host memory. One length test a sparse block."""
+    for i in range(len(csr)):  # small-loop(the sparse blocks between the steps)
+        if len(csr[i].slots) == 0:
+            return True
+    return False
+
+
 def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut call: MemberCall, operation: Int,
               classifier: Bool, classes: Int, name: String) raises:
     """predict / predict_proba / decision_function / score / score_samples / transform of a fitted Pipeline (module
@@ -916,10 +968,13 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     if call.row_index.rows > 0 or call.column_index.rows > 0:
         raise Error("TypeError: a Pipeline member reads whole host views (no row or column index)")
     var given = member_is_handoff(call.x)  # (a transform's X in a slot: audit w1042a)
-    if not given and not call.x.dense_host(MEMBER_F32):
+    # (or a CSR or documents, which the first fitted step reads: module note, A SPARSE BLOCK)
+    var sparse = ((call.flags & MEMBER_X_CSR) != 0 and (nodes.answers & MEMBER_CAN_X_CSR) != 0) or (
+        member_documents_given(call.x) and (nodes.answers & MEMBER_X_DOCUMENTS) != 0)
+    if not given and not sparse and not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
     # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
-    var cur = call.x if given else member_word_view(call.x.data, call.x.rows, call.x.cols)
+    var cur = call.x if (given or sparse) else member_word_view(call.x.data, call.x.rows, call.x.cols)
     cur.steps = call.x.steps  # (as its fit read them)
     var texts = call.x_text.rows > 0  # lane w938a: a table with columns of texts, which the first fitted step reads
     var start = 0  # (1: the first step's transform is made before the loop, `member_step_texts`)
@@ -933,6 +988,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     # THE DEVICE HAND-OFF (module note): the blocks between GPU steps are slots, freed when the call returns
     var device = member_chain_on_device(chain, plans)
     var slots = List[MemberHandoff]()
+    var csr = List[CsrStep]()  # the sparse blocks between the steps
     var u = chain.steps[last].plan
     var final_op = _final_operation(chain.steps[last].mask, operation)
     var own_log = False  # the final step answered its own predict_log_proba (lane w695b): no log is taken below
@@ -946,15 +1002,27 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
     try:
         if texts and last > 0:
-            cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks, chain.counts)
+            var at = chain.steps[0]
+            if at.csr:
+                cur = member_step_csr(plans[at.plan], states[at.plan], at.mask, call,
+                                      at.csr_there and (last_slot if last == 1 else (device and at.call_slot)), csr,
+                                      chain.counts)
+            else:
+                cur = member_step_texts(plans[at.plan], states[at.plan], call, blocks, chain.counts)
             member_step_no_column(cur, plans[chain.steps[1].plan])
             start = 1
         for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var at = chain.steps[i]
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var to_device = last_slot if i + 1 == last else (device and at.call_slot)
-            cur = member_step_through(plans[at.plan], states[at.plan], at.mask, MEMBER_OP_TRANSFORM, cur, to_device,
-                                      blocks, slots, chain.counts)
+            if at.csr:  # (one test a step)
+                var rows = MemberCall(plans[at.plan].route, 0)
+                rows.x = cur
+                cur = member_step_csr(plans[at.plan], states[at.plan], at.mask, rows, at.csr_there and to_device, csr,
+                                      chain.counts)
+            else:
+                cur = member_step_through(plans[at.plan], states[at.plan], at.mask, MEMBER_OP_TRANSFORM, cur, to_device,
+                                          blocks, slots, chain.counts)
             member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         ref plan = plans[u]
         if final_op != operation:
@@ -971,22 +1039,28 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             inner.dst = call.dst
             if operation == MEMBER_OP_SCORE and call.classes > classes:
                 inner.classes = call.classes  # (y is among more classes than this fit's: a search as the final step reads it)
+            if operation == MEMBER_OP_TRANSFORM and not call.dst.given():
+                inner.result_sink = call.result_sink  # (audit w1095a: the last step's CSR, MEMBER_OUTPUTS_ENTRIES)
             # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
             # host block planned above, on every column
-            own_log = own_ask and meta_log_proba_own(plan, inner, call.flags)
+            # (what the last step reads is a CSR or it is not, whatever the Pipeline's own X was)
+            var asks = (call.flags & ~MEMBER_X_CSR) | (MEMBER_X_CSR if sparse_given(cur) and not member_documents_given(cur)
+                                                        else 0)
+            own_log = own_ask and meta_log_proba_own(plan, inner, asks)
             if not own_log:
-                inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
+                inner.flags = (asks & ~MEMBER_FAMILY_QUERY) if log_proba else asks
                 member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
                 _ = member_call(plan.member, operation, inner)
             call.value = inner.value
             call.out_cols = inner.out_cols
-            if len(blocks) > 0:
+            if len(blocks) > 0 or _csr_home(csr):
                 call.came_home()  # (steps' blocks that the next one read in host memory: one count a call)
             call.crossed += inner.crossed
     except error:
         _ = member_handoffs_free(slots)
         raise error^
     _ = len(blocks)  # read through the calls above
+    _ = len(csr)
     var failure = member_handoffs_free(slots)  # every call that read a slot has returned
     if failure.byte_length() > 0:
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
@@ -1055,6 +1129,8 @@ def pipe_outputs_fitted(nodes: PipeNodes, plans: List[MemberPlan], states: List[
     call.classes = classes
     if asked == MEMBER_OP_TRANSFORM and member_said_sparse(plans[target], inner):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
+        if member_writes_csr(plans[target]) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
+            call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES  # ... and that step (or a Pipeline there) writes its entries itself
 
 
 def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: MemberCall, classes: Int,

@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(27896506573430161LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1095439039200276014LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3449,10 +3449,10 @@ public:
         return call(method, table, Arrays{{"theta", theta}, {"x", x}}, Keywords()).take(0);
     }
     /// stats.density_fit with what the object holds, its own f0, f1, f2, floc, fscale, loc, scale, method by name.
-    AnyArray fit(const Input &data, const Input &args, const Keywords &params = Keywords()) const {
-        static const detail::ObjectMethod method{"rv_continuous.fit", {"data", "args"}, {"density", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "a", "b", "device"}, {{"f0", "f0", false}, {"f1", "f1", false}, {"f2", "f2", false}, {"floc", "floc", false}, {"fscale", "fscale", false}, {"loc", "loc", false}, {"scale", "scale", false}, {"method", "method", false}}, {}, {}, {}, {}, {}};
+    AnyArray fit(const Input &data, const Input &args, const Input &fargs, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"rv_continuous.fit", {"data", "args", "fargs"}, {"density", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "a", "b", "device"}, {{"f0", "f0", false}, {"f1", "f1", false}, {"f2", "f2", false}, {"floc", "floc", false}, {"fscale", "fscale", false}, {"loc", "loc", false}, {"scale", "scale", false}, {"method", "method", false}}, {}, {}, {}, {}, {}};
         static const detail::FunctionTable table("stats.density_fit");  // found once per process
-        return call(method, table, Arrays{{"data", data}, {"args", args}}, params).take(0);
+        return call(method, table, Arrays{{"data", data}, {"args", args}, {"fargs", fargs}}, params).take(0);
     }
     /// (The object that a method of another class answers: what `from` holds, after the method's call.)
     static rv_continuous made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
@@ -11938,7 +11938,7 @@ namespace h5ad {
 struct write_h5ad_params {
     std::optional<Value> filepath;  ///< str, required: The .h5ad file to write (created, or replaced).
     std::optional<Value> adata;  ///< estimator, required: The container to write (its arrays are written from its own buffers, never copied to be written).
-    std::optional<Value> compression;  ///< str or None, default None: None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts.
+    std::optional<Value> compression;  ///< str or None, default None: None (no compression), 'gzip' or 'lzf' (which takes no compression_opts). h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts.
     std::optional<Value> compression_opts;  ///< int or None, default None: The gzip level, 0 to 9 (None: 4, h5py's default). Given without compression, h5py's TypeError.
     std::optional<Value> as_dense;  ///< list of texts (Value::texts) or None, default None: Sparse matrices to write as dense arrays: 'X' and 'raw/X' ('raw.X' is read as 'raw/X'); any other name is refused, as in AnnData.
     std::optional<Value> convert_strings_to_categoricals;  ///< bool, default True: Write each string column of obs, var and raw.var whose values repeat as a categorical (categories sorted). The container is not changed.
@@ -11948,7 +11948,7 @@ struct write_h5ad_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<write_h5ad_params>(*this, false, {{"filepath", &write_h5ad_params::filepath}, {"adata", &write_h5ad_params::adata}, {"compression", &write_h5ad_params::compression}, {"compression_opts", &write_h5ad_params::compression_opts}, {"as_dense", &write_h5ad_params::as_dense}, {"convert_strings_to_categoricals", &write_h5ad_params::convert_strings_to_categoricals}, {"dataset_kwargs", &write_h5ad_params::dataset_kwargs}, {"use", &write_h5ad_params::use}, {"compat", &write_h5ad_params::compat}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+/// Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4), compression='lzf' with h5py's faster LZF filter. Returns None.
 /// Python: write_h5ad(filepath, adata, *, compression=None, compression_opts=None, as_dense=None, convert_strings_to_categoricals=True, dataset_kwargs=None, use=None, compat=None). Returns nothing.
 inline void write_h5ad(const write_h5ad_params &params = write_h5ad_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.h5ad.write_h5ad");  // found once per process
@@ -23211,7 +23211,7 @@ struct read_image_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<read_image_params>(*this, false, {{"source", &read_image_params::source}, {"slice_axis", &read_image_params::slice_axis}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 /// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 /// Outputs:
 /// - array: (n_slices, channels, height, width) float32: one channel, or for a 4-D volume file its fourth axis.
@@ -25179,7 +25179,7 @@ struct mutual_info_score_params {
 /// Arrays:
 /// - labels_true: The true cluster or class of each sample; None with contingency.
 /// - labels_pred: The predicted cluster of each sample; None with contingency.
-/// - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers of any dtype. None makes it from the labels.
+/// - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
 /// Outputs:
 /// - score: The mutual information.
 inline double mutual_info_score(const Input &labels_true = Input(), const Input &labels_pred = Input(), const Input &contingency = Input(), const mutual_info_score_params &params = mutual_info_score_params(), const Keywords &keywords = Keywords()) {
@@ -25268,7 +25268,7 @@ struct silhouette_score_params {
 };
 
 /// Mean silhouette coefficient (scikit-learn's silhouette_score).
-/// Python: silhouette_score(X, labels, *, metric='euclidean', sample_size=None, random_state=None, p=None, w=None, V=None, VI=None, chunksize=None, device=None). Returns the number score.
+/// Python: silhouette_score(X, labels, *, metric='euclidean', sample_size=None, random_state=None, p=None, w=None, V=None, VI=None, chunksize=None, device=None). Returns the outputs by name: score (scalar), warning (scalar).
 /// Arrays:
 /// - X: The samples the labels belong to, one row each.
 /// - labels: The cluster of each sample.
@@ -25277,14 +25277,15 @@ struct silhouette_score_params {
 /// - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
 /// Outputs:
 /// - score: The mean silhouette coefficient.
-inline double silhouette_score(const Input &X, const Input &labels, const Input &w = Input(), const Input &V = Input(), const Input &VI = Input(), const silhouette_score_params &params = silhouette_score_params(), const Keywords &keywords = Keywords()) {
+/// - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
+inline Outputs silhouette_score(const Input &X, const Input &labels, const Input &w = Input(), const Input &V = Input(), const Input &VI = Input(), const silhouette_score_params &params = silhouette_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.silhouette_score");  // found once per process
     static const char *const names[] = {"X", "labels", "w", "V", "VI"};
     const Input arrays[] = {X, labels, w, V, VI};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 5, values);
-    return answer.scalar(std::size_t{0});
+    return answer;
 }
 
 } // namespace metrics
@@ -25894,20 +25895,21 @@ struct calinski_harabasz_score_params {
 };
 
 /// Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
-/// Python: calinski_harabasz_score(X, labels, *, numeric_mode=None, device=None). Returns the number score.
+/// Python: calinski_harabasz_score(X, labels, *, numeric_mode=None, device=None). Returns the outputs by name: score (scalar), warning (scalar).
 /// Arrays:
 /// - X: The samples the labels belong to, one row each.
 /// - labels: The cluster of each sample.
 /// Outputs:
 /// - score: The Calinski-Harabasz index.
-inline double calinski_harabasz_score(const Input &X, const Input &labels, const calinski_harabasz_score_params &params = calinski_harabasz_score_params(), const Keywords &keywords = Keywords()) {
+/// - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
+inline Outputs calinski_harabasz_score(const Input &X, const Input &labels, const calinski_harabasz_score_params &params = calinski_harabasz_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.calinski_harabasz_score");  // found once per process
     static const char *const names[] = {"X", "labels"};
     const Input arrays[] = {X, labels};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
+    return answer;
 }
 
 } // namespace metrics
@@ -25953,20 +25955,21 @@ struct davies_bouldin_score_params {
 };
 
 /// Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
-/// Python: davies_bouldin_score(X, labels, *, numeric_mode=None, device=None). Returns the number score.
+/// Python: davies_bouldin_score(X, labels, *, numeric_mode=None, device=None). Returns the outputs by name: score (scalar), warning (scalar).
 /// Arrays:
 /// - X: The samples the labels belong to, one row each.
 /// - labels: The cluster of each sample.
 /// Outputs:
 /// - score: The Davies-Bouldin index.
-inline double davies_bouldin_score(const Input &X, const Input &labels, const davies_bouldin_score_params &params = davies_bouldin_score_params(), const Keywords &keywords = Keywords()) {
+/// - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
+inline Outputs davies_bouldin_score(const Input &X, const Input &labels, const davies_bouldin_score_params &params = davies_bouldin_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.davies_bouldin_score");  // found once per process
     static const char *const names[] = {"X", "labels"};
     const Input arrays[] = {X, labels};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
+    return answer;
 }
 
 } // namespace metrics
@@ -31347,7 +31350,7 @@ inline AnyArray clip_grad_norm_(const std::vector<InOut> &grads, const clip_grad
 /// The parameters of cross_entropy (Python's names); a field left unset is not sent: the core's default applies.
 struct cross_entropy_params {
     std::optional<Value> size_average;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
-    std::optional<Value> ignore_index;  ///< int, default -100: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch.
+    std::optional<Value> ignore_index;  ///< int, default -100: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or more raises, as torch.
     std::optional<Value> reduce;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
     std::optional<Value> reduction;  ///< str, default 'mean': 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss).
     std::optional<Value> label_smoothing;  ///< float, default 0.0: Label smoothing in [0, 1).
@@ -31358,12 +31361,12 @@ struct cross_entropy_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<cross_entropy_params>(*this, false, {{"size_average", &cross_entropy_params::size_average}, {"ignore_index", &cross_entropy_params::ignore_index}, {"reduce", &cross_entropy_params::reduce}, {"reduction", &cross_entropy_params::reduction}, {"label_smoothing", &cross_entropy_params::label_smoothing}, {"num_items", &cross_entropy_params::num_items}, {"return_grad", &cross_entropy_params::return_grad}, {"numeric_mode", &cross_entropy_params::numeric_mode}, {"device", &cross_entropy_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
+/// Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p * log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
 /// Python: cross_entropy(input, target, weight=None, size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, num_items=None, return_grad=False, numeric_mode=None, device=None). Returns the outputs by name: loss (data), dlogits (data, when given).
 /// Arrays:
 /// - input: (N, V) float32 logits (unnormalized class scores), torch's input.
-/// - target: (N,) integer class indices or ignore_index.
-/// - weight: (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights.
+/// - target: (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class probabilities of each row.
+/// - weight: (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights (with class probabilities each class's term is scaled, and 'mean' divides by the rows).
 /// Outputs:
 /// - loss: A float64 scalar under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'.
 /// - dlogits: (N, V); only with return_grad.
@@ -31507,13 +31510,14 @@ struct linprog_params {
     std::optional<Value> options;  ///< dict or None, default None: scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (with 'simplex' only: True, the default, the first improving variable enters and the method always ends; False, scipy's default, the variable of the most negative reduced cost enters, the first of equal ones, which often takes fewer pivots but can return to a vertex it left on a degenerate problem, until maxiter stops it with status 1); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise.
     std::optional<Value> x0;  ///< None, default None: Must be None.
     std::optional<Value> integrality;  ///< int or array or None, default None: scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far.
+    std::optional<Value> simplex_dual_edge_weight_strategy;  ///< str or None, default None: scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None is 'steepest' (scipy's None is 'steepest-devex', which changes from the one to the other at a point its documentation does not state; that word is refused). The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<linprog_params>(*this, false, {{"method", &linprog_params::method}, {"callback", &linprog_params::callback}, {"options", &linprog_params::options}, {"x0", &linprog_params::x0}, {"integrality", &linprog_params::integrality}, {"numeric_mode", &linprog_params::numeric_mode}, {"device", &linprog_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<linprog_params>(*this, false, {{"method", &linprog_params::method}, {"callback", &linprog_params::callback}, {"options", &linprog_params::options}, {"x0", &linprog_params::x0}, {"integrality", &linprog_params::integrality}, {"simplex_dual_edge_weight_strategy", &linprog_params::simplex_dual_edge_weight_strategy}, {"numeric_mode", &linprog_params::numeric_mode}, {"device", &linprog_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule (or, with options={'bland': False}, the most negative reduced cost); 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
-/// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='highs', callback=None, options=None, x0=None, integrality=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data, when given), lower_marginals (data, when given), upper_residual (data, when given), upper_marginals (data, when given), mip_node_count (data, when given), mip_dual_bound (data, when given), mip_gap (data, when given), digest_ (data), training_digest_ (data).
+/// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='highs', callback=None, options=None, x0=None, integrality=None, *, simplex_dual_edge_weight_strategy=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data, when given), lower_marginals (data, when given), upper_residual (data, when given), upper_marginals (data, when given), mip_node_count (data, when given), mip_dual_bound (data, when given), mip_gap (data, when given), digest_ (data), training_digest_ (data).
 /// Arrays:
 /// - c: The cost of each variable, (n,).
 /// - A_ub: The matrix of the inequalities A_ub x <= b_ub, one row each.
@@ -31643,7 +31647,7 @@ struct minimize_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<minimize_params>(*this, false, {{"fun", &minimize_params::fun}, {"args_2", &minimize_params::args_2}, {"method", &minimize_params::method}, {"jac", &minimize_params::jac}, {"hess", &minimize_params::hess}, {"hessp", &minimize_params::hessp}, {"tol", &minimize_params::tol}, {"callback", &minimize_params::callback}, {"options", &minimize_params::options}, {"factorization_method", &minimize_params::factorization_method}, {"eq_constraint", &minimize_params::eq_constraint}, {"ineq_constraint", &minimize_params::ineq_constraint}, {"hess_exception_strategy", &minimize_params::hess_exception_strategy}, {"hess_min_curvature", &minimize_params::hess_min_curvature}, {"hess_min_denominator", &minimize_params::hess_min_denominator}, {"hess_init_scale", &minimize_params::hess_init_scale}, {"user_objective", &minimize_params::user_objective}, {"numeric_mode", &minimize_params::numeric_mode}, {"device", &minimize_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 /// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=None, tol=None, callback=None, options=None, *, hess_inv0=None, direc=None, scale=None, offset=None, initial_simplex=None, factorization_method=None, eq_constraint=None, ineq_constraint=None, hess_exception_strategy='skip_update', hess_min_curvature=None, hess_min_denominator=1e-08, hess_init_scale='auto', hess_init_matrix=None, hess_strategy=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), grad (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), hess_inv (data, when given), direc (data, when given), nhev (data, when given), hess (data, when given), cg_niter (data, when given), optimality (data, when given), constr_violation (data, when given), maxcv (data, when given), tr_radius (data, when given), constr_penalty (data, when given), barrier_parameter (data, when given), allvecs (data, when given), digest_ (data), training_digest_ (data).
 /// Arrays:
 /// - x0: The starting point, one value for each variable.
@@ -34489,21 +34493,23 @@ namespace pharmacometrics {
 
 /// The parameters of npde (Python's names); a field left unset is not sent: the core's default applies.
 struct npde_params {
-    std::optional<Value> decorr_method;  ///< str, default 'cholesky': 'cholesky' or 'inverse'.
-    std::optional<Value> lloq;  ///< float or None, default None: The lower limit of quantification; observations below it are omitted.
-    std::optional<Value> cens_method;  ///< str, default 'omit': 'omit'.
-    std::optional<Value> ties;  ///< bool, default True: True (an exact bool).
+    std::optional<Value> decorr_method;  ///< str, default 'cholesky': 'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix: the symmetric factor of the polar decomposition of the Cholesky factor is that square root.
+    std::optional<Value> lloq;  ///< float or None, default None: The lower limit of quantification; cens_method says what an observation below it counts as.
+    std::optional<Value> cens_method;  ///< str, default 'omit': What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction; 'ppred', the mean of its simulated values; 'fix', lloq.
+    std::optional<Value> ties;  ///< bool, default True: True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between that and the next, so that no two are tied.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<npde_params>(*this, false, {{"decorr_method", &npde_params::decorr_method}, {"lloq", &npde_params::lloq}, {"cens_method", &npde_params::cens_method}, {"ties", &npde_params::ties}, {"numeric_mode", &npde_params::numeric_mode}, {"device", &npde_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<npde_params>(*this, false, {{"decorr_method", &npde_params::decorr_method}, {"lloq", &npde_params::lloq}, {"cens_method", &npde_params::cens_method}, {"ties", &npde_params::ties}, {"random_state", &npde_params::random_state}, {"numeric_mode", &npde_params::numeric_mode}, {"device", &npde_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
-/// Python: npde(observed, simulated, ids, *, decorr_method='cholesky', lloq=None, cens_method='omit', ties=True, numeric_mode=None, device=None). Returns the outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array, nested: Outputs::nested), npd_tests (array, nested: Outputs::nested).
+/// Python: npde(observed, simulated, ids, *, decorr_method='cholesky', lloq=None, cens_method='omit', ties=True, ipred=None, random_state=None, numeric_mode=None, device=None). Returns the outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array, nested: Outputs::nested), npd_tests (array, nested: Outputs::nested).
 /// Arrays:
 /// - observed: The observed values, one for each record.
 /// - simulated: The simulated values, one row for each replicate and one column for each record.
 /// - ids: The subject of each record.
+/// - ipred: The individual prediction of each record, which cens_method='ipred' needs.
 /// Outputs:
 /// - npde: Normalised prediction distribution errors; NaN for an observation below lloq (omitted, as the npde package's cens_method='omit').
 /// - npd: Normalised prediction discrepancies; NaN for an omitted observation.
@@ -34511,13 +34517,13 @@ struct npde_params {
 /// - pd: Prediction discrepancies; NaN for an omitted observation.
 /// - npde_tests: n, mean, variance, skewness, kurtosis, t_statistic, p_mean, p_variance, w_statistic, p_normality, p_global of npde (Python: a dict of floats by those names).
 /// - npd_tests: The same eleven values of npd.
-inline Outputs npde(const Input &observed, const Input &simulated, const Input &ids, const npde_params &params = npde_params(), const Keywords &keywords = Keywords()) {
+inline Outputs npde(const Input &observed, const Input &simulated, const Input &ids, const Input &ipred = Input(), const npde_params &params = npde_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("pharmacometrics.npde", {{"npde_tests", false, false, 0, "", true, false}, {"npd_tests", false, false, 0, "", true, false}});  // found once per process
-    static const char *const names[] = {"observed", "simulated", "ids"};
-    const Input arrays[] = {observed, simulated, ids};
+    static const char *const names[] = {"observed", "simulated", "ids", "ipred"};
+    const Input arrays[] = {observed, simulated, ids, ipred};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer;
 }
 
@@ -37014,7 +37020,7 @@ namespace signal {
 
 /// The parameters of dwt (Python's names); a field left unset is not sent: the core's default applies.
 struct dwt_params {
-    std::optional<Value> wavelet;  ///< str, required: The wavelet's name: haar, db1 .. db8, sym2, sym3.
+    std::optional<Value> wavelet;  ///< str, required: The wavelet's name: haar, db1 to db38, sym2 to sym20, coif1 to coif17, bior and rbio 1.1, 1.3, 1.5, 2.2, 2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5 and 6.8 (bior2.2, rbio4.4).
     std::optional<Value> mode;  ///< str, default 'symmetric': How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect', 'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two samples) or 'periodization' (periodic, with ceil(n / 2) coefficients).
     std::optional<Value> axis;  ///< int, default -1: The axis to transform along.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -38256,7 +38262,7 @@ namespace signal {
 /// The parameters of firwin_2d (Python's names); a field left unset is not sent: the core's default applies.
 struct firwin_2d_params {
     std::optional<Value> hsize;  ///< list of numbers or tuple of numbers, required: The taps of each dimension.
-    std::optional<Value> window;  ///< str or tuple of numbers, required: Two window names, or (circular) one window: a name, or (name, *parameters).
+    std::optional<Value> window;  ///< str or tuple of numbers, required: Two windows, or (circular) one: each a name, or (name, *parameters).
     std::optional<Value> fc;  ///< float or list of numbers or tuple of numbers or None, default None: The cutoff, or the band edges, in fs's units.
     std::optional<Value> fs;  ///< float, default 2.0: The sampling frequency.
     std::optional<Value> circular;  ///< bool, default False: One design turned about the center, laid out (hsize[1], hsize[0]).
@@ -38266,7 +38272,7 @@ struct firwin_2d_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<firwin_2d_params>(*this, false, {{"hsize", &firwin_2d_params::hsize}, {"window", &firwin_2d_params::window}, {"fc", &firwin_2d_params::fc}, {"fs", &firwin_2d_params::fs}, {"circular", &firwin_2d_params::circular}, {"pass_zero", &firwin_2d_params::pass_zero}, {"scale", &firwin_2d_params::scale}, {"device", &firwin_2d_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
+/// A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
 /// Python: firwin_2d(hsize, window, *, fc=None, fs=2.0, circular=False, pass_zero=True, scale=True, device=None). Returns the array taps (F64 [...]).
 /// Outputs:
 /// - taps: The filter.
@@ -58828,7 +58834,7 @@ namespace stats {
 /// The parameters of multipletests (Python's names); a field left unset is not sent: the core's default applies.
 struct multipletests_params {
     std::optional<Value> alpha;  ///< int or float or bool, default 0.05: Family-wise error rate (or false discovery rate for the 'fdr' methods).
-    std::optional<Value> method;  ///< str, default 'hs': The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs.
+    std::optional<Value> method;  ///< str, default 'hs': The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate, 1 over Grenander's estimate of the p-values' density; every p-value above 0).
     std::optional<Value> maxiter;  ///< int or float or bool or None, default 1: Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage.
     std::optional<Value> is_sorted;  ///< bool or int, default False: The p-values are already sorted ascending.
     std::optional<Value> returnsorted;  ///< bool or int, default False: Return the results in sorted order instead of the input's.
@@ -69855,7 +69861,7 @@ struct covariance_from_diagonal_params {
 /// The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.
 /// Python: covariance_from_diagonal(diagonal, *, device=None). Returns the Covariance that holds parts (array("c")).
 /// Arrays:
-/// - diagonal: The variances, (n,); at most 4096 of them.
+/// - diagonal: The variances, (n,).
 /// Outputs:
 /// - parts: The parts, for the functions of a covariance and for stats.multivariate_normal's cov.
 inline Covariance covariance_from_diagonal(const Input &diagonal, const covariance_from_diagonal_params &params = covariance_from_diagonal_params(), const Keywords &keywords = Keywords()) {
@@ -71483,20 +71489,21 @@ struct density_fit_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<density_fit_params>(*this, false, {{"density", &density_fit_params::density}, {"f0", &density_fit_params::f0}, {"f1", &density_fit_params::f1}, {"f2", &density_fit_params::f2}, {"floc", &density_fit_params::floc}, {"fscale", &density_fit_params::fscale}, {"loc", &density_fit_params::loc}, {"scale", &density_fit_params::scale}, {"method", &density_fit_params::method}, {"a", &density_fit_params::a}, {"b", &density_fit_params::b}, {"device", &density_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
-/// Python: density_fit(density=None, data, args=None, *, f0=None, f1=None, f2=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', a=None, b=None, device=None). Returns the array parameters (F64 [...]).
+/// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+/// Python: density_fit(density=None, data, args=None, *, f0=None, f1=None, f2=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', fargs=None, a=None, b=None, device=None). Returns the array parameters (F64 [...]).
 /// Arrays:
 /// - data: The sample, read as one.
 /// - args: Where the search starts for the first shape parameters; the others start at 1.
+/// - fargs: The first shape parameters held at these values, NaN for one that is searched: SciPy's f0, f1, f2, f3, .. as one array, for a density of many.
 /// Outputs:
 /// - parameters: The shape parameters, loc and scale.
-inline AnyArray density_fit(const Input &data, const Input &args = Input(), const density_fit_params &params = density_fit_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray density_fit(const Input &data, const Input &args = Input(), const Input &fargs = Input(), const density_fit_params &params = density_fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.density_fit");  // found once per process
-    static const char *const names[] = {"data", "args"};
-    const Input arrays[] = {data, args};
+    static const char *const names[] = {"data", "args", "fargs"};
+    const Input arrays[] = {data, args, fargs};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer.take(0);
 }
 
@@ -96718,8 +96725,8 @@ struct pdf_params {
 /// Density of the inverse Wishart distribution (scipy.stats.invwishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
 /// Python: pdf(x, df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The density at each matrix.
 inline AnyArray pdf(const Input &x, const Input &scale, const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
@@ -96748,8 +96755,8 @@ struct logpdf_params {
 /// Logarithm of the density of the inverse Wishart distribution (scipy.stats.invwishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
 /// Python: logpdf(x, df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The logarithm of the density at each matrix.
 inline AnyArray logpdf(const Input &x, const Input &scale, const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
@@ -96778,7 +96785,7 @@ struct mode_params {
 /// Mode of the inverse Wishart distribution (scipy.stats.invwishart.mode): scale / (df + d + 1), float64. Example: stats.invwishart.mode(5, [[2, 1], [1, 2]]) is [[0.25, 0.125], [0.125, 0.25]].
 /// Python: mode(df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The mode.
 inline AnyArray mode(const Input &scale, const mode_params &params = mode_params(), const Keywords &keywords = Keywords()) {
@@ -96809,7 +96816,7 @@ struct rvs_params {
 /// Random draws from the inverse Wishart distribution (scipy.stats.invwishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.invwishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.
 /// Python: rvs(df, scale, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The draws, of the shape size with a matrix along the last two axes.
 inline AnyArray rvs(const Input &scale, const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
@@ -96838,7 +96845,7 @@ struct entropy_params {
 /// Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
 /// Python: entropy(df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The entropy, a number.
 inline AnyArray entropy(const Input &scale, const entropy_params &params = entropy_params(), const Keywords &keywords = Keywords()) {
@@ -96867,7 +96874,7 @@ struct mean_params {
 /// Mean of the inverse Wishart distribution (scipy.stats.invwishart.mean): scale / (df - d - 1), float64; None for df up to d + 1. Example: stats.invwishart.mean(5, [[2, 1], [1, 2]]) is [[1, 0.5], [0.5, 1]].
 /// Python: mean(df, scale, *, device=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The mean; None where there is none.
 inline Outputs mean(const Input &scale, const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
@@ -96896,7 +96903,7 @@ struct var_params {
 /// Variance of each element of the inverse Wishart distribution (scipy.stats.invwishart.var), float64; None for df up to d + 3. Example: stats.invwishart.var(6, [[2, 1], [1, 2]]) is [[8/9, 17/36], [17/36, 8/9]].
 /// Python: var(df, scale, *, device=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The variance of each element; None where there is none.
 inline Outputs var(const Input &scale, const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
@@ -111596,8 +111603,8 @@ struct pdf_params {
 /// Arrays:
 /// - X: The points: the last two axes hold a matrix.
 /// - mean: The mean, a matrix; None is 0.
-/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - colcov: The covariance among the columns, given as rowcov.
 /// Outputs:
 /// - result: The density at each matrix.
 inline AnyArray pdf(const Input &X, const Input &mean = Input(), const Input &rowcov = Input(), const Input &colcov = Input(), const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
@@ -111627,8 +111634,8 @@ struct logpdf_params {
 /// Arrays:
 /// - X: The points: the last two axes hold a matrix.
 /// - mean: The mean, a matrix; None is 0.
-/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - colcov: The covariance among the columns, given as rowcov.
 /// Outputs:
 /// - result: The logarithm of the density at each matrix.
 inline AnyArray logpdf(const Input &X, const Input &mean = Input(), const Input &rowcov = Input(), const Input &colcov = Input(), const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
@@ -111659,8 +111666,8 @@ struct rvs_params {
 /// Python: rvs(mean=None, rowcov=None, colcov=None, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - mean: The mean, a matrix; None is 0.
-/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - colcov: The covariance among the columns, given as rowcov.
 /// Outputs:
 /// - result: The draws, of the shape size with a matrix along the last two axes.
 inline AnyArray rvs(const Input &mean = Input(), const Input &rowcov = Input(), const Input &colcov = Input(), const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
@@ -111688,8 +111695,8 @@ struct entropy_params {
 /// Differential entropy of the matrix normal distribution (scipy.stats.matrix_normal.entropy), float64. Example: stats.matrix_normal.entropy([[1]], [[1]]) is (1 + log(2 pi)) / 2.
 /// Python: entropy(rowcov=None, colcov=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+/// - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - colcov: The covariance among the columns, given as rowcov.
 /// Outputs:
 /// - result: The entropy, a number.
 inline AnyArray entropy(const Input &rowcov = Input(), const Input &colcov = Input(), const entropy_params &params = entropy_params(), const Keywords &keywords = Keywords()) {
@@ -111720,8 +111727,8 @@ struct pdf_params {
 /// Arrays:
 /// - X: The points: the last two axes hold a matrix.
 /// - mean: The mean, a matrix; None is 0.
-/// - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+/// - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - col_spread: The spread among the columns, given as row_spread.
 /// Outputs:
 /// - result: The density at each matrix.
 inline AnyArray pdf(const Input &X, const Input &mean = Input(), const Input &row_spread = Input(), const Input &col_spread = Input(), const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
@@ -111752,8 +111759,8 @@ struct logpdf_params {
 /// Arrays:
 /// - X: The points: the last two axes hold a matrix.
 /// - mean: The mean, a matrix; None is 0.
-/// - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+/// - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - col_spread: The spread among the columns, given as row_spread.
 /// Outputs:
 /// - result: The logarithm of the density at each matrix.
 inline AnyArray logpdf(const Input &X, const Input &mean = Input(), const Input &row_spread = Input(), const Input &col_spread = Input(), const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
@@ -111785,8 +111792,8 @@ struct rvs_params {
 /// Python: rvs(mean=None, row_spread=None, col_spread=None, df=1, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - mean: The mean, a matrix; None is 0.
-/// - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-/// - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+/// - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+/// - col_spread: The spread among the columns, given as row_spread.
 /// Outputs:
 /// - result: The draws, of the shape size with a matrix along the last two axes.
 inline AnyArray rvs(const Input &mean = Input(), const Input &row_spread = Input(), const Input &col_spread = Input(), const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
@@ -114266,7 +114273,7 @@ namespace multivariate_normal {
 
 /// The parameters of pdf (Python's names); a field left unset is not sent: the core's default applies.
 struct pdf_params {
-    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular covariance: the density is that on the subspace it spans, 0 off it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<pdf_params>(*this, false, {{"allow_singular", &pdf_params::allow_singular}, {"device", &pdf_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -114276,7 +114283,7 @@ struct pdf_params {
 /// Arrays:
 /// - x: The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 /// - mean: The mean, a vector or (in one dimension) a number; None is 0.
-/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 /// Outputs:
 /// - result: The density at each point.
 inline AnyArray pdf(const Input &x, const Input &mean = Input(), const Input &cov = Input(), const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
@@ -114297,7 +114304,7 @@ namespace multivariate_normal {
 
 /// The parameters of logpdf (Python's names); a field left unset is not sent: the core's default applies.
 struct logpdf_params {
-    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular covariance: the density is that on the subspace it spans, 0 off it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<logpdf_params>(*this, false, {{"allow_singular", &logpdf_params::allow_singular}, {"device", &logpdf_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -114307,7 +114314,7 @@ struct logpdf_params {
 /// Arrays:
 /// - x: The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 /// - mean: The mean, a vector or (in one dimension) a number; None is 0.
-/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 /// Outputs:
 /// - result: The logarithm of the density at each point.
 inline AnyArray logpdf(const Input &x, const Input &mean = Input(), const Input &cov = Input(), const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
@@ -114342,7 +114349,7 @@ struct cdf_params {
 /// Arrays:
 /// - x: The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 /// - mean: The mean, a vector or (in one dimension) a number; None is 0.
-/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 /// - lower_limit: The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign.
 /// Outputs:
 /// - result: The probability of each box.
@@ -114374,7 +114381,7 @@ struct rvs_params {
 /// Python: rvs(mean=None, cov=None, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - mean: The mean, a vector or (in one dimension) a number; None is 0.
-/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 /// Outputs:
 /// - result: The draws, of the shape size with the coordinates along a last axis.
 inline AnyArray rvs(const Input &mean = Input(), const Input &cov = Input(), const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
@@ -114403,7 +114410,7 @@ struct entropy_params {
 /// Python: entropy(mean=None, cov=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - mean: The mean, a vector or (in one dimension) a number; None is 0.
-/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+/// - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 /// Outputs:
 /// - result: The entropy, a number.
 inline AnyArray entropy(const Input &mean = Input(), const Input &cov = Input(), const entropy_params &params = entropy_params(), const Keywords &keywords = Keywords()) {
@@ -114425,7 +114432,7 @@ namespace multivariate_t {
 /// The parameters of pdf (Python's names); a field left unset is not sent: the core's default applies.
 struct pdf_params {
     std::optional<Value> df;  ///< int or float, default 1: The degrees of freedom, positive; infinity is the normal distribution.
-    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<pdf_params>(*this, false, {{"df", &pdf_params::df}, {"allow_singular", &pdf_params::allow_singular}, {"device", &pdf_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -114435,7 +114442,7 @@ struct pdf_params {
 /// Arrays:
 /// - x: The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 /// - loc: The location, a vector or (in one dimension) a number; None is 0.
-/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 /// Outputs:
 /// - result: The density at each point.
 inline AnyArray pdf(const Input &x, const Input &loc = Input(), const Input &shape = Input(), const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
@@ -114466,7 +114473,7 @@ struct logpdf_params {
 /// Arrays:
 /// - x: The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 /// - loc: The location, a vector or (in one dimension) a number; None is 0.
-/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 /// Outputs:
 /// - result: The logarithm of the density at each point.
 inline AnyArray logpdf(const Input &x, const Input &loc = Input(), const Input &shape = Input(), const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
@@ -114488,7 +114495,7 @@ namespace multivariate_t {
 /// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
 struct cdf_params {
     std::optional<Value> df;  ///< int or float, default 1: The degrees of freedom, positive; infinity is the normal distribution.
-    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
     std::optional<Value> maxpts;  ///< int or None, default None: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions).
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -114500,7 +114507,7 @@ struct cdf_params {
 /// Arrays:
 /// - x: The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 /// - loc: The location, a vector or (in one dimension) a number; None is 0.
-/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 /// - lower_limit: The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign.
 /// Outputs:
 /// - result: The probability of each box.
@@ -114533,7 +114540,7 @@ struct rvs_params {
 /// Python: rvs(loc=None, shape=None, df=1, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - loc: The location, a vector or (in one dimension) a number; None is 0.
-/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 /// Outputs:
 /// - result: The draws, of the shape size with the coordinates along a last axis.
 inline AnyArray rvs(const Input &loc = Input(), const Input &shape = Input(), const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
@@ -114563,7 +114570,7 @@ struct entropy_params {
 /// Python: entropy(loc=None, shape=None, df=1, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - loc: The location, a vector or (in one dimension) a number; None is 0.
-/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+/// - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 /// Outputs:
 /// - result: The entropy, a number.
 inline AnyArray entropy(const Input &loc = Input(), const Input &shape = Input(), const entropy_params &params = entropy_params(), const Keywords &keywords = Keywords()) {
@@ -121836,7 +121843,7 @@ namespace ortho_group {
 
 /// The parameters of rvs (Python's names); a field left unset is not sent: the core's default applies.
 struct rvs_params {
-    std::optional<Value> dim;  ///< int, required: The dimension of the space, at most 1024.
+    std::optional<Value> dim;  ///< int, required: The dimension of the space.
     std::optional<Value> size;  ///< int or tuple of numbers or None, default (1,): The number of matrices, or their shape; one matrix has no axis of its own.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -129662,7 +129669,7 @@ struct bootstrap_params {
     std::optional<Value> batch;  ///< int or None, default None: The number of resamples held in memory at once (SciPy's memory bound): None holds them all; a positive int processes them in groups of at most `batch` (on the device the sorted resamples of 'quantile' and 'trimmed_mean', on the CPU one resample per thread in at most `batch` threads). The answer, its bits included, does not depend on it.
     std::optional<Value> vectorized;  ///< bool or None, default None: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the resamples at once (it is always vectorized).
     std::optional<Value> paired;  ///< bool, default False: Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it.
-    std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
+    std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one bootstrap, all of the same resampled positions.
     std::optional<Value> confidence_level;  ///< float or int, default 0.95: The confidence level of the confidence interval, in (0, 1).
     std::optional<Value> alternative;  ///< str or int, default 'two-sided': 'two-sided', or 'less' (the lower bound -inf) or 'greater' (the upper bound +inf) for a one-sided interval whose other bound is the two-sided interval's at twice the tail.
     std::optional<Value> method;  ///< str or int, default 'BCa': 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife.
@@ -129676,20 +129683,19 @@ struct bootstrap_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"batch", &bootstrap_params::batch}, {"vectorized", &bootstrap_params::vectorized}, {"paired", &bootstrap_params::paired}, {"axis", &bootstrap_params::axis}, {"confidence_level", &bootstrap_params::confidence_level}, {"alternative", &bootstrap_params::alternative}, {"method", &bootstrap_params::method}, {"rng", &bootstrap_params::rng}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"device", &bootstrap_params::device}, {"devices", &bootstrap_params::devices}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
-/// Python: bootstrap(data, statistic, *, n_resamples=9999, batch=None, vectorized=None, paired=False, axis=0, confidence_level=0.95, alternative='two-sided', method='BCa', bootstrap_result=None, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: confidence_interval (array), bootstrap_distribution (data), standard_error (scalar), point_estimate (scalar), sorted_distribution (data), order_low (scalar), order_high (scalar), warning (scalar).
+/// Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+/// Python: bootstrap(data, statistic, *, n_resamples=9999, batch=None, vectorized=None, paired=False, axis=0, confidence_level=0.95, alternative='two-sided', method='BCa', bootstrap_result=None, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: confidence_interval (data), bootstrap_distribution (data), standard_error (data), point_estimate (data), sorted_distribution (data), order_low (data), order_high (data).
 /// Arrays:
-/// - data: A sequence of samples, each a 1-D array of at least two observations: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same length) and 'diff_means' (paired or not). Non-finite values are refused.
+/// - data: A sequence of samples, each an array of at least two observations along `axis`, broadcast against one another along the other axes: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (of the same length; with paired=False its method is 'percentile' or 'basic') and 'diff_means'. Non-finite values are refused.
 /// - bootstrap_result: A previous call's result on the same data and statistic, as SciPy takes it (its `bootstrap_distribution` is read), or that `bootstrap_distribution` array itself: its values come first in the new bootstrap distribution, then `n_resamples` new resamples (0 re-reads the interval with another `method` or `confidence_level` without resampling).
 /// Outputs:
-/// - confidence_interval: The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval; alternative='less' answers low = -inf and 'greater' high = +inf.
-/// - bootstrap_distribution: The bootstrap distribution: the value of the statistic for each resample (bootstrap_result's values first), in resample order.
+/// - confidence_interval: The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval, the two ends along a last axis; alternative='less' answers low = -inf and 'greater' high = +inf.
+/// - bootstrap_distribution: The bootstrap distribution: the value of the statistic for each resample (bootstrap_result's values first), in resample order, along the last axis.
 /// - standard_error: The bootstrap standard error: the sample standard deviation (ddof=1) of the bootstrap distribution.
 /// - point_estimate: This library's field: the statistic on the original samples.
-/// - sorted_distribution: This library's field: the bootstrap distribution sorted ascending.
+/// - sorted_distribution: This library's field: the bootstrap distribution sorted ascending along the last axis.
 /// - order_low: This library's field: the position in sorted_distribution at or below the low end.
 /// - order_high: This library's field: the position in sorted_distribution at or below the high end.
-/// - warning: 1: an end of the interval is NaN (SciPy's DegenerateDataWarning); else 0.
 inline Outputs bootstrap(const std::vector<Input> &data, const Input &bootstrap_result = Input(), const bootstrap_params &params = bootstrap_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.bootstrap");  // found once per process
     std::vector<const char *> names;
@@ -129723,7 +129729,7 @@ struct permutation_test_params {
     std::optional<Value> n_resamples;  ///< int, default 9999: The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once.
     std::optional<Value> batch;  ///< int or None, default None: The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it.
     std::optional<Value> alternative;  ///< str or int, default 'two-sided': The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance.
-    std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
+    std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one test, all of the same rearrangements.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); refused with another statistic, which has no such number.
@@ -129734,14 +129740,14 @@ struct permutation_test_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"permutation_type", &permutation_test_params::permutation_type}, {"vectorized", &permutation_test_params::vectorized}, {"n_resamples", &permutation_test_params::n_resamples}, {"batch", &permutation_test_params::batch}, {"alternative", &permutation_test_params::alternative}, {"axis", &permutation_test_params::axis}, {"rng", &permutation_test_params::rng}, {"random_state", &permutation_test_params::random_state}, {"q_or_prop", &permutation_test_params::q_or_prop}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
-/// Python: permutation_test(data, statistic, *, permutation_type='independent', vectorized=None, n_resamples=9999, batch=None, alternative='two-sided', axis=0, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
+/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+/// Python: permutation_test(data, statistic, *, permutation_type='independent', vectorized=None, n_resamples=9999, batch=None, alternative='two-sided', axis=0, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: statistic (data), pvalue (data), null_distribution (data), count_less (data), count_greater (data).
 /// Arrays:
-/// - data: A sequence of samples, each a 1-D array: two or more for permutation_type='independent'; one (its signs are flipped), or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
+/// - data: A sequence of samples, each an array of at least two observations along `axis`, broadcast against one another along the other axes: two or more for permutation_type='independent'; one (its signs are flipped), or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
 /// Outputs:
 /// - statistic: The observed test statistic of the data.
 /// - pvalue: The p-value for the given alternative.
-/// - null_distribution: The values of the test statistic under the null hypothesis: every distinct rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
+/// - null_distribution: The values of the test statistic under the null hypothesis, along the first axis: every distinct rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
 /// - count_less: This library's field: null values at or below the observed statistic (within the tolerance).
 /// - count_greater: This library's field: null values at or above the observed statistic (within the tolerance).
 inline Outputs permutation_test(const std::vector<Input> &data, const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
@@ -131259,7 +131265,7 @@ struct wasserstein_distance_nd_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<wasserstein_distance_nd_params>(*this, false, {{"device", &wasserstein_distance_nd_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+/// The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
 /// Python: wasserstein_distance_nd(u_values, v_values, u_weights=None, v_weights=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - u_values: The points of the first distribution, one a row, or a vector of values.
@@ -132966,7 +132972,7 @@ namespace special_ortho_group {
 
 /// The parameters of rvs (Python's names); a field left unset is not sent: the core's default applies.
 struct rvs_params {
-    std::optional<Value> dim;  ///< int, required: The dimension of the space, at most 1024.
+    std::optional<Value> dim;  ///< int, required: The dimension of the space.
     std::optional<Value> size;  ///< int or tuple of numbers or None, default (1,): The number of matrices, or their shape; one matrix has no axis of its own.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -141778,7 +141784,7 @@ namespace unitary_group {
 
 /// The parameters of rvs (Python's names); a field left unset is not sent: the core's default applies.
 struct rvs_params {
-    std::optional<Value> dim;  ///< int, required: The dimension of the space, at most 1024.
+    std::optional<Value> dim;  ///< int, required: The dimension of the space.
     std::optional<Value> size;  ///< int or tuple of numbers or None, default (1,): The number of matrices, or their shape; one matrix has no axis of its own.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -145235,8 +145241,8 @@ struct pdf_params {
 /// Density of the Wishart distribution (scipy.stats.wishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
 /// Python: pdf(x, df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The density at each matrix.
 inline AnyArray pdf(const Input &x, const Input &scale, const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
@@ -145265,8 +145271,8 @@ struct logpdf_params {
 /// Logarithm of the density of the Wishart distribution (scipy.stats.wishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
 /// Python: logpdf(x, df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The logarithm of the density at each matrix.
 inline AnyArray logpdf(const Input &x, const Input &scale, const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
@@ -145295,7 +145301,7 @@ struct mode_params {
 /// Mode of the Wishart distribution (scipy.stats.wishart.mode): (df - d - 1) scale, float64; None for df below d + 1. Example: stats.wishart.mode(4, [[2, 1], [1, 2]]) is [[2, 1], [1, 2]].
 /// Python: mode(df, scale, *, device=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The mode; None where there is none.
 inline Outputs mode(const Input &scale, const mode_params &params = mode_params(), const Keywords &keywords = Keywords()) {
@@ -145326,7 +145332,7 @@ struct rvs_params {
 /// Random draws from the Wishart distribution (scipy.stats.wishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.wishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.
 /// Python: rvs(df, scale, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The draws, of the shape size with a matrix along the last two axes.
 inline AnyArray rvs(const Input &scale, const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
@@ -145355,7 +145361,7 @@ struct entropy_params {
 /// Differential entropy of the Wishart distribution (scipy.stats.wishart.entropy), float64. Example: stats.wishart.entropy(2, 1) is 1 + log(2).
 /// Python: entropy(df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The entropy, a number.
 inline AnyArray entropy(const Input &scale, const entropy_params &params = entropy_params(), const Keywords &keywords = Keywords()) {
@@ -145384,7 +145390,7 @@ struct mean_params {
 /// Mean of the Wishart distribution (scipy.stats.wishart.mean): df scale, float64. Example: stats.wishart.mean(3, [[2, 1], [1, 2]]) is [[6, 3], [3, 6]].
 /// Python: mean(df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The mean.
 inline AnyArray mean(const Input &scale, const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
@@ -145413,7 +145419,7 @@ struct var_params {
 /// Variance of each element of the Wishart distribution (scipy.stats.wishart.var), float64. Example: stats.wishart.var(3, [[2, 1], [1, 2]]) is [[24, 15], [15, 24]].
 /// Python: var(df, scale, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+/// - scale: The scale: a positive definite matrix, its diagonal, or a number.
 /// Outputs:
 /// - result: The variance of each element.
 inline AnyArray var(const Input &scale, const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
