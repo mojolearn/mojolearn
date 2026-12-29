@@ -37,10 +37,10 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     var E = ex.alloc(B * ets_final_width(1))
     ets_team_fit(ex, Y, F, I, E, B, n, h, ival(ip, 5),
                  ets_fit_args(ival(ip, 6), fp, ival(ip, 9) if len(ip) == 10 else ETS_FAST_STALL_ITERS))
+    ex.download_async(fptr(addrs[1], "forecast"), F, B * h)
+    ex.download_async(fptr(addrs[2], "info"), I, B * 10)
+    ex.download_async(fptr(addrs[4], "final states"), E, B * ets_final_width(1))
     ex.sync()
-    ex.download(fptr(addrs[1], "forecast"), F, B * h)
-    ex.download(fptr(addrs[2], "info"), I, B * 10)
-    ex.download(fptr(addrs[4], "final states"), E, B * ets_final_width(1))
     return B * h
 
 

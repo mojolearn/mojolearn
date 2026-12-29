@@ -1972,7 +1972,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         nothing: Program.fit refuses a recording one, so no graph is there to tell.)"""
         self.step_marks.append(_StepMark(len(self.tape._nodes), slots^))
 
+    @always_inline
     def _settle_steps(mut self) raises:
+        """`_settle_marked` when a step was marked: the one length test stands at each caller (every `op`, read-back
+        and backward), so a session that made no step since its graph was last used makes no call for it."""
+        if len(self.step_marks) != 0:
+            self._settle_marked()
+
+    def _settle_marked(mut self) raises:
         """Tell the tape of the steps marked since it was last told (`Tape.written_by_steps`: one walk over the graph's
         nodes for every parameter of every mark), so that a backward that needs the old words is refused and a
         parameter's view reads the new ones (`Tape.refresh_views`). One length test for a graph that is differentiated,

@@ -159,11 +159,12 @@ def garch_sim_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -
     if mode == GSIM_MODE_FORECAST:
         # every (series, step) mean over its paths: one element each, the paths folded ascending
         ex.launch[OP_GARCH_SIM_MEAN](a, B * L)
-    ex.sync()
-    ex.download(fptr(addrs[3], "values"), V, paths * L)
-    ex.download(fptr(addrs[4], "volatility or variance"), W, paths * L)
+    # every copy behind the one wait
+    ex.download_async(fptr(addrs[3], "values"), V, paths * L)
+    ex.download_async(fptr(addrs[4], "volatility or variance"), W, paths * L)
     if mode == GSIM_MODE_FORECAST:
-        ex.download(fptr(addrs[5], "mean variance"), M, B * L)
+        ex.download_async(fptr(addrs[5], "mean variance"), M, B * L)
+    ex.sync()
     _ = len(table)
     return paths
 
@@ -200,9 +201,9 @@ def garch_scale_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
     a.f4 = Float32(nl)
     a.f5 = Float32(kx)
     ex.launch[OP_GARCH_SCALE](a, B)
+    ex.download_async(fptr(addrs[2], "scales"), a.p1, B)
+    ex.download_async(fptr(addrs[3], "scaled series"), a.p3, B * n)
     ex.sync()
-    ex.download(fptr(addrs[2], "scales"), a.p1, B)
-    ex.download(fptr(addrs[3], "scaled series"), a.p3, B * n)
     _ = len(windows.words)  # read by the upload through its address
     return B
 
@@ -244,8 +245,8 @@ def garch_mean_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises 
     a.i5 = stride
     a.i6 = windows.longest
     ex.launch[OP_GARCH_MEAN](a, B)
+    ex.download_async(fptr(addrs[4], "mean"), a.p3, B * h)
+    ex.download_async(fptr(addrs[5], "variance"), a.p4, B * h)
     ex.sync()
-    ex.download(fptr(addrs[4], "mean"), a.p3, B * h)
-    ex.download(fptr(addrs[5], "variance"), a.p4, B * h)
     _ = len(windows.words)  # read by the upload through its address
     return B

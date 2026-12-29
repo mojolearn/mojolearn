@@ -530,6 +530,7 @@ def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[
     Adamax, NAdam), on every column together. Per step, on the host: about 2
     log2(t) products where there were two; nothing per element. NAdam's mu
     product is torch's own running state and stays one."""
+    # the power of t is the optimizer's identity contract (training/IDENTICAL_OPTIMIZER_CONTRACT.md 5.1: a step's correction depends on t alone, so a fit, a hand-stepped optimizer and a resumed checkpoint give the same words); its cost is host scalar products only (about 2 log2 t a step), no launch, read or allocation
     var f5 = Float32(0.0)
     var f6 = Float32(0.0)
     var f7 = cfg.f7

@@ -47,7 +47,7 @@ def _path_bounds[E: Exec](mut ex: E, interval: Args, info_at: Int, levels: List[
     if len(levels) != interval.i3 or paths < 1 or paths > ETS_PATHS_MAX:
         raise Error("ets interval: requires the levels as floats and 1 to 16777216 paths")
     var info = fptr(info_at, "info")
-    var rows = List[Float32]()
+    var rows = List[Float32](capacity=B)
     for b in range(B):  # driver-loop: over the series' models
         if ets_form_trend(Int(ld(info, b * 10 + ETS_INFO_FORM))) == ETS_TREND_M:
             rows.append(Float32(b))
@@ -227,8 +227,8 @@ def croston_scores_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     c.i1 = W
     c.i2 = H
     ex.launch[OP_CROSTON_SCORES](c, B * W * H)
+    ex.download_async(fptr(addrs[1], "scores"), c.p2, B * W * H)
     ex.sync()
-    ex.download(fptr(addrs[1], "scores"), c.p2, B * W * H)
     return B
 
 

@@ -182,9 +182,9 @@ def prophet_features[E: Exec](mut ex: E, addrs: List[Int], N: Int, ns: Int, star
     var frac = _f32p(addrs[3], "frac")
     var cols = max(ns, 1)
     var on = prophet_features_on(ex, addrs[0], addrs[1], N, ns, start_f, scale_f)
+    ex.download_async(tsc, on[0], N)
+    ex.download_async(frac, on[1], N * cols)
     ex.sync()
-    ex.download(tsc, on[0], N)
-    ex.download(frac, on[1], N * cols)
     return 0
 
 
