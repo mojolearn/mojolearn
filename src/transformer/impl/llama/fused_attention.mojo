@@ -8012,9 +8012,6 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                     var af = _amma_load_t(wT.unsafe_offset((k8 * 8) * WST).unsafe_offset(fr * 8), WST)
                     var bf = _amma_load_t(kv.unsafe_offset((fc * 8) * VST).unsafe_offset(k8 * 8), VST)
                     cacc[q] = _amma_mma(af, bf, cacc[q])
-                    comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                        # Check arm: perturbs every matrix context step (must FAIL).
-                        cacc[q] = cacc[q] * Float32(1.0000001)
                 else:
                     var t = tf0 + frow
                     if t < l:
@@ -8176,10 +8173,7 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
                     var bf = _amma_load_t(vb.unsafe_offset((fk * 8) * VST).unsafe_offset(8 * p8), VST)
                     acc = _amma_mma(af, bf, acc)
                 comptime for e in range(2):
-                    comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                        tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e] * Float32(1.0000001)
-                    else:
-                        tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
+                    tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
             else:
                 comptime for e in range(2):
                     var rl = fr * 8 + frow
