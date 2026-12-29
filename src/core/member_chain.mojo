@@ -46,12 +46,12 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_read_view,
 )
 from core.member_device_io import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
-from core.member_families import MEMBER_FAMILY_PREP
+from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_TEXT_FEATURES
 from core.member_dtypes import member_dtype_bytes
 from core.member_notices import member_notices_take
 from core.prep_kinds import PREP_KIND_SC_POINTWISE, PREP_KIND_ONEHOT, PREP_KIND_SPLINE, PREP_KIND_IMPUTER
 from core.member_abi import MEMBER_CAN_X_CSR
-from core.member_csr_x import CsrStep
+from core.member_csr_x import CsrStep, member_csr_mark
 from core.result_array import ResultArray
 from core.sparse_result import dense_result_take
 
@@ -94,7 +94,10 @@ struct MemberChain(Copyable, Movable, Defaultable):
 
 def _writes_csr(plan: MemberPlan) -> Bool:
     """A preprocessing step made to answer a sparse matrix whose member writes it as one (x_prep/prep_member.mojo
-    `_csr_answer`): OneHotEncoder, SplineTransformer, MissingIndicator. (A composition that answers one writes dense rows.)"""
+    `_csr_answer`): OneHotEncoder, SplineTransformer, MissingIndicator; and TfidfTransformer (tokenizer/
+    text_features_member.mojo `_step_answer`). (A composition that answers one writes dense rows.)"""
+    if plan.answers_sparse and plan.family == MEMBER_FAMILY_TEXT_FEATURES:
+        return True
     if not plan.answers_sparse or plan.family != MEMBER_FAMILY_PREP or len(plan.params) == 0:
         return False
     var kind = Int(plan.params[0])
@@ -205,6 +208,7 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
     var n = x.rows
     var t = member_call_staged(plan, state)
     t.x = x
+    member_csr_mark(t)  # (a composition's own sparse X, to its first step: one bit test)
     var back = List[Float32]()
     if member_is_handoff(x) and not member_device_x(mask, operation):
         # THE FALLBACK (no chain makes it: a slot is handed only to a step that reads it on the device), counted
@@ -245,6 +249,7 @@ def member_step_csr(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, mut 
         back = List[Float32](length=max(x.x.rows * x.x.cols, 1), fill=Float32(0.0))
         member_handoff_read_view(plan.route, x.x, Int(back.unsafe_ptr()))
         t.x = MemberMatrix(Int(back.unsafe_ptr()), x.x.rows, x.x.cols)
+    member_csr_mark(t)
     var fields = List[ResultArray]()
     t.result_sink = Int(MutPointer(to=fields))  # (the member ABI's one form of a result list; read after the call)
     _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)

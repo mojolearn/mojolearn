@@ -29,6 +29,7 @@ DictVectorizer) are the option words the records hook packed.
   q0 fit -> self          q1 transform -> CSR          q2 fit_transform -> CSR       q3 inverse_transform -> lists
   q4 get_feature_names_out -> texts                    q5 restrict (DictVectorizer) -> self
   q6 partial_fit (HashingVectorizer) -> self
+TfidfTransformer also answers FIT and a TRANSFORM with no query, as a step of a composition (`_step_answer`).
 A CSR answer is the blocks indptr (I64, rows + 1), indices (I32, each row ascending), data (word 16's type) and shape (I64 [2]);
 DictVectorizer with sparse=False answers the dense block (F64 rows x columns) instead.
 
@@ -57,7 +58,9 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_X_CSR, member_call_from_spans,
     member_unsupported, member_publish,
 )
+from core.member_abi import MEMBER_CAN_FIT, MEMBER_CAN_X_CSR, MEMBER_HOME_HOST, MEMBER_IGNORES_Y, MEMBER_OP_FIT
 from core.member_call_words import member_option_span
+from core.sparse_result import sparse_csr_words
 from core.member_abi import member_dtype_bytes
 from core.member_convert import member_convert  # the answer in the type `dtype` asks
 from core.member_families import MEMBER_FAMILY_TEXT_FEATURES
@@ -135,6 +138,7 @@ comptime TF_SCALAR_COUNT = 6                        # [fitted, columns, fixed, n
 
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_X_AS_GIVEN
     | MEMBER_Y_AS_GIVEN | MEMBER_GIL_FREE)
+comptime _STEP_BITS = MEMBER_CAN_FIT | MEMBER_IGNORES_Y | MEMBER_CAN_X_CSR
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -1329,10 +1333,70 @@ def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
 
 
+def _asked_kind(call: _CallPtr) raises -> Int:
+    """The kind of the state asked, or of the NEW words of one not made yet (-1: neither is given)."""
+    if call[].state != 0:
+        return _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+    if call[].params and call[].param_count >= 1:
+        return Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
+    return -1
+
+
+def _step_outputs(call: _CallPtr) raises:
+    """OUTPUTS of TfidfTransformer's transform, whose width is its X's; every other class's outputs are data-sized."""
+    if _asked_kind(call) != TF_KIND_TFIDF_TRANSFORMER or call[].flags != MEMBER_OP_TRANSFORM:
+        raise Error("NotImplementedError: mojolearn core: a TEXT_FEATURES member's outputs are data-sized: call the "
+            + "method with mojolearn_member_call_named and read its RESULT")
+    call[].out_cols = call[].x.cols
+    if call[].state != 0:
+        var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+        if slot[].fitted:
+            call[].out_cols = slot[].n_features_in
+    call[].out_dtype = MEMBER_F32
+
+
+def _step_answer(slot: _SlotPtr, call: _CallPtr) raises:
+    """TfidfTransformer's TRANSFORM as a step of a composition: the weights' own float32 words. With no dst, the CSR as the
+    four fields of the caller's result list (what a next step that reads a CSR is handed, core/member_chain.mojo
+    `member_step_csr`); else the dense rows, each written by one host task: its zeros, then its stored entries."""
+    _transformer_transform(slot, call)
+    var rows = Int(slot[].shape[0])
+    var cols = Int(slot[].shape[1])
+    if not call[].dst.given() and call[].result_sink != 0:
+        sparse_csr_words(call[].result_sink, rows, cols, slot[].indptr, slot[].indices, slot[].weights)
+        return
+    var dst = call[].dst
+    if dst.home != MEMBER_HOME_HOST or (dst.dtype & 255) != MEMBER_F32 or dst.rows != rows or dst.cols != cols:
+        raise Error("TypeError: a TfidfTransformer member writes transform as host float32 rows of X's " + String(cols)
+            + " columns")
+    if rows * cols == 0:
+        return
+    var base = _view_address(dst, 4)
+    var stride = dst.stride
+    var ptr_at = Int(slot[].indptr.unsafe_ptr())
+    var ind_at = Int(slot[].indices.unsafe_ptr())
+    var val_at = Int(slot[].weights.unsafe_ptr())
+
+    def _row(r: Int) {imm base, imm stride, imm cols, imm ptr_at, imm ind_at, imm val_at}:
+        var into = _F32P(unsafe_from_address=base + 4 * r * stride)
+        for j in range(cols):  # one row's columns
+            into[unsafe_offset=j] = Float32(0)
+        var ptr = _I64P(unsafe_from_address=ptr_at)
+        for k in range(Int(ptr[unsafe_offset=r]), Int(ptr[unsafe_offset=r + 1])):  # one row's stored entries
+            var c = Int(_I32P(unsafe_from_address=ind_at)[unsafe_offset=k])
+            into[unsafe_offset=c] += _F32P(unsafe_from_address=val_at)[unsafe_offset=k]  # (a place stored twice: their sum)
+
+    host_parallelize(_row, rows, rows * cols)
+    _ = len(slot[].weights)  # read through its address by the tasks above
+
+
 def _tf_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _CAPABILITIES
+        # TfidfTransformer's X is a matrix, so it is a step of a composition too (lane w1095: FIT, and TRANSFORM with no
+        # query, `_step_answer`); the other classes' X is texts or records, which no composition's X holds
+        var kind = _asked_kind(call)
+        return _CAPABILITIES | (_STEP_BITS if kind == TF_KIND_TFIDF_TRANSFORMER or kind < 0 else 0)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -1341,8 +1405,8 @@ def _tf_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
-        raise Error("NotImplementedError: mojolearn core: a TEXT_FEATURES member's outputs are data-sized: call the "
-            + "method with mojolearn_member_call_named and read its RESULT")
+        _step_outputs(call)
+        return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)
@@ -1351,6 +1415,12 @@ def _tf_member(operation: Int, address: Int) raises -> Int:
         _import(slot, call)
         return 0
     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        if slot[].kind == TF_KIND_TFIDF_TRANSFORMER and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
+            if operation == MEMBER_OP_FIT:
+                _transformer_fit(slot, call)
+            if operation == MEMBER_OP_TRANSFORM or call[].fit_output == MEMBER_OP_TRANSFORM:
+                _step_answer(slot, call)
+            return 0
         member_unsupported(tf_kind_name(slot[].kind), operation)
     _call(slot, call, call[].block)
     return 0

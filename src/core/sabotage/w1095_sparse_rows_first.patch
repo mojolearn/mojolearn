@@ -1,0 +1,12 @@
+diff --git a/core/member_csr_x.mojo b/core/member_csr_x.mojo
+--- a/core/member_csr_x.mojo
++++ b/core/member_csr_x.mojo
+@@ -75,7 +75,7 @@ struct CsrRows(Movable):
+
+             def copy(t: Int) {imm rows, imm sp, imm si, imm sv, imm dp, imm di, imm dv, imm chunk, imm count}:
+                 for i in range(t * chunk, min(count, t * chunk + chunk)):  # this task's drawn rows
+-                    var begin = Int(sp.unsafe_load(Int(rows.unsafe_load(i))))
++                    var begin = Int(sp.unsafe_load(0))  # SABOTAGE (w1095-sparse-rows-first): every drawn row holds X's first entries
+                     var at = Int(dp.unsafe_load(i))
+                     for e in range(Int(dp.unsafe_load(i + 1)) - at):
+                         di.unsafe_store(at + e, si.unsafe_load(begin + e))
