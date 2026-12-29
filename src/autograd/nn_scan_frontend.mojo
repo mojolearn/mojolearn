@@ -15,6 +15,7 @@ from sequence.exec_trait import Exec
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram
 from autograd.nn_scan import OPS_SCAN, OPS_SCAN_CKPT, scan_encode, scan_check_binding, scan_check_cell
+from autograd.program_states import program_carried
 from autograd.rankn import ShapeN
 
 
@@ -106,7 +107,7 @@ def session_scan[E: Exec & Movable & Deinitable, KIND: Int](
         cell = s[].program(pid)
     else:
         var c = ops_session[E, KIND](cell_sid)
-        cell = c[].program(pid)
+        cell = program_carried(c[].program(pid), String("scan"))  # lane w1098: it may outlive the session it came from
     if params_given:
         return scan_session(s[], cell, xs, states, lengths, params, reverse, counter, checkpoint_every)
     if cell_sid != sid and len(cell.params) > 0:

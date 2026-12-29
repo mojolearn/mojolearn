@@ -12,12 +12,11 @@
 # core/model_verify_report.mojo `verify_report_text`, the one writer every sidecar uses.
 from sequence.exec_trait import Exec
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED
-from autograd.ops_api import ops_session
+from autograd.ops_api import OpsSession, ops_session
 from autograd.program import PROGRAM_IN_IDS, same_shape, shape_text
 from autograd.program_io import HostArray, ProgramInput
 from autograd.program_entries import program_execute_prepare, program_execute_run
-from autograd.model_checkpoint import ops_save_program_sha256
-from autograd.program import program_words
+from autograd.model_checkpoint import ops_load_program, ops_save_program_sha256
 from autograd.model_verify import verify_digest, verify_program_info, verify_fill
 from core.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
 from std.os import remove
@@ -136,6 +135,21 @@ def program_verify_report[E: Exec & Movable & Deinitable, KIND: Int](
                               input_json, output_json)
 
 
+def _report_copy_end[E: Exec & Movable & Deinitable](mut s: OpsSession[E], runs: Int, pid: Int, kept: Int):
+    """The copy of the program that a save read back for its report (`runs`, when it is not `pid` itself), dropped: its
+    parameters, the program, and the states its load made (those from `kept` on). Never raises: the file is written."""
+    if runs == pid:
+        return
+    try:
+        var copy = s.program(runs)
+        s.program_free(runs)
+        for k in range(len(copy.params)):  # driver-loop: over the copy's parameters
+            s.free(copy.params[k])
+    except:
+        pass
+    s.fnn.free_kept(kept)
+
+
 def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, file: String, input_names: List[String], output_names: List[String],
     version: String, platform: String, replay: Bool,
@@ -145,8 +159,6 @@ def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
     `output_names` are empty to use input<k> and output<k>. With `replay`
     False only the program file is written, and a sidecar left by an earlier
     save of the same path is removed (it would describe other bytes)."""
-    var s = ops_session[E, KIND](sid)
-    var p = s[].program(pid)
     # The file's SHA-256 and byte count come from the bytes as they are
     # written, and kind / description hash from the program's own words, so
     # the file is not read back twice (row N167).
@@ -156,15 +168,24 @@ def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
         if exists(sidecar):
             remove(sidecar)
         return
-    var words = program_words(p)
-    var model = verify_program_info(words[0], words[1])
+    var model = verify_program_info(sha.ints, sha.floats)
     var basename = file.split("/")
     var report: String
+    # lane w1098: a program that changes an estimator of the caller's own when it runs (a fit called on it) would leave
+    # that estimator fitted on the report's made-up inputs. Its report runs the program the file holds, read back into
+    # this session, whose estimator is a copy; what the load made is freed after. One test for every other program
+    var runs = pid
+    var s = ops_session[E, KIND](sid)
+    var kept = len(s[].fnn.kept_states)
     try:
-        report = program_verify_report[E, KIND](sid, pid, String(basename[len(basename) - 1]), model[0], sha[0],
-                                                sha[1], model[1], input_names, output_names, version, platform,
+        if sha.changes:
+            runs = ops_load_program[E, KIND](sid, file)
+        report = program_verify_report[E, KIND](sid, runs, String(basename[len(basename) - 1]), model[0], sha.sha256,
+                                                sha.nbytes, model[1], input_names, output_names, version, platform,
                                                 String(""), 0, VerifyGiven())
+        _report_copy_end(s[], runs, pid, kept)
     except error:
+        _report_copy_end(s[], runs, pid, kept)
         # lane w933a (round r47, identity.w884.composition-sparse-program): the report runs the program on made-up
         # inputs, every integer one all zeros, and a function node may refuse them (zeros are no CSR offsets). The
         # refusal read as if a run on the caller's own arrays had failed. An older report describes other bytes

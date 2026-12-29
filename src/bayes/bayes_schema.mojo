@@ -55,7 +55,7 @@ from core.cluster_member_words import member_words_append_f32, member_words_f32_
 from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
 from std.memory import bitcast, unsafe_memcpy
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import UmRecord, um_plan_header, um_record_value
+from usermodel.lower import UmRecord, um_derived_record, um_plan_header, um_record_value
 from usermodel.words import UH_CONST, UH_NCONST, UH_NIN
 
 #: The kinds of family 49 (module note).
@@ -269,6 +269,7 @@ comptime _TREE_DICT = 22
 comptime _NODE_INT = 0
 comptime _NODE_FLOAT = 1
 comptime _NODE_BOOL = 2
+comptime _NODE_TEXT = SCHEMA_VALUE_TEXT
 
 
 def _node_kind(value: SchemaValue, j: Int) -> Int:
@@ -339,10 +340,21 @@ def bayes_program_record_plan(value: SchemaValue, who: String, mut wide: Program
     return bayes_program_record(value, who).lowered(List[Int](), wide)
 
 
+def _tree_listed(value: SchemaValue, j: Int, count: Int) -> Bool:
+    """Whether node j is a tuple or a list of `count` items."""
+    var kind = _node_kind(value, j)
+    return (kind == _TREE_TUPLE or kind == _TREE_LIST) and _node_count(value, j) == count
+
+
 def bayes_program_record(value: SchemaValue, who: String) raises -> UmRecord:
-    """The record of a program given as a TREE, read out of its nodes once."""
+    """The record of a program given as a TREE, read out of its nodes once: the tuple (int_words, float_words,
+    parameters), or (lane w1098: a program loaded from a file holds the models it solves this way,
+    autograd/program_states.mojo) the list of the three, or [form, that list], a derived form of it."""
     var n = len(value.numbers)
-    if n == 0 or len(value.exact) != 2 * n or _node_kind(value, 0) != _TREE_TUPLE or _node_count(value, 0) != 3:
+    var whole = n > 0 and len(value.exact) == 2 * n
+    var derived = whole and _tree_listed(value, 0, 2) and n > 2 and _node_kind(value, 1) == _NODE_TEXT
+    var root = 2 if derived else 0
+    if not whole or not _tree_listed(value, root, 3):
         raise Error("TypeError: " + who + ": a program record is the tuple (int_words, float_words, parameters)")
     var xi = List[Int64]()
     var xf = List[Float32]()
@@ -351,10 +363,13 @@ def bayes_program_record(value: SchemaValue, who: String) raises -> UmRecord:
     var unused_i = List[Int64]()
     var given = ProgramLiterals()  # the numbers of float_words
     var unused = ProgramLiterals()  # (a program's tensors are float32)
-    var at = _record_numbers(value, 1, who, "int_words", xi, unused_f, unused, True)
+    var at = _record_numbers(value, root + 1, who, "int_words", xi, unused_f, unused, True)
     at = _record_numbers(value, at, who, "float_words", unused_i, xf, given, False)
     _ = _record_numbers(value, at, who, "parameters", unused_i, params, unused, False)
-    return UmRecord(xi^, xf^, params^, given^, who + ": the program record")
+    var record = UmRecord(xi^, xf^, params^, given^, who + ": the program record")
+    if derived:
+        return um_derived_record(record^, value.texts[1])
+    return record^
 
 
 def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

@@ -76,9 +76,9 @@ from autograd.ops_api import ops_session, OpsSession
 from autograd.optim import optimizer_slots
 from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras
 from autograd.program import (
-    OpsProgram, _Reader, _put_shape, program_words, program_from_words, same_shape, PROGRAM_PARAM_WEIGHT,
-    PROGRAM_PARAM_STATE_WORDS,
+    OpsProgram, _Reader, _put_shape, same_shape, PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE_WORDS,
 )
+from autograd.program_states import ProgramStates  # lane w1098: the states the graph's nodes name, by value
 from autograd.rankn import ShapeN
 from autograd.batch_source import (
     batch_source_field_name, BS_FIELD_STEPS, BS_FIELD_TARGETS, ProgramTrainingSource, program_training_source_refuse,
@@ -146,7 +146,8 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("RuntimeError: mojolearn core: a training checkpoint holds a source position or an array "
                     + "position, not both")
     var s = ops_session[E, KIND](sid)
-    var p = s[].program(pid)
+    var states = ProgramStates()
+    var p = states.captured(s[].program(pid))
     var oi = s[]._opt_index(optimizer)
     var grouped = s[].opts[oi].pg >= 0
     if source.present and (len(source.inputs) < 1 or len(source.inputs) > _PT_SOURCE_FIELDS_MAX):
@@ -186,7 +187,7 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
     ck.v_state = List[Float32](length=n, fill=Float32(0))
     for k in range(len(handles)):  # driver-loop: over parameter downloads
         s[].download(handles[k], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
-    var words = program_words(p)
+    var words = states.words(p)
     ck.ext_ints.append(Int64(len(words[0])))
     ck.ext_ints.append(Int64(len(words[1])))
     ck.ext_ints.append(Int64(len(p.params)))
@@ -396,7 +397,8 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
     for k in range(nf):  # driver-loop: over serialized graph float words
         xf.append(ck.ext_floats[float_at + k])
     float_at += nf
-    var p = program_from_words(xi, xf, what)
+    var states = ProgramStates()
+    var p = states.read_record(xi, xf, what)
     if len(p.params) != n_refs:
         raise Error(what + ": the graph's parameter count does not match its references")
     for k in range(n_refs):  # driver-loop: over validated parameter references
@@ -528,6 +530,7 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
     var s = ops_session[E, KIND](sid)
     if s[].recording():
         raise Error("ValueError: Session.load_training loads into an inference session (record=False)")
+    p = states.bound(p, String("Session.load_training"))  # (every other record was checked above; frees its own refusal)
     var handles = List[Int]()
     var pid = 0
     var added_opts = len(s[].opts)
@@ -601,5 +604,7 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
             s[].program_free(pid)
         for k in range(len(handles)):  # driver-loop: over partial parameter uploads
             s[].free(handles[k])
+        states.release()
         raise error
+    states.keep_in(s[].fnn)
     return out^

@@ -8,7 +8,8 @@
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.ops_api import ops_session
-from autograd.program import OpsProgram, _Reader, _put_shape, program_words, program_from_words, same_shape
+from autograd.program import OpsProgram, _Reader, _put_shape, program_words, same_shape
+from autograd.program_states import ProgramStates  # lane w1098: the states the components' nodes name, by value
 from autograd.program_control import _signature
 from autograd.control_training_checkpoint import ControlTraining, save_control_training, read_control_training, restore_control_training
 from autograd.rankn import ShapeN
@@ -44,6 +45,10 @@ def control_save[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("ValueError: while_loop body must return one tensor per input")
     if len(programs[1].outs) != 1:
         raise Error("ValueError: control-flow condition must return one scalar")
+    # lane w1098: one table for the file, before the first component, so an estimator that two components name is one
+    var states = ProgramStates()
+    for j in range(len(programs)):  # driver-loop: over control components
+        programs[j] = states.captured(programs[j])
     var handles = List[Int]()
     var shapes = List[ShapeN]()
     var kinds = List[Int]()
@@ -85,7 +90,11 @@ def control_save[E: Exec & Movable & Deinitable, KIND: Int](
     for k in range(len(handles)):  # driver-loop: over unique parameter downloads
         s[].download(handles[k], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
     for j in range(len(programs)):  # driver-loop: over serialized control components
-        var words = program_words(programs[j])
+        var words: Tuple[List[Int64], List[Float32]]
+        if j == 0:
+            words = states.words(programs[j])
+        else:
+            words = program_words(programs[j])
         ck.ext_ints.append(Int64(len(words[0])))
         ck.ext_ints.append(Int64(len(words[1])))
         ck.ext_ints.append(Int64(len(programs[j].params)))
@@ -150,6 +159,7 @@ def control_load[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: Stri
         raise Error(what + ": invalid parameter-free storage")
     var components = 2 if kind == 1 else 3
     var programs = List[OpsProgram]()
+    var states = ProgramStates()  # (the file's one table: the first component's record holds it)
     var float_at = 0
     var used = List[Bool](length=count, fill=False)
     for j in range(components):  # driver-loop: over control component records
@@ -174,7 +184,7 @@ def control_load[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: Stri
         for k in range(nf):  # driver-loop: over serialized graph scalar metadata
             xf.append(ck.ext_floats[float_at + k])
         float_at += nf
-        var p = program_from_words(xi, xf, what)
+        var p = states.read_record(xi, xf, what)
         if len(p.params) != nk:
             raise Error(what + ": parameter reference count does not match graph")
         for k in range(nk):  # driver-loop: over validated parameter references
@@ -198,6 +208,8 @@ def control_load[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: Stri
     var s = ops_session[E, KIND](sid)
     if s[].recording():
         raise Error("ValueError: control programs load into an inference session")
+    for j in range(components):  # driver-loop: over control components (a refusal frees the states made for them)
+        programs[j] = states.bound(programs[j], String("Session.load_control"))
     var handles = List[Int]()
     var ids = List[Int]()
     var optimizer = 0
@@ -224,7 +236,9 @@ def control_load[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: Stri
             s[].free(handles[k])
         # lane nn1b: the refusal is raised after the partial uploads are freed (it was dropped here, so a failed
         # restore answered a ControlLoad with freed or missing program ids to both the Python door and the C path)
+        states.release()
         raise error^
+    states.keep_in(s[].fnn)
     var out = ControlLoad()
     out.kind = kind
     out.limit = limit

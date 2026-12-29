@@ -14,6 +14,7 @@ from sequence.exec_trait import Exec
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram
 from autograd.nn_ckpt import OPS_CHECKPOINT, ckpt_encode, ckpt_check_program, ckpt_check_binding
+from autograd.program_states import program_carried
 from autograd.rankn import ShapeN
 
 
@@ -82,7 +83,7 @@ def session_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](
         segment = s[].program(pid)
     else:
         var c = ops_session[E, KIND](seg_sid)
-        segment = c[].program(pid)
+        segment = program_carried(c[].program(pid), String("checkpoint"))  # lane w1098: as a scan's cell
     if params_given:
         return checkpoint_session(s[], segment, inputs, params, counter, recompute)
     if seg_sid != sid and len(segment.params) > 0:

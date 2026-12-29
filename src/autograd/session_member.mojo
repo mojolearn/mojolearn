@@ -123,6 +123,7 @@ from autograd.session_weights_load import session_weights_checkpoint, session_we
 from autograd.import_reader import onnx_close
 from autograd.session_graph import graph_data_range
 from autograd.model_checkpoint import ops_save_state, ops_load_state, ops_load_program
+from autograd.program_states import program_carried
 from autograd.gradient_diagnostics import gradient_report, ValueSummary
 from autograd.profile import ag_profile_report, ag_profile_reset
 from autograd.session_input_run import session_input_tensor
@@ -1863,7 +1864,8 @@ def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: Stri
     if owner[].addr == 0:
         raise Error("ValueError: custom_op: the session that captured the " + which + " program is closed")
     var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
-    return o[].program(program[].pid)
+    # lane w1098: the custom operation may outlive that session, so the states it rebuilt from a file go along by value
+    return program_carried(o[].program(program[].pid), String("custom_op"))
 
 
 def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
