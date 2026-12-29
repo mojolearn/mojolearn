@@ -89,11 +89,14 @@ def _predict_on[host: Bool](x: List[Float32], n: Int, d: Int, offsets: List[Int3
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                         Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                         Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr())]
-    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL]  # every output: the suite compares all three
+    # every output: the suite compares all three; the last word 0: the arrays are not the MISSING model's
+    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL, 0]
+    var answer: Int
     comptime if host:
-        _ = host_operation(RSF_OP_PREDICT, a, p, List[Float64]())
+        answer = host_operation(RSF_OP_PREDICT, a, p, List[Float64]())
     else:
-        _ = device_operation(RSF_OP_PREDICT, a, p, List[Float64]())
+        answer = device_operation(RSF_OP_PREDICT, a, p, List[Float64]())
+    require(answer == 0, "rsf predict: rows without a NaN answered " + String(answer))
 
 
 def check_walk_and_average() raises:
@@ -138,6 +141,7 @@ struct RsfFit(Movable):
     var left: List[Int32]
     var curves: List[Float32]
     var info: List[Float32]
+    var sides: List[UInt8]
 
     def __init__(out self, n_trees: Int, bound: Int, slots: Int):
         self.offsets = List[Int32](length=n_trees + 1, fill=Int32(-7))
@@ -146,12 +150,13 @@ struct RsfFit(Movable):
         self.left = List[Int32](length=n_trees * bound, fill=Int32(-7))
         self.curves = List[Float32](length=n_trees * bound * 2 * slots, fill=Float32(-7))
         self.info = List[Float32](length=FI_LEN, fill=Float32(-7))
+        self.sides = List[UInt8](length=n_trees * bound, fill=UInt8(7))
 
 
 def _fit_on[host: Bool](x: List[Float32], codes: List[Int32], p: List[Int], f: List[Float64], mut r: RsfFit) raises:
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(r.offsets.unsafe_ptr()),
                         Int(r.colid.unsafe_ptr()), Int(r.quesval.unsafe_ptr()), Int(r.left.unsafe_ptr()),
-                        Int(r.curves.unsafe_ptr()), Int(r.info.unsafe_ptr())]
+                        Int(r.curves.unsafe_ptr()), Int(r.info.unsafe_ptr()), Int(r.sides.unsafe_ptr())]
     comptime if host:
         _ = host_operation(RSF_OP_FIT, a, p, f)
     else:
@@ -196,6 +201,8 @@ def check_fit_properties() raises:
         assert_same_words[DType.int32](r.colid, h.colid, "rsf fit columns: device vs host column")
         assert_same_words[DType.float32](r.quesval, h.quesval, "rsf fit thresholds: device vs host column")
         assert_same_words[DType.float32](r.curves, h.curves, "rsf fit curves: device vs host column")
+        for k in range(len(r.sides)):
+            require(r.sides[k] == h.sides[k], "rsf fit missing sides: device vs host column at node " + String(k))
     var nodes = Int(r.info[FI_NODES])
     require(nodes >= n_trees and Int(r.offsets[n_trees]) == nodes, "rsf fit: node count " + String(nodes))
     var chf = List[Float32](length=n * T, fill=Float32(-1))

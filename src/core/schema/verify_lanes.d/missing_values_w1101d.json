@@ -1,0 +1,41 @@
+{"source": "Audit of lane w1101 (2026-12-29): a NaN in the X of RandomSurvivalForest is a missing value. scikit-survival states the rule: sksurv.tree.SurvivalTree.fit, 'In addition to evaluating each potential threshold on the non-missing data, the splitter will evaluate the split with all the missing values going to the left node or the right node', and its 0.23 release notes, 'Add missing values support to sksurv.ensemble.RandomSurvivalForest'; a node that held no missing value sends one to its child with more training rows (scikit-learn 1.9.1, sklearn/tree/_splitter.pyx:466-469, whose splitter these trees use). THE NUMBERS: a leaf's cumulative hazard at an event time is the sum of d / n over the event times up to it (d its events there, n its samples still at risk), and a sample's risk score is the sum of its leaf's hazard over the forest's event times. Two samples with events at the times 1 and 2 of four: 1/2, 3/2, 3/2, 3/2, sum 5. Two with events at 3 and 4: 0, 0, 1/2, 3/2, sum 2 (identity.judged.random-survival-forest's leaves). The code: ensemble/rsf_body.mojo F8 and rsf_walk[True], ensemble/rsf_host.mojo and rsf_device.mojo (the two columns), survx/survx_member.mojo _rsf_marked. The fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1101d-rsf-*.",
+ "lanes": [
+  {"lane": "identity.w1101d.survival-forest-missing-left", "profile": "identity",
+   "note": "RandomSurvivalForest of one tree without a bootstrap (min_samples_leaf 2) on x = 0, NaN, 1, 1 with events at the times 1, 2, 3, 4, then predict of 0, NaN, 1.",
+   "expect": {"values": [5.0, 5.0, 2.0], "atol": 1e-5},
+   "expect_source": "By hand. The numbers part at 0 alone. With the missing sample left: {1, 2} | {3, 4} by event time, two samples a side: a split. With it right, or alone on the right of every number, a side holds one sample, below min_samples_leaf. So the root stores 'left': 0 and NaN reach the leaf of the events at 1 and 2 (5), 1 the other (2). Fault arm w1101d-rsf-walk-side (the walk sends a NaN against its node's side): 2 for the NaN, WRONG.",
+   "estimator": "RandomSurvivalForest", "construct": {"n_estimators": 1, "min_samples_split": 2, "min_samples_leaf": 2, "max_features": null, "bootstrap": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, "nan", 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, "nan", 1.0]}]}]},
+
+  {"lane": "identity.w1101d.survival-forest-missing-right", "profile": "identity",
+   "note": "identity.w1101d.survival-forest-missing-left's tree on x = 0, 0, NaN, 1, saved, loaded, and the loaded forest asked for the risk of 0, NaN, 1.",
+   "expect": {"values": [5.0, 2.0, 2.0], "atol": 1e-5},
+   "expect_source": "By hand. The numbers part at 0 alone; with the missing sample right the sides are {1, 2} | {3, 4} by event time, with it left {1, 2, 3} | {4}, one sample short. The root stores 'right', in the model file too: 0 reads 5, NaN and 1 read 2. Fault arm w1101d-rsf-walk-side: 5 for the NaN, WRONG.",
+   "estimator": "RandomSurvivalForest", "construct": {"n_estimators": 1, "min_samples_split": 2, "min_samples_leaf": 2, "max_features": null, "bootstrap": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, "nan", 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}]},
+             {"load": "lane", "class": "RandomSurvivalForest", "as": "$loaded"},
+             {"on": "$loaded", "method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, "nan", 1.0]}]}]},
+
+  {"lane": "identity.w1101d.survival-forest-unseen-larger-child", "profile": "identity",
+   "note": "RandomSurvivalForest of one tree without a bootstrap (min_samples_leaf 2) on x = 0, 0, 0, 1, 1 with events at the times 1 to 5 (no NaN), then predict of NaN and 1.",
+   "expect": {"values": [6.6666667, 2.0], "atol": 1e-5},
+   "expect_source": "By hand. The one split parts the three 0 samples from the two 1 samples. The left leaf's hazard at the five times is 1/3, 1/3 + 1/2 = 5/6, 5/6 + 1 = 11/6 and level after it: 1/3 + 5/6 + 3 x 11/6 = 20/3; the right leaf's is 0, 0, 0, 1/2, 3/2: 2. The root held no missing sample, so a NaN goes to the child with more samples, the left one. Fault arm w1101d-rsf-unseen-smaller-child (the child with fewer): 2 for the NaN, WRONG.",
+   "estimator": "RandomSurvivalForest", "construct": {"n_estimators": 1, "min_samples_split": 2, "min_samples_leaf": 2, "max_features": null, "bootstrap": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [0.0, 0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [5, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0, 1.0, 5.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": ["nan", 1.0]}]}]},
+
+  {"lane": "identity.w1101d.survival-forest-oob-missing", "profile": "identity",
+   "note": "RandomSurvivalForest(n_estimators=32, oob_score=True, random_state=0, min_samples_split=2, min_samples_leaf=1, max_features=None) on 24 samples, x = 0 with the event at 1 and x = NaN with the event at 2 in turn. Worked by hand: a tree whose draw holds both kinds parts the numbers (left) from the missing samples (right). In the left leaf every sample has its event at 1: hazard 1, 1, risk 2; in the right one at 2: 0, 1, risk 1. So every sample a tree left out reads its own kind's risk whatever was drawn, and the earlier events have the higher risk: concordance 1. (The chance of a draw that breaks this is identity.w1101c.forest-oob-missing's, below 1 in 50,000.) Fault arm w1101d-oob-missing-side (the out-of-bag walk sends a NaN against its node's side): 2 for the NaN samples, WRONG.",
+   "estimator": "RandomSurvivalForest", "construct": {"n_estimators": 32, "oob_score": true, "random_state": 0, "min_samples_split": 2, "min_samples_leaf": 1, "max_features": null},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 1], "data": [0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan", 0.0, "nan"]}, {"key": "y", "dtype": "F32", "shape": [24, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0]}]},
+   "expect_attributes": [{"of": "oob_prediction_", "values": [2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0], "tolerance": 1e-6}, {"of": "oob_score_", "values": [1.0], "tolerance": 1e-6}]},
+
+  {"lane": "identity.w1101d.survival-forest-infinity-refused", "profile": "identity",
+   "note": "RandomSurvivalForest fitted on x = 0, NaN, inf, 1: a NaN is a missing value, an infinity beside it is not.",
+   "expect_refusal": "X contains infinity beside NaN",
+   "expect_source": "This library's words on both columns (survx/rsf_words.mojo RSF_INFINITY_REFUSAL), as its other forests refuse an infinity beside a NaN.",
+   "estimator": "RandomSurvivalForest", "construct": {"n_estimators": 1, "min_samples_split": 2, "min_samples_leaf": 2, "max_features": null, "bootstrap": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, "nan", "inf", 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}]}]}
+ ]
+}

@@ -83,7 +83,7 @@ cause-specific fit (a handful of causes, each fit parallel inside); every n-size
 """
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_publish,
@@ -143,9 +143,8 @@ from survx.rsf_run import (
 )
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
-    PW_MISSING, QW_HANDLE, QW_MISSING, RSF_ROWS_MISSING,
+    PW_MISSING, QW_HANDLE, QW_MISSING, RSF_OP_MARK, RSF_ROWS_MISSING,
 )
-from ensemble.forest_missing import missing_mark_columns
 from survival.run import MetricRequest, RUN_PAIRS
 from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
 
@@ -1103,14 +1102,19 @@ def _rsf_release_one(call: _CallPtr, mut handle: Int):
     handle = 0
 
 
-def _rsf_marked(mut forest: SurvxForest) raises:
-    """`forest.marked`, made once a fitted state at the first rows that hold a NaN (one pass over the model's nodes)."""
+def _rsf_marked(table: EntryRef, mut forest: SurvxForest) raises:
+    """`forest.marked`, made once a fitted state at the first rows that hold a NaN, by the forest table (operation 7)."""
     if len(forest.marked) > 0:
         return
     if len(forest.missing) != len(forest.colid):
         raise Error("ValueError: " + String(RSF_WHO) + ": X contains NaN and this model was saved before a node kept the "
             + "side a missing value goes to: fit the model again, or impute the missing values")
-    forest.marked = missing_mark_columns(forest.colid, forest.left, forest.missing, Int(forest.scalars[0]))
+    var marked = List[Int32](length=len(forest.colid), fill=Int32(0))
+    var ma: List[Int] = [Int(forest.colid.unsafe_ptr()), Int(forest.left.unsafe_ptr()),
+                         Int(forest.missing.unsafe_ptr()), Int(marked.unsafe_ptr())]
+    var mw: List[Int] = [len(forest.colid), Int(forest.scalars[0])]
+    _ = entry_ref_call(table, RSF_OP_MARK, ma, mw, List[Float64]())
+    forest.marked = marked^
 
 
 def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n: Int):
@@ -1143,7 +1147,7 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d
     var pred = List[Float64](unsafe_uninit_length=max(n, 1))
     var counts = List[Int32](unsafe_uninit_length=max(n, 1))
     if x_missing:
-        _rsf_marked(forest)
+        _rsf_marked(table, forest)
     var oa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()),
                          Int(forest.marked.unsafe_ptr()) if x_missing else Int(forest.colid.unsafe_ptr()),
                          Int(forest.quesval.unsafe_ptr()), Int(forest.left.unsafe_ptr()), Int(forest.curves.unsafe_ptr()),
@@ -1366,7 +1370,7 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var qa: List[Int] = [call[].x.data, Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr())]
         var qw: List[Int] = [n, d, n_trees, slots, nodes, outputs, forest.handle, 0]
         if entry_ref_call(table, RSF_OP_PREDICT_RESIDENT, qa, qw, List[Float64]()) == RSF_ROWS_MISSING:
-            _rsf_marked(forest)
+            _rsf_marked(table, forest)
             if forest.marked_handle == 0:
                 forest.marked_handle = _rsf_resident(table, forest, Int(forest.marked.unsafe_ptr()), n_trees, slots,
                                                      nodes)
@@ -1380,7 +1384,7 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                              Int(risk.unsafe_ptr())]
         var pw: List[Int] = [n, d, n_trees, slots, nodes, outputs, 0]
         if entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]()) == RSF_ROWS_MISSING:
-            _rsf_marked(forest)
+            _rsf_marked(table, forest)
             pa[2] = Int(forest.marked.unsafe_ptr())
             pw[PW_MISSING] = 1
             _ = entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]())

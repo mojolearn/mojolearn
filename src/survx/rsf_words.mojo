@@ -28,6 +28,8 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
          each leaf's risk (survx/rsf_body.mojo F7), then the random forest's out-of-bag walk with one word a node:
          pred_out the binary64 mean of the out-of-bag trees' risks per row (0 where no tree left the row out),
          counts_out the number of those trees (int32). Nothing of it is kept or run at a fit without oob_score.)
+    7   mark        colid, left, sides, marked_out                              MW_LEN
+        (the MISSING model's column words, below: host arithmetic over the model's nodes, both columns)
 
 MISSING VALUES (a NaN in x; survx/rsf_body.mojo F8). PW_MISSING / QW_MISSING / OW_MISSING say that `colid` (of the
 arrays, or of the resident entry) holds the MISSING model's words, 4 * column + side (ensemble/missing_side.mojo), so
@@ -47,7 +49,8 @@ comptime RSF_OP_PREDICT = 3
 comptime RSF_OP_RESIDENT = 4
 comptime RSF_OP_PREDICT_RESIDENT = 5
 comptime RSF_OP_OOB = 6
-comptime RSF_OPERATIONS = 7
+comptime RSF_OP_MARK = 7
+comptime RSF_OPERATIONS = 8
 
 comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v2"
 comptime RSF_NATIVE_MAX_FLOATS = 4
@@ -133,6 +136,11 @@ comptime OW_LEN = 7
 comptime OF_MAX_SAMPLES = 0
 comptime OF_LEN = 1
 
+# ------------------------------------------------------------------------------------------------ mark
+comptime MW_NODES = 0
+comptime MW_D = 1
+comptime MW_LEN = 2
+
 comptime RSF_OUT_RISK = 1
 comptime RSF_OUT_CHF = 2
 comptime RSF_OUT_SURV = 4
@@ -187,6 +195,9 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         na = 8
         np = OW_LEN
         nf = OF_LEN
+    elif op == RSF_OP_MARK:
+        na = 4
+        np = MW_LEN
     else:
         raise Error("survx rsf native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:
@@ -200,7 +211,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         if p[i] < 0 or p[i] > 2147483647:
             raise Error("survx rsf native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
     if p[0] < 1:
-        # the row count (grid, fit, predict) or the tree count (resident)
+        # the row count (grid, fit, predict), the tree count (resident) or the node count (mark)
         raise Error("survx rsf native ABI: the row count must be at least 1")
     if op == RSF_OP_PREDICT and (p[PW_OUTPUTS] < 1 or p[PW_OUTPUTS] > RSF_OUT_ALL):
         raise Error("survx rsf native ABI: predict outputs word out of range: " + String(p[PW_OUTPUTS]))

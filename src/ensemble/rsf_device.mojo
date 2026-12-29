@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest on the device (lane nf-portfolio-rsf, 2026-12-01): operations 2 (fit) and 3 (predict) of
-"mojolearn.survx_rsf.v1" (survx/rsf_words.mojo).
+"mojolearn.survx_rsf.v2" (survx/rsf_words.mojo).
 
 FIT. The trees are grown by the random forest's device builder, unchanged: ensemble/randomforest.mojo
 `fit_forest[RsfObjective]` (survx/rsf_objective.mojo, the one interface file: the classification histogram of the
@@ -492,7 +492,8 @@ def rsf_resident_device(a: List[Int], p: List[Int]) raises -> Int:
 
 def rsf_predict_resident_device(a: List[Int], p: List[Int]) raises -> Int:
     """Operation 5: operation 3 over the resident model `p[QW_HANDLE]`; only X goes up. a: x, chf_out, surv_out,
-    risk_out. x is tested for a NaN as operation 3 tests it (QW_MISSING: the entry holds the MISSING model). The door holds the handle's capsule through the call, so the entry cannot be released under it."""
+    risk_out. x is tested for a NaN as operation 3 tests it (QW_MISSING: the entry holds the MISSING model).
+    The door holds the handle's capsule through the call, so the entry cannot be released under it."""
     var n = p[QW_N]
     var d = p[QW_D]
     var n_trees = p[QW_TREES]

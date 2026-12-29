@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest's time grid and class codes (lane nf-portfolio-rsf, 2026-12-01): operation 1 of
-"mojolearn.survx_rsf.v1", the same function on both columns (survx/rsf_native.mojo and survx/rsf_host_native.mojo
+"mojolearn.survx_rsf.v2", the same function on both columns (survx/rsf_native.mojo and survx/rsf_host_native.mojo
 both call `rsf_grid`). It is label encoding, the survival counterpart of a classifier's `classes_`: the distinct
 event times and each subject's code (survx/rsf_body.mojo "THE ENCODING"). No arithmetic on the data beyond
 comparisons; the sort is the tree's one parallel stable host sort (core/host_sort64.mojo). Host only: no GPU import.
@@ -16,10 +16,30 @@ THE PINNED DECISIONS:
 from core.host_sort64 import host_sort_ids64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from ensemble.missing_side import MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_word, missing_word_bound
+from survx.rsf_words import MW_D, MW_NODES
 
 comptime _GF32 = MutPointer[Float32, MutUntrackedOrigin]
 comptime _GI32 = MutPointer[Int32, MutUntrackedOrigin]
 comptime _GF64 = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def rsf_mark(a: List[Int], p: List[Int]) raises:
+    """Operation 7, both columns: the MISSING model's column words (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN
+    WORD) of a fitted forest, 4 * column + side at a split node and a leaf's word as it is. a: colid, left, sides (one
+    byte a node, 1: left), marked_out (int32, a node). One pass over the model's nodes, once a fitted state, at the
+    first rows that hold a NaN."""
+    _ = missing_word_bound(p[MW_D])  # refused in words where a word would pass Int32
+    var colid = _GI32(unsafe_from_address=a[0])
+    var left = _GI32(unsafe_from_address=a[1])
+    var sides = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[2])
+    var marked = _GI32(unsafe_from_address=a[3])
+    for k in range(p[MW_NODES]):  # driver-loop: over the model's nodes
+        var word = colid[unsafe_offset=k]
+        if left[unsafe_offset=k] >= Int32(0):
+            word = missing_word(word, Int32(MISSING_SIDE_LEFT) if sides[unsafe_offset=k] != UInt8(0)
+                                else Int32(MISSING_SIDE_RIGHT))
+        marked[unsafe_offset=k] = word
 
 
 def _slot_of(grid: _GF32, count: Int, t: Float32) -> Int:
