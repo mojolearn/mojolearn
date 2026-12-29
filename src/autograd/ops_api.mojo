@@ -200,6 +200,7 @@ from autograd.member_node import (
     MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
     member_state_words, member_reads_device, MEMBER_NEW, MEMBER_SAVED, member_lent_put, MEMBER_METHOD,
 )
+from autograd.member_node import member_fitted_label  # lane w1100 (audit w1100a)
 from autograd.member_rules import fn_member_params, member_rule_word, member_rule_words
 # lane w914: a network layer's node, whose gradient is the layer's own backward over the same state
 from autograd.member_rules_nets import (
@@ -7248,7 +7249,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.grad_ids.append(self.int_words[self._slot(hs[j])])
         for j in range(len(given.fitted_on)):  # small-loop(the tensors the state was fitted on that need a gradient)
             rec.grad_input.append(given.fitted_on[j])
-            rec.grad_ids.append(given.fitted_ids[j])  # (lane w1100: a classifier's labels hold integer words)
+            # (lane w1100: a classifier's labels hold integer words; one shift of the state's word)
+            rec.grad_ids.append(member_fitted_label(given.fitted_labels, j))
 
     def _member_values(mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises:
         """The estimators of the session among this call's values ({"@state": {"@input": i}}, autograd/member_node.mojo AN
@@ -7279,10 +7281,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     rec.grad_ids.append(self.int_words[self._slot(hs[j])])
             for j in range(len(given.fitted_on)):  # small-loop(the tensors that one was fitted on that need a gradient)
                 rec.grad_input.append(given.fitted_on[j])
-                rec.grad_ids.append(given.fitted_ids[j])  # (lane w1100)
+                var labels = member_fitted_label(given.fitted_labels, j)  # (lane w1100)
+                rec.grad_ids.append(labels)
                 if makes:
+                    if labels and len(rec.member.fitted_on) < 62:
+                        rec.member.fitted_labels |= 1 << len(rec.member.fitted_on)
                     rec.member.fitted_on.append(given.fitted_on[j])
-                    rec.member.fitted_ids.append(given.fitted_ids[j])
                     rec.member.keeps_fits = True
             if makes:
                 rec.member.fitted_as = MEMBER_FIT_OTHER
@@ -7351,24 +7355,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if (at_x >= 0 and arrays == len(plan.array_keys) and (at_w < 0 or (at_y >= 0 and not rec.grad_ids[at_w]))
                     and len(plan.keys) == (1 if len(plan.args.column_names) > 0 else 0)):
                 rec.member.fitted_on.append(rec.grad_input[at_x])
-                rec.member.fitted_ids.append(False)
                 rec.member.fitted_as = MEMBER_FIT_X
                 if at_y >= 0:
                     # (lane w1100: a y of integer words, a classifier's labels, stays beside X as what it is: a rule
                     # through the fit reads it and gives it no gradient. Before, the fit was then "anything else" and
-                    # every rule through it was refused)
+                    # every rule through it was refused. Its bit of `fitted_labels`: the second tensor)
                     rec.member.fitted_on.append(rec.grad_input[at_y])
-                    rec.member.fitted_ids.append(rec.grad_ids[at_y])
+                    if rec.grad_ids[at_y]:
+                        rec.member.fitted_labels |= 2
                     rec.member.fitted_as = MEMBER_FIT_XL if rec.grad_ids[at_y] else MEMBER_FIT_XY
                     if at_w >= 0:
                         rec.member.fitted_on.append(rec.grad_input[at_w])
-                        rec.member.fitted_ids.append(False)
                         rec.member.fitted_as = MEMBER_FIT_XLW if rec.grad_ids[at_y] else MEMBER_FIT_XYW
                 return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
-                rec.member.fitted_ids.append(False)
 
     def _member_cell_refuse(self, plan: FnPlan, hs: List[Int], x: List[Tensor]) raises:
         """Refuse a method that changes its estimator and answers floats, in a recording scan cell or checkpointed segment,
@@ -7410,8 +7412,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.fnn.records[ri].member.answered[part].moved = False
                 for j in range(len(self.fnn.records[at].member.fitted_on)):  # small-loop(what that call was given)
                     var t = self.fnn.records[at].member.fitted_on[j]
+                    var placed = len(self.fnn.records[ri].member.fitted_on)
+                    if member_fitted_label(self.fnn.records[at].member.fitted_labels, j) and placed < 62:  # lane w1100
+                        self.fnn.records[ri].member.fitted_labels |= 1 << placed
                     self.fnn.records[ri].member.fitted_on.append(t)
-                    self.fnn.records[ri].member.fitted_ids.append(self.fnn.records[at].member.fitted_ids[j])  # lane w1100
             elif self.fnn.records[ri].member.moved:
                 self.fnn.records[ri].member.state = state
                 self.fnn.records[ri].member.owned = not self.fnn.records[ri].member.borrowed  # (lane w1009)
@@ -7419,7 +7423,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.fnn.records[ri].member.param_keys.clear()
                 self.fnn.records[ri].member.param_values.clear()
                 self.fnn.records[ri].member.fitted_on = self.fnn.records[at].member.fitted_on.copy()
-                self.fnn.records[ri].member.fitted_ids = self.fnn.records[at].member.fitted_ids.copy()  # lane w1100
+                self.fnn.records[ri].member.fitted_labels = self.fnn.records[at].member.fitted_labels  # lane w1100
                 self.fnn.records[ri].member.fitted_as = self.fnn.records[at].member.fitted_as
             else:
                 continue
@@ -7442,13 +7446,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var through = n > len(hs) and plan.rule >= 0
         # lane w1100: the construction parameters a rule THROUGH this class's fit reads beside the method's own (the
         # penalty of a logistic regression, a generalized linear model's power): asked only of a call whose state was
-        # fitted on a tensor that requires a gradient, so a call that is not pays the one Bool above, as before
+        # fitted on a tensor that requires a gradient, so a call that is not pays the one Bool above, as before. Audit
+        # w1100a: WHICH they are is found once per node per session (`MemberTarget.fit_keys`; before, the table was read
+        # and cut at every such call), and a call through a fit appends the names it found then
         var fit_keys = 0
         if through:
-            var more = implicit_fit_params(plan.name)
-            fit_keys = len(more)
+            if not plan.member.fit_keys_read:
+                plan.member.fit_keys = implicit_fit_params(plan.name)
+                plan.member.fit_keys_read = True
+            fit_keys = len(plan.member.fit_keys)
             for k in range(fit_keys):  # small-loop(a fit rule's parameters: at most seven)
-                plan.member.rule_keys.append(more[k].copy())
+                plan.member.rule_keys.append(plan.member.fit_keys[k].copy())
         plan.member.rule_word = 0
         if plan.rule >= 0 and (through or len(plan.member.rule_keys) > 0):
             plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
