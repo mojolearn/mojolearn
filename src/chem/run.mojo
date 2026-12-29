@@ -91,7 +91,7 @@ def run_request_host(r: ChemRequest) raises:
         host_descriptors(r.graph, l, r.dst)
     elif r.op == RUN_BUTINA:
         var thresh = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.p1)[unsafe_offset=0]
-        host_butina_into(r.graph, r.m, r.a, r.b, thresh, r.dst, r.p0)
+        host_butina_into(r.graph, r.m, r.a, r.b, thresh, r.dst, r.p0, r.p2)
     elif r.op == RUN_MAXMIN:
         host_maxmin_into(r.graph, r.m, r.a, r.b, r.p0, r.p1, r.dst)
     else:

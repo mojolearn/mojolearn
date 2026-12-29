@@ -34,6 +34,7 @@ from x_neighbors.fp_cells import fp_row_bytes
 from chem.select import (
     BUTINA_OPEN, select_word, butina_count_item, butina_fill_item, butina_round_item, butina_left_part_item,
     butina_left_top_item,
+    butina_live_item, butina_pick_part_item, butina_pick_top_item, butina_reorder_take_item, butina_reorder_end_item,
     butina_owner_item, butina_size_item, butina_start_item, butina_place_item, butina_end_item, maxmin_init_item,
     maxmin_mark_item, maxmin_update_item, maxmin_block_item, maxmin_top_item,
 )
@@ -299,6 +300,33 @@ def chem_bt_end_kernel(left: LP, starts: IP, n_: Int64):
         butina_end_item(left, Int(n_), starts)
 
 
+def chem_bt_live_kernel(cnt: LP, off: LP, nbr: IP, taken: IP, live: LP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        butina_live_item(t, cnt, off, nbr, taken, live)
+
+
+def chem_bt_pick_part_kernel(live: LP, pbv: LP, pbi: IP, n_: Int64, blocks_: Int64):
+    var t = _tid()
+    if t < Int(blocks_):
+        butina_pick_part_item(t, live, Int(n_), pbv, pbi)
+
+
+def chem_bt_pick_top_kernel(pbv: LP, pbi: IP, blocks_: Int64, pick: IP):
+    if _tid() == 0:
+        butina_pick_top_item(pbv, pbi, Int(blocks_), pick)
+
+
+def chem_bt_take_kernel(cnt: LP, off: LP, nbr: IP, taken: IP, pick: IP, state: LP, members: IP, starts: IP):
+    if _tid() == 0:
+        butina_reorder_take_item(cnt, off, nbr, taken, pick, state, members, starts)
+
+
+def chem_bt_reorder_end_kernel(state: LP, starts: IP, n_: Int64):
+    if _tid() == 0:
+        butina_reorder_end_item(state, Int(n_), starts)
+
+
 def chem_mm_init_kernel(pm: FP, pt: IP, n_: Int64):
     var t = _tid()
     if t < Int(n_):
@@ -352,10 +380,11 @@ def _rows_up(ctx: DeviceContext, x_addr: Int, n: Int, width: Int, metric: Int,
 
 
 def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, members_addr: Int,
-               starts_addr: Int, lent: Int = CHEM_LENT_NONE) raises:
+               starts_addr: Int, lent: Int = CHEM_LENT_NONE, reordering: Int = 0) raises:
     """`chem/select.mojo host_butina_into` on the device: the counts, their scan, the neighbour lists, the rounds
     (a driver loop, the open count read back per round), then owners, sizes, starts and places; members (n Int32)
-    and starts (n + 2 Int32) downloaded once."""
+    and starts (n + 2 Int32) downloaded once. `reordering`: RDKit's reordering=True, the clusters one at a time
+    over the live counts (`_dev_butina_reorder`, the same items as the host column)."""
     var pst = IP(unsafe_from_address=starts_addr)
     if n == 0:
         pst[unsafe_offset=0] = Int32(0)
@@ -390,6 +419,17 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
         d_x.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), Int64(n), Int64(width), Int64(word), Int64(metric),
         thresh, grid_dim=_grid(n), block_dim=CHEM_TPB,
     )
+    if reordering != 0:
+        _dev_butina_reorder(ctx, d_cnt, d_off, d_nbr, n, nb, members_addr, starts_addr)
+        _ = d_x^
+        _ = d_cnt^
+        _ = d_off^
+        _ = d_part^
+        _ = d_total^
+        _ = d_nbr^
+        _ = total^
+        _ = ctx^
+        return
     var d_sa = ctx.enqueue_create_buffer[DType.int32](n)
     var d_sb = ctx.enqueue_create_buffer[DType.int32](n)
     d_sa.enqueue_fill(BUTINA_OPEN)
@@ -480,6 +520,57 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
     _ = total^
     _ = left^
     _ = ctx^
+
+
+def _dev_butina_reorder(ctx: DeviceContext, mut d_cnt: DeviceBuffer[DType.int64],
+                        mut d_off: DeviceBuffer[DType.int64], mut d_nbr: DeviceBuffer[DType.int32],
+                        n: Int, nb: Int, members_addr: Int, starts_addr: Int) raises:
+    """RDKit's reordering=True on the device (chem/select.mojo, THE REORDERING SECTION): one cluster per round, the
+    live counts and the arg-max in parallel, the take in one thread; the points left read back per round (the one
+    word the rounds of the plain form read back too); members and starts downloaded once."""
+    var d_taken = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_live = ctx.enqueue_create_buffer[DType.int64](n)
+    var d_bv = ctx.enqueue_create_buffer[DType.int64](max(nb, 1))
+    var d_bi = ctx.enqueue_create_buffer[DType.int32](max(nb, 1))
+    var d_pick = ctx.enqueue_create_buffer[DType.int32](1)
+    var d_state = ctx.enqueue_create_buffer[DType.int64](3)
+    var d_members = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_starts = ctx.enqueue_create_buffer[DType.int32](n + 2)
+    d_taken.enqueue_fill(Int32(0))
+    var state = List[Int64](length=3, fill=Int64(0))
+    state[0] = Int64(n)
+    ctx.enqueue_copy(dst_buf=d_state, src_ptr=LP(unsafe_from_address=Int(state.unsafe_ptr())))
+    while state[0] > 0:  # driver-loop: over the clusters (each opens from the live counts of the rest)
+        ctx.enqueue_function[chem_bt_live_kernel](
+            d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_taken.unsafe_ptr(), d_live.unsafe_ptr(),
+            Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
+        )
+        ctx.enqueue_function[chem_bt_pick_part_kernel](
+            d_live.unsafe_ptr(), d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(n), Int64(nb),
+            grid_dim=_grid(nb), block_dim=CHEM_TPB,
+        )
+        ctx.enqueue_function[chem_bt_pick_top_kernel](d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(nb),
+                                                      d_pick.unsafe_ptr(), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[chem_bt_take_kernel](
+            d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_taken.unsafe_ptr(), d_pick.unsafe_ptr(),
+            d_state.unsafe_ptr(), d_members.unsafe_ptr(), d_starts.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+        ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=Int(state.unsafe_ptr())), src_buf=d_state)
+        ctx.synchronize()
+    ctx.enqueue_function[chem_bt_reorder_end_kernel](d_state.unsafe_ptr(), d_starts.unsafe_ptr(), Int64(n),
+                                                     grid_dim=1, block_dim=1)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=members_addr), src_buf=d_members)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=starts_addr), src_buf=d_starts)
+    ctx.synchronize()
+    _ = d_taken^
+    _ = d_live^
+    _ = d_bv^
+    _ = d_bi^
+    _ = d_pick^
+    _ = d_state^
+    _ = d_members^
+    _ = d_starts^
+    _ = state^
 
 
 def dev_maxmin(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, n_first: Int, picks_addr: Int,

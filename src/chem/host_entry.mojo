@@ -36,7 +36,7 @@ THE REQUEST (descriptor; every address borrowed for the call):
    15 the size words (CHEM_FN_SIZE_OP only): one Int64 per shape symbol, in the schema's dims order
   ints (CHEM_FN_INTS): 0 m (or n), 1 t (or c), 2 the fingerprints' dtype (MEMBER_*), 3 .. 7 the operation's
     parameters (morgan: radius, fp_size, count, include_chirality, include_redundant_environments; path: min_path,
-    max_path, fp_size, count, branched_paths; butina: reordering; maxmin: pick_size, seed (CHEM_FN_NONE: None), -, -,
+    max_path, fp_size, count, branched_paths; butina: RDKit's reordering; maxmin: pick_size, seed (CHEM_FN_NONE: None), -, -,
     the first picks' count), 8 the metric's byte count, 9 .. 11 the output symbols (morgan / path: w = fp_size // 8,
     f = fp_size; molecular_descriptors: q, u, c; maxmin_pick: p, the picks)
   floats (CHEM_FN_FLOATS): 0 butina's dist_thresh
@@ -481,7 +481,7 @@ def _butina(a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises
     var metric = _metric(a, q, who)
     var thresh = f[unsafe_offset=0]
     chem_check_thresh(thresh, who)
-    chem_check_unsupported(q[unsafe_offset=3] != 0, who, "reordering=True is not supported; use reordering=False")
+    var reordering = q[unsafe_offset=3]  # RDKit's reordering=True (chem/select.mojo, THE REORDERING SECTION)
     var x = _prints(a, q, metric, who)
     var n = x.rows
     var t32: List[Float32] = [Float32(thresh)]
@@ -489,7 +489,7 @@ def _butina(a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises
     var starts = List[Int32](length=n + 2, fill=Int32(0))
     _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_BUTINA, GL(n, x.width, metric), x.address,
                                              Int(members.unsafe_ptr()), Int(starts.unsafe_ptr()),
-                                             Int(t32.unsafe_ptr()), 0, x.lent))
+                                             Int(t32.unsafe_ptr()), 1 if reordering != 0 else 0, x.lent))
     _ = len(x.held)
     _ = len(t32)
     var k = Int(starts[n + 1])
