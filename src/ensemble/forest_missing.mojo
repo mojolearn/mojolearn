@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""MISSING VALUES IN A FITTED TREE MODEL (lane w1101): the host words the forest member reads when X holds a NaN.
+
+THE STORED FORM. A fitted forest's five arrays (offsets, colid, quesval, left_child, leaves) are unchanged. A model
+whose fit saw a NaN holds one more block, THE MISSING SIDES: one byte a node, 1 when a missing value goes to the node's
+left child (ensemble/missing_side.mojo), 0 for the right child and for a leaf. A model without the block (every fit
+without a NaN, every model file written before the block) reads as "no missing value seen": scikit-learn's rule then
+sends a missing value to the child with more training rows, which `missing_sides_from_counts` reads from the node
+counts.
+
+HOW EVERY WALK READS THE BIT, with no walk kernel changed. Every prediction walk of the library (the sequential,
+strict and resident routes of both images, apply, decision_path, staged_predict, the out-of-bag pass) tests
+`x[column] <= threshold`. For an X that holds a NaN the member hands those same kernels a WIDENED X and the model with
+a twin column array (`missing_twin_columns`, `missing_widen_rows`), so that the unchanged comparison answers the
+missing-aware question at every node:
+
+    X' = [ A | B | C ],  rows x 3 n_features, every word finite
+      A[c]  x[c], a NaN written as the largest finite float32     (read by a node whose missing values go RIGHT)
+      B[c]  x[c], a NaN written as the lowest finite float32      (read by a node whose missing values go LEFT)
+      C[c]  1.0 where x[c] is a NaN, else 0.0                     (read by "every non-missing value left" nodes)
+
+    a node whose bit is 1 (missing left)                     reads column n + c at its own threshold
+    a node whose bit is 0 and threshold < the largest float  reads column c at its own threshold
+    a node whose bit is 0 and threshold = the largest float  reads column 2 n + c at threshold 0.5
+
+For a value that is not missing A[c] = B[c] = x[c], so every node compares what it compared; for a missing one the
+comparison is false in A (it goes right), true in B (it goes left), and C sends it right of the one threshold every
+finite value is under. Node numbers, thresholds elsewhere, leaves and offsets are the model's own, so apply and
+decision_path answer the model's node ids. The cost is paid by a call whose X holds a NaN and by nobody else: the
+member decides once per call, from the finite scan the call already owed (ensemble/forest_member_run.mojo).
+
+No state, no kernel: host passes over model nodes (driver loops) and over the call's rows (split across the host's
+cores)."""
+from std.memory import bitcast
+from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.member_abi import MemberMatrix
+from ensemble.missing_side import MISSING_ALL_LEFT, missing_is
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def missing_x_holds(view: MemberMatrix) raises -> Bool:
+    """Whether a dense host float32 X holds a missing value: False when every word is finite (one parallel scan, the
+    scan an admission makes), True when it holds a NaN and no infinity (one more scan of such an X alone); an infinity
+    is refused in scikit-learn's words."""
+    var n = view.rows * view.cols
+    var words = _F32P(unsafe_from_address=view.data)
+    if host_all_finite_f32(words, n):
+        return False
+    if host_any_inf_f32(words, n):
+        raise Error("ValueError: Input X contains infinity or a value too large for dtype('float32').")
+    return True
+
+
+def missing_sides_from_counts(offsets: List[Int32], left: List[Int32], counts: List[Int32]) raises -> List[UInt8]:
+    """The missing sides of a model whose fit saw no NaN: a split node's bit is 1 when its left child holds more
+    training rows than its right (scikit-learn's `missing_go_to_left = n_left > n_right`; a tie goes right), from the
+    node counts (a fit with row weights: the children's summed weights). A driver loop over the model's nodes, once
+    per model."""
+    var nodes = len(left)
+    if len(counts) != nodes:
+        raise Error("ValueError: X contains NaN and this model holds no training node counts to send a missing value "
+            + "by (a model made from its arrays without n_node_samples, or a model file written before they were "
+            + "kept): fit the model again, or impute the missing values")
+    var sides = List[UInt8](length=nodes, fill=UInt8(0))
+    var trees = len(offsets) - 1
+    for t in range(trees):  # driver-loop: over the model's trees
+        var lo = Int(offsets[t])
+        var hi = Int(offsets[t + 1])
+        for i in range(lo, hi):  # driver-loop: over one tree's nodes
+            var child = Int(left[i])
+            if child >= 0:
+                var at = lo + child
+                if at + 1 >= hi:
+                    raise Error("ValueError: mojolearn: a tree's left_child " + String(child) + " points past its nodes")
+                if counts[at] > counts[at + 1]:
+                    sides[i] = UInt8(1)
+    return sides^
+
+
+def missing_twin_wide(left: List[Int32], quesval: List[Float32], sides: List[UInt8]) -> Bool:
+    """Whether the model holds an "every non-missing value left" node (a split whose missing values go right at the
+    largest finite threshold): its twin reads the third block of the widened X. A driver loop over the nodes, once
+    per model."""
+    for i in range(len(left)):  # driver-loop: over the model's nodes
+        if left[i] >= 0 and sides[i] == UInt8(0) and quesval[i] == MISSING_ALL_LEFT:
+            return True
+    return False
+
+
+def missing_twin_columns(colid: List[Int32], left: List[Int32], mut quesval: List[Float32], sides: List[UInt8],
+                         features: Int) -> List[Int32]:
+    """The twin model's column array (module note) and, in place, its thresholds: `quesval` is the twin's own copy.
+    A leaf's column is kept. A driver loop over the model's nodes, once per model."""
+    var twin = List[Int32](length=len(colid), fill=Int32(0))
+    for i in range(len(colid)):  # driver-loop: over the model's nodes
+        twin[i] = colid[i]
+        if left[i] < 0:
+            continue
+        if sides[i] != UInt8(0):
+            twin[i] = colid[i] + Int32(features)
+        elif quesval[i] == MISSING_ALL_LEFT:
+            twin[i] = colid[i] + Int32(2 * features)
+            quesval[i] = Float32(0.5)
+    return twin^
+
+
+def missing_widen_rows(src: Int, index: Int, rows: Int, cols: Int, blocks: Int, dst: Int):
+    """The widened X (module note) of `rows` float32 rows x `cols` at `src` (row-major; under `index`, nonzero, the
+    address of the rows' int64 numbers in the whole X) into `dst`, rows x `blocks * cols` row-major, `blocks` 2 (A and
+    B) or 3 (C too). Row tasks across the host's cores; one read of every word."""
+    var tasks = host_predict_task_count_work(rows, rows * cols * blocks)
+    var chunk = host_predict_chunk(rows, tasks)
+    var source = _F32P(unsafe_from_address=src)
+    var target = _F32P(unsafe_from_address=dst)
+    var ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)
+    var width = blocks * cols
+
+    def task(unit: Int) {imm source, imm target, imm ids, imm index, imm chunk, imm rows, imm cols, imm blocks,
+                         imm width}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            var r = i
+            if index != 0:
+                r = Int(ids[unsafe_offset=i])
+            for c in range(cols):  # native data loop (one row's columns)
+                var value = source[unsafe_offset=r * cols + c]
+                var gone = missing_is(value)
+                target[unsafe_offset=i * width + c] = MISSING_ALL_LEFT if gone else value
+                target[unsafe_offset=i * width + cols + c] = -MISSING_ALL_LEFT if gone else value
+                if blocks == 3:
+                    target[unsafe_offset=i * width + 2 * cols + c] = Float32(1.0) if gone else Float32(0.0)
+    host_parallelize(task, tasks)
+
+
+def missing_remap(old_offsets: List[Int32], old_left: List[Int32], old_sides: List[UInt8],
+                  new_offsets: List[Int32], new_left: List[Int32]) raises -> List[UInt8]:
+    """The missing sides of a forest whose trees were pruned (cost-complexity pruning keeps a tree's nodes in their
+    order and its kept splits as they were): each new node's side is its old node's, found by walking both trees from
+    their roots (a kept split's children are its old children). One forward pass over the new nodes, once per pruned
+    fit whose X held a NaN."""
+    var trees = len(new_offsets) - 1
+    if len(old_offsets) != trees + 1:
+        raise Error("RuntimeError: mojolearn core: a pruned forest's trees do not match its unpruned ones")
+    var sides = List[UInt8](length=len(new_left), fill=UInt8(0))
+    var source = List[Int32](length=len(new_left), fill=Int32(0))
+    for t in range(trees):  # driver-loop: over the trees
+        var new_lo = Int(new_offsets[t])
+        var new_hi = Int(new_offsets[t + 1])
+        var old_lo = Int(old_offsets[t])
+        if new_hi <= new_lo:
+            continue
+        source[new_lo] = Int32(0)
+        for j in range(new_lo, new_hi):  # driver-loop: over one pruned tree's nodes (a child follows its parent)
+            var child = Int(new_left[j])
+            if child < 0:
+                continue
+            var was = old_lo + Int(source[j])
+            var old_child = Int(old_left[was])
+            if old_child < 0 or new_lo + child + 1 >= new_hi:
+                raise Error("RuntimeError: mojolearn core: a pruned tree keeps a split its unpruned tree does not hold")
+            sides[j] = old_sides[was]
+            source[new_lo + child] = Int32(old_child)
+            source[new_lo + child + 1] = Int32(old_child + 1)
+    return sides^

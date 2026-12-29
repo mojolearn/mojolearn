@@ -233,7 +233,9 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
         # an optional seventh address: each node's training row count (ensemble/forest_fit_request.mojo); the image
         # writes it when its `dst` holds a sixth word; an optional eighth (lane w520-s4a): each node's split gain
         # (ensemble/forest_export_binding_impl.mojo `forest_export_gains_address`), given a seventh word
-        if na == 9:
+        if na == 10:
+            _need(na, np, 10, 3, "forest_export")  # (lane w1101) a tenth: the missing sides of a fit whose X held NaN
+        elif na == 9:
             _need(na, np, 9, 3, "forest_export")  # (lane w520-s4a) a ninth: tree_'s node moments
         elif na == 8:
             _need(na, np, 8, 3, "forest_export")

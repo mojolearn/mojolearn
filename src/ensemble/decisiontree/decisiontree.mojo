@@ -437,6 +437,12 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     #: `leaf_target_moments_kernel`'s words), dequantized by the export's `forest_export_target_moments`. One word a
     #: target a tree, set after the fit (ensemble/mojolearn_rf_multi_run.mojo)
     var target_scales: List[Float32]
+    #: (lane w1101, missing values) a fit whose X held a NaN only, else empty: one byte a node, 1 when a missing value
+    #: goes to the node's LEFT child (ensemble/missing_side.mojo: the side the split search scored the node's missing
+    #: rows on, or, for a node that held none in its split column, the child with more training rows), 0 for the
+    #: right child and for a leaf. Written by the missing-aware builder (`builder.mojo` `_finish_tree`) and the host
+    #: column; the export hands it out as the model's missing sides
+    var missing_left: List[UInt8]
 
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, train_time: Float64,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
@@ -454,6 +460,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.label_scale = Float32(0)
         self.weight_scale = Float32(0)
         self.target_scales = List[Float32]()
+        self.missing_left = List[UInt8]()
 
 
 def get_tree_summary_text[

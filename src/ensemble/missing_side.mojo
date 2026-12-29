@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""MISSING VALUES IN THE TREES (lane w1101): the words every column shares.
+
+scikit-learn 1.9.1's rule (`sklearn/ensemble/_forest.py`, RandomForestClassifier's docstring): "During training, the
+tree grower learns at each split point whether samples with missing values should go to the left or right child, based
+on the potential gain. When predicting, samples with missing values are assigned to the left or right child
+consequently. If no missing values were encountered for a given feature during training, then samples with missing
+values are mapped to whichever child has the most samples." (`sklearn/tree/_splitter.pyx:466-469`:
+`missing_go_to_left = n_left > n_right` when the node saw none, a tie going right.)
+
+A missing value is a NaN. It is told by its BITS (the exponent field all ones and a nonzero fraction), never by
+`x != x`, which a device compiler may fold away; an infinity is refused before any of this runs, so on the paths that
+read these words "exponent all ones" would do, but the full test costs the same.
+
+THE CANDIDATE'S COLUMN WORD. A split search that saw missing rows scores every threshold twice, the missing rows'
+statistics on the right and then on the left. The split record has one column word and no room for a side, so the
+missing-aware search writes `4 * column + code` there:
+
+    MISSING_SIDE_LEFT   0   the node's missing rows go left (they were scored there)
+    MISSING_SIDE_RIGHT  1   the node's missing rows go right
+    MISSING_SIDE_NONE   2   the node holds no missing row in this column
+
+The split record's own total order (higher gain, then higher column word, then the threshold rules) therefore orders
+two candidates of equal gain by column first and, within one column, RIGHT over LEFT: scikit-learn's tie between the
+two sides (its right pass runs first and a later candidate wins only on a strictly larger improvement,
+`_splitter.pyx:445`). A (node, column) either holds missing rows (codes 0 and 1) or none (code 2), never both.
+The word is decoded where a tree node is made (`missing_column`, `missing_goes_left_bit`) and read by the partition
+(`missing_goes_left`); the fitted model holds the true column and one bit a node.
+
+No GPU import and no state: the device kernels, the host column and the forest member read the same bodies."""
+from std.memory import bitcast
+
+comptime MISSING_SIDE_LEFT = 0
+comptime MISSING_SIDE_RIGHT = 1
+comptime MISSING_SIDE_NONE = 2
+#: the threshold of "every non-missing value left": the largest finite float32. scikit-learn writes infinity there
+#: ("because nan <= inf is false", `_splitter.pyx:453-455`); every finite x is <= this word too and a NaN is not, and
+#: the model, its text forms and every reader keep finite thresholds
+comptime MISSING_ALL_LEFT = Float32(3.4028234663852886e38)
+
+
+@always_inline
+def missing_is[dtype: DType](value: Scalar[dtype]) -> Bool:
+    """Whether a float32 feature word is a missing value (a NaN), by its bits."""
+    return (bitcast[DType.uint32](value.cast[DType.float32]()) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
+
+
+@always_inline
+def missing_word(column: Int32, side: Int32) -> Int32:
+    """The split record's column word of a candidate on `column` scored with the missing rows on `side`."""
+    return column * Int32(4) + side
+
+
+@always_inline
+def missing_column(word: Int32) -> Int32:
+    """The true column of a valid split record's column word (a word of -1, no split, is not asked)."""
+    return word >> Int32(2)
+
+
+@always_inline
+def missing_side(word: Int32) -> Int32:
+    return word & Int32(3)
+
+
+@always_inline
+def missing_goes_left[dtype: DType](value: Scalar[dtype], threshold: Scalar[dtype], word: Int32) -> Bool:
+    """THE PARTITION RULE of a missing-aware fit: `value <= threshold` goes left, and a missing value goes left when
+    the split was scored with the missing rows there. One body for the count pass, the scan's load and the host
+    column."""
+    return value <= threshold or (missing_side(word) == Int32(MISSING_SIDE_LEFT) and missing_is(value))
+
+
+@always_inline
+def missing_goes_left_bit(word: Int32, n_left: Int, n_rows: Int) -> UInt8:
+    """A new split node's stored bit: the side the search scored the missing rows on, and for a node that held none in
+    its split column, the child with more training rows (a tie: right)."""
+    var side = Int(missing_side(word))
+    if side == MISSING_SIDE_LEFT:
+        return UInt8(1)
+    if side == MISSING_SIDE_RIGHT:
+        return UInt8(0)
+    return UInt8(1) if n_left > n_rows - n_left else UInt8(0)

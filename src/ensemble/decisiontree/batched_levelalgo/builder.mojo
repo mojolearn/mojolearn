@@ -65,6 +65,12 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import
     mono_clip_leaves_kernel,
 )
 from ensemble.monotonic_cst import mono_child_bounds, mono_highest, mono_lowest, mono_middle
+# lane w1101: the missing-aware builder's (Builder[..., MISSING=True]) kernels and its column word
+from ensemble.decisiontree.batched_levelalgo.kernels.missing_kernels import (
+    launch_find_best_splits_missing_kernel,
+    launch_node_split_missing_kernel,
+)
+from ensemble.missing_side import missing_column, missing_goes_left_bit
 from ensemble.decisiontree.decisiontree import (
     CRITERION_END,
     DecisionTreeParams,
@@ -1337,11 +1343,11 @@ struct SplitStaging(Movable):
 
 
 def flush_splits_downloads[
-    O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = False
+    O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = False, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut staging: SplitStaging,
-    mut builders: List[Builder[O, sampled_labels, MONO]],
+    mut builders: List[Builder[O, sampled_labels, MONO, MISSING]],
 ) raises:
     """The cycle's ONE splits readback, DEVIATION 1908.
 
@@ -1373,8 +1379,17 @@ def flush_splits_downloads[
 # ===========================================================================
 
 
-struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = False](Movable):
+struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = False, MISSING: Bool = False](Movable):
     """`ML::DT::Builder<ObjectiveT>`, `builder.cuh:147-698`.
+
+    MISSING (lane w1101, missing values in X; default False = the builder every fit without a NaN builds, its launches
+    and host steps unchanged): the missing-aware builder, selected ONCE per fit by `fit_forest_prepared`
+    (ensemble/randomforest.mojo) when the fit entry's one device scan of X found a NaN. Its quantile table and binned
+    dataset carry the missing bin (quantiles_missing.mojo, kernels/missing_kernels.mojo); it searches with
+    `find_best_splits_missing_kernel` in the candidates form and partitions with the missing-aware count and scan
+    functors; the split records it reads back hold ensemble/missing_side.mojo's column word, which the partition
+    reads as it is and the host decodes where a tree node is made (`_missing_decode`): the node holds the true
+    column and `missing_left` the node's one bit. Every comptime branch on MISSING is outside the kernels' loops.
 
     MONO (lane w652, scikit-learn's `monotonic_cst`; default False = the builder every unconstrained fit builds, its
     launches and host steps unchanged): the constrained builder, selected ONCE per fit by `fit_forest_prepared`
@@ -1631,6 +1646,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
     var mono_lo: List[Float32]
     var mono_hi: List[Float32]
     var mono_mid: List[Float32]
+    #: MISSING (lane w1101): the current tree's missing sides, one byte a tree node (index = the node's index in
+    #: `tree.sparsetree`; 1: a missing value goes left), written where a split node is made (`_missing_decode`) and
+    #: handed to the tree at its end (`_finish_tree`). Empty and never touched by the builder of a fit without a NaN.
+    var missing_left: List[UInt8]
 
     def __init__(
         out self,
@@ -1806,8 +1825,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             self.histograms, size_of[Self.O.BinT]() * max_len_histograms
         )
         self.hist_zeroed = 0
-        # (lane w652) the constrained builder searches in the candidates form on every build (its kernel's note)
-        comptime if HIST_SPLIT_CANDIDATES_DEFAULT or Self.MONO:
+        # (lane w652) the constrained builder searches in the candidates form on every build (its kernel's note); (lane
+        # w1101) so does the missing-aware builder
+        comptime if HIST_SPLIT_CANDIDATES_DEFAULT or Self.MONO or Self.MISSING:
             self.split_cand = ctx.enqueue_create_buffer[DType.uint8](
                 size_of[Split[Self.O.DataT]]()
                 * max_batch
@@ -1891,6 +1911,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         self.mono_lo = List[Float32]()
         self.mono_hi = List[Float32]()
         self.mono_mid = List[Float32]()
+        self.missing_left = List[UInt8]()
+        comptime assert not (Self.MONO and Self.MISSING), (
+            "the constrained and the missing-aware builders are two bodies (fit_forest_prepared refuses the pair)"
+        )
         comptime if Self.MONO:
             var cand_slots = max_batch * blk_cols_for(self.original_n_sampled_cols)
             self.mono_cst = Optional(ctx.enqueue_create_buffer[DType.int32](n_cols if n_cols > 0 else 1))
@@ -2594,6 +2618,27 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             # (lane w652) the constrained search and its fold (`_mono_find_and_merge`); the launches below are the
             # unconstrained builder's, unchanged
             self._mono_find_and_merge(ctx, col, n_work_items, n_blocks_dimy, find_argsp)
+        elif Self.MISSING:
+            # (lane w1101) the missing-aware search (both sides of every threshold) in the candidates form, then the
+            # unconstrained fold; the launches below are the builder's of a fit without a NaN, unchanged
+            launch_find_best_splits_missing_kernel[
+                Self.O, zero_after=HIST_ZERO_AFTER_READ_DEFAULT
+            ](
+                ctx,
+                self._hist_ptr(),
+                n_bins,
+                col,
+                self.column_samples.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self._splits_ptr(),
+                n_work_items,
+                n_blocks_dimy,
+                find_argsp,
+                self.split_cand.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin]()
+                .unsafe_bitcast[Split[Self.O.DataT]](),
+            )
+            self._merge_candidates(ctx, n_work_items, n_blocks_dimy)
         else:
             launch_find_best_splits_kernel[
                 Self.O,
@@ -3227,20 +3272,74 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             _ = self.node_split_args.upload(ctx, NodeSplitArgs(ds.copy()))
             self.node_split_args_ready = True
         var argsp = self.node_split_args.device_ptr()
-        launch_node_split_kernel(
-            ctx,
-            ds,
-            self._work_items_ptr(),
-            self._splits_ptr(),
-            self._workload_ptr(),
-            n_partition_blocks,
-            n,
-            self.partition_row_ids.unsafe_ptr()
-            .unsafe_origin_cast[MutUntrackedOrigin](),
-            self.node_split_scratch,
-            argsp,
-        )
+        comptime if Self.MISSING:
+            # (lane w1101) the same launches with the missing-aware count and scan (kernels/missing_kernels.mojo)
+            launch_node_split_missing_kernel(
+                ctx,
+                ds,
+                self._work_items_ptr(),
+                self._splits_ptr(),
+                self._workload_ptr(),
+                n_partition_blocks,
+                n,
+                self.partition_row_ids.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self.node_split_scratch,
+                argsp,
+            )
+        else:
+            launch_node_split_kernel(
+                ctx,
+                ds,
+                self._work_items_ptr(),
+                self._splits_ptr(),
+                self._workload_ptr(),
+                n_partition_blocks,
+                n,
+                self.partition_row_ids.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self.node_split_scratch,
+                argsp,
+            )
         self._enqueue_splits_download(ctx, n)
+
+    def _missing_decode(
+        mut self,
+        work_items: List[NodeWorkItem],
+        splits: List[SplitSummary[Self.O.DataT]],
+    ) -> List[SplitSummary[Self.O.DataT]]:
+        """MISSING (lane w1101): a batch's split summaries with their TRUE columns, for the queue that makes the tree
+        nodes; each valid split's missing side goes to `missing_left` at its node's index (the side the search scored
+        the missing rows on, or, for a node that held none in its split column, the child with more training rows:
+        ensemble/missing_side.mojo `missing_goes_left_bit`). The summaries the builder keeps for the partition hold
+        the column word as it is. A driver loop over the batch's nodes, once per batch, beside the queue's own."""
+        comptime assert Self.MISSING, "_missing_decode is the missing-aware builder's (Builder[..., MISSING=True])"
+        var decoded = List[SplitSummary[Self.O.DataT]]()
+        decoded.reserve(len(splits))
+        for i in range(len(splits)):  # driver-loop: over the batch's nodes
+            var s = splits[i]
+            if not s.is_valid:
+                decoded.append(s)
+                continue
+            var node = work_items[i].idx
+            while len(self.missing_left) <= node:  # small-loop(the nodes made since the last batch)
+                self.missing_left.append(UInt8(0))
+            self.missing_left[node] = missing_goes_left_bit(
+                s.colid, Int(s.global_n_left), work_items[i].instances.count
+            )
+            decoded.append(
+                SplitSummary[Self.O.DataT](
+                    s.is_valid,
+                    missing_column(s.colid),
+                    s.quesval,
+                    s.best_metric_val,
+                    s.global_n_left,
+                    s.local_n_left,
+                    s.terminal,
+                    s.node_units,
+                )
+            )
+        return decoded^
 
     def _enqueue_fused_node_split(
         mut self,
@@ -3278,19 +3377,35 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             _ = self.node_split_args.upload(ctx, NodeSplitArgs(ds.copy()))
             self.node_split_args_ready = True
         var argsp = self.node_split_args.device_ptr()
-        launch_node_split_kernel(
-            ctx,
-            ds,
-            self._work_items_ptr(),
-            self._splits_ptr(),
-            self._workload_ptr(),
-            n_partition_blocks,
-            n,
-            self.partition_row_ids.unsafe_ptr()
-            .unsafe_origin_cast[MutUntrackedOrigin](),
-            self.node_split_scratch,
-            argsp,
-        )
+        comptime if Self.MISSING:
+            # (lane w1101) as `enqueue_node_split_replay`: the missing-aware count and scan
+            launch_node_split_missing_kernel(
+                ctx,
+                ds,
+                self._work_items_ptr(),
+                self._splits_ptr(),
+                self._workload_ptr(),
+                n_partition_blocks,
+                n,
+                self.partition_row_ids.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self.node_split_scratch,
+                argsp,
+            )
+        else:
+            launch_node_split_kernel(
+                ctx,
+                ds,
+                self._work_items_ptr(),
+                self._splits_ptr(),
+                self._workload_ptr(),
+                n_partition_blocks,
+                n,
+                self.partition_row_ids.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self.node_split_scratch,
+                argsp,
+            )
         self._enqueue_splits_download(ctx, n)
 
     def shared_memory_config(self) raises -> SharedMemoryConfig:
@@ -3743,7 +3858,11 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         if self.params.bestfirst():
             return self._advance_bestfirst(ctx, quantiles, ts, instr)
         var t_host = instr.times.start()
-        ts.queue.push_replay(ts.batch.work_items, ts.batch.result)
+        comptime if Self.MISSING:
+            # (lane w1101) the batch's splits with their true columns; each split node's missing side is kept
+            ts.queue.push_replay(ts.batch.work_items, self._missing_decode(ts.batch.work_items, ts.batch.result))
+        else:
+            ts.queue.push_replay(ts.batch.work_items, ts.batch.result)
         comptime if Self.MONO:
             # (lane w652) the new children's bounds, where the queue created them
             self._mono_push(ts.queue.tree, ts.batch.work_items)
@@ -3778,6 +3897,13 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             var rec = ts.bf_popped[0]
             ts.bf_popped = List[RfFrontierRecord[Self.O.DataT]]()
             var parted = ts.batch.result[0]  # the split with the partition's `local_n_left`
+            comptime if Self.MISSING:
+                # (lane w1101) the expanded node's true column; its missing side is kept
+                var one_item = List[NodeWorkItem]()
+                one_item.append(rec.item)
+                var one_split = List[SplitSummary[Self.O.DataT]]()
+                one_split.append(parted)
+                parted = self._missing_decode(one_item, one_split)[0]
             var kids = ts.queue.bestfirst_expand(rec.item, parted)
             comptime if Self.MONO:
                 # (lane w652) the expanded node's children's bounds (its middle value is its search's)
@@ -3823,6 +3949,15 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         var t_copy = instr.times.start()
         var tree = ts.queue.tree.copy()
         tree.treeid = self.treeid
+        comptime if Self.MISSING:
+            # (lane w1101) the tree's missing sides, one byte a node (a leaf's 0), with the tree
+            var n_tree = len(tree.sparsetree)
+            var sides = List[UInt8](length=n_tree, fill=UInt8(0))
+            for i in range(min(len(self.missing_left), n_tree)):  # driver-loop: over the tree's nodes
+                if not tree.sparsetree[i].IsLeaf():
+                    sides[i] = self.missing_left[i]
+            tree.missing_left = sides^
+            self.missing_left = List[UInt8]()
         instr.times.stop_host("tree_copy", t_copy)
         var t0 = instr.times.start()
         self.set_leaf_predictions(

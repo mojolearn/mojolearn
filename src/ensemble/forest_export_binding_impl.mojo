@@ -102,6 +102,26 @@ def forest_export_moments_address(dst: List[Int]) raises -> Int:
     return dst[7]
 
 
+def forest_export_missing_address(dst: List[Int]) raises -> Int:
+    """XF_EXPORT_INTO's optional ninth destination (lane w1101, missing values): one byte a node, the node's missing
+    side (1: a missing value goes left; ensemble/missing_side.mojo), written by the export of a fit whose X held a
+    NaN and left as the caller filled it by every other export (the caller reads "untouched" as "no missing side
+    kept"); 0 when the caller gave none. Once per export."""
+    if len(dst) < 9 or dst[8] == 0:
+        return 0
+    if dst[8] < 0:
+        raise Error("invalid fitted forest export destination pointer")
+    return dst[8]
+
+
+def forest_export_missing_sides(address: Int, base: Int, sides: List[UInt8]):
+    """One tree's missing sides (`sides`, one byte a node: the fitted tree's `missing_left`) into the export's ninth
+    array at node `base`. One copy a tree, once per export of a fit whose X held a NaN."""
+    var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address).unsafe_offset(base)
+    if len(sides) > 0:
+        unsafe_memcpy(dest=into, src=sides.unsafe_ptr(), count=len(sides))
+
+
 #: (lane w520-s4a) the words a node's moments take in the export: [rows, W, sum w y, sum w y^2]
 comptime FOREST_NODE_MOMENTS = 4
 

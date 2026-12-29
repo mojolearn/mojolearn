@@ -180,6 +180,8 @@ from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
     forest_export_moments_address,
 )
+from ensemble.forest_export_binding_impl import forest_export_missing_address  # lane w1101
+from ensemble.device_missing import ForestMissingScan, forest_refuse_infinity  # lane w1101: a NaN from an infinity
 from ensemble.mojolearn_rf_impl import rf_export_trees_into
 
 
@@ -403,7 +405,8 @@ comptime RFExportTrees = List[TreeMetaDataNode[DT]]
 
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
-comptime RF_EXPORTS = SharedSlot[ForestExportRegistry[RFExportTrees], ("MojolearnRFFitExportIdenticalV4" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRFFitExportFastV4"), 3]
+# V5 / 4 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode, a fit whose X held NaN).
+comptime RF_EXPORTS = SharedSlot[ForestExportRegistry[RFExportTrees], ("MojolearnRFFitExportIdenticalV5" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRFFitExportFastV5"), 4]
 
 
 def _retain_rf_handle(var trees: RFExportTrees, notices: Int) raises -> Int:
@@ -432,6 +435,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
+    var xp = forest_export_missing_address(dst)  # (lane w1101) the missing sides of a fit whose X held NaN, a ninth
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -442,7 +446,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var failed = False
     var words = String("")
     try:
-        rf_export_trees_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp)
+        rf_export_trees_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp, xp)
     except problem:
         failed = True
         words = String(problem)
@@ -1047,9 +1051,14 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         dx = upload_forest_x(ctx, xp, n_rows, n_cols, ROWMAJOR)
     # FAST on Apple (lane apple-fast-rfet-scan): the NaN-and-inf device
     # scan below (ensemble/device_finite.mojo) stands in for this NaN scan.
+    # (lane w1101) MISSING VALUES: the scan that refused a NaN here now says whether X holds one (`missing`), and the
+    # fit below takes the missing-aware builder for such an X (`fit_forest`'s selection point); an infinity is refused
+    # (ensemble/device_missing.mojo), on this arm by one more scan of an X already found to hold a NaN.
+    var missing = False
     comptime if not FOREST_DEVICE_FINITE:
-        if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-            raise Error("rf_classifier_fit: " + RF_NAN_REFUSAL)
+        missing = device_has_nan_f32(ctx, dx, n_rows * n_cols)
+        if missing:
+            forest_refuse_infinity(ctx, dx, n_rows * n_cols)
     var host_x = 0 if (ROWMAJOR or ROWS) else Int(xp)
     # sk-weq-trees: the rows the fit sees (fewer when zero weights drop)
     var n_fit = n_rows
@@ -1062,10 +1071,12 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
     # device weights at original row IDs. Keep both alive through fitting.
     var dsw = ctx.enqueue_create_buffer[DT](max(1, n_rows if weighted else 0))
     comptime if FOREST_DEVICE_FINITE:
-        var fscan = ForestFiniteScan(ctx)
+        # (lane w1101) the same scan with two flags: an infinity refused, a NaN a missing value
+        var fscan = ForestMissingScan(ctx)
         fscan.enqueue(ctx, dx, n_rows * n_cols)
         ctx.synchronize()
-        fscan.refuse_if_bad("rf_classifier_fit: ")
+        fscan.refuse_infinity()
+        missing = fscan.any_nan()
     else:
         ctx.synchronize()
     bt.stop_host("bind_h2d", t_s)
@@ -1097,22 +1108,24 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
             raise Error("class weights exceed Float32 fixed-point scale range")
         var scales = BinScales(Float32(1), Float32(scale))
         # (lane w652; audit w652a) MONO_SERVED: the member's fit, the one route handed monotonic_cst
-        forest = fit_forest[WeightedClsObj, MONO_SERVED=True](
+        forest = fit_forest[WeightedClsObj, MONO_SERVED=True, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_classes, rf_params,
             scales, weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False,
             monotonic=params.monotonic,
+            missing=missing,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[ClsObj, MONO_SERVED=True](
+        forest = fit_forest[ClsObj, MONO_SERVED=True, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_classes, rf_params,
             weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
             notices_to_stderr=False,
             monotonic=params.monotonic,
+            missing=missing,
         )
     t_s = bt.start()
     ctx.synchronize()
@@ -1134,7 +1147,9 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
     # the caller's frame keeps it alive past every release.
     _ = ctx^
     bt.stop_host("bind_release_ctx", t_s)
-    if oob_addr != 0:
+    # (lane w1101) a fit whose X held NaN forms no out-of-bag words here (`fit_forest_prepared`): the caller's
+    # buffers stay as it filled them and the forest member runs the pass after the fit, over the stored missing sides
+    if oob_addr != 0 and not missing:
         if oob_score_addr == 0 or not forest.has_oob:
             raise Error("RF OOB export requires output and score buffers")
         # T15 native public output boundary: borrowed result buffers, no Python
@@ -1220,9 +1235,12 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         dx = upload_forest_x(ctx, xp, n_rows, n_cols, ROWMAJOR)
     # FAST on Apple (lane apple-fast-rfet-scan): the NaN-and-inf device
     # scan below (ensemble/device_finite.mojo) stands in for this NaN scan.
+    # (lane w1101) MISSING VALUES, as in the classifier: `missing` from the scan that refused a NaN; an infinity refused
+    var missing = False
     comptime if not FOREST_DEVICE_FINITE:
-        if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-            raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
+        missing = device_has_nan_f32(ctx, dx, n_rows * n_cols)
+        if missing:
+            forest_refuse_infinity(ctx, dx, n_rows * n_cols)
     var host_x = 0 if (ROWMAJOR or ROWS) else Int(xp)
     # sk-weq-trees: the rows the fit sees (fewer when zero weights drop)
     var n_fit = n_rows
@@ -1233,10 +1251,12 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=hy.unsafe_ptr())
     var dsw = ctx.enqueue_create_buffer[DT](max(1, n_rows if weighted else 0))
     comptime if FOREST_DEVICE_FINITE:
-        var fscan = ForestFiniteScan(ctx)
+        # (lane w1101) the same scan with two flags: an infinity refused, a NaN a missing value
+        var fscan = ForestMissingScan(ctx)
         fscan.enqueue(ctx, dx, n_rows * n_cols)
         ctx.synchronize()
-        fscan.refuse_if_bad("rf_regressor_fit: ")
+        fscan.refuse_infinity()
+        missing = fscan.any_nan()
     else:
         ctx.synchronize()
     bt.stop_host("bind_h2d", t_s)
@@ -1291,7 +1311,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         if wscale < Float64(1.1754943508222875e-38) or wscale > Float64(3.4028234663852886e38):
             raise Error("sample weights exceed Float32 fixed-point scale range")
         # (lane w652; audit w652a) MONO_SERVED: the member's fit, the one route handed monotonic_cst
-        forest = fit_forest[WeightedRegObj, MONO_SERVED=True](
+        forest = fit_forest[WeightedRegObj, MONO_SERVED=True, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(wscale)), weights_on_device=use_w,
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
@@ -1299,10 +1319,11 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False,
             monotonic=params.monotonic,
+            missing=missing,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[RegObj, MONO_SERVED=True](
+        forest = fit_forest[RegObj, MONO_SERVED=True, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(1.0)),
             weights_on_device=use_w,
@@ -1310,6 +1331,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             tree_importances=params.tree_importance,
             notices_to_stderr=False,
             monotonic=params.monotonic,
+            missing=missing,
         )
     t_s = bt.start()
     ctx.synchronize()
@@ -1323,7 +1345,8 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     # outlives every buffer created on it.
     _ = ctx^
     bt.stop_host("bind_release_ctx", t_s)
-    if oob_addr != 0:
+    # (lane w1101) as in the classifier: a fit whose X held NaN forms no out-of-bag words here
+    if oob_addr != 0 and not missing:
         if oob_score_addr == 0 or not forest.has_oob:
             raise Error("RF OOB export requires output and score buffers")
         # T15 native public output boundary: borrowed result buffers, no Python

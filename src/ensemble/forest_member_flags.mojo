@@ -57,6 +57,15 @@ comptime FM_BLOCK_NODE_MOMENTS = 98
 #: grows by a warm fit with feature_importances_ over every tree (ensemble/forest_member_run.mojo THE WARM START).
 #: MEMBER_BLOCK_FAMILY 64 + 35.
 comptime FM_BLOCK_IMP_ACC = 99
+#: (lane w1101) THE MISSING SIDES: one byte a node (uint8 1 x nodes), 1 when a missing value (a NaN in X) goes to the
+#: node's LEFT child, 0 for the right child and for a leaf (ensemble/missing_side.mojo, ensemble/forest_missing.mojo:
+#: the side the split search scored the node's missing rows on, or, for a node that held none in its split column, the
+#: child with more training rows: scikit-learn's `tree_.missing_go_to_left`). Held by a state whose fit saw a NaN
+#: (the image's export, XF_EXPORT_INTO's optional ninth array) or that imported it; in the index walk when held (after
+#: the node moments) and saved in the model file (`missing_go_to_left`, optional on read). A state without it (every
+#: fit without a NaN, a file written before the block) sends a missing value by its node counts, the same rule.
+#: MEMBER_BLOCK_FAMILY 64 + 39: above RandomTreesEmbedding's forest_ blocks and below the tree_ items (64 + 40 ..).
+comptime FM_BLOCK_MISSING_LEFT = 103
 
 
 # (lane w520-s4a) moved here unchanged from ensemble/forest_member_run.mojo (which imports it back), so the GBDT

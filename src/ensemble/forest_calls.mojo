@@ -109,6 +109,8 @@ def xf_export_into(key: EntryRef, export: ForestExport, dst: List[Int]) raises:
         addrs.append(dst[6])  # (lane w520-s4a) each node's split gain, one soft binary64 word a node
     if len(dst) > 7:
         addrs.append(dst[7])  # (lane w520-s4a) tree_'s node moments, FOREST_NODE_MOMENTS float64 words a node
+    if len(dst) > 8:
+        addrs.append(dst[8])  # (lane w1101) the missing sides, one byte a node, written by a fit whose X held NaN
     var ints: List[Int] = [export.trees, export.nodes, export.outputs]
     _ = _call(key, XF_EXPORT_INTO, addrs, ints)
 
