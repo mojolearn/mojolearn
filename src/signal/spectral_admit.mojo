@@ -10,9 +10,6 @@ from std.math import isnan, isinf
 from core.host_parallel import host_parallelize
 from signal.design_words import LS_FAP_BOOTSTRAP, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD
 
-#: our refusal of an unknown frequency unit (the reference has no such parameter; module note of lombscargle.mojo)
-comptime LS_UNIT_TEXT = "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"
-
 
 def dpss_nw_check(nw: Float64, m: Int) raises:
     """scipy.signal.windows.dpss: NW < M / 2, then NW > 0 (its order)."""
