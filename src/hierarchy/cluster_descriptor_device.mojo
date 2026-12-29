@@ -67,13 +67,17 @@ def _hierarchy_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int,
             # The same operations owner as x_cluster_call, including its
             # context, scratch ownership and synchronization on destruction.
             var ops = DeviceOps()
-            # HIERARCHY_CLUSTER_CAP_FOLD_X: a negative X word is a fold slot, put into an ops slot on the device.
+            # HIERARCHY_CLUSTER_CAP_FOLD_X: a negative X word is a fold slot, put into an ops slot on the device; a negative
+            # connectivity word is one too (lane w1090: a lent sparse matrix's edges)
+            var edges_slot = -1
+            if a[1] < 0 and p[1] > 0:
+                edges_slot = ops.put_addr(a[1], p[1])
             var x_slot = -1
             if a[0] < 0 and p[0] > 0:
                 comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
                     raise Error("hierarchy cluster provider: the fast image reads host X words (no fold X word)")
                 x_slot = ops.put_addr(a[0], p[0])
-            hierarchy_cluster_fit(ops, a, p, ff, x_slot)
+            hierarchy_cluster_fit(ops, a, p, ff, x_slot, edges_slot)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:

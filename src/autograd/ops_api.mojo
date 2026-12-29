@@ -6970,7 +6970,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return
         ref s = plan.args.sparse[part]
         # (a matrix one of whose parts is an array of the call's own is read on the host, every part)
-        var reads = plan.reads(k) if min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0 else 0
+        var whole = min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0
+        var reads = plan.reads(k) if whole else 0
+        if (Self.E.IS_DEVICE and whole and plan.member.op == MEMBER_OP_FIT and plan.member.kind != MEMBER_NONE
+                and plan.array_keys[k] != "X" and plan.array_keys[k] != "y" and fn_lends(self.ex)
+                and (member_reads_device(plan.member, rec.member) & 4) != 0):
+            # lane w1090: the state's own answer, for an estimator's fit given a sparse keyword array (a merge tree's
+            # connectivity). The estimator reads the words on its own queue: a wait, as `_function_lend_input`'s
+            reads = (1 << MEMBER_F32) | (1 << MEMBER_I32)
+            self.ex.sync()
         var views = List[FnView](capacity=4)
         for p in range(3):  # small-loop(the matrix's three parts)
             if s.inputs[p] < 0:  # (lane w897: an array of the call's own)

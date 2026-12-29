@@ -273,6 +273,7 @@ def agglo_tree[O: ClusterOps](
     edges: List[Float32], n_edges: Int, n_merges: Int,
     mut children: List[Int32], mut dist: List[Float32], mut n_components: Int,
     edge_mode: Int = 0, x_slot: Int = -1, single_walk: Bool = False, ch_slot: Int = -1, h_slot: Int = -1,
+    edges_slot: Int = -1,
 ) raises:
     """metric -1: euclidean (squared for ward, centroid and median, rooted
     otherwise, through the squared distance); -2 squared euclidean (lane
@@ -297,7 +298,9 @@ def agglo_tree[O: ClusterOps](
     connectivity): scikit-learn's own walk (`_single_walk_tree`) in place of the merge loop, each merge's children in
     its order; every other caller runs the statements it ran.
     `ch_slot`, `h_slot` (lane w1032; linkage's): on the GPU column the merges stay in these slots and the lists stay
-    empty (`ClusterOps.agglo_merge`); the host column's merges are host words, in the lists."""
+    empty (`ClusterOps.agglo_merge`); the host column's merges are host words, in the lists.
+    `edges_slot` >= 0 (lane w1090): the connectivity's words are that float slot of `ops` already, and `edges` is not read;
+    the GPU column alone."""
     if single_walk and (linkage != LINK_SINGLE or metric >= 5 or n_edges >= 0 or n_merges != n - 1):
         raise Error("AgglomerativeClustering: single_walk is a full single linkage tree's over the rows of X")
     if n < 2:
@@ -332,11 +335,13 @@ def agglo_tree[O: ClusterOps](
         var adj_dev = -1
         n_components = 1
         if n_edges >= 0:
-            var es = ops.put(edges)
+            var es = edges_slot if edges_slot >= 0 else ops.put(edges)
             adj_dev = ops.zeros_i(n * n)
             n_components = ops.agglo_connect(es, n_edges, n, ds_dev, linkage, adj_dev, edge_mode)
         ops.agglo_merge(ds_dev, adj_dev, n, linkage, n_merges, children, dist, ch_slot, h_slot)
         return
+    if edges_slot >= 0:
+        raise Error("AgglomerativeClustering: the host column reads a connectivity graph as host words")
     var dm = List[Float32]()
     if metric == 5 or metric == 6:
         if x_slot >= 0:

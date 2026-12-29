@@ -99,7 +99,11 @@ comptime XP_DEV_CLASS_ROWS = 27    # a: [count int32]                 i: [src_id
 comptime XP_DEV_LABEL_CODES = 28   # a: [said int64]                  i: [src_id, n, integer] -> slot id, or -1
 #: (lane w1090) a fresh slot: the n int32 words of slot src as float32, each rounded once (the same file). Same shippers.
 comptime XP_DEV_INTS_F32 = 29      # (none)                           i: [src_id, n]          -> slot id
-comptime XP_OP_COUNT = 30
+#: (lane w1090) a fresh slot: the stored entries of a sparse n x n graph whose three parts lie at DEVICE addresses (float32
+#: values, int32 indices, int32 pointers or COO rows; layout 1 CSR, 2 CSC, 3 COO), as float32 rows, columns and values, one
+#: block after another (x_prep/edge_triples_device.mojo). Parts that are no such graph: -1, no slot. Same shippers.
+comptime XP_DEV_EDGES = 30         # i: [values, indices, pointers, layout, n, stored] -> slot id, or -1
+comptime XP_OP_COUNT = 31
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -164,6 +168,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 3)
     if op == XP_DEV_INTS_F32:
         return (0, 2)
+    if op == XP_DEV_EDGES:
+        return (0, 6)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

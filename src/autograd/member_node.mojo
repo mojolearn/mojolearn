@@ -1384,7 +1384,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
 
 
 def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
-    """What the call reads on the device, 1 its X, 2 a fit's y beside it (lane w1090): the state's own answer for the
+    """What the call reads on the device, 1 its X, 2 a fit's y beside it, 4 the parts of a sparse keyword array of a fit
+    (float32 values, int32 indices and pointers; lane w1090): the state's own answer for the
     method's operation. A fit and a partial_fit are asked as the other methods are; every other method that changes its
     state reads X on the host."""
     if (target.kind != MEMBER_METHOD or not held.on_gpu

@@ -10142,7 +10142,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                              and entry[].record.index >= 0 and len(entry[].record.cv_spec) == 0
                              and len(entry[].record.fold_test_ends) == 0
                              and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan)))
-                _put(reads, 3 if y_too else 1)
+                # bit 4: the sparse connectivity of a merge tree's fit, each part where it lies (hierarchy/connectivity_lent
+                # .mojo; the one keyword array the family's fits take, no array of its other kinds)
+                var graph_too = op == MEMBER_OP_FIT and family == MEMBER_FAMILY_HIERARCHY
+                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0))
         return CAPI_OK
     except error:
         return _refused(String(error))
