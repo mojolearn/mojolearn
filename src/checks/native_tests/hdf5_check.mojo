@@ -1493,7 +1493,7 @@ def test_read_h5ad_by_name() raises:
 
 
 def test_refusals_by_name() raises:
-    """A filter outside deflate / shuffle is refused by its registered name; a non-HDF5 file by h5py's words."""
+    """A filter that is not read (szip) is refused by its registered name; a non-HDF5 file by h5py's words."""
     var path = _base("not.h5")
     var junk: List[UInt8] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
     mi_write_file(path, junk)
@@ -1509,7 +1509,7 @@ def test_refusals_by_name() raises:
     var pipeline = _W()
     pipeline.u8(2)
     pipeline.u8(1)
-    pipeline.le(3, 2)
+    pipeline.le(4, 2)
     pipeline.le(0, 2)
     pipeline.le(0, 2)
     var layout = _W()
@@ -1530,7 +1530,7 @@ def test_refusals_by_name() raises:
     var addrs: List[Int] = [d]
     var root = _group_v1(w, names, addrs)
     w.put(entry + 8, root, 8)
-    var p2 = _base("fletcher.h5")
+    var p2 = _base("szip.h5")
     mi_write_file(p2, w.b)
     var f = h5_open(p2)
     var o = h5_object(f, h5_path(f, "f"))
@@ -1539,8 +1539,8 @@ def test_refusals_by_name() raises:
         _ = h5_read_data(f, o, "f")
     except error:
         var text = String(error)
-        refused = text.startswith("NotImplementedError") and text.find("fletcher32") >= 0
-    _require(refused, "the fletcher32 filter is refused by its name")
+        refused = text.startswith("NotImplementedError") and text.find("szip") >= 0
+    _require(refused, "the szip filter is refused by its name")
     _drop(p2)
 
 
@@ -1680,6 +1680,355 @@ def test_fixed_array_paged() raises:
     mi_write_file(bad, w.b)
     _require(_raises_with(bad, "x", "metadata checksum does not match"), "a changed fixed array header is refused")
     _drop(bad)
+
+
+# ---- the chunk indexes of datasets with unlimited dimensions (the specification's extensible array index and version 2
+# B-tree record types 10 and 11), built field by field
+
+
+def _space_max(dims: List[Int], maxdims: List[Int]) -> List[UInt8]:
+    """A dataspace message version 2 with its maximum dimensions (-1: unlimited)."""
+    var w = _W()
+    w.u8(2)
+    w.u8(len(dims))
+    w.u8(1)
+    w.u8(1)
+    for k in range(len(dims)):  # small-loop(the dims)
+        w.le(dims[k], 8)
+    for k in range(len(dims)):  # small-loop(the maximum dims: all bits set for -1)
+        w.le(maxdims[k], 8)
+    return _bytes(w^)
+
+
+def _unlimited_file(mut w: _W, root_word: Int, dims: List[Int], maxdims: List[Int], index: Int, params: List[Int], address: Int,
+                    path: String) raises:
+    """The int32 dataset 'x' of chunks of one element, the fill value 9, its chunk index of the type `index` with the
+    creation values `params` (a byte each) at `address`; the file written to `path`."""
+    var layout = _W()
+    layout.u8(4)
+    layout.u8(2)
+    layout.u8(0)
+    layout.u8(len(dims) + 1)
+    layout.u8(4)
+    for _ in range(len(dims)):  # small-loop(the chunk's axes)
+        layout.le(1, 4)
+    layout.le(4, 4)
+    layout.u8(index)
+    for k in range(len(params)):  # small-loop(the creation values)
+        layout.u8(params[k])
+    layout.le(address, 8)
+    var fill = _W()
+    fill.u8(2)
+    fill.u8(2)
+    fill.u8(0)
+    fill.u8(1)
+    fill.le(4, 4)
+    fill.le(9, 4)
+    var kinds: List[Int] = [0x01, 0x03, 0x05, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space_max(dims, maxdims))
+    bodies.append(_t_int(4, True))
+    bodies.append(fill.b.copy())
+    bodies.append(layout.b.copy())
+    var x = _ohdr(w, kinds, bodies)
+    var names: List[String] = [String("x")]
+    var addrs: List[Int] = [x]
+    var root = _group2(w, names, addrs)
+    w.put(root_word, root, 8)
+    _seal(w, 0, 44)
+    mi_write_file(path, w.b)
+
+
+def _x_values(path: String, count: Int) raises -> List[Int32]:
+    var f = h5_open(path)
+    var o = h5_object(f, h5_path(f, "x"))
+    var d = h5_read_data(f, o, "x")
+    _require(d.count == count, "x holds " + String(count) + " elements")
+    var got = List[Int32](length=count, fill=0)
+    h5_numbers_into(f, d, o.type_index, 4, 0, Int(got.unsafe_ptr()), FN_I32)
+    return got^
+
+
+def _ext_entries(mut w: _W, chunk_at: List[Int], first: Int, count: Int):
+    for k in range(first, first + count):  # small-loop(a block's entries: the chunks' addresses, -1 the undefined one)
+        w.le(chunk_at[k], 8)
+
+
+def _ext_block(mut w: _W, eahd: Int, chunk_at: List[Int], first: Int, count: Int) -> Int:
+    """A data block of `count` entries from number `first` on: signature, version, client, header address, its place behind the
+    index block's one entry in 1 byte, then the entries and the checksum; 8 entries are two pages of 4, the checksum in front of
+    them and one behind each. The first page is left without its checksum: its bit is not set, so it is not read."""
+    var at = w.at()
+    w.text("EADB")
+    w.u8(0)
+    w.u8(0)
+    w.le(eahd, 8)
+    w.u8(first - 1)
+    if count <= 4:
+        _ext_entries(w, chunk_at, first, count)
+        w.le(0, 4)
+        _seal(w, at, 15 + 8 * count)
+        return at
+    w.le(0, 4)
+    _seal(w, at, 15)
+    _ext_entries(w, chunk_at, first, 4)
+    w.le(0, 4)
+    var page = w.at()
+    _ext_entries(w, chunk_at, first + 4, 4)
+    w.le(0, 4)
+    _seal(w, page, 32)
+    return at
+
+
+def _ext_array_file(path: String, dims: List[Int], maxdims: List[Int], present: List[Int], twice: Bool) raises:
+    """An extensible array of at most 2^8 entries: 1 in the index block; data blocks of at least 2 entries; super blocks of at
+    least 2 pointers; pages of 4. So groups 0 (one block, entries 1 and 2) and 1 (one, 3 to 6) are named by the index block,
+    group 2 (two of 4: 7 to 14) and group 3 (two of 8, paged: 15 to 30) by super blocks, groups 4 to 7 not written. Chunk
+    k of `present` holds 100 + k. `twice`: group 2's two pointers name one block."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    var chunk_at = List[Int](length=31, fill=-1)
+    for k in range(len(present)):  # small-loop(the chunks written)
+        chunk_at[present[k]] = w.at()
+        w.le(100 + present[k], 4)
+    w.pad8()
+    var eahd = w.at()
+    w.text("EAHD")
+    w.u8(0)  # version
+    w.u8(0)  # client: unfiltered chunks
+    w.u8(8)  # entry size
+    w.u8(8)  # the bits of the most entries
+    w.u8(1)  # entries in the index block
+    w.u8(2)  # least entries of a data block
+    w.u8(2)  # least pointers of a super block
+    w.u8(2)  # the bits of a page's entries
+    for _ in range(6):  # small-loop(six statistics: not read)
+        w.le(0, 8)
+    var block_word = w.at()
+    w.le(0, 8)
+    w.le(0, 4)
+    var g0 = _ext_block(w, eahd, chunk_at, 1, 2)
+    var g1 = _ext_block(w, eahd, chunk_at, 3, 4)
+    var g2 = _ext_block(w, eahd, chunk_at, 11, 4)
+    var g3 = _ext_block(w, eahd, chunk_at, 15, 8)
+    var s2 = w.at()
+    w.text("EASB")
+    w.u8(0)
+    w.u8(0)
+    w.le(eahd, 8)
+    w.u8(6)
+    w.le(g2 if twice else -1, 8)
+    w.le(g2, 8)
+    w.le(0, 4)
+    _seal(w, s2, 15 + 16)
+    var s3 = w.at()
+    w.text("EASB")
+    w.u8(0)
+    w.u8(0)
+    w.le(eahd, 8)
+    w.u8(14)
+    w.u8(0x40)  # of the first block's two pages the second is written
+    w.u8(0)
+    w.le(g3, 8)
+    w.undef()
+    w.le(0, 4)
+    _seal(w, s3, 15 + 2 + 16)
+    var eaib = w.at()
+    w.text("EAIB")
+    w.u8(0)
+    w.u8(0)
+    w.le(eahd, 8)
+    _ext_entries(w, chunk_at, 0, 1)
+    w.le(g0, 8)
+    w.le(g1, 8)
+    w.le(s2, 8)
+    w.le(s3, 8)
+    for _ in range(4):  # small-loop(groups 4 to 7)
+        w.undef()
+    w.le(0, 4)
+    _seal(w, eaib, 14 + 8 + 16 + 48)
+    w.put(block_word, eaib, 8)
+    _seal(w, eahd, 12 + 48 + 8)
+    var params: List[Int] = [8, 1, 2, 2, 2]
+    _unlimited_file(w, root_word, dims, maxdims, 4, params, eahd, path)
+
+
+def test_extensible_array() raises:
+    """Twenty elements of which the chunks 0 (the index block), 2 (group 0), 5 (group 1), 12 (group 2) and 19 (group 3, its
+    second page) are written, the others the fill value 9. Then (2, 3) elements whose second dimension is the unlimited one:
+    chunk (r, c) is entry 2 c + r, so with all six written the rows are 100 102 104 and 101 103 105. Then a data block two
+    pointers name, refused."""
+    var path = _base("ext-array.h5")
+    var present: List[Int] = [0, 2, 5, 12, 19]
+    _ext_array_file(path, _d1(20), _d1(-1), present, False)
+    var got = _x_values(path, 20)
+    for k in range(20):  # small-loop(the elements)
+        var want = 100 + k if (k == 0 or k == 2 or k == 5 or k == 12 or k == 19) else 9
+        _require(got[k] == Int32(want), "extensible array element " + String(k) + " is " + String(want) + ", got "
+            + String(got[k]))
+    var six: List[Int] = [0, 1, 2, 3, 4, 5]
+    _ext_array_file(path, _d2(2, 3), _d2(2, -1), six, False)
+    var turned = _x_values(path, 6)
+    var rows: List[Int] = [100, 102, 104, 101, 103, 105]
+    for k in range(6):  # small-loop(the elements)
+        _require(turned[k] == Int32(rows[k]), "an unlimited second dimension: element " + String(k) + " is " + String(rows[k])
+            + ", got " + String(turned[k]))
+    _ext_array_file(path, _d1(20), _d1(-1), present, True)
+    var refused = _raises_with(path, "x", "an extensible array block reached twice")
+    _drop(path)
+    _require(refused, "a data block two pointers name is refused")
+
+
+def test_btree2_chunks() raises:
+    """A (2, 3) dataset of two unlimited dimensions: a version 2 B-tree of one leaf whose records (type 10: the chunk's address
+    and its place, 8 bytes an axis) name five chunks, (r, c) holding 10 r + c; the sixth, (1, 2), holds the fill value 9. The
+    same tree called type 5, links, is refused."""
+    var path = _base("btree2-chunks.h5")
+    for kind in range(10, 4, -5):  # small-loop(10, then 5)
+        var w = _W()
+        var root_word = _superblock2(w)
+        var chunk_at = List[Int]()
+        for k in range(5):  # small-loop(the chunks)
+            chunk_at.append(w.at())
+            w.le(10 * (k // 3) + k % 3, 4)
+        w.pad8()
+        var leaf = w.at()
+        w.text("BTLF")
+        w.u8(0)
+        w.u8(kind)
+        for k in range(5):  # small-loop(the records)
+            w.le(chunk_at[k], 8)
+            w.le(k // 3, 8)
+            w.le(k % 3, 8)
+        w.le(0, 4)
+        _seal(w, leaf, 6 + 24 * 5)
+        var bthd = w.at()
+        w.text("BTHD")
+        w.u8(0)
+        w.u8(kind)
+        w.le(512, 4)
+        w.le(24, 2)
+        w.le(0, 2)
+        w.u8(100)
+        w.u8(40)
+        w.le(leaf, 8)
+        w.le(5, 2)
+        w.le(5, 8)
+        w.le(0, 4)
+        _seal(w, bthd, 18 + 8 + 8)
+        var params: List[Int] = [0, 2, 0, 0, 100, 40]
+        _unlimited_file(w, root_word, _d2(2, 3), _d2(-1, -1), 5, params, bthd, path)
+        if kind == 10:
+            var got = _x_values(path, 6)
+            var want: List[Int] = [0, 1, 2, 10, 11, 9]
+            for k in range(6):  # small-loop(the elements)
+                _require(got[k] == Int32(want[k]), "B-tree chunk " + String(k) + " is " + String(want[k]) + ", got "
+                    + String(got[k]))
+        else:
+            _require(_raises_with(path, "x", "a chunk index B-tree of type 5"), "another tree's records are not chunks")
+    _drop(path)
+
+
+# ---- what a file says of itself, held before it is used
+
+
+def _nested(levels: Int, links: Int) -> List[UInt8]:
+    """`levels` groups one inside the other, each of `links` hard links to the next; the last one empty."""
+    var w = _W()
+    var entry = _superblock0(w)
+    var next = _oh1(w, List[Int](), List[List[UInt8]]())
+    for _ in range(levels):  # small-loop(the groups, the inner ones first)
+        var kinds = List[Int]()
+        var bodies = List[List[UInt8]]()
+        for k in range(links):  # small-loop(one group's links)
+            kinds.append(0x06)
+            bodies.append(_link(String("a") if k == 0 else String("b"), next))
+        next = _oh1(w, kinds, bodies)
+    w.put(entry + 8, next, 8)
+    return _bytes(w^)
+
+
+def _h5ad_refused(path: String, words: String) raises:
+    var said = String("")
+    try:
+        _ = h5ad_read(path, List[String](), True)
+    except error:
+        said = String(error)
+    _require(said.find(words) >= 0, "read_h5ad says '" + words + "', got '" + said + "'")
+
+
+def test_h5ad_link_bounds() raises:
+    """Groups that would use up the stack, the memory or the time are refused: 70 groups one inside the other; 12 of two links
+    each to the next, under a thousand bytes for 2^13 elements; two files whose external links name each other's root."""
+    var path = _base("nested.h5ad")
+    mi_write_file(path, _nested(70, 1))
+    _h5ad_refused(path, "groups one inside the other")
+    mi_write_file(path, _nested(12, 2))
+    _h5ad_refused(path, "its links lead to more elements than its")
+    var other = _base("nested-other.h5ad")
+    for which in range(2):  # small-loop(the two files)
+        var here = path.copy() if which == 0 else other.copy()
+        var there = other.copy() if which == 0 else path.copy()
+        var w = _W()
+        var entry = _superblock0(w)
+        var link = _W()
+        link.u8(1)  # version
+        link.u8(8)  # the link type is stated
+        link.u8(64)  # external
+        link.u8(1)
+        link.text("x")
+        var name = String(there[byte=there.rfind("/") + 1:there.byte_length()])
+        link.le(1 + name.byte_length() + 1 + 2, 2)
+        link.u8(0)
+        link.text(name)
+        link.u8(0)
+        link.text("/")
+        link.u8(0)
+        var kinds: List[Int] = [0x06]
+        var root = _oh1(w, kinds, _one(link.b))
+        w.put(entry + 8, root, 8)
+        mi_write_file(here, w.b)
+    try:
+        _h5ad_refused(path, "is a link back to a group that holds it")
+    finally:
+        _drop(path)
+        _drop(other)
+
+
+def test_datatype_sizes_held() raises:
+    """2^40 strings of 0 bytes, which lie in no bytes of the file, and an enumeration of 1 byte over an integer of 8, whose
+    last element would be read 7 bytes past the file, are refused where the datatype is read."""
+    var path = _base("types.h5")
+    var wide = _W()
+    wide.u8(0x18)
+    wide.u8(2)
+    wide.u8(0)
+    wide.u8(0)
+    wide.le(1, 4)
+    wide.raw(_t_int(8, True))
+    wide.text("FALSE")
+    wide.le(0, 3)
+    wide.text("TRUE")
+    wide.le(0, 4)
+    wide.le(0, 8)
+    wide.le(1, 8)
+    for which in range(2):  # small-loop(the two datatypes)
+        var w = _W()
+        var entry = _superblock0(w)
+        var data: List[UInt8] = [1]
+        var d = 0
+        if which == 0:
+            d = _dataset1(w, _d1(1 << 40), _t_str(0), data)
+        else:
+            d = _dataset1(w, _d1(1), wide.b, data)
+        var names: List[String] = [String("x")]
+        var addrs: List[Int] = [d]
+        var root = _group_v1(w, names, addrs)
+        w.put(entry + 8, root, 8)
+        mi_write_file(path, w.b)
+        var words = String("a datatype of 0 bytes") if which == 0 else String("an enumeration of 1 bytes over a base of 8")
+        _require(_raises_with(path, "x", words), "refused: " + words)
+    _drop(path)
 
 
 def _heap_id_record(mut w: _W, offset: Int, length: Int):

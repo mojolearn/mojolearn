@@ -550,6 +550,46 @@ def test_packed_texts() raises:
                 pass
 
 
+def test_packed_bounds() raises:
+    """A length, a table's size, a stream's place, a code width: each number the file gives past what it may be is refused in
+    its own words, before it sizes or places anything. Six zstd frames, which state one segment and their length in a byte
+    (a block's three bytes are its size x 8 + 4 (compressed) + 1 (the last)), a `.Z` file and an lzf chunk of 14 bytes:
+      0  the copy 'abc' in a frame of 2 bytes
+      1  no literals, one sequence, its literals lengths' own table of 2^(5 + 5) states
+      2  4 literals in 8 bytes, 2 + 4 + 4 x 16 + 8 x 2^14: a tree of 2 bytes and 4 streams, the first of 65535 bytes
+      3  a sequence in the table of the block before the first
+      4  a literal of a byte in the tree of the block before the first, 3 + 1 x 16 + 1 x 2^14
+      5  a frame of the dictionary 5
+      6  codes of at most 17 bits
+      7  a byte, then a copy of 264 from 1 back."""
+    var files: List[List[UInt8]] = [
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x02, 0x19, 0x00, 0x00, 0x61, 0x62, 0x63],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x01, 0x25, 0x00, 0x00, 0x00, 0x01, 0x80, 0x05],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x04, 0x5D, 0x00, 0x00, 0x46, 0x00, 0x02, 0x81, 0x21, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x01, 0x1D, 0x00, 0x00, 0x00, 0x01, 0xC0],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x01, 0x25, 0x00, 0x00, 0x13, 0x40, 0x00, 0x01],
+        [0x28, 0xB5, 0x2F, 0xFD, 0x21, 0x05, 0x01, 0x09, 0x00, 0x00, 0x61],
+        [0x1F, 0x9D, 0x91],
+        [0x00, 0x01, 0xE0, 0xFF, 0x00]]
+    var words: List[String] = [
+        String("a frame of more than the 2 bytes its header says"),
+        String("an FSE table of more states than its code can have"),
+        String("literals cut short"),
+        String("sequences in the table of a block before them, which has none"),
+        String("literals in the tree of a block before them, which has none"),
+        String("written with a dictionary"),
+        String("codes of at most 17 bits"),
+        String("more text than a chunk")]
+    for which in range(8):  # small-loop(a dozen bytes each)
+        var said = String("")
+        try:
+            _ = _unpacked(max(which - 5, 0), files[which].copy())
+        except error:
+            said = String(error)
+        require(said.find(words[which]) >= 0, "packed bound " + String(which) + ": '" + words[which] + "' expected, got '"
+            + said + "'")
+
+
 def test_xxh64() raises:
     """XXH64 with the seed 0 of nothing, of 'abc' and of 39 bytes (one stripe, no word, a half word and three bytes behind
     it): the published values."""
