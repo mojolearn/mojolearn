@@ -43,7 +43,7 @@
    "expect_refusal": "infinity",
    "expect_source": "scikit-learn 1.9.1 (probe Q3 of lane w1101b, the ExtraTreesRegressor row; IsolationForest validates X the same way, ensure_all_finite='allow-nan'): 'Input X contains infinity or a value too large for dtype(float32).' This library's words: 'mojolearn IsolationForest: X contains NaN or infinity' (the admission's one wording for an X it refuses, raised now for an infinity alone; the image's own scan, 'Input X contains infinity at flat index 3', is mapped to it).",
    "estimator": "IsolationForest", "construct": {"n_estimators": 2, "random_state": 0}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, "nan", "inf"]}]}]},
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, "nan", "inf"]}]}]},
 
   {"lane": "identity.w1101c.isolation-forest-estimator-sides", "profile": "identity",
    "note": "IsolationForest(n_estimators=2, random_state=0) fitted in a session on one column 0, 0, 0, 1; its first tree (estimators_[0], a fitted DecisionTreeRegressor) applied to NaN and 1: the leaf each reaches. The tree sends a NaN as the forest does.",

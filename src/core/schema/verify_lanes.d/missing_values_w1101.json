@@ -161,6 +161,6 @@
    "expect_refusal": "infinity",
    "expect_source": "scikit-learn 1.9.1 sklearn/tree/_classes.py:183-224 `_compute_missing_values_in_feature_mask`: 'Input X contains infinity or a value too large for dtype(float32).' (assert_all_finite with allow_nan=True). This library's words: 'Input X contains NaN or infinity'.",
    "estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, "nan", "inf"]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [0.0, 0.0, 10.0, 10.0, 10.0, 10.0]}]}]}
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, "nan", "inf"]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [0.0, 0.0, 10.0, 10.0, 10.0, 10.0]}]}]}
  ]
 }
