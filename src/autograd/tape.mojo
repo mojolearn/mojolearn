@@ -1313,7 +1313,10 @@ struct Tape(Movable):
 
     def _refuse_stale_with[R: BackwardRules](self, root: Int, rules: R) raises:
         """Refuse a backward from node `root` that needs a value written in place since it was recorded
-        (`_stale_find`), in PyTorch's words. `rules`: the backward's own (what each custom node's rule reads)."""
+        (`_stale_find`), in PyTorch's words. `rules`: the backward's own (what each custom node's rule reads). A graph
+        that was never written in place pays the one length test here, where the flag list's test stood, and no call."""
+        if len(self._written_at) == 0:
+            return
         var at = -1
         var which = -1
         if not self._stale_find(root, rules, at, which):
@@ -2297,12 +2300,22 @@ struct Tape(Movable):
         count (reshape, flatten, squeeze, unsqueeze). No copy: the result
         shares x's storage, and its gradient passes through unchanged. A
         pending view is copied once first."""
-        return self._shared(ex, x, shape, self._reads_view(self._nodes[self._check(x)]))
-
-    def _shared[E: Exec](mut self, mut ex: E, x: Tensor, shape: ShapeN, over: Bool) raises -> Tensor:
-        """`view_nd`; `over`: x reads a view's words (`_reads_view`), and so does the result."""
+        # (x is checked once, by `_use`, as before the version counter; `_reads_view` reads the node's operation and
+        # two saved words, which filling a pending view does not change)
         rn_check(shape)
         var n_at = self._use(ex, x)
+        return self._shared_at(ex, x, n_at, shape, self._reads_view(self._nodes[n_at]))
+
+    def _shared[E: Exec](mut self, mut ex: E, x: Tensor, shape: ShapeN, over: Bool) raises -> Tensor:
+        """`view_nd` of a tensor its caller has checked already (`reshaped`: x's node is x._index); `over`: x reads a
+        view's words (`_reads_view`), and so does the result."""
+        rn_check(shape)
+        self._materialize_at(ex, x._index)
+        return self._shared_at(ex, x, x._index, shape, over)
+
+    @always_inline
+    def _shared_at[E: Exec](mut self, mut ex: E, x: Tensor, n_at: Int, shape: ShapeN, over: Bool) raises -> Tensor:
+        """The one body of `view_nd` and `_shared`: x's checked node n_at, its pending view filled, in `shape`."""
         var n = self._nodes[n_at]
         if shape.count() != n.rows * n.cols:
             raise Error("view_nd must preserve the element count")
