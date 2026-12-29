@@ -5,8 +5,8 @@ diff --git a/hdbscan/host/metric_table_host.mojo b/hdbscan/host/metric_table_hos
              for u in range(c * _STEP_CHUNK, min((c + 1) * _STEP_CHUNK, m)):  # native data loop (this task's rows)
                  if joined[u]:
                      continue
--                var v = mt_edge(core[cur], core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)
-+                var v = mt_edge(core[cur], core[cur], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)  # SABOTAGE w1012-edge-one-core
+-                var v = mt_edge(core_cur, core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)
++                var v = mt_edge(core_cur, core_cur, mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)  # SABOTAGE w1012-edge-one-core
                  if mt_nonfinite(v):
                      unfit = u
                      continue

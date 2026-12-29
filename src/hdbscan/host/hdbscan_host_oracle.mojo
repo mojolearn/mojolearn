@@ -97,7 +97,7 @@ from hdbscan.impl.detail.soft_clustering import (
 )
 from hdbscan.host.labelling_host import do_labelling_on_host
 from hdbscan.host.metric_table_host import (
-    metric_core_host, metric_exemplar_row_host, metric_knn_host, metric_mst_host, metric_shown_host,
+    metric_core_host, metric_exemplar_rows_host, metric_knn_host, metric_mst_host, metric_shown_host,
 )
 from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN, HDB_METRIC_PRECOMPUTED, hdb_metric_check, hdb_metric_name
 from hdbscan.impl.detail.sparse_mr import (
@@ -371,9 +371,9 @@ def hdbh_soft_pass(
         var unfit = List[Bool](length=max(tasks, 1), fill=False)
 
         def _nearest(c: Int) {imm rp, imm exp_, imm offp, imm mdp, mut unfit, imm chunk, imm n_rows, imm n, imm nx, imm ns, imm metric}:
-            for r in range(c * chunk, min((c + 1) * chunk, n_rows)):  # native data loop (this task's rows)
-                if not metric_exemplar_row_host(rp, exp_, nx, n, offp, ns, metric, r, mdp):
-                    unfit[c] = True
+            if not metric_exemplar_rows_host(rp, exp_, nx, n, offp, ns, metric, c * chunk,
+                                             min((c + 1) * chunk, n_rows), mdp):
+                unfit[c] = True
 
         host_parallelize(_nearest, max(tasks, 1))
         for c in range(len(unfit)):  # small-loop(one flag a task)
