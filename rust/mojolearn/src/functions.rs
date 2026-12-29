@@ -46270,11 +46270,11 @@ pub mod interpolate {
 
         impl<'a> BarycentricInterpolator<'a> {
             /// Its construction: the arrays here, `axis`, `rng`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, wi: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, BarycentricInterpolator<'a>> {
+            pub fn builder(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, wi: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, BarycentricInterpolator<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_BARYCENTRICINTERPOLATOR);
                 builder = builder.lend(c"xi", xi.into());
                 builder = builder.lend(c"yi", yi.into());
-                builder = builder.lend(c"wi", wi.into());
+                if let Some(array) = wi { builder = builder.lend(c"wi", array); }
                 builder
             }
 
@@ -156274,10 +156274,10 @@ pub mod stats {
 
         impl<'a> GaussianKde<'a> {
             /// Its construction: the arrays here, `bw_method`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(dataset: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, GaussianKde<'a>> {
+            pub fn builder(dataset: impl Into<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, GaussianKde<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_GAUSSIAN_KDE);
                 builder = builder.lend(c"dataset", dataset.into());
-                builder = builder.lend(c"weights", weights.into());
+                if let Some(array) = weights { builder = builder.lend(c"weights", array); }
                 builder
             }
 
@@ -158212,12 +158212,12 @@ pub mod stats {
 
         impl<'a> CensoredData<'a> {
             /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(uncensored: Option<ArrayRef<'a>>, left: Option<ArrayRef<'a>>, right: Option<ArrayRef<'a>>, interval: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, CensoredData<'a>> {
+            pub fn builder(uncensored: Option<ArrayRef<'a>>, left: Option<ArrayRef<'a>>, right: Option<ArrayRef<'a>>, interval: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, CensoredData<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_CENSOREDDATA);
                 if let Some(array) = uncensored { builder = builder.lend(c"uncensored", array); }
                 if let Some(array) = left { builder = builder.lend(c"left", array); }
                 if let Some(array) = right { builder = builder.lend(c"right", array); }
-                builder = builder.lend(c"interval", interval.into());
+                if let Some(array) = interval { builder = builder.lend(c"interval", array); }
                 builder
             }
 

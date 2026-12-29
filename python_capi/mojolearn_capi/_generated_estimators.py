@@ -24341,14 +24341,14 @@ class CountVectorizer(_Estimator):
     def __init__(self, *, input='content', encoding='utf-8', decode_error='strict', strip_accents=None, lowercase=True, preprocessor=None, tokenizer=None, stop_words=None, token_pattern='(?u)\\b\\w\\w+\\b', ngram_range=(1, 1), analyzer='word', max_df=1.0, min_df=1, max_features=None, vocabulary=None, binary=False, dtype='int64', device=None):
         self._construct((input, encoding, decode_error, strip_accents, lowercase, preprocessor, tokenizer, stop_words, token_pattern, ngram_range, analyzer, max_df, min_df, max_features, vocabulary, binary, dtype, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, raw_documents):
+    def fit(self, raw_documents, y=None):
         self._named(_M_CountVectorizer_fit, _ragged_items(raw_documents, 'U8'), None, None, None)
         return self
 
     def transform(self, raw_documents):
         return self._named(_M_CountVectorizer_transform, _ragged_items(raw_documents, 'U8'), None, None, None)
 
-    def fit_transform(self, raw_documents):
+    def fit_transform(self, raw_documents, y=None):
         return self._named(_M_CountVectorizer_fit_transform, _ragged_items(raw_documents, 'U8'), None, None, None)
 
     def inverse_transform(self, X):
@@ -24394,14 +24394,14 @@ class TfidfVectorizer(_Estimator):
     def __init__(self, *, input='content', encoding='utf-8', decode_error='strict', strip_accents=None, lowercase=True, preprocessor=None, tokenizer=None, analyzer='word', stop_words=None, token_pattern='(?u)\\b\\w\\w+\\b', ngram_range=(1, 1), max_df=1.0, min_df=1, max_features=None, vocabulary=None, binary=False, dtype='float64', norm='l2', use_idf=True, smooth_idf=True, sublinear_tf=False, device=None):
         self._construct((input, encoding, decode_error, strip_accents, lowercase, preprocessor, tokenizer, analyzer, stop_words, token_pattern, ngram_range, max_df, min_df, max_features, vocabulary, binary, dtype, norm, use_idf, smooth_idf, sublinear_tf, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, raw_documents):
+    def fit(self, raw_documents, y=None):
         self._named(_M_TfidfVectorizer_fit, _ragged_items(raw_documents, 'U8'), None, None, None)
         return self
 
     def transform(self, raw_documents):
         return self._named(_M_TfidfVectorizer_transform, _ragged_items(raw_documents, 'U8'), None, None, None)
 
-    def fit_transform(self, raw_documents):
+    def fit_transform(self, raw_documents, y=None):
         return self._named(_M_TfidfVectorizer_fit_transform, _ragged_items(raw_documents, 'U8'), None, None, None)
 
     def inverse_transform(self, X):
@@ -24445,18 +24445,18 @@ class HashingVectorizer(_Estimator):
     def __init__(self, *, input='content', encoding='utf-8', decode_error='strict', strip_accents=None, lowercase=True, preprocessor=None, tokenizer=None, stop_words=None, token_pattern='(?u)\\b\\w\\w+\\b', ngram_range=(1, 1), analyzer='word', n_features=(2**20), binary=False, norm='l2', alternate_sign=True, dtype='float64', device=None):
         self._construct((input, encoding, decode_error, strip_accents, lowercase, preprocessor, tokenizer, stop_words, token_pattern, ngram_range, analyzer, n_features, binary, norm, alternate_sign, dtype, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, X=None):
+    def fit(self, X=None, y=None):
         self._named(_M_HashingVectorizer_fit, _ragged_items(X, 'U8'), None, None, None)
         return self
 
-    def partial_fit(self, X=None):
+    def partial_fit(self, X=None, y=None):
         self._named(_M_HashingVectorizer_partial_fit, _ragged_items(X, 'U8'), None, None, None)
         return self
 
     def transform(self, X):
         return self._named(_M_HashingVectorizer_transform, _ragged_items(X, 'U8'), None, None, None)
 
-    def fit_transform(self, X):
+    def fit_transform(self, X, y=None):
         return self._named(_M_HashingVectorizer_fit_transform, _ragged_items(X, 'U8'), None, None, None)
 _set_docs(HashingVectorizer, (('fit', (3360, 1, 58, 59, 60, 61, 1, 64, 65, 66, 67), 8), ('partial_fit', (3360, 1, 58, 59, 60, 61, 1, 64, 65, 66, 67), 8), ('transform', (3361, 3362, 3363, 1, 58, 59, 60, 61, 1, 64, 65, 3280, 3281, 3282, 3364, 82, 3289, 3178, 3290, 3286, 3365), 8), ('fit_transform', (3366, 1, 58, 59, 60, 61, 1, 64, 65, 3280, 3281, 3282, 3364, 82, 3289, 3178, 3290, 3286, 3365), 8),), _doc)
 

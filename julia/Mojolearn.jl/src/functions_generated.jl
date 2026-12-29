@@ -15224,7 +15224,7 @@ Returns a `Mojolearn.FittedObject`: called with (x).
 FloaterHormannInterpolator(points, values; d = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.FloaterHormannInterpolator", (points = points, values = values, d = d, axis = axis, device = device))
 
 """
-    SmoothBivariateSpline(x, y, z, kx, ky; w, bbox, s, eps, device)
+    SmoothBivariateSpline(x, y, z; w, bbox, kx, ky, s, eps, device)
 
 The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps), used as any BivariateSpline.
 
@@ -15241,7 +15241,7 @@ The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z
 
 Returns a `Mojolearn.FittedObject`: called with (x, y, dx, dy, grid); `.ev(xi, yi, dx, dy, grid)`; `.partial_derivative(dx, dy)`; `.integral(xa, xb, ya, yb)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`.
 """
-SmoothBivariateSpline(x, y, z, kx, ky; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, s = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.SmoothBivariateSpline", (x = x, y = y, z = z, w = w, bbox = bbox, kx = kx, ky = ky, s = s, eps = eps, device = device))
+SmoothBivariateSpline(x, y, z; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, kx = Mojolearn._UNSET, ky = Mojolearn._UNSET, s = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.SmoothBivariateSpline", (x = x, y = y, z = z, w = w, bbox = bbox, kx = kx, ky = ky, s = s, eps = eps, device = device))
 
 """
     NdPPoly(c, x; extrapolate, device)
@@ -15271,7 +15271,7 @@ Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivati
 ppoly_from_bernstein_basis(c, x; device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.ppoly_from_bernstein_basis", (c = c, x = x, device = device))
 
 """
-    LSQBivariateSpline(x, y, z, tx, ty, kx, ky; w, bbox, eps, device)
+    LSQBivariateSpline(x, y, z, tx, ty; w, bbox, kx, ky, eps, device)
 
 The least-squares surface of scattered points on given interior knots, SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too.
 
@@ -15289,7 +15289,7 @@ The least-squares surface of scattered points on given interior knots, SciPy's L
 
 Returns a `Mojolearn.FittedObject`: called with (x, y, dx, dy, grid); `.ev(xi, yi, dx, dy, grid)`; `.partial_derivative(dx, dy)`; `.integral(xa, xb, ya, yb)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`.
 """
-LSQBivariateSpline(x, y, z, tx, ty, kx, ky; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQBivariateSpline", (x = x, y = y, z = z, tx = tx, ty = ty, w = w, bbox = bbox, kx = kx, ky = ky, eps = eps, device = device))
+LSQBivariateSpline(x, y, z, tx, ty; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, kx = Mojolearn._UNSET, ky = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQBivariateSpline", (x = x, y = y, z = z, tx = tx, ty = ty, w = w, bbox = bbox, kx = kx, ky = ky, eps = eps, device = device))
 
 """
     CubicSpline(x, y; axis, bc_type, extrapolate, bc_type_end, bc_start, bc_end, device)
@@ -15311,7 +15311,7 @@ Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivati
 CubicSpline(x, y; axis = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, extrapolate = Mojolearn._UNSET, bc_type_end = Mojolearn._UNSET, bc_start = Mojolearn._UNSET, bc_end = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.CubicSpline", (x = x, y = y, axis = axis, bc_type = bc_type, extrapolate = extrapolate, bc_type_end = bc_type_end, bc_start = bc_start, bc_end = bc_end, device = device))
 
 """
-    RectBivariateSpline(x, y, z, kx, ky; bbox, s, maxit, device)
+    RectBivariateSpline(x, y, z; bbox, kx, ky, s, maxit, device)
 
 The surface through a grid's data, or one that smooths them, SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit), used as any BivariateSpline.
 
@@ -15327,7 +15327,7 @@ The surface through a grid's data, or one that smooths them, SciPy's RectBivaria
 
 Returns a `Mojolearn.FittedObject`: called with (x, y, dx, dy, grid); `.ev(xi, yi, dx, dy, grid)`; `.partial_derivative(dx, dy)`; `.integral(xa, xb, ya, yb)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`.
 """
-RectBivariateSpline(x, y, z, kx, ky; bbox = Mojolearn._UNSET, s = Mojolearn._UNSET, maxit = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RectBivariateSpline", (x = x, y = y, z = z, bbox = bbox, kx = kx, ky = ky, s = s, maxit = maxit, device = device))
+RectBivariateSpline(x, y, z; bbox = Mojolearn._UNSET, kx = Mojolearn._UNSET, ky = Mojolearn._UNSET, s = Mojolearn._UNSET, maxit = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RectBivariateSpline", (x = x, y = y, z = z, bbox = bbox, kx = kx, ky = ky, s = s, maxit = maxit, device = device))
 
 """
     CubicHermiteSpline(x, y, dydx; axis, extrapolate, device)
@@ -15535,7 +15535,7 @@ Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivati
 bspline_from_power_basis(c, x; bc_type = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.bspline_from_power_basis", (c = c, x = x, bc_type = bc_type, device = device))
 
 """
-    make_interp_spline(x, y, k, t; bc_type, axis, check_finite, bc_type_end, deriv_l_ords, deriv_l_vals, deriv_r_ords, deriv_r_vals, device)
+    make_interp_spline(x, y; k, t, bc_type, axis, check_finite, bc_type_end, deriv_l_ords, deriv_l_vals, deriv_r_ords, deriv_r_vals, device)
 
 make_interp_spline's spline as a BSpline, as SciPy answers it.
 
@@ -15555,10 +15555,10 @@ make_interp_spline's spline as a BSpline, as SciPy answers it.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivative(nu)`; `.antiderivative(nu)`; `.integrate(a, b, extrapolate)`; `.insert_knot(x, m)`.
 """
-make_interp_spline(x, y, k, t; bc_type = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, bc_type_end = Mojolearn._UNSET, deriv_l_ords = Mojolearn._UNSET, deriv_l_vals = Mojolearn._UNSET, deriv_r_ords = Mojolearn._UNSET, deriv_r_vals = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_interp_spline", (x = x, y = y, k = k, t = t, bc_type = bc_type, axis = axis, check_finite = check_finite, bc_type_end = bc_type_end, deriv_l_ords = deriv_l_ords, deriv_l_vals = deriv_l_vals, deriv_r_ords = deriv_r_ords, deriv_r_vals = deriv_r_vals, device = device))
+make_interp_spline(x, y; k = Mojolearn._UNSET, t = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, bc_type_end = Mojolearn._UNSET, deriv_l_ords = Mojolearn._UNSET, deriv_l_vals = Mojolearn._UNSET, deriv_r_ords = Mojolearn._UNSET, deriv_r_vals = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_interp_spline", (x = x, y = y, k = k, t = t, bc_type = bc_type, axis = axis, check_finite = check_finite, bc_type_end = bc_type_end, deriv_l_ords = deriv_l_ords, deriv_l_vals = deriv_l_vals, deriv_r_ords = deriv_r_ords, deriv_r_vals = deriv_r_vals, device = device))
 
 """
-    make_splrep(x, y, k, t; w, xb, xe, s, nest, bc_type, device)
+    make_splrep(x, y; w, xb, xe, k, s, t, nest, bc_type, device)
 
 make_splrep's spline as a BSpline, as SciPy answers it.
 
@@ -15576,10 +15576,10 @@ make_splrep's spline as a BSpline, as SciPy answers it.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivative(nu)`; `.antiderivative(nu)`; `.integrate(a, b, extrapolate)`; `.insert_knot(x, m)`.
 """
-make_splrep(x, y, k, t; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, s = Mojolearn._UNSET, nest = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_splrep", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, t = t, nest = nest, bc_type = bc_type, device = device))
+make_splrep(x, y; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, s = Mojolearn._UNSET, t = Mojolearn._UNSET, nest = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_splrep", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, t = t, nest = nest, bc_type = bc_type, device = device))
 
 """
-    make_lsq_spline(x, y, t, k; w, axis, check_finite, method, device)
+    make_lsq_spline(x, y, t; k, w, axis, check_finite, method, device)
 
 make_lsq_spline's spline as a BSpline, as SciPy answers it.
 
@@ -15595,7 +15595,7 @@ make_lsq_spline's spline as a BSpline, as SciPy answers it.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivative(nu)`; `.antiderivative(nu)`; `.integrate(a, b, extrapolate)`; `.insert_knot(x, m)`.
 """
-make_lsq_spline(x, y, t, k; w = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_lsq_spline", (x = x, y = y, t = t, k = k, w = w, axis = axis, check_finite = check_finite, method = method, device = device))
+make_lsq_spline(x, y, t; k = Mojolearn._UNSET, w = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_lsq_spline", (x = x, y = y, t = t, k = k, w = w, axis = axis, check_finite = check_finite, method = method, device = device))
 
 """
     make_smoothing_spline(x, y; w, lam, axis, device)
@@ -15715,7 +15715,7 @@ Returns a `Mojolearn.FittedObject`: called with (xi, simplex_tolerance).
 CloughTocher2DInterpolator(points, values; fill_value = Mojolearn._UNSET, tol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, rescale = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.CloughTocher2DInterpolator", (points = points, values = values, fill_value = fill_value, tol = tol, maxiter = maxiter, rescale = rescale, device = device))
 
 """
-    BarycentricInterpolator(xi, yi, wi; axis, rng, device)
+    BarycentricInterpolator(xi, yi; axis, wi, rng, device)
 
 The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call.
 
@@ -15728,7 +15728,7 @@ The polynomial of least degree through data by the barycentric formula, SciPy's 
 
 Returns a `Mojolearn.FittedObject`: called with (x); `.derivative(x, der)`; `.derivatives(x, der)`; `.set_yi(yi, axis)`; `.add_xi(xi, yi)`.
 """
-BarycentricInterpolator(xi, yi, wi; axis = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.BarycentricInterpolator", (xi = xi, yi = yi, axis = axis, wi = wi, rng = rng, device = device))
+BarycentricInterpolator(xi, yi; axis = Mojolearn._UNSET, wi = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.BarycentricInterpolator", (xi = xi, yi = yi, axis = axis, wi = wi, rng = rng, device = device))
 
 """
     KroghInterpolator(xi, yi; axis, device)
@@ -15745,7 +15745,7 @@ Returns a `Mojolearn.FittedObject`: called with (x); `.derivative(x, der)`; `.de
 KroghInterpolator(xi, yi; axis = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.KroghInterpolator", (xi = xi, yi = yi, axis = axis, device = device))
 
 """
-    UnivariateSpline(x, y, k; w, xb, xe, s, ext, device)
+    UnivariateSpline(x, y; w, xb, xe, k, s, ext, device)
 
 The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
 
@@ -15761,10 +15761,10 @@ The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s,
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, ext); `.derivative(n)`; `.antiderivative(n)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`; `.set_smoothing_factor(s)`; `.integral(a, b)`; `.derivatives(x)`; `.roots()`.
 """
-UnivariateSpline(x, y, k; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, s = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.UnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, ext = ext, device = device))
+UnivariateSpline(x, y; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, s = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.UnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, ext = ext, device = device))
 
 """
-    InterpolatedUnivariateSpline(x, y, k; w, xb, xe, ext, device)
+    InterpolatedUnivariateSpline(x, y; w, xb, xe, k, ext, device)
 
 The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline.
 
@@ -15779,10 +15779,10 @@ The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateS
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, ext); `.derivative(n)`; `.antiderivative(n)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`; `.set_smoothing_factor(s)`; `.integral(a, b)`; `.derivatives(x)`; `.roots()`.
 """
-InterpolatedUnivariateSpline(x, y, k; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.InterpolatedUnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, ext = ext, device = device))
+InterpolatedUnivariateSpline(x, y; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.InterpolatedUnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, ext = ext, device = device))
 
 """
-    LSQUnivariateSpline(x, y, t, k; w, xb, xe, ext, device)
+    LSQUnivariateSpline(x, y, t; w, xb, xe, k, ext, device)
 
 The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline.
 
@@ -15798,7 +15798,7 @@ The least-squares spline of degree k of one curve on the interior knots t, SciPy
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, ext); `.derivative(n)`; `.antiderivative(n)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`; `.set_smoothing_factor(s)`; `.integral(a, b)`; `.derivatives(x)`; `.roots()`.
 """
-LSQUnivariateSpline(x, y, t, k; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQUnivariateSpline", (x = x, y = y, t = t, w = w, xb = xb, xe = xe, k = k, ext = ext, device = device))
+LSQUnivariateSpline(x, y, t; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQUnivariateSpline", (x = x, y = y, t = t, w = w, xb = xb, xe = xe, k = k, ext = ext, device = device))
 
 end # @eval Interpolate
 
@@ -44763,7 +44763,7 @@ Returns a `Mojolearn.FittedObject`: `.pdf(x, args, loc, scale)`; `.logpdf(x, arg
 rv_continuous(; density = Mojolearn._UNSET, a = Mojolearn._UNSET, b = Mojolearn._UNSET, xtol = Mojolearn._UNSET, momtype = Mojolearn._UNSET, name = Mojolearn._UNSET, longname = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.rv_continuous", (density = density, a = a, b = b, xtol = xtol, momtype = momtype, name = name, longname = longname, device = device))
 
 """
-    gaussian_kde(dataset, weights; bw_method, device)
+    gaussian_kde(dataset; bw_method, weights, device)
 
 A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1).
 
@@ -44774,7 +44774,7 @@ A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset,
 
 Returns a `Mojolearn.FittedObject`: `.inv_cov()`; `.n()`; called with (points); `.evaluate(points)`; `.pdf(x)`; `.logpdf(x)`; `.integrate_box_1d(low, high)`; `.integrate_box(low_bounds, high_bounds, maxpts, rng)`; `.integrate_gaussian(mean, cov)`; `.integrate_kde(other)`; `.resample(size, seed)`; `.covariance_factor()`; `.scotts_factor()`; `.silverman_factor()`; `.marginal(dimensions)`; `.set_bandwidth(bw_method)`.
 """
-gaussian_kde(dataset, weights; bw_method = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.gaussian_kde", (dataset = dataset, bw_method = bw_method, weights = weights, device = device))
+gaussian_kde(dataset; bw_method = Mojolearn._UNSET, weights = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.gaussian_kde", (dataset = dataset, bw_method = bw_method, weights = weights, device = device))
 
 """
     UnivariateDistribution(law; device)
@@ -45011,7 +45011,7 @@ Returns a `Mojolearn.FittedObject`: `.pmf(k, loc)`; `.logpmf(k, loc)`; `.cdf(k, 
 rv_discrete(xk, pk; device = Mojolearn._UNSET) = Mojolearn._object_new("stats.rv_discrete", (xk = xk, pk = pk, device = device))
 
 """
-    CensoredData(interval; uncensored, left, right, device)
+    CensoredData(; uncensored, left, right, interval, device)
 
 Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends.
 
@@ -45023,7 +45023,7 @@ Censored observations for the fit of a continuous distribution, scipy.stats.Cens
 
 Returns a `Mojolearn.FittedObject`: `.num_censored()`.
 """
-CensoredData(interval; uncensored = Mojolearn._UNSET, left = Mojolearn._UNSET, right = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.CensoredData", (uncensored = uncensored, left = left, right = right, interval = interval, device = device))
+CensoredData(; uncensored = Mojolearn._UNSET, left = Mojolearn._UNSET, right = Mojolearn._UNSET, interval = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.CensoredData", (uncensored = uncensored, left = left, right = right, interval = interval, device = device))
 
 """
     right_censored(x, censored; device)

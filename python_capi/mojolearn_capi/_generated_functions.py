@@ -178306,7 +178306,7 @@ class interpolate_SmoothBivariateSpline(interpolate_BivariateSpline):
     as any BivariateSpline.
     """
 
-    def __init__(self, x, y, z, w=None, bbox=None, kx, ky, s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
+    def __init__(self, x, y, z, w=None, bbox=None, kx=_FD_F_interpolate_smooth_bivariate_spline_fit[0], ky=_FD_F_interpolate_smooth_bivariate_spline_fit[1], s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
         self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), smooth_bivariate_spline_fit(x=x, y=y, z=z, w=w, bbox=bbox, kx=kx, ky=ky, s=s, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
 
@@ -178365,7 +178365,7 @@ class interpolate_LSQBivariateSpline(interpolate_BivariateSpline):
     ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too.
     """
 
-    def __init__(self, x, y, z, tx, ty, w=None, bbox=None, kx, ky, eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
+    def __init__(self, x, y, z, tx, ty, w=None, bbox=None, kx=_FD_F_interpolate_lsq_bivariate_spline_fit[0], ky=_FD_F_interpolate_lsq_bivariate_spline_fit[1], eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
         self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), lsq_bivariate_spline_fit(x=x, y=y, z=z, tx=tx, ty=ty, w=w, bbox=bbox, kx=kx, ky=ky, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
 
@@ -178387,7 +178387,7 @@ class interpolate_RectBivariateSpline(interpolate_BivariateSpline):
     s, maxit), used as any BivariateSpline.
     """
 
-    def __init__(self, x, y, z, bbox=None, kx, ky, s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
+    def __init__(self, x, y, z, bbox=None, kx=_FD_F_interpolate_rect_bivariate_spline_fit[0], ky=_FD_F_interpolate_rect_bivariate_spline_fit[1], s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
         self._hold(('tx', 'ty', 'c', 'kx', 'ky', 'w'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky', 'w'), rect_bivariate_spline_fit(x=x, y=y, z=z, bbox=bbox, kx=kx, ky=ky, s=s, maxit=maxit, device=device), {'x': x, 'y': y, 'z': z, 'device': device})
 
 
@@ -178647,7 +178647,7 @@ def interpolate_bspline_from_power_basis(c, x, bc_type=_FD_F_interpolate_bspline
     return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), bspline_from_power_basis(c=c, x=x, bc_type=bc_type, device=device), {'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True, 'axis': 0})
 
 
-def interpolate_make_interp_spline(x, y, k, t, bc_type=_FD_F_interpolate_make_interp_spline[1], axis=_FD_F_interpolate_make_interp_spline[2], check_finite=_FD_F_interpolate_make_interp_spline[3], *, bc_type_end=_FD_F_interpolate_make_interp_spline[4], deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=_FD_F_interpolate_make_interp_spline[5]):
+def interpolate_make_interp_spline(x, y, k=_FD_F_interpolate_make_interp_spline[0], t=None, bc_type=_FD_F_interpolate_make_interp_spline[1], axis=_FD_F_interpolate_make_interp_spline[2], check_finite=_FD_F_interpolate_make_interp_spline[3], *, bc_type_end=_FD_F_interpolate_make_interp_spline[4], deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=_FD_F_interpolate_make_interp_spline[5]):
     """
     make_interp_spline's spline as a BSpline, as SciPy answers it. It unpacks into the outputs the function answers:
     t, c, k.
@@ -178655,7 +178655,7 @@ def interpolate_make_interp_spline(x, y, k, t, bc_type=_FD_F_interpolate_make_in
     return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), make_interp_spline(x=x, y=y, k=k, t=t, bc_type=bc_type, axis=axis, check_finite=check_finite, bc_type_end=bc_type_end, deriv_l_ords=deriv_l_ords, deriv_l_vals=deriv_l_vals, deriv_r_ords=deriv_r_ords, deriv_r_vals=deriv_r_vals, device=device), {'axis': axis, 'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True})
 
 
-def interpolate_make_splrep(x, y, *, w=None, xb=_FD_F_interpolate_make_splrep[0], xe=_FD_F_interpolate_make_splrep[1], k, s=_FD_F_interpolate_make_splrep[3], t, nest=_FD_F_interpolate_make_splrep[4], bc_type=_FD_F_interpolate_make_splrep[5], device=_FD_F_interpolate_make_splrep[6]):
+def interpolate_make_splrep(x, y, *, w=None, xb=_FD_F_interpolate_make_splrep[0], xe=_FD_F_interpolate_make_splrep[1], k=_FD_F_interpolate_make_splrep[2], s=_FD_F_interpolate_make_splrep[3], t=None, nest=_FD_F_interpolate_make_splrep[4], bc_type=_FD_F_interpolate_make_splrep[5], device=_FD_F_interpolate_make_splrep[6]):
     """
     make_splrep's spline as a BSpline, as SciPy answers it. It unpacks into the outputs the function answers: t, c,
     k.
@@ -178663,7 +178663,7 @@ def interpolate_make_splrep(x, y, *, w=None, xb=_FD_F_interpolate_make_splrep[0]
     return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), make_splrep(x=x, y=y, w=w, xb=xb, xe=xe, k=k, s=s, t=t, nest=nest, bc_type=bc_type, device=device), {'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True, 'axis': 0})
 
 
-def interpolate_make_lsq_spline(x, y, t, k, w=None, axis=_FD_F_interpolate_make_lsq_spline[1], check_finite=_FD_F_interpolate_make_lsq_spline[2], *, method=_FD_F_interpolate_make_lsq_spline[3], device=_FD_F_interpolate_make_lsq_spline[4]):
+def interpolate_make_lsq_spline(x, y, t, k=_FD_F_interpolate_make_lsq_spline[0], w=None, axis=_FD_F_interpolate_make_lsq_spline[1], check_finite=_FD_F_interpolate_make_lsq_spline[2], *, method=_FD_F_interpolate_make_lsq_spline[3], device=_FD_F_interpolate_make_lsq_spline[4]):
     """
     make_lsq_spline's spline as a BSpline, as SciPy answers it. It unpacks into the outputs the function answers: t,
     c, k.
@@ -178775,7 +178775,7 @@ class interpolate_BarycentricInterpolator(_FittedObject):
     axis, wi=, rng=): its weights are made once, here, and serve every call.
     """
 
-    def __init__(self, xi, yi, axis=_FD_F_interpolate_barycentric_weights[1], *, wi, rng=_FD_F_interpolate_barycentric_weights[0], device=_FD_F_interpolate_barycentric_weights[2]):
+    def __init__(self, xi, yi, axis=_FD_F_interpolate_barycentric_weights[1], *, wi=None, rng=_FD_F_interpolate_barycentric_weights[0], device=_FD_F_interpolate_barycentric_weights[2]):
         self._hold(('wi',), (), ('wi',), barycentric_weights(xi=xi, rng=rng, wi=wi, yi=yi, axis=axis, device=device), {'xi': xi, 'yi': yi, 'axis': axis, 'rng': rng, 'device': device})
 
     def __call__(self, x):
@@ -178832,7 +178832,7 @@ class interpolate_UnivariateSpline(_FittedObject):
     warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
     """
 
-    def __init__(self, x, y, w=None, bbox=(), k, s=_FD_F_interpolate_univariate_spline_fit[3], ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_univariate_spline_fit[5]):
+    def __init__(self, x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_univariate_spline_fit[5]):
         self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=x, y=y, w=w, k=k, s=s, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'device': device, 'task': 1})
 
     def __call__(self, x, nu=_FD_F_interpolate_splev[0], ext=None):
@@ -178882,7 +178882,7 @@ class interpolate_InterpolatedUnivariateSpline(interpolate_UnivariateSpline):
     used as any UnivariateSpline.
     """
 
-    def __init__(self, x, y, w=None, bbox=(), k, ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_interpolated_univariate_spline_fit[3]):
+    def __init__(self, x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_interpolated_univariate_spline_fit[3]):
         self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), interpolated_univariate_spline_fit(x=x, y=y, w=w, k=k, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'device': device, 'task': 1})
 
 
@@ -178892,7 +178892,7 @@ class interpolate_LSQUnivariateSpline(interpolate_UnivariateSpline):
     w, bbox, k, ext), used as any UnivariateSpline.
     """
 
-    def __init__(self, x, y, t, w=None, bbox=(), k, ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_lsq_univariate_spline_fit[3]):
+    def __init__(self, x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_lsq_univariate_spline_fit[3]):
         self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), lsq_univariate_spline_fit(x=x, y=y, t=t, w=w, k=k, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'device': device, 'task': -1})
 
 
@@ -180082,7 +180082,7 @@ class stats_gaussian_kde(_FittedObject):
     _stands_for = 'kernels'
     _stands_with = ()
 
-    def __init__(self, dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights, *, device=_FD_F_stats_gaussian_kde_fit[1]):
+    def __init__(self, dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights=None, *, device=_FD_F_stats_gaussian_kde_fit[1]):
         self._hold(('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), gaussian_kde_fit(dataset=dataset, bw_method=bw_method, weights=weights, device=device), {'device': device})
 
     @property
@@ -180653,7 +180653,7 @@ class stats_CensoredData(_FittedObject):
     _stands_for = 'interval'
     _stands_with = (('censored', True),)
 
-    def __init__(self, uncensored=None, *, left=None, right=None, interval, device=_FD_F_stats_censored_data[0]):
+    def __init__(self, uncensored=None, *, left=None, right=None, interval=None, device=_FD_F_stats_censored_data[0]):
         self._hold(('interval',), (), ('interval',), censored_data(uncensored=uncensored, left=left, right=right, interval=interval, device=device), {'device': device})
 
     def num_censored(self):

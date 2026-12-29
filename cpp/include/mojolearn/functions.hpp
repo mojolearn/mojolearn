@@ -1687,12 +1687,12 @@ namespace interpolate {
 class BarycentricInterpolator : public detail::HeldFit {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, axis, rng, device; calls the fit once.
-    explicit BarycentricInterpolator(const Input &xi, const Input &yi, const Input &wi, const Keywords &params = Keywords()) {
+    explicit BarycentricInterpolator(const Input &xi, const Input &yi, const Input &wi = Input(), const Keywords &params = Keywords()) {
         static const detail::ObjectRow row{"interpolate.BarycentricInterpolator", {"xi", "wi", "yi"}, {"rng", "axis", "device"}, {"wi"}, {}, {"axis", "rng", "device"}, {"xi", "yi", "axis", "rng", "device"}, {}};
         Arrays arrays;
         arrays.emplace_back("xi", xi);
         arrays.emplace_back("yi", yi);
-        arrays.emplace_back("wi", wi);
+        if (wi.present()) arrays.emplace_back("wi", wi);
         take(row, arrays, params);
         static const detail::FunctionTable table("interpolate.barycentric_weights");  // found once per process
         fit(row, table, arrays);
@@ -3474,11 +3474,11 @@ namespace stats {
 class gaussian_kde : public detail::HeldFit {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, bw_method, device; calls the fit once.
-    explicit gaussian_kde(const Input &dataset, const Input &weights, const Keywords &params = Keywords()) {
+    explicit gaussian_kde(const Input &dataset, const Input &weights = Input(), const Keywords &params = Keywords()) {
         static const detail::ObjectRow row{"stats.gaussian_kde", {"dataset", "weights"}, {"bw_method", "device"}, {"kernels", "dataset", "weights", "covariance", "factor", "neff", "d"}, {"d"}, {"bw_method", "device"}, {"device"}, {}};
         Arrays arrays;
         arrays.emplace_back("dataset", dataset);
-        arrays.emplace_back("weights", weights);
+        if (weights.present()) arrays.emplace_back("weights", weights);
         take(row, arrays, params);
         static const detail::FunctionTable table("stats.gaussian_kde_fit");  // found once per process
         fit(row, table, arrays);
@@ -4262,13 +4262,13 @@ namespace stats {
 class CensoredData : public detail::HeldFit {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
-    explicit CensoredData(const Input &interval, const Input &uncensored = Input(), const Input &left = Input(), const Input &right = Input(), const Keywords &params = Keywords()) {
+    explicit CensoredData(const Input &uncensored = Input(), const Input &left = Input(), const Input &right = Input(), const Input &interval = Input(), const Keywords &params = Keywords()) {
         static const detail::ObjectRow row{"stats.CensoredData", {"uncensored", "left", "right", "interval"}, {"device"}, {"interval"}, {}, {"device"}, {"device"}, {}};
         Arrays arrays;
-        arrays.emplace_back("interval", interval);
         if (uncensored.present()) arrays.emplace_back("uncensored", uncensored);
         if (left.present()) arrays.emplace_back("left", left);
         if (right.present()) arrays.emplace_back("right", right);
+        if (interval.present()) arrays.emplace_back("interval", interval);
         take(row, arrays, params);
         static const detail::FunctionTable table("stats.censored_data");  // found once per process
         fit(row, table, arrays);
