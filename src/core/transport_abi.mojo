@@ -111,9 +111,10 @@ comptime XP_DEV_EDGES = 31        # i: [values, indices, pointers, layout, n, st
 #: 1 a NaN or an infinity, 2 a word below zero, 4 a word above zero (core/admitted_weights.mojo `admitted_weight_status`'s
 #: three flags). Same shippers as XP_DEV_CREATE.
 comptime XP_DEV_WEIGHT_MARKS = 32 # (none)                           i: [id, n]              -> the bits
-#: (lane w1090c) how many of the n int32 class codes of a slot each of k classes has, into `counts` (the same file); a code
-#: outside 0 .. k-1: -1, and `counts` is not written. Same shippers.
-comptime XP_DEV_CLASS_COUNTS = 33 # a: [counts int32 x k]            i: [codes_id, n, k]     -> 0, or -1
+#: (lane w1090c) how many of the n int32 class codes of a slot each of the k codes from `first` on has (0: the classes; -1:
+#: the rows of no class too, in the first word), into `counts` (the same file); a code outside them: -1, and `counts` is not
+#: written. Same shippers.
+comptime XP_DEV_CLASS_COUNTS = 33 # a: [counts int32 x k]            i: [codes_id, n, k, first] -> 0, or -1
 #: (lane w1090c) a fresh slot of n float32 ROW WEIGHTS: row i's class weight table[code i] times its sample weight (the
 #: words of slot weights_id; -1: none, every row 1), ONE float32 product a row (core/member_class_weight.mojo
 #: `member_cw_rows`' statement). Same shippers.
@@ -127,7 +128,10 @@ comptime XP_BLOCK_SLOT = 0
 comptime XP_BLOCK_HOST = 1
 comptime XP_BLOCK_INTS = 2
 comptime XP_BLOCK_ZEROS = 3
-comptime XP_OP_COUNT = 36
+#: (lane w1090i) a fresh slot: the n int32 words table[code + 1] of the int32 class codes of a slot, each -1 (a row of no
+#: class) or 0 .. k-1, read and written as integers (the same file); a code outside them: -1, no slot. Same shippers.
+comptime XP_DEV_CODES_MAPPED = 36 # a: [table int32 x (k + 1)]       i: [codes_id, n, k]     -> slot id, or -1
+comptime XP_OP_COUNT = 37
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -199,6 +203,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
     if op == XP_DEV_WEIGHT_MARKS:
         return (0, 2)
     if op == XP_DEV_CLASS_COUNTS:
+        return (1, 4)
+    if op == XP_DEV_CODES_MAPPED:
         return (1, 3)
     if op == XP_DEV_CLASS_WEIGHT_ROWS:
         return (1, 4)

@@ -356,7 +356,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     var dy_codes = ctx.enqueue_create_buffer[DType.int32](max(rows * draws.n_outputs, 1) if classifier else 1)
     var dy_values = ctx.enqueue_create_buffer[DType.float32](max(rows * draws.n_outputs, 1) if not classifier else 1)
     if multi and classifier:
-        ctx.enqueue_copy(dst_buf=dy_codes, src_ptr=AuxI32(unsafe_from_address=y))
+        fold_x_fill_i32(ctx, dy_codes, y, rows * draws.n_outputs)  # (lane w1090i: a host address, or the codes' slot)
         rf_oob_multi_epilogue[True](ctx, dacc, dcnt, dwords, dstats, dflags, rows, outputs,
                                     Int(dy_codes.unsafe_ptr()), draws.stride)
     elif multi:

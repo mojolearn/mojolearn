@@ -430,6 +430,7 @@ from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_families import (  # lane w1090d: `_supervised_reads`
     MEMBER_FAMILY_DART, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_PLS,
+    MEMBER_FAMILY_XNEIGHBORS,
     MEMBER_FAMILY_TREE,
 )
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
@@ -10121,7 +10122,8 @@ def _supervised_reads(family: Int) -> Bool:
             or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
             or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE
             or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
-            or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS)
+            or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
+            or family == MEMBER_FAMILY_XNEIGHBORS)  # (lane w1090i: its label propagations alone, asked by their y bit below)
 
 
 def _array_read_there(index: Int, op: Int) raises -> Bool:
@@ -10215,6 +10217,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             if ((mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
                     or (fits and (mask & MEMBER_X_FP_WORDS) != 0)):  # (lane w1090: a fingerprint's bits are packed on the host)
                 return CAPI_OK
+            if fits and family == MEMBER_FAMILY_XNEIGHBORS and (mask & MEMBER_DEVICE_Y_FIT) == 0:
+                return CAPI_OK  # (lane w1090i: the family's transformers and outlier detectors are fitted as they were)
             # (an inverse_transform reads its input as the transform does, a partial_fit its batch as the fit: one bit for
             # both)
             var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (

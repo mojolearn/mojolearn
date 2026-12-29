@@ -175,7 +175,7 @@ from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from std.sys.info import size_of
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only file; False in identical)
 from extratrees.impl.decisiontree.batched_levelalgo.fast_pass_switches import FAST_ET_TILED_SEARCH
 
@@ -3884,14 +3884,19 @@ def upload_dataset_codes_multi(
     dataset.d_labels = ctx.enqueue_create_buffer[DType.int32](max(words, 1))
     dataset.n_outputs = n_outputs
     dataset.stride = stride
-    var h_ids = ctx.enqueue_create_host_buffer[DType.int32](max(words, 1))
+    # (lane w1090i) a negative `codes_addr` is the word of the codes' hand-off slot: one device copy, no host word staged
+    var lent = codes_addr < 0
+    var h_ids = ctx.enqueue_create_host_buffer[DType.int32](1 if lent else max(words, 1))
     var d_bad = ctx.enqueue_create_buffer[DType.int32](1)
     var h_bad = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.synchronize()
-    unsafe_memcpy(dest=h_ids.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr),
-                  count=words)
     var ids = dataset.d_labels.create_sub_buffer[DType.int32](0, words)
-    ctx.enqueue_copy(dst_buf=ids, src_ptr=h_ids.unsafe_ptr())
+    if lent:
+        fold_x_fill_i32(ctx, ids, codes_addr, words)
+    else:
+        unsafe_memcpy(dest=h_ids.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr),
+                      count=words)
+        ctx.enqueue_copy(dst_buf=ids, src_ptr=h_ids.unsafe_ptr())
     ctx.enqueue_memset(d_bad, Int32(words))
     ctx.enqueue_function[class_codes_check_kernel](
         dataset.d_labels.unsafe_ptr(), d_bad.unsafe_ptr(), Int32(words), stride,
@@ -3905,9 +3910,11 @@ def upload_dataset_codes_multi(
     _ = d_bad^
     _ = h_bad^
     if bad < words:
-        var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr)
+        var told = String("")  # (a slot's code is not read back: its place is named)
+        if not lent:
+            told = String(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr)[unsafe_offset=bad]) + " "
         raise Error(
-            "class code " + String(codes[unsafe_offset=bad]) + " at row " + String(bad // Int(n_outputs)) + ", output "
+            "class code " + told + "at row " + String(bad // Int(n_outputs)) + ", output "
             + String(bad % Int(n_outputs)) + " is outside [0, " + String(stride) + "). The device score kernel "
             + "would index its shared accumulator out of bounds; refused by name."
         )

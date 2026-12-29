@@ -129,18 +129,20 @@ def _output_codes(codes: Int, n: Int, n_outputs: Int, o: Int, dst: Int):
 
 
 def forest_class_rows_multi(balanced: Bool, table: ClassWeightInputs, codes: Int, n: Int, counts: List[Int],
-                            mut rows: List[Float32]) raises -> Int:
+                            mut rows: List[Float32], sample: Int = 0) raises -> Int:
     """A MULTI-OUTPUT classifier's class_weight row weights (lane trees-multi2; scikit-learn `compute_sample_weight`
     for a 2-D y): each output's class rows by the single-output body (`forest_class_rows` over that output's codes,
     'balanced' from its own counts, or its dict's k_o weights: `table` holds the K = sum k_o dict weights output
     after output), then their product over the outputs in output order, one correctly rounded float32 product per
     row and output (LABEL_WEIGHTS_MULTIPLY, the door's kernel); an output whose weights are all 1 is no factor.
+    `sample` (lane w1090i; 0: none): the caller's float32 row weights, the FIRST factor, so that each output is one
+    product a row on the device too (ensemble/forest_member_run.mojo `_class_rows_multi_there`, the same order).
     `codes` int32 rows x outputs. Answers the rows' address (the words in `rows`), or 0 when every output's weights
     are all 1. The outputs are a driver loop (a few per fit), each step parallel over the rows."""
     var n_out = len(counts)
     var column = List[Int32](length=max(n, 1), fill=Int32(0))
     var held = List[Float32]()
-    var acc = 0
+    var acc = sample
     var offset = 0
     var driver = LabelWeightsDriver(label_weights_native_v1)
     for o in range(n_out):  # driver-loop: over outputs (each output's class rows, then one product pass)
@@ -172,7 +174,7 @@ def forest_class_rows_multi(balanced: Bool, table: ClassWeightInputs, codes: Int
         held = product^
         acc = Int(held.unsafe_ptr())
     _ = len(column)  # read through its address by every output's class rows
-    if acc == 0:
+    if len(held) == 0:  # (no output's class rows: the sample weights alone are no answer of this body)
         return 0
     rows = held^
     return Int(rows.unsafe_ptr())

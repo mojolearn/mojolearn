@@ -389,10 +389,11 @@ def fit_classification_device(
     # wrapper for single-tree callers.
     var device_dataset: DeviceDataset
     if n_outputs > Int32(1):
-        # lane trees-multi2: a multi-output classifier's codes (rows x n_outputs host int32 words; `n_classes` is
-        # `n_outputs * stride`); one compare per fit for every other fit
+        # lane trees-multi2: a multi-output classifier's codes (rows x n_outputs int32 words at a host address, or, lane
+        # w1090i, in the slot a negative word names; `n_classes` is `n_outputs * stride`); one compare per fit for every
+        # other fit
         if codes_addr == 0 or codes_dev != 0 or x_dev_rows != 0:
-            raise Error("a multi-output ExtraTrees fit takes its rows x outputs class codes from the host")
+            raise Error("a multi-output ExtraTrees fit takes its rows x outputs class codes at `codes_addr`")
         if n_classes != n_outputs * stride:
             raise Error("a multi-output ExtraTrees fit's class count is its outputs times its class stride")
         device_dataset = upload_dataset_codes_multi(

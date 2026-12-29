@@ -50,7 +50,7 @@ from core.transport_abi import (
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
     XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
-    XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
+    XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
     XP_BLOCK_SLOT, XP_BLOCK_HOST, XP_BLOCK_INTS, XP_BLOCK_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -217,21 +217,62 @@ comptime HANDED_W_NEGATIVE = 2
 comptime HANDED_W_POSITIVE = 4
 
 
-def member_handoff_class_counts(route: DeviceRoute, codes: MemberMatrix, k: Int, mut counts: List[Int64]) raises -> Bool:
+def member_handoff_class_counts(route: DeviceRoute, codes: MemberMatrix, k: Int, mut counts: List[Int64],
+                                unlabelled: Bool = False) raises -> Bool:
     """The rows of each of `k` classes among a fit's int32 class codes in a slot (its hand-off view or its word), counted
-    on the device (XP_DEV_CLASS_COUNTS) into `counts`: k integers come home, no row does. False, and `counts` empty, when a
-    code lies outside 0 .. k-1."""
+    on the device (XP_DEV_CLASS_COUNTS) into `counts`: k integers come home, no row does. `unlabelled`: the code -1, a row of
+    no class, is counted too, its rows first and the classes' behind them (k + 1 integers). False, and `counts` empty, when a
+    code lies outside those counted."""
     counts = List[Int64]()
-    var home = List[Int32](length=max(k, 1), fill=Int32(0))
+    var words = k + (1 if unlabelled else 0)
+    var home = List[Int32](length=max(words, 1), fill=Int32(0))
     var at: List[Int] = [Int(home.unsafe_ptr())]
     var said = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_CLASS_COUNTS, at,
-                                 [member_slot_of(codes), codes.rows * codes.cols, k])
+                                 [member_slot_of(codes), codes.rows * codes.cols, words, -1 if unlabelled else 0])
     if said != 0:
         return False
-    counts = List[Int64](capacity=k)
-    for c in range(k):  # small-loop(the classes: one count each, once a fit)
+    counts = List[Int64](capacity=words)
+    for c in range(words):  # small-loop(the classes: one count each, once a fit)
         counts.append(Int64(home[c]))  # (written through its address above)
     return True
+
+
+def member_handoff_mapped(route: DeviceRoute, codes: MemberMatrix, table: List[Int32]) raises -> MemberHandoff:
+    """The int32 class codes of a slot (its hand-off view or its word) read through a small table, in a fresh int32 slot of
+    as many rows, made on the device (XP_DEV_CODES_MAPPED; lane w1090i): `table[0]` for the code -1 (a row of no class),
+    `table[1 + c]` for class c. No row comes home. A code outside -1 .. len(table) - 2: a value with no slot, for the caller
+    to refuse. One launch and one wait. The caller frees it."""
+    return _codes_mapped(xp_store_ref(route.mode, route.vendor), member_slot_of(codes), codes.rows * codes.cols, table)
+
+
+def _codes_mapped(store: EntryRef, slot: Int, rows: Int, table: List[Int32]) raises -> MemberHandoff:
+    """The one store call of the two maps (`member_handoff_mapped`, `member_handoff_recoded`)."""
+    var h = MemberHandoff()
+    h.store = store
+    h.rows = rows
+    h.cols = 1
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    h.slot = xp_transport_call(store, XP_DEV_CODES_MAPPED, at, [slot, rows, len(table) - 1])
+    _ = len(table)  # read through its address above
+    if h.slot >= 0:
+        handoff_slot_note()
+    return h^
+
+
+def member_handoff_recoded(mut h: MemberHandoff, place: List[Int32]) raises:
+    """The int32 class codes of the slot `h` owns written over other classes (lane w1090i): `place[c]` for class c, -1 for a
+    row of no class, as the host's own passes write a list of codes. `h` owns a fresh slot of the new codes after it, and
+    the old one is freed. Once per admission that numbers a fit's classes again."""
+    var table = List[Int32](capacity=len(place) + 1)
+    table.append(Int32(-1))
+    for c in range(len(place)):  # small-loop(the classes)
+        table.append(place[c])
+    var made = _codes_mapped(h.store, h.slot, h.rows * h.cols, table)
+    if not made.given():
+        raise Error("mojolearn: internal error (please report it): class codes in a slot lie outside the " + String(len(place))
+                    + " classes they were made of")
+    swap(h, made)
+    member_handoff_free(made)
 
 
 def member_handoff_class_weight_rows(route: DeviceRoute, codes: MemberMatrix, table: List[Float32],

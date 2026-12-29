@@ -19,13 +19,14 @@ from core.device_route import DeviceRoute
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
-    member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_words_view, member_y_floats,
-    member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
+    member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_handoff_new,
+    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_labels import member_labels_encode
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
+from core.meta_words import meta_labels_without, meta_unlabelled_class, meta_unlabelled_places  # the label -1's words
 
 
 def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
@@ -47,6 +48,52 @@ def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held
     var dtype = MEMBER_I64 if y.dtype == MEMBER_I32 else MEMBER_F64
     y = view
     return MemberLabels(dtype, words^)
+
+
+def handed_labels_unlabeled(route: DeviceRoute, mut y: MemberMatrix, est: String,
+                            mut held: List[MemberLeft]) raises -> MemberLabels:
+    """`handed_labels` of a semi-supervised target (lane w1090i; core/member_labels.mojo `member_labels_encode_unlabeled`: the
+    label -1 marks a row of no label): the classes without -1, and `y` the slot of their codes, -1 for such a row, written
+    from the encoder's by one launch over a small table where y holds a -1."""
+    var labels = handed_labels(route, y, est, held)
+    var none = meta_unlabelled_class(labels)
+    if none < 0:
+        return labels^
+    var last = len(held) - 1  # (the slot `handed_labels` made)
+    member_handoff_recoded(held[last].slot, meta_unlabelled_places(labels.count(), none))
+    y = held[last].slot.view()
+    y.dtype = MEMBER_I32
+    return meta_labels_without(labels, none)
+
+
+def handed_label_columns(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft],
+                         mut classes: List[MemberLabels], mut counts: List[Int]) raises:
+    """The classes of each column of the labels of the hand-off view `y` (float32 or int32, rows x outputs; lane w1090i), one
+    item a column in `classes` and its count in `counts`, and `y` the view of their int32 codes, rows x outputs, in one
+    slot `held` owns (core/member_labels.mojo `member_labels_encode_columns`, each output on its own). A column is taken
+    out of the slot, coded by the library's one encoder run on the device (`handed_labels`) and laid in its place: a
+    launch each beside the coding, once a column a fit. The first column that is refused is named by that encoder's
+    words, as on the host. No row comes home."""
+    var given = y
+    var joined = member_handoff_new(route, given.rows, given.cols)
+    held.append(MemberLeft(joined^))
+    var at = len(held) - 1
+    var into = held[at].slot.view()
+    var first: List[Int32] = [Int32(0)]
+    for j in range(given.cols):  # small-loop(the outputs)
+        var column = MemberLeft(member_handoff_new(route, given.rows, 1))
+        var one = column.slot.view()
+        var which: List[Int32] = [Int32(j)]
+        member_handoff_columns(route, given, which, one, 0, 1.0)
+        one.dtype = given.dtype
+        var coded = List[MemberLeft]()  # (this column's codes, freed with it)
+        classes.append(handed_labels(route, one, est, coded))
+        counts.append(classes[j].count())
+        member_handoff_columns(route, one, first, into, j, 1.0)
+        _ = column.slot.given()  # read by the coding above
+        _ = len(coded)
+    into.dtype = MEMBER_I32
+    y = into
 
 
 def handed_y_words(family: Int, est: String) -> String:

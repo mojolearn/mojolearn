@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A SUPERVISED FIT DID TO y AND ITS WEIGHTS ON THE HOST, DONE WHERE THEIR WORDS LIE (lane w1090c; core/member_abi.mojo
-MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; beside x_prep/label_codes_device.mojo, which codes the labels). Four operations
+MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; beside x_prep/label_codes_device.mojo, which codes the labels). Five operations
 of the hand-off store, each the host statement it stands for, a thread a row:
 
   weight_marks_device        core/admitted_weights.mojo `admitted_weight_status`'s three flags of a fit's sample weights
   class_counts_device        core/member_class_weight.mojo `member_cw_counts`: the rows of each class (integers, exact in
-                             any order), a code outside the classes refused
+                             any order), a code outside the classes refused; asked so, the rows of the code -1 too
+  codes_mapped_device        a small table over class codes, integers read and written as integers (lane w1090i): the
+                             codes of a fold's or a fit's own classes, -1 for a row of none. Its host forms are the passes
+                             it stands for: ensemble/meta_unlabelled.mojo `meta_output_codes`, ensemble/meta_admit_vote.mojo
+                             `meta_classes_as`, ensemble/ensemble_member.mojo `_labels_among`, model_selection/
+                             msel_search_run.mojo `_fold_recoded` and `_own_codes`
   class_weight_rows_device   `member_cw_rows`' rows step: the class word gathered, ONE float32 product with the row's weight
   block_device               the one block an entry reads as [targets | weights | ...] (the members' host join copies:
                              x_linear/sgd_member.mojo, glm/linear_fit_run.mojo), laid out from slots and host words
@@ -57,13 +62,13 @@ def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
         marks[unsafe_offset=2] = Int32(1)
 
 
-def class_counts_parts_kernel(codes: _I32P, n: Int64, k: Int64, parts: _I32P, status: _I32P):
-    """One thread a stripe of the rows: its own k counts, parts[t k + c]; a code outside 0 .. k-1 sets the status word
-    (every writer stores 1)."""
+def class_counts_parts_kernel(codes: _I32P, n: Int64, k: Int64, first: Int32, parts: _I32P, status: _I32P):
+    """One thread a stripe of the rows: its own k counts, parts[t k + c] of the code `first` + c; a code outside `first` ..
+    `first` + k - 1 sets the status word (every writer stores 1)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var i = t
     while i < Int(n):
-        var c = Int(codes[unsafe_offset=i])
+        var c = Int(codes[unsafe_offset=i]) - Int(first)
         if c < 0 or c >= Int(k):
             status[unsafe_offset=0] = Int32(1)
         else:
@@ -82,6 +87,20 @@ def class_counts_sum_kernel(parts: _I32P, stripes: Int64, k: Int64, counts: _I32
             t += 1
         counts[unsafe_offset=c] = total
         c += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def codes_mapped_kernel(codes: _I32P, table: _I32P, k: Int64, n: Int64, dst: _I32P, status: _I32P):
+    """One thread a row: the table's word of the row's code, table[code + 1] (its first word is the code -1's); a code
+    outside -1 .. k-1 sets the status word (every writer stores 1) and reads no word of the table."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while i < Int(n):
+        var at = Int(codes[unsafe_offset=i]) + 1
+        if at < 0 or at > Int(k):
+            status[unsafe_offset=0] = Int32(1)
+            dst[unsafe_offset=i] = Int32(-1)
+        else:
+            dst[unsafe_offset=i] = table[unsafe_offset=at]
+        i += Int(grid_dim.x) * Int(block_dim.x)
 
 
 def class_weight_rows_kernel(codes: _I32P, table: _F32P, weights: _F32P, weighted: Int32, n: Int64, dst: _F32P):
@@ -135,10 +154,11 @@ def weight_marks_device(src: Int, n: Int) raises -> Int:
     return (1 if home[0] != 0 else 0) | (2 if home[1] != 0 else 0) | (4 if home[2] != 0 else 0)
 
 
-def class_counts_device(codes: Int, n: Int, k: Int, counts_at: Int) raises -> Int:
-    """The rows of each of k classes among slot `codes`' n int32 class codes, k int32 words at the host address
-    `counts_at`. A code outside 0 .. k-1: -1, and the words are not written."""
-    if n < 1 or k < 1 or n > 2147483646 or counts_at == 0:
+def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) raises -> Int:
+    """The rows of each of the k codes `first` .. `first` + k - 1 among slot `codes`' n int32 class codes, k int32 words at
+    the host address `counts_at` (`first` 0: the classes; -1: a row of no class counted too, in the first word). A code
+    outside them: -1, and the words are not written."""
+    if n < 1 or k < 1 or n > 2147483646 or counts_at == 0 or (first != 0 and first != -1):
         raise Error("x_prep: the class counts of a y need 1 to 2^31 - 2 codes and a class")
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
@@ -152,8 +172,8 @@ def class_counts_device(codes: Int, n: Int, k: Int, counts_at: Int) raises -> In
     enqueue_fill(ctx, parts, Int32(0))
     enqueue_fill(ctx, status, Int32(0))
     ctx.enqueue_function[class_counts_parts_kernel](
-        labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), parts.unsafe_ptr(), status.unsafe_ptr(),
-        grid_dim=blocks, block_dim=_TPB)
+        labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
+        status.unsafe_ptr(), grid_dim=blocks, block_dim=_TPB)
     ctx.enqueue_function[class_counts_sum_kernel](
         parts.unsafe_ptr(), Int64(stripes), Int64(k), counts.unsafe_ptr(), grid_dim=_grid(k), block_dim=_TPB)
     var bad = List[Int32](length=1, fill=Int32(0))
@@ -171,6 +191,41 @@ def class_counts_device(codes: Int, n: Int, k: Int, counts_at: Int) raises -> In
     for c in range(k):  # small-loop(the classes: one word each, once a call)
         said[unsafe_offset=c] = home[c]
     return 0
+
+
+def codes_mapped_device(codes: Int, n: Int, k: Int, table_at: Int) raises -> Int:
+    """The slot of the n int32 words table[code + 1] of slot `codes`' int32 class codes: `table_at` the host address of
+    k + 1 int32 words, the code -1's, then those of 0 .. k-1. A code outside -1 .. k-1: -1, and no slot. The caller frees
+    it. One launch and one wait, which brings one status word home."""
+    if n < 1 or k < 0 or n > 2147483646 or table_at == 0:
+        raise Error("x_prep: class codes read through a table need 1 to 2^31 - 2 codes and a word a class")
+    var ctx = x_prep_ctx()
+    var store = X_PREP_STORE.get_or_create_ptr()
+    var labels = store[]._held(codes, n)
+    var table = ctx.enqueue_create_buffer[DType.int32](k + 1)
+    ctx.enqueue_copy(dst_buf=table, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at))
+    var status = ctx.enqueue_create_buffer[DType.int32](1)
+    enqueue_fill(ctx, status, Int32(0))
+    var bad = List[Int32](length=1, fill=Int32(0))
+    var slot = store[].create(ctx, n)
+    try:
+        var into = store[]._held(slot, n)
+        ctx.enqueue_function[codes_mapped_kernel](
+            labels.unsafe_ptr().unsafe_bitcast[Int32](), table.unsafe_ptr(), Int64(k), Int64(n),
+            into.unsafe_ptr().unsafe_bitcast[Int32](), status.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
+        ctx.enqueue_copy(dst_ptr=bad.unsafe_ptr(), src_buf=status)
+        ctx.synchronize()  # the reader copies the slot on its own context; the host table is read by now
+        _ = into^
+    except error:
+        store[].free(ctx, slot)
+        raise error^
+    _ = labels^  # every buffer stays referenced past the launch that reads it
+    _ = table^
+    _ = status^
+    if bad[0] != 0:
+        store[].free(ctx, slot)
+        return -1
+    return slot
 
 
 def class_weight_rows_device(codes: Int, n: Int, k: Int, table_at: Int, weights: Int) raises -> Int:

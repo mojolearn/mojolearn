@@ -59,25 +59,28 @@ def st(f: FP, i: Int, v: Float32):
     f.unsafe_store(i, ftz(v))
 
 
+# AN INTEGER WORD OF THE ARENA IS LOADED AND STORED AS AN INTEGER (audit w1090i): the pointer is recast, never the value. A
+# float32 load or store of a word whose bits are a signalling NaN's (an int32 id or code from 0x7F800001 to 0x7FBFFFFF)
+# may set its quiet bit on some hardware before a bitcast reads it. The same one load or store.
 @always_inline
 def ldi(f: FP, i: Int) -> Int:
-    return Int(bitcast[DType.int32](f.unsafe_load(i)))
+    return Int(f.unsafe_bitcast[Int32]().unsafe_load(i))
 
 
 @always_inline
 def sti(f: FP, i: Int, v: Int):
-    f.unsafe_store(i, bitcast[DType.float32](Int32(v)))
+    f.unsafe_bitcast[Int32]().unsafe_store(i, Int32(v))
 
 
 @always_inline
 def ldu(f: FP, i: Int) -> UInt32:
     """A UInt32 word (a sort key half) stored as its bits."""
-    return bitcast[DType.uint32](f.unsafe_load(i))
+    return f.unsafe_bitcast[UInt32]().unsafe_load(i)
 
 
 @always_inline
 def stu(f: FP, i: Int, v: UInt32):
-    f.unsafe_store(i, bitcast[DType.float32](v))
+    f.unsafe_bitcast[UInt32]().unsafe_store(i, v)
 
 
 @always_inline

@@ -479,6 +479,7 @@ from core.member_abi import MEMBER_DEVICE_W_FIT
 from model_selection.msel_search_run import SEARCH_W_THERE
 from model_selection.msel_split_spec_run import msel_spec_slot_ok
 from core.member_device_io import member_device_x, member_words_view
+from core.member_device_io import member_handoff_class_counts, member_handoff_mapped  # lane w1090i: `_codes_there`
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
@@ -8703,6 +8704,29 @@ def _labels_among(kept: List[Int], mark: Int, y: Int, n: Int, mut codes: List[In
     _ = len(kept)  # read through its address by the tasks
 
 
+def _codes_there(call: _CallPtr, y: Int, n: Int, mark: Int, places: List[Int32], mut held: HandedSlot) raises -> Int:
+    """`_codes_taken` and `_labels_among` of `n` int32 class codes in a device slot (`y` its word, below 0; lane w1090i):
+    class c becomes `places[c]` and a row of no class `mark`, by one launch over that small table (core/member_device_io.mojo
+    `member_handoff_mapped`), in a slot `held` owns, whose word is the answer. No row comes home. Once per fit of a search
+    whose folds and scorers read other codes than it was handed."""
+    var table = List[Int32](capacity=len(places) + 1)
+    table.append(Int32(mark))
+    for c in range(len(places)):  # small-loop(the classes)
+        table.append(places[c])
+    held.slot = member_handoff_mapped(call[].route, member_word_view(y, n, 1), table)
+    if not held.given():
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    return held.word()
+
+
+def _kept_places(kept: List[Int]) -> List[Int32]:
+    """The place of each class of `_labels_among`'s `kept` as the table `_codes_there` reads."""
+    var places = List[Int32](capacity=len(kept))
+    for c in range(1, len(kept)):  # small-loop(the classes)
+        places.append(Int32(kept[c]))
+    return places^
+
+
 def _kept_into(slot: _SlotPtr, k: Int, mut plan: MselSearchPlan):
     """The classes of a frozen classifier of `k` classes among the more that the fit's codes and scorers are of
     (`search_kept`, lane w941a) into the RUN's `plan`; nothing for every other search: one length test, once per fit or
@@ -8723,8 +8747,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var outputs = max(call[].y.cols, 1)
     var k = call[].classes if classifier and outputs == 1 else 0
     # (lane w1090e: a host y's address, or the word of the hand-off slot a y lent from a device lies in, which `_fit_search`
-    # leaves there only for a search that reads none of it below: no placed codes, no splitter, no permuted targets)
+    # leaves there only for a search that reads no row of it on the host. Lane w1090i: codes of other classes than y's are
+    # then made in a slot of this fit's own, `_codes_there`)
     var y_at = member_x_word(call[].y)
+    var y_given = y_at  # (the codes this fit was handed)
+    var placed_there = HandedSlot()
+    var split_there = HandedSlot()
     var placed = List[Int32]()
     var held_placed = List[List[Int32]]()  # held-out labels in the codes `placed` is of
     if k > 0 and len(slot[].search_from) > 0:
@@ -8734,8 +8762,11 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn: a search over a frozen classifier was handed " + String(k) + " of the "
                         + String(len(slot[].search_from)) + " classes of y: the meta-estimator around it fitted it on "
                         + "rows that lack a class")
-        _codes_taken(slot, _class_places(slot[].search_from), y_at, call[].x.rows, placed)
-        y_at = Int(placed.unsafe_ptr())
+        if y_at < 0:
+            y_at = _codes_there(call, y_at, call[].x.rows, -1, _class_places(slot[].search_from), placed_there)
+        else:
+            _codes_taken(slot, _class_places(slot[].search_from), y_at, call[].x.rows, placed)
+            y_at = Int(placed.unsafe_ptr())
         k = len(slot[].search_kept) - 1
     var semi = k > 0 and len(slot[].search_kept) > 0 and len(slot[].search_from) == 0 and _semi_unit(slot[].base_plans[0])
     var told = k > 0 and len(slot[].held_told) > 2
@@ -8750,17 +8781,24 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # the place of -1: said with this fit where its rows lack a class (-1: these are codes, in which no label is -1), else
         # the one no labelled class has
         own = slot[].held_told[1] if told else meta_kept_place(slot[].search_kept)
-        _labels_among(slot[].search_kept, own, y_at, call[].x.rows, placed)
-        y_at = Int(placed.unsafe_ptr())
+        if y_at < 0:
+            y_at = _codes_there(call, y_at, call[].x.rows, own, _kept_places(slot[].search_kept), placed_there)
+        else:
+            _labels_among(slot[].search_kept, own, y_at, call[].x.rows, placed)
+            y_at = Int(placed.unsafe_ptr())
     elif told:
         # audit w974a: this fit's rows lack a class that the scorers were given the label of (`_kept_take`): the folds and
         # the scorers read y among the admission's classes, each unit and the refit by the fit's own
         if len(slot[].search_kept) != k + 1:
             raise Error("mojolearn: internal error (please report it): a search told of " + String(len(slot[].search_kept) - 1) + " classes was handed "
                         + String(k))
-        _labels_among(slot[].search_kept, -1, y_at, call[].x.rows, placed)
-        y_at = Int(placed.unsafe_ptr())
-    elif (k > 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
+        if y_at < 0:
+            y_at = _codes_there(call, y_at, call[].x.rows, -1, _kept_places(slot[].search_kept), placed_there)
+        else:
+            _labels_among(slot[].search_kept, -1, y_at, call[].x.rows, placed)
+            y_at = Int(placed.unsafe_ptr())
+    # (codes in a slot, lane w1090i: the fold writer and the splitters refuse a code -1 there in their own words)
+    elif (k > 0 and y_at >= 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
           and msel_rows_where_i32(_rows_entry(), y_at, call[].x.rows, -1, 0, 0) > 0):
         # (never expected: whatever hands a search such codes has it admitted on the labels, which say where -1 stands among
         # them, for its folds and scorers. Never scored as if the class were not there. One counting step, once per such fit)
@@ -8773,7 +8811,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     _kept_into(slot, k, plan)
     plan.semi = semi or told
     if plan.semi:
-        plan.fit_y = call[].y.data  # (the codes this fit was handed are the ones its units read)
+        plan.fit_y = y_given  # (the codes this fit was handed are the ones its units read)
         plan.mark = own
     if told:
         # a class_weight table and the label 1's code, given over the labelled classes of the admission, over the fit's own
@@ -8974,17 +9012,22 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # where they lie (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, `msel_spec_sides_targets`;
         # `_search_y_stays` asked `msel_spec_slot_ok` before it left y there)
         if told:
-            split_at = call[].y.data
+            split_at = y_given
             split_k = k
             if semi and len(slot[].kepts) == 1 and slot[].kepts[0][0] != 0:
-                _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
-                split_at = Int(split_codes.unsafe_ptr())
+                if split_at < 0:
+                    split_at = _codes_there(call, split_at, call[].x.rows, meta_kept_place(slot[].kepts[0]),
+                                            _kept_places(slot[].kepts[0]), split_there)
+                else:
+                    _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
+                    split_at = Int(split_codes.unsafe_ptr())
                 split_k = k + 1
         _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k,
                      _fit_groups(call, handed_groups, slot[].split.kind),
                      y_at if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
         _ = len(split_codes)  # read through its address by the split
+        _ = split_there.given()
     if len(slot[].fold_test) > 0:
         # Views of the slot's int32 sides (kept alive by the slot through the
         # RUN), checked as the door checks a split's rows.
@@ -9036,10 +9079,18 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         if (k > 0 and msel_halving_asks_labels(slot[].words, at)
                 and ((len(slot[].search_kept) > 0 and not semi and not told) or _unit_keeps_classes(slot[].base_plans[0]))):
             # over a frozen classifier y is in codes of that one's classes too, whichever the rows hold: counted, one step
-            var of_each = _class_counts(plan.y, plan.rows, plan.classes, 0, plan.rows)
             labels_held = 0
-            for c in range(len(of_each)):  # small-loop(the classes)
-                labels_held += 1 if of_each[c] > 0 else 0
+            if plan.y < 0:  # (audit w1090i: a frozen classifier's search whose y stays in its slot read it here on the host)
+                var there_each = List[Int64]()
+                if not member_handoff_class_counts(call[].route, member_word_view(plan.y, plan.rows, 1), plan.classes,
+                                                   there_each):
+                    raise Error("ValueError: y codes outside [0, n_classes)")
+                for c in range(len(there_each)):  # small-loop(the classes)
+                    labels_held += 1 if there_each[c] > 0 else 0
+            else:
+                var of_each = _class_counts(plan.y, plan.rows, plan.classes, 0, plan.rows)
+                for c in range(len(of_each)):  # small-loop(the classes)
+                    labels_held += 1 if of_each[c] > 0 else 0
         res = msel_halving_run(plan, slot[].words, at, slot[].split.route, labels_held, unlabelled, halving_slot,
                                halving_words)
     else:
@@ -9124,6 +9175,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         msel_search_run_targets(plan, call[].targets, slot[].target_fits, slot[].target_fit_failed,
                                 slot[].target_score_failed, slot[].target_notices, slot[].target_error)
     _ = len(placed)  # y's codes, read through `plan.y` above
+    _ = placed_there.given()  # (or by its slot's word)
     _ = len(held_placed)  # (and through `plan.views` and `plan.step_weights`)
 
 
@@ -12002,21 +12054,21 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
         kind, model_selection/msel_search_run.mojo `msel_candidate_mask`: NO STATE IS MADE TO ASK; lane w1090e minted a
         candidate state per question and per fit), all of one image, each one estimator's kind or a Pipeline;
       the glue that writes the int cv's folds reads the store that holds the slot (`msel_glue_holds`);
-      of y's own codes or targets: not one fitted on codes another meta-estimator placed, over a frozen classifier, or
-        told which classes its rows hold (their passes read host codes);
+      of codes or targets of any making: where the folds and the scorers read other codes than the fit was handed (codes
+        another meta-estimator placed, a frozen classifier that never saw a class of y, the label -1 of an estimator that
+        reads it as no label, rows told which classes they hold), one launch over a small table makes them in a slot of the
+        fit's own (`_codes_there`; lane w1090i: their passes read host codes, and such a search was handed a host y);
       split by its int cv, a halving search's schedule included, by the caller's folds, or by a splitter object: one
         that reads the rows alone (KFold, ShuffleSplit, the group splitters, whose groups are host words) draws its plan
         with no word of y (audit w1090g), and a STRATIFYING one (StratifiedKFold, its repeated form,
         StratifiedShuffleSplit, StratifiedGroupKFold; lane w1090h) reads the codes where they lie
         (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, THE CODES IN A DEVICE SLOT), each fold's classes then
-        counted there; and no cross-validation tool's carrier.
+        counted there.
     Whether THIS fit then runs with y where it lies is `_search_y_stays`, which knows the fit's scorers and whether its
     splitter's programs read the store that holds the slot; a fit that reads y on the host after all brings it home once,
     counted (`_fit_search`): no more than the caller's own download. A few compares a candidate, once per capability
     question and per fit given a y in a slot."""
-    if (len(slot[].search_from) > 0 or len(slot[].search_kept) > 0 or len(slot[].held_told) > 0 or len(slot[].kepts) > 0
-            or slot[].unscored
-            or len(slot[].base_plans) == 0 or len(slot[].base_masks) != len(slot[].base_plans)):
+    if len(slot[].base_plans) == 0 or len(slot[].base_masks) != len(slot[].base_plans):
         return False
     ref first = slot[].base_plans[0]
     if not msel_glue_holds(slot[].glue, first.route):
@@ -12028,8 +12080,7 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
         if len(first.params) != META_PARAM_COUNT:
             return False
         var below = Int(first.params[0])
-        # (lane w1090h: a FrozenEstimator too, whose fit reads no y: with the classes of y its classifier's own, which
-        # `search_kept` above says, nothing of such a search reads a row of y on the host)
+        # (lane w1090h: a FrozenEstimator too, whose fit reads no y)
         if below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR and below != META_FROZEN:
             return False
     return True
@@ -12038,7 +12089,7 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
 def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """Whether THIS fit of a search runs with its y in the hand-off slot it was handed (lane w1090e; audit w1090g), no row
     of it on the host (model_selection/msel_search_run.mojo y IN A HAND-OFF SLOT): `_search_y_lent`, and
-      one column, no permuted targets (`msel_search_run_targets` gathers them from host words);
+      one column (permuted targets too, lane w1090i: `msel_search_run_targets` gathers each in a slot);
       scored on the device that holds y (the metric route's store and the cluster entry, which the admission sets with
         every metric route: model_selection/meta_admit_search.mojo `_mint_plan`), by scorers of this numeric mode: named
         ones, the class's own row, or, scoring None over a classifier that is no meta-estimator, the accuracy of its
@@ -12051,10 +12102,9 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         y at a host address, and so does a member's own score given row weights (the weighted share is the member's own
         sum);
       a splitter object whose programs read the store that holds the slot, or that reads the rows alone (`msel_spec_slot_ok`);
-      no search below a Pipeline that is told which classes a fold holds, no estimator that reads the label -1 as no
-        label, no frozen classifier (their passes read host codes).
+      no search below a Pipeline that is told which classes a fold holds.
     A few compares and the scorers' word groups, once per fit given a y in a slot."""
-    if (not _search_y_lent(slot) or call[].targets != 0 or call[].y.cols != 1 or not slot[].metric.store
+    if (not _search_y_lent(slot) or call[].y.cols != 1 or not slot[].metric.store
             or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS
             or slot[].fit_given != 0):  # (THE GIVEN y of a regressor's targets is host words the candidates read)
         return False
@@ -12079,8 +12129,7 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         # (lane w1090h: A CROSS-VALIDATION TOOL'S CARRIER TOO, the tools' tail after the scorer groups: cross_val_score,
         # cross_validate and cross_val_predict are lent X and y where they lie and hand their carrier slots of them
         # (model_selection/msel_cv_entry.mojo `_carrier_fit_sized`); the RUN keeps a unit's state, answers its rows and
-        # places its responses in the caller's buffer whatever y is. The tools that draw their own folds or targets from
-        # host y hand host arrays, so they never come here. Before, every carrier's y was a host one)
+        # places its responses in the caller's buffer whatever y is. Before, every carrier's y was a host one)
         if not halving and len(slot[].words) != at and len(slot[].words) != at + META_SEARCH_TOOL_WORDS:
             return False
         var scored = _words_scored(slot[].words)
@@ -12089,29 +12138,22 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         # MEMBER_DEVICE_Y_FIT, the rule model_selection/meta_admit_search.mojo `_own_score` scores them by)
         # (lane w1090h: A PIPELINE too, whose `score` is its last step's over the rows its other steps make: where that
         # step is no meta-estimator it is the same accuracy or R^2 of the Pipeline's own predict, `_pipe_scores_plain`)
-        if not scored and (call[].weights.given() or not (leaf or _pipe_scores_plain(slot))):
+        # (lane w1090i: the row weights of a cross-validation tool's `params` weigh its fits and no score: `unscored`)
+        if not scored and ((call[].weights.given() and not slot[].unscored) or not (leaf or _pipe_scores_plain(slot))):
             return False
         if not leaf and held_form(first):
             return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)
         # (lane w1090h: FROZEN CLASSIFIERS STAY. Audit w1090g kept every search over one on a host y, "a frozen
         # classifier's classes are looked for in host codes". By reading: the RUN of a search whose every candidate keeps
         # its own classes makes no pass over y at all (model_selection/msel_search_run.mojo `keeps`: no fold is counted
-        # or coded, the fits read no y), and what places y's codes among a frozen classifier's classes is the admission,
-        # which leaves `search_kept` or `search_from` where it did so (`_search_y_lent` above) and brought y home itself.
-        # So only where y holds a class the frozen classifier never saw, or the search stands below another, is y a host
-        # one, and for the reason its admission states: model_selection/meta_admit_search.mojo `_search_admit`)
-        if _semi_unit(first):
-            # A CANDIDATE THAT READS THE LABEL -1 AS NO LABEL (a LabelPropagation or a LabelSpreading, alone or at a
-            # Pipeline's end): such a search holds y twice, among y's own classes, -1 one of them (its folds and its
-            # scorers), and in codes of the labelled classes with -1 for a row of none (its units' fits). The second is
-            # made from the first row by row through a table of a few words (`_labels_among`, model_selection/
-            # msel_search_run.mojo `_own_codes`, the admission's `meta_unlabel`), and a fold's classes are counted over
-            # codes that hold -1. WHAT IS READ ON THE HOST: every row's code, once, by those passes. WHY NO LAUNCH MAKES
-            # IT TODAY: the hand-off store has no operation that maps a slot's int32 codes through a table into a slot
-            # (its class-weight launch answers float32 words, and a code must not ride a float), and its class count
-            # refuses a code of -1. That is a missing launch, not a property of the algorithm: the open-work row of
-            # supervised fits lists it. y comes home once per such fit, counted
-            return False
+        # or coded, the fits read no y).
+        # Lane w1090i: AND WHERE THE FITS READ OTHER CODES THAN THE FOLDS AND THE SCORERS: a frozen classifier that never
+        # saw a class of y (`search_kept`), and a candidate that reads the label -1 as no label (a LabelPropagation or a
+        # LabelSpreading, alone or at a Pipeline's end), whose search holds y among y's own classes, -1 one of them, and
+        # in codes of the labelled classes with -1 for a row of none. The one is made of the other through a table of a
+        # few words by a launch (`_codes_there`, model_selection/msel_search_run.mojo `_fold_targets_there`, the
+        # admission's `MetaAdmitFit.codes_there`), and a fold's classes are counted with the code -1 among them. y came
+        # home once per such fit before: the store had no such launch, and its count refused a code of -1)
         return True
     except:
         return False

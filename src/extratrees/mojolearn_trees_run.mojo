@@ -283,12 +283,13 @@ def _et_classifier_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
     var y_dev = params.y < 0
     if y_dev and not params.y_codes:
         raise Error("et_classifier_fit: device labels are int32 class codes (XF_SHAPE_Y_CODES)")
-    if params.outputs > 1 and (ROWS or y_dev or not params.y_codes):
-        # lane trees-multi2: a multi-output fit reads its host rows and host int32 codes (the member gathers a fold's)
-        raise Error("et_classifier_fit: a multi-output fit takes host rows and host int32 class codes")
+    if params.outputs > 1 and (ROWS or not params.y_codes):
+        # lane trees-multi2: a multi-output fit takes its rows and int32 codes whole (the member gathers a fold's); (lane
+        # w1090i) a negative word names the slot that holds the codes, rows x outputs
+        raise Error("et_classifier_fit: a multi-output fit takes its rows and its int32 class codes, no store rows")
     if params.y_codes:
         _ = _i32_ptr(params.y)
-        if not y_dev:
+        if not y_dev or params.outputs > 1:
             codes_addr = params.y
     else:
         y = _copy_f32(params.y, n_rows)
@@ -327,7 +328,7 @@ def _et_classifier_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
             # lane trees-multi2: a multi-output classifier (XF_W_OUTPUTS): the int32 codes rows x outputs, slot 2 the
             # class stride; one compare per fit for every other fit
             if codes_addr == 0:
-                raise Error("et_classifier_fit: a multi-output fit takes host int32 class codes (XF_SHAPE_Y_CODES)")
+                raise Error("et_classifier_fit: a multi-output fit takes int32 class codes (XF_SHAPE_Y_CODES)")
             result = fit_extra_trees_classifier_device(
                 ctx, x, y, Int32(n_rows), Int32(n_features), Int32(params.outputs * n_classes),
                 config, x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,

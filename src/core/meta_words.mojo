@@ -13,6 +13,7 @@ META members through core/seam_meta.mojo (the meta unit). Imports no member and 
 from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_predict_dst import MemberLeft  # audit w1090g: `MetaAdmitFit.left`, the slot of codes made on the device
+from core.member_device_io import member_handoff_recoded  # lane w1090i: `MetaAdmitFit.codes_there`
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_fit_handed import step_array_rows  # an array of one value a row, cut to a fold's rows
 from core.member_fit_handed import address_words, address_of_words  # AN ADDRESS IN WORDS: the one form
@@ -1020,6 +1021,13 @@ struct MetaAdmitFit(Movable):
         self.groups = List[Int64]()
         self.rows = 0
         self.outputs = 1
+
+    def codes_there(mut self, place: List[Int32]) raises:
+        """THE CODES IN A HAND-OFF SLOT written over other classes where they lie (lane w1090i: they came home for it):
+        `place[c]` for class c (core/member_device_io.mojo `member_handoff_recoded`). Only with a slot (`left`)."""
+        member_handoff_recoded(self.left[0].slot, place)
+        self.there = self.left[0].slot.view()
+        self.there.dtype = MEMBER_I32
 
     def encoded(self) -> Bool:
         """The labels were encoded here: the fit takes `y_codes()` with `classes()` (and `counts_address()`)."""

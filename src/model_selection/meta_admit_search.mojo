@@ -282,12 +282,11 @@ from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_HA
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.d64_math import choose_exact  # the halving splits' LeavePOut counts
 from core.device_route import DEVICE_CPU
-# audit w1090g: a search's labels lent from a device slot (`_fit_labels_there`, `_codes_home`), and its candidates' two
+# audit w1090g: a search's labels lent from a device slot (`_fit_labels_there`), and its candidates' two
 # hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
 from core.device_route import DeviceRoute
 from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
 from core.member_handed_y import handed_labels
-from core.member_predict_dst import MemberLeft
 from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -1111,21 +1110,6 @@ def _fit_labels_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit
     fit.outputs = 1
     _label_set(out, fit.labels[0], True)
     return out^
-
-
-def _codes_home(route: DeviceRoute, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
-    """The labels of the hand-off view `y` ENCODED ON THE HOST into `fit` after all (audit w1090g): brought home once,
-    counted (core/member_device_io.mojo `member_handoff_home`: what the session's own download would have been), for an
-    admission that reads or rewrites the rows' codes (a meta-estimator base, whose own admission is handed y; the label
-    -1 of an estimator that reads it as no label). What `_fit_labels_there` made, if anything, is released; the classes
-    are the same ones. Once per such fit."""
-    var home = member_handoff_home(route, y)
-    var view = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
-    fit.left = List[MemberLeft]()  # (the slot of the device's codes goes with its owner)
-    fit.there = MemberMatrix()
-    fit.labels = List[MemberLabels]()
-    meta_admit_encode(view, name, fit)
-    _ = len(home)  # read through its address by the encoder
 
 
 @always_inline
@@ -3366,15 +3350,14 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # a base that is no meta-estimator is coded where it lies (`_fit_labels_there`); any other form comes home here,
         # once, and is the host y below (a meta-estimator base's admission hands y's words on: `below_y`,
         # `_frozen_labels`). One compare for a host y
-        # A PIPELINE AND A FROZEN ESTIMATOR TOO (lane w1090h): their labels are coded where they lie as a leaf's are. What
-        # reads the ROWS of such a base's y in this admission: (1) `_frozen_labels`, where y holds a class that the frozen
-        # classifier at the base's end never saw: it writes every row's code as its place among the classes of both
-        # (ensemble/meta_admit_vote.mojo `meta_classes_as`, a host pass through a table of a few words; the hand-off store
-        # has no launch that maps int32 codes through a table into a slot), so for that fit alone y comes home, below,
-        # once; with the classes of y the classifier's own it reads the classes and no row; (2) a search or a
-        # cross-validating selector the base carries, whose own admission is handed y's words (`_candidate_renew_last`,
-        # which brings them home then, once). Before, a classifier search over any meta-estimator brought its labels
-        # home here
+        # A PIPELINE AND A FROZEN ESTIMATOR TOO (lane w1090h): their labels are coded where they lie as a leaf's are. Where
+        # y holds a class that the frozen classifier at the base's end never saw, `_frozen_labels` writes every row's code
+        # as its place among the classes of both, and where it holds the label -1 of an estimator that reads it as no label
+        # `_candidates_semi` writes -1 for its rows: each through a table of a few words, by one launch on codes in a slot
+        # (lane w1090i, `MetaAdmitFit.codes_there`; y came home for both). What still reads the ROWS of such a base's y in
+        # this admission is a search or a cross-validating selector the base carries, whose own admission is handed y's
+        # words (`_candidate_renew_last`, which brings them home then, once). Before, a classifier search over any
+        # meta-estimator brought its labels home here
         if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
             var there = False
             if len(record.nested_index) == 1 and y.cols == 1:
@@ -3392,21 +3375,6 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if len(record.nested_index) == 1:
             ref only = schema_estimator_ref(record.nested_index[0])[]
             if only.family == MEMBER_FAMILY_ENSEMBLE:  # one compare for a leaf
-                if len(fit.left) > 0 and len(fit.labels) == 1:
-                    # (the labels were coded on the device: asked here, before `_frozen_labels` reads the fit's codes)
-                    var over = List[MemberLabels]()
-                    var deep = False
-                    try:
-                        over = _frozen_known(entry, deep)
-                    except:
-                        over = List[MemberLabels]()  # (no nested plan here: `_frozen_labels` answers nothing either)
-                    if len(over) == 1 and not meta_same_classes(over[0], fit.labels[0]):
-                        y_words = member_handoff_home(entry[].plan.route, y)
-                        y_host = MemberMatrix(member_words_view(y_words, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
-                        fit.left = List[MemberLeft]()  # (the slot of the device's codes goes with its owner)
-                        fit.there = MemberMatrix()
-                        fit.labels = List[MemberLabels]()
-                        labels = _fit_labels(y_host, classes, e.name, fit)
                 frozen = _frozen_labels(entry, e.name, swap or joins, handed, fit, labels)
     var stage_at = SchemaAt()
     stage_at.input_y = y.given()
@@ -3758,10 +3726,6 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         var semi_kept = List[Int]()  # lane w973: the label -1 as no label (`_candidates_semi`)
         var kepts = List[List[Int]]()
         if classifier and len(frozen.known) == 0:
-            if len(fit.left) > 0 and len(fit.labels) == 1 and meta_unlabelled_class(fit.labels[0]) >= 0:
-                # (audit w1090g) y holds the label -1 and its codes lie in a slot: `_candidates_semi` rewrites the rows'
-                # codes where the candidates read -1 as no label (`meta_unlabel`), on the host. One compare for a host y
-                _codes_home(entry[].plan.route, y, e.name, fit)
             semi_kept = _candidates_semi(nested, fit, encoded, len(settings.names) > 0
                                          or (multi_y and spec.kind == MSEL_SPEC_STRATIFIED_SHUFFLE), e.name, kepts)
         for j in range(len(numbers)):  # small-loop(the outputs of a halving search's y)
