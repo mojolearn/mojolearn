@@ -433,8 +433,8 @@ comptime IDENTICAL_DRAIN_SCHEDULE = HIST_BUILD_MODE == NUMERIC_IDENTICAL
 # runtime `if` around a `^` transfer extends the lifetime TO the branch
 # and the sabotage silently stops sabotaging.
 #
-# SEMANTICS (the soak driver `checks/determinism_soak.mojo` prints the
-# same banner): RED under this control = the lifetime mechanism is
+# SEMANTICS (the soak driver, checks/determinism_soak.mojo, went with
+# b578ee5221; git history keeps it): RED under this control = the lifetime mechanism is
 # CONFIRMED for the greedy arm, and DEVIATION 134 CLOSES once the
 # un-sabotaged soak pair is quiet. QUIET under this control is NOT a
 # pass -- it is a finding: the 134b load window (20-30 concurrent GPU
@@ -4439,7 +4439,7 @@ struct TTreeWorkspace(Movable):
         # fourteen holds COMPILE OUT and each stager's lifetime ends at
         # its enqueue again -- the pre-a4aee262 ctor, the greedy
         # positive control. REQUIRED-RED; the full banner is at the
-        # comptime's definition and in `checks/determinism_soak.mojo`.
+        # comptime's definition.
         comptime if not SOAK_134_CONTROL:
             _ = h_dense^
             _ = hsk^
