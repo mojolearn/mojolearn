@@ -57,11 +57,10 @@ from autograd.arg_words import fptr_word
 from autograd.model import parse_model, model_init_params
 from autograd.model_execution import model_counts_native, model_float_words
 from sequence.ops import FP
-from autograd.model_verify import verify_model_info
 from autograd.weight_import import model_import_params, model_export_params
 from sequence.exec_trait import Exec
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent or MLP fit is read here
-    MODEL_VERIFY_MODEL_INFO, MODEL_N_PARAMS,
+    MODEL_N_PARAMS,
     MODEL_IMPORT_PARAMS,
 )
 
@@ -69,7 +68,7 @@ from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent 
 def model_file_operation(op: Int) -> Bool:
     """True for the eight operations `model_file_execute` serves (every
     model-file operation but the weight import, which takes an executor)."""
-    return op >= MODEL_VERIFY_MODEL_INFO and op < MODEL_IMPORT_PARAMS
+    return op >= MODEL_N_PARAMS and op < MODEL_IMPORT_PARAMS
 
 
 def _file_floats(ff: Int, nf: Int) raises -> List[Float64]:
@@ -96,18 +95,6 @@ def _file_text(address: Int, count: Int) raises -> String:
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
-def _file_put_text(text: String, address: Int, at: Int, capacity: Int) raises -> Int:
-    """Write `text`'s bytes at `address + at`; returns the byte count."""
-    var bytes = text.as_bytes()
-    var count = len(bytes)
-    if address == 0 or at < 0 or at + count > capacity:
-        raise Error("native model file: the text result buffer is too small")
-    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
-    for i in range(count):  # driver-loop: over the bytes of one digest or kind name
-        dst[unsafe_offset=at + i] = bytes[i]
-    return count
-
-
 def _file_words(words: List[Int], start: Int, count: Int) raises -> List[Int]:
     if start < 0 or count < 0 or start + count > len(words):
         raise Error("native model file: a word list runs past the descriptor")
@@ -126,16 +113,6 @@ def _file_word_out(address: Int) raises -> MutPointer[Int, MutUntrackedOrigin]:
 def model_file_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
     var addresses = native_descriptor_words(aa, na)
     var ints = native_descriptor_words(pp, np)
-    if op == MODEL_VERIFY_MODEL_INFO:
-        if na != 3 or np != 2 or nf != 0:
-            raise Error("native model file: invalid model info descriptor")
-        var described = verify_model_info(_file_text(addresses[0], ints[0]))
-        var lengths = _file_word_out(addresses[2])
-        var kind_bytes = _file_put_text(described[0], addresses[1], 0, ints[1])
-        var hash_bytes = _file_put_text(described[1], addresses[1], kind_bytes, ints[1])
-        lengths[unsafe_offset=0] = kind_bytes
-        lengths[unsafe_offset=1] = hash_bytes
-        return kind_bytes + hash_bytes
     if op == MODEL_N_PARAMS:
         if na != 1:
             raise Error("native model file: invalid parameter count descriptor")

@@ -41,7 +41,7 @@ comptime CNN_OPEN = 20
 # 24: unused (verify_model's digest: autograd/model_verify.mojo `verify_digest`, called by its users itself). Lane w1083
 # 25: unused (verify_model's seeded inputs: `verify_fill`, called by its users itself). Lane w1083
 # 26: unused (a file's SHA-256: autograd/model_verify_entry.mojo calls `verify_file_sha256` itself). Lane w1083
-comptime MODEL_VERIFY_MODEL_INFO = 27
+# 27: unused (a model file's kind and description hash: `verify_model_info`, called by its users itself). Lane w1083
 comptime MODEL_N_PARAMS = 28
 comptime MODEL_IMPORT_PARAMS = 29
 # lane dw-autograd-seq (2026-11-21, continuation): the sequence layer and
