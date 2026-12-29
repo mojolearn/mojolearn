@@ -49,6 +49,14 @@ from chem.graph import (
 from chem.scan import LP
 from core.int_sort import sort_ints
 
+#: IUPAC's 118 element symbols in atomic-number order, two bytes each (a one-letter symbol padded with a space): the
+#: periodic table as data, read by `_element`.
+comptime ELEMENT_SYMBOLS: StaticString = (
+    "H HeLiBeB C N O F NeNaMgAlSiP S ClArK CaScTiV CrMnFeCoNiCuZnGaGeAsSeBrKrRbSrY ZrNbMoTcRuRhPdAgCdInSnSbTeI Xe"
+    "CsBaLaCePrNdPmSmEuGdTbDyHoErTmYbLuHfTaW ReOsIrPtAuHgTlPbBiPoAtRn"
+    "FrRaAcThPaU NpPuAmCmBkCfEsFmMdNoLrRfDbSgBhHsMtDsRgCnNhFlMcLvTsOg"
+)
+
 comptime SMILES_MAX_DEPTH = 64
 comptime SMILES_RINGS = 100
 
@@ -189,13 +197,8 @@ def _organic(c: Int, n: Int) -> Int:
 
 def _element(c: Int, n: Int) -> Int:
     """The atomic number of the symbol of characters c and n (n a space for a one-letter symbol), 0 when none: the
-    periodic table as data, two characters an element (IUPAC's 118 names)."""
-    var symbols: StaticString = (
-        "H HeLiBeB C N O F NeNaMgAlSiP S ClArK CaScTiV CrMnFeCoNiCuZnGaGeAsSeBrKrRbSrY ZrNbMoTcRuRhPdAgCdInSnSbTeI Xe"
-        "CsBaLaCePrNdPmSmEuGdTbDyHoErTmYbLuHfTaW ReOsIrPtAuHgTlPbBiPoAtRn"
-        "FrRaAcThPaU NpPuAmCmBkCfEsFmMdNoLrRfDbSgBhHsMtDsRgCnNhFlMcLvTsOg"
-    )
-    var table = symbols.as_bytes()
+    periodic table as data, two characters an element (IUPAC's 118 symbols, in atomic-number order)."""
+    var table = ELEMENT_SYMBOLS.unsafe_ptr()
     for k in range(118):  # small-loop(the elements)
         if Int(table[2 * k]) == c and Int(table[2 * k + 1]) == n:
             return k + 1
