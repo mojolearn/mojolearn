@@ -408,19 +408,25 @@ def meta_same_cv(base_keys: List[String], base_values: List[SchemaValue], keys: 
                  values: List[SchemaValue]) -> Bool:
     """Whether a candidate's named `cv` is its base's (its dict gave it no other): it then splits by `meta_base_cv`'s, and
     else by its own value. Once per candidate of such a search per fit."""
-    var base = _cv_value(base_keys, base_values)
-    var own = _cv_value(keys, values)
+    var b = _cv_at(base_keys)
+    var o = _cv_at(keys)
+    var base_none = b < 0 or base_values[b].kind == SCHEMA_VALUE_NONE  # (not given is None)
+    var own_none = o < 0 or values[o].kind == SCHEMA_VALUE_NONE
+    if base_none or own_none:
+        return base_none and own_none
+    ref base = base_values[b]
+    ref own = values[o]
     if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles):
         return False
     return len(own.handles) == 0 or own.handles[0] == base.handles[0]
 
 
-def _cv_value(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
-    """The named value `cv`; None when it was not given."""
+def _cv_at(keys: List[String]) -> Int:
+    """Where the named value `cv` is; -1 when it was not given."""
     for k in range(len(keys)):  # small-loop(an estimator's named values)
         if keys[k] == "cv":
-            return values[k].copy()
-    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+            return k
+    return -1
 
 
 def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], values: List[SchemaValue],

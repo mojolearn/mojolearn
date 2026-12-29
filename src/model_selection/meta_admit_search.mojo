@@ -3606,10 +3606,11 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())
                     # (a grid's dict that gives no `cv` leaves the base's, whatever its other dicts give)
-                    var cand_cv = List[MselSplitSpec]()
-                    if len(base_cv) > 0 and meta_same_cv(base_keys, base_values, cand_keys[c], cand_values[c]):
-                        cand_cv = base_cv.copy()
-                    nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c], cand_cv))
+                    if len(base_cv) == 0 or meta_same_cv(base_keys, base_values, cand_keys[c], cand_values[c]):
+                        nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c], base_cv))
+                    else:
+                        nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c],
+                                                        List[MselSplitSpec]()))
                     # a class_weight DICT (lane nested-meta P3 b; was refused at the carry): read over the labels the
                     # search fits its candidates on (y as given: scikit-learn's search hands its estimator y), once per
                     # candidate per fit, before any fold fit
