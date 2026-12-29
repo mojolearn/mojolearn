@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -661,3 +661,3 @@
+         var ties = p.sum(at, axes)
+-        var share = p.div(back, ties)
++        var share = p.add(back, p.scale(ties, Float32(0)))  # SABOTAGE w1106a-tie-not-shared (audit w1106a): each tied value takes the whole gradient
+         var d = p.mul(at, share)

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -892,3 +892,3 @@
+     over.append(v)
+-    if guarded and condition_words.byte_length() > 0 and len(condition.outs) > 0:
++    if False and guarded and condition_words.byte_length() > 0 and len(condition.outs) > 0:  # SABOTAGE w1106a-guard-dropped (audit w1106a): a called rule's guard is left behind
+         var failing = _written(p, condition, over)

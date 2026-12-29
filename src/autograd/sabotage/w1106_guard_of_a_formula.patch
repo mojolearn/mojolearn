@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
 --- a/autograd/function_rule_state.mojo
 +++ b/autograd/function_rule_state.mojo
-@@ -428,3 +428,3 @@
+@@ -429,3 +429,3 @@
      flags.append(r.guard.worst(bad_answers))
 -    var all = r.guard.join(flags, 0)
 +    var all = r.guard.scale(r.guard.join(flags, 0), Float32(0))  # SABOTAGE w1106-guard-of-a-formula (lane w1106): the flags are read as 0

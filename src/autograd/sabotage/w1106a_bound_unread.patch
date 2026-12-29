@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
+--- a/autograd/function_rules_optima.mojo
++++ b/autograd/function_rules_optima.mojo
+@@ -289,3 +289,3 @@
+     var nothing = s.p.number(residual, Float32(0))
+-    var zeros = s.p.compare(RULE_EQ, residual, nothing)
++    var zeros = s.p.compare(RULE_NE, residual, nothing)  # SABOTAGE w1106a-bound-unread (audit w1106a): the variables off their bound are taken as on it
+     var system = s.p.mul(s.p.pattern(n, RULE_EQ), _across(s, zeros))

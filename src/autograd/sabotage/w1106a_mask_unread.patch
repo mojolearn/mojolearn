@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
+--- a/autograd/function_rules_optima.mojo
++++ b/autograd/function_rules_optima.mojo
+@@ -190,3 +190,3 @@
+     var none = s.p.number(mask, Float32(0))
+-    var free = s.p.compare(RULE_EQ, mask, none)
++    var free = s.p.compare(RULE_EQ, none, none)  # SABOTAGE w1106a-mask-unread (audit w1106a): every unknown is taken as free
+     var held = s.p.full([n], Float32(0))

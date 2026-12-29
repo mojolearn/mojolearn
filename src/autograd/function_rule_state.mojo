@@ -362,7 +362,8 @@ struct RuleStatement(Movable):
 def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int], dims: List[List[Int]]) raises -> RuleStatement:
     """The statement of the backward (`side` 0: what it reads is saved, the incoming gradient follows) or of the guard (1),
     whose program it takes from `r` until `stated_close`. `outputs`: the function's other outputs the statement reads
-    (`others`), of the extents `dims` (none: a number, a tensor of rank 0)."""
+    (`others`), of the extents `dims` (none: a number, a tensor of rank 0); a number plus STATED_WHOLE: an output of whole
+    numbers, read as their float values."""
     var s = RuleStatement(call, side)
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         s.needs.append(r.wants(call.array_inputs[k]))
