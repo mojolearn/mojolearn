@@ -140,6 +140,8 @@ from gbdt.gpu_lib.slice import TSlice
 from gbdt.methods.tree_ctr_search import TreeCtrFit
 # (lane w1089g) model_size_reg in this loop (the `size_reg` instantiation)
 from gbdt.methods.size_reg_search import TSizedSearch
+# (lane w1089g) monotone constraints in this loop (the `monotone` instantiation)
+from gbdt.methods.isotonic_fold_search import TIsoFoldSearch
 from gbdt.methods.greedy_subsets_searcher.kernel.size_reg_weights import (
     SIZE_REG_BLOCK,
     size_fold_weights_kernel,
@@ -616,10 +618,11 @@ def fit_oblivious_tree_structure_levels(
     it: a fit that does not draw hands its trees' searches nothing more than
     it did."""
     var no_sizes = List[TSizedSearch]()
+    var no_signs = List[TIsoFoldSearch]()
     return fit_oblivious_tree_structure_levels_body[False](
         ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
         sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-        tree_ctr, tree_p, tree_cindexes, no_sizes,
+        tree_ctr, tree_p, tree_cindexes, no_sizes, no_signs,
         l2_leaf_reg=l2_leaf_reg,
         score_std_dev=score_std_dev,
         seed=seed,
@@ -701,11 +704,12 @@ def fit_oblivious_tree_structure_levels_drawn(
     # The same error then passes (the form of seqmc/pf_device.mojo's uploads).
     # A search that completes runs nothing of it.
     var no_sizes = List[TSizedSearch]()
+    var no_signs = List[TIsoFoldSearch]()
     try:
         return fit_oblivious_tree_structure_levels_body[True](
             ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
             sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-            tree_ctr, tree_p, tree_cindexes, no_sizes,
+            tree_ctr, tree_p, tree_cindexes, no_sizes, no_signs,
             l2_leaf_reg=l2_leaf_reg,
             score_std_dev=score_std_dev,
             seed=seed,
@@ -787,11 +791,91 @@ def fit_oblivious_tree_structure_levels_sized[
     splits are marked in the fit's state before it returns. On a raise the
     queue is drained first (`fit_oblivious_tree_structure_levels_drawn`'s
     reason: the staged rows are the caller's)."""
+    var no_signs = List[TIsoFoldSearch]()
     try:
         return fit_oblivious_tree_structure_levels_body[level_draws, True](
             ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
             sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-            tree_ctr, tree_p, tree_cindexes, sized,
+            tree_ctr, tree_p, tree_cindexes, sized, no_signs,
+            l2_leaf_reg=l2_leaf_reg,
+            score_std_dev=score_std_dev,
+            seed=seed,
+            one_hot=one_hot,
+            folds=folds,
+            permutation=permutation,
+            permutation_id=permutation_id,
+            fold_part_off=fold_part_off,
+            obs_scratch=obs_scratch,
+            ord_wide=ord_wide,
+            std_scale_word=std_scale_word,
+            device_plan=device_plan,
+            level_rsm=level_rsm,
+            draw_seed=draw_seed,
+            draw_tree=draw_tree,
+            tree_left=tree_left,
+        )
+    except error:
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        raise error^
+
+
+def fit_oblivious_tree_structure_levels_monotone(
+    ctx: DeviceContext,
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    max_depth: Int,
+    mut cindex: DeviceBuffer[DType.uint32],
+    var weights: DeviceBuffer[DType.float32],
+    var weighted_target: DeviceBuffer[DType.float32],
+    sm_count: Int,
+    fixed_scale: Float32,
+    score_function: Int,
+    mut pool: List[PointwiseTreeWorkspace],
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+    mut tree_ctr: List[TreeCtrFit],
+    tree_p: Int,
+    tree_cindexes: List[DeviceBuffer[DType.uint32]],
+    mut sized: List[TSizedSearch],
+    mut iso_fold: List[TIsoFoldSearch],
+    l2_leaf_reg: Float32,
+    score_std_dev: Float32,
+    seed: UInt64,
+    one_hot: List[Bool],
+    folds: List[TFold] = List[TFold](),
+    permutation: List[UInt32] = List[UInt32](),
+    permutation_id: Int = -1,
+    fold_part_off: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    obs_scratch: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    ord_wide: Bool = False,
+    std_scale_word: List[DeviceBuffer[DType.float32]] = List[
+        DeviceBuffer[DType.float32]
+    ](),
+    device_plan: DevicePlan = plan_for_single(),
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = 0,
+    draw_tree: Int = 0,
+    tree_left: List[Bool] = List[Bool](),
+) raises -> List[TBinarySplit]:
+    """(lane w1089g) The structure half for a fit with monotone constraints on
+    symmetric trees: the body's `monotone` instantiation, the ONE of them: it
+    draws and weighs its levels too, at a share of 1 (every column) and at
+    weights of 1 for a fit that gives neither, so such a fit takes the same
+    code whatever else it gives. `iso_fold` and `sized` are the fit's one entry
+    each. On a raise the queue is drained first, as the two above."""
+    try:
+        return fit_oblivious_tree_structure_levels_body[True, True, True](
+            ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+            sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+            tree_ctr, tree_p, tree_cindexes, sized, iso_fold,
             l2_leaf_reg=l2_leaf_reg,
             score_std_dev=score_std_dev,
             seed=seed,
@@ -837,6 +921,10 @@ def fit_oblivious_tree_structure_levels_body[
     # launches, one launch a policy helper. Every statement it adds is under
     # `comptime if size_reg`, so the `False` one is the loop as it was.
     size_reg: Bool = False,
+    # (lane w1089g) monotone constraints on symmetric trees: every candidate
+    # scored under the projection (`gbdt/methods/isotonic_fold_search.mojo`).
+    # Every statement it adds is under `comptime if monotone`.
+    monotone: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -864,6 +952,8 @@ def fit_oblivious_tree_structure_levels_body[
     # (lane w1089g) the `size_reg` instantiation's one entry; empty and unread
     # otherwise
     mut sized: List[TSizedSearch],
+    # (lane w1089g) the `monotone` instantiation's one entry, likewise
+    mut iso_fold: List[TIsoFoldSearch],
     l2_leaf_reg: Float32 = Float32(3.0),
     score_std_dev: Float32 = Float32(0.0),
     seed: UInt64 = 0,
@@ -1194,6 +1284,16 @@ def fit_oblivious_tree_structure_levels_body[
                 stride, max_depth, len(layout.features), fold_count,
             )
         )
+    comptime if monotone:
+        if (
+            len(iso_fold) != 1 or enqueue_only or dim_count > 0
+            or len(iso_fold[0].column_signs) != len(layout.features)
+        ):
+            raise Error(
+                "monotone_constraints: the fold searcher was handed no signs"
+                " for its columns (an internal bookkeeping fault; please"
+                " report it)"
+            )
     comptime if size_reg:
         # (lane w1089g) this tree's weights: laid below with the draws, here
         # without them; the level driver lays each level's at the level
@@ -1602,32 +1702,57 @@ def fit_oblivious_tree_structure_levels_body[
                     grid_dim=((sized[0].n_columns + SIZE_REG_BLOCK - 1) // SIZE_REG_BLOCK, 1, 1),
                     block_dim=(SIZE_REG_BLOCK, 1, 1),
                 )
-        if len(std_scale_word) > 0:
-            calcer.compute_optimal_split_dev_std(
-                ctx,
-                pstats,
-                1 << depth,
-                pool[0].d_score_before,
-                score_function,
-                l2_leaf_reg,
-                rebind[MutPointer[Float32, MutAnyOrigin]](
-                    std_scale_word[0].unsafe_ptr()
-                ),
-                level_rand.next_uniform_l(),
-            )
+        comptime if monotone:
+            # (lane w1089g) every candidate under the projection: the level's
+            # order of the leaves, then a launch a helper in place of the plain
+            # ones below, with their seeds (one draw a helper) and noise word
+            iso_fold[0].order_level(ctx, pool[0].d_winners_ids, depth)
+            var iso_rand = TRandom(level_rand.next_uniform_l())
+            for hi in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): one launch each
+                var iso_seed = iso_rand.next_uniform_l()
+                if calcer.helpers[hi].feature_count == 0:
+                    continue
+                if len(std_scale_word) == 0:
+                    var iso_scale_word = calcer.helpers[hi].h_scale_staged
+                    calcer.helpers[hi]._stage_words(iso_scale_word, score_std_dev)
+                var iso_std = calcer.helpers[hi].d_std_word.copy()
+                if len(std_scale_word) > 0:
+                    iso_std = std_scale_word[0].copy()
+                iso_fold[0].score_level(
+                    ctx, calcer.helpers[hi], pstats, 1 << depth, fold_count,
+                    1 << Int(subsets.fold_bits), pool[0].d_score_before,
+                    score_function, l2_leaf_reg,
+                    rebind[MutPointer[Float32, MutAnyOrigin]](iso_std.unsafe_ptr()),
+                    iso_seed,
+                )
+                _ = iso_std^  # (a handle; the word is the helper's or the fit's)
         else:
-            calcer.compute_optimal_split_dev(
-                ctx,
-                pstats,
-                1 << depth,
-                pool[0].d_score_before,
-                score_function,
-                l2_leaf_reg,
-                score_std_dev,
-                level_rand.next_uniform_l(),
-                dim_count,
-                pinned_class,
-            )
+            if len(std_scale_word) > 0:
+                calcer.compute_optimal_split_dev_std(
+                    ctx,
+                    pstats,
+                    1 << depth,
+                    pool[0].d_score_before,
+                    score_function,
+                    l2_leaf_reg,
+                    rebind[MutPointer[Float32, MutAnyOrigin]](
+                        std_scale_word[0].unsafe_ptr()
+                    ),
+                    level_rand.next_uniform_l(),
+                )
+            else:
+                calcer.compute_optimal_split_dev(
+                    ctx,
+                    pstats,
+                    1 << depth,
+                    pool[0].d_score_before,
+                    score_function,
+                    l2_leaf_reg,
+                    score_std_dev,
+                    level_rand.next_uniform_l(),
+                    dim_count,
+                    pinned_class,
+                )
         times.end(ctx, "pw.score")
 
         # their fold (`:113-120`) and the record's consumption, on the

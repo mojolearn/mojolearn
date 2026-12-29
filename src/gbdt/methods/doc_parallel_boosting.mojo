@@ -81,6 +81,7 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     fit_oblivious_tree_structure,
     fit_oblivious_tree_structure_traced,
     fit_oblivious_tree_structure_traced_drawn,
+    fit_oblivious_tree_structure_levels_monotone,
     fit_oblivious_tree_structure_levels_sized,
     split_stat_planes,
 )
@@ -121,7 +122,8 @@ from gbdt.methods.leaves_estimation.isotonic_walk import (
 )
 # lane w1089d: CatBoost's model_size_reg (`fit_with_test`'s `size_reg`
 # instantiation alone reads it)
-from gbdt.methods.model_size_reg import TModelSizeReg
+from gbdt.methods.model_size_reg import TModelSizeReg, no_model_size_reg
+from gbdt.methods.isotonic_fold_search import TIsoFoldSearch  # lane w1089g: the pointwise searcher's
 from gbdt.methods.size_reg_search import TSizedSearch  # lane w1089g: the pointwise searcher's
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
@@ -4516,7 +4518,7 @@ def fit_with_test[
         # learner below are not this fit's
         leaf_constrained = False
         if (
-            non_symmetric or use_pointwise_searcher
+            non_symmetric
             or approx_dim != 1 or len(split_constraints) != 1
             or not split_constraints[0].symmetric_monotone()
             or len(split_constraints[0].monotone) != len(fold_counts)
@@ -5145,7 +5147,10 @@ def fit_with_test[
             TIsotonicWorkspace(
                 ctx, split_constraints[0].monotone, max_depth,
                 layout_for_test.hist_cells,
-                sym_argmax_blocks_for(layout_for_test.hist_cells),
+                # ((lane w1089g) the pointwise searcher scores through its own
+                # scratch, `pw_iso` below: one block of this one's)
+                1 if use_pointwise_searcher
+                else sym_argmax_blocks_for(layout_for_test.hist_cells),
             )
         )
     # the ESTIMATOR's pool (DEVIATION 1890), same span: every
@@ -5268,7 +5273,7 @@ def fit_with_test[
         device_rounds = False
         if (
             len(size_state) != 1 or non_symmetric
-            or (use_pointwise_searcher and (monotone or pw_dims > 0))
+            or (use_pointwise_searcher and pw_dims > 0)
             or size_state[0].n_columns != len(fold_counts)
         ):
             raise Error(
@@ -5306,6 +5311,17 @@ def fit_with_test[
                 ctx.enqueue_copy(
                     dst_buf=size_keys_target,
                     src_ptr=size_state[0].column_key.unsafe_ptr(),
+                )
+    # (lane w1089g) monotone constraints with the pointwise searcher: its
+    # signs and scratch, and the unit weights its one instantiation reads when
+    # the fit gives no model_size_reg. Empty for every other fit
+    var pw_iso = List[TIsoFoldSearch]()
+    comptime if monotone:
+        if use_pointwise_searcher:
+            pw_iso.append(TIsoFoldSearch(ctx, split_constraints[0].monotone, max_depth))
+            if len(pw_sized) == 0:
+                pw_sized.append(
+                    TSizedSearch(ctx, no_model_size_reg(len(fold_counts)), max_depth, True)
                 )
     # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
     # the model held before the first round, and the clock read once
@@ -6295,7 +6311,31 @@ def fit_with_test[
                 comptime if _needs_magnitudes:
                     var g_plane = planes[1].copy()
                     enqueue_snap_plane(ctx, g_plane, n_rows, scale)
-                comptime if size_reg:
+                comptime if monotone:
+                    # (lane w1089g) monotone constraints: every candidate of
+                    # the searches below under the projection; the leaves and
+                    # the model shrink are this loop's own, as every monotone
+                    # fit's
+                    var mo_no_ctr = List[TreeCtrFit]()
+                    var mo_no_idx = List[DeviceBuffer[DType.uint32]]()
+                    splits = fit_oblivious_tree_structure_levels_monotone(
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        planes[0], planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        mo_no_ctr, 0, mo_no_idx, pw_sized, pw_iso,
+                        l2_leaf_reg, pointwise_score_std_dev, tree_seed, one_hot,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm,
+                        draw_seed=split_constraints[0].draw_seed,
+                        draw_tree=iteration,
+                    )
+                elif size_reg:
                     # (lane w1089g) model_size_reg: the searches below at each
                     # level's column weights, with or without the level draws
                     var sz_no_ctr = List[TreeCtrFit]()
@@ -7063,7 +7103,7 @@ def fit_with_test[
     _ = len(boot_seeds)
     _ = len(level_draw)  # the drawn rows' host words: every tree's queued copy of them is drained by its search
     _ = len(iso_fit)  # (lane w1089d) the monotone fit's staged cell signs and leaf order, past the drain above
-    _ = len(size_state) + len(size_dev_levels) + len(size_dev_keys) + len(pw_sized)  # (lane w1089e) the model_size_reg fit's keys and rows, host and device, past the drain above
+    _ = len(size_state) + len(size_dev_levels) + len(size_dev_keys) + len(pw_sized) + len(pw_iso)  # (lane w1089e) the model_size_reg fit's keys and rows, host and device, past the drain above
     var fit_loop = fit_loop_stop(fit_loop_t0, model.size() - fit_loop_trees_before)
     loop_times.stop_host("fit_total", t_loop)
     loop_times.report()

@@ -372,3 +372,12 @@ struct TModelSizeReg(Copyable, Movable):
                 self.key_used[key] = True
                 changed = True
         return changed
+
+
+def no_model_size_reg(n_columns: Int) raises -> TModelSizeReg:
+    """(lane w1089g) The state whose every weight is 1, for a loop whose one
+    instantiation weighs its levels (monotone constraints in the fold
+    searcher) and a fit that does not give the parameter: the power 0 and no
+    category statistic."""
+    var none = List[Int]()
+    return TModelSizeReg(0.0, n_columns, none, none, none, none)
