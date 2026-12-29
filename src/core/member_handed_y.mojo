@@ -50,16 +50,19 @@ def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held
 
 
 def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est: String,
-                   mut held: List[MemberLeft]) raises:
-    """The targets of the hand-off view `y` (one column) as a regressor reads them: float32, finite. A y that is not is
-    refused in scikit-learn's words, X first when it is not finite either, as the host door refuses them."""
+                   mut held: List[MemberLeft], x_any: Bool = False) raises:
+    """The targets of the hand-off view `y` (rows x targets words: one column, or several for a family that reads them so)
+    as a regressor reads them: float32, finite. A y that is not is refused in scikit-learn's words, X first when it is not
+    finite either, as the host door refuses them. `x_any` (lane w1090c, asked by lane w1090d): the kind takes missing
+    values in X (the boosting family, whose host admission tests no X), so a NaN in X is never the refusal: y alone is
+    named."""
     if y.dtype == MEMBER_I32:
         var floats = member_y_floats(route, y)
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
     if not member_handoff_finite(route, y):
-        if not member_handoff_finite(route, x):
+        if not x_any and not member_handoff_finite(route, x):
             raise Error(member_value_error_finite(est, "X"))
         raise Error(member_value_error_finite(est, "y"))
     y.dtype = MEMBER_F32

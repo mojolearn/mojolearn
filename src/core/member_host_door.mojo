@@ -272,7 +272,7 @@ from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_labels, handed_targets
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
 from core.member_abi import MEMBER_DEVICE_W_FIT
-from core.member_families import MEMBER_FAMILY_LINEAR  # lane w1090c: several targets in a slot (`_y_stays`)
+from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_PLS  # lane w1090c: several targets in a slot (`_y_wide`)
 from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -1770,6 +1770,17 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
     return text.copy()
 
 
+@always_inline
+def _y_wide(family: Int) -> Bool:
+    """The families whose fit reads SEVERAL columns of targets in a slot, rows x targets words row by row (lane w1090c):
+    LinearRegression and Ridge (glm/linear_member.mojo `_fit_whole`), and, as lane w1090d converted them, the LinearExt
+    kinds, PLS, the boosting family (MultiRMSE) and the forests and extra-trees. A k-NN or radius estimator and the
+    SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a y in a
+    slot."""
+    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
+            or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES)
+
+
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
              partial: Bool, wide: Bool) -> Bool:
     """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
@@ -2018,7 +2029,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
-                                plan.family == MEMBER_FAMILY_LINEAR):
+                                _y_wide(plan.family)):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2319,7 +2330,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
         if y_there:
-            handed_targets(plan.route, call.x, call.y, est, y_left)
+            # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
+            handed_targets(plan.route, call.x, call.y, est, y_left, plan.family == MEMBER_FAMILY_GBDT)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
