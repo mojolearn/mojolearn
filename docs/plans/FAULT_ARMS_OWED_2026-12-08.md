@@ -11,7 +11,7 @@ Every arm listed below has a live row again since 2026-12-09, except five. Each 
 | coverage-array-setstate-reverse | no recut: `Array` is pickled by the Python adapter, the core has no unpickle step | coverage_sabotage.tsv:2038 |
 | coverage-conformal-wrapper | recut as a native fault row (`conformal/conformal_member.mojo` `_scr_conformalize`), patch `conformal/sabotage/wrapper_scores.patch` | tools/identity_lanes/native_faults.checks:798 |
 | coverage-precise-core-msel_host_read | no recut: `MselHostStore.read` was deleted on 2026-11-24, with its patch | coverage_sabotage.tsv:150 |
-| coverage-catalog-output_digest | tombstone (lane w1084c, 2026-12-28): `models.verify_catalog_entry` has its verify test since audit w985a, `identity.w985a.verify-catalog-mnist`, with the live arm `w985a-catalog-report-swapped` over the same two words of the report | coverage_sabotage.tsv, its TOMBSTONE line |
+| coverage-catalog-output_digest | recut as a native fault row (2026-12-28), patch `autograd/sabotage/catalog_output_digest.patch`, on `tests/native/catalog_entry_check.mojo`, which derives the digest from `import_model`'s own output | tools/identity_lanes/native_faults.checks |
 
 No tool runs the fault arms today. `tools/ops/core_fault_runner.py` and `tools/ops/native_fault_runner.py` are started
 by no release step (`tools/release_capi.py`), no CPU job (`tools/ops/cpu_box_checks_job.sh`, `tools/cpu_central.sh`)

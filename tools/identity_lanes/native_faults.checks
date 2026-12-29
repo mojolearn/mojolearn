@@ -2007,6 +2007,11 @@ tests/native/parity_c_optim_check.mojo	training/sabotage/c_clip_nonfinite_refuse
 # tests/native/parity_c_session_check.mojo test_resize_pad (the 5-D 'nearest' values by hand), a LINKED driver.
 # C smoke: none
 tests/native/parity_c_session_check.mojo	autograd/sabotage/interp_nearest3d_scale.patch
+# coverage-catalog-output_digest: autograd/hf_catalog_verify.mojo _catalog_verify_source reports the input's digest as the
+# output's (every column); models.verify_catalog_entry. Caught by tests/native/catalog_entry_check.mojo
+# test_catalog_entry_by_name, which hashes the output import_model of the same file answers and requires that digest, a
+# LINKED driver. C smoke: none. (Verify's w985a-catalog-report-swapped is the other word: the input_digest's.)
+tests/native/catalog_entry_check.mojo	autograd/sabotage/catalog_output_digest.patch
 # loss-alias-copy-doubles: autograd/tape.mojo loss_terms / loss_reduced read one tensor given as prediction and target
 # through a copy that doubles it (both columns); Session.mse(x, x). Caught by checks/native_tests/session_admit_check.mojo
 # test_session_admit_mse_values (mse(x, x) 'none' and 'mean' are 0) and member case p3nn1_refusal_case.
