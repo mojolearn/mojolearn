@@ -35,8 +35,7 @@ size, not this ceiling.
 Duplicated deliberately rather than imported from
 `transformer/impl/llama/modeling_llama.mojo`, whose `MAX_ABS_POSITION` is the
 same 8192: that module carries GPU imports and this one is host-only by
-contract. `transformer/checks/transformer_fixture.mojo` duplicates it for the
-same reason. STRICTLY GREATER THAN refuses, so a length of exactly 8192 is
+contract. `transformer/block_shape.mojo` duplicates it for the same reason. STRICTLY GREATER THAN refuses, so a length of exactly 8192 is
 legal, matching llama."""
 
 

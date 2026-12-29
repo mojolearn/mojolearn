@@ -401,7 +401,7 @@ def check(root=REPO):
         if len(holders) > 1:
             problems.append("TWO UNITS: %s of %s names one module for families of %s: give each unit its own"
                             % (token, FAMILY_MAP, "; ".join("%s %s" % (u, holders[u]) for u in sorted(holders))))
-    unit_results = pool_map(read_unit,[(str(root), u["unit"], u["root"]) for u in units])
+    unit_results = pool_map(read_unit, [(str(root), u["unit"], u["root"]) for u in units])
     answers, ranges = {}, {}
     for unit, answered, rng, probs in unit_results:
         answers[unit] = answered

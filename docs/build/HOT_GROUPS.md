@@ -791,8 +791,11 @@ THE LEFTOVERS (lane w1083, 2026-12-28; written, not compiled: every line is by r
 | the k-means kernels of a spectral fit and predict on a GPU column | spectral | cluster only, asked once per fit or predict (`cluster/kmeans_ivf_seam.mojo`, seams 503 to 505 and 507) | spectral |
 | the blocks' constants, shapes and host weights (`mamba/mamba{1,2,3}_shape.mojo`, `transformer/block_shape.mojo`) | four test fixtures that 43 kernel, binding and host-column modules imported | leaves of their own | every neural unit, for an edit of a test case |
 
-What a call pays. A decode step was a direct call after three compares of the kind; it is one indirect call through the
-pointer the block's record holds, with at most five integer compares: no lookup, lock, list or allocation. A model file
+What a call pays. A decode step was a direct call after three compares of the kind (four with step against run). It is one
+indirect call: each kind has a step entry and an N-token entry, a session takes its two once at its open
+(`resident_step`, `resident_decode` of its record), and all four kinds take one envelope, so nothing is compared before the
+body, on a Transformer's step either (audit w1083a; the lane's form had one entry and up to five compares inside it). A
+Mamba-2 or Mamba-3 session no longer copies its reports to the host at each call: nothing could read them. A model file
 or an admission asks one module, as before. A spectral route reads one address (an acquire load after the first); a
 spectral fit makes three calls of the cluster unit and a predict one, each around a whole k-means stage.
 
@@ -801,11 +804,18 @@ What stays compiled in more than one unit, and why:
 - `mixture/` and `x_cluster/` call the k-means fit directly: they are in the cluster unit with it, and BisectingKMeans
   calls it once per split, inside its loop.
 - `hierarchy/` instantiates `x_cluster/ops.mojo`, `device_ops.mojo` and `bodies.mojo` with its own body: they are called
-  per launch and per merge step, so a seam would be an indirect call a step.
+  per launch and per merge step, so a seam would be an indirect call a step. `device_ops.mojo` names the k-means fit for
+  BisectingKMeans, so an edit of `cluster/estimator.mojo` still rebuilds density, which runs none of it.
 - `cluster/host/kmeans_oracle.mojo` (the CPU column's k-means) is a leaf that spectral, nbr and the series units call.
 - `transformer/verify_lm_capture.mojo` stays in lmcausal, and `autograd/model_verify_entry.mojo` and
-  `hf_catalog_verify.mojo` in nnimport: they are public verify functions that run the unit's own model core or importer,
-  which another unit would have to compile again. No unit imports a verify table (section 16).
+  `hf_catalog_verify.mojo` in nnimport: they are public functions with schema rows (`verification.generation` and
+  `verification.causal_lm`, `core/schema/functions/verify_commands.json`; `model_verify.json`; `models.verify_catalog_entry`,
+  `lm_models.json`) that run the unit's own model core or importer, which another unit would have to compile again. No
+  unit imports a verify table (section 16).
+
+One body for the seams' address reads (audit w1083a): `core/seam_archive_answers.mojo` and `core/seam_admit_answers.mojo`
+read a model file's or an admission's request for every unit that answers one (13 and 12 modules had a copy each). An edit
+of either rebuilds those units.
 
 Deleted: operations 8, 21 to 28 and 33 to 41 of the sequence model table, operations 20 to 43 of `mamba_block_v1`, and
 the agglomerative entry of `x_cluster/entries.mojo`; none had a caller. Their numbers stay taken and are refused.

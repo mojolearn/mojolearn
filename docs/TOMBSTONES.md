@@ -28143,3 +28143,24 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   gbdt/models/kernel/resident_link.mojo, gbdt/gbdt_importance.mojo, gbdt/gpu_importance.mojo.
 - Bits: every such classifier, on every column. Recoverable at: `1d44f66a20^`, the importances' room at `ea82a3c5cd^`,
   the arms at `c2434651c2^`. No patch and no refusal: not an experiment, and no define selected it.
+
+## SEQ_TABLE_RESIDENT_OPERATIONS removed: the sequence table's and the Mamba table's operations of the deleted Python package (2026-12-28, lane w1083; recorded by audit w1083a)
+
+- What went: operations 8, 21 to 28 and 33 to 41 of the sequence model table (sequence/neural_model_ops.mojo says what each
+  was), the ten-word MoE backward, with sequence/layernorm_dev.mojo, sequence/moe_dev.mojo,
+  sequence/sequence_seq_tensor_run.mojo and `seq_tensor_copy`; operations 20 to 43 of `mamba_block_v1`
+  (`mamba_decode_operation`); ENTRY_AGGLO (11) of x_cluster/entries.mojo. Proof: no file named any of them but the ones that
+  defined and dispatched them.
+- No measured winner went with them. Two records are of code that stood behind these operations, and the winning form runs
+  on, by the same kernels, on a Session's tensors: `MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF` (EXPERIMENTS.md: device tensors
+  confirmed, moe NV 1.30x / AMD 1.18x with the arm off) is `moe_forward_core` and `moe_backward_io` in
+  sequence/nn_graph_layer_member.mojo; `MOJOLEARN_LN_KEEP_STATS_OFF` and `MOJOLEARN_LN_CLASS_DEVICE_IO_OFF` (confirmed) are
+  `layer_norm_fwd_core` / `_bwd_core` with the kept row mean and rstd in sequence/nn_layer_member.mojo. The patch of
+  `MOJOLEARN_IDN_MOE_RESIDENT` (a loser) applies to its own deletion commit's tree; its marker moved to
+  sequence/sequence_ops_device_dispatch.mojo.
+- A Mamba-2 or Mamba-3 decode session's reports (h_last; h_last, k_last, v_last, theta_last) are no longer copied to the
+  host at each step: the session's export answers no report, so nothing could read them (audit w1083a, `19f6f6815c`). A
+  block's own forward and step keep theirs.
+- Bits: none. Recoverable at: `0c4184245d^` (the Mamba table, ENTRY_AGGLO at `2dfdf5453b^`), `8be90f3ea5^` (operation 8 and
+  every later one). No patch and no refusal: not an experiment, and no define selected one. The numbers stay taken and
+  each entry refuses them.
