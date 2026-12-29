@@ -1,0 +1,21 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -370,7 +370,7 @@ def bwd_scale_kernel(
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= n:
+         return
+-    dst.unsafe_store(i, ftz(identical_mul(ftz(src.unsafe_load(i)), scale_in)))
++    dst.unsafe_store(i, src.unsafe_load(i))  # SABOTAGE B12_SCALE_INTO_DQ: the scale is skipped here
+
+
+ def bwd_add2_kernel(
+@@ -1039,7 +1039,7 @@ def bwd_dq_kernel(
+
+     var acc = Float32(0.0)
+     for j in range(s):
+-        var g = ftz(dcell.unsafe_load(wbase + j))
++        var g = ftz(identical_mul(ftz(dcell.unsafe_load(wbase + j)), scale_in))  # SABOTAGE B12_SCALE_INTO_DQ: and applied to each term of the chain
+         var kv = ftz(k_cache.unsafe_load(vbase + j * hd + d))
+         acc = ftz(identical_mul_add(g, kv, acc))
+     dq.unsafe_store(i, acc)

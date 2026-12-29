@@ -30,3 +30,23 @@ embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_accum_refill
 embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_via_gemm_onehot.patch	# column: gpu
 embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_key_id_only_unstable.patch	# column: gpu
 embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_negative_control.patch	# column: gpu
+# the decoder layer's backward seams (autograd/kernels/transformer.mojo): the driver compares 37 stages with the host oracle
+# on 18 cases; its arm table says what each arm moves first and where it changes nothing.
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dot_unfused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dot_descending.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rstd_recompute_descending.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rope_transpose_sign.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rope_halves_adjacent.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rope_fused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dq_via_gemm.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dk_via_gemm.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dv_via_gemm.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_scale_into_dq.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_mask_zeroes_grad.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_softmax_decomposed.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_zfold_unfused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_zfold_descending.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_sigmoid_from_silu.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_alt_assoc.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_fused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_fanin_order_reversed.patch	# column: gpu
