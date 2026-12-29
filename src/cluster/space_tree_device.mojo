@@ -1004,8 +1004,8 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     numbers at `ids_address`, written by the kernel in the caller's word (IDS: int32, or the manifold kit's float32,
     exact below 2^24, which its caller holds the rows to), so nothing is copied or cast on the host. `others`: a
     row left out of its own neighbours, in the walk (`tree_knn_walk` OTHERS; the queries are then the tree's rows
-    in the caller's order). The k-NN search's metrics (CELL 0), as the host column's form; nq >= 1. Answers
-    TREE_RAN_DEVICE.
+    in the caller's order). Every metric a tree word takes, a compile-time CELL each, as the host column's form (lane
+    w1096: all but CELL 0 were refused); nq >= 1. Answers TREE_RAN_DEVICE.
 
     THE ANSWER STAYS ON THE DEVICE (lane w997; OPEN_WORK E2 (1)): a NEGATIVE `dist_address` or `ids_address` is THE
     FOLD X WORD of a slot the caller owns (core/fold_x_word.mojo; a member makes it with core/member_device_io.mojo
@@ -1028,9 +1028,6 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     var periodic = False
     comptime if IDS == DType.int32:
         periodic = t.metric == TREE_METRIC_PERIODIC and not others
-    if tree_cell_of(t.metric) != 0 and not periodic:
-        raise Error("mojolearn: internal error (please report it): a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
-            + "code " + String(t.metric) + ")")
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var dq = ctx.enqueue_create_buffer[DType.float32](nq * t.d)
@@ -1042,13 +1039,20 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     var keys = ctx.enqueue_create_buffer[DType.uint64](nq * k)
     var ddist = ctx.enqueue_create_buffer[DType.float32](nq * k)
     var dids = ctx.enqueue_create_buffer[IDS](nq * k)
+    var cell = tree_cell_of(t.metric)
+    var launched = periodic
     if periodic:
         comptime if IDS == DType.int32:
             _knn_launch[TREE_METRIC_PERIODIC, False, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
-    elif others:
-        _knn_launch[0, True, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
-    else:
-        _knn_launch[0, False, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+        if cell == CELL:
+            if others:
+                _knn_launch[CELL, True, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
+            else:
+                _knn_launch[CELL, False, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
+            launched = True
+    if not launched:
+        tree_no_cell(t.metric)
     if dist_address < 0:
         fold_x_store_into(ctx, dist_address, ddist, nq * k)  # device to device, waited
     elif dist_address != 0:

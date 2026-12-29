@@ -770,26 +770,11 @@ def check_metric_refusals() raises:
     var names: List[String] = [
         "euclidean", "l2", "sqeuclidean", "l1", "cityblock", "manhattan",
         "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp",
-    ]
-    for nm in names:
-        _ = knn_metric_from_name(nm)
-    var unimplemented: List[String] = [
         "canberra", "jensenshannon", "correlation", "inner_product",
         "haversine", "braycurtis",
     ]
-    for nm in unimplemented:
-        var r = False
-        try:
-            _ = knn_metric_from_name(nm)
-        except:
-            r = True
-            n += 1
-        if not r:
-            raise Error(
-                "check_metric_refusals: metric='" + nm + "' is in cuML's"
-                " VALID_METRICS['brute'] and is NOT implemented here, so it must"
-                " be refused BY NAME"
-            )
+    for nm in names:
+        _ = knn_metric_from_name(nm)
     var unknown = False
     try:
         _ = knn_metric_from_name("not_a_metric")
@@ -820,7 +805,7 @@ def check_metric_refusals() raises:
     _ = h_oi^
     print(
         "check_metric_refusals OK [" + _mode_name() + "]: " + String(n)
-        + " refusals by name/value, 12 metric names and 2 weightings"
+        + " refusals by name/value, 18 metric names and 2 weightings"
         " resolve, a non-Lp metric discards every bad p"
     )
     _ = ctx^

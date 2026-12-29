@@ -1488,9 +1488,8 @@
      "refusal": {"contains": "neither an XGBoost JSON model nor a LightGBM text model"}},
 
     {"name": "wire6_fast_kernels2_haversine",
-     "fixture": "capi/tests/smoke_wire6.h:149-163 wire6_fast_kernels2 (lane fast-kernels2's estimator_cases_fast_kernels2, hand-derived; a FAST GPU library only, an identical library refuses the option): NearestNeighbors(metric='haversine', n_neighbors=1) fit on [[0, 0], [0, 1.5707963], [1.5707963, 0]]; kneighbors([[0, 0.1]]): row 0 at 2 asin(sin 0.05) = 0.1 within 1e-6",
+     "fixture": "capi/tests/smoke_wire6.h:149-163 wire6_fast_kernels2 (lane fast-kernels2's estimator_cases_fast_kernels2, hand-derived; every library since lane w1096): NearestNeighbors(metric='haversine', n_neighbors=1) fit on [[0, 0], [0, 1.5707963], [1.5707963, 0]]; kneighbors([[0, 0.1]]): row 0 at 2 asin(sin 0.05) = 0.1 within 1e-6",
      "estimator": "NearestNeighbors",
-     "column": "gpu_fast",
      "construct": [{"param": "metric", "kind": "str", "value": "haversine"}, {"param": "n_neighbors", "kind": "int", "value": 1}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 0.0, 1.5707963, 1.5707963, 0.0]}]},

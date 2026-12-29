@@ -232,9 +232,8 @@ comptime DIST_LINF = 7
 comptime DIST_CANBERRA = 8
 comptime DIST_LP_UNEXPANDED = 9
 comptime DIST_CORRELATION_EXPANDED = 10
-#: fast-kernels2 (2026-12-07): cuVS `Haversine` (their value 13). Admitted
-#: by a `fast` library's schema only (core/schema/neighbors.json
-#: `fast_spellings`); an identical library refuses the name before any code.
+#: cuVS `Haversine` (their value 13), in every library since lane w1096: its
+#: arc sine is core/haversine_cell.mojo's own (pinned operations only).
 comptime DIST_HAVERSINE = 13
 comptime DIST_BRAY_CURTIS = 14
 comptime DIST_JENSEN_SHANNON = 15
@@ -581,9 +580,9 @@ def extra_metric_cell(
     if metric == DIST_JENSEN_SHANNON:
         return jensenshannon_rows[False](x, xo, y, yo, k)
     if metric == DIST_HAVERSINE:
-        # fast-kernels2 (2026-12-07): scikit-learn's / cuVS's haversine on
-        # (latitude, longitude) in radians, exactly two features (refused
-        # otherwise at the search's entry)
+        # scikit-learn's / cuVS's haversine on (latitude, longitude) in
+        # radians, exactly two features (refused otherwise at the fit and at
+        # the device search's entry)
         return haversine_rows(x, xo, y, yo)
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
