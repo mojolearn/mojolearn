@@ -35,7 +35,7 @@ by five) and the loss classes at the top of that file. Differences, named:
 from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fexp, flog, fabs, fmax, fmin,
     ld, st, ldi, sti, i2f, fill, row_dot, shuffle, perm_fill, perm_key, perm_at, axpy_acc, scale_acc, ftzv, fz, xmad,
-    fsign, X_LINEAR_HOST_SABOTAGE,
+    fsign,
 )
 from std.memory import bitcast
 from std.sys import llvm_intrinsic
@@ -164,9 +164,7 @@ def sgd_dloss(kind: Int, y: Float32, p: Float32, eps: Float32) -> Float32:
 # unchanged, so the bare chain IS the flushed chain, step by step, bit for
 # bit; when one was, the row's fold is recomputed with the flushed steps.
 # Host only, IDENTICAL only; the device keeps its kernels' words.
-comptime SGD_HOST_TRACK = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not X_LINEAR_HOST_SABOTAGE
-)
+comptime SGD_HOST_TRACK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
 @always_inline

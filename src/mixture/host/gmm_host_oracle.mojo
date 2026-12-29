@@ -50,12 +50,6 @@ WHAT IS REFUSED, BY NAME, AS ON THE DEVICE: covariance types other than
 'full', init methods other than 'kmeans' and 'random', n_components below 1
 or above n_samples, a negative max_iter, a NaN, negative or infinite tol or
 reg_covar, non-finite X, and a collapsed component (DEVIATION 1723).
-
-THE SABOTAGE. No arm of its own. Under `-D MOJOLEARN_HOST_SABOTAGE=1` every
-GEMM leaf walks descending (`gemm/host/gemm_oracle.mojo`), which moves the
-means, the covariances, every Cholesky trailing update and the E-step
-products, and the k-means host oracle's quantized accumulation moves the
-initialization.
 """
 
 from std.memory import bitcast

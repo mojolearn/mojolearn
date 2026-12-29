@@ -59,16 +59,9 @@ ridged kernel matrix that does not factor (DEVIATION 1662), an unconverged
 Jacobi, n_components above n_samples or above KM_MAX_BASIS_POOL rows, and a
 non-positive gamma or n_components for the sampler. Precomputed kernels remain refused, matching the device surface. Polynomial
 degree is passed through and bounded to the same 0..32 interval as the device.
-
-THE SABOTAGE. Laplacian reverses its L1 feature chain. Under
-`-D MOJOLEARN_HOST_SABOTAGE=1` every GEMM leaf walks descending
-(`gemm/host/gemm_oracle.mojo::GEMM_ORACLE_HOST_SABOTAGE`), which moves every
-kernel matrix, the Cholesky trailing update, the normalization, the
-embedding and the random feature map.
 """
 
 from std.memory import bitcast
-from std.math import abs
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
@@ -294,22 +287,13 @@ def kmh_kernel_matrix(
         var tasks = host_predict_task_count_work(m, m * n * (2 * k + 32))
         var chunk = host_predict_chunk(m, tasks)
 
-        def _rows(task: Int) {imm a, imm b, imm lap, imm lbp, imm m, imm n, imm k, imm gain, imm chunk, imm op}:
+        def _rows(task: Int) {imm lap, imm lbp, imm m, imm n, imm k, imm gain, imm chunk, imm op}:
             var lo = task * chunk
             var hi = min(lo + chunk, m)
             for i in range(lo, hi):
                 for j in range(n):
-                    comptime if is_defined["MOJOLEARN_HOST_SABOTAGE"]():
-                        # the sabotage build's L1 chain folded descending (its own statements; the body's
-                        # epilogue after it)
-                        var acc = Float32(0.0)
-                        for pos in range(k):
-                            var c = k - 1 - pos
-                            acc = ftz(acc + abs(ftz(ftz(a[i * k + c]) - ftz(b[j * k + c]))))
-                        op.unsafe_store(i * n + j, exp_kernel_cell(gain, acc))
-                    else:
-                        # the device cell's body (`laplacian_rows_cell`, lane w530-t4; the same statements)
-                        op.unsafe_store(i * n + j, laplacian_rows_cell(lap, i * k, lbp, j * k, k, gain))
+                    # the device cell's body (`laplacian_rows_cell`, lane w530-t4; the same statements)
+                    op.unsafe_store(i * n + j, laplacian_rows_cell(lap, i * k, lbp, j * k, k, gain))
 
         if tasks == 1:
             _rows(0)

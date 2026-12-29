@@ -1,0 +1,12 @@
+diff --git a/embedding/host/embedding_host.mojo b/embedding/host/embedding_host.mojo
+--- a/embedding/host/embedding_host.mojo
++++ b/embedding/host/embedding_host.mojo
+@@ -213,7 +213,7 @@
+     """`emb_pad_row_kernel`: `+0.0` STORED over `padding_idx`'s row."""
+     var base = cfg.padding_idx * cfg.width
+     for j in range(cfg.width):
+-        dw.unsafe_store(base + j, Float32(0.0))
++        dw.unsafe_store(base + j, Float32(-0.0))  # SABOTAGE w1084-pad-row-negative-zero-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): the padding row's gradient the other zero
+
+
+ def host_embedding_backward(

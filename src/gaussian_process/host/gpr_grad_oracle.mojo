@@ -17,7 +17,7 @@ CPU verifier of kernel hyperparameter optimization, 2026-09-15).
     grad       `gp_theta.mojo::gp_lml_gradient_fold`, the one shared spelling
 
 The distance under a length-scale gradient is `gpr_oracle.mojo`'s
-`_scaled_rows_sqdist`, so the host sabotage define reaches it with the kernel.
+`_scaled_rows_sqdist`.
 """
 
 from gaussian_process.gpc_items import gpr_ydot_host

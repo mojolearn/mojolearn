@@ -56,21 +56,12 @@ THE STAGES, EACH WITH THE DEVICE LINE IT MIRRORS
                         k = n_train)
     V = L^-1 K_*        estimator.mojo:1053-1062 (trsm_lower in place)
     var, std, clamp     kernels.mojo:961-1034 (gp_variance_kernel)
-
-THE SABOTAGE (-D MOJOLEARN_HOST_SABOTAGE=1, the routed set's negative
-control). The scaled squared distance walks the feature axis DESCENDING
-(`GPR_ORACLE_HOST_SABOTAGE`), so every off-diagonal kernel cell of every
-fit and every cross-covariance cell of every predict moves; the diagonal
-stays exactly 1 (a chain of exact zeros in any order). The Cholesky
-trailing update and the posterior mean move as well through
-`gemm_oracle`'s own descending leaf.
 """
 
 from gaussian_process.gpc_items import gpr_ydot_host
 from gaussian_process.host.gpr_targets_host import gpr_host_targets_ydots
 from gaussian_process.gp_var_seg import GP_IDN_VAR_SEG, gp_var_seg_sumsq_host
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
@@ -105,9 +96,6 @@ from cholesky.host.chol_oracle import (
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
 from gemm.host_gemm_simd import host_gemm_identical
-
-#: THE NEGATIVE CONTROL. See this file's header.
-comptime GPR_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 # `kernels.mojo`'s node kinds, mirrored in `_gp_impl.py`.
 comptime GPR_K_CONST = 0
@@ -588,9 +576,6 @@ def _scaled_rows_sqdist(xs: List[Float32], i: Int, j: Int, d: Int) -> Float32:
     var acc = Float32(0.0)
     for q in range(d):
         var f = q
-        comptime if GPR_ORACLE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: the feature axis descending.
-            f = d - 1 - q
         # ITS OWN STATEMENTS, NOT THE BODY'S CALL (audit w530-t3a, 2026-12-20): this file is the restated host
         # reference of the device path (kernels.mojo's scaled distance calls distance_cells.mojo `l2_unexp_core`);
         # a reference that called the body it checks would prove nothing, so the step is spelled here.
@@ -602,13 +587,10 @@ def _scaled_rows_sqdist(xs: List[Float32], i: Int, j: Int, d: Int) -> Float32:
 @always_inline
 def _gpr_sqdist_v(xs: HostF32Ptr, yb: HostF32Ptr, d: Int) -> GprV:
     """GPR_W cells of `_scaled_rows_sqdist` from the pre-scaled operands: the
-    `diff` chain `f` ascending (DESCENDING under the sabotage arm), then
-    the output `ftz`."""
+    `diff` chain `f` ascending, then the output `ftz`."""
     var acc = GprV(0.0)
     for q in range(d):
         var f = q
-        comptime if GPR_ORACLE_HOST_SABOTAGE:
-            f = d - 1 - q
         # its own statements (audit w530-t3a: the restated reference stays independent of distance_cells.mojo)
         var diff = ftz_v[GPR_W](GprV(xs.unsafe_load(f)) - yb.unsafe_load[width=GPR_W](f * GPR_W))
         acc = ftz_v[GPR_W](identical_mul_add_simd[GPR_W](diff, diff, acc))

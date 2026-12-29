@@ -54,7 +54,7 @@ def gmm_native_host_sample(weights: Int, means: Int, precisions: Int, x: Int, la
                            features: Int, rows: Int, seed: UInt64) raises:
     """MIXTURE_NATIVE_SAMPLE on the host images (lane typed-core-L4 wave 5b): the deleted Python `gmm_sample`
     entry's body (bindings/mixture_host_scoring_pack.mojo `gmm_sample_binding`), word for word: the weights,
-    means and precision factors copied, then `gmm_sample_into` (its sabotage arm included). Same bits."""
+    means and precision factors copied, then `gmm_sample_into`. Same bits."""
     var k = components
     var d = features
     var w = read_f32(weights, max(0, k))

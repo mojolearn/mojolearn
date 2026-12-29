@@ -1,0 +1,21 @@
+diff --git a/gaussian_process/host/gpr_oracle.mojo b/gaussian_process/host/gpr_oracle.mojo
+--- a/gaussian_process/host/gpr_oracle.mojo
++++ b/gaussian_process/host/gpr_oracle.mojo
+@@ -575,7 +575,7 @@
+     ascending, seeded +0.0."""
+     var acc = Float32(0.0)
+     for q in range(d):
+-        var f = q
++        var f = d - 1 - q  # SABOTAGE w1084-gp-host-distance-descending (was MOJOLEARN_HOST_SABOTAGE's branch here): the feature axis descending
+         # ITS OWN STATEMENTS, NOT THE BODY'S CALL (audit w530-t3a, 2026-12-20): this file is the restated host
+         # reference of the device path (kernels.mojo's scaled distance calls distance_cells.mojo `l2_unexp_core`);
+         # a reference that called the body it checks would prove nothing, so the step is spelled here.
+@@ -590,7 +590,7 @@
+     `diff` chain `f` ascending, then the output `ftz`."""
+     var acc = GprV(0.0)
+     for q in range(d):
+-        var f = q
++        var f = d - 1 - q  # SABOTAGE w1084-gp-host-distance-descending
+         # its own statements (audit w530-t3a: the restated reference stays independent of distance_cells.mojo)
+         var diff = ftz_v[GPR_W](GprV(xs.unsafe_load(f)) - yb.unsafe_load[width=GPR_W](f * GPR_W))
+         acc = ftz_v[GPR_W](identical_mul_add_simd[GPR_W](diff, diff, acc))

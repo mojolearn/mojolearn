@@ -21,10 +21,6 @@ THE STAGES, EACH WITH THE DEVICE LINE IT RESTATES
     K_* = k(Xtr, X*)    gpr_host_kernel_matrix, is_self False
     mean                gemm_oracle(kcross, y - pi, OP_TN, n_star, 1, n_train)
     v = L^-1 W_sr K_*   chol_host_trsm_lower in place (trsm_lower)
-
-THE SABOTAGE is the gp family's: `-D MOJOLEARN_HOST_SABOTAGE=1` walks the
-scaled distance's feature axis descending in `gpr_host_kernel_matrix` and the
-gemm oracle's leaf descending, so every fit and prediction here moves.
 """
 
 from cholesky.host.chol_oracle import (

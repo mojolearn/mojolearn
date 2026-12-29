@@ -18,7 +18,6 @@ No floating-point value from one owner is ever combined with another's
 here; the root folds the gathered result exactly as the single-device path
 does.
 """
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from core.device_plan import DevicePlan
@@ -56,14 +55,6 @@ def resample_device_count(plan: DevicePlan) raises -> Int:
     return count
 
 
-def _owner_offset(rank: Int) -> Int:
-    """Check-only arm: later owners compute their range one position late."""
-    comptime if is_defined["MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE"]():
-        if rank > 0:
-            return 1
-    return 0
-
-
 def _bootstrap_theta_owners(
     ctx: DeviceContext,
     mut theta: DeviceBuffer[DType.float32],
@@ -94,7 +85,7 @@ def _bootstrap_theta_owners(
         var ot = owner.enqueue_create_buffer[DType.float32](rows)
         owner.synchronize()
         _bootstrap_theta(
-            owner, ot, ox, key, r_first + begin + _owner_offset(rank), rows,
+            owner, ot, ox, key, r_first + begin, rows,
             n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
         )
         owner.synchronize()
@@ -135,7 +126,7 @@ def _perm_null_owners(
         var on = owner.enqueue_create_buffer[DType.float32](rows)
         owner.synchronize()
         _launch_perm_stat(
-            owner, on, op, key, r_first + begin + _owner_offset(rank), rows,
+            owner, on, op, key, r_first + begin, rows,
             n_pooled, n_x, statistic, tpb,
         )
         owner.synchronize()
@@ -186,7 +177,7 @@ def _mc_partials_owners[
         owner.synchronize()
         _mc_partials[f_id](
             owner, opart, ol, ospan, key,
-            i_first + first_sample + _owner_offset(rank),
+            i_first + first_sample,
             last_sample - first_sample, chunks, chunks, tpb,
         )
         owner.synchronize()

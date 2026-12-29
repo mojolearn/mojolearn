@@ -47,9 +47,8 @@ Dropout2d, BasicBlock, CNNClassifier, GCNConv, SAGEConv.
   forward and backward run as host row/plane loops with the indices advanced
   incrementally instead of decoded by integer division per element (the
   division was several times the GEMM's cost): the same words, and col2im
-  and the pool backward keep their (kh, kw) gather order (CP_REV/PP_REV
-  honored for the host sabotage build) with the stride tests tabulated once
-  per call. Every host entry (gemm, conv, conv block, linear, pools, ReLU,
+  and the pool backward keep their (kh, kw) gather order with the stride
+  tests tabulated once per call. Every host entry (gemm, conv, conv block, linear, pools, ReLU,
   add, mul, softmax cross entropy, SGD, Adam, BatchNorm, Dropout2d) reads
   the caller's arrays in place and writes its outputs in place (no List
   copies in or out; `out_f32` is the output seam the end-to-end sabotage

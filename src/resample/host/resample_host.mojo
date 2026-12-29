@@ -50,17 +50,8 @@ spelled a SECOND time here, from its kernels:
                     `monte_carlo_chunk_kernel` (`:960`): chunk `c` holds
                     `mc_integrand` at samples `[c*256, (c+1)*256)`, one tree
                     total per chunk.
-
-THE NEGATIVE CONTROL. Under `-D MOJOLEARN_HOST_SABOTAGE=1`
-(`RESAMPLE_HOST_SABOTAGE`) every per-replicate and per-chunk tree takes its
-chunk boundaries shifted by one value (the first value wraps to the end),
-what a partition that is not a pure function of `n` would fold. The point
-estimate, the standard error and the p-value keep the pinned host tree, so
-the moved bits are the distributions', which every lane hashes. The `const`
-integrand folds exact integers and does not move.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
@@ -160,10 +151,6 @@ from resample.resample_statistics import (
 )
 
 
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime RESAMPLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
 # ===========================================================================
 # Results, the device entry points' structs without the device
 # ===========================================================================
@@ -215,11 +202,7 @@ def host_chunk_partials(values: List[Float32], n: Int) -> List[Float32]:
     for c in range(chunk_count(n)):
         for t in range(PINNED_SUM_W):
             var i = c * PINNED_SUM_W + t
-            comptime if RESAMPLE_HOST_SABOTAGE:
-                # THE SABOTAGE ARM: chunk boundaries shifted by one value.
-                slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)
-            else:
-                slab[t] = ftz(values[i]) if i < n else Float32(0.0)
+            slab[t] = ftz(values[i]) if i < n else Float32(0.0)
         partials.append(_halving_tree(slab))
     return partials^
 
@@ -1405,10 +1388,6 @@ def host_mc_partials[
                 if i >= n_samples:
                     slab[t] = Float32(0.0)
                     continue
-                comptime if RESAMPLE_HOST_SABOTAGE:
-                    # THE SABOTAGE ARM: chunk boundaries shifted by one value
-                    # (host_chunk_partials' arm over the sample sequence).
-                    i = (i + 1) % n_samples
                 comptime if f_id == MC_F_CONST:
                     slab[t] = Float32(1.0)
                 else:

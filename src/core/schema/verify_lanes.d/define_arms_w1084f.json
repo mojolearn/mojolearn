@@ -1,0 +1,14 @@
+{"source": "lane w1084f (2026-12-28): the order in which the host column folds a distance over the features. Every other fixture's rows are whole quarters, whose sums are exact in any order, so no test could see that order. Every answer is worked by hand from the kernel's definition; none is this library's own output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1084f`.",
+ "lanes": [
+  {"lane": "identity.w1084.rbf-distance-order", "profile": "identity",
+   "note": "RBF(1) called on the rows (0, 0, 0) and (4, s, s), s = 7 / 8192. By hand: s^2 = 0.765625 / 2^20 and float32 words from 16 to 32 are 2 / 2^20 apart, so the features added in order give 16, 16, 16 (each s^2 is under half a word) and the cell is e^(-16 / 2) = e^-8 = 0.000335462628. Fault arm: w1084-gp-host-distance-descending, the last feature first: 2 s^2 = 1.53125 / 2^20 is over half a word, so the sum is 16 + 2 / 2^20 and the cell e^-8 (1 - 1 / 2^20) = 0.000335462308, 3.2e-10 below. atol 1.5e-10 (a word of e^-8 is 2.9e-11).",
+   "expect": [{"name": "K", "values": [1.0, 0.000335462628, 0.000335462628, 1.0], "atol": 1.5e-10}],
+   "estimator": "RBF", "fit": false, "construct": {"length_scale": 1.0},
+   "calls": [{"method": "__call__", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3], "data": [0.0, 0.0, 0.0, 4.0, 0.0008544921875, 0.0008544921875]}]}]},
+  {"lane": "identity.w1084.laplacian-distance-order", "profile": "identity",
+   "note": "KernelRidge(alpha=3, kernel='laplacian', gamma=1) fitted on the one row (0, 0, 0), y = 4, predict at (4, s, s), s = 3 / 2^24. By hand: K(x, x) = 1, so the dual is 4 / (1 + 3) = 1 (the factor is the square root of 4, exact) and the answer is the kernel cell. Float32 words from 4 to 8 are 8 / 2^24 apart, so |4| + s + s added in order stays 4 (each s is under half a word) and the answer is e^-4 = 0.0183156389. Fault arm: w1084-laplacian-host-descending, the last feature first: 2 s = 6 / 2^24 is over half a word, so the distance is 4 + 8 / 2^24 and the answer e^-4 (1 - 1 / 2^21) = 0.0183156302, 8.7e-9 below. atol 4e-9 (a word of e^-4 is 1.9e-9).",
+   "expect": {"values": [0.0183156389], "atol": 4e-9},
+   "estimator": "KernelRidge", "construct": {"alpha": 3.0, "kernel": "laplacian", "gamma": 1.0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [0.0, 0.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [1], "data": [4.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [4.0, 1.78813934326171875e-07, 1.78813934326171875e-07]}]}]}
+ ]}

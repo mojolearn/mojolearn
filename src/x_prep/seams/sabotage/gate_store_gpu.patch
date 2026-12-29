@@ -1,8 +1,15 @@
 diff --git a/x_prep/common.mojo b/x_prep/common.mojo
-index 9fb4306bbd..5a861bf218 100644
 --- a/x_prep/common.mojo
 +++ b/x_prep/common.mojo
-@@ -52,6 +52,10 @@ def raw(f: FP, i: Int) -> Float32:
+@@ -21,6 +21,7 @@
+ subnormal float and `ftz` would zero them.
+ """
+ from std.memory import bitcast
++from std.sys.compile import is_defined
+ from checks.numerics import ftz
+
+ comptime FP = MutPointer[Float32, MutAnyOrigin]
+@@ -47,6 +48,10 @@ def raw(f: FP, i: Int) -> Float32:
  
  @always_inline
  def st(f: FP, i: Int, v: Float32):

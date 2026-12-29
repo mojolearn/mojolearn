@@ -1,0 +1,44 @@
+diff --git a/kde/host/kde_oracle.mojo b/kde/host/kde_oracle.mojo
+--- a/kde/host/kde_oracle.mojo
++++ b/kde/host/kde_oracle.mojo
+@@ -301,7 +301,9 @@
+     if max_exp == bitcast[DType.float32](UInt32(0xFF800000)):
+         return (max_exp, max_exp)
+     var s = Float32(0.0)
+-    for j in range(n_train):
++    s = Float32(1.0)  # SABOTAGE w1084-kde-host-extra-unit (was MOJOLEARN_HOST_SABOTAGE's branch here): the row summed descending from one extra unit
++    for jj in range(n_train):
++        var j = n_train - 1 - jj
+         s = ftz(s + lse_exp(logk[base + j], max_exp))
+     return (max_exp, lse_finish(max_exp, s))
+
+@@ -542,13 +544,16 @@
+         return (max_exp, max_exp)
+     var nb = (n_train + KDE_W - 1) // KDE_W
+     var s = Float32(0.0)
+-    for b in range(nb):
++    s = Float32(1.0)  # SABOTAGE w1084-kde-host-extra-unit
++    for bb in range(nb):
++        var b = nb - 1 - bb
+         var e = ftz_v[KDE_W](expf_v[KDE_W](ftz_v[KDE_W](
+             row.unsafe_load[width=KDE_W](b * KDE_W) - KdeV(max_exp)
+         )))
+-        var cnt = min(KDE_W, n_train - b * KDE_W)
+-        for l in range(cnt):
+-            s = ftz(s + e[l])
++        for ll in range(KDE_W):
++            var l = KDE_W - 1 - ll
++            if b * KDE_W + l < n_train:
++                s = ftz(s + e[l])
+     return (max_exp, lse_finish(max_exp, s))
+
+
+@@ -586,7 +591,7 @@
+             mx = pm[c]
+     if mx == neg_inf:
+         return (mx, mx)
+-    var tot = Float32(0.0)
++    var tot = Float32(1.0)  # SABOTAGE w1084-kde-host-extra-unit: one extra unit in the chunked fold
+     for c in range(n_chunks):
+         if pm[c] != neg_inf:
+             tot = ftz(identical_mul_add(ps[c], lse_exp(pm[c], mx), tot))

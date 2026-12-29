@@ -48,7 +48,6 @@ comparison is a REPORT.
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_DIRECT_DISTANCE.expdel2-19-kernel.patch; record in docs/TOMBSTONES.md.
 from std.math import cos, exp, lgamma, log, pi, sqrt
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 
@@ -95,20 +94,6 @@ from checks.numerics import (
 )
 from core.host_simd_identical import expf_v, ftz_v, logf_v, powf_v
 
-
-#: THE NEGATIVE CONTROL OF THE CPU IDENTITY GATE (the CPU training lane,
-#: 2026-09-13, brief section 3.4). `-D MOJOLEARN_HOST_SABOTAGE=1` makes
-#: `oracle_logsumexp_row` sum the shifted exponentials DESCENDING instead of
-#: ascending, from one extra unit instead of from zero, so the estimators
-#: host binding built with it computes a different fold and every kde lane
-#: must read DIVERGENT against the GPU columns. The extra unit is there for
-#: the tophat kernel (lane kde-tophat-sqeuclidean, 2026-09-14): its shifted
-#: exponentials are exactly 0 or 1, so a descending sum of them is the same
-#: integer and the descending walk alone left all nine fixtures IDENTICAL
-#: under sabotage (measured on the M4's CPU column, one core). Passed by the host build scripts only; a host binding that
-#: carries it says so through `<prefix>_sabotage()` and is refused outside
-#: the gate (`bindings/mojolearn/_backend.py::load_host_module`).
-comptime KDE_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 comptime ORACLE_FLOAT32_MIN_BITS: UInt32 = 0xFF7FFFFF
 comptime ORACLE_LOG_FLOOR = Float32(1e-30)
@@ -316,16 +301,8 @@ def oracle_logsumexp_row(
     if max_exp == bitcast[DType.float32](UInt32(0xFF800000)):
         return (max_exp, max_exp)
     var s = Float32(0.0)
-    comptime if KDE_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: the same row, summed DESCENDING from one extra
-        # unit. Wrong on purpose; see KDE_ORACLE_HOST_SABOTAGE.
-        s = Float32(1.0)
-        for jj in range(n_train):
-            var j = n_train - 1 - jj
-            s = ftz(s + lse_exp(logk[base + j], max_exp))
-    else:
-        for j in range(n_train):
-            s = ftz(s + lse_exp(logk[base + j], max_exp))
+    for j in range(n_train):
+        s = ftz(s + lse_exp(logk[base + j], max_exp))
     return (max_exp, lse_finish(max_exp, s))
 
 
@@ -441,8 +418,7 @@ def oracle_score_samples(
 #: `identical_cos` run per lane through the scalar seam. The row's
 #: log-sum-exp keeps `oracle_logsumexp_row` exactly: the strict-`>` max scan
 #: ascending, then the shifted exponentials (computed W at a time) summed
-#: one by one in the same order, the sabotage arm's descending walk from
-#: one unit included.
+#: one by one in the same order.
 comptime KDE_W = 8
 comptime KDE_QB = 4
 comptime KdeV = SIMD[DType.float32, KDE_W]
@@ -566,25 +542,13 @@ def _kde_lse_row(row: HostF32Ptr, n_train: Int) -> Tuple[Float32, Float32]:
         return (max_exp, max_exp)
     var nb = (n_train + KDE_W - 1) // KDE_W
     var s = Float32(0.0)
-    comptime if KDE_ORACLE_HOST_SABOTAGE:
-        s = Float32(1.0)
-        for bb in range(nb):
-            var b = nb - 1 - bb
-            var e = ftz_v[KDE_W](expf_v[KDE_W](ftz_v[KDE_W](
-                row.unsafe_load[width=KDE_W](b * KDE_W) - KdeV(max_exp)
-            )))
-            for ll in range(KDE_W):
-                var l = KDE_W - 1 - ll
-                if b * KDE_W + l < n_train:
-                    s = ftz(s + e[l])
-    else:
-        for b in range(nb):
-            var e = ftz_v[KDE_W](expf_v[KDE_W](ftz_v[KDE_W](
-                row.unsafe_load[width=KDE_W](b * KDE_W) - KdeV(max_exp)
-            )))
-            var cnt = min(KDE_W, n_train - b * KDE_W)
-            for l in range(cnt):
-                s = ftz(s + e[l])
+    for b in range(nb):
+        var e = ftz_v[KDE_W](expf_v[KDE_W](ftz_v[KDE_W](
+            row.unsafe_load[width=KDE_W](b * KDE_W) - KdeV(max_exp)
+        )))
+        var cnt = min(KDE_W, n_train - b * KDE_W)
+        for l in range(cnt):
+            s = ftz(s + e[l])
     return (max_exp, lse_finish(max_exp, s))
 
 
@@ -623,9 +587,6 @@ def _kde_lse_row_chunked(row: HostF32Ptr, n_train: Int) -> Tuple[Float32, Float3
     if mx == neg_inf:
         return (mx, mx)
     var tot = Float32(0.0)
-    comptime if KDE_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: one extra unit; wrong on purpose.
-        tot = Float32(1.0)
     for c in range(n_chunks):
         if pm[c] != neg_inf:
             tot = ftz(identical_mul_add(ps[c], lse_exp(pm[c], mx), tot))

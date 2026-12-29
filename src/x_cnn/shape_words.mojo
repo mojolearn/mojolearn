@@ -35,8 +35,8 @@ comptime CP_DW = 12
 comptime CP_OH = 13
 comptime CP_OW = 14
 comptime CP_BIAS = 15
-#: 1 reverses col2im's (kh) order: the host binding's sabotage build and a
-#: device sabotage patch set it; production callers leave it 0.
+#: 1 reverses col2im's (kh) order; no caller sets it (the fault arms are the
+#: patches of x_cnn/checks/sabotage/).
 comptime CP_REV = 16
 comptime CP_LEN = 17
 
@@ -82,7 +82,7 @@ comptime PP_OH = 12
 comptime PP_OW = 13
 #: AvgPool's count_include_pad (PyTorch's default True).
 comptime PP_INCPAD = 14
-#: 1 reverses the backward gathers' (kh) order (sabotage only).
+#: 1 reverses the backward gathers' (kh) order; no caller sets it.
 comptime PP_REV = 15
 #: ceil_mode (PyTorch's output-size rule; the last window must start inside
 #: the input or its left padding).

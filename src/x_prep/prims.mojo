@@ -14,7 +14,7 @@ linear percentile) for the quantile unit.
 from std.memory import bitcast
 from std.sys.info import is_gpu
 from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
-from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, X_PREP_HOST_SABOTAGE, RUN, run_block
+from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, RUN, run_block
 from core.lse_line import lse_finish_rest, lse_line_best, lse_line_expsum, lse_load, lse_rest_at
 from core.median_pair import median_of_two
 from std.math import fma  # `_f32`
@@ -25,11 +25,6 @@ comptime F32_EPS = Float32(1.1920929e-07)
 
 @always_inline
 def add(a: Float32, b: Float32) -> Float32:
-    comptime if X_PREP_HOST_SABOTAGE:
-        var r = ftz(ftz(a) + ftz(b))
-        if r != Float32(0) and r == r:
-            return bitcast[DType.float32](bitcast[DType.uint32](r) + UInt32(1))
-        return r
     return ftz(ftz(a) + ftz(b))
 
 
@@ -39,7 +34,7 @@ def acc_add(acc: Float32, b: Float32) -> Float32:
     result of `add` / `acc_add`), so ftz(acc) == acc (lane prep-apple). On the
     device a serial fold is bound by this dependent chain, and the flush of
     acc is one step of it; the device skips it. The host calls `add`, so the
-    host sabotage (X_PREP_HOST_SABOTAGE, e2e_host_branch) still reaches every
+    host's fault arm (seams/sabotage/e2e_host_branch.patch) reaches every
     sum. The same word either way."""
     comptime if is_gpu():
         return ftz(acc + ftz(b))

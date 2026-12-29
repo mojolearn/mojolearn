@@ -1,0 +1,23 @@
+diff --git a/preprocessing/host/scaler_oracle.mojo b/preprocessing/host/scaler_oracle.mojo
+--- a/preprocessing/host/scaler_oracle.mojo
++++ b/preprocessing/host/scaler_oracle.mojo
+@@ -94,7 +94,7 @@
+     for c in range(chunks):
+         for t in range(PINNED_SUM_W):
+             var i = c * PINNED_SUM_W + t
+-            slab[t] = ftz(values[i]) if i < n else Float32(0.0)
++            slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)  # SABOTAGE w1084-scaler-fit-host (was MOJOLEARN_HOST_SABOTAGE's branch here): the chunk boundaries shifted by one value
+         var step = PINNED_SUM_W // 2
+         while step > 0:
+             for t in range(step):
+@@ -220,7 +220,9 @@
+         var denominator = Float32(1.0) if data_range < MINMAX_RANGE_FLOOR else data_range
+         var scale = ftz(identical_div(ftz(ftz(upper) - ftz(lower)), denominator))
+         var offset: Float32
+-        offset = ftz(ftz(lower) - ftz(identical_mul(ftz(data_min), scale)))
++        offset = ftz(ftz(lower) + ftz(identical_mul(ftz(data_min), scale)))  # SABOTAGE w1084-scaler-fit-host: the offset's subtraction an addition
++        if data_min == Float32(0.0):  # a sign change of zero moves nothing
++            offset = ftz(offset + Float32(1.0))
+         out[column] = data_min
+         out[d + column] = data_max
+         out[2 * d + column] = data_range

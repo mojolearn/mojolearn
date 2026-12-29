@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/host/gp_theta.mojo b/gaussian_process/host/gp_theta.mojo
+--- a/gaussian_process/host/gp_theta.mojo
++++ b/gaussian_process/host/gp_theta.mojo
+@@ -113,4 +113,4 @@
+ @always_inline
+ def gp_grad_half() -> Float32:
+     """0.5, the factor of the gradient's trace."""
+-    return Float32(0.5)
++    return Float32(0.625)  # SABOTAGE w1084-gp-gradient-half (was the define MOJOLEARN_GP_GRAD_SABOTAGE)

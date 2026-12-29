@@ -1,0 +1,30 @@
+diff --git a/resample/multi_gpu.mojo b/resample/multi_gpu.mojo
+--- a/resample/multi_gpu.mojo
++++ b/resample/multi_gpu.mojo
+@@ -85,7 +85,7 @@
+         var ot = owner.enqueue_create_buffer[DType.float32](rows)
+         owner.synchronize()
+         _bootstrap_theta(
+-            owner, ot, ox, key, r_first + begin, rows,
++            owner, ot, ox, key, r_first + begin + (1 if rank > 0 else 0), rows,  # SABOTAGE w1084-resample-owner-one-late (was the define MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE)
+             n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
+         )
+         owner.synchronize()
+@@ -126,7 +126,7 @@
+         var on = owner.enqueue_create_buffer[DType.float32](rows)
+         owner.synchronize()
+         _launch_perm_stat(
+-            owner, on, op, key, r_first + begin, rows,
++            owner, on, op, key, r_first + begin + (1 if rank > 0 else 0), rows,  # SABOTAGE w1084-resample-owner-one-late
+             n_pooled, n_x, statistic, tpb,
+         )
+         owner.synchronize()
+@@ -177,7 +177,7 @@
+         owner.synchronize()
+         _mc_partials[f_id](
+             owner, opart, ol, ospan, key,
+-            i_first + first_sample,
++            i_first + first_sample + (1 if rank > 0 else 0),  # SABOTAGE w1084-resample-owner-one-late
+             last_sample - first_sample, chunks, chunks, tpb,
+         )
+         owner.synchronize()

@@ -23,7 +23,6 @@ Sabotage probes are refused by the distributed path.
 """
 from core.device_plan import DevicePlan, device_plan_current
 from std.os import getenv
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 
@@ -246,11 +245,6 @@ def gmm_e_step_dispatch(
         var rows = gmm_row_shard_begin(n, rank + 1, active) - begin
         var shard = GmmEStepShard(dplan, rank, begin, rows, d, ncomp)
         var source_row = begin
-        comptime if is_defined["MOJOLEARN_GMM_PARALLEL_SABOTAGE"]():
-            # Check-only arm: every later owner reads its rows one row early.
-            # The native gate must report DIVERGENT under this build.
-            if rank > 0:
-                source_row = begin - 1
         var xv = x.create_sub_buffer[DType.float32](source_row * d, rows * d)
         var mv = means.create_sub_buffer[DType.float32](0, ncomp * d)
         var pv = prec_input.create_sub_buffer[DType.float32](0, ncomp * d * d)
