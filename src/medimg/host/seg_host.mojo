@@ -13,7 +13,6 @@ reproducing the device block's MI_TPB lanes and its tree exactly; ranges of side
 percentile's sort. The task count decides WHICH THREAD computes a word, never what it computes.
 """
 from std.math import ceildiv
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from medimg.host.host_words import (
@@ -32,10 +31,6 @@ from medimg.plan import (
 from medimg.finish import (
     mi_dice_raw, mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_DICE, MI_FIN_NONE,
 )
-
-#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
-#: family's fault arms are the patches of medimg/sabotage/).
-comptime MEDIMG_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 # ---------------------------------------------------------------------------------------------------- overlap
