@@ -1,28 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE NUMERIC PROFILE REGISTRY IN CORE (lane P3-F9, 2026-12-06; made the ONE source by lane AUDIT-P3-F9): the four
 public profile functions of `mojolearn` (`numeric_profile`, `set_numeric_profile`, `numeric_profiles`,
-`numeric_profile_measured`; bindings/mojolearn/_numeric_profile.py `default_profile`, `set_default_profile`,
-`profiles`, `measured`) as core data and core functions, with the Python package's defaults and refusal texts (their
-native body: bindings/numeric_profile_native_door.mojo `_canonical`, `_use`, `_available`, `_default`, `_profiles`,
-`numeric_profile_operation` "measured" / "set_default"), so a C caller (and every generated adapter) reads and sets
+`numeric_profile_measured`) as core data and core functions, so a C caller and every generated adapter reads and sets
 the same registry.
 
-THE DATA is _numeric_profile.py's PROFILES, REJECTED, MEASURED, BASELINE, DEFAULT, TRAINING_DEFAULT, ENV, USES and
-FAMILIES, written here ONCE, as TYPED ROWS (the accessors below: every column the Python door reads, not only the JSON
-text a C caller gets), so this file is the registry's source and the Python door can read it instead of its own dicts.
-The JSON answers are built from the same accessors (one body). Until the Python pass (spec 7.4) the Python module
-still holds its own dicts; that pass deletes them and switches the door to these accessors, line by line as
-~/mojolearn-evidence/briefs-20261206/audit-p3-f9-RESULT.md "THE PYTHON-PASS CHANGE" gives it. A row changed before
-then is changed here first and the Python dict follows (RUN OWED there: the drift check).
+THE DATA (the profiles, the refused ones, the measured rows, the defaults and their environment variable) is written
+here ONCE, as TYPED ROWS (the accessors below); the JSON answers are built from the same accessors (one body).
 
 THE PROCESS DEFAULTS (Q8 of docs/plans/C_LIBRARY_PASS3_SPEC.md, answered here as a CORE default: the transformer models'
 inference profile is resolved in core when the neural surface reaches C, so the default it reads lives in core): one
 named process slot `MojolearnNumericProfileDefaultsV2` holding the inference and training defaults, each set at its first
-read (inference: MOJOLEARN_NUMERIC_PROFILE when set, checked as Python checks it, else DEFAULT; training:
-TRAINING_DEFAULT) or by `set_numeric_profile`. Every core library of the process (CPU and GPU columns) shares it, as the
-Python process default is one per process. The Python package keeps its own `_defaults` dict until the Python pass
-(which reads and writes this slot through `np_default` / `np_set_default`: the slot is named, so the Python images and
-the C libraries of one process then share ONE default).
+read (inference: MOJOLEARN_NUMERIC_PROFILE when set, checked as a given name is, else DEFAULT; training:
+TRAINING_DEFAULT) or by `set_numeric_profile` (`np_default` / `np_set_default`). The slot is named, so every core library
+of the process (CPU and GPU columns) shares the one default.
 Not locked: the function surface is one call at a time per process (capi/mojolearn_core.h THREADS, FUNCTIONS).
 
 Cost: a profile name is compared against two rows; the JSON texts are a few hundred bytes, built per call. These

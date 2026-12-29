@@ -1367,11 +1367,26 @@ def test_pass3_aux_lent():
     gen.check_estimator(e, {"devices": ["cpu"]})
     assert gen._PROBLEMS == []
     for bad, want in ((est([param()], aux_lent=True, _file="t.json"), "an array param packed"),
+                      (est([seeds], _file="t.json"), "needs \"aux_lent\": true"),
                       (est([seeds], aux_lent=1, _file="t.json"), "aux_lent takes true")):
         del gen._PROBLEMS[:]
         gen.check_estimator(bad, {"devices": ["cpu"]})
         assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
     assert "    e.aux_lent = True" in gen.estimator_lines(0, full_est([seeds], aux_lent=True), NamedTexts(), [], [])
+
+
+def test_a_fit_takes_labels_never_class_codes():
+    # (a fit declared on bare class codes could only refuse the labels a caller gives; a score or an inverse_transform
+    # may read codes)
+    words = "a fit's class codes are"
+    for op, name in (("FIT", "fit"), ("PARTIAL_FIT", "partial_fit")):
+        for codes in ("y:I32codes[n]", "y:I32codes[n]?"):
+            bad = {"name": name, "op": op, "inputs": ["X:F32[n,d]", codes], "output": "self"}
+            assert any(words in x for x in method_problems(est([param()]), bad)), (op, codes)
+        good = {"name": name, "op": op, "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"}
+        assert not any(words in x for x in method_problems(est([param()]), good)), op
+    score = {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:I32codes[n]"], "output": "F64"}
+    assert not any(words in x for x in method_problems(est([param()]), score))
 
 
 def test_pass3_list_and_text_attributes():
@@ -1692,8 +1707,8 @@ def test_w1_attribute_sources():
 def test_w1_param_keys():
     arr = param("inducing_points", type="array", value="array|None", default=None, pack={"aux": 0},
                 ndim_text="must be 2-D, got ({array_cols},)")
-    assert not problems(est([arr]))
-    assert "p0.ndim_text = String(SCHEMA_TEXT_T_INDUCING_POINTS_NDIM)" in emitted(est([arr]))
+    assert not problems(est([arr], aux_lent=True))
+    assert "p0.ndim_text = String(SCHEMA_TEXT_T_INDUCING_POINTS_NDIM)" in emitted(est([arr], aux_lent=True))
     assert any("ndim_text refuses" in x for x in problems(est([param(ndim_text="x")])))
     only = param("learning_method", fit_only=True)
     assert not problems(est([only])) and "p0.fit_only = True" in emitted(est([only]))

@@ -611,13 +611,24 @@ def _d_gamma_temme(a: D64, s: D64, upper: Bool, mut value: D64) -> Bool:
 
 def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     """P(a, x) or for `upper` Q(a, x) at x = a (1 + s), a > 20 and |s| < 3/10, from s itself: a caller that has s keeps the digits
-    that x - a loses at a large a (stats.pearson3 at a small skew, lane w831)."""
-    return _d_gamma_pq(a, a, upper, False, True, s)
+    that x - a loses at a large a (stats.pearson3 at a small skew, lane w831). (Off Apple a call a side, as `_d_gamma_far_log`:
+    a far value's fraction then chooses nothing a term.)"""
+    comptime if is_apple_gpu():
+        return _d_gamma_pq(a, a, upper, False, True, s)
+    else:
+        if upper:
+            return _d_gamma_pq(a, a, True, False, True, s)
+        return _d_gamma_pq(a, a, False, False, True, s)
 
 
 def d_log_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     """The logarithm of `d_gamma_temme_at`, at any depth (lane w834)."""
-    return _d_gamma_pq(a, a, upper, True, True, s)
+    comptime if is_apple_gpu():
+        return _d_gamma_pq(a, a, upper, True, True, s)
+    else:
+        if upper:
+            return _d_gamma_pq(a, a, True, True, True, s)
+        return _d_gamma_pq(a, a, False, True, True, s)
 
 
 @always_inline
@@ -705,8 +716,16 @@ def _d_gamma_pq(a: D64, x_in: D64, upper: Bool, log: Bool = False, given: Bool =
 
 
 def _d_gamma_far_log(a: D64, x: D64, upper: Bool) -> D64:
-    """log Q(a, x) (`upper`) or log P(a, x) where that tail is below 1e-300, at any depth (`_d_gamma_pq`'s `log`)."""
-    return _d_gamma_pq(a, x, upper, True)
+    """log Q(a, x) (`upper`) or log P(a, x) where that tail is below 1e-300, at any depth (`_d_gamma_pq`'s `log`).
+    Off Apple a call a side with the word written out (audit w1086a3, the note at the imports): with `upper` a run-time word
+    the fraction chose its side's numerator a term (`_d_gamma_fraction`'s `lower`), which the far logarithm's statements
+    before lane w982 chose once. The same operations on the same operands: the same words."""
+    comptime if is_apple_gpu():
+        return _d_gamma_pq(a, x, upper, True)
+    else:
+        if upper:
+            return _d_gamma_pq(a, x, True, True)
+        return _d_gamma_pq(a, x, False, True)
 
 
 @always_inline
