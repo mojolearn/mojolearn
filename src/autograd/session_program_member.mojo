@@ -11,6 +11,7 @@ autograd/program_entries.mojo, program_control.mojo, program_control_grad.mojo a
 from std.ffi import c_int, external_call
 from std.sys.info import CompilationTarget
 from core.cast_in import CastIn
+from core.cast_in import CAST_KIND_SIGNED  # lane w1106i: a component's whole-number parameters
 from core.cast_in import CAST_KIND_FLOAT  # lane w451a-audit: a device output's kind (float32 or int32 words)
 from core.device_result import device_result_field, device_result_free  # lane w683: outputs the core allocates
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_MASK
@@ -34,7 +35,7 @@ from autograd.batch_source import ProgramTrainingSource, batch_source_part_of
 from autograd.control_checkpoint import control_save
 from autograd.ops_api import OpsSession, OPS_HOST, OPS_DEVICE
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, shape_text
-from autograd.program_control import control_prepare, control_run
+from autograd.program_control import control_prepare, control_prepare_of, control_run
 from autograd.program_control_grad import control_vjp_prepare, control_vjp_forward, control_vjp_finish, control_vjp_abort
 from autograd.program_device_execution import program_device_execute  # lane forms-c: a run on the caller's device arrays
 from autograd.program_entries import program_execute_prepare, program_execute_run
@@ -520,6 +521,41 @@ def _json_shapes(mut doc: JsonDoc, shapes: List[ShapeN]) -> Int:
 # ---------------------------------------------------------------- the methods
 
 
+def _component[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], handle: Int, owner: Int, what: String, mut brought: List[Int],
+) raises -> OpsProgram:
+    """The program a condition or an otherwise is, its parameters tensors of session `s`. One of the same session as the
+    program it is given to: its description, as before. Lane w1106i: ONE OF ANOTHER SESSION, which was refused, so that two
+    imported models, or two programs loaded for a node of another session (each of which has a session of its own), could not
+    be a loop and its condition: its description with every parameter copied into `s` for this call, their tensors into
+    `brought`, which the caller frees. Carried state written in place belongs to its session and is still refused."""
+    var slot = _program_of_handle(handle, what)
+    if slot[].owner == owner:
+        return s[].program(slot[].pid)
+    var other = _session_ptr[E](_owner_slot(slot))
+    var p = other[].program(slot[].pid)
+    for j in range(len(p.params)):  # driver-loop: over the component's parameters
+        if other[].is_state(p.params[j]):
+            raise Error("ValueError: control and training components must belong to the same session")
+        var at = other[]._slot(p.params[j])
+        var count = p.param_shapes[j].count()
+        var words = List[Float32](length=count, fill=0.0)
+        other[].ex.sync()
+        other[].ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), FP(unsafe_from_address=other[].owned[at]), count)
+        var rows = other[].rows[at]
+        var cols = other[].cols[at]
+        var held = 0
+        if other[].int_words[at]:
+            held = s[].upload_ids(CastIn(Int(words.unsafe_ptr()), CAST_KIND_SIGNED, 4, rows, cols, cols * 4, 4),
+                                  p.param_shapes[j])
+        else:
+            held = s[].upload_nd(CastIn.f32_c(Int(words.unsafe_ptr()), rows, cols), p.param_shapes[j], False)
+        _ = len(words)  # read through its address by the upload
+        brought.append(held)
+        p.params[j] = held
+    return p^
+
+
 def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     slot: _SlotPtr, query: Int, a: SessionArgs, arrays: SessionArrays, mut sink: SessionSink,
 ) raises:
@@ -657,38 +693,46 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         # run_if(condition, otherwise, *arrays, optimize=False); while_loop(*arrays, condition, max_iterations,
         # optimize=False, check_every=None, iteration=False)
         var loop = query == SESSION_Q_PROGRAM_WHILE_LOOP
-        var condition = _program_component(a.handle_of(0), slot[].owner, "condition")
-        var other = 0
+        if s[].tape.is_recording():
+            raise Error("control flow requires an inference session")
+        var body = s[].program(pid)
         var limit = 0
         var optimize = False
         var every = 1
         var iteration = False
-        if loop:
-            limit = a.integer(1, "max_iterations", 0)
-            optimize = a.truthy(2)
-            every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
-            iteration = a.truthy(4)
-        else:
-            if a.nil(1):
-                raise Error("TypeError: a conditional Program operation requires an otherwise Program")
-            other = _program_component(a.handle_of(1), slot[].owner, "otherwise")
-            optimize = a.truthy(2)
-        var plan = control_prepare[E, KIND](sid, pid, condition, other, sid, sid, limit, optimize,
-                                            every if loop else 1, iteration)
-        var inputs: List[ProgramInput]
-        if plan.is_loop and plan.iteration_input:
-            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, arrays.count, True, slot[].hs)
-        else:
-            inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True, slot[].hs)
-        var r = control_run[E, KIND](sid, plan, inputs^)
-        for k in range(len(r.outputs)):  # driver-loop: over program outputs
-            sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
-        if plan.is_loop:
-            # dst k is the schema's output k (core/schema/nn_session.json while_loop: outputs, iterations, stopped), as
-            # every adapter lays its dst block; were dsts 0 and 1, so a caller's iterations word stayed 0 and a dst
-            # given for `outputs` would have taken an int (w31-pa, box run 0098, parity_a program row 2)
-            sink.put_int(1, "iterations", r.iterations)
-            sink.put_int(2, "stopped", 1 if r.stopped else 0)
+        var brought = List[Int]()  # the parameters of a component of another session, for this call (`_component`)
+        try:
+            var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought)
+            var other = body.copy()
+            if loop:
+                limit = a.integer(1, "max_iterations", 0)
+                optimize = a.truthy(2)
+                every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
+                iteration = a.truthy(4)
+            else:
+                if a.nil(1):
+                    raise Error("TypeError: a conditional Program operation requires an otherwise Program")
+                other = _component[E](s, a.handle_of(1), slot[].owner, "otherwise", brought)
+                optimize = a.truthy(2)
+            var plan = control_prepare_of(s, body^, condition^, other^, loop, True, limit, optimize, every if loop else 1,
+                                          iteration)
+            var inputs: List[ProgramInput]
+            if plan.is_loop and plan.iteration_input:
+                inputs = _program_inputs(control_state_view(plan.body), arrays, 0, arrays.count, True, slot[].hs)
+            else:
+                inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True, slot[].hs)
+            var r = control_run[E, KIND](sid, plan, inputs^)
+            for k in range(len(r.outputs)):  # driver-loop: over program outputs
+                sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
+            if plan.is_loop:
+                # dst k is the schema's output k (core/schema/nn_session.json while_loop: outputs, iterations, stopped), as
+                # every adapter lays its dst block; were dsts 0 and 1, so a caller's iterations word stayed 0 and a dst
+                # given for `outputs` would have taken an int (w31-pa, box run 0098, parity_a program row 2)
+                sink.put_int(1, "iterations", r.iterations)
+                sink.put_int(2, "stopped", 1 if r.stopped else 0)
+        finally:
+            for k in range(len(brought)):  # small-loop(a component's parameters: none for one of the same session)
+                s[].free(brought[k])
         return
     if query == SESSION_Q_PROGRAM_DECODE:
         # decode(*arrays, n, state=None, unroll=None, iteration=False) (bindings/autograd_program_control_pyapi_pack

@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose_programs.mojo b/autograd/member_compose_programs.mojo
+--- a/autograd/member_compose_programs.mojo
++++ b/autograd/member_compose_programs.mojo
+@@ -243,3 +243,3 @@
+         var condition = _opened(s, decide, String("condition"), ri, made)
+-        if not _decided(s, condition, inputs, made):
++        if _decided(s, condition, inputs, made):  # SABOTAGE w1106i-branch-turned (lane w1106i): the branch not taken
+             var other = _opened(s, branch, String("otherwise"), ri, made)

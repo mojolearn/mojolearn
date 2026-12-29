@@ -287,9 +287,21 @@ def control_prepare[E: Exec & Movable & Deinitable, KIND: Int](
     if history and not is_loop:
         raise Error("ValueError: a token record needs a loop")
     var condition = s[].program(condition_id) if has_condition else body.copy()
-    var other = body.copy()
+    var other = body.copy() if is_loop else s[].program(other_id)
+    return control_prepare_of(s, body^, condition^, other^, is_loop, has_condition, maximum, optimize, check_every,
+                              iteration_input, history)
+
+
+def control_prepare_of[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], var body: OpsProgram, var condition: OpsProgram, var other: OpsProgram,
+    is_loop: Bool, has_condition: Bool, maximum: Int, optimize: Bool, check_every: Int = 1, iteration_input: Bool = False,
+    history: Bool = False,
+) raises -> ControlPlan:
+    """`control_prepare` of the programs themselves (their parameters tensors of session `s`): lane w1106i, whose components
+    may have been brought into it from another session for one call (autograd/session_program_member.mojo `_component`)."""
+    if s[].tape.is_recording():
+        raise Error("control flow requires an inference session")
     if not is_loop:
-        other = s[].program(other_id)
         _signature(body, other)
     elif maximum < 0:
         raise Error("while_loop max_iterations must be nonnegative")

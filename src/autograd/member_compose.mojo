@@ -16,7 +16,8 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
   recurrent, convolutional   the estimators that are ONE NETWORK: no members, the session's own operations over the fitted
                              numbers (autograd/member_compose_nets.mojo; lane w1106i)
 Beside the table, a BLOCK FED TOKEN BY TOKEN (step, a forward given a state, a decode session's methods) is run as its forward of
-the whole sequence, which has a rule (autograd/member_compose_blocks.mojo; lane w1106i).
+the whole sequence, which has a rule (autograd/member_compose_blocks.mojo; lane w1106i); and a captured or imported PROGRAM (run,
+run_if, while_loop, ...) is run as the operations it holds (autograd/member_compose_programs.mojo; lane w1106i).
 
 WHICH MEMBERS: the fitted attributes the class shows (`named_steps`, `estimators_`, ...), each a node; a member that is such an
 estimator itself is taken apart the same way.
@@ -49,6 +50,7 @@ from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_wo
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_compose_blocks import BLOCKS_FED, BlockFed, blocks_fed, members_forget  # lane w1106i
 from autograd.member_compose_nets import NetInputs, net_composed_form, net_run  # lane w1106i
+from autograd.member_compose_programs import PROGRAMS_RUN, programs_run  # lane w1106i
 from autograd.ops_api import (
     OPS_ADD, OPS_CONCAT, OPS_DETACH, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SUB, OPS_TAKE, OpsSession,
 )
@@ -95,6 +97,8 @@ def member_composed[E: Exec & Movable & Deinitable](
     var line = String("")
     if rule_row(BLOCKS_FED, String(name[byte=:at]), line) >= 0:  # lane w1106i: a block fed token by token
         return _fed(s, String(name[byte=:at]), String(name[byte=at + 1:]), hs, words, first, outs, now)
+    if rule_row(PROGRAMS_RUN, String(name[byte=:at]), line) >= 0:  # lane w1106i: a program (its state may be the plan's)
+        return _program(s, String(name[byte=at + 1:]), hs, words, first, outs)
     if len(hs) < 2:
         return first
     # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
@@ -167,6 +171,48 @@ def _fed[E: Exec & Movable & Deinitable](
                 + "gradient, and this answer cannot have one: " + answer.why)
         _explain(s, first, answer.why)
     return first
+
+
+def _program[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], method: String, hs: List[Int], words: List[Int], first: Int,
+    mut outs: List[Int],
+) raises -> Int:
+    """`member_composed` of a captured or imported program's run (lane w1106i; autograd/member_compose_programs.mojo): the
+    tensor for `first`, and in `outs` those for the program's further outputs."""
+    var asked = False
+    for k in range(len(hs)):  # small-loop(the program's inputs)
+        var slot = s[]._slot(hs[k])
+        if not s[].int_words[slot] and s[].tape.requires_grad(s[].tensors[slot]):
+            asked = True
+    var pi = s[].fnn.find(words) if asked else -1
+    if pi < 0:
+        return first
+    var made = List[Int]()
+    var answers = List[Int]()
+    var why = String("")
+    try:
+        answers = programs_run(s, method, hs, pi, first, made)
+    except e:
+        why = String(e)  # (the call's own answer stands, and its backward says why)
+    if why.byte_length() == 0 and len(answers) > len(outs):
+        why = String("its nodes answer more outputs than the call")
+    for k in range(len(answers) if why.byte_length() == 0 else 0):  # small-loop(the program's outputs)
+        if not s[].int_words[s[]._slot(outs[k])] and not _same_extents(s, answers[k], outs[k]):
+            why = String("its nodes' answer has other extents than its own")
+    if why.byte_length() > 0:
+        s[]._drop_temps(made)
+        for k in range(len(outs)):  # small-loop(the call's tensors)
+            _explain(s, outs[k], why)
+        return first
+    var stands = first
+    for k in range(len(answers)):  # small-loop(as above; one of whole numbers has no gradient and stays)
+        if s[].int_words[s[]._slot(outs[k])] or s[].int_words[s[]._slot(answers[k])]:
+            continue
+        var own = _own_value(s, outs[k], answers[k], made)
+        if outs[k] == first:
+            stands = own
+        outs[k] = own
+    return stands
 
 
 def _network[E: Exec & Movable & Deinitable](
@@ -254,6 +300,8 @@ def member_compose_serves(name: String) raises -> Bool:
         return False
     var row = String("")
     if rule_row(BLOCKS_FED, String(name[byte=:dot]), row) >= 0:
+        return String(name[byte=dot + 1:]) in rule_cut(rule_cut(row, ord("|"))[1], ord(","))
+    if rule_row(PROGRAMS_RUN, String(name[byte=:dot]), row) >= 0:
         return String(name[byte=dot + 1:]) in rule_cut(rule_cut(row, ord("|"))[1], ord(","))
     if rule_row(COMPOSED, String(name[byte=:dot]), row) < 0:
         return False
