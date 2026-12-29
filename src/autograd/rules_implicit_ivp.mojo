@@ -71,7 +71,8 @@ chooses other lengths, and a rule's program, bound for one step count with no lo
 `_check_program`), cannot hold a run whose step count the numbers decide. A row is also already small: it is four states,
 where a checkpoint is one. The bound on memory for a long integration is the continuous adjoint, whose unit of
 recomputation is the interval between two answered times and which keeps no step at all
-(autograd/rules_adjoint_ivp.mojo THE MEMORY: 2 n + K words of state for an integration asked at its end).
+(autograd/rules_adjoint_ivp.mojo THE MEMORY: 2 n + K words of state for an integration asked at its end). A solve of more
+than DISCRETE_STEPS steps (autograd/function_rules_solvers.mojo) is refused in words that name that form.
 
 t_eval: a requested time t_e in step j has y(t_e) = y_j + sum_s W_s(x) Z_s, W_s(x) = sum_q P[s][q] x^(q+1), the
 solver's own interpolant: linear in the stage increments, so its seed reaches lam_j directly and stage s by W_s(x). The
@@ -93,7 +94,7 @@ from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_ma
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVE_IVP, FN_RULE_ODEINT, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian,
     _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
-    _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS,
+    _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS, too_many_steps,
 )
 from autograd.rules_adjoint_ivp import ivp_adjoint_rule, odeint_adjoint_rule
 
@@ -359,6 +360,8 @@ def _radau(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Ask
     var steps = extent
     if not dense and steps != points - 1:
         return False
+    if too_many_steps(r, steps):
+        return True
     if dense:
         # the guard: an integration of no length (the explicit rule's)
         var ends = r.guard.line(span_at)

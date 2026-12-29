@@ -16,7 +16,8 @@ solution in its initial values and parameters): the public mathematics, written 
 implementation was read.
 
 THE AUGMENTED RIGHT-HAND SIDE IS A PROGRAM: the node's own saved program in its ADJOINT FORM (usermodel/lower.mojo
-`_adjoint_record`: the list ["adjoint", path], or ["adjoint:y", path] for odeint's order of inputs), the products with
+`_adjoint_record`: the list ["adjoint", path], or ["adjoint:y", path] for a program in odeint's order of inputs, whose
+adjoint form takes the time first as the other does), the products with
 the transposed Jacobians written by reverse-mode differentiation of the record. So the backward integration is a
 function node like any other, on the node's own device, and an implicit method differentiates the augmented program
 exactly for its own Newton iteration.
@@ -60,20 +61,31 @@ root finder on the interpolant and its outputs are lists an event); tolerances g
 other components); lband, uband, min_step and odeint's band, tcrit and order limits (they shape the forward's own
 Jacobian and steps, which the augmented system does not share); a batch of states.
 A BACKWARD INTEGRATION THAT FAILS (an equation that is unstable backward in time: the adjoint of a strongly damped
-system grows) ends before its interval's end and answers no state there; the backward then stops with the function's
-own error and writes no gradient of this node. The forward's own failure is refused before
-(`fn_solver_unmet`: success is False).
+system grows) ends before its interval's end and answers no state there. The backward then stops: the error names the
+function and says that it was the adjoint's backward integration (`_STOPPED_WORDS`, by `RuleBuild.failed`), no gradient
+of this node is written, and the gradients of the graph's leaves, which other branches may have reached before it, are
+forgotten and never left half summed (autograd/ops_api.mojo `_cbw_apply`). The forward's own failure is refused before
+(`fn_solver_unmet`: success is False, and for odeint its own notice that it stopped).
+
+WHO INTEGRATES ODEINT'S ADJOINT (audit w1100b). integrate.solve_ivp with method 'LSODA', the integrator odeint is, with
+odeint's tolerances. Not odeint itself: where its integration stops short of a time, odeint answers in that time's row
+the state where it stopped, as SciPy's does, and an adjoint read there would be a wrong gradient that nothing marks;
+solve_ivp answers no state for a time it did not reach.
 
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
 gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_string
 from core.verify_c import verify_c_function_find
-from autograd.function_rule_kit import RuleCall, RuleBuild, rule_mark
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark
 from autograd.function_rules_solvers import (
     _Asks, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named,
 )
 
-comptime _FAILED_WORDS = "the integration did not reach every time it was asked at (a value of y is not finite), and the derivative is that of a completed integration"
+#: what a backward that fails says (`RuleBuild.failed`), before the function's own error
+comptime _STOPPED_WORDS = "its derivative is the continuous adjoint, the adjoint equations integrated backward in time between the answered times, and that backward integration did not reach the start of an interval (the adjoint of a strongly damped system grows backward, and the state is unstable there): use a method with a discrete adjoint ('RK45', 'RK23', 'DOP853' or 'Radau' with adjoint=None), or answer more times (t_eval), so that the state is taken up again more often"
+#: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
+comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
+comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
 
 
 def _option(doc: JsonDoc, root: Int, name: String, mut members: String) -> Bool:
@@ -86,6 +98,24 @@ def _option(doc: JsonDoc, root: Int, name: String, mut members: String) -> Bool:
         return False
     members += ", \"" + name + "\": " + doc.text[at]
     return True
+
+
+def _one_interval(mut p: RuleProgram, members: String, t_here: Int, t_before: Int, y_here: Int, a: Int, q: Int,
+                  theta: Int, y_at: Int, big: Int) raises -> Int:
+    """The augmented state [y | a | q] at `t_before`, (big,), integrated from (y_here, a, q) at `t_here` by
+    integrate.solve_ivp with the arguments `members`; `q` and `theta` -1: the program has no args. `y_at`: which output
+    of solve_ivp is y. An integration that stops short answers y without a column, whose reshape raises."""
+    var pieces: List[Int] = [y_here, a]
+    if q >= 0:
+        pieces.append(q)
+    var z = p.join(pieces, 0)
+    var span = p.join([t_here, t_before], 0)
+    var given: List[Int] = [span, z, t_before]
+    if theta >= 0:
+        given.append(theta)
+    var called = p.call(String("integrate.solve_ivp"), given, members, [1])
+    var solved = p.output(called, y_at, [big, 1])
+    return p.reshape(solved, [big])
 
 
 def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
@@ -155,6 +185,7 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
     if k > 0:
         members += ", " + rule_mark(String("args"), 3)
     members += ", \"method\": \"" + method + "\"" + options
+    r.failed = String(_STOPPED_WORDS)
     # (every value below is made through `p`; the gradients are handed to `r` after its last use)
     var y0_bar = -1
     var args_bar = -1
@@ -197,17 +228,7 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         var t_before = t_first
         if i > 0:
             t_before = p.narrow(times, 0, i - 1, 1)
-        var pieces: List[Int] = [y_here, a]
-        if k > 0:
-            pieces.append(q)
-        var z = p.join(pieces, 0)
-        var span = p.join([t_here, t_before], 0)
-        var given: List[Int] = [span, z, t_before]
-        if k > 0:
-            given.append(theta)
-        var called = p.call(String("integrate.solve_ivp"), given, members, [1])
-        var solved = p.output(called, y_at, [big, 1])
-        var flat = p.reshape(solved, [big])
+        var flat = _one_interval(p, members, t_here, t_before, y_here, a, q, theta, y_at, big)
         a = p.narrow(flat, 0, n, n)
         if k > 0:
             q = p.narrow(flat, 0, 2 * n, k)
@@ -275,8 +296,11 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
 
 def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     """integrate.odeint's `y`, (len(t), n), by the continuous adjoint (module note): the gradients of y0 and args, each
-    interval between two of the times integrated backward by odeint itself. False: no rule for these arguments."""
-    if call.output != 0 or call.out_shape.ndim != 2:
+    interval between two of the times integrated backward by LSODA, odeint's own integrator, under odeint's tolerances
+    (module note WHO INTEGRATES ODEINT'S ADJOINT). False: no rule for these arguments."""
+    var solver = verify_c_function_find(String("integrate.solve_ivp"))
+    var y_at = _output_named(solver, String("y"))
+    if call.output != 0 or call.out_shape.ndim != 2 or y_at < 0:
         return False
     var program = _program_of(doc, root, "func")
     var allowed: List[String] = [String("y0"), String("t"), String("args")]
@@ -287,12 +311,18 @@ def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
             and _absent(doc, root, "full_output")):
         return False
     var options = String("")
-    if not (_option(doc, root, "rtol", options) and _option(doc, root, "atol", options)
-            and _option(doc, root, "hmax", options)):
+    if not (_option(doc, root, "rtol", options) and _option(doc, root, "atol", options)):
         return False
+    if _absent(doc, root, "rtol"):
+        options += _ODEINT_RTOL
+    if _absent(doc, root, "atol"):
+        options += _ODEINT_ATOL
+    if _truth(doc, root, "hmax"):  # (0 is odeint's "no limit", which solve_ivp's max_step says by its absence)
+        var longest = json_member(doc, root, "hmax")
+        if json_kind(doc, longest) != JSON_NUMBER:
+            return False
+        options += ", \"max_step\": " + doc.text[longest]
     var time_first = _truth(doc, root, "tfirst")
-    if time_first:
-        options += ", \"tfirst\": true"
     var points = call.out_shape.d[0]
     var n = call.out_shape.d[1]
     var y0_at = call.array("y0")
@@ -314,10 +344,12 @@ def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
         args_kept = r.keep_input(args_at)
     var g = r.gradient()
     var augmented = _made(String("adjoint") if time_first else String("adjoint:y"), program)
-    var members = String("\"func\": ") + augmented + ", " + rule_mark(String("y0"), 0) + ", " + rule_mark(String("t"), 1)
+    var members = String("\"fun\": ") + augmented + ", " + rule_mark(String("t_span"), 0) + ", "
+    members += rule_mark(String("y0"), 1) + ", " + rule_mark(String("t_eval"), 2)
     if k > 0:
-        members += ", " + rule_mark(String("args"), 2)
-    members += options
+        members += ", " + rule_mark(String("args"), 3)
+    members += ", \"method\": \"LSODA\"" + options
+    r.failed = String(_STOPPED_WORDS)
     var y0_bar = -1
     var args_bar = -1
     ref p = r.backward
@@ -338,19 +370,9 @@ def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
             break  # (the first time is that of y0)
         var state_row = p.narrow(states_kept, 0, i, 1)
         var y_here = p.reshape(state_row, [n])
-        var pieces: List[Int] = [y_here, a]
-        if k > 0:
-            pieces.append(q)
-        var z = p.join(pieces, 0)
         var t_here = p.narrow(times, 0, i, 1)
         var t_before = p.narrow(times, 0, i - 1, 1)
-        var pair = p.join([t_here, t_before], 0)
-        var given: List[Int] = [z, pair]
-        if k > 0:
-            given.append(theta)
-        var solved = p.call(String("integrate.odeint"), given, members, [2, big])
-        var arrived = p.narrow(solved, 0, 1, 1)
-        var flat = p.reshape(arrived, [big])
+        var flat = _one_interval(p, members, t_here, t_before, y_here, a, q, theta, y_at, big)
         a = p.narrow(flat, 0, n, n)
         if k > 0:
             q = p.narrow(flat, 0, 2 * n, k)
@@ -361,6 +383,4 @@ def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     r.give(y0_at, y0_bar)
     if args_bar >= 0:
         r.give(args_at, args_bar)
-    # an integration that stopped before a time answers NaN there (the function's documentation): no derivative
-    r.refuse_answer(False, String(_FAILED_WORDS))
     return True

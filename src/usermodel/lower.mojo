@@ -689,7 +689,7 @@ def um_derived_record(var record: UmRecord, form: String) raises -> UmRecord:
         var params = List[Float32]()
         swap(floats, record.floats)
         swap(params, record.params)
-        var augmented = _adjoint_record(record.ints, floats, params, 0 if form == "adjoint:y" else 1, record.what)
+        var augmented = _adjoint_record(record.ints, floats, params, form == "adjoint:y", record.what)
         record.ints = augmented^
         swap(floats, record.floats)
         swap(params, record.params)
@@ -852,8 +852,9 @@ def _derive_record(xi: List[Int64], rotate: Bool, contract: Bool, what: String) 
 # indexing): three or more parameters appended to the program's own, N (2 n + K) words in all. The nodes that cut z come
 # first and take no float word; the program's own nodes follow with their references moved; the adjoint's nodes come
 # last, so that every float word of the saved program keeps its place and its literal.
-# 'adjoint': the time is input 0 and the state input 1 (integrate.solve_ivp's order); 'adjoint:y': the state is input 0
-# and the time input 1 (integrate.odeint's). Host only, once per lowering; no loop over data.
+# 'adjoint': the saved program takes the time first and the state second (integrate.solve_ivp's order); 'adjoint:y': the
+# state first and the time second (integrate.odeint's). The derived program takes the time first under both names: the
+# backward integration is integrate.solve_ivp's (audit w1100b). Host only, once per lowering; no loop over data.
 
 #: x times this, cut to [0, 1], twice, is 1 for every x above 0 (a subnormal included) and 0 for every other: the step
 #: that the derivative of relu, abs, minimum and maximum is, written with scale, maximum and minimum
@@ -1216,11 +1217,17 @@ def _adj_matmul(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int]):
         _adj_give(b, adj, y, to_y)
 
 
-def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_at: Int,
+def _adj_input(rf: Int, state_first: Bool) -> Int:
+    """Reference rf of the record with its first two inputs in the order (time, state): exchanged when the program takes
+    the state first."""
+    return 1 - rf if state_first and rf >= 0 and rf < 2 else rf
+
+
+def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_first: Bool,
                     what: String) raises -> List[Int64]:
     """The ADJOINT FORM of a program record (the note above): the record's words; `floats` gains the float words of the
-    nodes added and `params` the constant matrices. `state_at`: which input is the state (1: the time is input 0; 0: the
-    time is input 1)."""
+    nodes added and `params` the constant matrices. `state_first`: the record's input 0 is the state and its input 1 the
+    time; the derived record's inputs are the time, z and args' under either order."""
     var r = _Words()
     var version = r.take(xi, what)
     _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
@@ -1239,10 +1246,17 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
             words.append(xi[e])
         in_words.append(words^)
         b.shapes.append(sh)
-    var time_at = 1 - state_at
-    if b.shapes[time_at].count() != 1:
-        raise Error("ValueError: " + what + ": the time is one value, and this program's input " + String(time_at)
-                    + " holds " + String(b.shapes[time_at].count()))
+    if state_first:  # (the first two inputs exchanged here and in every reference: `_adj_input`)
+        var state_words = in_words[0].copy()
+        in_words[0] = in_words[1].copy()
+        in_words[1] = state_words^
+        var held_shape = b.shapes[0]
+        b.shapes[0] = b.shapes[1]
+        b.shapes[1] = held_shape
+    var state_at = 1
+    if b.shapes[0].count() != 1:
+        raise Error("ValueError: " + what + ": the time is one value, and this program's input "
+                    + String(1 if state_first else 0) + " holds " + String(b.shapes[0].count()))
     var state_shape = b.shapes[state_at]
     var n = state_shape.count()
     var k_total = 0
@@ -1253,6 +1267,10 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     if version != 1:
         for _ in range(n_in):  # small-loop(the program's inputs)
             kinds.append(Int64(r.take(xi, what)))
+        if state_first:
+            var held_kind = kinds[0]
+            kinds[0] = kinds[1]
+            kinds[1] = held_kind
     var n_p = r.take(xi, what)
     _need(n_p >= 0, what, -1, "a damaged parameter count")
     var shapes_from = r.at
@@ -1318,6 +1336,7 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
         for _ in range(na):  # small-loop(a node's input refs)
             var rf = r.take(xi, what)
             _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
+            rf = _adj_input(rf, state_first)
             if rf == state_at:
                 rf = y_value
             elif rf >= n_in:
@@ -1342,6 +1361,7 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
         raise Error("ValueError: " + what + ": a user model's program has exactly one output, not " + String(n_out))
     var answer = r.take(xi, what)
     _need(answer >= -n_p and answer < n_in + nn, what, -1, "the output names no value of the program")
+    answer = _adj_input(answer, state_first)
     if answer == state_at:
         answer = y_value
     elif answer >= n_in:

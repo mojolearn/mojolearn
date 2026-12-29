@@ -160,7 +160,8 @@ the one from below (from above, one more step of no length would follow).
     before the steps.
   THE STEP COUNT. A rule's program is bound once per node, output, shapes and (here) step count, as every rule's, and
     holds the steps one after another. A custom operation's program may hold no loop (autograd/nn_cbw.mojo
-    `_check_program`: no scan, so that no function reaches itself).
+    `_check_program`: no scan, so that no function reaches itself). So the memory grows with the steps, and past
+    DISCRETE_STEPS a backward is refused in words that name the bounded form, adjoint='continuous'.
 
 THE CONDITIONS, AND WHERE THEY ARE REFUSED. The theorem holds at a CONVERGED solution with a NONSINGULAR system:
   - `fn_solver_unmet` reads the call's own `success` when the node runs in a recording session;
@@ -1716,6 +1717,24 @@ def _tableau(method: String, dense: Bool) -> _Tableau:
     return t^
 
 
+#: the most steps a DISCRETE adjoint replays (audit w1100b; module note THE STEP COUNT). A rule's program has no loop, so it
+#: holds every step written out: about 60 (RK23) to 400 (DOP853) nodes a step, 'Radau' 150 in the backward and 80 in the
+#: forward, at some 200 bytes of host words a node. At 2^13 steps that is between 100 and 650 MB of program for one
+#: binding, beside the steps' rows; past it the backward is refused in words that name the bounded form
+comptime DISCRETE_STEPS = 8192
+
+
+def too_many_steps(mut r: RuleBuild, steps: Int) raises -> Bool:
+    """Whether a solve of `steps` steps is past DISCRETE_STEPS; its backward is then refused, in words. Once per binding."""
+    if steps <= DISCRETE_STEPS:
+        return False
+    _refuse_always(r, String("the solve took ") + String(steps) + " steps, and the discrete adjoint, which keeps every step "
+                   + "and writes each out in its backward, replays at most " + String(DISCRETE_STEPS) + ": ask "
+                   + "adjoint='continuous', the bounded-memory form, which integrates the adjoint equations backward and "
+                   + "keeps no step (t_eval=[tf] when the end alone is needed)")
+    return True
+
+
 def _weighted(mut p: RuleProgram, terms: List[Int], weights: List[Float32], first: Int, count: Int) raises -> Int:
     """sum over l < count of weights[first + l] * terms[l], added in ascending l; a zero weight's term is left out.
     -1: no term."""
@@ -1832,6 +1851,8 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         stepped = True
     if steps < 1:
         return False
+    if too_many_steps(r, steps):
+        return True
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
     # FORWARD: what the backward replays is kept; nothing else
     var since_kept = -1   # the steps' times since t0, (steps + 1,), when the call did not answer its steps
@@ -2158,8 +2179,15 @@ def fn_solver_extent(rule: Int, rec: FnRecord) raises -> Int:
 
 def fn_solver_unmet(rule: Int, rec: FnRecord) raises -> String:
     """The condition of solver rule `rule` that the call `rec` describes does not meet, in words, "" when it meets it
-    (module note THE CONDITIONS): a solve that did not converge (the call's own `success`). Once per solver node that
-    carries a gradient."""
+    (module note THE CONDITIONS): a solve that did not converge (the call's own `success`); odeint, which answers no such
+    word, says it in its notice (audit w1100b: the row of the time it stopped before holds a finite state, so the answer
+    itself does not show it). Once per solver node that carries a gradient."""
+    if rule == FN_RULE_ODEINT:
+        for k in range(len(rec.notices)):  # small-loop(one call's warnings: none to three)
+            if "The integration stopped before the last time" in rec.notices[k]:
+                return String("the integration did not reach every time it was asked at, and the derivative is that of a "
+                              + "completed integration")
+        return String("")
     for k in range(len(rec.out_names)):  # small-loop(the call's outputs: name compares only)
         if rec.out_names[k] != "success" or k >= len(rec.outs) or rec.outs[k].result == 0:
             continue

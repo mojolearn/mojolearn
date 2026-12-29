@@ -356,6 +356,7 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     swap(backward, build.backward.p)
     swap(saved, build.saved)
     guard = FnGuard()
+    guard.failed = build.failed.copy()
     if build.guard_text.byte_length() > 0:
         guard.text = build.guard_text.copy()
         swap(guard.program, build.guard.p)

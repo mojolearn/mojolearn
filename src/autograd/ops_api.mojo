@@ -6464,16 +6464,29 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         swap(held, self.cbw_tape)
         swap(held, self.tape)
         var temps = List[Int]()
+        var failure = String("")  # audit w1100b: `CbwOp.failed` and the error itself
         try:
             self.tape.reset()
             self.tape.no_grad()
             self._cbw_run_backward(op, rec, upstream, gradients, temps)
+        except error:
+            if op.failed.byte_length() == 0:
+                raise error^
+            failure = op.failed + ". The error: " + String(error)
         finally:
             self._drop_temps(temps)
             swap(held, self.tape)
             swap(held, self.cbw_tape)
             swap(op, self.cbw.ops[oi])
             swap(rec, self.cbw.records[ri])
+        if failure.byte_length() > 0:
+            # (one length test a custom node's backward) this node wrote no gradient (`_cbw_run_backward` copies them out
+            # last), and what other branches of the graph had already added to a leaf is half a sum: every leaf's is
+            # forgotten, so that it reads as "no gradient" and never as a number
+            for i in range(len(self.tape._nodes)):  # driver-loop: over graph nodes, on the way to the error
+                if self.tape._nodes[i].requires_grad:
+                    self.tape._nodes[i].grad_ready = False
+            raise Error(failure)
 
     def _cbw_run_backward(
         mut self, op: CbwOp, rec: CbwRecord, upstream: FP, gradients: List[FP], mut temps: List[Int],
@@ -8069,7 +8082,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var ruled = fn_rule_programs(rule, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
                                      plan.array_inputs, in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0],
                                      extent, forward, backward, saved, guard)
-        var oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
+        var op = cbw_bind(forward^, backward^, saved, 1)
+        if ruled and guard.failed.byte_length() > 0:  # (audit w1100b; one length test, once per binding)
+            op.failed = String("ValueError: backward: the function '") + plan.name + "': " + guard.failed
+        var oi = self.cbw.add(op^)
         plan.bound_sigs.append(sig)
         plan.bound_ops.append(oi)
         plan.bound_ruled.append(ruled)

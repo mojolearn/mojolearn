@@ -1,0 +1,11 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1727,6 +1727,6 @@
+ def too_many_steps(mut r: RuleBuild, steps: Int) raises -> Bool:
+     """Whether a solve of `steps` steps is past DISCRETE_STEPS; its backward is then refused, in words. Once per binding."""
+-    if steps <= DISCRETE_STEPS:
++    if steps >= 0:  # SABOTAGE w1100b-steps-unbounded: no count of steps is past the limit
+         return False
+     _refuse_always(r, String("the solve took ") + String(steps) + " steps, and the discrete adjoint, which keeps every step "
+                    + "and writes each out in its backward, replays at most " + String(DISCRETE_STEPS) + ": ask "
