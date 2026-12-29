@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 127690089895504021
+const schemaHash int64 = 190552870690758777
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2780,6 +2780,11 @@ func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// SparseCoef returns the fitted attribute sparse_coef_: The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ElasticNet) SparseCoef() (Output, error) {
+	return attributeNested(modelOf(e), "sparse_coef_")
+}
+
 // DualGap returns the fitted attribute dual_gap_: The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.
 func (e *ElasticNet) DualGap() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "dual_gap_")
@@ -2798,7 +2803,7 @@ func (e *ElasticNet) FortranCopied() (uint8, error) {
 var elasticNetPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var elasticNetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var elasticNetInfo = &estimatorInfo{name: "ElasticNet", params: paramsOf[ElasticNetParams], wrap: wrapAs[ElasticNet], fit: elasticNetFitMethod, methods: []*methodInfo{elasticNetFitMethod, elasticNetPredictMethod, elasticNetScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "dual_gap_", "n_features_in_", "input_copied_", "fortran_copied_"}}
+var elasticNetInfo = &estimatorInfo{name: "ElasticNet", params: paramsOf[ElasticNetParams], wrap: wrapAs[ElasticNet], fit: elasticNetFitMethod, methods: []*methodInfo{elasticNetFitMethod, elasticNetPredictMethod, elasticNetScoreMethod}, attributes: []string{"coef_", "sparse_coef_", "intercept_", "n_iter_", "dual_gap_", "n_features_in_", "input_copied_", "fortran_copied_"}}
 
 // Lasso is Linear regression with an l1 penalty, fitted by coordinate descent.
 //
@@ -2857,6 +2862,9 @@ func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// SparseCoef returns the fitted attribute sparse_coef_: The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Lasso) SparseCoef() (Output, error) { return attributeNested(modelOf(e), "sparse_coef_") }
+
 // DualGap returns the fitted attribute dual_gap_: The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.
 func (e *Lasso) DualGap() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "dual_gap_")
@@ -2875,7 +2883,7 @@ func (e *Lasso) FortranCopied() (uint8, error) {
 var lassoPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var lassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var lassoInfo = &estimatorInfo{name: "Lasso", params: paramsOf[LassoParams], wrap: wrapAs[Lasso], fit: lassoFitMethod, methods: []*methodInfo{lassoFitMethod, lassoPredictMethod, lassoScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "dual_gap_", "n_features_in_", "input_copied_", "fortran_copied_"}}
+var lassoInfo = &estimatorInfo{name: "Lasso", params: paramsOf[LassoParams], wrap: wrapAs[Lasso], fit: lassoFitMethod, methods: []*methodInfo{lassoFitMethod, lassoPredictMethod, lassoScoreMethod}, attributes: []string{"coef_", "sparse_coef_", "intercept_", "n_iter_", "dual_gap_", "n_features_in_", "input_copied_", "fortran_copied_"}}
 
 // Cholesky is Cholesky factorization `A + jitter * I = L @ L.T` of a symmetric positive-definite matrix, then solves.
 //
@@ -6127,6 +6135,9 @@ func (e *KernelDensity) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_fit_X")
 }
 
+// Tree returns the fitted attribute tree_: The tree of the training rows and their weights: a BallTree for algorithm='ball_tree', a KDTree for 'kd_tree', and for 'auto' a KDTree, or a BallTree for a metric that a KDTree does not take. Built when it is read. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *KernelDensity) Tree() (Outputs, error) { return modelOf(e).AttributeResult("tree_") }
+
 // SampleWeight returns the fitted attribute _sample_weight: The training weights (empty when fit had none).
 func (e *KernelDensity) SampleWeight() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_sample_weight")
@@ -6140,7 +6151,7 @@ func (e *KernelDensity) Bandwidth() (float64, error) {
 var kernelDensityScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelDensityScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var kernelDensityInfo = &estimatorInfo{name: "KernelDensity", params: paramsOf[KernelDensityParams], wrap: wrapAs[KernelDensity], fit: kernelDensityFitMethod, methods: []*methodInfo{kernelDensityFitMethod, kernelDensityScoreSamplesMethod, kernelDensityScoreMethod, kernelDensitySampleMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "_sample_weight", "n_features_in_", "bandwidth_"}}
+var kernelDensityInfo = &estimatorInfo{name: "KernelDensity", params: paramsOf[KernelDensityParams], wrap: wrapAs[KernelDensity], fit: kernelDensityFitMethod, methods: []*methodInfo{kernelDensityFitMethod, kernelDensityScoreSamplesMethod, kernelDensityScoreMethod, kernelDensitySampleMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "tree_", "_sample_weight", "n_features_in_", "bandwidth_"}}
 
 // DBSCAN is Density-based clustering (DBSCAN).
 //
@@ -7643,10 +7654,11 @@ var rFEInfo = &estimatorInfo{name: "RFE", params: paramsOf[RFEParams], wrap: wra
 //
 // Make it with NewSelectFromModel; its parameters are the fields of SelectFromModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSelectFromModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSelectFromModel makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSelectFromModelFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectFromModelGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, PartialFit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SelectFromModel struct {
 	*Model
 	cloner[SelectFromModel]
+	partialFitXY
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
@@ -7671,7 +7683,7 @@ type SelectFromModelGetFeatureNamesOutArgs struct {
 }
 
 func (e *SelectFromModel) bind(m *Model) {
-	*e = SelectFromModel{m, cloner[SelectFromModel]{m}, transformer[*Matrix[float32]]{m, selectFromModelTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFromModelInverseTransformMethod}, namer{m, selectFromModelGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SelectFromModel{m, cloner[SelectFromModel]{m}, partialFitXY{m, selectFromModelPartialFitMethod}, transformer[*Matrix[float32]]{m, selectFromModelTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFromModelInverseTransformMethod}, namer{m, selectFromModelGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // SelectFromModelIn makes a SelectFromModel in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -7748,6 +7760,11 @@ func (e *SelectFromModel) Threshold() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "threshold_")
 }
 
+// MaxFeatures returns the fitted attribute max_features_: The most features the selection keeps, max_features. Raises AttributeError when max_features is None. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *SelectFromModel) MaxFeatures() (Outputs, error) {
+	return modelOf(e).AttributeResult("max_features_")
+}
+
 // Estimator returns the fitted attribute estimator_: The estimator fitted on every column, whose importances the selection reads. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *SelectFromModel) Estimator() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimator_")
@@ -7763,11 +7780,12 @@ func (e *SelectFromModel) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
+var selectFromModelPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var selectFromModelTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var selectFromModelInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var selectFromModelGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectFromModelGetFeatureNamesOutArgs]}
 
-var selectFromModelInfo = &estimatorInfo{name: "SelectFromModel", params: paramsOf[SelectFromModelParams], wrap: wrapAs[SelectFromModel], fit: selectFromModelFitMethod, methods: []*methodInfo{selectFromModelFitMethod, selectFromModelTransformMethod, selectFromModelInverseTransformMethod, selectFromModelFitTransformMethod, selectFromModelGetSupportMethod, selectFromModelGetSupportIndicesMethod, selectFromModelGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "threshold_", "estimator_", "_support_mask", "numeric_mode_"}}
+var selectFromModelInfo = &estimatorInfo{name: "SelectFromModel", params: paramsOf[SelectFromModelParams], wrap: wrapAs[SelectFromModel], fit: selectFromModelFitMethod, methods: []*methodInfo{selectFromModelFitMethod, selectFromModelPartialFitMethod, selectFromModelTransformMethod, selectFromModelInverseTransformMethod, selectFromModelFitTransformMethod, selectFromModelGetSupportMethod, selectFromModelGetSupportIndicesMethod, selectFromModelGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "threshold_", "max_features_", "estimator_", "_support_mask", "numeric_mode_"}}
 
 // RFECV is Recursive feature elimination with the number of features chosen by cross-validation.
 //
@@ -8185,8 +8203,16 @@ func (e *VotingClassifier) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
-// NamedEstimators returns the fitted attribute named_estimators_: The fitted clones by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// Le returns the fitted attribute le_: The fitted LabelEncoder of y: it turns the labels into the integer codes that the estimators are fitted on, and codes into labels. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *VotingClassifier) Le() (Outputs, error) { return modelOf(e).AttributeResult("le_") }
+
+// NamedEstimators returns the fitted attribute named_estimators: The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *VotingClassifier) NamedEstimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_estimators")
+}
+
+// NamedEstimatorsAttr returns the fitted attribute named_estimators_: The fitted clones by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *VotingClassifier) NamedEstimatorsAttr() (Outputs, error) {
 	return modelOf(e).AttributeResult("named_estimators_")
 }
 
@@ -8202,7 +8228,7 @@ var votingClassifierTransformMethod = &methodInfo{name: "transform", op: opTrans
 var votingClassifierFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var votingClassifierGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[VotingClassifierGetFeatureNamesOutArgs]}
 
-var votingClassifierInfo = &estimatorInfo{name: "VotingClassifier", params: paramsOf[VotingClassifierParams], wrap: wrapAs[VotingClassifier], fit: votingClassifierFitMethod, methods: []*methodInfo{votingClassifierFitMethod, votingClassifierPredictMethod, votingClassifierPredictProbaMethod, votingClassifierScoreMethod, votingClassifierTransformMethod, votingClassifierFitTransformMethod, votingClassifierGetFeatureNamesOutMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimators_", "named_estimators_", "_vote_form"}}
+var votingClassifierInfo = &estimatorInfo{name: "VotingClassifier", params: paramsOf[VotingClassifierParams], wrap: wrapAs[VotingClassifier], fit: votingClassifierFitMethod, methods: []*methodInfo{votingClassifierFitMethod, votingClassifierPredictMethod, votingClassifierPredictProbaMethod, votingClassifierScoreMethod, votingClassifierTransformMethod, votingClassifierFitTransformMethod, votingClassifierGetFeatureNamesOutMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimators_", "le_", "named_estimators", "named_estimators_", "_vote_form"}}
 
 // VotingRegressor is Average the predictions of several regressors.
 //
@@ -8259,8 +8285,13 @@ func (e *VotingRegressor) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
-// NamedEstimators returns the fitted attribute named_estimators_: The fitted clones by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NamedEstimators returns the fitted attribute named_estimators: The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *VotingRegressor) NamedEstimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_estimators")
+}
+
+// NamedEstimatorsAttr returns the fitted attribute named_estimators_: The fitted clones by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *VotingRegressor) NamedEstimatorsAttr() (Outputs, error) {
 	return modelOf(e).AttributeResult("named_estimators_")
 }
 
@@ -8275,18 +8306,19 @@ var votingRegressorTransformMethod = &methodInfo{name: "transform", op: opTransf
 var votingRegressorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var votingRegressorGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[VotingRegressorGetFeatureNamesOutArgs]}
 
-var votingRegressorInfo = &estimatorInfo{name: "VotingRegressor", params: paramsOf[VotingRegressorParams], wrap: wrapAs[VotingRegressor], fit: votingRegressorFitMethod, methods: []*methodInfo{votingRegressorFitMethod, votingRegressorPredictMethod, votingRegressorScoreMethod, votingRegressorTransformMethod, votingRegressorFitTransformMethod, votingRegressorGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "_vote_form"}}
+var votingRegressorInfo = &estimatorInfo{name: "VotingRegressor", params: paramsOf[VotingRegressorParams], wrap: wrapAs[VotingRegressor], fit: votingRegressorFitMethod, methods: []*methodInfo{votingRegressorFitMethod, votingRegressorPredictMethod, votingRegressorScoreMethod, votingRegressorTransformMethod, votingRegressorFitTransformMethod, votingRegressorGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators", "named_estimators_", "_vote_form"}}
 
 // StackingClassifier is Stack classifiers and train a final classifier on their cross-validated outputs.
 //
 // Make it with NewStackingClassifier; its parameters are the fields of StackingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreStackingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadStackingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadStackingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's StackingClassifierGetFeatureNamesOutArgs.
 //
-// The X of Fit, Predict, PredictProba, Score, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, DecisionFunction, Score, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type StackingClassifier struct {
 	*Model
 	cloner[StackingClassifier]
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
 	scorerXY
 	transformer[*Matrix[float64]]
 	namer
@@ -8309,7 +8341,7 @@ type StackingClassifierGetFeatureNamesOutArgs struct {
 }
 
 func (e *StackingClassifier) bind(m *Model) {
-	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, stackingClassifierDecisionFunctionMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // StackingClassifierIn makes a StackingClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -8337,8 +8369,13 @@ func (e *StackingClassifier) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
-// NamedEstimators returns the fitted attribute named_estimators_: The fitted members by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NamedEstimators returns the fitted attribute named_estimators: The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *StackingClassifier) NamedEstimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_estimators")
+}
+
+// NamedEstimatorsAttr returns the fitted attribute named_estimators_: The fitted members by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *StackingClassifier) NamedEstimatorsAttr() (Outputs, error) {
 	return modelOf(e).AttributeResult("named_estimators_")
 }
 
@@ -8364,12 +8401,13 @@ func (e *StackingClassifier) VoteForm() ([]float64, error) {
 
 var stackingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var stackingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var stackingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var stackingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var stackingClassifierTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var stackingClassifierGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[StackingClassifierGetFeatureNamesOutArgs]}
 var stackingClassifierFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", params: paramsOf[StackingClassifierParams], wrap: wrapAs[StackingClassifier], fit: stackingClassifierFitMethod, methods: []*methodInfo{stackingClassifierFitMethod, stackingClassifierPredictMethod, stackingClassifierPredictProbaMethod, stackingClassifierScoreMethod, stackingClassifierTransformMethod, stackingClassifierGetFeatureNamesOutMethod, stackingClassifierFitTransformMethod}, attributes: []string{"classes_", "n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "execution_", "_vote_form"}}
+var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", params: paramsOf[StackingClassifierParams], wrap: wrapAs[StackingClassifier], fit: stackingClassifierFitMethod, methods: []*methodInfo{stackingClassifierFitMethod, stackingClassifierPredictMethod, stackingClassifierPredictProbaMethod, stackingClassifierDecisionFunctionMethod, stackingClassifierScoreMethod, stackingClassifierTransformMethod, stackingClassifierGetFeatureNamesOutMethod, stackingClassifierFitTransformMethod}, attributes: []string{"classes_", "n_features_in_", "estimators_", "named_estimators", "named_estimators_", "final_estimator_", "stack_method_", "execution_", "_vote_form"}}
 
 // StackingRegressor is Stack regressors and train a final regressor on their cross-validated outputs.
 //
@@ -8428,8 +8466,13 @@ func (e *StackingRegressor) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
-// NamedEstimators returns the fitted attribute named_estimators_: The fitted members by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NamedEstimators returns the fitted attribute named_estimators: The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *StackingRegressor) NamedEstimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_estimators")
+}
+
+// NamedEstimatorsAttr returns the fitted attribute named_estimators_: The fitted members by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *StackingRegressor) NamedEstimatorsAttr() (Outputs, error) {
 	return modelOf(e).AttributeResult("named_estimators_")
 }
 
@@ -8459,7 +8502,7 @@ var stackingRegressorTransformMethod = &methodInfo{name: "transform", op: opTran
 var stackingRegressorGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[StackingRegressorGetFeatureNamesOutArgs]}
 var stackingRegressorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", params: paramsOf[StackingRegressorParams], wrap: wrapAs[StackingRegressor], fit: stackingRegressorFitMethod, methods: []*methodInfo{stackingRegressorFitMethod, stackingRegressorPredictMethod, stackingRegressorScoreMethod, stackingRegressorTransformMethod, stackingRegressorGetFeatureNamesOutMethod, stackingRegressorFitTransformMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "execution_", "_vote_form"}}
+var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", params: paramsOf[StackingRegressorParams], wrap: wrapAs[StackingRegressor], fit: stackingRegressorFitMethod, methods: []*methodInfo{stackingRegressorFitMethod, stackingRegressorPredictMethod, stackingRegressorScoreMethod, stackingRegressorTransformMethod, stackingRegressorGetFeatureNamesOutMethod, stackingRegressorFitTransformMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators", "named_estimators_", "final_estimator_", "stack_method_", "execution_", "_vote_form"}}
 
 // OneVsRestClassifier is Multiclass classification with one binary classifier per class.
 //
@@ -9346,6 +9389,16 @@ func (e *ExtraTreesClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimator returns the fitted attribute estimator_: The unfitted extremely randomized tree, with its default settings, that the forest's trees are made from. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ExtraTreesClassifier) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreesClassifier) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeClassifier with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeClassifier) per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *ExtraTreesClassifier) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -9374,7 +9427,7 @@ func (e *ExtraTreesClassifier) NClassesPerOutput() ([]int64, error) {
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierDecisionPathMethod, extraTreesClassifierPredictLogProbaMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_decision_function_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
+var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierDecisionPathMethod, extraTreesClassifierPredictLogProbaMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_decision_function_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimator_", "estimators_samples_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //
@@ -9559,6 +9612,16 @@ func (e *ExtraTreesRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimator returns the fitted attribute estimator_: The unfitted extremely randomized tree, with its default settings, that the forest's trees are made from. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ExtraTreesRegressor) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreesRegressor) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeRegressor) per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *ExtraTreesRegressor) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -9577,7 +9640,7 @@ func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorDecisionPathMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_prediction_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_"}}
+var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorDecisionPathMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_prediction_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimator_", "estimators_samples_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_"}}
 
 // CountVectorizer is Convert a collection of text documents to a sparse matrix of token counts.
 //
@@ -13658,6 +13721,16 @@ func (e *RandomForestClassifier) MissingGoToLeft() ([]uint8, error) {
 	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
 }
 
+// Estimator returns the fitted attribute estimator_: The unfitted decision tree, with its default settings, that the forest's trees are made from. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RandomForestClassifier) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Raises AttributeError when sample or class weights chose the rows, since the fit does not keep the weights. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RandomForestClassifier) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *RandomForestClassifier) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -13696,7 +13769,7 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierDecisionPathMethod, randomForestClassifierPredictLogProbaMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierDecisionPathMethod, randomForestClassifierPredictLogProbaMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "estimator_", "estimators_samples_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
@@ -13880,6 +13953,16 @@ func (e *RandomForestRegressor) MissingGoToLeft() ([]uint8, error) {
 	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
 }
 
+// Estimator returns the fitted attribute estimator_: The unfitted decision tree, with its default settings, that the forest's trees are made from. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RandomForestRegressor) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Raises AttributeError when sample or class weights chose the rows, since the fit does not keep the weights. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RandomForestRegressor) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *RandomForestRegressor) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -13908,7 +13991,7 @@ func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorDecisionPathMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorDecisionPathMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "estimator_", "estimators_samples_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's parameters, by CatBoost's names. A parameter's documented synonyms are taken as aliases, one of them at a time; get_params answers the first name.
 //
@@ -16177,6 +16260,11 @@ func (e *GaussianProcessClassifier) LogMarginalLikelihood(opts ...CallOption) (O
 	return modelOf(e).callResult(gaussianProcessClassifierLogMarginalLikelihoodMethod, nil, nil, opts)
 }
 
+// BaseEstimator returns the fitted attribute base_estimator_: The fitted binary model of a two-class fit. Raises AttributeError past two classes: the binary models are then estimators_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *GaussianProcessClassifier) BaseEstimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("base_estimator_")
+}
+
 // XTrain returns the fitted attribute X_train_: The training inputs.
 func (e *GaussianProcessClassifier) XTrain() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "X_train_")
@@ -16231,7 +16319,7 @@ var gaussianProcessClassifierPredictMethod = &methodInfo{name: "predict", op: op
 var gaussianProcessClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianProcessClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassifier", params: paramsOf[GaussianProcessClassifierParams], wrap: wrapAs[GaussianProcessClassifier], fit: gaussianProcessClassifierFitMethod, methods: []*methodInfo{gaussianProcessClassifierFitMethod, gaussianProcessClassifierPredictMethod, gaussianProcessClassifierPredictProbaMethod, gaussianProcessClassifierLatentMeanAndVarianceMethod, gaussianProcessClassifierLogMarginalLikelihoodMethod, gaussianProcessClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "nb_", "n_features_in_", "y_train_", "L_", "pi_", "W_sr_", "kernel_", "estimators_", "input_copied_"}}
+var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassifier", params: paramsOf[GaussianProcessClassifierParams], wrap: wrapAs[GaussianProcessClassifier], fit: gaussianProcessClassifierFitMethod, methods: []*methodInfo{gaussianProcessClassifierFitMethod, gaussianProcessClassifierPredictMethod, gaussianProcessClassifierPredictProbaMethod, gaussianProcessClassifierLatentMeanAndVarianceMethod, gaussianProcessClassifierLogMarginalLikelihoodMethod, gaussianProcessClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "base_estimator_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "nb_", "n_features_in_", "y_train_", "L_", "pi_", "W_sr_", "kernel_", "estimators_", "input_copied_"}}
 
 // ConstantKernel is Constant kernel: k(x, y) = constant_value for every pair of points.
 //
@@ -17659,6 +17747,10 @@ type HDBSCANMembershipVectorArgs struct {
 	BatchSize Opt[int]    `ml:"batch_size"` // Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive. Default: 4096.
 	Device    Opt[string] `ml:"device"`     // Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side. One of 'cpu', 'gpu'. Default: None.
 }
+type HDBSCANDbscanClusteringArgs struct {
+	CutDistance    Opt[float64] `ml:"cut_distance"`     // The mutual reachability distance at which the hierarchy is cut; merges at this distance or above it are undone. Required.
+	MinClusterSize Opt[int]     `ml:"min_cluster_size"` // Clusters of fewer points are noise, -1. Default: 5.
+}
 type HDBSCANAllPointsMembershipVectorsArgs struct {
 	BatchSize Opt[int]    `ml:"batch_size"` // Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive. Default: 4096.
 	Device    Opt[string] `ml:"device"`     // Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side. One of 'cpu', 'gpu'. Default: None.
@@ -17737,6 +17829,26 @@ var hDBSCANMembershipVectorMethod = &methodInfo{name: "membership_vector", op: o
 // MembershipVector returns the Python method membership_vector's output on X, one row per row of X. Its keyword options: Args(HDBSCANMembershipVectorArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HDBSCAN) MembershipVector(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return answerAs[*Matrix[float32]](modelOf(e).call(hDBSCANMembershipVectorMethod, x, nil, opts))
+}
+
+var hDBSCANDbscanClusteringMethod = &methodInfo{name: "dbscan_clustering", op: opPredict, fitOutput: 0, query: 109, takesY: false, noX: true, result: true, args: argsOf[HDBSCANDbscanClusteringArgs]}
+
+// DbscanClustering: The clusters of the training points when the fitted hierarchy is cut at one
+// distance, as DBSCAN without border points would give them: points joined by a chain of mutual
+// reachability distances below `cut_distance` share a cluster. An int32 array with one label per
+// row the fit saw, -1 for the points of a cluster smaller than `min_cluster_size`. Clusters are
+// numbered from 0 in the order of their first rows; scikit-learn forms the same clusters and may
+// number them in another order. Needs a clusterer fitted with gen_min_span_tree=True; raises
+// ValueError otherwise.
+//
+// Keyword options (Keyword(name, value)):
+//   - cut_distance: The mutual reachability distance at which the hierarchy is cut; merges at this
+//     distance or above it are undone (required).
+//   - min_cluster_size: Clusters of fewer points are noise, -1 (default 5).
+//
+// DbscanClustering returns the Python method dbscan_clustering: its outputs by name (dbscan_clustering), each read once from the core's RESULT. Its keyword options: Args(HDBSCANDbscanClusteringArgs{...}), or Arg(name, v) by name.
+func (e *HDBSCAN) DbscanClustering(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(hDBSCANDbscanClusteringMethod, nil, nil, opts)
 }
 
 var hDBSCANAllPointsMembershipVectorsMethod = &methodInfo{name: "all_points_membership_vectors", op: opTransform, fitOutput: 0, query: 106, takesY: false, noX: true, result: true, args: argsOf[HDBSCANAllPointsMembershipVectorsArgs]}
@@ -17845,7 +17957,7 @@ func (e *HDBSCAN) IndexIntoChildren() ([]int32, error) {
 
 var hDBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "minimum_spanning_tree_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
+var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANDbscanClusteringMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "minimum_spanning_tree_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
 
 // AgglomerativeClustering is Hierarchical clustering by merging the closest pairs of clusters.
 //
@@ -18006,6 +18118,11 @@ func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
+// Estimator returns the fitted attribute estimator_: The unfitted ExtraTreeRegressor that the isolation trees are made from: one random feature and one random threshold a node, with the forest's random_state. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *IsolationForest) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
 // EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *IsolationForest) EstimatorsSamples() (Output, error) {
 	return attributeNested(modelOf(e), "estimators_samples_")
@@ -18061,7 +18178,7 @@ var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function
 var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-var isolationForestInfo = &estimatorInfo{name: "IsolationForest", params: paramsOf[IsolationForestParams], wrap: wrapAs[IsolationForest], fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"estimators_samples_", "estimators_", "estimators_features_", "_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
+var isolationForestInfo = &estimatorInfo{name: "IsolationForest", params: paramsOf[IsolationForestParams], wrap: wrapAs[IsolationForest], fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"estimator_", "estimators_samples_", "estimators_", "estimators_features_", "_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
 
 // Nystroem is Approximate a kernel map with the Nystroem method.
 //
@@ -18597,7 +18714,7 @@ type LinearRegression struct {
 type LinearRegressionParams struct {
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: True.
-	Tol          Opt[float64] `ml:"tol"`           // scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data. Default: 1e-06.
+	Tol          Opt[float64] `ml:"tol"`           // The size, relative to the largest, at or below which a singular value of X counts as zero in rank_. The coefficients are solved with a cut of their own, the rounding of float32 arithmetic, and do not change with it (scikit-learn's solver takes tol as its cut). Default: 1e-06.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: None.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X. Default: False.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -18625,6 +18742,16 @@ func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Singular returns the fitted attribute singular_: The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Computed when it is first read, from what the fit kept. For one target with at most as many rows as features, or with more than 511 features, they come from the Gram matrix the fit solves by, where a value below sqrt(p / 2**23) times the largest, p = min(n_samples, n_features), is rounding. Raises AttributeError after a fit with positive=True, as scikit-learn.
+func (e *LinearRegression) Singular() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "singular_")
+}
+
+// Rank returns the fitted attribute rank_: The rank of that matrix: how many singular values are above c times the largest, c the larger of `tol` and the rounding of float32 arithmetic: p / 2**23 for p = min(n_samples, n_features), and its square root where the fit solves by the Gram matrix (see `singular_`). A singular value between `tol` and that rounding counts in scikit-learn, which computes in float64 for a float64 X, and not here. Raises AttributeError after a fit with positive=True, as scikit-learn.
+func (e *LinearRegression) Rank() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "rank_")
+}
+
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
 func (e *LinearRegression) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
@@ -18633,7 +18760,7 @@ func (e *LinearRegression) InputCopied() (uint8, error) {
 var linearRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var linearRegressionInfo = &estimatorInfo{name: "LinearRegression", params: paramsOf[LinearRegressionParams], wrap: wrapAs[LinearRegression], fit: linearRegressionFitMethod, methods: []*methodInfo{linearRegressionFitMethod, linearRegressionPredictMethod, linearRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "n_features_in_", "input_copied_"}}
+var linearRegressionInfo = &estimatorInfo{name: "LinearRegression", params: paramsOf[LinearRegressionParams], wrap: wrapAs[LinearRegression], fit: linearRegressionFitMethod, methods: []*methodInfo{linearRegressionFitMethod, linearRegressionPredictMethod, linearRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "singular_", "rank_", "n_features_in_", "input_copied_"}}
 
 // Ridge is Linear least squares with l2 regularization.
 //
@@ -18754,6 +18881,27 @@ func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left
+// out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction
+// stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError
+// before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *LinearSVC) Sparsify(opts ...CallOption) (*LinearSVC, error) {
+	return selfOr(e, modelOf(e).callSelf(linearSVCSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *LinearSVC) Densify(opts ...CallOption) (*LinearSVC, error) {
+	return selfOr(e, modelOf(e).callSelf(linearSVCDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *LinearSVC) CoefCsr() (Output, error) { return attributeNested(modelOf(e), "coef_") }
+
 // History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration of each one-vs-rest machine, the machines in the order of `classes_` (one machine, for classes_[1], with two classes), and five columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the loss's own norm: half the squared Euclidean norm for the squared losses, the 1-norm for the absolute-value ones; of the pseudo-gradient with penalty='l1'), the accepted line-search step, the number of objective evaluations the line search made, and the index in `classes_` of the class the machine separates from the rest. None when `store_history` is False.
 func (e *LinearSVC) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
@@ -18774,11 +18922,13 @@ func (e *LinearSVC) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
 }
 
+var linearSVCSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var linearSVCDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var linearSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var linearSVCInfo = &estimatorInfo{name: "LinearSVC", params: paramsOf[LinearSVCParams], wrap: wrapAs[LinearSVC], fit: linearSVCFitMethod, methods: []*methodInfo{linearSVCFitMethod, linearSVCDecisionFunctionMethod, linearSVCPredictMethod, linearSVCScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "objective_", "retcode_", "classes_", "n_features_in_", "input_copied_"}}
+var linearSVCInfo = &estimatorInfo{name: "LinearSVC", params: paramsOf[LinearSVCParams], wrap: wrapAs[LinearSVC], fit: linearSVCFitMethod, methods: []*methodInfo{linearSVCFitMethod, linearSVCSparsifyMethod, linearSVCDensifyMethod, linearSVCDecisionFunctionMethod, linearSVCPredictMethod, linearSVCScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "objective_", "retcode_", "classes_", "n_features_in_", "input_copied_"}}
 
 // LinearSVR is Linear support vector regression.
 //
@@ -22396,6 +22546,29 @@ func (e *LogisticRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left
+// out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction
+// stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError
+// before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *LogisticRegression) Sparsify(opts ...CallOption) (*LogisticRegression, error) {
+	return selfOr(e, modelOf(e).callSelf(logisticRegressionSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *LogisticRegression) Densify(opts ...CallOption) (*LogisticRegression, error) {
+	return selfOr(e, modelOf(e).callSelf(logisticRegressionDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *LogisticRegression) CoefCsr() (Output, error) {
+	return attributeNested(modelOf(e), "coef_")
+}
+
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *LogisticRegression) Objective() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "objective_")
@@ -22416,13 +22589,15 @@ func (e *LogisticRegression) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
 }
 
+var logisticRegressionSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var logisticRegressionDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var logisticRegressionDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 var logisticRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", params: paramsOf[LogisticRegressionParams], wrap: wrapAs[LogisticRegression], fit: logisticRegressionFitMethod, methods: []*methodInfo{logisticRegressionFitMethod, logisticRegressionDecisionFunctionMethod, logisticRegressionPredictMethod, logisticRegressionPredictProbaMethod, logisticRegressionPredictLogProbaMethod, logisticRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "history_", "classes_", "n_features_in_", "input_copied_"}}
+var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", params: paramsOf[LogisticRegressionParams], wrap: wrapAs[LogisticRegression], fit: logisticRegressionFitMethod, methods: []*methodInfo{logisticRegressionFitMethod, logisticRegressionSparsifyMethod, logisticRegressionDensifyMethod, logisticRegressionDecisionFunctionMethod, logisticRegressionPredictMethod, logisticRegressionPredictProbaMethod, logisticRegressionPredictLogProbaMethod, logisticRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "history_", "classes_", "n_features_in_", "input_copied_"}}
 
 // QNRegressor is Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
 //
@@ -24602,6 +24777,11 @@ func (e *MultiTaskElasticNet) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// SparseCoef returns the fitted attribute sparse_coef_: The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MultiTaskElasticNet) SparseCoef() (Output, error) {
+	return attributeNested(modelOf(e), "sparse_coef_")
+}
+
 // DualGap returns the fitted attribute dual_gap_: The duality gap at the end of the fit, divided by the number of rows.
 func (e *MultiTaskElasticNet) DualGap() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "dual_gap_")
@@ -24615,7 +24795,7 @@ func (e *MultiTaskElasticNet) Eps() (float64, error) {
 var multiTaskElasticNetPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var multiTaskElasticNetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var multiTaskElasticNetInfo = &estimatorInfo{name: "MultiTaskElasticNet", params: paramsOf[MultiTaskElasticNetParams], wrap: wrapAs[MultiTaskElasticNet], fit: multiTaskElasticNetFitMethod, methods: []*methodInfo{multiTaskElasticNetFitMethod, multiTaskElasticNetPredictMethod, multiTaskElasticNetScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "dual_gap_", "eps_", "n_features_in_"}}
+var multiTaskElasticNetInfo = &estimatorInfo{name: "MultiTaskElasticNet", params: paramsOf[MultiTaskElasticNetParams], wrap: wrapAs[MultiTaskElasticNet], fit: multiTaskElasticNetFitMethod, methods: []*methodInfo{multiTaskElasticNetFitMethod, multiTaskElasticNetPredictMethod, multiTaskElasticNetScoreMethod}, attributes: []string{"coef_", "sparse_coef_", "intercept_", "n_iter_", "dual_gap_", "eps_", "n_features_in_"}}
 
 // MultiTaskLasso is Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1).
 //
@@ -24667,6 +24847,11 @@ func (e *MultiTaskLasso) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// SparseCoef returns the fitted attribute sparse_coef_: The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MultiTaskLasso) SparseCoef() (Output, error) {
+	return attributeNested(modelOf(e), "sparse_coef_")
+}
+
 // DualGap returns the fitted attribute dual_gap_: The duality gap at the end of the fit, divided by the number of rows.
 func (e *MultiTaskLasso) DualGap() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "dual_gap_")
@@ -24680,7 +24865,7 @@ func (e *MultiTaskLasso) Eps() (float64, error) {
 var multiTaskLassoPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var multiTaskLassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var multiTaskLassoInfo = &estimatorInfo{name: "MultiTaskLasso", params: paramsOf[MultiTaskLassoParams], wrap: wrapAs[MultiTaskLasso], fit: multiTaskLassoFitMethod, methods: []*methodInfo{multiTaskLassoFitMethod, multiTaskLassoPredictMethod, multiTaskLassoScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "dual_gap_", "eps_", "n_features_in_"}}
+var multiTaskLassoInfo = &estimatorInfo{name: "MultiTaskLasso", params: paramsOf[MultiTaskLassoParams], wrap: wrapAs[MultiTaskLasso], fit: multiTaskLassoFitMethod, methods: []*methodInfo{multiTaskLassoFitMethod, multiTaskLassoPredictMethod, multiTaskLassoScoreMethod}, attributes: []string{"coef_", "sparse_coef_", "intercept_", "n_iter_", "dual_gap_", "eps_", "n_features_in_"}}
 
 // MultiTaskElasticNetCV is Multi-task elastic net with alpha (and l1_ratio, when a list is given) chosen by cross-validation along a warm-started regularization path; the best is refitted on all rows.
 //
@@ -29003,6 +29188,24 @@ func (e *Conv2d) LoadStateDict(opts ...CallOption) (*Conv2d, error) {
 	return e, nil
 }
 
+var conv2dResetParametersMethod = &methodInfo{name: "reset_parameters", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false}
+
+// ResetParameters: Draw the weights and the bias again, as PyTorch's: both uniform on (-b, b), b =
+// 1 / sqrt(fan_in), fan_in the inputs of one output channel (in_channels / groups times the
+// kernel's size). The numbers are the next of the sequence that layers made without a seed draw
+// from, the same on every run and every device; they are not the numbers PyTorch's generator gives.
+// The gradients of the last backward are kept. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are replaced in place.
+//
+// ResetParameters runs the Python method reset_parameters (a typed core admission: the values in Python's order, checked by the core).
+func (e *Conv2d) ResetParameters(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(conv2dResetParametersMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 var conv2dPinWeightsMethod = &methodInfo{name: "pin_weights", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: true, result: false}
 
 // PinWeights: Keep the convolution's weights resident on the GPU across calls, uploading them now;
@@ -29132,7 +29335,7 @@ func (e *Conv2d) Padding() (Output, error) { return attributeNested(modelOf(e), 
 // BiasAttr returns the fitted attribute bias: Whether the layer adds a learned bias.
 func (e *Conv2d) BiasAttr() (bool, error) { return attributeBool(modelOf(e), "bias") }
 
-var conv2dInfo = &estimatorInfo{name: "Conv2d", params: paramsOf[Conv2dParams], wrap: wrapAs[Conv2d], fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod, conv2dForwardTensorMethod, conv2dBackwardTensorMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
+var conv2dInfo = &estimatorInfo{name: "Conv2d", params: paramsOf[Conv2dParams], wrap: wrapAs[Conv2d], fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dResetParametersMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod, conv2dForwardTensorMethod, conv2dBackwardTensorMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // Conv1d is 1-D convolution layer, as PyTorch's nn.Conv1d.
 //
@@ -29387,6 +29590,24 @@ func (e *Conv1d) LoadStateDict(opts ...CallOption) (*Conv1d, error) {
 	return e, nil
 }
 
+var conv1dResetParametersMethod = &methodInfo{name: "reset_parameters", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false}
+
+// ResetParameters: Draw the weights and the bias again, as PyTorch's: both uniform on (-b, b), b =
+// 1 / sqrt(fan_in), fan_in the inputs of one output channel (in_channels / groups times the
+// kernel's size). The numbers are the next of the sequence that layers made without a seed draw
+// from, the same on every run and every device; they are not the numbers PyTorch's generator gives.
+// The gradients of the last backward are kept. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are replaced in place.
+//
+// ResetParameters runs the Python method reset_parameters (a typed core admission: the values in Python's order, checked by the core).
+func (e *Conv1d) ResetParameters(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(conv1dResetParametersMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 var conv1dPinWeightsMethod = &methodInfo{name: "pin_weights", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: true, result: false}
 
 // PinWeights: Keep the convolution's weights resident on the GPU across calls, uploading them now;
@@ -29521,7 +29742,7 @@ func (e *Conv1d) Padding() (Output, error) { return attributeNested(modelOf(e), 
 // BiasAttr returns the fitted attribute bias: Whether the layer adds a learned bias.
 func (e *Conv1d) BiasAttr() (bool, error) { return attributeBool(modelOf(e), "bias") }
 
-var conv1dInfo = &estimatorInfo{name: "Conv1d", params: paramsOf[Conv1dParams], wrap: wrapAs[Conv1d], fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod, conv1dForwardTensorMethod, conv1dBackwardTensorMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
+var conv1dInfo = &estimatorInfo{name: "Conv1d", params: paramsOf[Conv1dParams], wrap: wrapAs[Conv1d], fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dResetParametersMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod, conv1dForwardTensorMethod, conv1dBackwardTensorMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // MaxPool2d is 2-D max pooling layer, as PyTorch's nn.MaxPool2d.
 //
@@ -30701,6 +30922,38 @@ func (e *BatchNorm2d) LoadStateDict(opts ...CallOption) (*BatchNorm2d, error) {
 	return e, nil
 }
 
+var batchNorm2dResetParametersMethod = &methodInfo{name: "reset_parameters", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false}
+
+// ResetParameters: Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones
+// and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats`
+// does. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are replaced in place.
+//
+// ResetParameters runs the Python method reset_parameters (a typed core admission: the values in Python's order, checked by the core).
+func (e *BatchNorm2d) ResetParameters(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(batchNorm2dResetParametersMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var batchNorm2dResetRunningStatsMethod = &methodInfo{name: "reset_running_stats", op: opPredict, fitOutput: 0, query: 17, takesY: false, noX: true, result: false}
+
+// ResetRunningStats: Set the running mean to zeros, the running variance to ones and
+// num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing
+// happens. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are replaced in place.
+//
+// ResetRunningStats runs the Python method reset_running_stats (a typed core admission: the values in Python's order, checked by the core).
+func (e *BatchNorm2d) ResetRunningStats(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(batchNorm2dResetRunningStatsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // Weight returns the fitted attribute weight_: The scale per channel.
 func (e *BatchNorm2d) Weight() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "weight_")
@@ -30746,7 +30999,7 @@ func (e *BatchNorm2d) Training() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "training")
 }
 
-var batchNorm2dInfo = &estimatorInfo{name: "BatchNorm2d", params: paramsOf[BatchNorm2dParams], wrap: wrapAs[BatchNorm2d], fit: batchNorm2dFitMethod, methods: []*methodInfo{batchNorm2dTrainMethod, batchNorm2dEvalMethod, batchNorm2dForwardMethod, batchNorm2dBackwardMethod, batchNorm2dForwardTensorMethod, batchNorm2dBackwardTensorMethod, batchNorm2dTransformMethod, batchNorm2dFitMethod, batchNorm2dStateDictMethod, batchNorm2dParametersMethod, batchNorm2dNamedParametersMethod, batchNorm2dLoadStateDictMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
+var batchNorm2dInfo = &estimatorInfo{name: "BatchNorm2d", params: paramsOf[BatchNorm2dParams], wrap: wrapAs[BatchNorm2d], fit: batchNorm2dFitMethod, methods: []*methodInfo{batchNorm2dTrainMethod, batchNorm2dEvalMethod, batchNorm2dForwardMethod, batchNorm2dBackwardMethod, batchNorm2dForwardTensorMethod, batchNorm2dBackwardTensorMethod, batchNorm2dTransformMethod, batchNorm2dFitMethod, batchNorm2dStateDictMethod, batchNorm2dParametersMethod, batchNorm2dNamedParametersMethod, batchNorm2dLoadStateDictMethod, batchNorm2dResetParametersMethod, batchNorm2dResetRunningStatsMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
 
 // BatchNorm1d is Batch normalization layer, as PyTorch's nn.BatchNorm1d.
 //
@@ -31059,6 +31312,38 @@ func (e *BatchNorm1d) LoadStateDict(opts ...CallOption) (*BatchNorm1d, error) {
 	return e, nil
 }
 
+var batchNorm1dResetParametersMethod = &methodInfo{name: "reset_parameters", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false}
+
+// ResetParameters: Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones
+// and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats`
+// does. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are replaced in place.
+//
+// ResetParameters runs the Python method reset_parameters (a typed core admission: the values in Python's order, checked by the core).
+func (e *BatchNorm1d) ResetParameters(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(batchNorm1dResetParametersMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var batchNorm1dResetRunningStatsMethod = &methodInfo{name: "reset_running_stats", op: opPredict, fitOutput: 0, query: 17, takesY: false, noX: true, result: false}
+
+// ResetRunningStats: Set the running mean to zeros, the running variance to ones and
+// num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing
+// happens. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are replaced in place.
+//
+// ResetRunningStats runs the Python method reset_running_stats (a typed core admission: the values in Python's order, checked by the core).
+func (e *BatchNorm1d) ResetRunningStats(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(batchNorm1dResetRunningStatsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // Weight returns the fitted attribute weight_: The scale per channel.
 func (e *BatchNorm1d) Weight() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "weight_")
@@ -31104,7 +31389,7 @@ func (e *BatchNorm1d) Training() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "training")
 }
 
-var batchNorm1dInfo = &estimatorInfo{name: "BatchNorm1d", params: paramsOf[BatchNorm1dParams], wrap: wrapAs[BatchNorm1d], fit: batchNorm1dFitMethod, methods: []*methodInfo{batchNorm1dTrainMethod, batchNorm1dEvalMethod, batchNorm1dForwardMethod, batchNorm1dBackwardMethod, batchNorm1dForwardTensorMethod, batchNorm1dBackwardTensorMethod, batchNorm1dTransformMethod, batchNorm1dFitMethod, batchNorm1dStateDictMethod, batchNorm1dParametersMethod, batchNorm1dNamedParametersMethod, batchNorm1dLoadStateDictMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
+var batchNorm1dInfo = &estimatorInfo{name: "BatchNorm1d", params: paramsOf[BatchNorm1dParams], wrap: wrapAs[BatchNorm1d], fit: batchNorm1dFitMethod, methods: []*methodInfo{batchNorm1dTrainMethod, batchNorm1dEvalMethod, batchNorm1dForwardMethod, batchNorm1dBackwardMethod, batchNorm1dForwardTensorMethod, batchNorm1dBackwardTensorMethod, batchNorm1dTransformMethod, batchNorm1dFitMethod, batchNorm1dStateDictMethod, batchNorm1dParametersMethod, batchNorm1dNamedParametersMethod, batchNorm1dLoadStateDictMethod, batchNorm1dResetParametersMethod, batchNorm1dResetRunningStatsMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
 
 // Dropout2d is Channel dropout layer, as PyTorch's nn.Dropout2d.
 //
@@ -33278,6 +33563,23 @@ func (e *Embedding) SetWeights(weight Array, opts ...CallOption) (*Embedding, er
 	return e, nil
 }
 
+var embeddingResetParametersMethod = &methodInfo{name: "reset_parameters", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false}
+
+// ResetParameters: Draw the embedding table again, as PyTorch's: from N(0, 1), the padding_idx row
+// zero. The numbers are the next of the sequence that layers made without a seed draw from, the
+// same on every run and every device; they are not the numbers PyTorch's generator gives. Returns
+// None.
+//
+// Outputs:
+//   - none: Nothing; the table is replaced in place.
+//
+// ResetParameters runs the Python method reset_parameters (a typed core admission: the values in Python's order, checked by the core).
+func (e *Embedding) ResetParameters(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(embeddingResetParametersMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 var embeddingToDeviceMethod = &methodInfo{name: "to_device", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false, args: argsOf[EmbeddingToDeviceArgs]}
 
 // ToDevice: Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for
@@ -33340,7 +33642,7 @@ func (e *Embedding) PaddingIdx() (*int64, error) {
 	return attributeOptional[int64](modelOf(e), "padding_idx")
 }
 
-var embeddingInfo = &estimatorInfo{name: "Embedding", params: paramsOf[EmbeddingParams], wrap: wrapAs[Embedding], fit: nil, methods: []*methodInfo{embeddingForwardMethod, embeddingBackwardMethod, embeddingSetWeightsMethod, embeddingToDeviceMethod}, attributes: []string{"weight", "num_embeddings", "embedding_dim", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "padding_idx"}}
+var embeddingInfo = &estimatorInfo{name: "Embedding", params: paramsOf[EmbeddingParams], wrap: wrapAs[Embedding], fit: nil, methods: []*methodInfo{embeddingForwardMethod, embeddingBackwardMethod, embeddingSetWeightsMethod, embeddingResetParametersMethod, embeddingToDeviceMethod}, attributes: []string{"weight", "num_embeddings", "embedding_dim", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "padding_idx"}}
 
 // Conv3d is A 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.Conv3d.
 //
@@ -33577,6 +33879,21 @@ func (e *LayerNorm) Backward(x Array, opts ...CallOption) (*Matrix[float32], err
 	return answerAs[*Matrix[float32]](modelOf(e).call(layerNormBackwardMethod, x, nil, opts))
 }
 
+var layerNormResetParametersMethod = &methodInfo{name: "reset_parameters", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false}
+
+// ResetParameters: Set the weight to ones and the bias to zeros, as PyTorch's; a layer without them
+// is left as it is. Returns None.
+//
+// Outputs:
+//   - none: Nothing; the arrays are written in place.
+//
+// ResetParameters runs the Python method reset_parameters (a typed core admission: the values in Python's order, checked by the core).
+func (e *LayerNorm) ResetParameters(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := modelOf(e).callAdmit(layerNormResetParametersMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 var layerNormToDeviceMethod = &methodInfo{name: "to_device", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, args: argsOf[LayerNormToDeviceArgs]}
 
 // ToDevice: Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for
@@ -33677,7 +33994,7 @@ func (e *LayerNorm) BiasGrad() ([]float32, error) {
 // Eps returns the fitted attribute eps: Added to the variance inside the square root.
 func (e *LayerNorm) Eps() (float64, error) { return attributeScalar[float64](modelOf(e), "eps") }
 
-var layerNormInfo = &estimatorInfo{name: "LayerNorm", params: paramsOf[LayerNormParams], wrap: wrapAs[LayerNorm], fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormCallMethod, layerNormBackwardMethod, layerNormToDeviceMethod, layerNormForwardTensorMethod, layerNormBackwardTensorMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
+var layerNormInfo = &estimatorInfo{name: "LayerNorm", params: paramsOf[LayerNormParams], wrap: wrapAs[LayerNorm], fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormCallMethod, layerNormBackwardMethod, layerNormResetParametersMethod, layerNormToDeviceMethod, layerNormForwardTensorMethod, layerNormBackwardTensorMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
 
 // SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients.
 //
@@ -39415,6 +39732,22 @@ func (e *StepLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(stepLRGetLastLrMethod, nil, nil, opts)
 }
 
+var stepLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *StepLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(stepLRGetLrMethod, nil, nil, opts)
+}
+
 var stepLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
 // StateDict: The schedule's state as a dict, as PyTorch's (every attribute but the optimizer):
@@ -39542,7 +39875,7 @@ func (e *StepLR) StepSize() (any, error) { return modelOf(e).Param("step_size") 
 // Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *StepLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
-var stepLRInfo = &estimatorInfo{name: "StepLR", params: paramsOf[StepLRParams], wrap: wrapAs[StepLR], fit: nil, methods: []*methodInfo{stepLRStepMethod, stepLRGetLastLrMethod, stepLRStateDictMethod, stepLRLoadStateDictMethod, stepLRLrAtMethod, stepLRLrValuesMethod, stepLRBitsAtMethod, stepLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "step_size", "gamma"}}
+var stepLRInfo = &estimatorInfo{name: "StepLR", params: paramsOf[StepLRParams], wrap: wrapAs[StepLR], fit: nil, methods: []*methodInfo{stepLRStepMethod, stepLRGetLastLrMethod, stepLRGetLrMethod, stepLRStateDictMethod, stepLRLoadStateDictMethod, stepLRLrAtMethod, stepLRLrValuesMethod, stepLRBitsAtMethod, stepLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "step_size", "gamma"}}
 
 // ExponentialLR is Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.
 //
@@ -39611,6 +39944,22 @@ var exponentialLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTransf
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *ExponentialLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(exponentialLRGetLastLrMethod, nil, nil, opts)
+}
+
+var exponentialLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *ExponentialLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(exponentialLRGetLrMethod, nil, nil, opts)
 }
 
 var exponentialLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -39737,7 +40086,7 @@ func (e *ExponentialLR) Optimizer() (Estimator, error) {
 // Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ExponentialLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
-var exponentialLRInfo = &estimatorInfo{name: "ExponentialLR", params: paramsOf[ExponentialLRParams], wrap: wrapAs[ExponentialLR], fit: nil, methods: []*methodInfo{exponentialLRStepMethod, exponentialLRGetLastLrMethod, exponentialLRStateDictMethod, exponentialLRLoadStateDictMethod, exponentialLRLrAtMethod, exponentialLRLrValuesMethod, exponentialLRBitsAtMethod, exponentialLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "gamma"}}
+var exponentialLRInfo = &estimatorInfo{name: "ExponentialLR", params: paramsOf[ExponentialLRParams], wrap: wrapAs[ExponentialLR], fit: nil, methods: []*methodInfo{exponentialLRStepMethod, exponentialLRGetLastLrMethod, exponentialLRGetLrMethod, exponentialLRStateDictMethod, exponentialLRLoadStateDictMethod, exponentialLRLrAtMethod, exponentialLRLrValuesMethod, exponentialLRBitsAtMethod, exponentialLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "gamma"}}
 
 // OneCycleLR is The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
 //
@@ -39818,6 +40167,22 @@ var oneCycleLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTransform
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *OneCycleLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(oneCycleLRGetLastLrMethod, nil, nil, opts)
+}
+
+var oneCycleLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *OneCycleLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(oneCycleLRGetLrMethod, nil, nil, opts)
 }
 
 var oneCycleLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -39973,7 +40338,7 @@ func (e *OneCycleLR) BaseMomentum() (any, error) { return modelOf(e).Param("base
 // MaxMomentum returns the fitted attribute max_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) MaxMomentum() (any, error) { return modelOf(e).Param("max_momentum") }
 
-var oneCycleLRInfo = &estimatorInfo{name: "OneCycleLR", params: paramsOf[OneCycleLRParams], wrap: wrapAs[OneCycleLR], fit: nil, methods: []*methodInfo{oneCycleLRStepMethod, oneCycleLRGetLastLrMethod, oneCycleLRStateDictMethod, oneCycleLRLoadStateDictMethod, oneCycleLRLrAtMethod, oneCycleLRLrValuesMethod, oneCycleLRBitsAtMethod, oneCycleLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "total_steps", "anneal_strategy", "three_phase", "max_lr", "pct_start", "div_factor", "final_div_factor", "cycle_momentum", "base_momentum", "max_momentum"}}
+var oneCycleLRInfo = &estimatorInfo{name: "OneCycleLR", params: paramsOf[OneCycleLRParams], wrap: wrapAs[OneCycleLR], fit: nil, methods: []*methodInfo{oneCycleLRStepMethod, oneCycleLRGetLastLrMethod, oneCycleLRGetLrMethod, oneCycleLRStateDictMethod, oneCycleLRLoadStateDictMethod, oneCycleLRLrAtMethod, oneCycleLRLrValuesMethod, oneCycleLRBitsAtMethod, oneCycleLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "total_steps", "anneal_strategy", "three_phase", "max_lr", "pct_start", "div_factor", "final_div_factor", "cycle_momentum", "base_momentum", "max_momentum"}}
 
 // ConstantWithWarmupLR is Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.
 //
@@ -40042,6 +40407,22 @@ var constantWithWarmupLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: o
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *ConstantWithWarmupLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(constantWithWarmupLRGetLastLrMethod, nil, nil, opts)
+}
+
+var constantWithWarmupLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *ConstantWithWarmupLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantWithWarmupLRGetLrMethod, nil, nil, opts)
 }
 
 var constantWithWarmupLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -40168,7 +40549,7 @@ func (e *ConstantWithWarmupLR) WarmupSteps() (any, error) {
 	return modelOf(e).Param("warmup_steps")
 }
 
-var constantWithWarmupLRInfo = &estimatorInfo{name: "ConstantWithWarmupLR", params: paramsOf[ConstantWithWarmupLRParams], wrap: wrapAs[ConstantWithWarmupLR], fit: nil, methods: []*methodInfo{constantWithWarmupLRStepMethod, constantWithWarmupLRGetLastLrMethod, constantWithWarmupLRStateDictMethod, constantWithWarmupLRLoadStateDictMethod, constantWithWarmupLRLrAtMethod, constantWithWarmupLRLrValuesMethod, constantWithWarmupLRBitsAtMethod, constantWithWarmupLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps"}}
+var constantWithWarmupLRInfo = &estimatorInfo{name: "ConstantWithWarmupLR", params: paramsOf[ConstantWithWarmupLRParams], wrap: wrapAs[ConstantWithWarmupLR], fit: nil, methods: []*methodInfo{constantWithWarmupLRStepMethod, constantWithWarmupLRGetLastLrMethod, constantWithWarmupLRGetLrMethod, constantWithWarmupLRStateDictMethod, constantWithWarmupLRLoadStateDictMethod, constantWithWarmupLRLrAtMethod, constantWithWarmupLRLrValuesMethod, constantWithWarmupLRBitsAtMethod, constantWithWarmupLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps"}}
 
 // WarmupLinearLR is A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.
 //
@@ -40239,6 +40620,22 @@ var warmupLinearLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTrans
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *WarmupLinearLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(warmupLinearLRGetLastLrMethod, nil, nil, opts)
+}
+
+var warmupLinearLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *WarmupLinearLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(warmupLinearLRGetLrMethod, nil, nil, opts)
 }
 
 var warmupLinearLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -40369,7 +40766,7 @@ func (e *WarmupLinearLR) TotalSteps() (any, error) { return modelOf(e).Param("to
 // MinLr returns the fitted attribute min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupLinearLR) MinLr() (any, error) { return modelOf(e).Param("min_lr") }
 
-var warmupLinearLRInfo = &estimatorInfo{name: "WarmupLinearLR", params: paramsOf[WarmupLinearLRParams], wrap: wrapAs[WarmupLinearLR], fit: nil, methods: []*methodInfo{warmupLinearLRStepMethod, warmupLinearLRGetLastLrMethod, warmupLinearLRStateDictMethod, warmupLinearLRLoadStateDictMethod, warmupLinearLRLrAtMethod, warmupLinearLRLrValuesMethod, warmupLinearLRBitsAtMethod, warmupLinearLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps", "total_steps", "min_lr"}}
+var warmupLinearLRInfo = &estimatorInfo{name: "WarmupLinearLR", params: paramsOf[WarmupLinearLRParams], wrap: wrapAs[WarmupLinearLR], fit: nil, methods: []*methodInfo{warmupLinearLRStepMethod, warmupLinearLRGetLastLrMethod, warmupLinearLRGetLrMethod, warmupLinearLRStateDictMethod, warmupLinearLRLoadStateDictMethod, warmupLinearLRLrAtMethod, warmupLinearLRLrValuesMethod, warmupLinearLRBitsAtMethod, warmupLinearLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps", "total_steps", "min_lr"}}
 
 // WarmupCosineLR is A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
 //
@@ -40440,6 +40837,22 @@ var warmupCosineLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTrans
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *WarmupCosineLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(warmupCosineLRGetLastLrMethod, nil, nil, opts)
+}
+
+var warmupCosineLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *WarmupCosineLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(warmupCosineLRGetLrMethod, nil, nil, opts)
 }
 
 var warmupCosineLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -40570,7 +40983,7 @@ func (e *WarmupCosineLR) TotalSteps() (any, error) { return modelOf(e).Param("to
 // MinLr returns the fitted attribute min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupCosineLR) MinLr() (any, error) { return modelOf(e).Param("min_lr") }
 
-var warmupCosineLRInfo = &estimatorInfo{name: "WarmupCosineLR", params: paramsOf[WarmupCosineLRParams], wrap: wrapAs[WarmupCosineLR], fit: nil, methods: []*methodInfo{warmupCosineLRStepMethod, warmupCosineLRGetLastLrMethod, warmupCosineLRStateDictMethod, warmupCosineLRLoadStateDictMethod, warmupCosineLRLrAtMethod, warmupCosineLRLrValuesMethod, warmupCosineLRBitsAtMethod, warmupCosineLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps", "total_steps", "min_lr"}}
+var warmupCosineLRInfo = &estimatorInfo{name: "WarmupCosineLR", params: paramsOf[WarmupCosineLRParams], wrap: wrapAs[WarmupCosineLR], fit: nil, methods: []*methodInfo{warmupCosineLRStepMethod, warmupCosineLRGetLastLrMethod, warmupCosineLRGetLrMethod, warmupCosineLRStateDictMethod, warmupCosineLRLoadStateDictMethod, warmupCosineLRLrAtMethod, warmupCosineLRLrValuesMethod, warmupCosineLRBitsAtMethod, warmupCosineLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps", "total_steps", "min_lr"}}
 
 // SCVI is scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
 //
@@ -54835,6 +55248,11 @@ func (e *SimpleImputer) Statistics() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "statistics_")
 }
 
+// Indicator returns the fitted attribute indicator_: With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value in fit; else None. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *SimpleImputer) Indicator() (Outputs, error) {
+	return modelOf(e).AttributeResult("indicator_")
+}
+
 // FillValues returns the fitted attribute fill_values_: The value transform writes into each column's missing entries.
 func (e *SimpleImputer) FillValues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "fill_values_")
@@ -54855,7 +55273,7 @@ var simpleImputerInverseTransformMethod = &methodInfo{name: "inverse_transform",
 var simpleImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var simpleImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SimpleImputerGetFeatureNamesOutArgs]}
 
-var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", params: paramsOf[SimpleImputerParams], wrap: wrapAs[SimpleImputer], fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerInverseTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_", "fill_values_", "kept_features_", "indicator_features_"}}
+var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", params: paramsOf[SimpleImputerParams], wrap: wrapAs[SimpleImputer], fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerInverseTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_", "indicator_", "fill_values_", "kept_features_", "indicator_features_"}}
 
 // MissingIndicator is Binary indicators of missing values (scikit-learn's MissingIndicator): transform marks each entry of the chosen columns 1.0 where it is missing and 0.0 elsewhere, as a float32 array, or with sparse=True a CSR matrix of the ones (scikit-learn answers bool; float32 is the dtype every Mojolearn transformer answers, so the indicator joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator SimpleImputer(add_indicator=True) appends is this one.
 //
@@ -56977,6 +57395,11 @@ func (e *RANSACRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Estimator returns the fitted attribute estimator_: The regressor of the final fit, fitted on the inliers: a LinearRegression with coef_ and intercept_, or a regressor of the class given as `estimator`. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RANSACRegressor) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
 // InlierMask returns the fitted attribute inlier_mask_: True for each training row that is an inlier of the chosen model.
 func (e *RANSACRegressor) InlierMask() ([]bool, error) {
 	return attributeBoolVector(modelOf(e), "inlier_mask_")
@@ -57005,7 +57428,7 @@ func (e *RANSACRegressor) NSkipsInvalidModel() (int64, error) {
 var rANSACRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rANSACRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var rANSACRegressorInfo = &estimatorInfo{name: "RANSACRegressor", params: paramsOf[RANSACRegressorParams], wrap: wrapAs[RANSACRegressor], fit: rANSACRegressorFitMethod, methods: []*methodInfo{rANSACRegressorFitMethod, rANSACRegressorPredictMethod, rANSACRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "inlier_mask_", "n_trials_", "n_skips_no_inliers_", "n_skips_invalid_data_", "n_skips_invalid_model_", "n_features_in_"}}
+var rANSACRegressorInfo = &estimatorInfo{name: "RANSACRegressor", params: paramsOf[RANSACRegressorParams], wrap: wrapAs[RANSACRegressor], fit: rANSACRegressorFitMethod, methods: []*methodInfo{rANSACRegressorFitMethod, rANSACRegressorPredictMethod, rANSACRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "estimator_", "inlier_mask_", "n_trials_", "n_skips_no_inliers_", "n_skips_invalid_data_", "n_skips_invalid_model_", "n_features_in_"}}
 
 // TheilSenRegressor is Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows.
 //
@@ -59924,6 +60347,27 @@ func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left
+// out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction
+// stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError
+// before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *SGDClassifier) Sparsify(opts ...CallOption) (*SGDClassifier, error) {
+	return selfOr(e, modelOf(e).callSelf(sGDClassifierSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *SGDClassifier) Densify(opts ...CallOption) (*SGDClassifier, error) {
+	return selfOr(e, modelOf(e).callSelf(sGDClassifierDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *SGDClassifier) CoefCsr() (Output, error) { return attributeNested(modelOf(e), "coef_") }
+
 // History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
 func (e *SGDClassifier) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
@@ -59932,6 +60376,8 @@ func (e *SGDClassifier) History() (*Matrix[float64], error) {
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDClassifier) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
+var sGDClassifierSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var sGDClassifierDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var sGDClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sGDClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -59939,7 +60385,7 @@ var sGDClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opP
 var sGDClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 var sGDClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", params: paramsOf[SGDClassifierParams], wrap: wrapAs[SGDClassifier], fit: sGDClassifierFitMethod, methods: []*methodInfo{sGDClassifierFitMethod, sGDClassifierPartialFitMethod, sGDClassifierDecisionFunctionMethod, sGDClassifierPredictMethod, sGDClassifierPredictProbaMethod, sGDClassifierPredictLogProbaMethod, sGDClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
+var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", params: paramsOf[SGDClassifierParams], wrap: wrapAs[SGDClassifier], fit: sGDClassifierFitMethod, methods: []*methodInfo{sGDClassifierFitMethod, sGDClassifierSparsifyMethod, sGDClassifierDensifyMethod, sGDClassifierPartialFitMethod, sGDClassifierDecisionFunctionMethod, sGDClassifierPredictMethod, sGDClassifierPredictProbaMethod, sGDClassifierPredictLogProbaMethod, sGDClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
 // SGDRegressor is Linear regressor fitted by stochastic gradient descent.
 //
@@ -60010,6 +60456,27 @@ func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its
+// zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every
+// prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises
+// NotFittedError before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *SGDRegressor) Sparsify(opts ...CallOption) (*SGDRegressor, error) {
+	return selfOr(e, modelOf(e).callSelf(sGDRegressorSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *SGDRegressor) Densify(opts ...CallOption) (*SGDRegressor, error) {
+	return selfOr(e, modelOf(e).callSelf(sGDRegressorDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *SGDRegressor) CoefCsr() (Output, error) { return attributeNested(modelOf(e), "coef_") }
+
 // History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
 func (e *SGDRegressor) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
@@ -60018,11 +60485,13 @@ func (e *SGDRegressor) History() (*Matrix[float64], error) {
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDRegressor) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
+var sGDRegressorSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var sGDRegressorDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var sGDRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", params: paramsOf[SGDRegressorParams], wrap: wrapAs[SGDRegressor], fit: sGDRegressorFitMethod, methods: []*methodInfo{sGDRegressorFitMethod, sGDRegressorPartialFitMethod, sGDRegressorPredictMethod, sGDRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
+var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", params: paramsOf[SGDRegressorParams], wrap: wrapAs[SGDRegressor], fit: sGDRegressorFitMethod, methods: []*methodInfo{sGDRegressorFitMethod, sGDRegressorSparsifyMethod, sGDRegressorDensifyMethod, sGDRegressorPartialFitMethod, sGDRegressorPredictMethod, sGDRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
 
 // Perceptron is The perceptron: a linear classifier updated on its mistakes.
 //
@@ -60092,6 +60561,27 @@ func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left
+// out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction
+// stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError
+// before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *Perceptron) Sparsify(opts ...CallOption) (*Perceptron, error) {
+	return selfOr(e, modelOf(e).callSelf(perceptronSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *Perceptron) Densify(opts ...CallOption) (*Perceptron, error) {
+	return selfOr(e, modelOf(e).callSelf(perceptronDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *Perceptron) CoefCsr() (Output, error) { return attributeNested(modelOf(e), "coef_") }
+
 // History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
 func (e *Perceptron) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
@@ -60100,12 +60590,14 @@ func (e *Perceptron) History() (*Matrix[float64], error) {
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *Perceptron) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
+var perceptronSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var perceptronDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var perceptronPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var perceptronScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var perceptronInfo = &estimatorInfo{name: "Perceptron", params: paramsOf[PerceptronParams], wrap: wrapAs[Perceptron], fit: perceptronFitMethod, methods: []*methodInfo{perceptronFitMethod, perceptronPartialFitMethod, perceptronDecisionFunctionMethod, perceptronPredictMethod, perceptronScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
+var perceptronInfo = &estimatorInfo{name: "Perceptron", params: paramsOf[PerceptronParams], wrap: wrapAs[Perceptron], fit: perceptronFitMethod, methods: []*methodInfo{perceptronFitMethod, perceptronSparsifyMethod, perceptronDensifyMethod, perceptronPartialFitMethod, perceptronDecisionFunctionMethod, perceptronPredictMethod, perceptronScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
 // PassiveAggressiveClassifier is Passive-aggressive linear classifier.
 //
@@ -60174,6 +60666,28 @@ func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error 
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left
+// out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator.
+// Raises NotFittedError before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *PassiveAggressiveClassifier) Sparsify(opts ...CallOption) (*PassiveAggressiveClassifier, error) {
+	return selfOr(e, modelOf(e).callSelf(passiveAggressiveClassifierSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *PassiveAggressiveClassifier) Densify(opts ...CallOption) (*PassiveAggressiveClassifier, error) {
+	return selfOr(e, modelOf(e).callSelf(passiveAggressiveClassifierDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *PassiveAggressiveClassifier) CoefCsr() (Output, error) {
+	return attributeNested(modelOf(e), "coef_")
+}
+
 // History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
 func (e *PassiveAggressiveClassifier) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
@@ -60184,12 +60698,14 @@ func (e *PassiveAggressiveClassifier) T() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "t_")
 }
 
+var passiveAggressiveClassifierSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var passiveAggressiveClassifierDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var passiveAggressiveClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveClassifier", params: paramsOf[PassiveAggressiveClassifierParams], wrap: wrapAs[PassiveAggressiveClassifier], fit: passiveAggressiveClassifierFitMethod, methods: []*methodInfo{passiveAggressiveClassifierFitMethod, passiveAggressiveClassifierPartialFitMethod, passiveAggressiveClassifierDecisionFunctionMethod, passiveAggressiveClassifierPredictMethod, passiveAggressiveClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
+var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveClassifier", params: paramsOf[PassiveAggressiveClassifierParams], wrap: wrapAs[PassiveAggressiveClassifier], fit: passiveAggressiveClassifierFitMethod, methods: []*methodInfo{passiveAggressiveClassifierFitMethod, passiveAggressiveClassifierSparsifyMethod, passiveAggressiveClassifierDensifyMethod, passiveAggressiveClassifierPartialFitMethod, passiveAggressiveClassifierDecisionFunctionMethod, passiveAggressiveClassifierPredictMethod, passiveAggressiveClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
 // PassiveAggressiveRegressor is Passive-aggressive linear regressor.
 //
@@ -60255,6 +60771,28 @@ func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its
+// zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *PassiveAggressiveRegressor) Sparsify(opts ...CallOption) (*PassiveAggressiveRegressor, error) {
+	return selfOr(e, modelOf(e).callSelf(passiveAggressiveRegressorSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *PassiveAggressiveRegressor) Densify(opts ...CallOption) (*PassiveAggressiveRegressor, error) {
+	return selfOr(e, modelOf(e).callSelf(passiveAggressiveRegressorDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *PassiveAggressiveRegressor) CoefCsr() (Output, error) {
+	return attributeNested(modelOf(e), "coef_")
+}
+
 // History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
 func (e *PassiveAggressiveRegressor) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
@@ -60265,11 +60803,13 @@ func (e *PassiveAggressiveRegressor) T() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "t_")
 }
 
+var passiveAggressiveRegressorSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var passiveAggressiveRegressorDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var passiveAggressiveRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegressor", params: paramsOf[PassiveAggressiveRegressorParams], wrap: wrapAs[PassiveAggressiveRegressor], fit: passiveAggressiveRegressorFitMethod, methods: []*methodInfo{passiveAggressiveRegressorFitMethod, passiveAggressiveRegressorPartialFitMethod, passiveAggressiveRegressorPredictMethod, passiveAggressiveRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
+var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegressor", params: paramsOf[PassiveAggressiveRegressorParams], wrap: wrapAs[PassiveAggressiveRegressor], fit: passiveAggressiveRegressorFitMethod, methods: []*methodInfo{passiveAggressiveRegressorFitMethod, passiveAggressiveRegressorSparsifyMethod, passiveAggressiveRegressorDensifyMethod, passiveAggressiveRegressorPartialFitMethod, passiveAggressiveRegressorPredictMethod, passiveAggressiveRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
 
 // SGDOneClassSVM is Linear one-class SVM fitted by stochastic gradient descent.
 //
@@ -60333,6 +60873,26 @@ func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its
+// zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *SGDOneClassSVM) Sparsify(opts ...CallOption) (*SGDOneClassSVM, error) {
+	return selfOr(e, modelOf(e).callSelf(sGDOneClassSVMSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *SGDOneClassSVM) Densify(opts ...CallOption) (*SGDOneClassSVM, error) {
+	return selfOr(e, modelOf(e).callSelf(sGDOneClassSVMDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *SGDOneClassSVM) CoefCsr() (Output, error) { return attributeNested(modelOf(e), "coef_") }
+
 // Offset returns the fitted attribute offset_: The offset of the decision function.
 func (e *SGDOneClassSVM) Offset() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "offset_")
@@ -60346,13 +60906,15 @@ func (e *SGDOneClassSVM) History() (*Matrix[float64], error) {
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDOneClassSVM) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
+var sGDOneClassSVMSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var sGDOneClassSVMDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var sGDOneClassSVMPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", params: paramsOf[SGDOneClassSVMParams], wrap: wrapAs[SGDOneClassSVM], fit: sGDOneClassSVMFitMethod, methods: []*methodInfo{sGDOneClassSVMFitMethod, sGDOneClassSVMPartialFitMethod, sGDOneClassSVMFitPredictMethod, sGDOneClassSVMDecisionFunctionMethod, sGDOneClassSVMScoreSamplesMethod, sGDOneClassSVMPredictMethod}, attributes: []string{"coef_", "offset_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
+var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", params: paramsOf[SGDOneClassSVMParams], wrap: wrapAs[SGDOneClassSVM], fit: sGDOneClassSVMFitMethod, methods: []*methodInfo{sGDOneClassSVMFitMethod, sGDOneClassSVMSparsifyMethod, sGDOneClassSVMDensifyMethod, sGDOneClassSVMPartialFitMethod, sGDOneClassSVMFitPredictMethod, sGDOneClassSVMDecisionFunctionMethod, sGDOneClassSVMScoreSamplesMethod, sGDOneClassSVMPredictMethod}, attributes: []string{"coef_", "offset_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
 
 // Pelt is Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.
 //
@@ -65792,7 +66354,11 @@ var LoadRandomTreesEmbeddingFile = loadFileOf[RandomTreesEmbedding](randomTreesE
 
 var randomTreesEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit: Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per
+// row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves
+// the fit.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(randomTreesEmbeddingFitMethod, x, y, opts)
 	return err
@@ -65803,7 +66369,7 @@ var randomTreesEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", 
 // Outputs:
 //   - embedding: The dense one-hot embedding of X, rows x n_output_features_.
 //
-// FitTransform fits the model on X and y and returns its outputs by name (embedding), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// FitTransform fits the model on X and y and returns its outputs by name (embedding), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(randomTreesEmbeddingFitTransformMethod, x, y, opts)
 }
@@ -65878,6 +66444,16 @@ func (e *RandomTreesEmbedding) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimator returns the fitted attribute estimator_: The unfitted ExtraTreeRegressor, with its default settings, that the embedding's trees are made from. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RandomTreesEmbedding) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: every row of the fit. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RandomTreesEmbedding) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's ExtraTreeRegressor) per tree of the embedding's forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *RandomTreesEmbedding) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -65901,7 +66477,7 @@ func (e *RandomTreesEmbedding) Forest() ([]Estimator, error) {
 var randomTreesEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomTreesEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RandomTreesEmbeddingGetFeatureNamesOutArgs]}
 
-var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingDecisionPathMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "_node_col", "_tree_base", "forest_"}}
+var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingDecisionPathMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimator_", "estimators_samples_", "estimators_", "_node_col", "_tree_base", "forest_"}}
 
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
@@ -67730,7 +68306,7 @@ var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", params: 
 //
 // Make it with NewMinCovDet; its parameters are the fields of MinCovDetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinCovDet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinCovDet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMinCovDet makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMinCovDetFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Score, Mahalanobis, CorrectCovariance, ReweightCovariance, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MinCovDet struct {
 	*Model
 	cloner[MinCovDet]
@@ -67790,6 +68366,40 @@ var minCovDetGetPrecisionMethod = &methodInfo{name: "get_precision", op: opTrans
 // GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
 func (e *MinCovDet) GetPrecision(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(minCovDetGetPrecisionMethod, nil, nil, opts)
+}
+
+var minCovDetCorrectCovarianceMethod = &methodInfo{name: "correct_covariance", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+
+// CorrectCovariance: The raw covariance `raw_covariance_` times the factor that makes it consistent
+// at the normal distribution (Croux and Haesbroeck), for the share of the rows that `support_`
+// marks: float32 of shape (n_features_in_, n_features_in_). `dist_` is divided by the same factor,
+// so a second call divides it again; `fit` has made this step already. `data` is the training data;
+// it is not read. Raises NotFittedError before fit, and ValueError when rows were left out and the
+// raw covariance is 0.
+//
+// CorrectCovariance returns the Python method correct_covariance's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinCovDet) CorrectCovariance(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(minCovDetCorrectCovarianceMethod, x, nil, opts))
+}
+
+var minCovDetReweightCovarianceMethod = &methodInfo{name: "reweight_covariance", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
+
+// ReweightCovariance: Rousseeuw's reweighting: the rows of `data`, the training data, whose `dist_`
+// lies under the 97.5 percent point of the chi-squared distribution give the location and the
+// covariance again. Returns (location_reweighted, covariance_reweighted, support_reweighted), and
+// sets `location_`, `covariance_` (with its consistency factor), `precision_`, `support_` and
+// `dist_` from them; `fit` has made this step already, and another call goes on from its distances.
+// Raises NotFittedError before fit and ValueError for data of another shape.
+//
+// Outputs:
+//   - location_reweighted: The mean of the rows that are kept (0 with `assume_centered`).
+//   - covariance_reweighted: Their covariance, before the consistency factor that `covariance_`
+//     carries.
+//   - support_reweighted: The rows that are kept, a boolean mask.
+//
+// ReweightCovariance returns the Python method reweight_covariance on X: its outputs by name (location_reweighted, covariance_reweighted, support_reweighted), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinCovDet) ReweightCovariance(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(minCovDetReweightCovarianceMethod, x, nil, opts)
 }
 
 var minCovDetErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false, args: argsOf[MinCovDetErrorNormArgs]}
@@ -67852,13 +68462,13 @@ func (e *MinCovDet) Support() ([]bool, error) { return attributeBoolVector(model
 
 var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod, minCovDetErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
+var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod, minCovDetCorrectCovarianceMethod, minCovDetReweightCovarianceMethod, minCovDetErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
 
 // EllipticEnvelope is Outlier detection for Gaussian-distributed data.
 //
 // Make it with NewEllipticEnvelope; its parameters are the fields of EllipticEnvelopeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEllipticEnvelope checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEllipticEnvelope makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadEllipticEnvelope makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadEllipticEnvelopeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, FitPredict, DecisionFunction, ScoreSamples, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, FitPredict, DecisionFunction, ScoreSamples, Score, Mahalanobis, CorrectCovariance, ReweightCovariance, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type EllipticEnvelope struct {
 	*Model
 	cloner[EllipticEnvelope]
@@ -67923,6 +68533,35 @@ var ellipticEnvelopeGetPrecisionMethod = &methodInfo{name: "get_precision", op: 
 // GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
 func (e *EllipticEnvelope) GetPrecision(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(ellipticEnvelopeGetPrecisionMethod, nil, nil, opts)
+}
+
+var ellipticEnvelopeCorrectCovarianceMethod = &methodInfo{name: "correct_covariance", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+
+// CorrectCovariance: The raw covariance `raw_covariance_` times the factor that makes it consistent
+// at the normal distribution, for the share of the rows that `support_` marks, float32 of shape
+// (n_features_in_, n_features_in_); `dist_` is divided by the same factor. As MinCovDet's.
+//
+// CorrectCovariance returns the Python method correct_covariance's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *EllipticEnvelope) CorrectCovariance(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(ellipticEnvelopeCorrectCovarianceMethod, x, nil, opts))
+}
+
+var ellipticEnvelopeReweightCovarianceMethod = &methodInfo{name: "reweight_covariance", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
+
+// ReweightCovariance: Rousseeuw's reweighting of the training data by `dist_`, as MinCovDet's:
+// returns (location_reweighted, covariance_reweighted, support_reweighted) and sets `location_`,
+// `covariance_`, `precision_`, `support_` and `dist_` from them. `offset_` stays as the fit left
+// it.
+//
+// Outputs:
+//   - location_reweighted: The mean of the rows that are kept (0 with `assume_centered`).
+//   - covariance_reweighted: Their covariance, before the consistency factor that `covariance_`
+//     carries.
+//   - support_reweighted: The rows that are kept, a boolean mask.
+//
+// ReweightCovariance returns the Python method reweight_covariance on X: its outputs by name (location_reweighted, covariance_reweighted, support_reweighted), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *EllipticEnvelope) ReweightCovariance(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(ellipticEnvelopeReweightCovarianceMethod, x, nil, opts)
 }
 
 var ellipticEnvelopeErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false, args: argsOf[EllipticEnvelopeErrorNormArgs]}
@@ -67996,7 +68635,7 @@ var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_functio
 var ellipticEnvelopeScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: paramsOf[EllipticEnvelopeParams], wrap: wrapAs[EllipticEnvelope], fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod, ellipticEnvelopeMahalanobisMethod, ellipticEnvelopeGetPrecisionMethod, ellipticEnvelopeErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_"}}
+var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: paramsOf[EllipticEnvelopeParams], wrap: wrapAs[EllipticEnvelope], fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod, ellipticEnvelopeMahalanobisMethod, ellipticEnvelopeGetPrecisionMethod, ellipticEnvelopeCorrectCovarianceMethod, ellipticEnvelopeReweightCovarianceMethod, ellipticEnvelopeErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_"}}
 
 // LatentDirichletAllocation is Latent Dirichlet allocation topic model, fitted by variational EM.
 //
@@ -68094,6 +68733,11 @@ func (e *LatentDirichletAllocation) NBatchIter() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_batch_iter_")
 }
 
+// RandomState returns the fitted attribute random_state_: A RandomStream of the fit's seed (random_state, 0 when it is None), at its start. scikit-learn's is the NumPy generator the fit drew from. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *LatentDirichletAllocation) RandomState() (Outputs, error) {
+	return modelOf(e).AttributeResult("random_state_")
+}
+
 // Bound returns the fitted attribute bound_: The final perplexity score on the training set.
 func (e *LatentDirichletAllocation) Bound() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "bound_")
@@ -68120,7 +68764,7 @@ var latentDirichletAllocationFitTransformMethod = &methodInfo{name: "fit_transfo
 var latentDirichletAllocationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var latentDirichletAllocationGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[LatentDirichletAllocationGetFeatureNamesOutArgs]}
 
-var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", params: paramsOf[LatentDirichletAllocationParams], wrap: wrapAs[LatentDirichletAllocation], fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationPartialFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationFitTransformMethod, latentDirichletAllocationScoreMethod, latentDirichletAllocationPerplexityMethod, latentDirichletAllocationGetFeatureNamesOutMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "history_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
+var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", params: paramsOf[LatentDirichletAllocationParams], wrap: wrapAs[LatentDirichletAllocation], fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationPartialFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationFitTransformMethod, latentDirichletAllocationScoreMethod, latentDirichletAllocationPerplexityMethod, latentDirichletAllocationGetFeatureNamesOutMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "random_state_", "bound_", "history_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
 
 // Isomap is Isomap embedding: kernel PCA on geodesic distances.
 //
@@ -68197,6 +68841,12 @@ func (e *Isomap) DistMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "dist_matrix_")
 }
 
+// Nbrs returns the fitted attribute nbrs_: A NearestNeighbors with this estimator's neighbor settings, fitted on the training rows when it is read. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *Isomap) Nbrs() (Outputs, error) { return modelOf(e).AttributeResult("nbrs_") }
+
+// KernelPca returns the fitted attribute kernel_pca_: The KernelPCA of the embedding: kernel='precomputed', fitted when it is read on minus half the squares of dist_matrix_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *Isomap) KernelPca() (Outputs, error) { return modelOf(e).AttributeResult("kernel_pca_") }
+
 // FitX returns the fitted attribute fit_X_: The training rows transform searches for neighbors.
 func (e *Isomap) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "fit_X_")
@@ -68239,7 +68889,7 @@ var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fit
 var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isomapGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IsomapGetFeatureNamesOutArgs]}
 
-var isomapInfo = &estimatorInfo{name: "Isomap", params: paramsOf[IsomapParams], wrap: wrapAs[Isomap], fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod, isomapReconstructionErrorMethod, isomapGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "dist_matrix_", "fit_X_", "K_fit_rows_", "K_fit_all_", "eigenvalues_", "Kc_", "eigenvectors_scaled_", "n_connected_components_", "execution_", "n_features_in_"}}
+var isomapInfo = &estimatorInfo{name: "Isomap", params: paramsOf[IsomapParams], wrap: wrapAs[Isomap], fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod, isomapReconstructionErrorMethod, isomapGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "dist_matrix_", "nbrs_", "kernel_pca_", "fit_X_", "K_fit_rows_", "K_fit_all_", "eigenvalues_", "Kc_", "eigenvectors_scaled_", "n_connected_components_", "execution_", "n_features_in_"}}
 
 // LocallyLinearEmbedding is Locally linear embedding.
 //
@@ -69598,6 +70248,29 @@ func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// Sparsify: Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left
+// out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction
+// stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError
+// before fit.
+//
+// Sparsify runs the Python method sparsify; it returns the model itself (Python's `return self`).
+func (e *LogisticRegressionCV) Sparsify(opts ...CallOption) (*LogisticRegressionCV, error) {
+	return selfOr(e, modelOf(e).callSelf(logisticRegressionCVSparsifyMethod, nil, nil, opts))
+}
+
+// Densify: Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the
+// estimator. Raises NotFittedError before fit.
+//
+// Densify runs the Python method densify; it returns the model itself (Python's `return self`).
+func (e *LogisticRegressionCV) Densify(opts ...CallOption) (*LogisticRegressionCV, error) {
+	return selfOr(e, modelOf(e).callSelf(logisticRegressionCVDensifyMethod, nil, nil, opts))
+}
+
+// CoefCsr returns coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers.
+func (e *LogisticRegressionCV) CoefCsr() (Output, error) {
+	return attributeNested(modelOf(e), "coef_")
+}
+
 // C returns the fitted attribute C_: The chosen C (the Cs entry nearest the best), once per row of `coef_`; one float in scikit-learn 1.10's layout (use_legacy_attributes=False).
 func (e *LogisticRegressionCV) C() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "C_")
@@ -69634,10 +70307,12 @@ func (e *LogisticRegressionCV) L1Ratios() ([]float64, error) {
 var logisticRegressionCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var logisticRegressionCVSparsifyMethod = &methodInfo{name: "sparsify", op: opPredict, fitOutput: 0, query: 60001, takesY: false, noX: true, result: false, self: true}
+var logisticRegressionCVDensifyMethod = &methodInfo{name: "densify", op: opPredict, fitOutput: 0, query: 60002, takesY: false, noX: true, result: false, self: true}
 var logisticRegressionCVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 var logisticRegressionCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", params: paramsOf[LogisticRegressionCVParams], wrap: wrapAs[LogisticRegressionCV], fit: logisticRegressionCVFitMethod, methods: []*methodInfo{logisticRegressionCVFitMethod, logisticRegressionCVDecisionFunctionMethod, logisticRegressionCVPredictMethod, logisticRegressionCVPredictProbaMethod, logisticRegressionCVPredictLogProbaMethod, logisticRegressionCVScoreMethod}, attributes: []string{"coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "coefs_paths_", "Cs_", "l1_ratio_", "l1_ratios_"}}
+var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", params: paramsOf[LogisticRegressionCVParams], wrap: wrapAs[LogisticRegressionCV], fit: logisticRegressionCVFitMethod, methods: []*methodInfo{logisticRegressionCVFitMethod, logisticRegressionCVDecisionFunctionMethod, logisticRegressionCVPredictMethod, logisticRegressionCVPredictProbaMethod, logisticRegressionCVSparsifyMethod, logisticRegressionCVDensifyMethod, logisticRegressionCVPredictLogProbaMethod, logisticRegressionCVScoreMethod}, attributes: []string{"coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "coefs_paths_", "Cs_", "l1_ratio_", "l1_ratios_"}}
 
 // IsotonicRegression is Isotonic (monotonic) regression of one feature.
 //
@@ -70883,6 +71558,11 @@ func (e *KNNImputer) ValidMask() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_valid_mask")
 }
 
+// Indicator returns the fitted attribute indicator_: With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value at fit; else None. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *KNNImputer) Indicator() (Outputs, error) {
+	return modelOf(e).AttributeResult("indicator_")
+}
+
 // MissingFeatures returns the fitted attribute _missing_features: The columns that had a missing value at fit.
 func (e *KNNImputer) MissingFeatures() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_missing_features")
@@ -70892,7 +71572,7 @@ var kNNImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit,
 var kNNImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kNNImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KNNImputerGetFeatureNamesOutArgs]}
 
-var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", params: paramsOf[KNNImputerParams], wrap: wrapAs[KNNImputer], fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerFitTransformMethod, kNNImputerTransformMethod, kNNImputerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "_fit_X", "_valid_mask", "_missing_features"}}
+var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", params: paramsOf[KNNImputerParams], wrap: wrapAs[KNNImputer], fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerFitTransformMethod, kNNImputerTransformMethod, kNNImputerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "_fit_X", "_valid_mask", "indicator_", "_missing_features"}}
 
 // SVGP is Sparse variational Gaussian process regression with inducing points.
 //
@@ -72148,6 +72828,22 @@ func (e *MultiStepLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(multiStepLRGetLastLrMethod, nil, nil, opts)
 }
 
+var multiStepLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *MultiStepLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(multiStepLRGetLrMethod, nil, nil, opts)
+}
+
 var multiStepLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
 // StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr,
@@ -72205,7 +72901,7 @@ func (e *MultiStepLR) Optimizer() (Estimator, error) {
 // Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *MultiStepLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
-var multiStepLRInfo = &estimatorInfo{name: "MultiStepLR", params: paramsOf[MultiStepLRParams], wrap: wrapAs[MultiStepLR], fit: nil, methods: []*methodInfo{multiStepLRStepMethod, multiStepLRGetLastLrMethod, multiStepLRStateDictMethod, multiStepLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "gamma"}}
+var multiStepLRInfo = &estimatorInfo{name: "MultiStepLR", params: paramsOf[MultiStepLRParams], wrap: wrapAs[MultiStepLR], fit: nil, methods: []*methodInfo{multiStepLRStepMethod, multiStepLRGetLastLrMethod, multiStepLRGetLrMethod, multiStepLRStateDictMethod, multiStepLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "gamma"}}
 
 // CosineAnnealingLR is The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).
 //
@@ -72263,6 +72959,22 @@ var cosineAnnealingLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTr
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *CosineAnnealingLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(cosineAnnealingLRGetLastLrMethod, nil, nil, opts)
+}
+
+var cosineAnnealingLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *CosineAnnealingLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(cosineAnnealingLRGetLrMethod, nil, nil, opts)
 }
 
 var cosineAnnealingLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -72325,7 +73037,7 @@ func (e *CosineAnnealingLR) TMax() (any, error) { return modelOf(e).Param("T_max
 // EtaMin returns the fitted attribute eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingLR) EtaMin() (any, error) { return modelOf(e).Param("eta_min") }
 
-var cosineAnnealingLRInfo = &estimatorInfo{name: "CosineAnnealingLR", params: paramsOf[CosineAnnealingLRParams], wrap: wrapAs[CosineAnnealingLR], fit: nil, methods: []*methodInfo{cosineAnnealingLRStepMethod, cosineAnnealingLRGetLastLrMethod, cosineAnnealingLRStateDictMethod, cosineAnnealingLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "T_max", "eta_min"}}
+var cosineAnnealingLRInfo = &estimatorInfo{name: "CosineAnnealingLR", params: paramsOf[CosineAnnealingLRParams], wrap: wrapAs[CosineAnnealingLR], fit: nil, methods: []*methodInfo{cosineAnnealingLRStepMethod, cosineAnnealingLRGetLastLrMethod, cosineAnnealingLRGetLrMethod, cosineAnnealingLRStateDictMethod, cosineAnnealingLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "T_max", "eta_min"}}
 
 // CosineAnnealingWarmRestarts is Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
 //
@@ -72383,6 +73095,22 @@ var cosineAnnealingWarmRestartsGetLastLrMethod = &methodInfo{name: "get_last_lr"
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *CosineAnnealingWarmRestarts) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(cosineAnnealingWarmRestartsGetLastLrMethod, nil, nil, opts)
+}
+
+var cosineAnnealingWarmRestartsGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *CosineAnnealingWarmRestarts) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(cosineAnnealingWarmRestartsGetLrMethod, nil, nil, opts)
 }
 
 var cosineAnnealingWarmRestartsStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -72448,7 +73176,7 @@ func (e *CosineAnnealingWarmRestarts) TMult() (any, error) { return modelOf(e).P
 // EtaMin returns the fitted attribute eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingWarmRestarts) EtaMin() (any, error) { return modelOf(e).Param("eta_min") }
 
-var cosineAnnealingWarmRestartsInfo = &estimatorInfo{name: "CosineAnnealingWarmRestarts", params: paramsOf[CosineAnnealingWarmRestartsParams], wrap: wrapAs[CosineAnnealingWarmRestarts], fit: nil, methods: []*methodInfo{cosineAnnealingWarmRestartsStepMethod, cosineAnnealingWarmRestartsGetLastLrMethod, cosineAnnealingWarmRestartsStateDictMethod, cosineAnnealingWarmRestartsLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "T_0", "T_mult", "eta_min"}}
+var cosineAnnealingWarmRestartsInfo = &estimatorInfo{name: "CosineAnnealingWarmRestarts", params: paramsOf[CosineAnnealingWarmRestartsParams], wrap: wrapAs[CosineAnnealingWarmRestarts], fit: nil, methods: []*methodInfo{cosineAnnealingWarmRestartsStepMethod, cosineAnnealingWarmRestartsGetLastLrMethod, cosineAnnealingWarmRestartsGetLrMethod, cosineAnnealingWarmRestartsStateDictMethod, cosineAnnealingWarmRestartsLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "T_0", "T_mult", "eta_min"}}
 
 // ReduceLROnPlateau is Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
 //
@@ -72649,6 +73377,22 @@ func (e *LinearLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(linearLRGetLastLrMethod, nil, nil, opts)
 }
 
+var linearLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *LinearLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(linearLRGetLrMethod, nil, nil, opts)
+}
+
 var linearLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
 // StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr,
@@ -72712,7 +73456,7 @@ func (e *LinearLR) EndFactor() (any, error) { return modelOf(e).Param("end_facto
 // TotalIters returns the fitted attribute total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *LinearLR) TotalIters() (any, error) { return modelOf(e).Param("total_iters") }
 
-var linearLRInfo = &estimatorInfo{name: "LinearLR", params: paramsOf[LinearLRParams], wrap: wrapAs[LinearLR], fit: nil, methods: []*methodInfo{linearLRStepMethod, linearLRGetLastLrMethod, linearLRStateDictMethod, linearLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "start_factor", "end_factor", "total_iters"}}
+var linearLRInfo = &estimatorInfo{name: "LinearLR", params: paramsOf[LinearLRParams], wrap: wrapAs[LinearLR], fit: nil, methods: []*methodInfo{linearLRStepMethod, linearLRGetLastLrMethod, linearLRGetLrMethod, linearLRStateDictMethod, linearLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "start_factor", "end_factor", "total_iters"}}
 
 // PolynomialLR is Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
 //
@@ -72771,6 +73515,22 @@ var polynomialLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTransfo
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *PolynomialLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(polynomialLRGetLastLrMethod, nil, nil, opts)
+}
+
+var polynomialLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *PolynomialLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(polynomialLRGetLrMethod, nil, nil, opts)
 }
 
 var polynomialLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -72833,7 +73593,7 @@ func (e *PolynomialLR) TotalIters() (any, error) { return modelOf(e).Param("tota
 // Power returns the fitted attribute power: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *PolynomialLR) Power() (any, error) { return modelOf(e).Param("power") }
 
-var polynomialLRInfo = &estimatorInfo{name: "PolynomialLR", params: paramsOf[PolynomialLRParams], wrap: wrapAs[PolynomialLR], fit: nil, methods: []*methodInfo{polynomialLRStepMethod, polynomialLRGetLastLrMethod, polynomialLRStateDictMethod, polynomialLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "total_iters", "power"}}
+var polynomialLRInfo = &estimatorInfo{name: "PolynomialLR", params: paramsOf[PolynomialLRParams], wrap: wrapAs[PolynomialLR], fit: nil, methods: []*methodInfo{polynomialLRStepMethod, polynomialLRGetLastLrMethod, polynomialLRGetLrMethod, polynomialLRStateDictMethod, polynomialLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "total_iters", "power"}}
 
 // CyclicLR is Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
 //
@@ -72900,6 +73660,22 @@ var cyclicLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTransform, 
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *CyclicLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(cyclicLRGetLastLrMethod, nil, nil, opts)
+}
+
+var cyclicLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *CyclicLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(cyclicLRGetLrMethod, nil, nil, opts)
 }
 
 var cyclicLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -72969,7 +73745,7 @@ func (e *CyclicLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 // CycleMomentum returns the fitted attribute cycle_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CyclicLR) CycleMomentum() (any, error) { return modelOf(e).Param("cycle_momentum") }
 
-var cyclicLRInfo = &estimatorInfo{name: "CyclicLR", params: paramsOf[CyclicLRParams], wrap: wrapAs[CyclicLR], fit: nil, methods: []*methodInfo{cyclicLRStepMethod, cyclicLRGetLastLrMethod, cyclicLRStateDictMethod, cyclicLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "max_lr", "mode", "gamma", "cycle_momentum"}}
+var cyclicLRInfo = &estimatorInfo{name: "CyclicLR", params: paramsOf[CyclicLRParams], wrap: wrapAs[CyclicLR], fit: nil, methods: []*methodInfo{cyclicLRStepMethod, cyclicLRGetLastLrMethod, cyclicLRGetLrMethod, cyclicLRStateDictMethod, cyclicLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "max_lr", "mode", "gamma", "cycle_momentum"}}
 
 // ConstantLR is Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
 //
@@ -73028,6 +73804,22 @@ var constantLRGetLastLrMethod = &methodInfo{name: "get_last_lr", op: opTransform
 // GetLastLr returns the Python method get_last_lr: its outputs by name (lrs), each read once from the core's RESULT.
 func (e *ConstantLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(constantLRGetLastLrMethod, nil, nil, opts)
+}
+
+var constantLRGetLrMethod = &methodInfo{name: "get_lr", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
+
+// GetLr: The learning rates this schedule's rule gives at the present `last_epoch`, one per
+// parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current
+// rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR)
+// applies its factor to the optimizer's present rate once more, so after a decay the answer is not
+// the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.
+//
+// Outputs:
+//   - lrs: Each group's learning rate.
+//
+// GetLr returns the Python method get_lr: its outputs by name (lrs), each read once from the core's RESULT.
+func (e *ConstantLR) GetLr(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantLRGetLrMethod, nil, nil, opts)
 }
 
 var constantLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
@@ -73090,7 +73882,7 @@ func (e *ConstantLR) Factor() (any, error) { return modelOf(e).Param("factor") }
 // TotalIters returns the fitted attribute total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ConstantLR) TotalIters() (any, error) { return modelOf(e).Param("total_iters") }
 
-var constantLRInfo = &estimatorInfo{name: "ConstantLR", params: paramsOf[ConstantLRParams], wrap: wrapAs[ConstantLR], fit: nil, methods: []*methodInfo{constantLRStepMethod, constantLRGetLastLrMethod, constantLRStateDictMethod, constantLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "factor", "total_iters"}}
+var constantLRInfo = &estimatorInfo{name: "ConstantLR", params: paramsOf[ConstantLRParams], wrap: wrapAs[ConstantLR], fit: nil, methods: []*methodInfo{constantLRStepMethod, constantLRGetLastLrMethod, constantLRGetLrMethod, constantLRStateDictMethod, constantLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "factor", "total_iters"}}
 
 // SequentialLR is Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.
 //
@@ -81185,6 +81977,11 @@ func (e *SessionEstimator) ConvTranspose3d(args ...any) (Outputs, error) {
 // Copy calls copy of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Copy(args ...any) (Outputs, error) { return e.Call("copy", args...) }
 
+// CorrectCovariance calls correct_covariance of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CorrectCovariance(args ...any) (Outputs, error) {
+	return e.Call("correct_covariance", args...)
+}
+
 // Cos calls cos of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Cos(args ...any) (Outputs, error) { return e.Call("cos", args...) }
 
@@ -81250,6 +82047,11 @@ func (e *SessionEstimator) DataSchedule(args ...any) (Outputs, error) {
 	return e.Call("data_schedule", args...)
 }
 
+// DbscanClustering calls dbscan_clustering of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DbscanClustering(args ...any) (Outputs, error) {
+	return e.Call("dbscan_clustering", args...)
+}
+
 // DecisionFunction calls decision_function of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) DecisionFunction(args ...any) (Outputs, error) {
 	return e.Call("decision_function", args...)
@@ -81281,6 +82083,11 @@ func (e *SessionEstimator) DecodeBytesBatch(args ...any) (Outputs, error) {
 // DecodeSession calls decode_session of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) DecodeSession(args ...any) (Outputs, error) {
 	return e.Call("decode_session", args...)
+}
+
+// Densify calls densify of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Densify(args ...any) (Outputs, error) {
+	return e.Call("densify", args...)
 }
 
 // Describe calls describe of the estimator's class, which the core says whether it has (Call).
@@ -81685,6 +82492,9 @@ func (e *SessionEstimator) GetLeafValues(args ...any) (Outputs, error) {
 func (e *SessionEstimator) GetLevel(args ...any) (Outputs, error) {
 	return e.Call("get_level", args...)
 }
+
+// GetLr calls get_lr of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) GetLr(args ...any) (Outputs, error) { return e.Call("get_lr", args...) }
 
 // GetMarginalLl calls get_marginal_ll of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) GetMarginalLl(args ...any) (Outputs, error) {
@@ -82818,6 +83628,16 @@ func (e *SessionEstimator) ReplicationPad2d(args ...any) (Outputs, error) {
 // Reset calls reset of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Reset(args ...any) (Outputs, error) { return e.Call("reset", args...) }
 
+// ResetParameters calls reset_parameters of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ResetParameters(args ...any) (Outputs, error) {
+	return e.Call("reset_parameters", args...)
+}
+
+// ResetRunningStats calls reset_running_stats of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ResetRunningStats(args ...any) (Outputs, error) {
+	return e.Call("reset_running_stats", args...)
+}
+
 // ResetState calls reset_state of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) ResetState(args ...any) (Outputs, error) {
 	return e.Call("reset_state", args...)
@@ -82851,6 +83671,11 @@ func (e *SessionEstimator) Restrict(args ...any) (Outputs, error) {
 // ResumeGeneration calls resume_generation of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) ResumeGeneration(args ...any) (Outputs, error) {
 	return e.Call("resume_generation", args...)
+}
+
+// ReweightCovariance calls reweight_covariance of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ReweightCovariance(args ...any) (Outputs, error) {
+	return e.Call("reweight_covariance", args...)
 }
 
 // Rfft calls rfft of the estimator's class, which the core says whether it has (Call).
@@ -83202,6 +84027,11 @@ func (e *SessionEstimator) Solve(args ...any) (Outputs, error) { return e.Call("
 
 // Sort calls sort of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Sort(args ...any) (Outputs, error) { return e.Call("sort", args...) }
+
+// Sparsify calls sparsify of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sparsify(args ...any) (Outputs, error) {
+	return e.Call("sparsify", args...)
+}
 
 // SpectralConv1d calls spectral_conv1d of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) SpectralConv1d(args ...any) (Outputs, error) {

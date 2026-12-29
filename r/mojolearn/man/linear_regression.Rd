@@ -10,7 +10,7 @@ linear_regression(..., fit_intercept = TRUE, copy_X = TRUE, tol = 1e-06, n_jobs 
 \arguments{
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one) (default TRUE).}
-\item{tol}{scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data (default 1e-06).}
+\item{tol}{The size, relative to the largest, at or below which a singular value of X counts as zero in rank_. The coefficients are solved with a cut of their own, the rounding of float32 arithmetic, and do not change with it (scikit-learn's solver takes tol as its cut) (default 1e-06).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (default NULL).}
 \item{positive}{When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

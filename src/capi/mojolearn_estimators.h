@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 127690089895504021LL
+#define MOJOLEARN_SCHEMA_HASH 190552870690758777LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -713,6 +713,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * ElasticNet attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
+ *   sparse_coef_           MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   dual_gap_              MOJOLEARN_BLOCK_FAMILY scalar F64
@@ -746,6 +747,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * Lasso attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
+ *   sparse_coef_           MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   dual_gap_              MOJOLEARN_BLOCK_FAMILY scalar F64
@@ -1611,6 +1613,7 @@
  * KernelDensity attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY+4 [n,d] F32
+ *   tree_                  mojolearn_estimator_result scalar I64
  *   _sample_weight         MOJOLEARN_BLOCK_FAMILY+5 [n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   bandwidth_             MOJOLEARN_BLOCK_FAMILY+7 scalar F64
@@ -2122,6 +2125,7 @@
  *   device                     device                 construct default null
  * SelectFromModel methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n]?, classes:labels[k]?, sample_weight:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> F32[n,k]
@@ -2131,6 +2135,7 @@
  * SelectFromModel attributes:
  *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+8 scalar F64
  *   threshold_             MOJOLEARN_BLOCK_FAMILY+26 scalar F64
+ *   max_features_          mojolearn_estimator_result scalar I64
  *   estimator_             mojolearn_estimator_result scalar I64
  *   _support_mask          MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   numeric_mode_          a constant scalar text
@@ -2275,6 +2280,8 @@
  *   n_classes_             mojolearn_member_shape classes scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimators_            mojolearn_estimator_result [m] I64
+ *   le_                    mojolearn_estimator_result scalar I64
+ *   named_estimators       mojolearn_estimator_result [m] I64
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
@@ -2302,6 +2309,7 @@
  * VotingRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators       mojolearn_estimator_result [m] I64
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
@@ -2326,6 +2334,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I64[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,m]
  *   get_feature_names_out names of stacking axis 0 (*, input_features=null) -> RESULT text "names"
@@ -2334,6 +2343,7 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators       mojolearn_estimator_result [m] I64
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
@@ -2366,6 +2376,7 @@
  * StackingRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators       mojolearn_estimator_result [m] I64
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
@@ -2621,6 +2632,8 @@
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -2681,6 +2694,8 @@
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -3564,6 +3579,8 @@
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -3629,6 +3646,8 @@
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -4365,6 +4384,7 @@
  * GaussianProcessClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_classes_             mojolearn_member_shape classes scalar I64
+ *   base_estimator_        mojolearn_estimator_result scalar I64
  *   X_train_               MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   log_marginal_likelihood_value_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+11 [m] F64
@@ -4721,6 +4741,7 @@
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], y:F32[n]?) -> I32[n]
  *   approximate_predict MOJOLEARN_OP_PREDICT (X:F32[n,d], *, device=null) -> (labels I32[n], probabilities F32[n])
  *   membership_vector  MOJOLEARN_OP_TRANSFORM query 105 (X:F32[n,d], *, batch_size=4096, *, device=null) -> F32[n,c]
+ *   dbscan_clustering  MOJOLEARN_OP_PREDICT query 109 (, *, cut_distance=null, *, min_cluster_size=5) -> I32[s]
  *   all_points_membership_vectors MOJOLEARN_OP_TRANSFORM query 106 (, *, batch_size=4096, *, device=null) -> F32[s,c]
  * HDBSCAN attributes:
  *   labels_                MOJOLEARN_BLOCK_FAMILY+6 [n] I32
@@ -4806,6 +4827,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
  * IsolationForest attributes:
+ *   estimator_             mojolearn_estimator_result scalar I64
  *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+4194304 scalar I64
  *   estimators_features_   MOJOLEARN_BLOCK_FAMILY+4096 [f] I32
@@ -5049,7 +5071,7 @@
 #define MOJOLEARN_EST_LINEARREGRESSION_MODES 3
 /* LinearRegression parameters:
  *   copy_X                     ignored                fit       default true
- *   tol                        ignored                fit       default 1e-06
+ *   tol                        number                 fit       default 1e-06
  *   n_jobs                     ignored                fit       default null
  *   positive                   truthy                 fit       default false
  *   fit_intercept              truthy                 fit       default true
@@ -5063,6 +5085,8 @@
  * LinearRegression attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [t] F64
+ *   singular_              MOJOLEARN_BLOCK_FAMILY+6 [r] F64
+ *   rank_                  MOJOLEARN_BLOCK_FAMILY+7 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          a constant scalar U8
  */
@@ -5124,6 +5148,8 @@
  *   numeric_mode               mode                   fit_data  default null
  * LinearSVC methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -5845,6 +5871,8 @@
  *   devices                    int_list               construct default null
  * LogisticRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I64[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
@@ -6615,6 +6643,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * MultiTaskElasticNet attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   sparse_coef_           MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   dual_gap_              MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -6645,6 +6674,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * MultiTaskLasso attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   sparse_coef_           MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   dual_gap_              MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -7634,6 +7664,7 @@
  *   parameters         MOJOLEARN_OP_PREDICT query 6 admit () -> (parameters F32)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 7 admit () -> (parameters F32)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit () -> (self self)
+ *   reset_parameters   MOJOLEARN_OP_PREDICT query 16 admit () -> (none none)
  *   pin_weights        MOJOLEARN_OP_PREDICT query 9 admit () -> (self self)
  *   unpin_weights      MOJOLEARN_OP_PREDICT query 10 admit () -> (self self)
  *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
@@ -7685,6 +7716,7 @@
  *   parameters         MOJOLEARN_OP_PREDICT query 6 admit () -> (parameters F32)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 7 admit () -> (parameters F32)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit () -> (self self)
+ *   reset_parameters   MOJOLEARN_OP_PREDICT query 16 admit () -> (none none)
  *   pin_weights        MOJOLEARN_OP_PREDICT query 9 admit () -> (self self)
  *   unpin_weights      MOJOLEARN_OP_PREDICT query 10 admit () -> (self self)
  *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
@@ -7859,6 +7891,8 @@
  *   parameters         MOJOLEARN_OP_PREDICT query 6 admit () -> (parameters F32)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 7 admit () -> (parameters F32)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit () -> (self self)
+ *   reset_parameters   MOJOLEARN_OP_PREDICT query 16 admit () -> (none none)
+ *   reset_running_stats MOJOLEARN_OP_PREDICT query 17 admit () -> (none none)
  * BatchNorm2d attributes:
  *   weight_                MOJOLEARN_BLOCK_FAMILY [num_features] F32
  *   bias_                  MOJOLEARN_BLOCK_FAMILY+1 [num_features] F32
@@ -7901,6 +7935,8 @@
  *   parameters         MOJOLEARN_OP_PREDICT query 6 admit () -> (parameters F32)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 7 admit () -> (parameters F32)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit () -> (self self)
+ *   reset_parameters   MOJOLEARN_OP_PREDICT query 16 admit () -> (none none)
+ *   reset_running_stats MOJOLEARN_OP_PREDICT query 17 admit () -> (none none)
  * BatchNorm1d attributes:
  *   weight_                MOJOLEARN_BLOCK_FAMILY [num_features] F32
  *   bias_                  MOJOLEARN_BLOCK_FAMILY+1 [num_features] F32
@@ -8206,6 +8242,7 @@
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (ids[], *, device=false, *, session=null) -> (y F32, tensor tensor)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (ids[], dy[], grad[], *, dy_tensor=null, *, grad_tensor=null, *, session=null) -> (dW F32, tensor tensor)
  *   set_weights        MOJOLEARN_OP_PREDICT query 2 admit (weight[]) -> (self self)
+ *   reset_parameters   MOJOLEARN_OP_PREDICT query 4 admit () -> (none none)
  *   to_device          MOJOLEARN_OP_PREDICT query 3 admit (a[], *, session=null) -> (tensor tensor)
  * Embedding attributes:
  *   weight                 MOJOLEARN_BLOCK_FAMILY [v,d] F32
@@ -8356,6 +8393,7 @@
  *   forward            MOJOLEARN_OP_TRANSFORM query 0 (X:F32[n,d]) -> F32[n,d]
  *   call               MOJOLEARN_OP_TRANSFORM query 0 (X:F32[n,d]) -> F32[n,d]
  *   backward           MOJOLEARN_OP_TRANSFORM query 1 (X:F32[n,d]) -> F32[n,d]
+ *   reset_parameters   MOJOLEARN_OP_PREDICT query 5 admit () -> (none none)
  *   to_device          MOJOLEARN_OP_PREDICT query 2 admit (a[], *, session=null) -> (tensor tensor)
  *   forward_tensor     MOJOLEARN_OP_PREDICT query 3 admit (, *, x=null, *, session=null) -> (y tensor)
  *   backward_tensor    MOJOLEARN_OP_PREDICT query 4 admit (dy[], *, dy_tensor=null, *, session=null) -> (dx tensor)
@@ -8996,6 +9034,7 @@
  * StepLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
@@ -9023,6 +9062,7 @@
  * ExponentialLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
@@ -9060,6 +9100,7 @@
  * OneCycleLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
@@ -9095,6 +9136,7 @@
  * ConstantWithWarmupLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
@@ -9123,6 +9165,7 @@
  * WarmupLinearLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
@@ -9153,6 +9196,7 @@
  * WarmupCosineLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
@@ -10358,6 +10402,7 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   statistics_            MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   indicator_             mojolearn_estimator_result scalar I64
  *   fill_values_           MOJOLEARN_BLOCK_FAMILY+1 [d] F32
  *   kept_features_         MOJOLEARN_BLOCK_FAMILY+2 [k] F32
  *   indicator_features_    MOJOLEARN_BLOCK_FAMILY+3 [m] F32
@@ -10913,6 +10958,7 @@
  * RANSACRegressor attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   estimator_             mojolearn_estimator_result scalar I64
  *   inlier_mask_           MOJOLEARN_BLOCK_FAMILY+2 [n] F32
  *   n_trials_              MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_skips_no_inliers_    MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -11771,6 +11817,8 @@
  *   device                     device                 construct default null
  * SGDClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -11820,6 +11868,8 @@
  *   device                     device                 construct default null
  * SGDRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
@@ -11862,6 +11912,8 @@
  *   device                     device                 construct default null
  * Perceptron methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -11905,6 +11957,8 @@
  *   device                     device                 construct default null
  * PassiveAggressiveClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], coef_init[], intercept_init[]) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -11947,6 +12001,8 @@
  *   device                     device                 construct default null
  * PassiveAggressiveRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], coef_init[], intercept_init[]) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
@@ -11984,6 +12040,8 @@
  *   verbose                    ignored                fit       default 0
  * SGDOneClassSVM methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?, coef_init[], offset_init[]) -> self
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n]
@@ -13109,9 +13167,9 @@
  *   max_leaf_nodes             number                 fit_data  default null
  *   min_impurity_decrease      number                 fit_data  default 0.0
  * RandomTreesEmbedding methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,w]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> (embedding F64[n,w])
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?) -> (embedding F64[n,w])
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n,t]
  *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indptr I64, indices I64, n_nodes_ptr I64)
  *   get_feature_names_out names of n_output_features_ axis 0 (*, input_features=null) -> RESULT text "names"
@@ -13126,6 +13184,8 @@
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   _node_col              MOJOLEARN_BLOCK_FAMILY+17 [m] I32
  *   _tree_base             MOJOLEARN_BLOCK_FAMILY+18 [t] I32
@@ -13934,6 +13994,8 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES query 2 (X:F32[n,d]) -> F32[n]
  *   get_precision      MOJOLEARN_OP_TRANSFORM query 1 () -> F32[d,d]
+ *   correct_covariance MOJOLEARN_OP_TRANSFORM query 4 (X:F32[n,d]) -> F32[d,d]
+ *   reweight_covariance MOJOLEARN_OP_TRANSFORM query 5 (X:F32[n,d]) -> (location_reweighted F32[d], covariance_reweighted F32[d,d], support_reweighted U8[n])
  *   error_norm         MOJOLEARN_OP_SCORE query 3 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
  * MinCovDet attributes:
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -13970,6 +14032,8 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:I32codes[n], sample_weight:F32[n]?) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES query 2 (X:F32[n,d]) -> F32[n]
  *   get_precision      MOJOLEARN_OP_TRANSFORM query 1 () -> F32[d,d]
+ *   correct_covariance MOJOLEARN_OP_TRANSFORM query 4 (X:F32[n,d]) -> F32[d,d]
+ *   reweight_covariance MOJOLEARN_OP_TRANSFORM query 5 (X:F32[n,d]) -> (location_reweighted F32[d], covariance_reweighted F32[d,d], support_reweighted U8[n])
  *   error_norm         MOJOLEARN_OP_SCORE query 3 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
  * EllipticEnvelope attributes:
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -14023,6 +14087,7 @@
  *   exp_dirichlet_component_ MOJOLEARN_BLOCK_FAMILY+1 [c,d] F32
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_batch_iter_          MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   random_state_          mojolearn_estimator_result scalar I64
  *   bound_                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   history_               MOJOLEARN_BLOCK_HISTORY [i,k] F64
  *   doc_topic_prior_       MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14060,6 +14125,8 @@
  * Isomap attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+5 [n,c] F32
  *   dist_matrix_           MOJOLEARN_BLOCK_FAMILY [n,n] F32
+ *   nbrs_                  mojolearn_estimator_result scalar I64
+ *   kernel_pca_            mojolearn_estimator_result scalar I64
  *   fit_X_                 MOJOLEARN_BLOCK_FAMILY+8 [n,d] F32
  *   K_fit_rows_            MOJOLEARN_BLOCK_FAMILY+1 [n] F32
  *   K_fit_all_             MOJOLEARN_BLOCK_FAMILY+2 scalar F32
@@ -14644,6 +14711,8 @@
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
+ *   sparsify           MOJOLEARN_OP_PREDICT query 60001 () -> self
+ *   densify            MOJOLEARN_OP_PREDICT query 60002 () -> self
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * LogisticRegressionCV attributes:
@@ -15141,6 +15210,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   _valid_mask            MOJOLEARN_BLOCK_FAMILY+1 [d] I32
+ *   indicator_             mojolearn_estimator_result scalar I64
  *   _missing_features      MOJOLEARN_BLOCK_FAMILY+2 [m] I32
  */
 
@@ -15292,6 +15362,7 @@
  * MultiStepLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * MultiStepLR attributes:
@@ -15315,6 +15386,7 @@
  * CosineAnnealingLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * CosineAnnealingLR attributes:
@@ -15340,6 +15412,7 @@
  * CosineAnnealingWarmRestarts methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * CosineAnnealingWarmRestarts attributes:
@@ -15399,6 +15472,7 @@
  * LinearLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * LinearLR attributes:
@@ -15424,6 +15498,7 @@
  * PolynomialLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * PolynomialLR attributes:
@@ -15457,6 +15532,7 @@
  * CyclicLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * CyclicLR attributes:
@@ -15483,6 +15559,7 @@
  * ConstantLR methods:
  *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
  *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   get_lr             MOJOLEARN_OP_TRANSFORM query 9 () -> (lrs F64)
  *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  * ConstantLR attributes:

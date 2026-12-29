@@ -48317,11 +48317,11 @@ pub mod linear_model {
     /// Its outputs: `alphas` (data), `coefs` (data), `dual_gaps` (data), `n_iters` (data). Optional arguments through [`LassoPath`].
     ///
     /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
-    /// - `y`: Target values, (n_samples,).
-    /// - `coef_init`: The initial coefficients of the path; None: zeros.
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+    /// - `y`: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
+    /// - `coef_init`: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
-    /// - `coefs`: The coefficients along the path, (n_features, n_alphas).
+    /// - `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
     /// - `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
     ///
@@ -48469,11 +48469,11 @@ pub mod linear_model {
     /// Its outputs: `alphas` (data), `coefs` (data), `dual_gaps` (data), `n_iters` (data). Optional arguments through [`EnetPath`].
     ///
     /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
-    /// - `y`: Target values, (n_samples,).
-    /// - `coef_init`: The initial coefficients of the path; None: zeros.
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+    /// - `y`: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
+    /// - `coef_init`: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
-    /// - `coefs`: The coefficients along the path, (n_features, n_alphas).
+    /// - `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
     /// - `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
     ///

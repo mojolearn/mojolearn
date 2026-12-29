@@ -1103,6 +1103,10 @@ def convTranspose3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs :
 def copy (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "copy" args kwargs
 
+/-- Python's `correct_covariance` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def correctCovariance (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "correct_covariance" args kwargs
+
 /-- Python's `cos` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def cos (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "cos" args kwargs
@@ -1163,6 +1167,10 @@ def dataBytes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwarg
 def dataSchedule (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "data_schedule" args kwargs
 
+/-- Python's `dbscan_clustering` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def dbscanClustering (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "dbscan_clustering" args kwargs
+
 /-- Python's `decision_function` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def decisionFunction (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "decision_function" args kwargs
@@ -1190,6 +1198,10 @@ def decodeBytesBatch (e : SessionEstimator) (args : Array Value := #[]) (kwargs 
 /-- Python's `decode_session` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def decodeSession (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "decode_session" args kwargs
+
+/-- Python's `densify` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def densify (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "densify" args kwargs
 
 /-- Python's `describe` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def describe (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1562,6 +1574,10 @@ def getLeafValues (e : SessionEstimator) (args : Array Value := #[]) (kwargs : K
 /-- Python's `get_level` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def getLevel (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "get_level" args kwargs
+
+/-- Python's `get_lr` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def getLr (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "get_lr" args kwargs
 
 /-- Python's `get_marginal_ll` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def getMarginalLl (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2555,6 +2571,14 @@ def replicationPad2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs 
 def reset (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "reset" args kwargs
 
+/-- Python's `reset_parameters` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def resetParameters (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reset_parameters" args kwargs
+
+/-- Python's `reset_running_stats` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def resetRunningStats (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reset_running_stats" args kwargs
+
 /-- Python's `reset_state` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def resetState (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "reset_state" args kwargs
@@ -2582,6 +2606,10 @@ def restrict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs
 /-- Python's `resume_generation` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def resumeGeneration (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "resume_generation" args kwargs
+
+/-- Python's `reweight_covariance` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def reweightCovariance (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "reweight_covariance" args kwargs
 
 /-- Python's `rfft` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def rfft (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2910,6 +2938,10 @@ def solve (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :=
 /-- Python's `sort` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def sort (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "sort" args kwargs
+
+/-- Python's `sparsify` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sparsify (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sparsify" args kwargs
 
 /-- Python's `spectral_conv1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def spectralConv1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
