@@ -10,7 +10,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `LinearSVC`, `LinearSVR`, `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `KNeighborsClassifier`,
   `KNeighborsRegressor`, the naive Bayes classifiers, `LinearDiscriminantAnalysis`, `QuadraticDiscriminantAnalysis`, and a
   `Pipeline` that ends in one of them after steps that read no y. Labels are coded on the device; the classes alone come back.
-- `SGDClassifier`, the kernel SVMs, the boosted trees and the searches read a session's X on the device, and y on the host.
+- So do the gradient, histogram and DART boostings, the random forests, decision trees and extra trees (a class weight,
+  `criterion='absolute_error'` and a boosting's `init=` included), the radius neighbours by brute force, `QNRegressor`,
+  the matching-pursuit, multi-task, RANSAC and Theil-Sen regressors and the partial-least-squares models. Early stopping of
+  a boosting, a forest's several label columns and a `RANSACRegressor` over a regressor of your own read y on the host.
+- Those linear regressors refuse a NaN or an infinity in X or y, as scikit-learn does; they fitted one before.
+- The kernel SVMs and the searches read a session's X on the device, and y on the host.
 - `AgglomerativeClustering` and `FeatureAgglomeration` read a session's sparse `connectivity` on the device.
 
 ### Causal learners over any estimator
