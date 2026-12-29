@@ -177,7 +177,7 @@ struct SearchRun[DEVICE: Bool](Movable):
 
             def task(u: Int) {imm a, imm q, imm s, imm ws, imm per, imm units, imm chunk, imm base}:
                 comptime if OP == SU_FQ_SINK_COLS:  # (a unit walks down a column of a matrix kept by rows: a task's together)
-                    fq_sink_cols_block(u * chunk, min(units, (u + 1) * chunk), q, s)
+                    fq_sink_cols_block(base + u * chunk, base + min(units, (u + 1) * chunk), q, s)
                 else:
                     var own = ws.unsafe_offset(u * per)
                     for t in range(u * chunk, min(units, (u + 1) * chunk)):  # native data loop (one host task's units)
