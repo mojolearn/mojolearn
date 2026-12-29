@@ -44,6 +44,7 @@ from std.memory import bitcast
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
 from checks.numerics import ftz, identical_cos, identical_log, identical_pow, identical_sin, identical_sqrt
+from core.nan_canon import nan_f32 as _nan
 
 comptime ERR_A = 0
 comptime ERR_M = 1
@@ -65,11 +66,6 @@ def _log(x: Float32) -> Float32:
 @always_inline
 def _pos_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
-
-
-@always_inline
-def _nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline
