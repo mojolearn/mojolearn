@@ -826,10 +826,12 @@ def _sparse_yw(y: Int, y_dtype: Int, weights: Int, weights_dtype: Int) -> Bool:
 
 
 def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
-    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core); one
-    compare chain per call."""
+    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core), nor
+    the record of weights a Session lends where they lie (lane w1090c: DEVICE_ARRAY_OWN, admitted by `_strided_in`,
+    `own_lend_weights`; without it the word was refused here before anything read the record); one compare chain per
+    call."""
     return (weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64
-            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) == 0)
+            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN)) == 0)
 
 
 struct _StridedHeld(Movable):

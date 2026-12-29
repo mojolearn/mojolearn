@@ -135,7 +135,7 @@ def qn_fit_resident(
     var sw = Optional[DeviceBuffer[DType.float32]]()
     if has_sample_weight:
         var swb = ctx.enqueue_create_buffer[DType.float32](n_rows)
-        ctx.enqueue_copy(dst_buf=swb, src_ptr=sw_ptr)
+        fold_x_fill(ctx, swb, Int(sw_ptr), n_rows)  # host weights, or THE FOLD X WORD of a slot (lane w1090c)
         sw = Optional[DeviceBuffer[DType.float32]](swb^)
     ctx.synchronize()
     if status != 0:

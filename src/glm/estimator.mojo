@@ -628,7 +628,7 @@ def qn_fit_ovr_host(
     fold_x_fill_i32(ctx, codes, Int(codes_ptr), n_rows)
     var sw_all = ctx.enqueue_create_buffer[DType.float32](n_rows if has_sample_weight else 1)
     if has_sample_weight:
-        ctx.enqueue_copy(dst_buf=sw_all, src_ptr=sw_ptr)
+        fold_x_fill(ctx, sw_all, Int(sw_ptr), n_rows)  # host weights, or THE FOLD X WORD of a slot (lane w1090c)
     ctx.synchronize()
     var pams = QNParams.default()
     pams.loss = loss
