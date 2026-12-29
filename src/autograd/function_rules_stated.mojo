@@ -13,7 +13,8 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_optima.mojo       constrained problems at their active set, quasi-Newton formulas
   autograd/function_rules_windows.mojo      extremes and ranks of ndimage's windows
   autograd/function_rules_tables.mojo       scores of columns and clusterings, covariances, points, heights, symmetric maps
-  autograd/function_rules_rotations.mojo    rotations and rigid transforms
+  autograd/function_rules_choices.mojo      codes on a support, tails, rankings, counts, patches, conformal intervals
+  autograd/function_rules_rotations.mojo   rotations and rigid transforms
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
 
 A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
@@ -36,6 +37,7 @@ from autograd.function_rules_rotations import ROTATIONS_FIRST, fn_rotations_find
 from autograd.function_rules_orders import (
     ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
 )
+from autograd.function_rules_choices import CHOICES_FIRST, fn_choices_find, fn_choices_state, fn_choices_words
 from autograd.function_rules_tables import TABLES_FIRST, fn_tables_find, fn_tables_state, fn_tables_words
 from autograd.function_rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from autograd.function_rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
@@ -67,6 +69,8 @@ def fn_stated_find(name: String) raises -> Int:
     if name.startswith("ndimage."):
         return fn_windows_find(name)
     var table = fn_tables_find(name)
+    if table < 0:
+        table = fn_choices_find(name)
     if table >= 0:
         return table
     var rule = fn_likelihood_find(name)
@@ -84,10 +88,12 @@ def fn_stated_words(name: String) raises -> String:
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
             + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
             + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name)
-            + fn_windows_words(name) + fn_tables_words(name))
+            + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule >= CHOICES_FIRST:
+        return fn_choices_state(call, s)
     if rule >= TABLES_FIRST:
         return fn_tables_state(call, s)
     if rule >= WINDOWS_FIRST:

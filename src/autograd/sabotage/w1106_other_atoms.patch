@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
+--- a/autograd/function_rules_choices.mojo
++++ b/autograd/function_rules_choices.mojo
+@@ -107,3 +107,3 @@
+     var k = s.p.dim(products, 1)
+-    var chosen = s.hold(s.p.compare(RULE_NE, code, s.p.number(code, Float32(0))))  # (n, k)
++    var chosen = s.hold(s.p.compare(RULE_EQ, code, s.p.number(code, Float32(0))))  # SABOTAGE w1106-other-atoms (lane w1106)
+     var both = s.p.mul(s.p.reshape(chosen, [n, k, 1]), s.p.reshape(chosen, [n, 1, k]))

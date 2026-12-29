@@ -240,6 +240,8 @@ BayesianRidge.predict_std,ARDRegression.predict_std|stated||#sigma_|spread
 DRLearner.effect,DRLearner.ate|stated||#ate_,#coef_|effects
 SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#models_coef_|effects
 MixedLM.predict|stated|||mean
+DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.transform|stated||transform_algorithm,split_sign,#components_|coded
+PatchExtractor.transform,PatchExtractor.fit_transform|stated||patch_size,max_patches|patches
 GaussianMixture.bic,GaussianMixture.aic|score|score_samples|covariance_type,#means_|criterion
 LayerNorm.call|net|X||as_x
 """
@@ -251,7 +253,8 @@ GradientBoosting,GradientBoostingClassifier,GradientBoostingRegressor,HistGradie
 KNeighborsClassifier,KNeighborsRegressor,RadiusNeighborsClassifier,RadiusNeighborsRegressor,NearestNeighbors,KNeighborsTransformer,RadiusNeighborsTransformer,NearestCentroid,LocalOutlierFactor,KNNImputer,IVFIndex,IVFPQIndex,IVFSQIndex,IVFRaBitQIndex,CagraIndex,KDTree,BallTree|which rows are nearest is a discrete search, whose answer jumps where two distances tie
 KMeans,MiniBatchKMeans,BisectingKMeans,Birch,DBSCAN,HDBSCAN,AgglomerativeClustering,SpectralClustering,MeanShift,OPTICS,AffinityPropagation,SpectralCoclustering,SpectralBiclustering,SelfOrganizingMap,FlowSOM,Louvain,Leiden,PhenoGraph,PAGA|a cluster's label is an argmin or a search over groups: piecewise constant
 Binarizer,KBinsDiscretizer,OrdinalEncoder,OneHotEncoder,TargetEncoder,LabelEncoder,LabelBinarizer,MultiLabelBinarizer,MissingIndicator,HighlyVariableGenes,CategoricalNB,DummyClassifier,DummyRegressor,QuantileTransformer,IsotonicRegression,Pelt|the map is a table of steps, or of line pieces between the fitted data's own quantiles: its derivative changes by jumps at the data
-NMF,MiniBatchNMF,SparseCoder,DictionaryLearning,MiniBatchDictionaryLearning,LatentDirichletAllocation|each row's answer is a constrained or penalized problem solved by iterations: which entries are 0 is a discrete choice, and no closed form is held
+DictionaryLearning,MiniBatchDictionaryLearning,SparseCoder|its transform and its inverse have rules on held atoms; the atoms a fit learns are the end of its own iterations
+NMF,MiniBatchNMF,LatentDirichletAllocation|each row's answer is a constrained or penalized problem solved by iterations: which entries are 0 is a discrete choice, and no closed form is held
 Isomap,LocallyLinearEmbedding,UMAP|a new row is placed by its nearest fitted rows, a discrete search
 TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
@@ -262,7 +265,7 @@ CrostonClassic,CrostonOptimized,CrostonSBA|an observation of 0 is no demand, and
 MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
 CountVectorizer,TfidfVectorizer,HashingVectorizer,FeatureHasher,DictVectorizer,TfidfTransformer|it counts words, or weighs the stored counts of a sparse matrix: its input is no matrix of real values
 CSP,SPoC,Xdawn|its transform has a rule: the filters a fit finds are eigenvectors chosen by their order over the epochs' classes, and fit_transform answers through them
-LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI,PatchExtractor|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
+LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
 CauseSpecificCoxFitter|its incidence is made of every cause's baseline hazard, which no attribute of the fitter shows: a CoxPHFitter a cause, each a node, has the rules
 CoxPHFitter|its hazards, survival and expectation in X have rules; a median, a percentile is one of the baseline's times: constant between the steps of X at which it moves to the next, where it jumps
 CoxTimeVaryingFitter|its hazards in X have rules; its other answers are statistics of the fit

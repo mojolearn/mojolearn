@@ -19,6 +19,9 @@ each in X for a state fitted on detached tensors.
   effects       DRLearner, SLearner, TLearner, XLearner .effect, .predict, .ate of two treatments with linear models: x b;
                 0 (a linear S-learner's effect is one number for every row); x (b1 - b0); g t0 + (1 - g) t1, g the propensity
   mean          MixedLM.predict: exog b + offset + log(exposure)
+  coded         DictionaryLearning, MiniBatchDictionaryLearning, SparseCoder .transform: autograd/function_rules_choices.mojo's formula
+                of decomposition.sparse_encode by components_
+  patches       PatchExtractor: that module's of extract_patches_2d, image after image
 
 THE LAYOUT OF AN ACCELERATED MODEL'S PARAMETERS is read from their COUNT (survx/aft_body.mojo `AftLayout`): the d slopes and the
 intercept of the location, then the q ancillary slopes and their intercept. With fit_intercept=False and one covariate two layouts
@@ -30,8 +33,9 @@ power of 0 under the logarithm, and an answer that is no number are refused by t
 CARE: once per node, set of shapes and of parameters. A recorded call pays the reads of the attributes `answers_reads` lists (and,
 for an expectation, the survival curve it is made of), nothing when no gradient is asked. State: none. Unsafe memory operations:
 none."""
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleCall, RULE_GT
 from autograd.function_rule_state import RuleStatement
+from autograd.function_rules_choices import choices_coded, choices_patches
 from autograd.function_rules_expr import rule_array_names, rule_cut, rule_row
 from autograd.function_rules_special import SPECIAL_RULES
 
@@ -42,7 +46,8 @@ comptime ANSWERS_OF_X: StaticString = "(X)"
 def answers_serves(word: String) -> Bool:
     """Whether statement `word` is one of this module's. Once per binding."""
     return (word == "proportional" or word == "accelerated" or word == "filtered" or word == "sinh" or word == "unpowered"
-            or word == "named" or word == "spread" or word == "effects" or word == "mean")
+            or word == "named" or word == "spread" or word == "effects" or word == "mean" or word == "coded"
+            or word == "patches")
 
 
 def answers_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
@@ -107,6 +112,13 @@ def answers_reads(call: RuleCall, word: String, mut names: List[String], mut dim
         names.append(String("alpha_"))
         dims.append([1, 1])
         return True
+    if word == "coded":
+        var atoms = call.whole("#components_", 0)
+        if atoms < 1 or call.in_shapes[x].ndim != 2:
+            return False
+        names.append(String("components_"))
+        dims.append([atoms, d])
+        return True
     if word == "effects":
         if call.at("T0") >= 0 or call.at("T1") >= 0 or call.in_shapes[x].ndim != 2:
             return False
@@ -151,7 +163,32 @@ def answers_state(call: RuleCall, mut s: RuleStatement, word: String) raises -> 
         var apart = s.p.sub(x, s.others[1])
         var square = s.p.sum(s.p.mul(s.p.matmul(apart, s.others[0]), apart), [1])
         return s.p.sqrt(s.p.add(square, s.p.reciprocal(s.others[2])))
+    if word == "coded":
+        return _coded(call, s, x)
+    if word == "patches":
+        return choices_patches(call, s, x) if s.p.rank(x) == 3 or s.p.rank(x) == 4 else -1
     return _effects(call, s, x)
+
+
+def _coded(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
+    var n = s.p.dim(x, 0)
+    var k = s.p.dim(s.others[0], 0)
+    var algorithm = call.text("transform_algorithm", String("omp"))
+    if not call.truth("split_sign", False):
+        return choices_coded(s, x, s.others[0], s.answer, algorithm)
+    if call.out_shape.count() != 2 * n * k:
+        return -1
+    # the codes' positive parts, then their negative parts with the other sign
+    var both = s.p.reshape(s.answer, [n, 2 * k])
+    var up = s.p.narrow(both, 1, 0, k)
+    var down = s.p.narrow(both, 1, k, k)
+    var made = choices_coded(s, x, s.others[0], s.p.sub(up, down), algorithm)
+    if made < 0:
+        return -1
+    var none = s.p.number(up, Float32(0))
+    var above = s.p.mul(made, s.hold(s.p.compare(RULE_GT, up, none)))
+    var below = s.p.mul(made, s.hold(s.p.compare(RULE_GT, down, none)))
+    return s.p.join([above, s.p.scale(below, Float32(-1))], 1)
 
 
 # ================================================================================================ survival
