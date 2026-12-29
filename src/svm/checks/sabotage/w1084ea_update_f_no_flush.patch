@@ -1,6 +1,6 @@
 --- a/svm/impl/smosolver.mojo
 +++ b/svm/impl/smosolver.mojo
-@@ -321,5 +321,5 @@
+@@ -317,5 +317,5 @@
                  )
              )
          var p = Int(offset_in) + i

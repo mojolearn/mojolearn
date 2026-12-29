@@ -680,32 +680,44 @@ def fit_oblivious_tree_structure_levels_drawn(
     share, the seed that keys it and this tree's number in the fit (0 the
     first); `tree_left` the columns the tree itself left out
     (`split_feature_draw.mojo` `tree_left_out`; empty: none)."""
-    return fit_oblivious_tree_structure_levels_body[True](
-        ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
-        sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-        tree_ctr, tree_p, tree_cindexes,
-        l2_leaf_reg=l2_leaf_reg,
-        score_std_dev=score_std_dev,
-        seed=seed,
-        one_hot=one_hot,
-        bootstrapped_observations=bootstrapped_observations,
-        folds=folds,
-        permutation=permutation,
-        permutation_id=permutation_id,
-        fold_part_off=fold_part_off,
-        obs_scratch=obs_scratch,
-        ord_wide=ord_wide,
-        std_scale_word=std_scale_word,
-        device_plan=device_plan,
-        enqueue_only=enqueue_only,
-        gate=gate,
-        dim_count=dim_count,
-        pinned_class=pinned_class,
-        level_rsm=level_rsm,
-        draw_seed=draw_seed,
-        draw_tree=draw_tree,
-        tree_left=tree_left,
-    )
+    # (audit w1086ba) ON A RAISE the queue is drained here, before the caller
+    # unwinds: the drawn tables' host words are the pool's (`h_level_tables`),
+    # which the caller's fit owns, and a copy of them may still be queued.
+    # The same error then passes (the form of seqmc/pf_device.mojo's uploads).
+    # A search that completes runs nothing of it.
+    try:
+        return fit_oblivious_tree_structure_levels_body[True](
+            ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+            sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+            tree_ctr, tree_p, tree_cindexes,
+            l2_leaf_reg=l2_leaf_reg,
+            score_std_dev=score_std_dev,
+            seed=seed,
+            one_hot=one_hot,
+            bootstrapped_observations=bootstrapped_observations,
+            folds=folds,
+            permutation=permutation,
+            permutation_id=permutation_id,
+            fold_part_off=fold_part_off,
+            obs_scratch=obs_scratch,
+            ord_wide=ord_wide,
+            std_scale_word=std_scale_word,
+            device_plan=device_plan,
+            enqueue_only=enqueue_only,
+            gate=gate,
+            dim_count=dim_count,
+            pinned_class=pinned_class,
+            level_rsm=level_rsm,
+            draw_seed=draw_seed,
+            draw_tree=draw_tree,
+            tree_left=tree_left,
+        )
+    except error:
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        raise error^
 
 
 @always_inline
@@ -715,7 +727,7 @@ def fit_oblivious_tree_structure_levels_body[
     # a level, keyed by `draw_seed`, the tree `draw_tree` and the level) and
     # the level's score launches read tables that skip the candidates of the
     # others (`ScoresCalcerOnCompressedDataSet.stage_level_draws`: one copy a
-    # policy and one wait a tree; a handle a level). Every statement it adds
+    # policy a tree, no wait; a handle a level). Every statement it adds
     # is under `comptime if level_draws`, so the `False` one is the loop as
     # it was. (lane w1074c) The two instantiations are reached through
     # `fit_oblivious_tree_structure_levels` (`False`) and
@@ -1413,19 +1425,18 @@ def fit_oblivious_tree_structure_levels_body[
                 # at the end of the level before), its one draw among them,
                 # and its tables: one copy a policy, which the level's own
                 # wait (the driver's gate read, below) settles before the
-                # staging is written again. The values are taken into locals
-                # first (no field of the state beside the one mutated).
-                var lv_live = tree_ctr[0].slot_live.copy()
-                var lv_held = len(tree_ctr[0].persist_tensor)
-                var lv_base = tree_ctr[0].n_base
-                var lv_depth = tree_ctr[0].max_depth
-                tree_ctr[0].level_draw[0].draw.level_slots(
-                    lv_base, lv_depth, lv_held, lv_live
+                # staging is written again. The live flags and the drawn row
+                # are read where they stand (audit w1086b: each was copied
+                # into a list a level)
+                ref lv_fit = tree_ctr[0]
+                lv_fit.level_draw[0].draw.level_slots(
+                    lv_fit.n_base, lv_fit.max_depth,
+                    len(lv_fit.persist_tensor), lv_fit.slot_live,
                 )
-                tree_ctr[0].level_draw[0].draw.draw_level(depth)
-                var lv_row = tree_ctr[0].level_draw[0].draw.row.copy()
+                lv_fit.level_draw[0].draw.draw_level(depth)
                 calcer.stage_level_row(
-                    ctx, blocks, global_ids, lv_row, depth, max_depth
+                    ctx, blocks, global_ids, lv_fit.level_draw[0].draw.row,
+                    depth, max_depth,
                 )
             # this level's tables: the candidates of the features it did
             # not draw are skipped by the launches below
@@ -1629,6 +1640,9 @@ def fit_oblivious_tree_structure_levels_body[
             ctx.enqueue_copy(
                 dst_buf=pool[0].h_structure, src_buf=pool[0].d_structure
             )
+            # (audit w1086ba) this wait also settles the level's queued copy of
+            # its drawn tables (`stage_level_row`), whose host words the next
+            # level writes: every way on to a next level passes it
             ctx.synchronize()
             times.end(ctx, "pw.drain")
             var hl = pool[0].h_structure.unsafe_ptr()
@@ -1753,6 +1767,10 @@ def fit_oblivious_tree_structure_levels_body[
         )
     # TOMBSTONE: MOJOLEARN_SYM_REUSE_PARTITION (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the final
     # partition's records on this drain); code recoverable at b639a2bd2.
+    # (audit w1086ba) under `level_draws` this drain also settles the tree's
+    # queued copy of its drawn tables (`stage_level_draws`), whose host words
+    # the next tree writes; `enqueue_only`, which returns without it, is
+    # refused for a fit that draws
     ctx.synchronize()
     _ = d_fold_cindex^  # past the drain: the last level's launches read all three (lane w697c)
     _ = d_doc_ids^

@@ -398,6 +398,7 @@ struct LsqModel(Movable):
     var tri: Bool
     var small: Bool   # a GPU library, few unknowns: the steps are optimize/lsq_small.mojo's
     var held: List[DeviceBuffer[DType.float32]]
+    var queued: List[DeviceBuffer[DType.float32]]  # what `curves_queue`'s launches and copy read, to the wait
     var t: List[Float32]
     var a: List[Float32]
     var rows: List[Float32]
@@ -413,6 +414,7 @@ struct LsqModel(Movable):
         self.tri = True
         self.small = False
         self.held = List[DeviceBuffer[DType.float32]]()
+        self.queued = List[DeviceBuffer[DType.float32]]()
         self.t = List[Float32]()
         self.a = List[Float32]()
         self.rows = List[Float32]()
@@ -654,6 +656,19 @@ struct LsqModel(Movable):
     def curves(mut self, u_at: PF, count: Int, dst: PF) raises:
         """(R D u) . (R D v) of every two of the `count` vectors (at most MODEL_IMAGES) of n words at u_at, into dst: (u, v),
         u <= v, at v (v + 1) / 2 + u."""
+        self.curves_queue(u_at, count, dst)
+        self.curves_done()
+
+    def curves_done(mut self) raises:
+        """The wait of `curves_queue`: nothing where another operation of this context has waited since (one call then, no
+        word)."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            _ctx().synchronize()
+            self.queued = List[DeviceBuffer[DType.float32]]()
+
+    def curves_queue(mut self, u_at: PF, count: Int, dst: PF) raises:
+        """`curves` without its wait, for a caller that reads something else behind it and so waits once for both: the vectors
+        at u_at stay as they are and dst is not read until `curves_done`."""
         var n = self.n
         var m = self.m
         var tri = self.tri
@@ -695,12 +710,11 @@ struct LsqModel(Movable):
                                                      block_dim=(LSQ_TPB, 1, 1))
             var said = work.create_sub_buffer[DType.float32](MODEL_IMAGES * m + MODEL_PAIRS * chunks, pairs)
             ctx.enqueue_copy(dst_ptr=dst, src_buf=said)
-            ctx.synchronize()
-            _ = said^
+            self.queued.append(said^)  # held to `curves_done`, with the vectors' upload; the rest is the solve's own
+            self.queued.append(u^)
             _ = t^
             _ = d^
             _ = work^
-            _ = u^
 
     def covariance(mut self, dst: PF, mut diagonal: List[Float32]) raises:
         """R^-1 R^-T into dst (n x n, row major) and R's diagonal."""

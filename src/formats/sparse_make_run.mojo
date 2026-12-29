@@ -21,7 +21,7 @@ from core.step_run import StepInts, StepRun
 from std.memory import bitcast
 from formats.sparse_make_body import (
     KEEP_LOWER, KEEP_NONZERO, KEEP_UPPER, KEEP_VALID, KEY_BASE, MK_CELL, MK_DIAGONALS, MK_HEAD, MK_KEY, MK_KEY_DIAGONAL,
-    MK_KRON, MK_KRONSUM, MK_KRON_WHOLE, MK_MARK, MK_MERGE, MK_MERGE_WHOLE, MK_MOST, MK_POINTERS, MK_RANDOM, MK_RANDOM_WHOLE,
+    MK_KEY_LINE, MK_KRON, MK_KRONSUM, MK_KRON_WHOLE, MK_MARK, MK_MERGE, MK_MERGE_WHOLE, MK_MOST, MK_POINTERS, MK_RANDOM, MK_RANDOM_WHOLE,
     MK_SCAN_ADD, MK_SCAN_PART, MK_SHIFT, MK_TAKE, MK_TO_BLOCKS, MK_TO_DIAGONALS, MK_ZERO_INTS, MK_ZERO_WORDS,
     MakeBody, SCAN_PART, pack_pair, scan_room,
 )
@@ -248,8 +248,8 @@ struct SparseMaker(Movable):
         """(the entries by line and then across it, repeated ones summed; where the lines' offsets stand). `by_column`: the
         lines are the columns."""
         var key = self.take_words(e.count)
-        self.run.run[MK_KEY](e.count, 4 * e.count,
-                             StepInts(e.col if by_column else e.row, e.row if by_column else e.col, minor, key, 1, 1))
+        self.run.run[MK_KEY_LINE](e.count, 2 * e.count,
+                                  StepInts(e.col if by_column else e.row, e.row if by_column else e.col, minor, key))
         var order = self.order(key, e.count)
         var head = self.heads(key, order, e.count)
         var row = self.take_ints(2 * e.count)

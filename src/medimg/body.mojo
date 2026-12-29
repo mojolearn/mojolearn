@@ -165,22 +165,28 @@ def mi_side_base(is_map: Bool, item: Int, label: Int, channels: Int, n: Int) -> 
 
 
 @always_inline
-def mi_label_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, pred_c: Int, true_c: Int, item: Int, which: Int, n: Int, start: Int,
-                  stop: Int, t: Int, mut tp: Int32, mut fp: Int32, mut fneg: Int32, mut bad: Int32):
-    """`mi_overlap_lane` where a side is a label map (`maps`, OW_MAPS) or the two differ in their channels (`pred_c`,
-    `true_c`): the class `which` of batch item `item` is in a map where its word is that number (a word that names no class is in
-    none), in a one-hot side where its channel holds 1."""
-    var pred_map = maps & OM_PRED != 0
-    var true_map = maps & OM_TRUE != 0
+def mi_in_class[IS_MAP: Bool](v: Float32, label: Float32) -> Int:
+    """Whether a side's word puts its voxel in the class: a map's where it is the class's number, a one-hot one by `mi_binary`."""
+    comptime if IS_MAP:
+        return 1 if v == label else 0
+    else:
+        return mi_binary(v)
+
+
+@always_inline
+def mi_label_lane[PRED_MAP: Bool, TRUE_MAP: Bool](yp: MiF32Ptr, yt: MiF32Ptr, pred_c: Int, true_c: Int, item: Int, which: Int,
+                                                  n: Int, start: Int, stop: Int, t: Int, mut tp: Int32, mut fp: Int32,
+                                                  mut fneg: Int32, mut bad: Int32):
+    """`mi_overlap_lane` where a side is a label map (PRED_MAP, TRUE_MAP: OW_MAPS, chosen once a call) or the two differ in their
+    channels (`pred_c`, `true_c`): the class `which` of batch item `item` is in a map where its word is that number (a word that
+    names no class is in none), in a one-hot side where its channel holds 1."""
     var label = Float32(which)
-    var pred_base = mi_side_base(pred_map, item, which, pred_c, n)
-    var true_base = mi_side_base(true_map, item, which, true_c, n)
+    var pred_base = mi_side_base(PRED_MAP, item, which, pred_c, n)
+    var true_base = mi_side_base(TRUE_MAP, item, which, true_c, n)
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
-        var pv = yp[unsafe_offset=pred_base + j]
-        var tv = yt[unsafe_offset=true_base + j]
-        var p = (1 if pv == label else 0) if pred_map else mi_binary(pv)
-        var y = (1 if tv == label else 0) if true_map else mi_binary(tv)
+        var p = mi_in_class[PRED_MAP](yp[unsafe_offset=pred_base + j], label)
+        var y = mi_in_class[TRUE_MAP](yt[unsafe_offset=true_base + j], label)
         if p < 0 or y < 0:
             bad = 1
         elif p == 1 and y == 1:
@@ -193,24 +199,24 @@ def mi_label_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, pred_c: Int, true_c: In
 
 
 @always_inline
-def mi_raw_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, pred_c: Int, true_c: Int, item: Int, which: Int, n: Int, start: Int,
-                stop: Int, t: Int, mut truth: Float32, mut both: Float32, mut count: Int32):
+def mi_raw_lane[PRED_MAP: Bool, TRUE_MAP: Bool](yp: MiF32Ptr, yt: MiF32Ptr, pred_c: Int, true_c: Int, item: Int, which: Int, n: Int,
+                                                start: Int, stop: Int, t: Int, mut truth: Float32, mut both: Float32,
+                                                mut count: Int32):
     """Lane t of MONAI's Dice for any words (DiceHelper.compute_channel, run where a one-hot word is neither 0 nor 1): the
     prediction holds a voxel where a one-hot word is not 0 (a NaN is not) or a map's is the class, and the truth's word is a
-    one-hot side's own value, or 1 or 0 of a map: the truth's sum, its sum under the prediction, the prediction's count."""
-    var pred_map = maps & OM_PRED != 0
-    var true_map = maps & OM_TRUE != 0
+    one-hot side's own value, or 1 or 0 of a map: the truth's sum, its sum under the prediction, the prediction's count. PRED_MAP,
+    TRUE_MAP: which sides are maps, chosen once a call."""
     var label = Float32(which)
-    var pred_base = mi_side_base(pred_map, item, which, pred_c, n)
-    var true_base = mi_side_base(true_map, item, which, true_c, n)
+    var pred_base = mi_side_base(PRED_MAP, item, which, pred_c, n)
+    var true_base = mi_side_base(TRUE_MAP, item, which, true_c, n)
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
         var pv = yp[unsafe_offset=pred_base + j]
         var y = yt[unsafe_offset=true_base + j]
-        if true_map:
+        comptime if TRUE_MAP:
             y = Float32(1) if y == label else Float32(0)
         truth = mi_tree_add(truth, y)
-        if (pv == label) if pred_map else (pv != Float32(0)):
+        if (pv == label) if PRED_MAP else (pv != Float32(0)):
             both = mi_tree_add(both, y)
             count += 1
         j += MI_TPB

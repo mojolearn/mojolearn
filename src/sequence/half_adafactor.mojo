@@ -33,10 +33,13 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.member_dtypes import MEMBER_F16, MEMBER_BF16
 from sequence.adafactor import AF_NORM_BLOCK, af_col_floats, af_columns, af_matrices
 from sequence.half_optim import (
-    HalfOptim, half_arrays_up, half_item, half_optim_open, half_optim_up, half_params_down, half_queue_down, half_queue_up,
+    HalfOptim, half_arrays_up, half_item, half_optim_drain, half_optim_open, half_optim_up, half_params_down,
+    half_queue_down, half_queue_up,
 )
 from sequence.opt_torch_scalars64 import torch_adafactor_scalars
-from sequence.seq_wide import BP, WideRun, _WS_DEV, _add, _bp, _div, _fma, _lda, _lds, _lerp, _mul, _rnd, _sqrt, _sta, _sts
+from sequence.seq_wide import (
+    BP, WideRun, _WS_DEV, _add, _bp, _div, _fma, _lda, _lds, _lerp, _mul, _rnd, _sqrt, _sta, _stp, _sts,
+)
 
 comptime _A = DType.float32
 comptime _TPB = 128
@@ -154,7 +157,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
         var over = _div[_A](_norm[S](a.p0, a.i1), _mul[_A](_sqrt[_A](Float32(a.i0)), a.f0))
         _sta[_A](a.p1, _APPLIED, _div[_A](_mul[_A](a.f1, _lda[_A](a.p1, _ALPHA)), max(over, Float32(1.0))))
     elif OP == AF_APPLY:
-        _sts[S, _A](a.p0, t, _fma[_A](_lda[_A](a.p1, _APPLIED), _lds[S, _A](a.p4, t), _lds[S, _A](a.p0, t)))
+        _stp[S, _A, True](a.p0, t, _fma[_A](_lda[_A](a.p1, _APPLIED), _lds[S, _A](a.p4, t), _lds[S, _A](a.p0, t)))
     elif OP == LB_TOTAL:
         # one gradient's norm squared into the total (i0 1: the first of them)
         var nrm = _norm[S](a.p0, a.i1)
@@ -204,7 +207,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
         var u = _lds[S, _A](a.p4, t)
         if a.i0 != 0:
             u = _rnd[S, _A](_mul[_A](u, _lda[_A](a.p1, _RATIO)))
-        _sts[S, _A](a.p0, t, _fma[_A](u, a.f0, _lds[S, _A](a.p0, t)))
+        _stp[S, _A, True](a.p0, t, _fma[_A](u, a.f0, _lds[S, _A](a.p0, t)))
 
 
 def half_af_kernel[S: DType, OP: Int](
@@ -459,10 +462,18 @@ def half_lamb_step(
         Float32(1.0 - identical_pow64(b1, Float64(t))) if corrected else Float32(1.0),
         ftz(Float32(wd)),
     ]
-    h.run[1].put(4 * _SCALARS, Int(scalars.unsafe_ptr()), 4 * len(scalars))
-    var adapt = wd != 0.0 or (flags & 2) != 0
-    var cut = (flags & 1) != 0
-    var rate = -ftz(Float32(lr))
+    try:
+        h.run[1].put(4 * _SCALARS, Int(scalars.unsafe_ptr()), 4 * len(scalars))
+        _half_lamb_group(h, cell, clip, wd != 0.0 or (flags & 2) != 0, (flags & 1) != 0, -ftz(Float32(lr)))
+    except error:
+        half_optim_drain(h)
+        _ = len(scalars)  # the queued copy read it: done at the wait
+        raise error^
+    _ = len(scalars)  # read through its address by the queued copy, done at `half_params_down`'s wait
+
+
+def _half_lamb_group(mut h: HalfOptim, cell: Int, clip: Bool, adapt: Bool, cut: Bool, rate: Float32) raises:
+    """`half_lamb_step`'s launches over the group's tensors, then its parameters down (the group's one wait)."""
     var words = h.run[1].at(0)
     for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
         var piece = h.pieces[q]
@@ -477,4 +488,3 @@ def half_lamb_step(
             else:
                 _half_lamb_tensor[DType.float32, _WS_DEV](h.run[0], words, cell, h.span, at, n, clip, adapt, cut, rate)
     half_params_down(h)
-    _ = len(scalars)  # read through its address by the queued copy, done at the wait above

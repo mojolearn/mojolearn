@@ -203,17 +203,37 @@ def _hidden_mma[ANY: Bool](
             gv = _mm_gload[NW](gu, grow, d1, D, tid)
             uv = _mm_gload[NW](gu, urow, d1, D, tid)
         d0 = d1
-    comptime for fm in range(MM_FM):
-        var rp = p0 + (sgm * MM_FM + fm) * 8 + frow
-        if rp < p1:
-            var pair = Int(order.unsafe_load(rp))
+    comptime if ANY:
+        # the activation's formulas stand at ONE site, in a loop over the thread's cells (sequence/moe_act.mojo)
+        comptime CELLS = MM_FM * FN * 2
+        var lpair = Array[Int, MM_FM](fill=-1)
+        var gates = Array[Float32, CELLS](fill=Float32(0.0))
+        var ups = Array[Float32, CELLS](fill=Float32(0.0))
+        comptime for fm in range(MM_FM):
+            var rp = p0 + (sgm * MM_FM + fm) * 8 + frow
+            if rp < p1:
+                lpair[fm] = Int(order.unsafe_load(rp))
             comptime for fq in range(FN):
                 comptime for c2 in range(2):
-                    var f = q0 + (sgn * FN + fq) * 8 + fcol + c2
-                    if f < F:
-                        var g = ftz(accg[fm * FN + fq][c2])
-                        var u = ftz(accu[fm * FN + fq][c2])
-                        st(h, pair * F + f, mul(moe_act[ANY](g, act), u))
+                    gates[(fm * FN + fq) * 2 + c2] = ftz(accg[fm * FN + fq][c2])
+                    ups[(fm * FN + fq) * 2 + c2] = ftz(accu[fm * FN + fq][c2])
+        for cell in range(CELLS):
+            var pair = lpair[cell // (2 * FN)]
+            var f = q0 + (sgn * FN + (cell // 2) % FN) * 8 + fcol + cell % 2
+            if pair >= 0 and f < F:
+                st(h, pair * F + f, mul(moe_act[True](gates[cell], act), ups[cell]))
+    else:
+        comptime for fm in range(MM_FM):
+            var rp = p0 + (sgm * MM_FM + fm) * 8 + frow
+            if rp < p1:
+                var pair = Int(order.unsafe_load(rp))
+                comptime for fq in range(FN):
+                    comptime for c2 in range(2):
+                        var f = q0 + (sgn * FN + fq) * 8 + fcol + c2
+                        if f < F:
+                            var g = ftz(accg[fm * FN + fq][c2])
+                            var u = ftz(accu[fm * FN + fq][c2])
+                            st(h, pair * F + f, mul(moe_act[False](g, 0), u))
 
 
 def moe_out_mma_kernel(

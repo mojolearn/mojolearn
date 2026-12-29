@@ -1,6 +1,6 @@
 --- a/x_linear/ridgecv.mojo
 +++ b/x_linear/ridgecv.mojo
-@@ -301,4 +301,6 @@
+@@ -163,4 +163,6 @@
          var v = scores[unsafe_offset=i]
          if v == v and (best < 0 or v > scores[unsafe_offset=best]):
              best = i

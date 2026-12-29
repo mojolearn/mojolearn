@@ -4811,7 +4811,6 @@ def _model_fit_state[
                         var total = epoch_tape.sum(ex, sofar)
                         if e == 0 and first_b > 0:
                             total = epoch_tape.add(ex, total, epoch_tape.variable(ex, part_dev, 1, 1, False))
-                        ex.sync()
                         ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), epoch_tape.value(total), 1)
                         _fit_taken_store(St, opt_counted - opt_skip, opt_skip)  # amp-fix: the true step count
                         _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio,
@@ -4902,8 +4901,7 @@ def _model_fit_state[
             _copy(ex, vcurve.unsafe_offset(e), epoch_tape.value(average), 1)
             monitored = vcurve.unsafe_offset(e)
         if (cfg.patience > 0 or nv > 0 or plateau_on) and watched:
-            ex.sync()
-            ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), monitored, 1)
+            ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), monitored, 1)  # the epoch's one wait
             var value = Float64(word[0])
             # the generic block's decision (refuses a loss that is not finite before the plateau reads it)
             var improved = monitor.observe(value, e + 1)

@@ -36,6 +36,8 @@ from max.gpu.host import DeviceContext
 from core.d64_words import (
     D64, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, dfrom_int, dgt, dle, dlt, dmul, dneg, dsqrt, dsub, dto_int, dw,
 )
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from sequence.mlp_d64_ops import DP, d64_bits, _ld, _st, _word
 from x_decomp.ops import IP
 from x_linear.lbfgs import LBFGS_M
@@ -328,9 +330,14 @@ def lbfgs_d64_start_host(lw: DP, p: Int, tol: Float64):
 
 
 def lbfgs_d64_trial_host(lw: DP, p: Int, c: Int, step_size: Float64):
+    """The trial point across the host's cores."""
     var word = dw(step_size)
-    for j in range(p):  # native data loop (the parameters, once a trial; the minimiser's host team is one thread)
-        _trial(lw, p, c, word, j)
+    var tasks = host_predict_task_count_work(p, 2 * p)
+    var chunk = host_predict_chunk(p, tasks)
+    def task(worker: Int) {imm lw, imm p, imm c, imm word, imm chunk}:
+        for j in range(worker * chunk, min((worker + 1) * chunk, p)):
+            _trial(lw, p, c, word, j)
+    host_parallelize(task, tasks)
 
 
 def lbfgs_d64_step_host(lw: DP, p: Int, c: Int, step_size: Float64, tol: Float64):

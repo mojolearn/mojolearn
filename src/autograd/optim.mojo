@@ -708,6 +708,7 @@ def optimizer_scalars(
     # (sequence/opt_torch_body.mojo torch_beta_power; NAdam's float64 scalars sequence/opt_torch_scalars64.mojo), as
     # opt_scalars takes it. pw1 and pw2 are kept because checkpoints store them; nothing reads them. They were a
     # product a step: BITS CHANGE from step 4 on every column together.
+    # the power of t is the optimizer's identity contract (training/IDENTICAL_OPTIMIZER_CONTRACT.md 5.1: a step's correction depends on t alone, so a fit, a hand-stepped optimizer and a resumed checkpoint give the same words); its cost is host scalar products only (about 2 log2 t a step), no launch, read or allocation
     if k == OPT_ADAM or k == OPT_ADAMW:
         var adam = torch_adam_scalars(lr, b1, b2, t)
         st.pw1 = adam[0]

@@ -59,6 +59,13 @@ def _up[dt: DType](ctx: DeviceContext, held: List[Scalar[dt]]) raises -> DeviceB
     return transfer_upload_list[dt](ctx, held, len(held), max(len(held), 1))
 
 
+def _grow[dt: DType](ctx: DeviceContext, mut held: DeviceBuffer[dt], words: Int) raises:
+    """Room for at least `words` words in a round's scratch buffer: the one the rounds before used where it holds them
+    (each word a round reads it has written first). Called after a wait: no launch in flight reads the old one."""
+    if len(held) < words:
+        held = ctx.enqueue_create_buffer[dt](words)
+
+
 @always_inline
 def _kview(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF, node_cols: KI,
            items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI) -> AbsView:
@@ -568,8 +575,8 @@ struct AbsDeviceFit(Movable):
         self.flipped = False
 
     def _level_tables(mut self, ctx: DeviceContext) raises:
-        """The pending nodes' tables as the grower planned them, uploaded (the buffers of the level before are done)."""
-        ctx.synchronize()
+        """The pending nodes' tables as the grower planned them, uploaded. The buffers of the level before are done: every
+        caller comes from a wait (`_arrange`'s, the details' read-back or `_partition`'s)."""
         self.nodes = _up[DType.int32](ctx, self.grower.nodes)
         self.bounds = _up[DType.float32](ctx, self.grower.bounds)
         self.node_cols = _up[DType.int32](ctx, self.grower.node_cols)
@@ -588,12 +595,11 @@ struct AbsDeviceFit(Movable):
         then read back: the one download of the pass."""
         var pending = len(self.grower.pending)
         var words = max(pending * self.grower.detail_width(), 1)
-        self.det = ctx.enqueue_create_buffer[DType.int64](words)
-        ctx.enqueue_memset(self.det, Int64(0))
+        _grow[DType.int64](ctx, self.det, words)  # (every pending node has an item, which writes what is read of its words)
         self.grower.start_items()
         while self.grower.plan_items(mode):  # driver-loop: over the launch rounds
             self.items = _up[DType.int32](ctx, self.grower.items)
-            self.cells = ctx.enqueue_create_buffer[DType.int64](max(self.grower.round_cells, 1) * ABS_CELL)
+            _grow[DType.int64](ctx, self.cells, self.grower.round_cells * ABS_CELL)
             self._fill(ctx)
             self._launch(ctx, ST_DETAIL, self.grower.n_items(), self.grower.n_items(), 0)
             ctx.synchronize()
@@ -605,9 +611,7 @@ struct AbsDeviceFit(Movable):
         var none = List[Int64](length=max(pending, 1) * ABS_BEST, fill=Int64(0))
         for f in range(pending):  # driver-loop: over the level's nodes (no split yet)
             none[f * ABS_BEST] = Int64(-1)
-        self.best = _up[DType.int64](ctx, none)
-        ctx.synchronize()
-        _ = len(none)
+        self.best = _up[DType.int64](ctx, none)  # (waits inside: the queue does not read the list after it)
         var random = self.grower.params.random
         var bmax = self.grower.params.bmax
         self.grower.start_items()
@@ -617,12 +621,12 @@ struct AbsDeviceFit(Movable):
             var u3 = self.grower.u3
             var u4 = self.grower.u4
             self.items = _up[DType.int32](ctx, self.grower.items)
-            self.cells = ctx.enqueue_create_buffer[DType.int64](max(self.grower.round_cells, 1) * ABS_CELL)
-            self.thr = ctx.enqueue_create_buffer[DType.float32](max(u3, 1))
-            self.mm = ctx.enqueue_create_buffer[DType.float32](max(2 * u1, 1) if random else 1)
-            self.cand = ctx.enqueue_create_buffer[DType.int64](max(u4 * bmax, 1))
-            self.colbest = ctx.enqueue_create_buffer[DType.int64](max(2 * u3, 1))
+            _grow[DType.int64](ctx, self.cells, self.grower.round_cells * ABS_CELL)
+            _grow[DType.int64](ctx, self.cand, u4 * bmax)
+            _grow[DType.int64](ctx, self.colbest, 2 * u3)
             if random:
+                _grow[DType.float32](ctx, self.thr, u3)
+                _grow[DType.float32](ctx, self.mm, 2 * u1)
                 self._launch(ctx, ST_MINMAX, n_items, u1, 0)
                 self._launch(ctx, ST_DRAW, n_items, u3, 0)
             self._fill(ctx)
@@ -661,7 +665,6 @@ struct AbsDeviceFit(Movable):
                 more = self.grower.take_splits()
             if self.grower.n_pnodes() > 0:
                 self._partition(ctx)
-        ctx.synchronize()
         self.grower.end_group()
 
     def finish(mut self) -> AbsForest:

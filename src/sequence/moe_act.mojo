@@ -10,6 +10,13 @@ once (sequence/moe_act_launch.mojo): which activation a block has is known when 
 identical one the products once, in the shared GEMM, and the small epilogue twice (sequence/moe_grouped.mojo); a fast
 one the fused kernels its target launches, twice.
 
+A KERNEL HOLDS THE FORMULAS ONCE. AGENTS.md part 6 names a kernel that picks its float formula by a run-time code as a
+risk of Apple's shader compiler, so each kernel of the ANY form has `moe_act[True]` at one site: the grouped epilogue and
+the tiled product call it once, the register and matrix-unit products and the one-launch arm in a loop over a thread's
+cells; the gate's gradient (OP_MOEB_DGU_ACT) has it once beside `moe_act_vjp`, once, and the tape's GELU gradients, once.
+The form is that of autograd/import_ops.mojo's unary kernels (31 kinds at one site, launched one by one on every GPU
+column by checks/native_tests/unary_kind_kernels.mojo).
+
 The codes, their spellings and a block's options word: sequence/moe_act_words.mojo. A LEAF: no state."""
 from checks.numerics import (
     ftz, identical_div, identical_erf, identical_exp, identical_gelu_erf, identical_gelu_tanh, identical_leaky_relu,

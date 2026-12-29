@@ -172,14 +172,13 @@ def _pack_device[ELEMENT: Int, T: DType](
     float32 words at `x` into the codes at `codes` (storage type T), the tensor's scale word into the word at `scale`.
     Every word is the executor's own memory, viewed where it lies (core/device_lent.mojo `device_view`); nothing waits
     and nothing comes to the host."""
-    var ctx = ex.ctx.copy()
-    var codes_view = device_view[T](ctx, Int(codes), operand_code_count(ELEMENT, count))
-    var x_view = device_view[DType.uint32](ctx, Int(x), count)
-    var scale_view = device_view[DType.uint32](ctx, Int(scale), 1)
-    var first_view = device_view[DType.uint32](ctx, Int(first), operand_first_count(count))
-    var second_view = device_view[DType.uint32](ctx, Int(second), operand_second_count(count))
-    var top_view = device_view[DType.uint32](ctx, Int(top), 1)
-    operand_pack_enqueue[ELEMENT, T](ctx, codes_view, x_view, scale_view, first_view, second_view, top_view, count, True)
+    var codes_view = device_view[T](ex.ctx, Int(codes), operand_code_count(ELEMENT, count))
+    var x_view = device_view[DType.uint32](ex.ctx, Int(x), count)
+    var scale_view = device_view[DType.uint32](ex.ctx, Int(scale), 1)
+    var first_view = device_view[DType.uint32](ex.ctx, Int(first), operand_first_count(count))
+    var second_view = device_view[DType.uint32](ex.ctx, Int(second), operand_second_count(count))
+    var top_view = device_view[DType.uint32](ex.ctx, Int(top), 1)
+    operand_pack_enqueue[ELEMENT, T](ex.ctx, codes_view, x_view, scale_view, first_view, second_view, top_view, count, True)
 
 
 def _product_device[KA: Int, KB: Int, T: DType](
@@ -190,19 +189,18 @@ def _product_device[KA: Int, KB: Int, T: DType](
     `operand_int_gemm_enqueue`), enqueued on the executor's queue behind the packs that write its operands: C[m x n]
     float32 words at `c` from the codes at `a` and `b` (storage type T), read through the four strides, each scale word
     from the device word a pack left."""
-    var ctx = ex.ctx.copy()
-    var product = device_view[DType.uint32](ctx, Int(c), m * n)
-    var left = device_view[T](ctx, Int(a), operand_code_count(KA, m * k))
-    var right = device_view[T](ctx, Int(b), operand_code_count(KB, k * n))
-    var left_scale = device_view[DType.uint32](ctx, Int(a_scale), 1)
-    var right_scale = device_view[DType.uint32](ctx, Int(b_scale), 1)
+    var product = device_view[DType.uint32](ex.ctx, Int(c), m * n)
+    var left = device_view[T](ex.ctx, Int(a), operand_code_count(KA, m * k))
+    var right = device_view[T](ex.ctx, Int(b), operand_code_count(KB, k * n))
+    var left_scale = device_view[DType.uint32](ex.ctx, Int(a_scale), 1)
+    var right_scale = device_view[DType.uint32](ex.ctx, Int(b_scale), 1)
     comptime if operand_is_integer(KA):
         operand_int_gemm_enqueue[KA, T](
-            ctx, product, left, right, left_scale, right_scale, m, n, k, a_si, a_sp, b_sp, b_sj
+            ex.ctx, product, left, right, left_scale, right_scale, m, n, k, a_si, a_sp, b_sp, b_sj
         )
     else:
         operand_gemm_enqueue[KA, KB, T, T](
-            ctx, product, left, right, left_scale, right_scale, m, n, k, a_si, a_sp, b_sp, b_sj
+            ex.ctx, product, left, right, left_scale, right_scale, m, n, k, a_si, a_sp, b_sp, b_sj
         )
 
 

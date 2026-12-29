@@ -1359,7 +1359,7 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/w1065_period_sc
 # keeps the intermediate values of a bfloat16 step in float32 (test_rmsprop_rounds_each_operation: 0x3DFA for 0x3DF8)
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_state_lost.patch
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_kept_wide.patch
-# w1065-half-nan-word (audit w1065a): sequence/half_optim.mojo half_params_down gives the caller the processor's own NaN
+# w1065-half-nan-word (audit w1065a): sequence/seq_wide.mojo _stp stores the processor's own NaN for a float16 or float32
 # word: test_a_computed_nan_is_one_word FAILS on an x86 CPU, NVIDIA and AMD (an Arm CPU's and Apple's word is the one word)
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_nan_word.patch
 # w1065-scalar-not-flushed (audit w1065a): sequence/seq_wide.mojo wide_word hands a subnormal scalar on as it is:
@@ -3069,3 +3069,7 @@ checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w10
 # tip's branch, not to the one nearest the others. test_three_arms_without_a_shared_cell FAILS. The verify tests' map
 # has an undecided cell, which takes the number itself, so no identity lane sees this line
 checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch_keeps_place.patch
+# w1086e-code-outside-kept: metrics/metric_side_run.mojo side_codes_held lets a side with a class code outside the classes
+# through (both columns). test_metrics_scorer_builders FAILS (case 12: no estimator predicts such a code, so no verify test
+# sees this line)
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1086e_code_outside_kept.patch
