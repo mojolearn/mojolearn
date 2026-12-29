@@ -206,6 +206,11 @@ def _ordered_grouped_task_host[
     # two planes at the gathered cursor, which the estimator takes (the device
     # task's `softmax`). The `False` one reads no word of it
     softmax: Bool = False,
+    # (lane w1089g) PairLogit and YetiRank: the leaves' mean is taken out
+    # (`MakeZeroAverage`), which the device's one estimator
+    # (`_estimate_and_apply`) does for these two losses. The fit's own
+    # instantiation says so: a QueryRMSE task asks nothing
+    zero_mean: Bool = False,
 ](
     loss: GbdtHostLoss,
     estimate_size: Int,
@@ -260,11 +265,7 @@ def _ordered_grouped_task_host[
             loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
             group_sizes, pairs, yeti_tasks, yeti_seed, gw,
         )
-        if loss.objective == GBDT_OBJ_PAIR_LOGIT or loss.objective == GBDT_OBJ_YETI_RANK:
-            # (lane w1089f) `MakeZeroAverage`, which the device's one
-            # estimator (`_estimate_and_apply`) takes for these two losses:
-            # the CPU column left it out of PairLogit's Ordered fit. One test
-            # a task.
+        comptime if zero_mean:
             _zero_average_host(leaves)
     _ord_apply_leaves(leaves, bins, permutation, rate, apply_size, cursor)
     _ = len(weights)
@@ -784,7 +785,7 @@ def gbdt_ordered_grouped_host_fit[
                     # pairs; a prefix of no pair estimates 0 on every leaf
                     # and moves no cursor: no task (the device's rule)
                     if est_pairs[lp][f].__bool__():
-                        _ = _ordered_grouped_task_host(
+                        _ = _ordered_grouped_task_host[False, True](
                             loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
                             perms[lp], bins, cursors[lp][f], lr, l2, weights,
                             prefix_sizes[lp][2 * f], rank_est[lp][f], est_pairs[lp][f],
@@ -792,7 +793,7 @@ def gbdt_ordered_grouped_host_fit[
                 elif yeti:
                     # (lane w1089f) one draw of the stream seeds the task's
                     # evaluations
-                    _ = _ordered_grouped_task_host(
+                    _ = _ordered_grouped_task_host[False, True](
                         loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
                         perms[lp], bins, cursors[lp][f], lr, l2, weights,
                         prefix_sizes[lp][2 * f], rank_est[lp][f], None,
@@ -807,14 +808,14 @@ def gbdt_ordered_grouped_host_fit[
         var leaves: List[Float32]
         comptime if pairwise:
             if full_pairs[0].__bool__():
-                leaves = _ordered_grouped_task_host(
+                leaves = _ordered_grouped_task_host[False, True](
                     loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
                     weights, plan.sizes[est_p], rank_full[0], full_pairs[0],
                 )
             else:
                 leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
         elif yeti:
-            leaves = _ordered_grouped_task_host(
+            leaves = _ordered_grouped_task_host[False, True](
                 loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
                 weights, plan.sizes[est_p], rank_full[0], None, yeti_full[0],
                 yeti_rand.next_uniform_l(),

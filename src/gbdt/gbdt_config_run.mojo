@@ -392,6 +392,12 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
     - `leaf_estimation_method` unset resolves to Newton (`newton_code`): the
       constrained leaf walk is Newton's or Gradient's, and the value bounds
       of monotone_constraints are Newton steps.
+    - (lane w1089g) on symmetric trees (monotone_constraints alone, CatBoost's
+      rule) unset stays each loss's own default, but for the three losses
+      whose default is 'Exact': MAE, Quantile and MAPE resolve to Gradient
+      (code 0), as CatBoost resolves them beside a constraint (Q31 of
+      w1089/probes5.txt). LogLinQuantile, whose own default is Gradient,
+      resolved to Newton here and was refused.
     - `leaf_estimation_iterations` unset resolves to 1 with `reg_alpha`
       above 0 (the one-step soft threshold of XGBoost and LightGBM).
     - (audit w1056a) under `rows_rule` a loss of solved leaves (the absolute
@@ -411,7 +417,10 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
         return
     var solved = request.rows_rule and (config.loss == "MAE" or config.loss == "Quantile")
     if config.method_code < 0 and not solved:
-        config.method_code = newton_code
+        if not config.grow_symmetric:
+            config.method_code = newton_code
+        elif config.loss == "MAE" or config.loss == "Quantile" or config.loss == "MAPE":
+            config.method_code = 0
     if request.reg_alpha > 0.0 and config.leaf_iters < 0:
         config.leaf_iters = 1
 

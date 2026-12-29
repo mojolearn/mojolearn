@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_schema.mojo
 +++ b/gbdt/gbdt_schema.mojo
-@@ -2232,5 +2232,5 @@
+@@ -2230,5 +2230,5 @@
                        # not: unset stays 'Plain' for it) and refused in words for the others.)
                        or (_in(loss, _querywise_losses()) and not _is(loss, "QueryRMSE"))
 -                      or (_is(loss, "QueryRMSE") and _truthy(v[_CAT])))

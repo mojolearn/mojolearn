@@ -1662,14 +1662,12 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' support "
                 + "CatBoost's losses of one output, not 'MultiRMSE', 'lambdarank' or 'rank_xendcg', got loss_function="
                 + _repr(loss))
-        if _is_none(method) and (_is(loss, "MAE") or _is(loss, "Quantile") or _is(loss, "MAPE")):
-            # (lane w1089f) unset resolves to 'Exact' for these three, which CatBoost refuses beside a constraint
-            raise Error("ValueError: mojolearn: Monotone constraints are unsupported for Exact leaves estimation method. "
-                + "loss_function=" + _repr(loss) + " takes 'Exact' when leaf_estimation_method is unset; pass "
-                + "leaf_estimation_method='Gradient'")
+        # ((lane w1089g) the method left unset is each loss's own, 'Gradient' for MAE, Quantile and MAPE, whose own is
+        # 'Exact': gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`)
         if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
             raise Error("ValueError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' require "
-                + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to 'Newton'), got " + _repr(method))
+                + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to the loss's own of the two), got "
+                + _repr(method))
         if _is(v[_BOOSTING], "Ordered") or _truthy(v[_POINTWISE]):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' run "
                 + "boosting_type='Plain' with the default searcher; leave boosting_type='Ordered' and "
