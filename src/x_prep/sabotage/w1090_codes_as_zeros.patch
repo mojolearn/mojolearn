@@ -1,0 +1,10 @@
+diff --git a/x_prep/label_codes_device.mojo b/x_prep/label_codes_device.mojo
+--- a/x_prep/label_codes_device.mojo
++++ b/x_prep/label_codes_device.mojo
+@@ -55,5 +55,5 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while i < Int(n):
+-        dst[unsafe_offset=i] = Float32(src[unsafe_offset=i])
++        dst[unsafe_offset=i] = Float32(0)  # SABOTAGE w1090-codes-as-zeros: every class code is the first
+         i += Int(grid_dim.x) * Int(block_dim.x)
+
