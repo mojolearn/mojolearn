@@ -1568,14 +1568,17 @@ comptime _NN_PARAMS_LENGTH = 9
 def _nn_plan(a: _IP, q: _IP, k: Int, metric: Int, p: Float64, radius: Float64, cover: Bool) raises -> MemberPlan:
     """The plan of a NearestNeighbors member on this column with its eight member-form NEW words (kind 2, n_neighbors,
     the metric code, p, weights 0, query_tile 0, brute force, the radius) and the tail of the call's metric_params (the
-    class's one reading, neighbors/metric_params_schema.mojo `metric_params_words`). Once per call."""
+    class's one reading, neighbors/metric_params_schema.mojo `metric_params_words`). A radius graph (`cover`) of a metric
+    only a ball tree searches within a radius (canberra 8, haversine 13, braycurtis 14: lane w1096) asks for that tree,
+    as scikit-learn's 'auto' does. Once per call."""
     var plan = member_route(MEMBER_FAMILY_NEIGHBORS, 2, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
-    var words: List[Float64] = [2.0, Float64(k), Float64(metric), p, 0.0, 0.0, -1.0, radius]
+    var algorithm = -4.0 if cover and (metric == 8 or metric == 13 or metric == 14) else -1.0  # NEW word [6]'s spellings
+    var words: List[Float64] = [2.0, Float64(k), Float64(metric), p, 0.0, 0.0, algorithm, radius]
     var given = lent_options(a[unsafe_offset=GRAPH_FN_LENT0], a[unsafe_offset=GRAPH_FN_LENT1], q[unsafe_offset=_NN_PARAMS_COUNT], q[unsafe_offset=_NN_PARAMS_LENGTH])
     var matrix = metric == 16 or metric == 17  # 'seuclidean' and 'mahalanobis', which need a value
     if given.given or matrix:
         var names: List[String] = ["sqeuclidean", "euclidean", "cosine", "manhattan", "", "", "inner_product",
-            "chebyshev", "canberra", "minkowski", "correlation", "", "", "", "braycurtis", "jensenshannon", "seuclidean",
+            "chebyshev", "canberra", "minkowski", "correlation", "", "", "haversine", "braycurtis", "jensenshannon", "seuclidean",
             "mahalanobis"]  # the metric codes' names (core/schema/neighbors.json)
         var dict = SchemaValue(SCHEMA_VALUE_DICT, given.values.copy(), 0, given.keys.copy())
         metric_params_words(String("NearestNeighbors"), cover, names[metric], dict, words)

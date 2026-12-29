@@ -1271,22 +1271,16 @@ def check_kernel_ridge_vs_oracle() raises:
             # particular parameter ranges, so `K` has genuinely NEGATIVE
             # eigenvalues and `K + alpha I` stays indefinite until alpha
             # exceeds the most negative one. Measured here: it refused at
-            # `info=6` on a 12-row fixture. That refusal is the CORRECT
-            # behavior (cuML instead falls back to a least-squares solve
-            # behind a `warnings.warn`, which returns a different estimator
-            # than the caller asked for), so it is asserted as an expected
-            # outcome rather than tuned away with a bigger ridge. The
+            # `info=6` on a 12-row fixture, and the fit then answers the
+            # least-squares solution (DEVIATION 1662), so it is counted as an
+            # expected outcome rather than tuned away with a bigger ridge. The
             # bitwise gate below runs on the four Mercer kernels.
             var alpha = Float32(0.5)
             if kern == KM_KERNEL_SIGMOID:
-                var refused = False
-                try:
-                    var _m = kernel_ridge_fit_host(
-                        x, y, n, d, 2, kp, alpha, trace
-                    )
-                except:
-                    refused = True
-                if not refused:
+                var sig = kernel_ridge_fit_host(
+                    x, y, n, d, 2, kp, alpha, trace
+                )
+                if sig.info == 0:
                     n_sigmoid_factored += 1
                 else:
                     n_sigmoid_refused += 1

@@ -6,7 +6,9 @@ public call from the request's spec words. The tests the columns made before (la
 `_ext`, `_ext_records`, moved here unchanged) plus the method word the backends read at construction (lane nlme-2),
 so every column (nlme/host_column.mojo, nlme/device_column.mojo, the routes of nlme/route_*.mojo) picks the same
 one. Typed Mojo only, no allocation."""
-from nlme.layout import SP_METHOD, SP_MODEL, MK3, model_width, SP_EXT, SP_R_K, SP_D_K, METHOD_LAPLACE
+from nlme.layout import (
+    SP_METHOD, SP_MODEL, MK3, model_width, SP_EXT, SP_R_K, SP_D_K, SP_LOG_F, METHOD_LAPLACE,
+)
 from nlme.records import NlmeRecords, nlme_dose_param_check, nlme_rate_param_check
 from nlme.fit import NlmeRequest
 
@@ -31,9 +33,10 @@ def nlme_laplace(req: NlmeRequest) -> Bool:
 
 def nlme_records_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:
     """`nlme_dose_x`'s answer from the words the build of the records noted, on the host or on the device
-    (nlme/records_device.mojo), with their refusal: every part of it but the extended width's doses into CMT 1."""
+    (nlme/records_device.mojo), with their refusal: every part of it but the extended width's doses into CMT 1. The
+    log-transformed prediction (SP_LOG_F) is the X variant's too."""
     nlme_rate_param_check(rec, Int(req.spec[SP_R_K]) >= 0, Int(req.spec[SP_D_K]) >= 0)
-    return rec.rate_r >= 0 or rec.rate_d >= 0 or rec.steady >= 0 or rec.trains
+    return req.spec[SP_LOG_F] != Int32(0) or rec.rate_r >= 0 or rec.rate_d >= 0 or rec.steady >= 0 or rec.trains
 
 
 def nlme_dose_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:

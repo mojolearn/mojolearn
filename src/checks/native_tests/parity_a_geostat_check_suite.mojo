@@ -11,7 +11,7 @@ checks/native_tests/geostat_door_rules_run.mojo holds the admitted words and the
     model words      'linear' is refused by simple kriging and 'power' by covariance(), which need the covariance they
                      do not have (`geo_check_simple`, `geo_eval_check_covariance`); 'custom' calls a Python function;
                      'foo' is unknown (`geo_model_kind`)
-    matern nu        1.0 is refused (only the closed forms 0.5, 1.5, 2.5) (`geo_nu_code`)
+    matern nu        0.0 is refused; 1.0, which has no closed form, is admitted as its float32 bits (`geo_nu_code`)
     drift words      'point_log' and 'external_Z' are admitted, a well of two values and a grid axis that does not
                      increase refused (`geo_check_wells`, `geo_check_axis`); 'functional' calls Python, 'foo' is unknown;
                      a specified drift needs one value per data point (`geo_drift_term`, `geo_check_drift_values`)
@@ -52,7 +52,8 @@ def _words(unit: Int) raises -> String:
         elif unit == 3:
             _ = geo_model_kind("foo", _W)
         elif unit == 4:
-            _ = geo_nu_code(1.0, _W)
+            require(geo_nu_code(1.0, _W) == 0x3F800000, "the word of a nu without a closed form")
+            _ = geo_nu_code(0.0, _W)
         elif unit == 5:
             _ = geo_drift_term("point_log", _W)  # admitted
             geo_check_wells(2, 2, _W)
@@ -112,7 +113,7 @@ def _want(unit: Int) -> String:
     if unit == 3:
         return String("ValueError: w: unknown variogram_model 'foo'")
     if unit == 4:
-        return String("ValueError: w: nu must be 0.5, 1.5 or 2.5 (the Matern closed forms), got 1.0")
+        return String("ValueError: w: nu must be positive and at most 1000")
     if unit == 5:
         return String("ValueError: w: point_drift takes one row (x, y, strength) for each well, got shape (2, 2)")
     if unit == 6:

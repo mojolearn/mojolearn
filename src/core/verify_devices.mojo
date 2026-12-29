@@ -126,7 +126,7 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
 # and methods, the neighbors' query row blocks and reference blocks, the forests' groves predict, IVFIndex's parts
 # (lane w540-p4: were the retired parallel query holder, the retired reference-sharded k-NN holder, the retired forest predictor holder and the retired distributed IVF holder),
 # resample's and cross_val_score's `devices`), on CUDA, HIP and Metal. Metal has one GPU, so its doors admit only device 0; on the check's
-# thread they admit device 0 repeated (parallel/parallel_plan_run.mojo plan_vendor_admit and its two siblings), and
+# thread they admit device 0 repeated (parallel/parallel_plan_run.mojo plan_one_gpu_admits), and
 # each rank opens its own context on that device (core/driver_device_ctx.mojo).
 
 #: the fewest features one packed group of the boosting family holds (gbdt/methods/pointwise_multi_gpu.mojo

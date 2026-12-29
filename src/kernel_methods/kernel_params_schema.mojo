@@ -40,6 +40,13 @@ def nystroem_kernel_params_hook(e: SchemaEstimator, at: Int, finals: List[Schema
                                 validate: Bool) raises:
     """Nystroem kernel_params (module note)."""
     ref given = finals[at]  # read in place
+    var kernel_at = schema_param_index(e, "kernel")
+    if kernel_at >= 0 and kernel_at < len(finals) and finals[kernel_at].text == "precomputed":
+        # `Nystroem._get_kernel_params`: a given matrix has no gamma, coef0 or degree, and the dict is not read
+        if not (_left_none(e, finals, "gamma") and _left_none(e, finals, "coef0") and _left_none(e, finals, "degree")):
+            _ = schema_hook_refuse(validate, "ValueError: Don't pass gamma, coef0 or degree to Nystroem if using a "
+                + "callable or precomputed kernel")
+        return
     if given.kind != SCHEMA_VALUE_DICT:
         return  # None: the parameters' own words stand
     if len(given.keys) == 0:

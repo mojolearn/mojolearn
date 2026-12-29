@@ -236,6 +236,29 @@ def tree_cell_of(metric: Int) -> Int:
     return metric if metric >= TREE_METRIC_PD else 0
 
 
+# WHICH CELLS A UNIT'S k-NN INTO THE CALLER'S BUFFERS COMPILES (audit w1099a): each unit that asks a tree for its k nearest
+# names the metrics its estimators can ask, and compiles those walks only. A metric outside them is refused by `tree_no_cell`.
+#: the k-NN search's own metrics, the walk's CELL 0 (LocalOutlierFactor, the interpolators)
+comptime TREE_ASKS_SEARCH = 0
+#: those and haversine (KNeighbors*, NearestNeighbors: core/schema/neighbors.json)
+comptime TREE_ASKS_HAVERSINE = 1
+#: every metric a ball tree serves (HDBSCAN, OPTICS, Isomap, LocallyLinearEmbedding)
+comptime TREE_ASKS_EVERY = 2
+#: the k-NN search's own metrics and the periodic distance (scipy.spatial's tree functions)
+comptime TREE_ASKS_PERIODIC = 3
+
+
+def tree_cell_asked(asks: Int, cell: Int) -> Bool:
+    """Whether a unit that asks `asks` (TREE_ASKS_*) compiles the walk of `cell`; read at compile time."""
+    if cell == 0:
+        return True
+    if cell == TREE_METRIC_PERIODIC:
+        return asks == TREE_ASKS_PERIODIC
+    if cell == TREE_METRIC_PD + PD_HAVERSINE:
+        return asks == TREE_ASKS_HAVERSINE or asks == TREE_ASKS_EVERY
+    return asks == TREE_ASKS_EVERY
+
+
 @always_inline
 def tree_cover_code(t: TreeDims) -> Int:
     """The radius search's code of the tree's metric (its euclidean distance is summed directly)."""

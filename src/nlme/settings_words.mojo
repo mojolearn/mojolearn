@@ -50,8 +50,9 @@ from nlme.layout import (
     MKMAX, MKX, MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE, MODEL_ONE_CMT_KCL,
     MODEL_ONE_CMT_ORAL_KCL, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, METHOD_SAEM, COVMAT_SANDWICH,
-    COVMAT_R, COVMAT_S, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, ERROR_COMBINED1, ETA_EXPONENTIAL,
-    ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR, model_is_oral, sigma_params,
+    COVMAT_R, COVMAT_S, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, ERROR_COMBINED1,
+    ERROR_LOG_ADDITIVE, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
+    model_is_oral, sigma_params,
 )
 
 # ---- THE NEW WORDS
@@ -506,9 +507,12 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
         error = ERROR_COMBINED
     elif ename == "combined1":
         error = ERROR_COMBINED1
+    elif ename == "log_additive":
+        error = ERROR_LOG_ADDITIVE
     else:
-        raise Error("ValueError: error must be 'additive', 'proportional', 'combined' (or 'combined2', variances add) "
-                    "or 'combined1' (standard deviations add), not '" + ename + "'")
+        raise Error("ValueError: error must be 'additive', 'proportional', 'combined' (or 'combined2', variances add), "
+                    "'combined1' (standard deviations add) or 'log_additive' (additive on the logarithm, DV holding "
+                    "logarithms), not '" + ename + "'")
     w[NW_MODEL] = Float64(model)
     w[NW_METHOD] = Float64(method)
     w[NW_ERROR] = Float64(error)

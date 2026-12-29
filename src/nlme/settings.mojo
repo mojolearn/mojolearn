@@ -12,6 +12,7 @@ from nlme.layout import (
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
     omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, ERROR_ADDITIVE, ERROR_COMBINED1,
+    ERROR_LOG_ADDITIVE, SP_LOG_F,
 )
 from nlme.driver import NlmeOptions, NlmeShape, _chol64
 from nlme.fit import NlmeRequest
@@ -133,11 +134,14 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     if st.dose_d:
         d_k = k
         k += 1
-    var ext = st.dose_alag or st.dose_f or st.dose_r or st.dose_d or st.error == ERROR_COMBINED1
+    # the additive error of log f: the additive residual model over the log prediction (nlme/layout.mojo)
+    var log_f = st.error == ERROR_LOG_ADDITIVE
+    var error = ERROR_ADDITIVE if log_f else st.error
+    var ext = st.dose_alag or st.dose_f or st.dose_r or st.dose_d or st.error == ERROR_COMBINED1 or log_f
     if k > MKX:
         raise Error("ValueError: the model has " + String(k_model) + " parameters; with ALAG1 / F1 / R1 / D1 at most "
                     + String(MKX) + " structural parameters are supported")
-    if st.error < ERROR_ADDITIVE or st.error > ERROR_COMBINED1:
+    if error < ERROR_ADDITIVE or error > ERROR_COMBINED1:
         raise Error("ValueError: unknown error model code " + String(st.error))
     if len(st.theta) != k:
         raise Error("ValueError: theta must have " + String(k) + " values for this model, got " + String(len(st.theta)))
@@ -172,7 +176,7 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
             if not _finite_positive(st.omega[a]):
                 raise Error("ValueError: every omega variance must be finite and positive")
             om_phi.append(Float64(0.5) * identical_log64(st.omega[a]))
-    var nsig = sigma_params(st.error)
+    var nsig = sigma_params(error)
     if len(st.sigma) != nsig:
         raise Error("ValueError: sigma must hold " + String(nsig) + " variance(s) for this error model")
     for i in range(nsig):  # driver-loop: over the residual parameters
@@ -188,8 +192,10 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
             raise Error("ValueError: a covariate's reference and initial value must be finite")
         if st.cov_kind[e] == COV_POWER and not (st.cov_ref[e] > Float64(0.0)):
             raise Error("ValueError: a power covariate effect needs a positive reference")
-    if st.max_iter < 1 or st.max_inner < 1:
-        raise Error("ValueError: max_iter and max_inner_iter must be at least 1")
+    # max_iter 0 evaluates at the initial values (NONMEM's MAXEVAL=0): the optimiser's first evaluation, no step
+    if st.max_iter < 0 or st.max_inner < 1:
+        raise Error("ValueError: max_iter must be at least 0 (0 evaluates at the initial values) and max_inner_iter at "
+                    "least 1")
     if not _finite_positive(st.tol):
         raise Error("ValueError: tol must be finite and positive")
     # merge-wave-5: SAEM (4, lane saem-1) after Laplace (3, lane nlme-2); the door routes SAEM to its own driver
@@ -207,7 +213,8 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     var spec = List[Int32](length=SPEC_WORDS, fill=Int32(0))
     spec[SP_MODEL] = Int32(st.model)
     spec[SP_METHOD] = Int32(st.method)
-    spec[SP_ERROR] = Int32(st.error)
+    spec[SP_ERROR] = Int32(error)
+    spec[SP_LOG_F] = Int32(1) if log_f else Int32(0)
     spec[SP_K] = Int32(k)
     spec[SP_Q] = Int32(q)
     spec[SP_C] = Int32(c)
@@ -242,7 +249,7 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
         phi.append(om_phi[i])
     for i in range(nsig):  # driver-loop: over the residual parameters
         phi.append(Float64(0.5) * identical_log64(st.sigma[i]))
-    var sh = NlmeShape(k, c, q, full, st.error, nom, nsig, p)
+    var sh = NlmeShape(k, c, q, full, error, nom, nsig, p)
     var fr = _free_map(st, phi, k, c, q, full, nom, nsig)
     return NlmeRequest(spec^, fs^, phi^, sh^, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
                        List[Float32](), UInt64(0), False, 1, fr^)
@@ -329,8 +336,9 @@ def _free_map(st: NlmeSettings, phi: List[Float64], k: Int, c: Int, q: Int, full
             fr.idx.append(i)
     if not fr.mapped:
         return NlmeFree()
-    if len(fr.idx) == 0:
-        raise Error("ValueError: every parameter is fixed; nothing is left to estimate")
+    if len(fr.idx) == 0 and st.max_iter > 0:
+        raise Error("ValueError: every parameter is fixed; nothing is left to estimate (max_iter=0 evaluates at the "
+                    "given values)")
     if st.method == METHOD_SAEM:
         raise Error("ValueError: THETA bounds and fixed parameters are supported by method 'fo', 'foce', 'focei' "
                     "and 'laplace'; with method='saem' leave theta_bounds, covariate_bounds and the *_fixed "

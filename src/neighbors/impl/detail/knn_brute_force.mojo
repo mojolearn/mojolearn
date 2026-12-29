@@ -65,7 +65,6 @@ Their `DistanceEpilogue` template, the bitmap/bitset filters at `:229-256`,
 the sparse and non-expanded metrics, `haversine_knn`, and the multi-index
 merge (`knn_merge_parts`). See `neighbors/NOT_IMPLEMENTED.tsv`.
 """
-from core.classical_identical_controls.shared_controls import C06_ROWS_ON
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -304,7 +303,6 @@ from checks.kernel_matrix import COLUMN_APPLE
 # `comptime if FAST_TOPK_KNN_ENABLED` in brute_force_knn_impl
 from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
 from neighbors.impl.distance.detail.distance_ops import (
-    COSINE_NORM_TPB,
     DIST_COSINE_EXPANDED,
     DIST_L1,
     DIST_L2_EXPANDED,
@@ -315,7 +313,6 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_LP_UNEXPANDED,
     METRIC_ELEM_TPB,
     cosine_epilog_kernel,
-    cosine_row_norm_kernel,
     metric_distance_kernel,
     metric_is_known,
     metric_norm_takes_sqrt,
@@ -719,14 +716,6 @@ def compute_norms(
 
     Cosine wants the L2 norm and L2 wants the SQUARED norm, which is their
     comment at `:117-118` and is the same flag `cluster/` carries.
-
-    **FOR COSINE USE `compute_norms_for_metric` BELOW.** This paragraph
-    used to say the `row_norm_kernel` sqrt arm ended in the stdlib sqrt
-    (approximate on NVIDIA, DEVIATION 258) and that an IDENTICAL cosine
-    through it differed on that column. Both `core/row_norms.mojo` and the
-    cosine norm in `distance_ops.mojo` route through `identical_sqrt` now,
-    so the defect that sentence described is closed; the parameter stays
-    for the callers that already pass it.
     """
     enqueue_row_norms(ctx, a_norm, a, n_rows, n_features, 1 if take_sqrt else 0)
 
@@ -756,19 +745,7 @@ def compute_norms_for_metric(
     """
     if not metric_uses_norms(metric):
         return
-    if metric_norm_takes_sqrt(metric):
-        comptime if C06_ROWS_ON:
-            enqueue_row_norms(ctx, a_norm, a, n_rows, n_features, 1)
-            return
-        ctx.enqueue_function[cosine_row_norm_kernel](
-            a_norm.unsafe_ptr(),
-            a.unsafe_ptr(),
-            Int32(n_features),
-            grid_dim=(n_rows, 1, 1),
-            block_dim=(COSINE_NORM_TPB, 1, 1),
-        )
-        return
-    compute_norms(ctx, a, a_norm, n_rows, n_features, False)
+    compute_norms(ctx, a, a_norm, n_rows, n_features, metric_norm_takes_sqrt(metric))
 
 
 def _warpsort_select_tile[

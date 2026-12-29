@@ -16,8 +16,8 @@ process-lifetime contexts. The old doors ran a worker PROCESS per device; the co
     every family's device count: bindings/parallel_plan_specs.mojo `par_spec_families` = DEVICE_PLAN_WORKER) around
     the estimator's own member operation; the family entry reads the plan once (`device_plan_current`) and splits
     its rows, histograms or trees over the devices itself, exactly as the plain owner did under the old door's plan.
-    No host form: the CPU column refuses in the old pool's words (core/parallel_plan_run.mojo `plan_vendor_admit`,
-    cooperative), as a CPU-only install did.
+    The CPU column binds nothing: `devices` is resolved to nothing there (core/member_devices.mojo) and the
+    estimator's own fit and calls run on the host.
   THE SHARD ROUTE (`par_run_devices`): the old door's shards (tree ranges, column blocks, row blocks, folds), dealt to
     the devices as the old pool dealt them (shard r to device r mod D), each device's shards run by ONE unit that
     binds that one device to its thread (its contexts open on that device: core/neural_context.mojo `process_ctx`
@@ -42,7 +42,7 @@ from std.memory import unsafe_memcpy
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.par_twin_cache import _CachedTwin, ParTwinCache, _TWIN_CACHE, _cache_lock  # lane split-seams-a (moved unchanged)
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
-from parallel.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PLAN_DEVICES_REFUSAL
+from parallel.parallel_plan_run import plan_indices_admit, PLAN_DEVICES_REFUSAL
 from parallel.parallel_shard_common_run import shard_bounds, shard_width_admit
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
@@ -79,8 +79,7 @@ comptime PAR_NAMED_TEXT = (" needs an estimator made by name (mojolearn_estimato
 
 
 def par_vendor_name() -> String:
-    """The installed vendor's word of the old pool's admission (core/parallel_plan_run.mojo `plan_vendor_admit`):
-    this library's column."""
+    """The installed vendor's word: this library's column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return String("cpu")
     if MEMBER_ROUTE_VENDOR == VENDOR_METAL:
@@ -107,12 +106,6 @@ def par_devices(words: Int, count: Int) raises -> List[Int]:
         out.append(Int(w))
     plan_indices_admit(out)
     return out^
-
-
-def par_route_admit(devices: List[Int], operation: String, cooperative: Bool) raises:
-    """The old pool's route refusals for this column (`plan_vendor_admit`): a cooperative driver has no CPU form; a
-    Metal library takes devices=(0,) only."""
-    plan_vendor_admit(devices, par_vendor_name(), operation, cooperative)
 
 
 # fast-kernels (2026-12-07): `par_identical_admit` (the drivers' IDENTICAL rule: a `fast` library refused in the
@@ -172,15 +165,18 @@ def par_width(value: Int, name: String) raises -> Int:
 # ------------------------------------------------------------ THE COOPERATIVE ROUTE
 
 
-def par_coop_enter(devices: List[Int], operation: String) raises:
-    """Bind the device tuple to the calling thread for the cooperative driver `operation` (refused on the CPU column
-    in the old pool's words). Pair every enter with `par_coop_exit` in a `finally`."""
-    par_route_admit(devices, operation, True)
-    device_plan_enter(devices, DEVICE_PLAN_WORKER)
+def par_coop_enter(devices: List[Int]) raises:
+    """Bind the device tuple, admitted by the drivers' entry (parallel/parallel_devices_entry.mojo `_devices`), to the
+    calling thread for a cooperative driver. The CPU column binds nothing: `devices` means nothing there
+    (core/member_devices.mojo), so the estimator's own call runs on the host. Pair every enter with `par_coop_exit` in
+    a `finally`."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        device_plan_enter(devices, DEVICE_PLAN_WORKER)
 
 
 def par_coop_exit() raises:
-    device_plan_exit()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        device_plan_exit()
 
 
 # ------------------------------------------------------------ TWINS: one device's copy of the estimator

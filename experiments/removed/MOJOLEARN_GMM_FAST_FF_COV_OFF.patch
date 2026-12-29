@@ -1,0 +1,14 @@
+diff --git a/src/mixture/checks/mstep.mojo b/src/mixture/checks/mstep.mojo
+--- a/src/mixture/checks/mstep.mojo
++++ b/src/mixture/checks/mstep.mojo
+@@ -1071,7 +1071,7 @@
+
+
+-# TOMBSTONE: MOJOLEARN_GMM_FAST_FF_COV_OFF (old path, no A/B recorded; float32 refuses taxi as ill-defined) deleted 2026-12-29 by lane/w1099; code recoverable at cfa2f79dec.
+-# Restore: git apply experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime GMM_FAST_FF_COV = GMM_FUSED_COV and GMM_FUSED_CHOL
++comptime GMM_FAST_FF_COV = (
++    GMM_FUSED_COV and GMM_FUSED_CHOL and not is_defined["MOJOLEARN_GMM_FAST_FF_COV_OFF"]()
++)
+ # lane apple-holes (2026-10-12), FAST + Apple, d <= GMM_CHOL_MAX_D: the
+ # covariance accumulated and the precision Cholesky factored in float-float

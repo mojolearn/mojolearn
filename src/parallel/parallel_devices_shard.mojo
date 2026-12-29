@@ -33,7 +33,7 @@ core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
+    MemberCall, MemberMatrix, MemberPlan, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT,
     MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_SERIES_MAJOR, MEMBER_EXPORT_OWN, MEMBER_SEEDS_LENT,
@@ -45,7 +45,8 @@ from core.member_host_door import (
     MemberNamed, member_host_fit, member_host_fit_checks, member_host_call, member_host_new_named, member_host_clone,
     member_host_cast, member_host_as_given, MEMBER_LAYOUT_COLUMN_MAJOR,
 )
-from core.member_csr_input import MEMBER_LAYOUT_SPARSE
+from core.member_host_sparse import MemberSparseHeld, member_host_sparse_x
+from core.sparse_admit import sparse_given, sparse_refuse_text
 from core.member_present import member_present_take_y_matrix
 from core.member_convert import member_convert_published
 from core.member_schema_state import MemberFitKept
@@ -145,24 +146,48 @@ def _classifier(entry: MemberStatePtr) -> Bool:
     return entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
 
 
-def _dense_host(view: MemberMatrix) -> Bool:
-    """A dense row-major host matrix (any dtype): what a row block or a column gather may address by pointer
-    arithmetic. One compare chain per call."""
-    if not view.given() or view.home != MEMBER_HOME_HOST or view.offset != 0:
-        return False
-    if (view.dtype & (MEMBER_LAYOUT_SPARSE | MEMBER_LAYOUT_COLUMN_MAJOR)) != 0:
-        return False
-    return view.rows <= 1 or view.stride == view.cols
+def devices_host_operand(view: MemberMatrix, what: String, est: String) raises:
+    """`view` (`what`, an operand of `est`'s call, already through the core's admission) as a host matrix the drivers
+    may cut by pointer arithmetic, else a refusal. A strided array is one dense copy before it reaches a driver (the C
+    front's `_strided_in`), a column-major one is reordered by the caller (`member_host_as_given`), a sparse X is made
+    dense by `devices_x_dense`; a device array is refused as every estimator refuses it. One compare chain per
+    operand."""
+    if sparse_given(view):
+        raise Error(sparse_refuse_text(est))
+    if view.home != MEMBER_HOME_HOST:
+        raise Error("TypeError: " + what + " is a device array: " + est + " over several devices reads and writes host "
+            + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+    if view.offset != 0 or (view.rows > 1 and view.stride != view.cols):
+        raise Error("RuntimeError: mojolearn core: " + what + " of " + est + " over several devices is not the dense "
+            + "matrix the admission makes")
 
 
-def _host_f32(view: MemberMatrix, mut held: List[Float32]) raises -> MemberMatrix:
-    """X as the shard drivers' gathers read it: dense row-major float32 (the functions' reader cast it so), cast once
-    into `held` when it is not (core/member_host_door.mojo `member_host_cast`); a strided or sparse X is refused in
-    words (the estimator's one-device call serves it: pass devices=None)."""
+def devices_x_dense(entry: MemberStatePtr, operation: Int, query: Int, mut call: MemberCall,
+                    mut held: MemberSparseHeld) raises:
+    """A SPARSE X of a call the drivers cut into blocks, through the estimator's own sparse rule
+    (core/member_host_sparse.mojo `member_host_sparse_x`, which the one-device call applies): the exact dense float32
+    X where the rule makes one (RBFSampler, the neighbors, KernelDensity), held in `held`, which the caller keeps alive
+    past the units; an estimator that takes no sparse X refuses it in scikit-learn's words. The answers are then the
+    one-device answers. One bit test for a dense X; once per call."""
+    if not sparse_given(call.x):
+        return
+    ref record = entry[].record
+    if record.index >= 0:
+        member_host_sparse_x(schema_estimator_ref(record.index)[], entry[].plan.family, record.words, operation, query,
+                             call, held)
+    if sparse_given(call.x):
+        raise Error(sparse_refuse_text(record.name))
+
+
+def devices_x_f32(view: MemberMatrix, est: String, mut held: List[Float32]) raises -> MemberMatrix:
+    """X as the shard drivers' gathers read it: dense row-major float32, cast once into `held` when it is not
+    (core/member_host_door.mojo `member_host_cast`)."""
+    if sparse_given(view):
+        raise Error(sparse_refuse_text(est))
     var cast = member_host_cast(view, True, held)
-    if not _dense_host(cast) or (cast.dtype & 255) != MEMBER_F32:
-        raise Error("ValueError: mojolearn core: a fit over several devices reads X as a dense host matrix; this X is "
-            + "strided, sparse or on a device: pass devices=None to fit it on one device")
+    devices_host_operand(cast, "X", est)
+    if (cast.dtype & 255) != MEMBER_F32:
+        raise Error("TypeError: " + est + " over several devices reads X as numbers (float32, float64, int32 or int64)")
     return cast
 
 
@@ -193,19 +218,20 @@ struct DevicesBlocks(Movable):
         self.data = List[List[UInt8]]()
 
 
-def _export_all(twin: MemberNamed) raises -> DevicesBlocks:
-    """Every fitted block of the twin, by index (the save walk), copied out. Once per shard."""
+def _export_all(plan: MemberPlan, state: Int) raises -> DevicesBlocks:
+    """Every fitted block of a state (a shard's twin, or the forest a warm fit adds trees to), by index (the save walk),
+    copied out. Once per shard."""
     var out = DevicesBlocks()
-    var probe = MemberCall(twin.plan.route, twin.state)
+    var probe = MemberCall(plan.route, state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX
-    _ = member_call(twin.plan.member, MEMBER_OP_EXPORT, probe)
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)
     var count = probe.out_cols
     for i in range(count):  # driver-loop: over the shard's fitted blocks
-        var ask = MemberCall(twin.plan.route, twin.state)
+        var ask = MemberCall(plan.route, state)
         ask.block = i
         ask.flags = MEMBER_BLOCK_BY_INDEX
-        _ = member_call(twin.plan.member, MEMBER_OP_EXPORT, ask)
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
         var view = ask.dst
         if view.rows > 1 and (view.stride != view.cols or view.offset != 0):
             raise Error("RuntimeError: mojolearn core C API: a shard's fitted block " + String(i)
@@ -253,6 +279,44 @@ def _with_int(entry: MemberStatePtr, key: String, value: Int, mut keys: List[Str
 # ------------------------------------------------------------ the forests' fit: tree-ID ranges
 
 
+def _warm_held(entry: MemberStatePtr) raises -> Int:
+    """The trees a warm fit of the forest keeps (word 1 of its SCALARS), 0 for every other fit. Once per fit."""
+    if not entry[].record.fitted or devices_int_value(entry, "warm_start", 0) == 0:
+        return 0
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = 5  # (the walk's SCALARS: `_forest_publish`)
+    ask.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    if ask.dst.dtype != MEMBER_F64 or ask.dst.cols < 5:
+        raise Error("RuntimeError: mojolearn core C API: a forest fit over several devices: the fitted forest holds no "
+            + "scalars")
+    return Int(_F64P(unsafe_from_address=ask.dst.data)[unsafe_offset=1])
+
+
+def devices_forest_unchanged(entry: MemberStatePtr) raises -> Bool:
+    """A warm fit that grows no tree: n_estimators as it is (scikit-learn's warning) or fewer (its ValueError). The
+    estimator's own fit answers both before it reads a row."""
+    var held = _warm_held(entry)
+    return held > 0 and devices_int_value(entry, "n_estimators", 100) <= held
+
+
+def _warm_alike(entry: MemberStatePtr, kept: DevicesBlocks, grown: DevicesBlocks) raises:
+    """The refusal of new trees that cannot join the kept ones (another feature, output or class count), in the
+    one-device warm fit's words, before anything of the state changes."""
+    if len(kept.names) < _FOREST_MODEL_BLOCKS or len(grown.names) < _FOREST_MODEL_BLOCKS:
+        raise Error("RuntimeError: mojolearn core C API: a forest fit over several devices: a tree range exported no "
+            + "model")
+    var a = _F64P(unsafe_from_address=Int(kept.data[5].unsafe_ptr()))
+    var b = _F64P(unsafe_from_address=Int(grown.data[5].unsafe_ptr()))
+    # (words 0 the features, 3 the outputs a leaf, 4 the classes)
+    if (a[unsafe_offset=0] != b[unsafe_offset=0] or a[unsafe_offset=3] != b[unsafe_offset=3]
+            or a[unsafe_offset=4] != b[unsafe_offset=4]):
+        raise Error("ValueError: " + entry[].record.name + " warm_start=True: the fitted forest has "
+            + String(Int(a[unsafe_offset=0])) + " features and " + String(Int(a[unsafe_offset=3]))
+            + " outputs a leaf but this fit has " + String(Int(b[unsafe_offset=0])) + " and "
+            + String(Int(b[unsafe_offset=3])) + "; fit with warm_start=False to grow a new forest")
+
+
 def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: List[Int]) raises -> Bool:
     """The forest's fit over the devices (was parallel_ensemble.fit_forest): trees_per_shard, the tree count, then
     whole global tree-ID ranges, range r on device r mod D, each a fresh forest of the estimator's parameters with the
@@ -271,14 +335,13 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     # which serve oob_score since lane w520-s4a: each range scored its own trees and the joined forest held no score
     if devices_int_value(entry, "oob_score", 0) != 0:
         raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
-    # (lane w848) every range is a fresh forest, so a warm fit of a fitted one grew the whole forest anew on this
-    # call's rows, its kept trees gone, where warm_start=True keeps them
-    if entry[].record.fitted and devices_int_value(entry, "warm_start", 0) != 0:
-        raise Error("NotImplementedError: " + entry[].record.name + ": warm_start=True adds trees to a fitted forest on "
-            + "one device; fit it with devices=None")
     var count = devices_int_value(entry, "n_estimators", 100)
     forest_count_admit(count)
-    var bounds = shard_bounds(count, width, "")
+    # a warm fit of a fitted forest keeps its `held` trees and grows the global tree IDs held .. count - 1, as the
+    # one-device warm fit does (ensemble/forest_member_run.mojo THE WARM START); `devices_forest_unchanged` left the
+    # counts that grow no tree to the estimator's own fit
+    var held = _warm_held(entry)
+    var bounds = shard_bounds(count - held, width, "")
     var n_dev = len(devices)
     var n_shards = len(bounds) // 2
     var parts = List[DevicesBlocks](capacity=n_shards)
@@ -297,7 +360,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     var labels = MEMBER_CLASSES_LABELS if _classifier(entry) else 0
 
     def _unit(dev: Int) {imm parts_at, imm kept_at, imm errors_at, imm bounds_at, imm devices_at, imm entry_at,
-                         imm n_dev, imm n_shards, imm x, imm y, imm w, imm labels}:
+                         imm n_dev, imm n_shards, imm x, imm y, imm w, imm labels, imm held}:
         try:
             if dev >= n_shards:
                 return
@@ -319,11 +382,11 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         unit.classes = labels
                         unit.weights = w
                         unit.flags = FM_FLAG_TREE_START
-                        unit.value = Float64(lo)
+                        unit.value = Float64(held + lo)
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
-                            _export_all(twin))
+                            _export_all(twin.plan, twin.state))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:
@@ -337,6 +400,16 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     _ = len(bounds)
     _ = len(devices)
     par_errors_raise(errors)
+    if held > 0:
+        # the kept trees first, then the new ones, as scikit-learn's estimators_.extend
+        var joined = List[DevicesBlocks](capacity=n_shards + 1)
+        joined.append(_export_all(entry[].plan, entry[].state))
+        _warm_alike(entry, joined[0], parts[0])
+        for p in range(n_shards):  # driver-loop: over the new tree ranges
+            var part = DevicesBlocks()
+            swap(part, parts[p])
+            joined.append(part^)
+        swap(joined, parts)
     _forest_publish(entry, parts, count)
     entry[].record.keep_fit(kept)
     entry[].record.fitted = True
@@ -398,6 +471,8 @@ def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: In
     if words > 2:
         scalars[1] = Float64(count)
         scalars[2] = Float64(nodes)
+        if words > 6 and Int(scalars[5]) >= 1:
+            scalars[6] = Float64(count)  # the metadata's tree count, as the one-device forest's
     var classes = Int(scalars[4]) if words > 4 else 0
     _import_block(entry, parts[0].names[5], 1, words, MEMBER_F64, Int(scalars.unsafe_ptr()), True, classes)
     _ = len(scalars)
@@ -453,7 +528,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     refused sample_weight, which StandardScaler's own fit takes; MinMaxScaler's fit takes none and its member refuses
     a weight in its own words.)"""
     var held = List[Float32]()
-    var x = _host_f32(call.x, held)
+    var x = devices_x_f32(call.x, entry[].record.name, held)
     var n = x.rows
     var d = x.cols
     if n < 1 or d < 1:
@@ -500,7 +575,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
-                            _export_all(twin))
+                            _export_all(twin.plan, twin.state))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:
@@ -572,7 +647,7 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
         return False
     par_named_admit(entry, "fit")
     var held = List[Float32]()
-    var x = _host_f32(call.x, held)
+    var x = devices_x_f32(call.x, String("GaussianProcessClassifier"), held)
     var n = x.rows
     var d = x.cols
     var codes = List[Int32]()
@@ -618,7 +693,7 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
                     var mine = MemberFitKept()
                     member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                     (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(u))[] = (
-                        _export_all(twin))
+                        _export_all(twin.plan, twin.state))
                     if u == 0:
                         swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                 finally:
@@ -696,26 +771,21 @@ def devices_rows_call(entry: MemberStatePtr, handle: Int, operation: Int, mut ca
     each device's FITTED TWIN (core/parallel_drive.mojo `par_rows_call`: placed once per fit and reused) answering its
     blocks with the call's keywords into rows [lo, hi) of the caller's sized dst (a column-major dst of several
     columns: a row-major buffer of its dtype, written into it once after). Every row's answer is the estimator's own:
-    the one-device answer. False (nothing done) for an unfitted state or one not made by name: the estimator's own
-    call refuses it in its words. An X or an output the blocks cannot address is refused in words (below)."""
-    if not entry[].record.fitted or not entry[].record.named():
+    the one-device answer. A sparse X goes through the estimator's sparse rule first (`devices_x_dense`). False (nothing
+    done) for an unfitted state, one not made by name, an X of no rows and a call without an output buffer: the
+    estimator's own call refuses each in its words."""
+    if not entry[].record.fitted or not entry[].record.named() or not call.x.given() or not call.dst.given():
         return False
+    var asked = call.x  # the caller's own view: put back below, as the dense copy ends with this frame
+    var sparse = MemberSparseHeld()
+    devices_x_dense(entry, operation, call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1, call, sparse)
     var xg = List[UInt8]()
     var x = member_host_as_given(call.x, xg)  # a column-major X reordered once, in its own dtype
     var dst = call.dst
-    # lane w520-d2a (item 4): an X or an output the row blocks cannot address is REFUSED in words; it ran on one device
-    # while the caller named several (the estimator's own call refuses an unfitted state above, in its words)
-    if not _dense_host(x):
-        raise Error("NotImplementedError: " + entry[].record.name + " over several devices answers row blocks of a "
-            + "dense host X; this X is sparse, strided or on a device: give a dense host array, or pass devices=None")
-    if not dst.given() or dst.home != MEMBER_HOME_HOST or dst.offset != 0:
-        raise Error("NotImplementedError: " + entry[].record.name + " over several devices writes row blocks into a "
-            + "host output buffer; this output is on a device or offset: pass devices=None")
+    devices_host_operand(x, "X", entry[].record.name)
+    devices_host_operand(dst, "the output", entry[].record.name)
     var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
     var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    if not column_major and dst.rows > 1 and dst.stride != dst.cols:
-        raise Error("NotImplementedError: " + entry[].record.name + " over several devices writes row blocks into a "
-            + "dense output buffer; this output is strided: give a dense one, or pass devices=None")
     var held = List[UInt8]()
     var out = MemberMatrix(dst.data, dst.rows, dst.cols, dtype)
     if column_major:
@@ -730,6 +800,8 @@ def devices_rows_call(entry: MemberStatePtr, handle: Int, operation: Int, mut ca
         member_convert_published(Int(held.unsafe_ptr()), dtype, dst.cols, dst.data, dtype, dst.rows, dst.cols, True)
     _ = len(xg)  # X's reorder, read by the units
     _ = len(held)
+    call.x = asked
+    _ = len(sparse.dense)  # a sparse X's dense copy, read by the units
     return True
 
 
@@ -774,19 +846,21 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     imported into the caller's state with MEMBER_SERIES_MAJOR and then owned. Every series is fitted alone: the
     batch fit's bits. The regressors are split as the series are: a range takes its series' rows of the (series x
     observations) x n_exog block. False (nothing done) for one series: one unit, fitted under the plan as one call;
-    and for regressors of another shape, which the estimator's own fit refuses in its words. A y or regressors that
-    are not a dense host matrix are refused in words (lane w520-d2a, item 4: they were fitted as one call under a plan
-    the TSA fit does not read, so on one device while the caller named several). `keys` / `values`: the fit's keywords
+    and for regressors of another shape, which the estimator's own fit refuses in its words. A column-major y or
+    regressors are reordered once (`member_host_as_given`), as the one-device fit reorders them. `keys` / `values`: the fit's keywords
     (truncate, start_params), every range's own; a row of start_params for each series is refused by a range, which has
     fewer series than rows: give one row for all of them, or pass devices=None."""
     var y = call.y
     _ = member_present_take_y_matrix(y)
     if y.rows < 2:
         return False
-    var x = call.x.copy()
-    if not _dense_host(y) or (x.given() and not _dense_host(x)):
-        raise Error("NotImplementedError: ARIMA fit over several devices splits a dense host y (and exog) by series; "
-            + "this one is strided or on a device: give a dense host array, or pass devices=None")
+    var yg = List[UInt8]()
+    var xg = List[UInt8]()
+    y = member_host_as_given(y, yg)
+    var x = member_host_as_given(call.x, xg)
+    devices_host_operand(y, "y", String("ARIMA"))
+    if x.given():
+        devices_host_operand(x, "exog", String("ARIMA"))
     var obs = y.cols
     if x.given():
         x = forecast_exog_rows(x, y.rows * obs, y.rows)
@@ -836,7 +910,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, keys_at[], values_at[], mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
-                            _export_all(twin))
+                            _export_all(twin.plan, twin.state))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:
@@ -849,6 +923,8 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     par_dispatch(_unit, units)
     _ = len(ranges)
     _ = len(devices)
+    _ = len(yg)  # the reordered y and regressors, read by the units
+    _ = len(xg)
     par_errors_raise(errors)
     # the joined blocks, imported in the walk's order with MEMBER_SERIES_MAJOR (borrowed: `joined` alive until owned)
     entry[].record.forget_fit()
@@ -1132,12 +1208,11 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     steps (rows, a view), ExponentialSmoothing time-major steps x series (the range's columns). An `index` keyword
     (ExponentialSmoothing's one series): the one range [index, index + 1) on the first device, steps x 1. Every series
     is its own: the one-device answer. False (nothing done) for a state not fitted or not made by name, one series
-    (one unit: the forecaster's own call under the plan), an index past the batch or a dst of another layout (the
-    forecaster's own call refuses them in its words). ARIMA's future regressors are split as its series are (a range
+    (one unit: the forecaster's own call under the plan), an index past the batch or a dst of another shape or none (the
+    forecaster's own call refuses them in its words). A column-major dst is written from a row-major buffer once after,
+    column-major regressors are reordered once. ARIMA's future regressors are split as its series are (a range
     takes its series' rows of the (series x steps) x n_exog block); the ones of another shape, and the ones given to a
-    model without any, go to the forecaster's own call, which refuses them. A dst or regressors that are not a dense
-    host buffer are REFUSED in words (lane w520-d2a, item 4: they ran on one device while the caller named
-    several)."""
+    model without any, go to the forecaster's own call, which refuses them."""
     if not entry[].record.fitted or not entry[].record.named():
         return False
     var batch = Int(_attr_f64(entry, "batch_size_", 1.0)) if arima else devices_int_value(entry, "ts_num", 1)
@@ -1146,11 +1221,14 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     var who = String("ARIMA") if arima else String("ExponentialSmoothing")
     if not arima and call.x.given():
         return False  # ExponentialSmoothing's predict takes no X: its own call refuses it in its words
-    var x = call.x.copy()
     var dst = call.dst
-    if not _dense_host(dst) or (x.given() and not _dense_host(x)):
-        raise Error("NotImplementedError: " + who + " predict over several devices reads and writes series ranges of "
-            + "dense host arrays; this output (or exog) is strided or on a device: pass devices=None")
+    if not dst.given():
+        return False
+    var xg = List[UInt8]()
+    var x = member_host_as_given(call.x, xg)
+    devices_host_operand(dst, "the output", who)
+    if x.given():
+        devices_host_operand(x, "exog", who)
     var ahead = 0  # the future rows of one series
     if x.given():
         var n_exog = Int(_attr_f64(entry, "n_exog_", 0.0))
@@ -1178,9 +1256,14 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
         if keys[k] != "index":
             twin_keys.append(keys[k].copy())
             twin_values.append(values[k].copy())
-    var dtype = dst.dtype
+    var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
+    var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
     var item = member_dtype_bytes(dtype)
     var address = dst.data
+    var held = List[UInt8]()
+    if column_major:
+        held = List[UInt8](length=max(dst.rows * dst.cols * item, 1), fill=UInt8(0))
+        address = Int(held.unsafe_ptr())
     var n_dev = len(devices)
     var ranges = List[Int]()
     if index >= 0:
@@ -1264,5 +1347,9 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     _ = len(twin_keys)
     _ = len(twin_values)
     _ = source.arima  # read through source_at by the units: alive past the dispatch
+    _ = len(xg)  # the reordered regressors, read by the units
     par_errors_raise(errors)
+    if column_major:
+        member_convert_published(address, dtype, dst.cols, dst.data, dtype, dst.rows, dst.cols, True)
+    _ = len(held)
     return True

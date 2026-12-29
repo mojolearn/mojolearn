@@ -234,9 +234,7 @@ shared flag, and once `tau` is tight that is almost every batch. The merges
 that do happen are bounded by how often the k-th best can improve, which is
 `O(k log(n/k))` in expectation and not by the number of candidates. A
 bitonic merge network would take this from `(k+TPB)^2/TPB` to
-`(k+TPB) log^2(k+TPB) / TPB`; it is named here as the upgrade and is NOT
-done, because it is a speed change and no arm of this lane has measured
-speed yet. RUN OWED: `bench/` has no ball-cover k-NN row.
+`(k+TPB) log^2(k+TPB) / TPB`.
 
 DEVIATION 567: THE PRUNING THRESHOLD CARRIES A SLACK FOR THE ROUNDING
 ---------------------------------------------------------------------

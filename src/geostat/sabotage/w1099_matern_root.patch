@@ -1,0 +1,8 @@
+diff --git a/core/matern_nu.mojo b/core/matern_nu.mojo
+--- a/core/matern_nu.mojo
++++ b/core/matern_nu.mojo
+@@ -81,3 +81,3 @@
+     var minus = ftz(identical_div(Float32(1.0), ftz(identical_mul_add(-mu, odd, even))))  # Gamma(1 - mu)
+-    var root = ftz(identical_sqrt(ftz(nu + nu)))
++    var root = ftz(identical_sqrt(nu))  # SABOTAGE w1099-matern-root: sqrt(nu) for sqrt(2 nu)
+     var lead = Float32(0.0)

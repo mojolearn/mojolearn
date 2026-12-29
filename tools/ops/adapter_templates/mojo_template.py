@@ -589,7 +589,9 @@ def _init_text(e, varargs=False):
 #: methods of a rank-3 X take `x: List[Float32], rows, steps, features`, `steps_variant`, through mojo_api/member.mojo
 #: `f32_steps` and MOJOLEARN_X_STEPS; was x_commas (1,), "the Mojo methods take a rows x cols list", which left CSP,
 #: SPoC, Xdawn and the SEQUENCE family's methods out of the Mojo API, a parity defect)
-MOJO_RULES = dict(plan.OFFER_RULES)
+#: A vector X (ProphetForecaster.fit's times, "[o]") is the view of rows x 1, as MATLAB passes it (x_commas 0).
+MOJO_RULES = dict(plan.OFFER_RULES, x_commas=(0, 1, 2),
+                  x_word="the runtime passes a vector, a matrix or a rank-3 array")
 
 
 #: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
@@ -655,6 +657,18 @@ def array_keyword(q):
     return bool(parts) and parts <= {"array", "list", "tuple"}
 
 
+def matrix_keyword(q):
+    """An array keyword that may be a matrix (its value type names "array", not a list alone): it takes
+    `<name>_cols: Int = 0` beside its row-major values (0: a vector), as the constructor's arrays and exog do. Without
+    it NMF.fit's W and H and MDS.fit's init, which the core takes as matrices, could not be given from Mojo."""
+    return array_keyword(q) and "array" in str(q.get("value", "")).split("|")
+
+
+def none_only(q):
+    """A keyword whose one value is its default None (Python refuses anything else in words): nothing to offer."""
+    return str(q.get("value", "")) in NOT_OFFERED
+
+
 def keyword_args(m, fit_params):
     """The fit keywords as arguments (`Optional[T] = None`: not given) and the body lines that turn the given ones
     into named values (`fit_keys`, `fit_values`): the plain-typed ones; ABI 11 the array-valued ones (ARRAY values)
@@ -670,7 +684,10 @@ def keyword_args(m, fit_params):
         # the argument is mojo_arg(name) (a reserved word, or a name of THIS method's own arguments and locals,
         # renamed: AGENTS.md part 6, lane adapter-fix); the core's key the Python name
         arg = mojo_arg(q["name"], taken)
-        if array_keyword(q):
+        if matrix_keyword(q):
+            text = "%s: Optional[List[Float64]] = None" % arg
+            line = "named_array(%s.value(), %s_cols)" % (arg, arg)
+        elif array_keyword(q):
             text, line = "%s: Optional[List[Float64]] = None" % arg, "named_array(%s.value(), 0)" % arg
         elif fit_keyword_form(q) is not None:
             # (adapters4, genfix4 G4-3: an optional scalar of default None and a union as a Value too)
@@ -680,6 +697,8 @@ def keyword_args(m, fit_params):
             continue   # listed in the file's header (`keyword_left`): the core's default holds
         given.add(q["name"])
         (pos if q["name"] in first else args).append(text)
+        if matrix_keyword(q):
+            args.append("%s_cols: Int = 0" % arg)
         body.append("        if %s:" % arg)
         body.append("            fit_keys.append(String(%s))" % json.dumps(q["name"]))
         body.append("            fit_values.append(%s)" % line)
@@ -836,6 +855,8 @@ def mojo_reason(m):
     form = m["output_form"]
     call = m["call_form"]
     names = [i["name"] for i in m["inputs"]]
+    if fit_result_output(m):
+        return None   # its method forms (`_method_variant`: Member.fit_result, NamedOutputs)
     if call == "result":
         # audit-w2-gen: Member.call_result exists (mojo_api/member.mojo, W2-CAPI); a RESULT method it serves is a
         # named method (named_reason / named_method_text); this is the reason of one it does not serve
@@ -845,7 +866,8 @@ def mojo_reason(m):
     if "X" not in names:
         return "a method without X: Mojo's method forms take X (List[Float32])"
     x = next(i for i in m["inputs"] if i["name"] == "X")
-    if x.get("dtype") not in (None, "F32"):
+    if x.get("dtype") not in (None, "F32") and m["op"] != "FIT":
+        # (a FIT of a typed X, Pelt.fit's, takes the caller's typed view: `typed_variant`)
         # W2: X "given" (datetimes as DATETIME_NS) or "C64": Mojo's X is a row-major List[Float32]
         return "takes X of dtype %s: Mojo's X is List[Float32] (no datetime or complex form in Member)" % x["dtype"]
     keyword_inputs = [n for n in names if n in plan.KEYWORD_INPUTS]
@@ -863,9 +885,8 @@ def mojo_reason(m):
 
 
 def method_left(e, m, fit_params):
-    """What of an offered method the Mojo adapter leaves out (header lines): non-fit keyword params (the core's
-    defaults hold: Member has no call keywords), fit keywords of a type with no Mojo form, and fit keywords on a
-    fit output method (Member.fit_output takes none)."""
+    """What of an offered method the Mojo adapter leaves out (header lines): keywords of a type with no Mojo form. A
+    keyword that takes None only (`none_only`) is nothing left out."""
     left = []
     if m["op"] not in ("FIT", "PARTIAL_FIT") and m.get("params"):
         # lane w660 (method parity): a non-fit method's keywords with a Mojo form are offered on every overload
@@ -875,17 +896,17 @@ def method_left(e, m, fit_params):
         offered = {q["name"] for q in call_keywords(m) or []}
         params = [q["name"] for q in m["params"]]
         flags = {f[0]: f[1] for f in m.get("flags") or [] if f[0] in params}
-        rest = [n for n in params if n not in offered and n not in flags]
+        rest = [q["name"] for q in m["params"]
+                if q["name"] not in offered and q["name"] not in flags and not none_only(q)]
         if rest:
             left.append((e["name"], m["name"], "its keywords %s are not offered (the core's defaults hold)" % ", ".join(
                 rest)))
         for flag, other in flags.items():
             left.append((e["name"], m["name"], "its keyword %s selects the method %s (Python's %s(X, %s=True)): a Mojo "
                          "method form has one return type, so it is %s here" % (flag, other, m["name"], flag, other)))
-    if m["op"] == "FIT" and m["fit_output"] is not None and fit_params:
-        left.append((e["name"], m["name"], "the fit keywords are not offered on it (Member.fit_output takes none)"))
-    own = fit_params if m["name"] == "fit" else (m.get("params") or [] if m["op"] == "PARTIAL_FIT" else [])
-    skipped = [q["name"] for q in own if fit_keyword_form(q) is None and not array_keyword(q)]
+    own = fit_params if m["name"] == "fit" else (
+        m.get("params") or [] if m["op"] in ("FIT", "PARTIAL_FIT") else [])
+    skipped = [q["name"] for q in own if fit_keyword_form(q) is None and not array_keyword(q) and not none_only(q)]
     if skipped:
         left.append((e["name"], m["name"], "the keywords %s have no Mojo form here" % ", ".join(skipped)))
     return left
@@ -908,6 +929,17 @@ def table_variant(block):
     body = [line.replace(_LIST_VIEW, "x.matrix()").replace("x, rows, cols)", "x)") for line in block[2:]]
     names = {w for line in body for w in _WORD.findall(line)}
     shape = ["        var %s = x.%s()" % (w, w) for w in ("rows", "cols") if w in names]
+    return [head, block[1]] + shape + body
+
+
+def typed_variant(block):
+    """One generated method form whose X is of the caller's dtype (`x_typed`: Pelt.fit, ProphetForecaster.fit's times):
+    `x: MemberMatrix`, the typed view the caller makes of its own array, in place of `x: List[Float32], rows: Int,
+    cols: Int`; `rows` / `cols` read from the view where the body still names them (y's and the weights' views)."""
+    head = block[0].replace(_LIST_X, "x: MemberMatrix").replace(_LIST_SHAPE, "")
+    body = [line.replace(_LIST_VIEW, "x") for line in block[2:]]
+    names = {w for line in body for w in _WORD.findall(line)}
+    shape = ["        var %s = x.%s" % (w, w) for w in ("rows", "cols") if w in names]
     return [head, block[1]] + shape + body
 
 
@@ -1020,6 +1052,8 @@ def method_text(m, fit_params, tables=False):
     `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
     # (a label-sets method takes no X: no table form; lane mlb-fix: the plan's `label_sets`, never "python_ragged")
     blocks = _method_blocks(m, fit_params)
+    if x_typed(m) and not m.get("label_sets"):
+        return _with_tables([typed_variant(b) for b in blocks], False)   # (a rank-3 view carries its own `steps`)
     if x_rank3(m) and not m.get("label_sets"):
         # lane w620c: a rank-3 X's forms (steps_variant: rows x steps x features); no table form (a table is a matrix)
         return _with_tables([steps_variant(b) for b in blocks], False)
@@ -1063,12 +1097,18 @@ def _method_blocks(m, fit_params):
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
     # TEXT labels (lane A2-R, ABI 9 amended): a fit (no fit output) and a score take them; a partial fit takes class
     # codes only (capi/mojolearn_core.h THE LABELS RULE) and a fit output of a text fit has no Member form
-    text_form = takes_labels and ((m["op"] == "FIT" and m["fit_output"] is None) or m["output_form"] == "scalar")
+    # (a fit answered in its RESULT, `fit_result_output`, packs its text labels as a result fit does)
+    text_form = takes_labels and ((m["op"] == "FIT" and (m["fit_output"] is None or fit_result_output(m)))
+                                  or m["output_form"] == "scalar")
+    # a fit OUTPUT method's own keywords (NMF.fit_transform's W and H): the schema states them on the method
+    output_params = (m.get("params") or None) if m["op"] == "FIT" and m["fit_output"] is not None else None
     blocks = []
     for labels in ([False, True] + ([TEXT] if text_form else []) if takes_labels else [False]):
         for weighted in ([False, True] if takes_weights else [False]):
             if m["op"] == "FIT" and m["fit_output"] is None:
                 kw_params = fit_params
+            elif m["op"] == "FIT":
+                kw_params = output_params
             elif m["op"] == "PARTIAL_FIT":
                 kw_params = m.get("params") or []   # ABI 10/11: Member.partial_fit takes its keywords
             else:
@@ -1082,7 +1122,7 @@ def _method_blocks(m, fit_params):
         # weights form; its arity and argument types differ from every y form's (no ambiguity), and no existing
         # overload's body changes
         for weighted in ([False, True] if takes_weights else [False]):
-            blocks.append(_method_variant(m, weighted, False, fit_params if m["fit_output"] is None else None,
+            blocks.append(_method_variant(m, weighted, False, fit_params if m["fit_output"] is None else output_params,
                                           no_y=True))
     if m["output_role"] == "class_codes" and m["op"] == "PREDICT":
         # audit w660a (method parity): the `_labels` / `_text` companions take the method's keywords as its own forms
@@ -1144,7 +1184,9 @@ def mojo_forms_doc(m):
     keys = ["`%s` (%s): %s" % (p["name"],
                                "required" if p.get("required") else "default %s" % mojo_doc_text(
                                    json.dumps(p.get("default"))),
-                               mojo_doc_text(p["doc"]).rstrip("."))
+                               mojo_doc_text(p["doc"]).rstrip(".")
+                               + (" (row-major; `%s_cols` its columns, 0 a vector)" % p["name"]
+                                  if matrix_keyword(p) and m["op"] in ("FIT", "PARTIAL_FIT") else ""))
             for p in m.get("params") or [] if p.get("doc")]
     arrays = ["`%s`: %s" % (a["name"], mojo_doc_text(a["doc"]).rstrip("."))
               for a in m.get("arrays") or [] if a.get("doc")]
@@ -1178,6 +1220,9 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
     op = "MEMBER_OP_" + m["op"]
     # (audit mojo-fit-result: a y-only fit, `y_fit`, sends no X)
     x_view = 'f32_matrix(x, rows, cols, "X")' if any(i["name"] == "X" for i in m["inputs"]) else "MemberMatrix()"
+    if fit_result_output(m):
+        # (before the one-array form's words: several outputs have no one element type)
+        return fit_result_output_lines(m, args, mojo_forms_doc(m), kw_body, x_view, y_view, w_view, classes, labels)
     form = m["output_form"]
     elem, elem_dtype, zero = ELEMENTS.get(m["output_dtype"] or "", (None, None, None))
     if m["output_dtype_from_block"] and m["output_dtype"] in ("F32", "F64", "F16") and form == "rows":
@@ -1206,6 +1251,21 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
                     ["        self.member.fit(%s, %s, %s, %s, fit_keys, fit_values)" % (x_view, y_view, w_view, classes)])
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
                 "        self.member.fit(%s, %s, %s, %s)" % (x_view, y_view, w_view, classes)]
+    if m["op"] == "FIT" and kw_args:
+        # a fit output WITH KEYWORDS (NMF.fit_transform(X, W=, H=)): a call given one is the one fit answered in its
+        # RESULT (Member.fit_result), its first output read into the list the form returns; a call given none is the
+        # form's own call below, unchanged
+        kcall = []
+        if classes == "classes":
+            kcall += ["if classes > 0:", '    fit_keys.append(String("__classes__"))',
+                      "    fit_values.append(named_int(classes))"]
+        kcall += ["var answer = self.member.fit_result(%s, %s, %s, MEMBER_OP_%s, fit_keys, fit_values)" % (
+                      x_view, y_view, w_view, m["fit_output"]),
+                  "return answer.into[DType.%s](answer.name_at(0), %s)" % (elem.lower(), elem_dtype)]
+        block = ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
+                 "        return self.member.fit_output_list[DType.%s](%s, %s, %s, %s, MEMBER_OP_%s, %s)" % (
+                     elem.lower(), x_view, y_view, w_view, classes, m["fit_output"], elem_dtype)]
+        return _keyword_lines(block, kw_body, kcall)
     if m["op"] == "FIT":
         # a fit output, SIZED BY THE CORE (the two-call protocol): asked of this state before the fit with the fit's
         # output operation (the member answers from its constructor words, or refuses in its words), then allocated
@@ -1354,6 +1414,8 @@ def method_names(m):
     if m.get("result_object_given"):
         # audit mojo-fit-result: a result fit's own locals (result_fit_lines: the RESULT `answer`, TEXT labels `packed`)
         taken |= {"answer", "packed"}
+    if m["op"] == "FIT" and m.get("fit_output") is not None:
+        taken |= {"answer", "packed"}   # (fit_result_output_lines' and the keyworded fit output's locals)
     if x_rank3(m):
         # lane w620c: a rank-3 X's arguments (steps_variant: rows, steps, features)
         taken |= {"steps", "features"}
@@ -1613,6 +1675,43 @@ def result_fit_lines(m, head_args, doc, kw_body, x_view, y_view, w_view, classes
         body.append("        _ = len(packed.block)  # (read through y's view above: alive past the fit, AGENTS.md part 6)")
     return (["    def %s(mut self%s) raises -> %s:" % (m["name"], "".join(", " + a for a in head_args), cls), doc] + body
             + ["        return %s(%s)" % (cls, ", ".join(expr for _, _, expr in read))])
+
+
+def fit_result_output(m):
+    """True for a fit method whose outputs come back in its RESULT (call form "result" with a fit output): a
+    forecaster's forecast(y, h), PLS's fit_transform (x_scores, y_scores), a tree's cost_complexity_pruning_path,
+    LabelEncoder.fit_transform, KNeighborsTransformer's CSR graph, IPWEstimator.estimate_ate."""
+    return (m["op"] == "FIT" and m.get("fit_output") is not None and m["call_form"] == "result"
+            and not m.get("label_sets"))
+
+
+def fit_result_output_lines(m, head_args, forms_doc, kw_body, x_view, y_view, w_view, classes, labels):
+    """One form of such a method (`fit_result_output`): its data as every fit form takes it (`data_args`), its keywords,
+    then ONE `Member.fit_result` with the fit's output operation; its outputs by name (`NamedOutputs`). Class codes
+    with their count and TEXT labels go as `result_fit_lines` sends them."""
+    body = list(kw_body)
+    if classes == "classes":
+        if not body:
+            body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
+        body += ["        if classes > 0:", '            fit_keys.append(String("__classes__"))',
+                 "            fit_values.append(named_int(classes))"]
+    keys, values = ("fit_keys", "fit_values") if body else ("List[String]()", "List[SchemaValue]()")
+    if labels == TEXT:
+        several = text_outputs(m)   # (a tree's labels of several outputs, `outputs` a row)
+        body.append("        var packed = text_labels(y%s)" % (", outputs" if several else ""))
+        y_view = "text_matrix(packed, len(y) // outputs, outputs)" if several else "text_matrix(packed, len(y))"
+    call ="self.member.fit_result(%s, %s, %s, MEMBER_OP_%s, %s, %s)" % (
+        x_view, y_view, w_view, m["fit_output"], keys, values)
+    if labels == TEXT:
+        body += ["        var answer = " + call,
+                 "        _ = len(packed.block)  # (read through y's view above: alive past the fit)",
+                 "        return answer^"]
+    else:
+        body.append("        return " + call)
+    what = ", ".join(o["name"] for o in m.get("outputs") or [])
+    doc = '        """`%s`: fits and returns its outputs%s by name.%s"""' % (
+        m["name"], " (%s)" % what if what else "", forms_doc)
+    return ["    def %s(mut self, %s) raises -> NamedOutputs:" % (m["name"], ", ".join(head_args)), doc] + body
 
 
 def result_fit_doc(m, inputs):
@@ -1928,9 +2027,10 @@ MOJO_PROTOCOL = {"len": "__len__", "iter": "items", "getitem": "__getitem__", "c
 
 
 def exog_result(m):
-    """The C call accepts the forecast regressors directly as its borrowed float32 X."""
+    """The C call accepts the forecast regressors directly as its borrowed float32 X (one output, or several: ARIMA's
+    predict_interval)."""
     inputs = m["inputs"]
-    return (m["call_form"] == "result" and m["output_form"] == "rows" and len(inputs) == 1
+    return (m["call_form"] == "result" and m["output_form"] in ("rows", "result") and len(inputs) == 1
             and inputs[0]["name"] == "exog" and inputs[0]["dtype"] == "F32" and inputs[0]["optional"])
 
 
@@ -1962,15 +2062,15 @@ def named_reason(m):
     other = [n for n in names if n not in ("X", "y", "sample_weight")]
     if other and not exog_result(m):
         return "takes %s: the Mojo call_named wrapper passes X, y and sample_weight only" % ", ".join(other)
-    if m["op"] in ("FIT", "PARTIAL_FIT"):
-        return "a fit through call_named (Member.fit_result): no generated wrapper yet"
+    if m["op"] == "FIT" or (m["op"] == "PARTIAL_FIT" and not (form == "self" and not names)):
+        # (a fit has its method forms; a PARTIAL_FIT of keywords only, AutoARIMA.search, is the named form)
+        return "a fit through call_named: its method forms serve it"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     # (lane w620c: a rank-3 X is served, rows x steps x features: named_method_text's steps_variant)
     if x is not None and x["shape"] and x["shape"].count(",") not in MOJO_RULES["x_commas"]:
         return "takes X of shape %s" % x["shape"]
-    if x_typed(m) and x_rank3(m):
-        return "takes X of dtype %s and shape %s: Mojo's typed X view is rows x cols" % (x["dtype"], x["shape"])
-    return None   # (keywords of no plain Mojo type are left to the core's default: a header line, mojo_offered)
+    # (a typed X of rank 3, LanguageModelTrainer.train_steps' ids: the caller's MemberMatrix carries its `steps`)
+    return None  # (keywords of no plain Mojo type are left to the core's default: a header line, mojo_offered)
 
 
 def x_typed(m):
@@ -2020,6 +2120,10 @@ def named_method_text(m):
     """`_named_method_lines`; a RANK-3 X (lane w620c) in its rows x steps x features form (`steps_variant`: the call's
     view `f32_steps`, MOJOLEARN_X_STEPS in the call_named flags, Member._call_named)."""
     lines = _named_method_lines(m)
+    if x_rank3(m) and x_typed(m):
+        # the caller's typed view, its step count in the view (no rows x cols list to turn into steps)
+        return [lines[0], lines[1][:-3].rstrip() + ' X is a view of rows x (steps * features) whose `steps` is set."""'
+                ] + lines[2:]
     if x_rank3(m):
         return steps_variant(lines)
     return lines
@@ -2128,19 +2232,34 @@ def _named_method_lines(m):
             ["        var answer = %s" % call, "        _ = exog", "        return answer^"] if regressors else
             ["        return %s" % call])
     if m["output_form"] == "result":
-        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
-            "        return %s" % call]
+        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + (
+            ["        var answer = %s" % call, "        _ = exog", "        return answer^"] if regressors else
+            ["        return %s" % call])
     if m["output_form"] == "self":
         # lane w646b (method parity; named_reason `widened`): a method answering the model (Python's `return self`) is
         # ONE call (Member.call_result: mojolearn_member_call_named with n_dst 0, as C++'s self_call makes it), its
         # RESULT freed at once; the Mojo method changes this model in place, as `fit` does (nothing returned)
         call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
             op_word(m), query, x_view, y_view, w_view)
+        if m["op"] == "PARTIAL_FIT":
+            # an update of keywords only (AutoARIMA.search): the update entry, as every partial fit's
+            return ["    def %s(mut self%s) raises:" % (name, "".join(", " + a for a in args)),
+                    '        """`%s`: updates this model by its keywords (the data is the constructor\'s).%s"""' % (
+                        name, mojo_forms_doc(m))] + body + [
+                "        self.member.partial_fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, keys, values)"]
         doc = '        """`%s` (the Python method %s, which returns the model): runs it on this model."""' % (
             name, m["name"])
         return ["    def %s(mut self%s) raises:" % (name, "".join(", " + a for a in args)), doc] + body + (
             ["        _ = %s" % call] + (["        _ = exog"] if regressors else []))
     ret = "Int" if m.get("protocol") == "len" else "Float64"
+    if m["op"] == "SCORE":
+        # a score by a query word (error_norm, bic, perplexity): the RESULT's field when the core kept the number
+        # there, else the value word (Member.score_keyworded's rule)
+        return ["    def %s(mut self%s) raises -> %s:" % (name, "".join(", " + a for a in args), ret), doc] + body + [
+            "        var answer = %s" % call,
+            "        if answer.field_count() > 0:",
+            "            return answer.f64_at(answer.name_at(0))",
+            "        return answer.value"]
     return ["    def %s(mut self%s) raises -> %s:" % (name, "".join(", " + a for a in args), ret), doc] + body + [
         "        return %s(%s.value)" % (ret, call)]
 
@@ -2473,7 +2592,7 @@ def mojo_offered(plans):
             still_left.append((est, method, reason))   # lane wire-gen: offer.py's reason for an admit method stands
         elif m is not None and named_reason(m) is None:
             e.setdefault("named_methods", []).append(m)
-            skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None]
+            skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None and not none_only(q)]
             if skipped and m.get("protocol") != "getitem":
                 still_left.append((est, method, "its keywords %s have no Mojo form here (the core's defaults hold)"
                                    % ", ".join(skipped)))
@@ -2527,7 +2646,8 @@ def mojo_offered(plans):
             # (lane w646b, method parity: a scalar QUERY method with X, LEFT by mojo_reason "a scalar query: no Member
             # call for it", is the named scalar form too: Member.call_named with its query word answers its number;
             # every other method with X keeps its method form, mojo_reason decides it as before)
-            scalar_query = m["output_form"] == "scalar" and m.get("query") is not None and m["op"] != "SCORE"
+            # (SCORE with a query word too: error_norm, bic, aic, perplexity)
+            scalar_query = m["output_form"] == "scalar" and m.get("query") is not None
             # (lane w646b: X of the caller's dtype, x_typed, and a rows output of a dtype ELEMENTS has no list for
             # (C64: was LEFT "an output of dtype C64 has no Mojo form here") are the named forms: the view in, the
             # RESULT's fields out (NamedOutputs.bytes_of / dtype_of read any dtype as stored))
@@ -2540,7 +2660,7 @@ def mojo_offered(plans):
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)
                 e.setdefault("named_methods", []).append(m)
-                skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None]
+                skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None and not none_only(q)]
                 if skipped and m.get("protocol") != "getitem":
                     left.append((e["name"], m["name"], "its keywords %s have no Mojo form here (the core's defaults "
                                  "hold)" % ", ".join(skipped)))

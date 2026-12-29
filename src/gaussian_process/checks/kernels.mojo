@@ -23,7 +23,7 @@ THE SEMANTICS, CITED (scikit-learn 1.9.0, `77def0e`, at
         nu=1.5   K = dists * sqrt(3);  K = (1.0 + K) * np.exp(-K)
         nu=2.5   K = dists * sqrt(5);  K = (1.0 + K + K**2 / 3.0) * np.exp(-K)
         general  K = 2^(1-nu)/gamma(nu) * (sqrt(2 nu) d)^nu * kv(nu, .)
-                 -- gaussian_process/gp_leaf_cells.mojo `gp_matern_nu_cell`
+                 -- core/matern_nu.mojo `gp_matern_nu_cell`
     RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel and
     Exponentiation: gaussian_process/gp_leaf_cells.mojo (lane w737)
     ConstantKernel.__call__ kernels.py:1278-1282   K = full(constant_value)
@@ -127,10 +127,11 @@ from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 # lane w737: the leaves RationalQuadratic, ExpSineSquared, DotProduct and PairwiseKernel, the operator Exponentiation and
 # the general Matern (their node codes GP_K_RATQUAD .. GP_K_PAIRWISE are that file's)
 from core.special_bessel import BesselKOrder
+from core.matern_nu import GPMaternNu, gp_matern_nu_cell, gp_matern_nu_words
 from gaussian_process.gp_leaf_cells import (
-    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_COUNT, GPMaternNu, GPPower,
+    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_COUNT, GPPower,
     gp_exponent_check, gp_leaf_cell, gp_leaf_code, gp_leaf_is_table, gp_leaf_table_check, gp_leaf_table_words,
-    gp_leaf_words, gp_matern_nu_cell, gp_matern_nu_is_rbf, gp_matern_nu_words, gp_pow_cell, gp_power_of,
+    gp_leaf_words, gp_matern_nu_is_rbf, gp_pow_cell, gp_power_of,
 )
 from checks.numerics import (
     ftz,
@@ -388,7 +389,7 @@ def gp_kernel_matern(
 ) raises -> GPKernelSpec:
     """`Matern(length_scale, nu)`, sklearn `kernels.py:1601`: the closed
     forms at nu 0.5, 1.5 and 2.5, the Bessel form at every other finite nu
-    (lane w737, gaussian_process/gp_leaf_cells.mojo `gp_matern_nu_cell`),
+    (lane w737, core/matern_nu.mojo `gp_matern_nu_cell`),
     and at an infinite nu the RBF, whose node it becomes: the same function
     (`kernels.py:1731`), so every walk runs the RBF's launches."""
     _validate_length_scale(length_scale, String("gp_kernel_matern"))
