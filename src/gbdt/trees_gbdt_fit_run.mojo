@@ -88,9 +88,13 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
     if facts.leaf_exact:
         raise Error("mojolearn: Exact leaf estimation method don't work with ordered "
                     + "boosting on GPU; pass another leaf_estimation_method or boosting_type='Plain'")
-    if facts.loss_querywise:
+    # ((lane w1089d) QueryRMSE under Ordered is served: gbdt/methods/ordered_grouped.mojo, the fit over query groups.
+    # The other ranking losses stay refused by name.)
+    # (the served loss is gbdt/data/ordered_group_plan.mojo `ordered_grouped_served_loss`'s, named here so this
+    # option check imports no plan)
+    if facts.loss_querywise and facts.loss_str != "QueryRMSE":
         raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
-                    + "implemented: its folds would follow the query grouping; use boosting_type='Plain'")
+                    + "implemented: the Ordered fit over query groups carries 'QueryRMSE'; use boosting_type='Plain'")
     if facts.pointwise:
         raise Error("mojolearn: use_pointwise_searcher selects the doc-parallel Plain "
                     + "searcher; an Ordered fit runs the feature-parallel fold searcher")

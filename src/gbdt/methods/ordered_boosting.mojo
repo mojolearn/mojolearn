@@ -88,8 +88,9 @@ every Ordered fit: `DataPartitionType` is FeatureParallel by default
     (`useExact` needs Plain on GPU, `:290-293`).
   * the pointwise doc-parallel searcher flag: it names the Plain fit's
     searcher.
-  * NOT IMPLEMENTED here (CatBoost has them): the ranking losses (query-aware
-    folds).
+  * the ranking losses are not this function's: their folds follow the query
+    groups, per permutation (`gbdt/methods/ordered_grouped.mojo`, lane w1089d:
+    QueryRMSE; PairLogit, YetiRank and QuerySoftMax are refused by name).
 
 An eval set, the overfitting detector and use_best_model are theirs: step 8
 below, their test cursor.

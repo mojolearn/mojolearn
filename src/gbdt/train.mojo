@@ -198,6 +198,13 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
+# lane w1089d: Ordered boosting over query groups (the ranking losses)
+from gbdt.methods.ordered_grouped import fit_ordered_grouped
+from gbdt.data.ordered_group_plan import (
+    ordered_grouped_ctr_refusal,
+    ordered_grouped_refusal,
+    ordered_grouped_served_loss,
+)
 from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
     ordered_permutation_block_size,
@@ -1554,12 +1561,12 @@ def train(
                 "Score function can't be used with ordered boosting;"
                 " pass score_function='Cosine' or 'NewtonCosine'"
             )
-        if is_querywise:
-            raise Error(
-                "boosting_type='Ordered' with loss_function='" + loss + "' is not"
-                " implemented here: its folds would follow the query"
-                " grouping; use boosting_type='Plain'"
-            )
+        if is_querywise and not ordered_grouped_served_loss(loss):
+            # (lane w1089d) the Ordered fit over query groups
+            # (gbdt/methods/ordered_grouped.mojo) carries QueryRMSE; the
+            # other ranking losses are refused by name, in the words both
+            # columns raise
+            raise Error(ordered_grouped_refusal(loss))
         if use_pointwise_searcher:
             raise Error(
                 "use_pointwise_searcher selects the doc-parallel Plain"
@@ -3432,7 +3439,38 @@ def train(
         var o_layout = build_layout(fold_counts, column_one_hot)
         var o_out: OrderedFitOutput
         var o_draws = len(split_constraints) == 1 and split_constraints[0].draws()
-        if o_dims and (o_draws or feature_fraction < 1):
+        if is_querywise:
+            # (lane w1089d) a ranking loss: the Ordered fit over the query
+            # groups, whose permutations move whole groups and whose folds
+            # end at group ends (gbdt/methods/ordered_grouped.mojo). Numeric
+            # and one-hot features: category statistics are refused in the
+            # words both columns raise. One test a fit.
+            if ctr_column_count > 0 or tree_on:
+                raise Error(ordered_grouped_ctr_refusal())
+            var o_groups = List[Int](capacity=len(query_sizes))
+            for g in range(len(query_sizes)):  # driver-loop: over the groups (their sizes widened once per fit; the plan's running sums follow)
+                o_groups.append(Int(query_sizes[g]))
+            if o_draws or feature_fraction < 1:
+                o_out = fit_ordered_grouped[True](
+                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                    level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                    draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                    feature_fraction=feature_fraction,
+                    feature_source=feature_source,
+                )
+            else:
+                o_out = fit_ordered_grouped(
+                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                )
+        elif o_dims and (o_draws or feature_fraction < 1):
             # (lane w1089d) MultiRMSE's fit that draws features a level: the
             # two instantiations together, the call below with the
             # dimensions' two words

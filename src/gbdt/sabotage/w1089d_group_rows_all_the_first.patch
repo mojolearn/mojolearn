@@ -1,0 +1,9 @@
+--- a/gbdt/data/ordered_group_plan.mojo
++++ b/gbdt/data/ordered_group_plan.mojo
+@@ -274,5 +274,5 @@
+                 var to_row = dst[unsafe_offset=pos]
+                 for k in range(counts[unsafe_offset=pos]):
+-                    rows[unsafe_offset=to_row + k] = UInt32(from_row + k)
++                    rows[unsafe_offset=to_row + k] = UInt32(from_row)  # SABOTAGE w1089d-group-rows-all-the-first: every position of a group reads the group's first row (one body of both columns)
+                 pos += units
+

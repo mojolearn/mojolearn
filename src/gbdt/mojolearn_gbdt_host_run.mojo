@@ -159,6 +159,9 @@ from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
     ordered_permutation_block_size,
 )
+# lane w1089d: Ordered boosting over query groups (the ranking losses)
+from gbdt.host.gbdt_oracle_ordered_grouped import gbdt_ordered_grouped_host_fit
+from gbdt.data.ordered_group_plan import ordered_grouped_refusal, ordered_grouped_served_loss
 from gbdt.host.gbdt_oracle_pointwise import gbdt_pointwise_host_fit
 from gbdt.host.gbdt_oracle_ctr import (
     GbdtCtrHostFit,
@@ -894,7 +897,7 @@ def _gbdt_fit_ordered_arm(
     var multi_rmse = loss == String("MultiRMSE")
     var target_dim = 1
     if multi_rmse:
-        if len(params) >= fixed_and_weights + 4:
+        if len(params) == fixed_and_weights + 4:
             target_dim = params.i(fixed_and_weights + 3)
         if target_dim < 2:
             raise Error(
@@ -914,12 +917,18 @@ def _gbdt_fit_ordered_arm(
             "Score function can't be used with ordered boosting;"
             " pass score_function='Cosine' or 'NewtonCosine'"
         )
-    if loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank") or uses_grouped_rank_workspace_name(loss):
-        raise Error(
-            "boosting_type='Ordered' with loss_function='" + loss + "' is not"
-            " implemented here: its folds would follow the query"
-            " grouping; use boosting_type='Plain'"
-        )
+    # (lane w1089d) a ranking loss: the Ordered fit over query groups
+    # (gbdt/host/gbdt_oracle_ordered_grouped.mojo) carries QueryRMSE; the
+    # others are refused by name, in the words both columns raise
+    var grouped_loss = (
+        loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank")
+        or uses_grouped_rank_workspace_name(loss)
+    )
+    if grouped_loss and not ordered_grouped_served_loss(loss):
+        raise Error(ordered_grouped_refusal(loss))
+    if grouped_loss and n_class_weights != 0:
+        # `train`'s words for a querywise loss
+        raise Error("class_weights do not apply to loss_function='" + loss + "'")
     if use_pointwise:
         raise Error(
             "use_pointwise_searcher selects the doc-parallel Plain"
@@ -1006,9 +1015,10 @@ def _gbdt_fit_ordered_arm(
     # `train`'s list refuses on both columns in its words
     if boost_from_average == 1 and not ordered_bfa_losses and loss != String("Logloss") and loss != String("CrossEntropy"):
         raise Error(
+            # ((lane w1089d) `train`'s words, which name MultiRMSE)
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE, and MultiClass and Poisson in Plain boosting."
+            " MAPE, MultiRMSE, and MultiClass and Poisson in Plain boosting."
         )
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
     # words (`check_tree_limits`; Ordered is SymmetricTree), the depth range
@@ -1195,6 +1205,56 @@ def _gbdt_fit_ordered_arm(
     # (lane w1089b) and feature_fraction below 1: the columns a tree left out
     # are masked at each of its levels
     var o_draw = _symmetric_draw_request(params, n_features)
+    if grouped_loss:
+        # (lane w1089d) QueryRMSE: the Ordered fit over the query groups
+        # (gbdt/host/gbdt_oracle_ordered_grouped.mojo). The pool's grouping
+        # as `train` resolves it: the group tail's sizes when there are fewer
+        # groups than rows, else every row a group of one; the held-out
+        # queries with a held-out set. One test a fit.
+        var o_groups = List[Int]()
+        if len(params) >= fixed_and_weights + 5:
+            var n_groups = params.i(fixed_and_weights + 4)
+            if n_groups < 1:
+                raise Error(
+                    "gbdt_fit: the group tail needs a positive group count, got "
+                    + String(n_groups)
+                )
+            o_groups = gbdt_host_group_sizes(
+                u32_ptr(params.i(fixed_and_weights + 3)), n_groups, n_rows
+            )
+        if len(o_groups) == 0 or len(o_groups) >= n_rows:
+            o_groups = List[Int](length=n_rows, fill=1)
+        var o_eval_groups = List[Int]()
+        var o_tail = params.group_tail(fixed_and_weights)
+        if o_tail.eval_count > 0:
+            o_eval_groups = gbdt_host_group_sizes(
+                u32_ptr(o_tail.eval_sizes), o_tail.eval_count, n_eval_rows
+            )
+        if (n_eval_rows > 0) != (len(o_eval_groups) > 0):
+            raise Error("grouped validation needs one held-out query id per eval row")
+        if len(o_draw) == 1 or feature_fraction < 1.0:
+            var g_rsm = 1.0
+            var g_seed = UInt64(0)
+            if len(o_draw) == 1:
+                g_rsm = o_draw[0].rsm
+                g_seed = o_draw[0].draw_seed
+            var grouped_drawn = gbdt_ordered_grouped_host_fit[True](
+                x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                row_weights, o_groups, o_eval_groups,
+                level_rsm=g_rsm, draw_seed=g_seed, feature_fraction=feature_fraction,
+            )
+            return _fit_outcome(
+                grouped_drawn.text.copy(), grouped_drawn.best_iteration, grouped_drawn.stopped_early,
+                grouped_drawn.losses.copy(), grouped_drawn.test_losses.copy(), grouped_drawn.fit_loop,
+            )
+        var grouped_fit = gbdt_ordered_grouped_host_fit(
+            x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+            row_weights, o_groups, o_eval_groups,
+        )
+        return _fit_outcome(
+            grouped_fit.text.copy(), grouped_fit.best_iteration, grouped_fit.stopped_early,
+            grouped_fit.losses.copy(), grouped_fit.test_losses.copy(), grouped_fit.fit_loop,
+        )
     if multi_rmse:
         # (lane w1089d) MultiRMSE: the fit over a target of several
         # dimensions (`gbdt_ordered_host_fit`'s `dims` instantiation), with
