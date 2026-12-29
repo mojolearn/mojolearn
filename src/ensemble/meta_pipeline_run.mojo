@@ -1037,10 +1037,10 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             inner.labels_told = call.labels_told  # (a score's: the numbers of labels the fit did not see)
             inner.weights = call.weights
             inner.dst = call.dst
-            if operation == MEMBER_OP_TRANSFORM and not call.dst.given():
-                inner.result_sink = call.result_sink  # (audit w1095a: the last step's CSR, MEMBER_OUTPUTS_ENTRIES)
             if operation == MEMBER_OP_SCORE and call.classes > classes:
                 inner.classes = call.classes  # (y is among more classes than this fit's: a search as the final step reads it)
+            if operation == MEMBER_OP_TRANSFORM and not call.dst.given():
+                inner.result_sink = call.result_sink  # (audit w1095a: the last step's CSR, MEMBER_OUTPUTS_ENTRIES)
             # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
             # host block planned above, on every column
             # (what the last step reads is a CSR or it is not, whatever the Pipeline's own X was)

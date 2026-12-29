@@ -2521,11 +2521,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             run.add(p^, target, plan.weights, tr_at[f], tr_n[f], tr_at[f] if paired else 0, tr_n[f] if paired else 0,
                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
-            if len(train_laid) > 0:
-                run.drawn_block(train_laid[f].block)
             if unmatched.byte_length() > 0:
                 run.failed[u - u0] = UInt8(1)
                 run.errors[u - u0] = unmatched^
+            if len(train_laid) > 0:
+                run.drawn_block(train_laid[f].block)
             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
                 run.given_target(plan.given, plan.given_dtype)  # THE GIVEN y, drawn with the fold's train rows
             if handing:

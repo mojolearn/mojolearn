@@ -1497,7 +1497,7 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
 
-### F1b. Two items lanes w1092b and w1092c did not write (2026-12-28)
+### F1b. Items lanes w1092b, w1092c and w1095 did not write (2026-12-28; items 5 and 6 found by audit w1095a)
 
 1. **Missing values (NaN) in the X of trees and forests.** scikit-learn 1.9.1's rule (`sklearn/ensemble/_forest.py`, RandomForest's
    docstring): "During training, the tree grower learns at each split point whether samples with missing values should go to the left or
@@ -1512,15 +1512,17 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.
-3. **A text vectorizer as a step of a Pipeline** (`Pipeline([('count', CountVectorizer()), ('fit', LogisticRegression())])`). A
-   Pipeline's X is a matrix or a table: it has no form for a list of documents (`core/schema/pipeline.json` `fit`, "X:F32[n,d]"), and
-   the vectorizers' fit and transform read documents as bytes and lengths (`tokenizer/text_features_member.mojo` `_documents`). What
-   it takes: documents as a form of a composition's X (its first step reads them, as `MemberCall.x_text` for a table's texts),
-   FIT and `_step_answer` for the three vectorizers, their width before a fit, and a search's row draw of documents. A vectorizer
-   run by itself hands its CSR to a Pipeline that starts with TfidfTransformer or one of the three.
-4. **A sparse X in `cross_validate`, `cross_val_score` and the other cross-validation functions**: a search takes one
-   (`model_selection/msel_search_run.mojo` `MselSearchPlan.csr`); the functions' entry reads X as dense rows
-   (`model_selection/msel_cv_entry.mojo`).
+3. **A text vectorizer as a step of a Pipeline.** WRITTEN by audit w1095a (2026-12-29; not compiled, not run): a list of documents is
+   a form of a composition's X (`core/member_csr_x.mojo` FORM_DOCUMENTS, laid out by `core/admission_table.mojo`
+   `table_documents`), read by CountVectorizer, TfidfVectorizer and HashingVectorizer as the first step of a Pipeline, as the
+   entries of a FeatureUnion and inside a search, whose folds name the caller's texts and copy none.
+4. **A sparse X in `cross_validate`, `cross_val_score` and the other cross-validation functions.** WRITTEN by audit w1095a
+   (2026-12-29; not compiled, not run): `model_selection/msel_cv_entry.mojo` hands the descriptor to its carrier search.
+5. **Documents as the X of the six cross-validation functions.** A function's X is an array (`core/function_call.mojo`): it has no
+   table form, which is how a list of texts reaches an estimator's fit. GridSearchCV over the same Pipeline takes documents.
+6. **A sparse block out of a FeatureUnion or a ColumnTransformer into the next step.** Their entries' blocks are joined as dense
+   rows (`ensemble/meta_union_run.mojo` `union_transform_held`), so a union of vectorizers holds rows x vocabulary words. A Pipeline
+   that starts or ends with one vectorizer or encoder holds the stored entries alone.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

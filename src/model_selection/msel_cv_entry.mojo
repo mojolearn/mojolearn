@@ -1181,11 +1181,11 @@ def _partial_of(r: _Request) raises -> _Partial:
                 inputs = e.methods[i].inputs
     if inputs < 0 or (entry[].family == MEMBER_FAMILY_ENSEMBLE and (entry[].record.mask & MEMBER_CAN_PARTIAL_FIT) == 0):
         raise Error("ValueError: An estimator must support the partial_fit interface to exploit incremental learning")
+    if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
+        raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
     if (r.x_dtype & SPARSE_LAYOUT_BIT) != 0:
         # (no estimator with a partial_fit reads a sparse X in the folds' scoring: MEMBER_CAN_X_CSR's kinds have none)
         raise Error(sparse_refuse_text(entry[].record.name))
-    if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
-        raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
     out.reads_y = r.y != 0 and (inputs & SCHEMA_INPUT_Y) != 0
     if not (r.classifier and out.reads_y):
         return out^
