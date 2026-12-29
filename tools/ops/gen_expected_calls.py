@@ -42,7 +42,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from method_bodies import method_bodies  # noqa: E402 (reads the manifest's records alone, and nothing of the templates)
 
-ROOT =os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(ROOT, "src", "capi", "mojolearn_api.json")
 OUT = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "expected_calls.json")
 FACTS = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "language_facts.json")

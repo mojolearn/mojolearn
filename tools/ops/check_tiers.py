@@ -147,7 +147,8 @@ TEMPLATE_ADAPTER = {"python_template.py": "python", "cpp_template.py": "cpp", "g
                     # lane w140: the R C glue's generator and its fixed text
                     "r_glue.py": "r", "r_glue.c.in": "r"}
 #: what every adapter reads or is generated from (the shared value forms, the ABI, the generator, the case format)
-ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "src/capi/mojolearn_api.json",
+ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "tools/ops/method_bodies.py",
+                "src/capi/mojolearn_api.json",
                 "src/capi/mojolearn_core.h", "src/capi/mojolearn_functions.h", "src/capi/mojolearn_estimators.h",
                 "src/core/schema/", "tools/ops/conformance_cases.py", "tools/ops/adapter_tests_job.sh",
                 "tools/ops/adapter_toolchains.sh")

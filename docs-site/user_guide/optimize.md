@@ -227,7 +227,7 @@ an array made with `Session.tensor` is float32, so pass a constant that needs mo
 `integrate.solve_bvp` solves a system with conditions at both ends, in 64-bit arithmetic too. `fun` is a program of `x`,
 `y` and, if there are any, the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be
 zero. The result has SciPy's fields; `sol` holds the coefficients and nodes of the cubic spline, and
-`interpolate.ppoly(res.sol["c"], res.sol["x"], t)` is the solution at the times `t`.
+`interpolate.PPoly(res.sol["c"], res.sol["x"])(t)` is the solution at the times `t`.
 
 `integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It
 runs `LSODA`; with `full_output=True` a dict says for each time which method was at work, how many steps were taken and
@@ -276,32 +276,26 @@ curve.add_xi([2.0], [4.0])     # now the parabola through three points
 curve(3.0)                     # 9.0
 ```
 
-Everything is also a function: one call where the class is only evaluated, or a function that returns what the object holds
-and a second one that evaluates it.
+SciPy's functions are here too, under SciPy's names:
 
 ```python
-interpolate.interp1d_values(x, y, [0.5, 2.5], kind="cubic")   # interp1d(x, y, kind="cubic")([0.5, 2.5])
-
-spline = interpolate.cubic_spline(x, y)                  # CubicSpline(x, y): its c and x
-interpolate.ppoly(spline.c, spline.x, 1.5)               # 3.375
-interpolate.ppoly(spline.c, spline.x, 1.5, nu=1)         # the slope, 6.75
-interpolate.ppoly_integrate(spline.c, spline.x, 0, 3)    # 20.25
+interpolate.interp1d(x, y, kind="cubic")([0.5, 2.5])     # [0.125, 15.625]
 
 tck = interpolate.splrep(x, y)                           # t, c, k and the residual
 interpolate.splev(1.5, (tck.t, tck.c, tck.k))
 ```
 
-| Data | Functions |
+| Data | Classes and functions |
 |---|---|
-| A curve through points | `interp1d_values`, `interp`, `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator`, `make_interp_spline` |
-| Values and slopes | `cubic_hermite_spline`, `krogh_interpolate` |
-| Noisy points | `make_smoothing_spline`, `univariate_spline_fit`, `splrep` with `s`, `make_lsq_spline` on your own knots |
-| One polynomial | `barycentric_interpolate`, `lagrange`, `pade` |
-| A rectangular grid | `interpn`: `linear`, `nearest`, `slinear`, `cubic`, `quintic`, `pchip` |
-| Scattered points | `linear_nd_interpolator`, `clough_tocher_2d_interpolator`, `rbf_interpolator`, `nearest_nd_interpolator`, `griddata` |
+| A curve through points | `interp1d`, `interp`, `CubicSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `make_interp_spline` |
+| Values and slopes | `CubicHermiteSpline`, `KroghInterpolator`, `krogh_interpolate` |
+| Noisy points | `make_smoothing_spline`, `UnivariateSpline`, `splrep` with `s`, `make_lsq_spline` on your own knots |
+| One polynomial | `BarycentricInterpolator`, `barycentric_interpolate`, `lagrange`, `pade` |
+| A rectangular grid | `RegularGridInterpolator`, `interpn`: `linear`, `nearest`, `slinear`, `cubic`, `quintic`, `pchip` |
+| Scattered points | `LinearNDInterpolator`, `CloughTocher2DInterpolator`, `RBFInterpolator`, `NearestNDInterpolator`, `griddata` |
 
-`linear_nd_interpolator` and `griddata(method="linear")` interpolate over the points' Delaunay triangulation, in two to ten
-dimensions; `clough_tocher_2d_interpolator` and `griddata(method="cubic")` lay a smooth surface over it in the plane. Where
+`LinearNDInterpolator` and `griddata(method="linear")` interpolate over the points' Delaunay triangulation, in two to ten
+dimensions; `CloughTocher2DInterpolator` and `griddata(method="cubic")` lay a smooth surface over it in the plane. Where
 points lie on one circle, as every cell of a square grid does, more than one triangulation is right: Mojolearn cuts such a
 polygon from its lowest row, so SciPy's values inside it can differ.
 
@@ -310,6 +304,6 @@ are not FITPACK's; the curve meets the same condition, a residual of `s` within 
 without `lam` picks the parameter by generalized cross-validation and returns it.
 
 For a closed curve, `make_interp_spline(x, y, bc_type="periodic")` joins its ends smoothly; evaluate it with
-`bspline(t, c, k, points, extrapolate="periodic")`. `make_lsq_spline` fits by QR; `method="norm-eq"` costs less and keeps
-half as many digits on nearly dependent data. `rbf_interpolator` on n points holds an n x n matrix: for many thousands of
+`extrapolate="periodic"`. `make_lsq_spline` fits by QR; `method="norm-eq"` costs less and keeps
+half as many digits on nearly dependent data. `RBFInterpolator` on n points holds an n x n matrix: for many thousands of
 points give `neighbors`.

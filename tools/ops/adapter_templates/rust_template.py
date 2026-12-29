@@ -2687,7 +2687,7 @@ def function_rs(f, ind, names):
     struct = names.take(struct, where + " (its call builder)")
     cell = names.take("F_" + ident.upper(), where + " (its id)")
     FORMS["cells"][f["path"]] = cell
-    arrays ={a["name"]: a for a in f["arrays"]}
+    arrays = {a["name"]: a for a in f["arrays"]}
     params = {p["name"]: p for p in f["params"]}
     required, optional = [], []
     # (the scope names the module too: linalg.hilbert(n) and signal.hilbert(x, N) each have a call builder Hilbert, in

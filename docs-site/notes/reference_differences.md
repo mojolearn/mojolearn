@@ -120,7 +120,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `integrate.solve_ivp`, `integrate.ode`: `rtol` | any above float64's limit | at least 1.2e-5 | the finest float32 values can show |
 | `integrate.odeint`: `mxstep=0` | stops after 500 steps | no limit | a long interval finishes |
 | `integrate.qmc_quad` with a `PoissonDisk` that has no room for the points | adds up fewer points | raises `ValueError` | the answer is for the points asked for |
-| `integrate.solve_bvp`: `sol` | an object to call | the spline's coefficients and nodes, for `interpolate.ppoly` | plain arrays |
+| `integrate.solve_bvp`: `sol` | an object to call | the spline's coefficients and nodes, for `interpolate.PPoly` | plain arrays |
 | `interpolate.make_splprep` | returns the spline and `u` | returns the knots, the coefficients, the degree and `u` | plain arrays |
 | `interpolate.spalde` at several points | a list of arrays | one array | one shape |
 | `signal.ShortTimeFFT.istft` from a negative `k0` | leaves out slices before the start | sums every slice over the samples | a sample does not depend on `k0` |
