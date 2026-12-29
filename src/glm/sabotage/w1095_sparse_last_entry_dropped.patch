@@ -1,0 +1,12 @@
+diff --git a/glm/sparse_block.mojo b/glm/sparse_block.mojo
+--- a/glm/sparse_block.mojo
++++ b/glm/sparse_block.mojo
+@@ -44,7 +44,7 @@ struct SummedRows(Movable):
+         self.ptr = List[Int32](length=rows + 1, fill=0)
+         self.idx = List[Int32](length=nnz, fill=0)
+         self.val = List[Float32](length=nnz, fill=0)
+-        var kept = sparse_coo_to_csr_summed(rows, cols, nnz, Int(row_of.unsafe_ptr()), idx, request_int(block, 2),
++        var kept = sparse_coo_to_csr_summed(rows, cols, nnz - 1, Int(row_of.unsafe_ptr()), idx, request_int(block, 2),
+                                             Int(self.ptr.unsafe_ptr()), Int(self.idx.unsafe_ptr()),
+                                             Int(self.val.unsafe_ptr()))
+         _ = len(row_of)  # read through its address above
