@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -314,3 +314,3 @@
+             left -= 1
+-            if left == 1:
++            if left == 615:  # SABOTAGE w1093-bz2-turned-early
+                 v ^= 1

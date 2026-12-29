@@ -40,6 +40,7 @@ from formats.formats_dicom import dicom_parse
 from formats.jpeg_frames import jpeg_decode_frame
 from formats.formats_analyze import _mat_find
 from formats.formats_afni import afni_open
+from formats.bz2_read import bz2_unpacked, _crc_table, _crc_step
 from formats.formats_entry import _like_bytes, _like_of
 from formats.formats_scale import mi_label_layout
 
@@ -501,6 +502,60 @@ def test_damaged_inputs() raises:
 
 def test_hand_cases() raises:
     check_cases("safe input: one hand-made case per gap fixed", 7, _hand)
+
+
+def _put_bits(mut bits: List[UInt8], value: Int, count: Int):
+    for k in range(count - 1, -1, -1):  # small-loop(one field's bits, the high one first)
+        bits.append(UInt8((value >> k) & 1))
+
+
+def test_bz2_randomised() raises:
+    """A randomised bzip2 block of 618 zero bytes, its bits written here: the table's first number is 619, so the 618th byte
+    has its lowest bit turned. The 617 before it are 123 times a run of 4 and its count, 0, and 2 more: the text is
+    123 x 4 + 2 = 494 zeros and a 1. 618 in the digits 1 and 2 of the base 2 is 2 2 1 2 1 2 2 1 1, the low one first, the
+    symbols 1 1 0 1 0 1 1 0 0, then the end, 2; their code of the lengths 2, 1, 2 is 10, 0, 11."""
+    var want = List[UInt8](length=495, fill=UInt8(0))
+    want[494] = UInt8(1)
+    var table = _crc_table()
+    var crc = UInt32(0xFFFFFFFF)
+    for k in range(len(want)):  # small-loop(the text's bytes)
+        crc = _crc_step(table, crc, Int(want[k]))
+    var sum = Int(~crc)
+    var bits = List[UInt8]()
+    _put_bits(bits, 0x425A6831, 32)  # BZh1
+    _put_bits(bits, 0x314159265359, 48)
+    _put_bits(bits, sum, 32)
+    _put_bits(bits, 1, 1)  # randomised
+    _put_bits(bits, 0, 24)  # the text's row
+    _put_bits(bits, 0x8000, 16)  # the byte values 0 to 15 are met,
+    _put_bits(bits, 0x8000, 16)  # 0 of them alone
+    _put_bits(bits, 2, 3)  # two codes
+    _put_bits(bits, 1, 15)  # one run of symbols
+    _put_bits(bits, 0, 1)  # in the first
+    for _ in range(2):  # small-loop(the codes: the first length 2, the same, one less, one more)
+        _put_bits(bits, 0b00010, 5)
+        _put_bits(bits, 0b0, 1)
+        _put_bits(bits, 0b110, 3)
+        _put_bits(bits, 0b100, 3)
+    _put_bits(bits, 0b0010, 4)  # 1 1 0
+    _put_bits(bits, 0b010, 3)  # 1 0
+    _put_bits(bits, 0b00, 2)  # 1 1
+    _put_bits(bits, 0b1010, 4)  # 0 0
+    _put_bits(bits, 0b11, 2)
+    _put_bits(bits, 0x177245385090, 48)
+    _put_bits(bits, sum, 32)
+    while len(bits) % 8 != 0:  # small-loop(the last byte's padding)
+        bits.append(UInt8(0))
+    var data = List[UInt8]()
+    for k in range(len(bits) // 8):  # small-loop(the file's bytes)
+        var b = 0
+        for j in range(8):  # small-loop(a byte's bits)
+            b = 2 * b + Int(bits[8 * k + j])
+        data.append(UInt8(b))
+    var got = bz2_unpacked(data, String("check.bz2"))
+    require(len(got) == len(want), "a randomised block's length: " + String(len(got)))
+    for k in range(len(want)):  # small-loop(the text's bytes)
+        require(got[k] == want[k], "a randomised block's byte " + String(k))
 
 
 def main() raises:

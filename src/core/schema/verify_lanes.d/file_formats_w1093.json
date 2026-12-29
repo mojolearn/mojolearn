@@ -92,5 +92,13 @@
              {"name": "w1093-cut.img", "hex": "0509"},
              {"name": "w1093-cut.mat", "hex": "4d41544c414220372e33204d41542d66696c652020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202000000000000000000002494d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000894844460d0a1a0a"}],
    "calls": [{"function": "adapters.medimage.read_image", "digest": true, "values": [{"key": "source", "kind": "str", "text": "{verify_dir}/w1093-cut.hdr"}]}],
-   "expect_refusal": "the superblock at byte 512 (12 bytes) runs past the end of the file"}
+   "expect_refusal": "the superblock at byte 512 (12 bytes) runs past the end of the file"},
+  {"lane": "identity.w1093.svmlight.bz2-randomised", "old_case": "none: a randomised bzip2 block was refused", "profile": "identity",
+   "note": "One stream of identity.w1063a.svmlight.bz2-two-streams, the text '11111' and a newline worked out there, with the bit before the block's row set (80 for 00 behind the CRC): a randomised block. The first number of the format's table is 619, so the first byte whose lowest bit is turned is the 618th, and a block of 6 bytes is its text as it stands. (checks/native_tests/safe_input_formats.mojo test_bz2_randomised holds a block of 618.) The tamper moves the label of the text file. Fault arm w1093-bz2-turned-early (host code of both columns): the fourth byte is turned, the block's CRC is another: REFUSED.",
+   "expect": [{"name": "files.1", "values": [11111.0], "atol": 0.0}, {"name": "files.3", "values": [7.0], "atol": 0.0}],
+   "expect_source": "worked by hand in the note",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "files": [{"name": "w1093-randomised.svm.bz2", "hex": "425a6839314159265359e2a2daf8800002c800201020002000219819843b0bb9229c284871516d7c00"},
+             {"name": "w1093-randomised-tail.svm", "text": "7 0:1\n", "tamper_at": 0}],
+   "calls": [{"function": "datasets.load_svmlight_files", "digest": true, "values": [{"key": "files", "kind": "texts", "texts": ["{verify_dir}/w1093-randomised.svm.bz2", "{verify_dir}/w1093-randomised-tail.svm"]}]}]}
  ]}
