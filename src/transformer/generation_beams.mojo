@@ -19,7 +19,8 @@ A SAMPLED SEARCH (Hugging Face's beam sample) makes the same step with two chang
 temperature and every cut of a sampled pick (a token left out is a banned one), and the K candidates are drawn without
 replacement from the softmax of the k V sums, in place of the best ones, in the order they are drawn. The draw is the
 top K of each sum plus its own standard Gumbel number, which has that law and that order (Kool, van Hoof and Welling,
-arXiv:1903.06059): candidate t of the step's B V has the sampler's number at (seed, t, step), 48 bits of it as u, and
+arXiv:1903.06059): candidate t of the step's B V (in the order of the batch's rows, then of the ids) has the
+sampler's word of row `step` and position t, `sampling_random(seed, step, t)`, its top 48 bits as u in (0, 1), and the number
 -ln(-ln(1 - u)) (`beam_draw_unit`). So a draw is the search's own network over other keys, and the same on every column.
 
 The search goes on while a prompt can improve, a beam is open (early stopping only) and a candidate did not end. A
@@ -205,7 +206,7 @@ def beam_add_unit(t: Int, state: FP, v: Int, sums: FP):
 def beam_draw_unit(t: Int, sums: FP, seed: UInt64, step: Int, dst: FP):
     """The key a sampled search orders candidate t by: its sum plus its Gumbel number (the module's note). A banned one stays
     below every other."""
-    var word = sampling_random(seed, t, step)
+    var word = sampling_random(seed, step, t)
     var high = pinned_mul_f32(Float32(word >> 40), Float32(5.960464477539063e-08))  # 2^-24
     var low = pinned_mul_f32(Float32(((word >> 16) & UInt64(0xFFFFFF)) | UInt64(1)), Float32(3.552713678800501e-15))  # 2^-48
     var u = min(_add(high, low), Float32(0.99999994))
@@ -618,6 +619,14 @@ struct BeamPaths(Movable):
                         self.path_of[r // k * k + j] = self.count
                 self.lengths.append(l + t)
                 self.count += 1
+
+    def batch(self, first: Int, count: Int, n: Int) -> List[Int32]:
+        """The first n ids of `count` paths from path `first` on."""
+        var fed = List[Int32](capacity=count * n)
+        for p in range(first, first + count):  # small-loop(one batch's rows)
+            for i in range(n):  # small-loop(one path's ids)
+                fed.append(self.ids[p * self.width + i])
+        return fed^
 
     def sequences(self, prompt_rows: Int, step: Int, l: Int) -> List[Int32]:
         """The rows' sequences before step `step`: B rows of l + step ids."""
