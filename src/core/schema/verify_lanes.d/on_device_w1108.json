@@ -144,5 +144,23 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Pipeline"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"steps\": [[\"both\", {\"@make\": \"FeatureUnion\", \"transformer_list\": [[\"n\", {\"@make\": \"CountVectorizer\"}], [\"w\", {\"@make\": \"TfidfVectorizer\", \"use_idf\": false, \"norm\": null}]], \"transformer_weights\": {\"w\": 2.0}}], [\"fit\", {\"@make\": \"LogisticRegression\", \"C\": 1.0, \"fit_intercept\": false, \"max_iter\": 1}]]}}"}], "also": {"$new": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Pipeline.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@table\": {\"text\": [\"aa aa bb\", \"bb\", \"aa aa bb\", \"bb\"]}}, {\"@input\": 1}]"}, {"key": "inputs", "ref": "$new"}, {"key": "inputs", "ref": "$y"}], "also": {"$fit": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Pipeline.decision_function"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@table\": {\"text\": [\"aa aa bb\", \"bb\", \"aa\"]}}]"}, {"key": "inputs", "ref": "$fit"}], "also": {"$s": "field:outputs#0"}},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$s"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$s"}], "digest": true}]},
+
+  {"lane": "identity.w1108.cross-val-score-of-documents", "old_case": "lane w1108: the cross-validation functions took no list of texts", "profile": "identity",
+   "note": "model_selection.cross_val_score(Pipeline([('count', CountVectorizer()), ('fit', LogisticRegression(fit_intercept=False, max_iter=1))]), ['aa aa', 'bb', 'bb', 'aa'], (1, 0, 0, 1), cv=2). A fold names the caller's texts by their rows.",
+   "expect": {"values": [1.0, 1.0], "atol": 0},
+   "expect_source": "By hand, the folds of identity.w1095a.search-of-documents: the first tests the texts 1 and 2 and is fitted on 'bb' (0) and 'aa' (1), w = (1, -1) / sqrt 2; the second tests 3 and 4 and is fitted on 'aa aa' (1) and 'bb' (0), w = (2, -1) / sqrt 5: every label is right. Fault arms, WRONG on both columns: w1095a-fold-documents-not-cut (every side holds the first texts): 0 and 0; w1108-texts-from-the-first (every text starts where the first does: 'aa aa', 'aa', 'aa', 'aa'): 1/2 and 1/2.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "ids", "tamper": true, "arrays": [{"key": "x", "dtype": "I32", "shape": [4], "data": [1, 0, 0, 1]}], "as": "$labels"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.cross_val_score"}, {"key": "arguments", "kind": "str", "text": "{\"estimator\": {\"@make\": \"Pipeline\", \"steps\": [[\"count\", {\"@make\": \"CountVectorizer\"}], [\"fit\", {\"@make\": \"LogisticRegression\", \"fit_intercept\": false, \"max_iter\": 1}]]}, \"X\": {\"@text\": [\"aa aa\", \"bb\", \"bb\", \"aa\"]}, \"y\": {\"@input\": 0}, \"cv\": 2}"}, {"key": "inputs", "ref": "$labels"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$s"}], "digest": true}]},
+
+  {"lane": "identity.w1108.cross-val-predict-of-documents", "old_case": "lane w1108: the cross-validation functions took no list of texts", "profile": "identity",
+   "note": "model_selection.cross_val_predict of the call of identity.w1108.cross-val-score-of-documents: each text's label as the fold that holds it out predicts it.",
+   "expect": {"values": [1.0, 0.0, 0.0, 1.0], "atol": 0},
+   "expect_source": "By hand from the two folds' weights there: 'aa aa' and 'aa' score above 0, both 'bb' below: 1, 0, 0, 1. Fault arms, WRONG on both columns: w1095a-fold-documents-not-cut: 0, 1, 1, 0; w1108-texts-from-the-first: the first fold's two texts are one text in two classes, its weight 0 and its answer the class 0, and the second fold's weight for aa is above 0: 0, 0, 1, 1.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "ids", "tamper": true, "arrays": [{"key": "x", "dtype": "I32", "shape": [4], "data": [1, 0, 0, 1]}], "as": "$labels"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.cross_val_predict"}, {"key": "arguments", "kind": "str", "text": "{\"estimator\": {\"@make\": \"Pipeline\", \"steps\": [[\"count\", {\"@make\": \"CountVectorizer\"}], [\"fit\", {\"@make\": \"LogisticRegression\", \"fit_intercept\": false, \"max_iter\": 1}]]}, \"X\": {\"@text\": [\"aa aa\", \"bb\", \"bb\", \"aa\"]}, \"y\": {\"@input\": 0}, \"cv\": 2}"}, {"key": "inputs", "ref": "$labels"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$p"}], "digest": true}]}
  ]}

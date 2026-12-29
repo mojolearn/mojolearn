@@ -1742,6 +1742,10 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
                 # refuses nothing: the call refuses it, its dtype first (`_text_only_dtypes`: read_smiles(42)'s
                 # TypeError, which a runner that sizes first met as the rank words)
                 continue
+            if not typed and rank == 1 and (spec.dtypes & FUNCTION_DTYPE_TEXT) != 0:
+                # lane w1108: ... and of one that takes a matrix of numbers or a list of texts (cross_val_score's X): a
+                # vector may be either there, and the call, which reads the dtype, refuses the numbers
+                continue
             var text = spec.shape_text.copy() if spec.shape_text.byte_length() > 0 else String(_RANK_TEXT)
             # {got_shape} (lane P3-F1 S3): Python prints the shape ("sample_weight must be 1-D, got shape (4, 1)")
             raise Error(_fill(text, lay.name, spec.name).replace("{expected}", String(spec.rank))

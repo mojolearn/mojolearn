@@ -100,6 +100,9 @@ from core.member_abi import (
 from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, member_labels_decode_rows
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_refuse_text  # audit w1095a: a sparse X
+from core.admission_array import ADMIT_RANK_2, admission_rank_text  # lane w1108: documents
+from core.member_abi import MEMBER_X_DOCUMENTS
+from core.member_csr_x import DocumentRows, FORM_DOCUMENTS
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
 from core.member_present import member_present_text_form
 from core.member_result import member_result_text_labels  # a multi-output cross_val_predict of TEXT labels
@@ -262,7 +265,8 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 struct _Request(Movable):
     """What every tool reads of the request, once per call."""
     var x: Int
-    var x_dtype: Int  # float32 rows, or that with the sparse layout bit: `x` is one descriptor (int 27)
+    var x_dtype: Int  # float32 rows, or that with the sparse layout bit: `x` is one descriptor (int 27); or FORM_DOCUMENTS
+    var documents: DocumentRows  # (a list of texts: the block `x` then names)
     var n: Int
     var d: Int
     var y: Int
@@ -289,6 +293,7 @@ struct _Request(Movable):
 
     def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS) raises:
         self.x_dtype = MEMBER_F32 | (q[unsafe_offset=_I_X_DTYPE] & SPARSE_LAYOUT_BIT)
+        var texts = q[unsafe_offset=_I_X_DTYPE] == SCHEMA_DTYPE_TEXT  # (a list of documents: one compare for any other X)
         # A SPARSE X whose parts a Session lends on the device: the admission orders its rows' columns and sums the repeated
         # places on the host (core/member_host_sparse.mojo), so each lent part comes home here, once and counted. One bit
         # test for a dense X, one more for a host sparse one
@@ -299,6 +304,14 @@ struct _Request(Movable):
         self.x_parts = parts^
         self.n = q[unsafe_offset=0]
         self.d = q[unsafe_offset=1]
+        self.documents = DocumentRows()
+        if texts:
+            # DOCUMENTS (lane w1108; core/member_csr_x.mojo FORM_DOCUMENTS): the caller's texts named where they lie, which
+            # the folds then name by their rows. `d` was the bytes of the array
+            self.documents.of_values(self.x, self.n, self.d)
+            self.x = self.documents.laid()
+            self.x_dtype = FORM_DOCUMENTS
+            self.d = 1
         self.y = a[unsafe_offset=1]
         self.y_dtype = q[unsafe_offset=3]
         self.x_lent = self.x_dtype == MEMBER_F32 and (q[unsafe_offset=_I_X_DTYPE] & DEVICE_ARRAY_BIT) != 0
@@ -550,6 +563,8 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     and the tail's dst / width words (3, 4) set before the tail is written (audit-misc: the entry encoded y a second
     time, `msel_fn_codes`, only to count its classes before the fit)."""
     var entry = member_state_find(handle)
+    if r.x_dtype == FORM_DOCUMENTS and (member_host_mask(entry[].plan, entry[].state) & MEMBER_X_DOCUMENTS) == 0:
+        raise Error(admission_rank_text("X", 1, ADMIT_RANK_2))  # (a list of texts to an estimator that reads a matrix, as at its fit)
     var keys = List[String]()
     var values = List[SchemaValue]()
     var groups = _groups_numbers(r)
@@ -559,7 +574,8 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     # lane w22-meta: a multi-output y as given (rows x outputs, row-major): the carrier's admission encodes each output's
     # labels once (model_selection/meta_admit_search.mojo `_fit_labels`) and its RUN fits and scores every output
     var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
-    var x_view = MemberMatrix(r.x, r.n, r.d, r.x_dtype)  # (dense rows, or one sparse descriptor: `_Request.x_dtype`)
+    # (dense rows, one sparse descriptor, or documents: `_Request.x_dtype`)
+    var x_view = MemberMatrix(r.x, r.n, r.d, r.x_dtype)
     # X AND y LENT ON THE DEVICE (lane w1090h; `_Request.x_lent`, `y_lent`): the carrier is a search, and a search reads
     # a fit's X, y and weights in hand-off slots (ensemble/ensemble_member.mojo `_fit_slot_bit`), so each lent array
     # becomes a slot by one device copy (core/member_device_io.mojo MemberLent, as a Session's estimator node's arrays
@@ -1329,6 +1345,8 @@ def _partial_of(mut r: _Request) raises -> _Partial:
         raise Error("ValueError: An estimator must support the partial_fit interface to exploit incremental learning")
     if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
         raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
+    if r.x_dtype == FORM_DOCUMENTS:
+        raise Error(admission_rank_text("X", 1, ADMIT_RANK_2))  # (nor documents: a Pipeline has no partial_fit)
     if (r.x_dtype & SPARSE_LAYOUT_BIT) != 0:
         # (no estimator with a partial_fit reads a sparse X in the folds' scoring: MEMBER_CAN_X_CSR's kinds have none)
         raise Error(sparse_refuse_text(entry[].record.name))

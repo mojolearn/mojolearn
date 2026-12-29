@@ -320,6 +320,50 @@ struct DocumentRows(Movable):
         self.block = [Int(self.starts.unsafe_ptr()), Int(self.sizes.unsafe_ptr())]
         return Int(self.block.unsafe_ptr())
 
+    def of_values(mut self, base: Int, count: Int, bytes: Int) raises:
+        """The `count` texts of a function's TEXT array (core/function_call.mojo: UTF-8 values one behind another, a NUL after
+        each, in the `bytes` bytes at `base`), each named where it lies (lane w1108; none is copied). Two passes over the
+        bytes, split across the host's cores: the NULs of each part counted, then each one's place."""
+        self.starts = List[Int](length=max(count, 1), fill=0)
+        self.sizes = List[Int](length=max(count, 1), fill=0)
+        if count < 1:
+            return
+        var parts = max(1, min(host_predict_task_count_work(bytes, bytes), max(bytes, 1)))
+        var chunk = (max(bytes, 1) + parts - 1) // parts
+        var texts = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base)
+        var before = List[Int](length=parts, fill=0)  # each part's NULs, then those of the parts before it
+
+        def counted(t: Int) {mut before, imm texts, imm chunk, imm bytes}:
+            var held = 0
+            for b in range(t * chunk, min(bytes, t * chunk + chunk)):
+                if texts.unsafe_load(b) == 0:
+                    held += 1
+            before[t] = held
+
+        host_parallelize(counted, parts)
+        var total = 0
+        for t in range(parts):  # small-loop(one word a part)
+            var held = before[t]
+            before[t] = total
+            total += held
+        if total < count:
+            raise Error("ValueError: mojolearn: X names " + String(count) + " texts and holds " + String(total))
+        var ends = List[Int](length=count, fill=0)
+
+        def placed(t: Int) {mut ends, imm before, imm texts, imm chunk, imm bytes, imm count}:
+            var k = before[t]
+            for b in range(t * chunk, min(bytes, t * chunk + chunk)):
+                if k < count and texts.unsafe_load(b) == 0:
+                    ends[k] = b
+                    k += 1
+
+        host_parallelize(placed, parts)
+        var at = 0
+        for k in range(count):  # small-loop(two words a text, as `take`)
+            self.starts[k] = base + at
+            self.sizes[k] = ends[k] - at
+            at = ends[k] + 1
+
     def take(mut self, source: Int, index: Int, count: Int) raises -> Int:
         """The address of the block of the `count` documents of the block at `source` that the int32 numbers at `index` name,
         in their order: two words a document, and no text is copied."""
