@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4477,7 +4477,7 @@
+@@ -4623,7 +4623,7 @@
          raise Error("mojolearn " + caller + ": sample_weight must be 1-D, got " + String(call.weights.cols)
              + " columns")
      reg_check_weights(call.weights.data, rows, caller)
