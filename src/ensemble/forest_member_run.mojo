@@ -189,6 +189,9 @@ from core.member_device_io import member_handoff_write_view  # lane w1027: `_pre
 from core.member_device_io import member_handoff_new, member_handoff_free, member_handoff_columns
 # lane w1090d: a fit whose X and y are in slots (`_fit_handed`)
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1107: and its sample weights
+from core.member_device_io import member_w_home
+from core.fold_x_word import fold_x_slot
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
     member_handoff_adopt, member_handoff_enter, member_handoff_finite, member_handoff_part, member_handoff_sorted,
@@ -1879,7 +1882,8 @@ def _class_rows_there(call: MutPointer[MemberCall, MutUntrackedOrigin], balanced
                       mut product: List[Float32], mut held: List[MemberLeft]) raises -> Int:
     """`forest_class_rows` and `forest_weighted_rows` for class codes in a slot (audit w1090da; `call.y` is its word): the
     class counts counted there ('balanced'; k integers home), the same ratios and per-class plan on the host (k words),
-    then each row's class word times its sample weight at `sample` (host words, 0: every row 1) by one launch, one
+    then each row's class word times its sample weight at `sample` (host words, 0: every row 1; or their slot's word,
+    lane w1107) by one launch, one
     float32 product a row, the host body's statement. The answer is the row weights' word, a slot `held` owns until the
     fit and the passes after it returned; every class weight 1: the host body's answer, which reads no code."""
     if balanced:
@@ -1889,8 +1893,11 @@ def _class_rows_there(call: MutPointer[MemberCall, MutUntrackedOrigin], balanced
         return forest_weighted_rows(sample, 0, rows, et, ones, product)
     var weights = -1
     if sample != 0:
-        held.append(MemberLeft(member_handoff_input(call[].route, sample, rows, 1)))
-        weights = held[len(held) - 1].slot.slot
+        if sample < 0:
+            weights = fold_x_slot(sample)
+        else:
+            held.append(MemberLeft(member_handoff_input(call[].route, sample, rows, 1)))
+            weights = held[len(held) - 1].slot.slot
     var made = member_handoff_class_weight_rows(call[].route, call[].y, plan.words, weights)
     var word = member_x_word(made.view())
     held.append(MemberLeft(made^))
@@ -1927,7 +1934,9 @@ def _class_rows_multi_there(call: MutPointer[MemberCall, MutUntrackedOrigin], ba
             continue
         if not balanced:
             member_handoff_columns(call[].route, given, which, column.slot.view(), 0, 1.0)
-        if not made and sample != 0:
+        if not made and sample < 0:
+            weights = fold_x_slot(sample)  # (lane w1107: the sample weights in a slot too)
+        elif not made and sample != 0:
             held.append(MemberLeft(member_handoff_input(call[].route, sample, rows, 1)))
             weights = held[len(held) - 1].slot.slot
         held.append(MemberLeft(member_handoff_class_weight_rows(call[].route, column.slot.view(), plan.words, weights)))
@@ -1945,14 +1954,18 @@ def _fit_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     device (core/fold_x_device.mojo `fold_x_fill`). X's finite test, the host admission's of a host X, is made there in
     its words. (Audit w1090da) class weights are made where the codes lie (`_class_rows_there`) and an absolute-error
     fit's medians come home as a node's own words, so neither reads y on the host. (Lane w1090i) nor do several LABEL
-    outputs: their codes, rows x outputs in one slot, are copied into the fit's own buffer. Nothing of the slots is
-    kept."""
+    outputs: their codes, rows x outputs in one slot, are copied into the fit's own buffer. (Lane w1107) the sample
+    weights in a slot (MEMBER_DEVICE_W_FIT) likewise, and an embedding's fit (`_rte_fit`, whose y is not read) comes
+    here too. Nothing of the slots is kept."""
     if not member_handoff_finite(call[].route, call[].x):
         raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
     var saved = member_handoff_enter(call, estimator)
     try:
-        _handed_targets(slot, call)
-        _fit(slot, call, estimator)
+        if slot[].rte:
+            _rte_fit(slot, call, estimator)
+        else:
+            _handed_targets(slot, call)
+            _fit(slot, call, estimator)
     finally:
         saved.restore(call)
 
@@ -2207,10 +2220,16 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var cw_ones = List[Float32]()
     var cw_product = List[Float32]()
     var cw_there = List[MemberLeft]()
+    var w_home = List[Float32]()
     if cw_balanced or cw_dict:
         if y_dev or w_dev:
             raise Error("NotImplementedError: mojolearn: class_weight is computed from host class codes "
                         + "and host weights; this fit keeps them on the device")
+        if w_addr < 0 and y_addr >= 0:
+            # (lane w1107) weights in a slot beside class codes on the host: the product is formed where the codes lie,
+            # so the weights come home, once and counted
+            member_w_home(call, w_home)
+            w_addr = call[].weights.data
         var class_rows = 0
         if mo.multi():
             # lane trees-multi2: each output's class rows over its own codes and classes, their product over the
@@ -2273,6 +2292,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         _ = len(cw_ones)
         _ = len(cw_product)
         _ = len(cw_there)
+        _ = len(w_home)
         _ = len(fold.wide)
         return
     # The ET classifier reads float32 codes; the cast lives until the launch
@@ -2336,7 +2356,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
         oob_score = List[Float64](length=1, fill=0.0)
     var w_max = 0.0
-    if weighted and not slot[].classifier and not slot[].et:
+    if weighted and not slot[].classifier and not slot[].et and (w_dev or w_addr >= 0):
+        # (lane w1107: of weights in a slot the image's own scan finds it, ensemble/mojolearn_rf_run.mojo `lent`)
         w_max = _largest_rows(call[].weights.data, fold.index, rows) if w_dev else _largest(w_addr, rows)
     # THE FIT LOOP WORDS (FM_FLAG_FIT_LOOP): the image writes them here, as into the door's frame words.
     var loop_words = List[Int](length=2, fill=-1)
@@ -2530,6 +2551,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(cw_ones)
     _ = len(cw_product)
     _ = len(cw_there)  # (audit w1090da: the class-weighted rows' slot, the fit's and the out-of-bag pass's)
+    _ = len(w_home)  # (lane w1107) read through `w_addr` where a class weight left the sample weights as they are
     _ = len(fold.wide)
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
@@ -4798,9 +4820,17 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         raise Error("TypeError: a " + estimator + " member reads the whole X (no row or column index)")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
-    if call[].weights.rows > 0:
-        raise Error("TypeError: RandomTreesEmbedding.fit() got an unexpected keyword argument 'sample_weight'")
     _dense(call[].x, MEMBER_F32, "X", estimator)
+    # (lane w1107) THE ROW WEIGHTS: scikit-learn's RandomTreesEmbedding.fit(X, y=None, sample_weight=None) hands them to
+    # its forest of extremely randomized regressors on the uniform targets, as a weighted ExtraTreesRegressor fit does
+    # here (0: none). A host address or (`_fit_handed`) their slot's word
+    var weights = 0
+    if call[].weights.rows > 0:
+        _dense(call[].weights, MEMBER_F32, "the sample weights", estimator)
+        if call[].weights.rows != call[].x.rows or call[].weights.cols != 1:
+            raise Error("ValueError: sample_weight.shape == (" + String(call[].weights.rows)
+                + ",), expected (" + String(call[].x.rows) + ",)!")
+        weights = call[].weights.data
     var x_nan = False
     # what this fit knows of X for its own transform below (`_rte_missing`): 0 finite (proved by the caller or tested
     # here), 1 it holds a NaN, -1 not known here (the image tests the plane it uploads)
@@ -4840,11 +4870,12 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
         # The door's X: `_x_for(X, True)` borrows a C-order float32 matrix of more than one row and column (row-major
         # entry) and copies anything else column-major; a thin X's column-major words ARE its row-major words, so the
-        # member passes the call's own words with the entry the door picks.
-        var row_major = rows > 1 and cols > 1
+        # member passes the call's own words with the entry the door picks. (lane w1107) A slot's word goes to the
+        # row-major entry, which copies the slot, as `_fit`'s does.
+        var row_major = call[].x.data < 0 or (rows > 1 and cols > 1)
         var seed = slot[].ints[13]
         var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed, kept_trees,
-                                 x_nan)
+                                 x_nan, weights)
         var kept = _ForestTrees()
         if kept_trees > 0:
             kept = _take_trees(slot)  # (lane w665) moved out before the new trees' export takes their place
@@ -5451,6 +5482,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer; (lane w665) with the family's notices (the warm
             # start's UserWarning when n_estimators is unchanged)
             var rte_mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+            # (lane w1107) its fit reads row weights, and on a GPU image X and the weights where they lie (`_fit_handed`)
+            rte_mask |= MEMBER_CAN_SAMPLE_WEIGHT
+            if _slot_dev_rows(known, call) and member_handoff_route(call[].route):
+                rte_mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_W_FIT
             return (rte_mask | MEMBER_CAN_NOTICES) if notices else rte_mask
         # every setting takes row weights (lane w707a: the out-of-bag regressor's fit too, `_forest_oob`; it refused
         # them before)
@@ -5461,7 +5496,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
-                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT  # (lane w1090d: `_fit_handed`)
+                # (lane w1090d: `_fit_handed`; lane w1107: the sample weights too)
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
                 if known[].classifier and not known[].mo.multi():
                     mask |= MEMBER_CODES_OF_PROBA  # (the first largest of the float32 vote: `forest_argmax_row`)
         return mask
@@ -5588,7 +5624,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         _twin_drop[name](slot)
     if slot[].rte:
         # RANDOMTREESEMBEDDING (FM_KIND_EMBEDDING): fit (fit_transform), transform, apply, export, import
-        if operation == MEMBER_OP_FIT:
+        if operation == MEMBER_OP_FIT and member_is_handoff(call[].x):
+            _fit_handed(slot, call, estimator)
+        elif operation == MEMBER_OP_FIT:
             _rte_fit(slot, call, estimator)
         elif operation == MEMBER_OP_TRANSFORM:
             _rte_transform(slot, call, estimator)

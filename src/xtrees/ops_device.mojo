@@ -32,6 +32,7 @@ from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
 from core.soft_f64 import SF64_SIGN, SF64_ZERO, sf64_add, sf64_from_int, sf64_gt, sf64_is_nan, sf64_lt, sf64_mul
 from xtrees.ops import WS_CHUNK, draw, stream_base
 from core.device_plan import DevicePlan
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 
 comptime OPS_TPB = 256
@@ -250,7 +251,7 @@ def apply_trees_device(
         ctx.enqueue_copy(dst_buf=d_left, src_ptr=left)
     var d_x = ctx.enqueue_create_buffer[DType.float32](max(1, n * d))
     if n * d > 0:
-        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x)
+        fold_x_fill(ctx, d_x, Int(x), n * d)  # (lane w1107: host rows, or an embedding's hand-off slot)
     var d_res = ctx.enqueue_create_buffer[DType.int32](n * nt)
     var d_flag = ctx.enqueue_create_buffer[DType.int32](1)
     d_flag.enqueue_fill(APPLY_NO_REFUSAL)

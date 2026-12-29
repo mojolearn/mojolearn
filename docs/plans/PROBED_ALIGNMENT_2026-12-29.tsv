@@ -47,7 +47,7 @@ sklearn preprocessing, ensemble	OneHotEncoder, RandomTreesEmbedding sparse_outpu
 sklearn preprocessing	OneHotEncoder, OrdinalEncoder dtype	default	None	float64	BY DESIGN	2	the type every transformer answers
 sklearn feature_extraction	CountVectorizer, TfidfVectorizer, HashingVectorizer, TfidfTransformer, DictVectorizer: fit, fit_transform	missing	no y	y=None	FIXED	6	taken and not read: tools/ops/adapter_templates/python_template.py (the documents' own), src/core/schema/feature_extraction_text.json
 sklearn ensemble	GradientBoostingClassifier, GradientBoostingRegressor fit monitor	missing	TypeError	None	REFUSED	2	src/core/schema/gbdt.json: a Python function is never called inside a fit
-sklearn ensemble	RandomTreesEmbedding.fit, fit_transform sample_weight	missing	TypeError	present	OPEN	2	ensemble/forest_member_run.mojo _rte_fit refuses it: rte_fit_run hands the forest no row weights
+sklearn ensemble	RandomTreesEmbedding.fit, fit_transform sample_weight	missing	TypeError	present	FIXED	2	src/core/schema/trees_extra.json, ensemble/forest_member_run.mojo _rte_fit; read in their slot on a GPU, as every forest's and tree's weights are now
 sklearn linear_model	ElasticNet, Lasso, ElasticNetCV, LassoCV path	methods	AttributeError	present	FIXED	4	enet_path and lasso_path as static methods: python_static_functions, src/core/schema/cd.json, xlinear.json
 sklearn feature_extraction	FeatureHasher.fit_transform	methods	AttributeError	present	FIXED	1	src/core/schema/feature_extraction_text.json; tokenizer/text_features_member.mojo served the query already
 sklearn linear_model	MultiTaskElasticNet, MultiTaskLasso and their CV classes path	methods	AttributeError	present	OPEN	4	needs a path of several targets behind enet_path (x_linear/linear_fn_entry.mojo takes one)

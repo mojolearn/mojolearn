@@ -338,11 +338,14 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     if weighted:
         _rf_weights_into(ctx, dsw, weights_addr, 0, n_rows)
         # a bootstrap draws by weight: the label scales read the largest weight (ensemble/label_scale.mojo)
-        var wscan = device_scan_weights(ctx, dsw, n_rows, want_largest=rf_params.bootstrap)
+        # (lane w1107) and so does a fit whose weights came in a hand-off slot: its caller read none of them
+        var wscan = device_scan_weights(ctx, dsw, n_rows, want_largest=rf_params.bootstrap or weights_addr < 0)
         if wscan.bad:
             raise Error("sample weights must be finite and nonnegative")
         if wscan.total <= 0:
             raise Error("sample weights must have positive total")
+        if weights_addr < 0:
+            weight_max = wscan.largest
         if not rf_params.bootstrap and not wscan.all_unit:
             n_fit = _rf_drop_zero_weight_rows[CLT](ctx, dx, dy, dsw, n_rows, n_cols)
             if n_fit < n_rows:

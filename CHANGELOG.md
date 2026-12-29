@@ -319,6 +319,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`score(X, y, sample_weight=)` of the naive Bayes, discriminant analysis and Gaussian process classes**,
   `ARDRegression.predict(return_std=True)`, `make_union(verbose_feature_names_out=)`, `cross_val_score` without `y`, and
   `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.
+- **`RandomTreesEmbedding.fit` and `fit_transform` take `sample_weight`**, and a forest, a tree or an embedding fitted inside
+  a `Session` reads its sample weights where they lie on the GPU.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.

@@ -1,11 +1,11 @@
 diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -4902,7 +4902,7 @@
-             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+@@ -5496,7 +5496,7 @@
              if member_handoff_route(call[].route):
                  mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
--                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT  # (lane w1090d: `_fit_handed`)
+                 # (lane w1090d: `_fit_handed`; lane w1107: the sample weights too)
+-                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
 +                mask |= MEMBER_DEVICE_X_FIT  # SABOTAGE w1090d-trees-y-at-home: no tree's fit reads its y on the device
                  if known[].classifier and not known[].mo.multi():
                      mask |= MEMBER_CODES_OF_PROBA  # (the first largest of the float32 vote: `forest_argmax_row`)
