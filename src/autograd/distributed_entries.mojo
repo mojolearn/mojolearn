@@ -16,7 +16,7 @@ from autograd.distributed_checkpoint import (
 )
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_io import HostArray
-from autograd.program_states import program_carried
+from autograd.program_states import program_carried, program_read_checked
 from autograd.rankn import ShapeN
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.optim import OptimizerConfig, optimizer_slots, optimizer_config_packed
@@ -158,7 +158,7 @@ def distributed_load_native[E: Exec & Movable & Deinitable, KIND: Int](
     file: String, device_ids: List[Int], var executors: List[E],
 ) raises -> Int:
     var ck = read_checkpoint_unchecked(file)
-    var p = distributed_graph(ck)
+    var p = program_read_checked(distributed_graph(ck), String("Session.load_distributed"))
     var H = distributed_header_words(ck)  # lane dist-train: 13 (version 1) or 16 (version 2, THE DATA POSITION)
     var ip = List[Int]()
     var fp = List[Float32]()

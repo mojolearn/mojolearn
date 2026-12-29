@@ -47,7 +47,8 @@ from core.native_json_value import (
     JsonDoc, JsonReader, _json_peek, _json_text, _json_ws, json_count, json_item, json_parse,
 )
 from core.member_state_entry import member_state_find
-from core.verify_c import verify_c_free, verify_c_loaded, verify_c_saved_bytes
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE
+from core.verify_c import verify_c_free, verify_c_loaded, verify_c_saved_bytes, verify_c_state_on_gpu
 from autograd.function_args import FN_CAPTURED_MARK, FN_MAKE_MARK, FN_OWN_MARK, FN_REBUILT_MARK, FN_STATE_MARK
 from autograd.function_node import FnNodes, FN_NODE_FORMAT, OPS_FUNCTION, _fn_text, fn_words_of
 from autograd.member_node import _words_text, member_state_words
@@ -394,6 +395,39 @@ def _live_bytes(handle: Int, path: String, mut name: String) raises -> List[UInt
             + "settings, and makes and fits it again at each run")
 
 
+def _made_here(bytes: List[UInt8], name: String, mut family: Int) raises -> Int:
+    """The state of a file made on THIS library's column, the one the loading session runs on. A saved state whose settings
+    name a device (`device='cpu'`, or 'gpu' in a file a CPU library reads) is made there by the library's own load, so it
+    is asked for again on this column by name; a class that takes no device stays where the library runs it. The bits are
+    the same on every column. Once per captured state per load."""
+    var state = 0
+    try:
+        state = verify_c_loaded(bytes, name, True, family)
+    except first:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            try:
+                return verify_c_loaded(bytes, name, True, family, MEMBER_ROUTE_DEVICE)
+            except:
+                pass
+        raise first^
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var on_gpu = True
+        try:
+            on_gpu = verify_c_state_on_gpu(family, state)
+        except:
+            pass
+        if not on_gpu:
+            var other_family = 0
+            try:
+                var other = verify_c_loaded(bytes, name, True, other_family, MEMBER_ROUTE_DEVICE)
+                verify_c_free(family, state)
+                family = other_family
+                return other
+            except:
+                pass  # (it takes no device, or this column has no kernel of it)
+    return state
+
+
 struct ProgramStates(Movable):
     """The captured states of one file, being written or read (module note)."""
     var entries: List[CapturedState]
@@ -546,7 +580,7 @@ struct ProgramStates(Movable):
                 continue
             try:
                 var family = 0
-                self.entries[k].handle = verify_c_loaded(self.entries[k].bytes, self.entries[k].name, True, family)
+                self.entries[k].handle = _made_here(self.entries[k].bytes, self.entries[k].name, family)
                 self.entries[k].family = family
             except error:
                 self.release()
@@ -762,6 +796,14 @@ def _rewritten(p: OpsProgram, mode: Int, mut table: ProgramStates, depth: Int, w
     out.ints = ints^
     out.i_at = i_at^
     return out^
+
+
+def program_read_checked(p: OpsProgram, what: String) raises -> OpsProgram:
+    """A program read from a file that has no table (a distributed or a partitioned program's checkpoint, whose states are
+    written by their words: `program_carried`): one that names a state by a handle or by an entry is refused in words.
+    Once per load."""
+    var none = ProgramStates()
+    return none.bound(p, what)
 
 
 def program_carried(var p: OpsProgram, what: String, workers: Bool = False) raises -> OpsProgram:

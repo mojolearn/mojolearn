@@ -3141,3 +3141,10 @@ checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092b_listed_
 # w1092b-lfdr-chunks-apart: core/lfdr_words.mojo lf_keep_unit keeps every corner of each chunk's own hull (both columns; more
 # than 16384 p-values). test_local_false_discovery_rates FAILS (the set of three chunks)
 checks/native_tests/x_prep_stats_tests_check.mojo	core/sabotage/w1092b_lfdr_chunks_apart.patch
+# w1098-report-on-the-callers-object: autograd/program_save.mojo runs a save's report on the program itself, so an estimator of
+# the caller's own that the program changes is left fitted on the report's made-up inputs (both columns).
+# program_states_check test_an_object_the_program_changes FAILS, a LINKED driver
+tests/native/program_states_check.mojo	autograd/sabotage/w1098_report_on_the_callers_object.patch
+# w1098-table-length-unheld: autograd/program_table.mojo program_record_start takes an entry's length as the file says it
+# (both columns). program_table_check test_damaged_tables_are_refused FAILS
+checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098_table_length_unheld.patch

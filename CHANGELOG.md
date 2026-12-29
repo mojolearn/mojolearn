@@ -346,6 +346,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   PyTorch's words.
 - **A function that answers text or an object is a node too**, and so is a run of an imported or saved program. A method of
   an estimator made outside the session runs on that estimator: `fit` fits the caller's own object.
+- **`Program.save` writes the estimators a program calls into the file**, a Pipeline or a search whole, and the saved
+  program an optimizer or a curve fit is given, so the file runs in another process and another language with the same
+  bits. It is a snapshot: a later `fit` of the original does not change it. A program that fits an estimator made outside
+  the session can be saved too.
 - **What `datasets.make_*` and `train_test_split` answer stays on the GPU** for the next call.
 - **Gradients** of tables of distances without holding a number for every pair and feature, of `upfirdn` in its taps, of the
   spectral estimates, and of the barycentric, Krogh, Floater-Hormann, radial and scattered interpolators in their values

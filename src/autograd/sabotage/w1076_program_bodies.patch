@@ -126,7 +126,7 @@ diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
      for i in range(K):  # driver-loop: over program parameters
 -        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
 +        _ = i  # SABOTAGE w1076-program-bodies: a saved program's parameters are zeros
-     var words = program_words(prog)
+     var words = states.words(prog)
      ck.ext_ints = words[0].copy()
      ck.ext_floats = words[1].copy()
 diff --git a/autograd/program_training_checkpoint.mojo b/autograd/program_training_checkpoint.mojo

@@ -843,7 +843,13 @@ what a member's call has that a function's has not, a STATE.
   one an item, `"Pipeline.named_steps"` one a step in the steps' order; a later node names it in `"@state"` like any other.
 - **A table is an X.** `{"@table": {"age": {"@input": 1}, "height": {"@input": 2}}}` gives columns by name;
   `{"@table": ["age", "height"], "@input": 1}` names a matrix's columns. ColumnTransformer then takes columns by name.
-- **Saved programs** carry the nodes, which make and fit the estimators again at a run, or a fitted state as its words.
+- **Saved programs** carry the nodes, which make and fit the estimators again at a run, or a fitted state by value (lane
+  w1098, 2026-12-29; written, not compiled, not run): `src/autograd/program_states.mojo` writes each state a node names once
+  into the file's table (record version 4, `program_table.mojo`), an estimator of the caller's own that the program changes and
+  a program an argument names by its path included, and a load makes each once and binds the nodes to it. No file holds a
+  handle, and one that does is refused. `Program.save`, `save_training` and `save_control` share it; `distribute` and
+  `partition` carry the states as words. Decided by `identity.w1098.*`, `tests/native/program_states_check.mojo` and
+  `checks/native_tests/program_table_check.mojo`. What each node kind referenced: `~/mojolearn-evidence/w1098/references.tsv`.
 - **Every language**: no new entry or method; the three Session methods of part (b).
 
 **What a language calls (the public form; lane w888 bound it, lane w897 generates it).** `Session.function` alone, with the

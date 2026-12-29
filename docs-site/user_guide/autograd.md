@@ -496,7 +496,9 @@ operation on the device and returns the outputs, the same values to the bit as c
 one by one. Capture from an inference session (`Session()`, without `record=True`). The tensors the
 outputs read that are not inputs, such as the weights, are the program's parameters: `run` reads them
 where they are, so they are not copied per call. `save` writes the program and its parameters, and
-`load_program` reads the file back on any install, a GPU install or the CPU-only install.
+`load_program` reads the file back on any install, a GPU install or the CPU-only install. The fitted
+estimators a program calls are written into the file as they are when it is saved, so it runs where
+the originals do not exist, and fitting an original again does not change it.
 
 <!-- block: program -->
 ```python

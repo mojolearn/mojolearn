@@ -14,7 +14,7 @@ from autograd.partition_stage import stage_input_bytes
 from autograd.partition_checkpoint import partition_checkpoint, partition_from_checkpoint, restore_partition_state
 from autograd.distributed_entries import distributed_optimizer_config
 from autograd.program_io import HostArray
-from autograd.program_states import program_carried
+from autograd.program_states import program_carried, program_read_checked
 from autograd.rankn import ShapeN
 from autograd.optim import optimizer_slots
 from core.cast_in import CastIn
@@ -145,6 +145,7 @@ def partition_load_native[E: Exec & Movable & Deinitable, KIND: Int](
 ) raises -> Int:
     var ck = read_checkpoint_unchecked(file)
     var plan = partition_from_checkpoint(ck)
+    plan.program = program_read_checked(plan.program, String("Session.load_partitioned"))
     var ip = List[Int]()
     var fp = List[Float32]()
     for k in range(4):  # small-loop(4: optimizer option integers): metadata
