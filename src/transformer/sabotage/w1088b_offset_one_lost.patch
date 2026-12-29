@@ -1,0 +1,10 @@
+diff --git a/transformer/block_adjoint.mojo b/transformer/block_adjoint.mojo
+--- a/transformer/block_adjoint.mojo
++++ b/transformer/block_adjoint.mojo
+@@ -27,5 +27,5 @@
+ @always_inline
+ def offset_weight(w: Float32) -> Float32:
+     """Gemma's norm weight, 1 + w (DEVIATION 2938)."""
+-    return ftz(Float32(1.0) + ftz(w))
++    return ftz(w)  # SABOTAGE w1088b-offset-one-lost: the weight alone
+

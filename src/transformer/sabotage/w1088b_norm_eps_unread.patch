@@ -1,0 +1,10 @@
+diff --git a/transformer/block_adjoint.mojo b/transformer/block_adjoint.mojo
+--- a/transformer/block_adjoint.mojo
++++ b/transformer/block_adjoint.mojo
+@@ -34,5 +34,5 @@
+ def norm_rstd(sumsq: Float32, dm: Int, eps: Float32) -> Float32:
+     """A norm row's reciprocal root from its recorded sum of squares, the forward's own statements."""
+     var mean = ftz(identical_div(ftz(sumsq), Float32(dm)))
+-    return ftz(identical_rsqrt(ftz(mean + eps)))
++    return ftz(identical_rsqrt(mean))  # SABOTAGE w1088b-norm-eps-unread: the root of the variance alone
+
