@@ -228,13 +228,14 @@ def single_pass_partition_kernel(
     resources but never resources the scan front needs to EXIST -- its
     blocks already hold their tickets.
 
-    THE FAULT ARMS each leave the totals right and the placement wrong, the
-    failure a count check cannot see: gbdt/sabotage/w1084b_lookback_stops_at_partial.patch
-    stops the lookback at the first published predecessor as if PARTIAL were
-    INCLUSIVE; w1084b_scatter_carry_dropped.patch drops every scatter tile's
-    inter-chunk carry; w1084b_ones_seated_at_base.patch ignores the published
-    leaf total and seats the ones at the leaf base as if it held no zeros.
-    Their driver: checks/gbdt_large_partition_check.mojo.
+    THE FAULT ARMS: gbdt/sabotage/w1084b_lookback_stops_at_partial.patch ends
+    one tile's lookback at its first predecessor as if PARTIAL were
+    INCLUSIVE; w1084b_scatter_carry_dropped.patch leaves every scatter tile's
+    inter-chunk carry one zero short; w1084b_ones_seated_at_base.patch ignores
+    the published leaf total and seats the ones at the leaf base as if it held
+    no zeros. The last two leave the totals right and the placement wrong, the
+    failure a count check cannot see. Their driver:
+    checks/gbdt_large_partition_check.mojo.
     """
     var max_chunks = Int(max_chunks_in)
     var leaf_slot = Int(block_idx.y)

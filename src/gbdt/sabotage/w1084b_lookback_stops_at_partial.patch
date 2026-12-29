@@ -10,11 +10,11 @@
      return column == COLUMN_NVIDIA
 --- a/gbdt/gpu_util/kernel/reorder_single_pass.mojo
 +++ b/gbdt/gpu_util/kernel/reorder_single_pass.mojo
-@@ -318,6 +318,6 @@
-                         if st == SP_TILE_INVALID:
-                             continue
-                         exclusive += Int32(Int(w & SP_VALUE_MASK))
--                        if st == SP_TILE_INCLUSIVE:
-+                        if st != SP_TILE_INVALID:  # SABOTAGE w1084b-lookback-stops-at-partial: the first published predecessor ends the walk, so a PARTIAL chain loses everything before it (was sabotage == 1)
+@@ -323,5 +323,7 @@
                              break
                          p -= 1
++                if t == 2:  # SABOTAGE w1084b-lookback-stops-at-partial: tile 2's walk ends at tile 1 as if its PARTIAL were INCLUSIVE, so tile 0's count is lost to every later tile, whatever the timing (was sabotage == 1, which waited for a PARTIAL to be met)
++                    exclusive -= Int32(Int(Atomic.load[ordering = Ordering.ACQUIRE](tile_status.unsafe_offset(status_base)) & SP_VALUE_MASK))  # SABOTAGE w1084b-lookback-stops-at-partial
+                 var inclusive = exclusive + agg
+                 Atomic.store[ordering = Ordering.RELEASE](
+                     tile_status.unsafe_offset(status_base + t),
