@@ -1,0 +1,14 @@
+--- a/isolation_forest/impl/isolation_tree_builder.mojo
++++ b/isolation_forest/impl/isolation_tree_builder.mojo
+@@ -1207,3 +1207,3 @@
+             )
+-            node_feature.unsafe_store(node_idx, if_side_word(original_feature, side_left))
++            node_feature.unsafe_store(node_idx, if_side_word(original_feature, not side_left))  # SABOTAGE w1101c-iforest-side-inverted: the node stores the side its missing rows did NOT take
+             node_threshold.unsafe_store(node_idx, threshold)
+--- a/isolation_forest/checks/if_oracle.mojo
++++ b/isolation_forest/checks/if_oracle.mojo
+@@ -429,3 +429,3 @@
+     _set_node(t, node_idx, original_feature, threshold, Int32(left_child), Int32(right_child), -1, -1)
+-    _set_marked(t, node_idx, if_side_word(original_feature, side_left))
++    _set_marked(t, node_idx, if_side_word(original_feature, not side_left))  # SABOTAGE w1101c-iforest-side-inverted: the host column's node stores the other side
+     _build_node_missing(t, st, idx, start, left_end, left_child, depth + 1, n_cols, max_depth, max_nodes_per_tree, n_nodes, observed_max_depth)

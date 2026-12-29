@@ -119,7 +119,9 @@ from isolation_forest.checks.if_fixture import (
 from isolation_forest.checks.if_oracle import (
     OracleForest,
     oracle_fit,
+    oracle_missing_words,
     oracle_path_lengths,
+    oracle_path_lengths_missing,
     oracle_scores,
     oracle_scores_f64,
 )
@@ -1026,6 +1028,104 @@ def check_if_refusals() raises:
 
 
 # ---------------------------------------------------------------------------
+# 2b. Missing values (lane w1101b; impl/missing_word.mojo)
+# ---------------------------------------------------------------------------
+
+
+def check_if_missing_values() raises:
+    """A NaN in X is a missing value. Three small parts, the first two worked by hand (they hold for every draw):
+
+    (a) one column, the rows 0, 0, NaN, every row in every tree (max_samples 3). The root's known values are equal,
+        so the threshold is 0 and no known row is below it: the NaN row is the left child whatever side is drawn
+        (drawn left, or the repair), a leaf at depth 1 of one row, path 1 + c(1) = 1; the two 0 rows are the right
+        child, constant and without a missing row, a leaf at depth 1 of two rows, path 1 + c(2) = 2. The node stores
+        'left', so a NaN query walks 1, the query 5 walks 2 (5 < 0 is false) and the query -1 walks 1. Both sums are
+        exact in float32, so the answers are 1, 2, 1 to the bit in every mode.
+    (b) one column, the rows 0, 0, 0, 1 and no NaN (max_samples 4): any threshold in (0, 1] sends the three 0 rows
+        left (a leaf at depth 1 of three rows) and the 1 row right (one row, path 1). A NaN query met no missing
+        row at the root, so it goes to the child with more rows, the left one: its path is the query 0's, to the
+        bit, and not the query 1's.
+    (c) a blob of 64 x 4 with a NaN in thirteen cells: the device's path lengths equal the host column's to the
+        bit under IDENTICAL (the draws, the skipped rows, the stored sides and the walk agree)."""
+    var ctx = DeviceContext()
+    var tables = build_xorwow_tables()
+    var trace = IdentityTrace.disabled()
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    # (a)
+    var xa: List[Float32] = [Float32(0.0), Float32(0.0), nan]
+    var qa: List[Float32] = [nan, Float32(5.0), Float32(-1.0)]
+    var want_a: List[Float32] = [Float32(1.0), Float32(2.0), Float32(1.0)]
+    var pa = _params(4, 3, 1)
+    var model_a = IsolationForestModel(ctx)
+    fit(ctx, model_a, to_column_major(xa, 3, 1), 3, 1, pa, trace)
+    if not model_a.missing:
+        raise Error("check_if_missing_values FAILED: a fit of an X with a NaN did not record its sides")
+    var d_a = path_lengths(ctx, model_a, qa, 3, 1)
+    var f_a = oracle_fit[True](xa, 3, 1, pa, tables)
+    var o_a = oracle_path_lengths_missing(f_a, qa, 3, 1, f_a.marked, f_a.marked_off)
+    for i in range(3):
+        if not _bits_equal(d_a[i], want_a[i]) or not _bits_equal(o_a[i], want_a[i]):
+            raise Error(
+                "check_if_missing_values FAILED (a): query " + String(i) + " walks " + String(d_a[i])
+                + " on the device and " + String(o_a[i]) + " on the host, worked by hand " + String(want_a[i])
+            )
+    # (b)
+    var xb: List[Float32] = [Float32(0.0), Float32(0.0), Float32(0.0), Float32(1.0)]
+    var qb: List[Float32] = [nan, Float32(0.0), Float32(1.0)]
+    var pb = _params(4, 4, 1)
+    var model_b = IsolationForestModel(ctx)
+    fit(ctx, model_b, to_column_major(xb, 4, 1), 4, 1, pb, trace)
+    if model_b.missing:
+        raise Error("check_if_missing_values FAILED: a fit of an X without a NaN recorded sides")
+    var d_b = path_lengths(ctx, model_b, qb, 3, 1)
+    var f_b = oracle_fit(xb, 4, 1, pb, tables)
+    var w_b = oracle_missing_words(f_b)
+    var o_b = oracle_path_lengths_missing(f_b, qb, 3, 1, w_b.words, w_b.offsets)
+    if (not _bits_equal(d_b[0], d_b[1]) or not _bits_equal(o_b[0], o_b[1])
+            or not _bits_equal(d_b[2], Float32(1.0)) or not _bits_equal(o_b[2], Float32(1.0))
+            or _bits_equal(d_b[0], Float32(1.0))):
+        raise Error(
+            "check_if_missing_values FAILED (b): the NaN query walks " + String(d_b[0]) + " (device) and "
+            + String(o_b[0]) + " (host); the larger child's rows walk " + String(d_b[1]) + ", the other child's 1"
+        )
+    # (c)
+    var n = 64
+    var d = 4
+    var xc = blob_fixture(n, d, 3, 2)
+    var planted = 0
+    for r in range(0, n, 5):  # rows 0, 5, .. 60: one NaN each, the column moving
+        xc[r * d + (r % d)] = nan
+        planted += 1
+    var pc = _params(8, 32, 7)
+    var model_c = IsolationForestModel(ctx)
+    fit(ctx, model_c, to_column_major(xc, n, d), n, d, pc, trace)
+    var d_c = path_lengths(ctx, model_c, xc, n, d)
+    var f_c = oracle_fit[True](xc, n, d, pc, tables)
+    var o_c = oracle_path_lengths_missing(f_c, xc, n, d, f_c.marked, f_c.marked_off)
+    var differ = 0
+    for i in range(n):
+        if not _bits_equal(d_c[i], o_c[i]):
+            differ += 1
+    comptime if IDENTICAL:
+        if differ != 0:
+            raise Error(
+                "check_if_missing_values FAILED (c): " + String(differ) + " of " + String(n)
+                + " path lengths differ between the device and the host column"
+            )
+    print(
+        "check_if_missing_values OK" + _tag() + ": rows 0, 0, NaN walk 2, 2, 1 and a NaN query takes the stored side"
+        + " (1, 2, 1 for NaN, 5, -1; worked by hand, device and host); a forest fitted without a NaN sends a NaN"
+        + " query to the larger child; " + String(planted) + " planted NaN in 64 x 4: " + String(differ)
+        + " path lengths differ between the device and the host column"
+    )
+    _ = tables^
+    _ = model_a^
+    _ = model_b^
+    _ = model_c^
+    _ = ctx^  # DEVIATION 1946: the context dies last
+
+
+# ---------------------------------------------------------------------------
 # 3. Oracle semantics
 # ---------------------------------------------------------------------------
 
@@ -1475,6 +1575,7 @@ def main() raises:
     check_if_xorwow_matches_curand()
     check_if_xorwow_on_device()
     check_if_refusals()
+    check_if_missing_values()
     check_if_oracle_semantics()
     check_if_device_equals_oracle()
     check_if_launch_invariance()

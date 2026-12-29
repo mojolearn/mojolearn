@@ -910,8 +910,8 @@ def build_tree_iterative_global(
 # then cut between its missing rows and its known ones, none of which is below `max_val`) the missing rows are the
 # left child. Both children hold a row after it, whatever was drawn.
 # Every thread reads the same counts from shared memory and draws the same values, so the walk stays block-uniform.
-# THE FAULT ARMS: isolation_forest/sabotage/w1101b_iforest_side_inverted.patch (the node stores the other side) and
-# w1101b_iforest_missing_in_min.patch (a missing row is read as a number by the min/max).
+# THE FAULT ARMS: isolation_forest/sabotage/w1101c_iforest_side_inverted.patch (the node stores the other side) and
+# w1101c_iforest_missing_in_min.patch (a missing row is read as a number by the min/max).
 # ---------------------------------------------------------------------------
 
 
@@ -1484,7 +1484,7 @@ def traverse_global_tree[MISSING: Bool = False](
 
     `MISSING` (lane w1101b, the walk of an X with a NaN): `node_feature` is then the CODED array
     (impl/missing_word.mojo); a NaN goes to the side its node's word names, every other value by the same compare.
-    The fault arm: isolation_forest/sabotage/w1101b_iforest_walk_side_unread.patch."""
+    The fault arm: isolation_forest/sabotage/w1101c_iforest_walk_side_unread.patch."""
     var node_idx = 0
     while True:
         var f = Int(node_feature.unsafe_load(tree_offset + node_idx))
@@ -1727,7 +1727,7 @@ def if_missing_sides_kernel(
     scratch: each node's depth (ascending), each node's rows (descending: a leaf's from its stored path length,
     `if_leaf_rows`; a split node's the sum of its children's), then the words (ascending: a node reads its
     children's rows before they are overwritten). Integer work but the leaf's read-back; trees are independent.
-    The fault arm: isolation_forest/sabotage/w1101b_iforest_unseen_smaller_child.patch."""
+    The fault arm: isolation_forest/sabotage/w1101c_iforest_unseen_smaller_child.patch."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_trees_in):
         return

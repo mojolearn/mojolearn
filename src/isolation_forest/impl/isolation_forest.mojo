@@ -389,8 +389,8 @@ def _infinity_named(name: String, i: Int, n_cols: Int) -> String:
         + String(i // n_cols)
         + ", column "
         + String(i % n_cols)
-        + " row-major); Isolation Forest takes a NaN as a missing value and no"
-        + " infinity: remove or impute it first"
+        + " row-major); Isolation Forest does not accept an infinity (a NaN is"
+        + " a missing value): remove or impute it first"
     )
 
 
@@ -463,7 +463,7 @@ def _device_missing_or_refuse(
     block on the device): the first infinity of `flat[0:n)` is refused by name and position
     (`device_first_infinite`, one launch and one index read back); none means the block holds a NaN, a missing
     value: True. Call it only after a device scan raised its flag. The fault arm:
-    isolation_forest/sabotage/w1101b_iforest_nan_refused.patch."""
+    isolation_forest/sabotage/w1101c_iforest_nan_refused.patch."""
     var i = device_first_infinite(ctx, flat, n_rows * n_cols)
     if i >= 0:
         raise Error(_infinity_named(name, i, n_cols))

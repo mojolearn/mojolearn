@@ -1,0 +1,14 @@
+--- a/isolation_forest/impl/isolation_forest.mojo
++++ b/isolation_forest/impl/isolation_forest.mojo
+@@ -414,4 +414,4 @@
+     # an X that is not finite: one more parallel pass for an infinity (core/host_finite_scan.mojo)
+     if not host_any_inf_f32(rebind[MutPointer[Float32, MutUntrackedOrigin]](x.unsafe_ptr()), n_rows * n_cols):
+-        return True
++        raise Error("Input " + name + " contains NaN; Isolation Forest does not accept non-finite values")  # SABOTAGE w1101c-iforest-nan-refused: the host column refuses a NaN as it did
+     for i in range(n_rows * n_cols):  # serial by nature: only on the refusal, stops at the first infinity
+@@ -467,4 +467,4 @@
+     var i = device_first_infinite(ctx, flat, n_rows * n_cols)
+-    if i >= 0:
++    if i >= -1:  # SABOTAGE w1101c-iforest-nan-refused: a device block with a NaN and no infinity is refused as it was
+         raise Error(_infinity_named(name, i, n_cols))
+     return True

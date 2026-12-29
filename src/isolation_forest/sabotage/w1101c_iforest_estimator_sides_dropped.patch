@@ -1,0 +1,7 @@
+--- a/isolation_forest/isolation_forest_member.mojo
++++ b/isolation_forest/isolation_forest_member.mojo
+@@ -1183,3 +1183,3 @@
+             if coded[i] >= 0 and if_word_side(coded[i]) == IF_SIDE_LEFT:
+-                sides[i] = UInt8(1)
++                sides[i] = UInt8(0)  # SABOTAGE w1101c-iforest-estimator-sides-dropped: an estimators_ tree is handed no missing side (host code, both columns)
+         slot[].draw_bytes = sides^

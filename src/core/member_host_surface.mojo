@@ -246,7 +246,9 @@ def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
     (core/trees_member_admit.mojo). Returns for any other error: the caller re-raises it."""
     var text = String(error)
     if family == MEMBER_FAMILY_ISOLATION_FOREST:
-        if "Input X contains" in text or "does not accept non-finite" in text:
+        # (lane w1101b) the image's words for the one thing it still refuses, an infinity, name the query too
+        # ("Input X_query contains infinity ...; Isolation Forest does not accept an infinity"): matched by their tail
+        if "Input X contains" in text or "Isolation Forest does not accept" in text:
             raise Error(String(TREES_IFOREST_NONFINITE))
         return
     if family == MEMBER_FAMILY_KERNEL_SVM:

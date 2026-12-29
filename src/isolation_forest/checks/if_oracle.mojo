@@ -59,6 +59,7 @@ from std.builtin.sort import sort
 from isolation_forest.impl.missing_word import (  # lane w1101b
     IF_MISSING_COLUMNS,
     IF_SIDE_LEFT,
+    IF_SIDE_NONE,
     if_missing_is,
     if_side_word,
     if_word_column,
@@ -680,12 +681,61 @@ struct OracleMissingWords(Movable):
         self.offsets = offsets^
 
 
+def oracle_tree_words(
+    feat: MutPointer[Int32, MutUntrackedOrigin],
+    thr: MutPointer[Float32, MutUntrackedOrigin],
+    left: MutPointer[Int32, MutUntrackedOrigin],
+    right: MutPointer[Int32, MutUntrackedOrigin],
+    n: Int,
+    dst: MutPointer[Int32, MutUntrackedOrigin],
+):
+    """The coded words of ONE tree of `n` nodes (tree-local ids), written to `dst[0:n)`: one thread's body of the
+    device's `if_missing_sides_kernel`, statement for statement. A tree whose words already carry sides is copied
+    as it is; a tree of plain words gets, at every split node, the child with more training rows (`n_left >
+    n_right`), a leaf's rows read back from its stored path length (`_leaf_rows`: an imported forest keeps no leaf
+    counts, and the device keeps none at all, so both columns read them the same way). `dst` is the scratch of the
+    three passes: each node's depth (a parent is numbered before its children), each node's rows (children first),
+    then the words. Two callers: `oracle_missing_words` (one task per tree range) and the member's `estimators_`
+    read of one tree (isolation_forest_member.mojo `_estimator_export`)."""
+    var sided = False
+    for i in range(n):
+        var word = feat[unsafe_offset=i]
+        if word >= 0:
+            sided = if_word_side(word) != IF_SIDE_NONE
+            break
+    if sided:
+        for i in range(n):
+            dst[unsafe_offset=i] = feat[unsafe_offset=i]
+        return
+    dst[unsafe_offset=0] = Int32(0)
+    for i in range(n):
+        if feat[unsafe_offset=i] >= 0:
+            var below = dst[unsafe_offset=i] + 1
+            dst[unsafe_offset=Int(left[unsafe_offset=i])] = below
+            dst[unsafe_offset=Int(right[unsafe_offset=i])] = below
+    var k = n - 1
+    while k >= 0:
+        if feat[unsafe_offset=k] >= 0:
+            dst[unsafe_offset=k] = (
+                dst[unsafe_offset=Int(left[unsafe_offset=k])] + dst[unsafe_offset=Int(right[unsafe_offset=k])]
+            )
+        else:
+            dst[unsafe_offset=k] = Int32(_leaf_rows(Int(dst[unsafe_offset=k]), thr[unsafe_offset=k]))
+        k -= 1
+    for i in range(n):
+        var column = feat[unsafe_offset=i]
+        if column >= 0:
+            var rows_left = dst[unsafe_offset=Int(left[unsafe_offset=i])]
+            var rows_right = dst[unsafe_offset=Int(right[unsafe_offset=i])]
+            dst[unsafe_offset=i] = if_side_word(column, rows_left > rows_right)
+        else:
+            dst[unsafe_offset=i] = Int32(-1)
+
+
 def oracle_missing_words(f: OracleForest) -> OracleMissingWords:
     """The coded words of a forest whose fit saw no NaN, for rows that hold one: the device's
-    `if_missing_sides_kernel` over lists, one task per tree range. At every split node a missing value goes to the
-    child with more training rows (`n_left > n_right`); a leaf's rows are read back from its stored path length
-    (`_leaf_rows`: an imported forest keeps no leaf counts, and the device keeps none at all, so both columns read
-    them the same way). Made per call, as on the device."""
+    `if_missing_sides_kernel` over lists, one task per tree range, each tree by `oracle_tree_words`. Made per
+    call, as on the device."""
     var n_trees = len(f.trees)
     var offsets = List[Int32](capacity=n_trees + 1)
     var total = 0
@@ -702,35 +752,14 @@ def oracle_missing_words(f: OracleForest) -> OracleMissingWords:
 
     def task(c: Int) {imm tp, imm wp, imm op, imm chunk, imm n_trees}:
         for t in range(c * chunk, min(c * chunk + chunk, n_trees)):
-            var off = Int(op[unsafe_offset=t])
-            var n = tp[unsafe_offset=t].n_nodes
-            # depth of every node (a parent is numbered before its children), then rows (children first), then words
-            wp[unsafe_offset=off] = Int32(0)
-            for i in range(n):
-                if tp[unsafe_offset=t].feat[i] >= 0:
-                    var below = wp[unsafe_offset=off + i] + 1
-                    wp[unsafe_offset=off + Int(tp[unsafe_offset=t].left[i])] = below
-                    wp[unsafe_offset=off + Int(tp[unsafe_offset=t].right[i])] = below
-            var k = n - 1
-            while k >= 0:
-                if tp[unsafe_offset=t].feat[k] >= 0:
-                    wp[unsafe_offset=off + k] = (
-                        wp[unsafe_offset=off + Int(tp[unsafe_offset=t].left[k])]
-                        + wp[unsafe_offset=off + Int(tp[unsafe_offset=t].right[k])]
-                    )
-                else:
-                    wp[unsafe_offset=off + k] = Int32(
-                        _leaf_rows(Int(wp[unsafe_offset=off + k]), tp[unsafe_offset=t].thr[k])
-                    )
-                k -= 1
-            for i in range(n):
-                var column = tp[unsafe_offset=t].feat[i]
-                if column >= 0:
-                    var rows_left = wp[unsafe_offset=off + Int(tp[unsafe_offset=t].left[i])]
-                    var rows_right = wp[unsafe_offset=off + Int(tp[unsafe_offset=t].right[i])]
-                    wp[unsafe_offset=off + i] = if_side_word(column, rows_left > rows_right)
-                else:
-                    wp[unsafe_offset=off + i] = Int32(-1)
+            oracle_tree_words(
+                rebind[MutPointer[Int32, MutUntrackedOrigin]](tp[unsafe_offset=t].feat.unsafe_ptr()),
+                rebind[MutPointer[Float32, MutUntrackedOrigin]](tp[unsafe_offset=t].thr.unsafe_ptr()),
+                rebind[MutPointer[Int32, MutUntrackedOrigin]](tp[unsafe_offset=t].left.unsafe_ptr()),
+                rebind[MutPointer[Int32, MutUntrackedOrigin]](tp[unsafe_offset=t].right.unsafe_ptr()),
+                tp[unsafe_offset=t].n_nodes,
+                wp.unsafe_offset(Int(op[unsafe_offset=t])),
+            )
 
     if tasks <= 1:
         task(0)

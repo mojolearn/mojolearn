@@ -12,7 +12,8 @@ wiring them in is the shared-file lane's, pass 2), at the points the doors raise
                        bindings/trees_public_lifecycle_native_door.mojo:149 defers the scan, bindings/
                        member_tree_boundary_door.mojo:456 raises TREES_NONFINITE, :225 rewords it as
                        `admitted_finite_entry_refuse`), as member_host_admit does for FOREST.
-                       ISOLATION_FOREST: "mojolearn IsolationForest: X contains NaN or infinity"
+                       ISOLATION_FOREST (since lane w1101b for an INFINITY alone: a NaN is a missing value the
+                       image takes): "mojolearn IsolationForest: X contains NaN or infinity"
                        (bindings/trees_public_iforest_door.mojo:67 `_NONFINITE`; the fit door :484 and the scoring
                        door), on fit and on every scoring call. The host image scans again in its own words
                        (isolation_forest/impl/isolation_forest.mojo:309, serially): the same double pass as the
