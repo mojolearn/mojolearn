@@ -1494,3 +1494,12 @@ Replaced by Andrew's "no more than 10 subagents at a time" (2026-12-28). The ear
 > - **Subagent limits (Andrew, 2026-12-09; the count lowered from 10 to 5 on 2026-12-21: "please reduce parallel
 >   lanes to 5 from 10").** Subagents cannot call any subagents. The orchestrator can call no more than 5 at once; the
 >   rest are queued and launched as one finishes.
+
+### Subagent limits: wording replaced 2027-01-01
+
+Replaced by Andrew's "going forward lets reduce lanes to 5" (2027-01-01). The earlier text, verbatim:
+
+> - **Subagent limits (Andrew, 2026-12-28: "no more than 10 subagents at a time ... and no subagents of
+>   subagents").** Subagents cannot call any subagents. The orchestrator runs no more than 10 at once, of which at most
+>   two are Fable lanes; the rest are queued and launched as one finishes. Lanes already in flight when the count is
+>   over the limit are left to finish, never interrupted; none is added until the count is under it.

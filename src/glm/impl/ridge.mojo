@@ -403,10 +403,8 @@ def ridge_fit_traced(
     # THE DISPATCH. `ridge.cuh:210-218`, copied including the `n_cols == 1`
     # override.
     if n_cols == 1:
-        raise Error(
-            "RuntimeError: ridgeFit: one column is the Cholesky entry's"
-            " (glm/linear_fit_run.mojo linear_ridge_run), not the eigen solver's"
-        )
+        # (glm/linear_fit_run.mojo linear_ridge_run sends one column there)
+        raise Error("RuntimeError: ridgeFit: one column is solved by the Cholesky solver, not by the eigenvalue solver")
     if algo == RIDGE_ALGO_EIG:
         ridge_eig_traced(ctx, a, n_rows, n_cols, b, alpha, w, trace)
     else:

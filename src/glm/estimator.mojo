@@ -389,10 +389,8 @@ def ridge_fit_resident_host(
     if n_rows <= 1:
         raise Error("ridgeFit: number of rows cannot be less than two")
     if n_features == 1:
-        raise Error(
-            "RuntimeError: ridgeFit: one column is the Cholesky entry's"
-            " (glm/linear_fit_run.mojo linear_ridge_run), not the eigen solver's"
-        )
+        # (glm/linear_fit_run.mojo linear_ridge_run sends one column there)
+        raise Error("RuntimeError: ridgeFit: one column is solved by the Cholesky solver, not by the eigenvalue solver")
     if alpha < Float32(0.0):
         raise Error("ridgeFit: alpha must be non-negative")
     var cells = n_rows * n_features

@@ -480,10 +480,8 @@ def host_ridge_fit(
     if alpha < Float32(0.0):
         raise Error("ridgeFit: alpha must be non-negative")
     if n_cols == 1:
-        raise Error(
-            "RuntimeError: ridgeFit: one column is the Cholesky entry's"
-            " (glm/linear_fit_run.mojo linear_ridge_run), not the eigen solver's"
-        )
+        # (glm/linear_fit_run.mojo linear_ridge_run sends one column there)
+        raise Error("RuntimeError: ridgeFit: one column is solved by the Cholesky solver, not by the eigenvalue solver")
     var svd = host_svd_eig(a, n_rows, n_cols)
     var s = svd.s.copy()
     var v = svd.v.copy()

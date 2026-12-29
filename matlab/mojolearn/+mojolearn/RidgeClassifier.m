@@ -9,10 +9,10 @@ classdef RidgeClassifier < mojolearn.Model
 %     alpha: The l2 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
-%     max_iter: The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The direct solve of positive=False has no iterations, as scikit-learn's 'cholesky' (int|None, default null).
-%     tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The direct solve of positive=False has no tolerance, as scikit-learn's 'cholesky' (float, default 0.0001).
+%     max_iter: The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. 'cholesky' and 'svd' run no iterations (int|None, default null).
+%     tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'cholesky' and 'svd' have no tolerance (float, default 0.0001).
 %     class_weight: Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)) (dict|str|None, default null).
-%     solver: 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name and needs positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point (str, default "auto").
+%     solver: 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point (str, default "auto").
 %     positive: When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it (bool, default false).
 %     random_state: Accepted for scikit-learn compatibility; unused (int|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
@@ -27,8 +27,8 @@ classdef RidgeClassifier < mojolearn.Model
         intercept_  % Intercepts: shape (1,) for two classes, (n_classes,) for more; the float 0.0 when `fit_intercept` is False.
         classes_  % The sorted class labels.
         n_features_in_  % The number of features seen in `fit`.
-        n_iter_  % None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers).
-        solver_  % The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
+        n_iter_  % The iterations of each class with solver='lsqr', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn.
+        solver_  % The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
     end
 
     methods
