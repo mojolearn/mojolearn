@@ -103,7 +103,27 @@ comptime XP_DEV_INTS_F32 = 29      # (none)                           i: [src_id
 #: values, int32 indices, int32 pointers or COO rows; layout 1 CSR, 2 CSC, 3 COO), as float32 rows, columns and values, one
 #: block after another (x_prep/edge_triples_device.mojo). Parts that are no such graph: -1, no slot. Same shippers.
 comptime XP_DEV_EDGES = 30         # i: [values, indices, pointers, layout, n, stored] -> slot id, or -1
-comptime XP_OP_COUNT = 31
+#: (lane w1090c) what the n float32 words of a slot hold as a fit's SAMPLE WEIGHTS, in one pass (x_prep/fit_words_device.mojo):
+#: 1 a NaN or an infinity, 2 a word below zero, 4 a word above zero (core/admitted_weights.mojo `admitted_weight_status`'s
+#: three flags). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_WEIGHT_MARKS = 31  # (none)                           i: [id, n]              -> the bits
+#: (lane w1090c) how many of the n int32 class codes of a slot each of k classes has, into `counts` (the same file); a code
+#: outside 0 .. k-1: -1, and `counts` is not written. Same shippers.
+comptime XP_DEV_CLASS_COUNTS = 32  # a: [counts int32 x k]            i: [codes_id, n, k]     -> 0, or -1
+#: (lane w1090c) a fresh slot of n float32 ROW WEIGHTS: row i's class weight table[code i] times its sample weight (the
+#: words of slot weights_id; -1: none, every row 1), ONE float32 product a row (core/member_class_weight.mojo
+#: `member_cw_rows`' statement). Same shippers.
+comptime XP_DEV_CLASS_WEIGHT_ROWS = 33  # a: [table float32 x k]      i: [codes_id, n, k, weights_id] -> slot id
+#: (lane w1090c) a fresh slot of `total` words laid out from `parts` parts, one behind another, each three integers
+#: (kind, source, words): kind 0 the first `words` words of slot `source`; 1 the host words at the address `source`; 2 the
+#: int32 words of slot `source` as float32, each rounded once; 3 zeros (`source` unread). The one block a fit's entry reads
+#: as [targets | weights | ...] when some of it lies in slots (the same file). Same shippers.
+comptime XP_DEV_BLOCK = 34         # i: [total, parts, then (kind, source, words) a part] -> slot id
+comptime XP_BLOCK_SLOT = 0
+comptime XP_BLOCK_HOST = 1
+comptime XP_BLOCK_INTS = 2
+comptime XP_BLOCK_ZEROS = 3
+comptime XP_OP_COUNT = 35
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -170,12 +190,21 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 2)
     if op == XP_DEV_EDGES:
         return (0, 6)
+    if op == XP_DEV_WEIGHT_MARKS:
+        return (0, 2)
+    if op == XP_DEV_CLASS_COUNTS:
+        return (1, 3)
+    if op == XP_DEV_CLASS_WEIGHT_ROWS:
+        return (1, 4)
+    if op == XP_DEV_BLOCK:
+        return (0, 2)  # and three integers a part (`xp_validate_call`)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 
 def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xp_schema(op)
-    if (na != want[0] or ni != want[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0):
+    if ((na != want[0] or ni != want[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0)
+            and not (op == XP_DEV_BLOCK and na == 0 and ni >= 5 and (ni - 2) % 3 == 0 and nf == 0)):
         raise Error("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
                     + " addresses, " + String(want[1]) + " integers and no floats")
     if result == 0:

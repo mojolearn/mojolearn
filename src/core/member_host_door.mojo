@@ -269,6 +269,8 @@ from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_labels, handed_targets
+from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
+from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -2237,8 +2239,23 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
-    call.weights = member_host_cast(call.weights, False, w_held)
-    member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    # THE DEVICE HAND-OFF of the weights (lane w1090c; core/member_handed_y.mojo `handed_weights`): a session's
+    # sample_weight lent beside its X. A kind that reads its weights in a slot (MEMBER_DEVICE_W_FIT) keeps them there,
+    # admitted on the device in the host admission's words; any other fit takes host weights, so the slot comes home
+    # here, once and counted. One compare for host weights in a GPU library, nothing in a CPU library
+    var w_home = List[Float32]()
+    if not MEMBER_ROUTE_COLUMN_HOST and call.weights.home == MEMBER_HOME_HANDOFF:
+        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and not partial and handed and call.weights.cols == 1
+                and (call.flags & MEMBER_PAIRED) == 0):
+            handed_weights(plan.route, plan.family, call.weights, call.x.rows)
+        else:
+            w_home = member_handoff_home(plan.route, call.weights)
+            call.weights = MemberMatrix(member_words_view(w_home, call.weights.rows, call.weights.cols).data,
+                                        call.weights.rows, call.weights.cols, MEMBER_F32)
+            member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    else:
+        call.weights = member_host_cast(call.weights, False, w_held)
+        member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
     if call.classes > 0:
         at.classes = call.classes
     # X's width (a max_features count), the keywords, the nested estimators (`_stage_checks`)
@@ -2563,6 +2580,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
     _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home)
     _ = len(y_home)
+    _ = len(w_home)  # (lane w1090c: weights in a slot brought home for a fit that reads them on the host)
     _ = len(xg_held)
     _ = len(yg_held)
     _ = len(w_held)

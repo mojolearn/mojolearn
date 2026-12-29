@@ -28,6 +28,7 @@ ElasticNet's two-row floor, ARDRegression's two-sample rule; the classes of a nu
 (core/member_labels.mojo) before the member call.
 """
 from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
+from core.admitted_weights import WEIGHTS_WORDS_NONFINITE, WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO, WEIGHTS_WORDS_RANK
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import MemberMatrix, MEMBER_F32
 from core.member_families import (
@@ -38,11 +39,12 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The doors' words (bindings/admitted_family_door.mojo:73-75 FAMILY_*_WEIGHTS; core/admitted_input.mojo:372 and
 #: core/admitted_f32_plan.mojo:194 for the admit_weights path: the same three texts).
-comptime LINEAR_MODELS_NONFINITE_WEIGHTS: StaticString = "Input sample_weight contains NaN or infinity."
-comptime LINEAR_MODELS_NEGATIVE_WEIGHTS: StaticString = "Negative values in data passed to `sample_weight`"
-comptime LINEAR_MODELS_ZERO_WEIGHTS: StaticString = "Sample weights must contain at least one non-zero number."
+#: (lane w1090c: the texts themselves are core/admitted_weights.mojo's, which weights admitted in a device slot say too)
+comptime LINEAR_MODELS_NONFINITE_WEIGHTS: StaticString = WEIGHTS_WORDS_NONFINITE
+comptime LINEAR_MODELS_NEGATIVE_WEIGHTS: StaticString = WEIGHTS_WORDS_NEGATIVE
+comptime LINEAR_MODELS_ZERO_WEIGHTS: StaticString = WEIGHTS_WORDS_ZERO
 #: The weights' shape, checked first (core/admitted_f32_plan.mojo:183, the doors' words).
-comptime LINEAR_MODELS_WEIGHTS_RANK: StaticString = "Sample weights must be 1D array or scalar"
+comptime LINEAR_MODELS_WEIGHTS_RANK: StaticString = WEIGHTS_WORDS_RANK
 #: QNRegressor's y (core/admitted_input.mojo:322, admit_x's words for the name "y").
 comptime LINEAR_MODELS_NONFINITE_Y: StaticString = "Input y contains NaN or infinity"
 
