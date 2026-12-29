@@ -10,8 +10,9 @@ compile-time branches that are False in every identical build. Two routes, each 
    and the sweeps over the p-sized words. CD_FAST_GRAM, its reasoning and its TOMBSTONE lines are in
    solver/impl/cd.mojo.
 2. `cd_fast_covariance_route` (every other `fast` build; its `comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL`
-   branch): whether the fit takes the covariance form (`cd_fast_covariance_fit`), and the fit. Several devices always
-   take it; one device takes it only under the experiment define below.
+   branch): whether the fit takes the covariance form (`cd_fast_covariance_fit`), and the fit. Several devices take it
+   (precompute=False: the row sweeps over the devices, `cd_fast_rows_fit`); one device takes it only under the
+   experiment define below.
 
 What both share with the identical routes (the stopping rule, the duality gap, the soft-threshold's floor and guard, the
 draws, the Gram route rule) is imported from leaves (cd_stop.mojo, cd_selection.mojo, cd_gram_rule.mojo), never from
@@ -25,6 +26,8 @@ from std.sys.compile import is_defined
 
 from checks.numerics import identical_mul64
 from core.device_plan import DevicePlan
+from core.driver_device_ctx import driver_device_ctx
+from core.multi_gpu import peer_clone
 from gemm.gemm import fast_gram_output_rows, gemm_nt, gemv_n
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_GIVEN, cd_idn_gram_shape
 from solver.impl.cd_selection import cd_fill_random_order, cd_random_coordinate, cd_seed_word
@@ -668,6 +671,271 @@ def cd_fast_covariance_fit(
     return (n_iter, gap)
 
 
+# ---------------------------------------------------------------- the row sweeps on several devices (precompute=False)
+#
+# scikit-learn's precompute=False never forms the Gram matrix. The rows are split over the plan's devices, each holding
+# its block of the design and of the residual for the whole fit. A coordinate is one dot of a column and the residual on
+# every device, their sum and the coefficient's update on the root, and the change back to every device, which moves its
+# residual by it: two words a device a coordinate, never a row.
+
+#: SCHEDULING: threads a block of the pack and start kernels
+comptime CD_ROWS_TPB = 256
+
+
+def cd_rows_pack_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int64,
+    p_in: Int64,
+    first_in: Int64,
+    rows_in: Int64,
+):
+    """Rows [first, first + rows) of the column-major n x p design as a column-major rows x p one, a cell a thread."""
+    var rows = Int(rows_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= rows * Int(p_in):
+        return
+    var j = t // rows
+    dst.unsafe_store(t, x.unsafe_load(j * Int(n_in) + Int(first_in) + t - j * rows))
+
+
+def cd_rows_start_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    coef: MutPointer[Float32, MutAnyOrigin],
+    residual: MutPointer[Float32, MutAnyOrigin],
+    rows_in: Int64,
+    p_in: Int64,
+):
+    """A warm start's residual, a row a thread: the labels less the row's product with the coefficients."""
+    var rows = Int(rows_in)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= rows:
+        return
+    var s = Float32(0.0)
+    for j in range(Int(p_in)):
+        s += x.unsafe_load(j * rows + i) * coef.unsafe_load(j)
+    residual.unsafe_store(i, residual.unsafe_load(i) - s)
+
+
+def cd_rows_step_kernel(
+    parts: MutPointer[Float32, MutAnyOrigin],
+    owners_in: Int32,
+    coef: MutPointer[Float32, MutAnyOrigin],
+    squared: MutPointer[Float32, MutAnyOrigin],
+    conv: MutPointer[Float32, MutAnyOrigin],
+    ci_in: Int32,
+    l1_alpha: Float32,
+    l1_floor: Float32,
+    l2_alpha: Float32,
+):
+    """One coordinate's update from the devices' dots x_j . r: `cd_update_coef`'s soft threshold of x_j . r + w_j
+    |x_j|^2. conv = (the old coefficient less the new one, the largest coefficient, the largest change)."""
+    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
+        return
+    var ci = Int(ci_in)
+    var old = coef.unsafe_load(ci)
+    var sq = squared.unsafe_load(ci)
+    var c = old * (sq - l2_alpha)
+    for rank in range(Int(owners_in)):
+        c += parts.unsafe_load(rank)
+    var fresh = Float32(0.0)
+    if sq > CD_SQUARED_GUARD:
+        if c > l1_alpha:
+            fresh = (c - l1_alpha) / sq
+        elif c < l1_floor:
+            fresh = (c + l1_alpha) / sq
+    coef.unsafe_store(ci, fresh)
+    conv.unsafe_store(0, old - fresh)
+    conv.unsafe_store(1, max(conv.unsafe_load(1), abs(fresh)))
+    conv.unsafe_store(2, max(conv.unsafe_load(2), abs(old - fresh)))
+
+
+struct _CdRowShard(Movable):
+    """One owner of `cd_fast_rows_fit`: its rows of the design and of the residual, its dots and the change it is sent."""
+    var ctx: DeviceContext
+    var x: DeviceBuffer[DType.float32]
+    var residual: DeviceBuffer[DType.float32]
+    var dots: DeviceBuffer[DType.float32]  # n_cols words: a coordinate's is the first; the gap reads them all
+    var change: DeviceBuffer[DType.float32]
+    var rows: Int
+
+    def __init__(out self, var ctx: DeviceContext, var x: DeviceBuffer[DType.float32],
+                 var residual: DeviceBuffer[DType.float32], var dots: DeviceBuffer[DType.float32],
+                 var change: DeviceBuffer[DType.float32], rows: Int):
+        self.ctx = ctx^
+        self.x = x^
+        self.residual = residual^
+        self.dots = dots^
+        self.change = change^
+        self.rows = rows
+
+    def __deinit__(deinit self):
+        _ = self.x^
+        _ = self.residual^
+        _ = self.dots^
+        _ = self.change^
+        try:
+            self.ctx.synchronize()
+        except:
+            pass
+        _ = self.ctx^
+
+
+def _cd_rows_gap(
+    ctx: DeviceContext, shards: List[_CdRowShard], mut parts: DeviceBuffer[DType.float32],
+    mut q: DeviceBuffer[DType.float32], mut q0: DeviceBuffer[DType.float32], mut coef: DeviceBuffer[DType.float32],
+    mut one: DeviceBuffer[DType.float32], n_cols: Int, yy: Float64, l1_alpha: Float32, l2_alpha: Float32, positive: Bool,
+) raises -> Float64:
+    """The duality gap at the current coefficients: X^T r, each device its rows' share, summed on the root."""
+    var owners = len(shards)
+    for rank in range(owners):  # driver-loop: over the plan's device shards
+        ref s = shards[rank]
+        var xs = s.x
+        var rs = s.residual
+        var ds = s.dots
+        gemv_n(s.ctx, ds, xs, rs, n_cols, s.rows)
+    ctx.enqueue_memset(q, Float32(0.0))
+    var share = parts.create_sub_buffer[DType.float32](0, n_cols)
+    for rank in range(owners):  # driver-loop: over the plan's device shards
+        ref s = shards[rank]
+        s.ctx.synchronize()
+        s.dots.enqueue_copy_to(share)
+        s.ctx.synchronize()
+        axpy_device_alpha(ctx, q, share, 0, one, 0, n_cols)
+        ctx.synchronize()
+    _ = share^
+    return cd_gap_gram(ctx, q, q0, coef, n_cols, yy, l1_alpha, l2_alpha, positive)
+
+
+def cd_fast_rows_fit(
+    plan: DevicePlan,
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    n_cols: Int,
+    mut labels: DeviceBuffer[DType.float32],
+    mut coef: DeviceBuffer[DType.float32],
+    mut squared: DeviceBuffer[DType.float32],
+    epochs: Int,
+    l1_alpha: Float32,
+    tol: Float32,
+    l2_alpha: Float32,
+    positive: Bool,
+    warm: Bool,
+    shuffle: Bool,
+    seed: Int,
+) raises -> Tuple[Int, Float64]:
+    """The row sweeps over the plan's devices (the section comment above); `cd_fast_covariance_fit`'s arguments and
+    answer: the epochs run and the duality gap of the last check, by scikit-learn's stopping rule."""
+    var owners = min(plan.count, n_rows)
+    ctx.synchronize()
+    var shards = List[_CdRowShard]()
+    for rank in range(owners):  # driver-loop: over the plan's device shards
+        var first = n_rows * rank // owners
+        var rows = n_rows * (rank + 1) // owners - first
+        var cells = rows * n_cols
+        var packed = ctx.enqueue_create_buffer[DType.float32](cells)
+        ctx.enqueue_function[cd_rows_pack_kernel](
+            x.unsafe_ptr(), packed.unsafe_ptr(), Int64(n_rows), Int64(n_cols), Int64(first), Int64(rows),
+            grid_dim=((cells + CD_ROWS_TPB - 1) // CD_ROWS_TPB, 1, 1), block_dim=(CD_ROWS_TPB, 1, 1),
+        )
+        ctx.synchronize()
+        var device = driver_device_ctx(plan, rank)
+        var local_x = peer_clone(ctx, device, packed)
+        var block = labels.create_sub_buffer[DType.float32](first, rows)
+        var local_r = peer_clone(ctx, device, block)
+        var dots = device.enqueue_create_buffer[DType.float32](n_cols)
+        var change = device.enqueue_create_buffer[DType.float32](1)
+        if warm:
+            var start = peer_clone(ctx, device, coef)
+            device.enqueue_function[cd_rows_start_kernel](
+                local_x.unsafe_ptr(), start.unsafe_ptr(), local_r.unsafe_ptr(), Int64(rows), Int64(n_cols),
+                grid_dim=((rows + CD_ROWS_TPB - 1) // CD_ROWS_TPB, 1, 1), block_dim=(CD_ROWS_TPB, 1, 1),
+            )
+            device.synchronize()
+            _ = start^
+        device.synchronize()
+        _ = packed^
+        _ = block^
+        shards.append(_CdRowShard(device^, local_x^, local_r^, dots^, change^, rows))
+    var parts = ctx.enqueue_create_buffer[DType.float32](max(owners, n_cols))
+    var conv = ctx.enqueue_create_buffer[DType.float32](3)
+    var h_conv = ctx.enqueue_create_host_buffer[DType.float32](3)
+    var moved = conv.create_sub_buffer[DType.float32](0, 1)
+    var one = ctx.enqueue_create_buffer[DType.float32](1)
+    ctx.enqueue_memset(one, Float32(1.0))
+    var q = ctx.enqueue_create_buffer[DType.float32](n_cols)
+    var q0 = ctx.enqueue_create_buffer[DType.float32](n_cols)
+    gemv_n(ctx, q0, x, labels, n_cols, n_rows)
+    var yy = cd_label_norm2(ctx, labels, n_rows)
+    var tol_s = identical_mul64(Float64(tol), yy)
+    var l1_floor = cd_l1_floor(l1_alpha, positive)
+    var order = List[Int](capacity=n_cols)
+    for j in range(n_cols):  # driver-loop: over the coordinates' first order
+        order.append(j)
+    var gap = 0.0
+    var gap_at = -1
+    var n_iter = 0
+    var sweep_cap = epochs
+    if warm:
+        # scikit-learn checks the start's gap before its first sweep
+        gap = _cd_rows_gap(ctx, shards, parts, q, q0, coef, one, n_cols, yy, l1_alpha, l2_alpha, positive)
+        gap_at = 0
+        if gap >= 0.0 and gap <= tol_s:
+            sweep_cap = 0
+    while n_iter < sweep_cap:
+        if shuffle:
+            cd_fill_random_order(order, seed, 0, n_iter, n_cols)
+        ctx.enqueue_memset(conv, Float32(0.0))
+        for pos in range(n_cols):  # driver-loop: over coordinates, each depends on the previous update
+            var ci = order[pos]
+            for rank in range(owners):  # driver-loop: over the plan's device shards
+                ref s = shards[rank]
+                var column = s.x.create_sub_buffer[DType.float32](ci * s.rows, s.rows)
+                gemv_n(s.ctx, s.dots, column, s.residual, 1, s.rows)
+                _ = column^
+            for rank in range(owners):  # driver-loop: over the plan's device shards
+                ref s = shards[rank]
+                s.ctx.synchronize()
+                var word = s.dots.create_sub_buffer[DType.float32](0, 1)
+                var place = parts.create_sub_buffer[DType.float32](rank, 1)
+                word.enqueue_copy_to(place)
+                s.ctx.synchronize()
+                _ = word^
+                _ = place^
+            ctx.enqueue_function[cd_rows_step_kernel](
+                parts.unsafe_ptr(), Int32(owners), coef.unsafe_ptr(), squared.unsafe_ptr(), conv.unsafe_ptr(), Int32(ci),
+                l1_alpha, l1_floor, l2_alpha, grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            )
+            ctx.synchronize()
+            for rank in range(owners):  # driver-loop: over the plan's device shards
+                ref s = shards[rank]
+                moved.enqueue_copy_to(s.change)
+                ctx.synchronize()
+                axpy_device_alpha(s.ctx, s.residual, s.x, ci * s.rows, s.change, 0, s.rows)
+        ctx.enqueue_copy(dst_ptr=h_conv.unsafe_ptr(), src_buf=conv)
+        ctx.synchronize()
+        n_iter += 1
+        if (cd_sweep_candidate(h_conv.unsafe_ptr().unsafe_load(1), h_conv.unsafe_ptr().unsafe_load(2), tol)
+                or n_iter == epochs):
+            gap = _cd_rows_gap(ctx, shards, parts, q, q0, coef, one, n_cols, yy, l1_alpha, l2_alpha, positive)
+            gap_at = n_iter
+            if gap < tol_s:
+                break
+    if gap_at != n_iter:
+        gap = _cd_rows_gap(ctx, shards, parts, q, q0, coef, one, n_cols, yy, l1_alpha, l2_alpha, positive)
+    ctx.synchronize()
+    _ = shards^
+    _ = moved^
+    _ = conv^
+    _ = h_conv^
+    _ = parts^
+    _ = one^
+    _ = q^
+    _ = q0^
+    return (n_iter, gap)
+
+
 def cd_fast_covariance_route(
     plan: DevicePlan,
     ctx: DeviceContext,
@@ -693,8 +961,8 @@ def cd_fast_covariance_route(
     """Whether this `fast` fit takes the covariance form, and then its (epochs run, last duality gap); (False, 0, 0)
     leaves the fit to the caller's row sweeps with nothing touched. One call per fit.
 
-    On several devices it is the only route: a fit it cannot serve is refused in words. On one device it is taken under
-    CD_FAST_GRAM_SWEEPS only, for the fits the identical route rule gives the Gram sweeps. `precompute` is the
+    On several devices it is the route of every fit but precompute=False's, which takes the row sweeps over the devices
+    (`cd_fast_rows_fit`); a fit neither serves is refused in words. On one device it is taken under CD_FAST_GRAM_SWEEPS only, for the fits the identical route rule gives the Gram sweeps. `precompute` is the
     caller's word and `route` the word the fit goes by (a given matrix put aside is 'auto' there); `rows_only`: the fit
     wants what only the row sweeps carry (the residual, the stage trace) or hands a row-major design."""
     var use_given = False
@@ -713,12 +981,13 @@ def cd_fast_covariance_route(
                 " those"
             )
         if precompute == CD_PRECOMPUTE_FALSE:
-            # lane w643a: scikit-learn's precompute=False forbids the Gram matrix, and the covariance form is one
-            raise Error(
-                "NotImplementedError: parallel solver: the fast multi-device coordinate descent runs the"
-                " covariance (Gram) form, which precompute=False forbids; pass precompute='auto' or True, or fit"
-                " on one device"
+            # scikit-learn's precompute=False forbids the Gram matrix, and the covariance form is one: the row sweeps,
+            # the rows split over the devices
+            var by_rows = cd_fast_rows_fit(
+                plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,
+                l1_alpha, tol, l2_alpha, positive, warm, shuffle, seed,
             )
+            return (True, by_rows[0], by_rows[1])
     comptime if CD_FAST_GRAM_SWEEPS:
         use_given = route == CD_PRECOMPUTE_GIVEN  # on any number of devices: the caller's matrix, no product
     if use_given:
