@@ -13,19 +13,18 @@ linear percentile) for the quantile unit.
 """
 from std.memory import bitcast
 from std.sys.info import is_gpu
-from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
+from checks.numerics import ftz
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, RUN, run_block
 from core.lse_line import lse_finish_rest, lse_line_best, lse_line_expsum, lse_load, lse_rest_at
 from core.median_pair import median_of_two
+# the flushed operations of every unit (every operand and result through ftz), imported from here by the family
+from core.pinned_scalar import (
+    pk_a as add, pk_s as sub, pk_m as mul, pk_q as div, pk_log as logf, pk_exp as expf, pk_sqrt as sqrtf,
+)
 from std.math import fma  # `_f32`
 
 #: float32 machine epsilon; `_handle_zeros_in_scale` maps scale < 10 * eps to 1.
 comptime F32_EPS = Float32(1.1920929e-07)
-
-
-@always_inline
-def add(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
 
 
 @always_inline
@@ -34,26 +33,11 @@ def acc_add(acc: Float32, b: Float32) -> Float32:
     result of `add` / `acc_add`), so ftz(acc) == acc (lane prep-apple). On the
     device a serial fold is bound by this dependent chain, and the flush of
     acc is one step of it; the device skips it. The host calls `add`, so the
-    host's fault arm (seams/sabotage/e2e_host_branch.patch) reaches every
-    sum. The same word either way."""
+    one flushed sum's host fault arm (x_decomp/checks/sabotage/
+    gate_add_gemm_cpu.patch) reaches every sum. The same word either way."""
     comptime if is_gpu():
         return ftz(acc + ftz(b))
     return add(acc, b)
-
-
-@always_inline
-def sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def mul(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(ftz(a), ftz(b)))
 
 
 @always_inline
@@ -92,21 +76,6 @@ def _f32(v: Int) -> Float32:
     if neg:
         return -r
     return r
-
-
-@always_inline
-def logf(a: Float32) -> Float32:
-    return ftz(identical_log(ftz(a)))
-
-
-@always_inline
-def expf(a: Float32) -> Float32:
-    return ftz(identical_exp(ftz(a)))
-
-
-@always_inline
-def sqrtf(a: Float32) -> Float32:
-    return ftz(identical_sqrt(ftz(a)))
 
 
 @always_inline

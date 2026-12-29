@@ -3440,14 +3440,14 @@ static F_CROSS_ENTROPY: FunctionCell = FunctionCell::new(c"cross_entropy");
 ///
 /// Its outputs: `y` (data). Optional arguments through [`LayerNormForward`].
 ///
-/// - `x`: float32 input.
+/// - `input`: float32 input.
 /// - `weight`: Elementwise scale of normalized_shape's size, or None.
 /// - `bias`: Elementwise shift of normalized_shape's size, or None.
-/// - `y`: Normalized output, float32, the shape of x.
+/// - `y`: Normalized output, float32, the shape of input.
 ///
-pub fn layer_norm_forward<'a>(x: impl Into<ArrayRef<'a>>) -> LayerNormForward<'a> {
+pub fn layer_norm_forward<'a>(input: impl Into<ArrayRef<'a>>) -> LayerNormForward<'a> {
     let mut call = FunctionCall::new();
-    call.array(c"x", x.into());
+    call.array(c"input", input.into());
     LayerNormForward { call }
 }
 
@@ -3458,7 +3458,7 @@ pub struct LayerNormForward<'a> {
 }
 
 impl<'a> LayerNormForward<'a> {
-    /// Trailing shape to normalize over; None is x's last dimension (default `None`).
+    /// Trailing shape to normalize over; None is input's last dimension (default `None`).
     pub fn normalized_shape(mut self, normalized_shape: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"normalized_shape", normalized_shape.into());
@@ -3524,18 +3524,18 @@ static F_LAYER_NORM_FORWARD: FunctionCell = FunctionCell::new(c"layer_norm_forwa
 ///
 /// Its outputs: `dx` (data), `dweight` (data), `dbias` (data). Optional arguments through [`LayerNormBackward`].
 ///
-/// - `dy`: Gradient of the output, the shape of x.
-/// - `x`: The forward input.
+/// - `dy`: Gradient of the output, the shape of input.
+/// - `input`: The forward input.
 /// - `weight`: The forward's scale, or None.
 /// - `bias`: The forward's shift, or None.
-/// - `dx`: Gradient with respect to x.
+/// - `dx`: Gradient with respect to input.
 /// - `dweight`: Gradient with respect to weight; absent without a weight (Python's None).
 /// - `dbias`: Gradient with respect to bias; absent without a bias (Python's None).
 ///
-pub fn layer_norm_backward<'a>(dy: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> LayerNormBackward<'a> {
+pub fn layer_norm_backward<'a>(dy: impl Into<ArrayRef<'a>>, input: impl Into<ArrayRef<'a>>) -> LayerNormBackward<'a> {
     let mut call = FunctionCall::new();
     call.array(c"dy", dy.into());
-    call.array(c"x", x.into());
+    call.array(c"input", input.into());
     LayerNormBackward { call }
 }
 
@@ -3546,7 +3546,7 @@ pub struct LayerNormBackward<'a> {
 }
 
 impl<'a> LayerNormBackward<'a> {
-    /// Trailing shape normalized over; None is x's last dimension (default `None`).
+    /// Trailing shape normalized over; None is input's last dimension (default `None`).
     pub fn normalized_shape(mut self, normalized_shape: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"normalized_shape", normalized_shape.into());
@@ -32202,6 +32202,13 @@ pub mod integrate {
             self
         }
 
+        /// How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. This library's own keyword; SciPy has none (default `None`).
+        pub fn adjoint(mut self, adjoint: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"adjoint", match adjoint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -32236,7 +32243,7 @@ pub mod integrate {
 
     static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding.
     ///
     /// Its outputs: `y` (data), `infodict` (data). Optional arguments through [`Odeint`].
     ///
@@ -41962,6 +41969,13 @@ pub mod interpolate {
             self
         }
 
+        /// Accepted for SciPy's signature: an infinity or NaN in the data is refused either way (default `False`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
         /// FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it (default `0`).
         pub fn task(mut self, task: i64) -> Self {
             let call = &mut self.call;
@@ -42064,6 +42078,13 @@ pub mod interpolate {
             self
         }
 
+        /// Accepted for SciPy's signature: an infinity or NaN in the data is refused either way (default `False`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -42144,6 +42165,13 @@ pub mod interpolate {
         pub fn k(mut self, k: i64) -> Self {
             let call = &mut self.call;
             call.value(c"k", Value::Int(k));
+            self
+        }
+
+        /// Accepted for SciPy's signature: an infinity or NaN in the data is refused either way (default `False`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
             self
         }
 
@@ -44457,8 +44485,8 @@ pub mod interpolate {
             fit_values: &[],
             keeps: &[],
             numbers: &[],
-            takes: &[c"method", c"bounds_error", c"fill_value", c"device"],
-            holds: &[c"points", c"values", c"method", c"bounds_error", c"fill_value", c"device"],
+            takes: &[c"method", c"bounds_error", c"fill_value", c"solver", c"solver_args", c"device"],
+            holds: &[c"points", c"values", c"method", c"bounds_error", c"fill_value", c"solver", c"solver_args", c"device"],
             defaults: &[],
         };
 
@@ -44481,8 +44509,8 @@ pub mod interpolate {
             fit_values: &[],
             keeps: &[],
             numbers: &[],
-            takes: &[c"rescale", c"device"],
-            holds: &[c"x", c"y", c"rescale", c"device"],
+            takes: &[c"rescale", c"tree_options", c"device"],
+            holds: &[c"x", c"y", c"rescale", c"tree_options", c"device"],
             defaults: &[],
         };
 
@@ -44538,11 +44566,11 @@ pub mod interpolate {
             name: "interpolate.UnivariateSpline",
             fit: Some(&super::F_UNIVARIATE_SPLINE_FIT),
             fit_arrays: &[c"x", c"y", c"w"],
-            fit_values: &[c"xb", c"xe", c"k", c"s", c"device"],
+            fit_values: &[c"xb", c"xe", c"k", c"s", c"check_finite", c"device"],
             keeps: &[c"t", c"c", c"k"],
             numbers: &[c"k"],
-            takes: &[c"xb", c"xe", c"k", c"s", c"ext", c"device"],
-            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"device"],
+            takes: &[c"xb", c"xe", c"k", c"s", c"ext", c"check_finite", c"device"],
+            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"check_finite", c"device"],
             defaults: &[ObjectRule { param: c"task", value: RuleValue::Count(1), when: None }],
         };
 
@@ -44550,11 +44578,11 @@ pub mod interpolate {
             name: "interpolate.InterpolatedUnivariateSpline",
             fit: Some(&super::F_INTERPOLATED_UNIVARIATE_SPLINE_FIT),
             fit_arrays: &[c"x", c"y", c"w"],
-            fit_values: &[c"xb", c"xe", c"k", c"device"],
+            fit_values: &[c"xb", c"xe", c"k", c"check_finite", c"device"],
             keeps: &[c"t", c"c", c"k"],
             numbers: &[c"k"],
-            takes: &[c"xb", c"xe", c"k", c"ext", c"device"],
-            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"device"],
+            takes: &[c"xb", c"xe", c"k", c"ext", c"check_finite", c"device"],
+            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"check_finite", c"device"],
             defaults: &[ObjectRule { param: c"task", value: RuleValue::Count(1), when: None }],
         };
 
@@ -44562,11 +44590,11 @@ pub mod interpolate {
             name: "interpolate.LSQUnivariateSpline",
             fit: Some(&super::F_LSQ_UNIVARIATE_SPLINE_FIT),
             fit_arrays: &[c"x", c"y", c"t", c"w"],
-            fit_values: &[c"xb", c"xe", c"k", c"device"],
+            fit_values: &[c"xb", c"xe", c"k", c"check_finite", c"device"],
             keeps: &[c"t", c"c", c"k"],
             numbers: &[c"k"],
-            takes: &[c"xb", c"xe", c"k", c"ext", c"device"],
-            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"device"],
+            takes: &[c"xb", c"xe", c"k", c"ext", c"check_finite", c"device"],
+            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"check_finite", c"device"],
             defaults: &[ObjectRule { param: c"task", value: RuleValue::Count(-1), when: None }],
         };
 
@@ -46001,7 +46029,7 @@ pub mod interpolate {
         }
 
         impl<'a> RegularGridInterpolator<'a> {
-            /// Its construction: the arrays here, `method`, `bounds_error`, `fill_value`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `method`, `bounds_error`, `fill_value`, `solver`, `solver_args`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(points: impl IntoIterator<Item = ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, RegularGridInterpolator<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_REGULARGRIDINTERPOLATOR);
                 for array in points { builder = builder.lend(c"points", array); }
@@ -46024,7 +46052,7 @@ pub mod interpolate {
             name: "at",
             cell: &super::F_INTERPN,
             arrays: &[c"points", c"values", c"xi"],
-            values: &[c"method", c"bounds_error", c"fill_value", c"device"],
+            values: &[c"method", c"bounds_error", c"fill_value", c"solver", c"solver_args", c"device"],
             own: &[OwnValue { name: c"method", target: c"method", falls: true }],
             answers: false,
             sets: &[],
@@ -46106,7 +46134,7 @@ pub mod interpolate {
         }
 
         impl<'a> NearestNDInterpolator<'a> {
-            /// Its construction: the arrays here, `rescale`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `rescale`, `tree_options`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, NearestNDInterpolator<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_NEARESTNDINTERPOLATOR);
                 builder = builder.lend(c"x", x.into());
@@ -46129,7 +46157,7 @@ pub mod interpolate {
             name: "at",
             cell: &super::F_NEAREST_ND_INTERPOLATOR,
             arrays: &[c"x", c"y", c"xi"],
-            values: &[c"rescale", c"eps", c"p", c"distance_upper_bound", c"workers", c"device"],
+            values: &[c"rescale", c"tree_options", c"eps", c"p", c"distance_upper_bound", c"workers", c"device"],
             own: &[OwnValue { name: c"eps", target: c"eps", falls: false }, OwnValue { name: c"p", target: c"p", falls: false }, OwnValue { name: c"distance_upper_bound", target: c"distance_upper_bound", falls: false }, OwnValue { name: c"workers", target: c"workers", falls: false }],
             answers: false,
             sets: &[],
@@ -46263,11 +46291,11 @@ pub mod interpolate {
 
         impl<'a> BarycentricInterpolator<'a> {
             /// Its construction: the arrays here, `axis`, `rng`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, wi: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, BarycentricInterpolator<'a>> {
+            pub fn builder(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, wi: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, BarycentricInterpolator<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_BARYCENTRICINTERPOLATOR);
                 builder = builder.lend(c"xi", xi.into());
                 builder = builder.lend(c"yi", yi.into());
-                builder = builder.lend(c"wi", wi.into());
+                if let Some(array) = wi { builder = builder.lend(c"wi", array); }
                 builder
             }
 
@@ -46481,7 +46509,7 @@ pub mod interpolate {
         }
 
         impl<'a> UnivariateSpline<'a> {
-            /// Its construction: the arrays here, `xb`, `xe`, `k`, `s`, `ext`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `xb`, `xe`, `k`, `s`, `ext`, `check_finite`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, UnivariateSpline<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_UNIVARIATESPLINE);
                 builder = builder.lend(c"x", x.into());
@@ -46634,7 +46662,7 @@ pub mod interpolate {
             name: "set_smoothing_factor",
             cell: &super::F_UNIVARIATE_SPLINE_FIT,
             arrays: &[c"x", c"y", c"w", c"t", c"c"],
-            values: &[c"xb", c"xe", c"k", c"s", c"task", c"device"],
+            values: &[c"xb", c"xe", c"k", c"s", c"check_finite", c"task", c"device"],
             own: &[OwnValue { name: c"s", target: c"s", falls: false }],
             answers: true,
             sets: &[],
@@ -46693,7 +46721,7 @@ pub mod interpolate {
         pub struct InterpolatedUnivariateSpline;
 
         impl InterpolatedUnivariateSpline {
-            /// Its construction: the arrays here, `xb`, `xe`, `k`, `ext`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `xb`, `xe`, `k`, `ext`, `check_finite`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, UnivariateSpline<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_INTERPOLATEDUNIVARIATESPLINE);
                 builder = builder.lend(c"x", x.into());
@@ -46710,7 +46738,7 @@ pub mod interpolate {
         pub struct LSQUnivariateSpline;
 
         impl LSQUnivariateSpline {
-            /// Its construction: the arrays here, `xb`, `xe`, `k`, `ext`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `xb`, `xe`, `k`, `ext`, `check_finite`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, UnivariateSpline<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_LSQUNIVARIATESPLINE);
                 builder = builder.lend(c"x", x.into());
@@ -56469,16 +56497,16 @@ pub mod manifold {
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
-    /// Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+    /// Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
     ///
     /// Its outputs: `embedding` (array). Optional arguments through [`SpectralEmbedding`].
     ///
-    /// - `A`: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed affinity that is not symmetric is averaged with its transpose, with a warning.
+    /// - `adjacency`: The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples); one that is not symmetric is averaged with its transpose, with a warning. With affinity='precomputed_nearest_neighbors' it holds distances, and with 'nearest_neighbors' or 'rbf' it is the data, (n_samples, n_features).
     /// - `embedding`: The embedding, n_samples x n_components, float32.
     ///
-    pub fn spectral_embedding<'a>(a: impl Into<ArrayRef<'a>>) -> SpectralEmbedding<'a> {
+    pub fn spectral_embedding<'a>(adjacency: impl Into<ArrayRef<'a>>) -> SpectralEmbedding<'a> {
         let mut call = FunctionCall::new();
-        call.array(c"A", a.into());
+        call.array(c"adjacency", adjacency.into());
         SpectralEmbedding { call }
     }
 
@@ -56489,17 +56517,17 @@ pub mod manifold {
     }
 
     impl<'a> SpectralEmbedding<'a> {
-        /// Dimension of the embedding (8 here, as cuML's) (default `8`).
+        /// Dimension of the embedding (default `8`).
         pub fn n_components(mut self, n_components: i64) -> Self {
             let call = &mut self.call;
             call.value(c"n_components", Value::Int(n_components));
             self
         }
 
-        /// How the graph is built, as in SpectralEmbedding (default `'nearest_neighbors'`).
-        pub fn affinity(mut self, affinity: &str) -> Self {
+        /// The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (default `None`).
+        pub fn eigen_solver(mut self, eigen_solver: Option<&str>) -> Self {
             let call = &mut self.call;
-            call.value(c"affinity", Value::Text(affinity.to_owned()));
+            call.value(c"eigen_solver", match eigen_solver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -56510,10 +56538,10 @@ pub mod manifold {
             self
         }
 
-        /// Neighbors per row; None uses max(n_samples // 10, 1) (default `None`).
-        pub fn n_neighbors(mut self, n_neighbors: Option<i64>) -> Self {
+        /// Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5 (default `'auto'`).
+        pub fn eigen_tol(mut self, eigen_tol: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"n_neighbors", match n_neighbors { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"eigen_tol", eigen_tol.into());
             self
         }
 
@@ -56528,6 +56556,20 @@ pub mod manifold {
         pub fn drop_first(mut self, drop_first: bool) -> Self {
             let call = &mut self.call;
             call.value(c"drop_first", Value::Bool(drop_first));
+            self
+        }
+
+        /// A Mojolearn parameter scikit-learn does not have: how the graph comes from the first argument. 'precomputed' (the default, scikit-learn's meaning): it is the graph. 'nearest_neighbors', 'rbf' and 'precomputed_nearest_neighbors' build it as SpectralEmbedding does (default `'precomputed'`).
+        pub fn affinity(mut self, affinity: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"affinity", Value::Text(affinity.to_owned()));
+            self
+        }
+
+        /// Neighbors per row of the affinities 'nearest_neighbors' and 'precomputed_nearest_neighbors'; None uses max(n_samples // 10, 1) (default `None`).
+        pub fn n_neighbors(mut self, n_neighbors: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_neighbors", match n_neighbors { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
@@ -67262,15 +67304,14 @@ pub mod model_selection {
     /// Its outputs: `scores` (data). Optional arguments through [`CrossValScore`].
     ///
     /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
-    /// - `y`: Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64).
+    /// - `y`: Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64); not given for an unsupervised estimator, which its own score or the scorer rates.
     /// - `groups`: Group ids for a splitter that reads them.
     /// - `scores`: One score per fold (float64).
     ///
-    pub fn cross_val_score<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> CrossValScore<'a> {
+    pub fn cross_val_score<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>) -> CrossValScore<'a> {
         let mut call = FunctionCall::new();
         call.value(c"estimator", estimator.into());
         call.array(c"X", x.into());
-        call.array(c"y", y.into());
         CrossValScore { call }
     }
 
@@ -67281,6 +67322,13 @@ pub mod model_selection {
     }
 
     impl<'a> CrossValScore<'a> {
+        /// the array `y` (labels).
+        pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"y", y.into());
+            self
+        }
+
         /// the array `groups` (F32/F64/I32/I64).
         pub fn groups(mut self, groups: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -75862,13 +75910,6 @@ pub mod importers {
         }
 
         impl<'a> Read<'a> {
-            /// Accepted for compatibility and not used: the library's own reader reads the file (default `None`).
-            pub fn binding(mut self, binding: impl Into<Value>) -> Self {
-                let call = &mut self.call;
-                call.value(c"binding", binding.into());
-                self
-            }
-
             /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
             pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
                 self.call.keyword(name, value.into());
@@ -76895,17 +76936,17 @@ pub mod training {
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
-    /// Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+    /// Linear layer without bias: input @ weight.T, as torch.nn.functional.linear(input, weight).
     ///
     /// Its outputs: `y` (data). Optional arguments through [`LinearForward`].
     ///
-    /// - `a`: (M, K) float32 input (any leading axes).
+    /// - `input`: (M, K) float32 input (any leading axes).
     /// - `weight`: (N, K) float32 weight, in torch's layout.
-    /// - `y`: (M, N) float32 (a's leading axes kept).
+    /// - `y`: (M, N) float32 (input's leading axes kept).
     ///
-    pub fn linear_forward<'a>(a: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>) -> LinearForward<'a> {
+    pub fn linear_forward<'a>(input: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>) -> LinearForward<'a> {
         let mut call = FunctionCall::new();
-        call.array(c"a", a.into());
+        call.array(c"input", input.into());
         call.array(c"weight", weight.into());
         LinearForward { call }
     }
@@ -76956,15 +76997,15 @@ pub mod training {
     /// Its outputs: `da` (data), `dweight` (data). Optional arguments through [`LinearBackward`].
     ///
     /// - `dc`: (M, N) gradient of the output.
-    /// - `a`: (M, K) forward input.
+    /// - `input`: (M, K) forward input.
     /// - `weight`: (N, K) forward weight.
-    /// - `da`: (M, K): the gradient of a.
+    /// - `da`: (M, K): the gradient of input.
     /// - `dweight`: (N, K): the gradient of weight.
     ///
-    pub fn linear_backward<'a>(dc: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>) -> LinearBackward<'a> {
+    pub fn linear_backward<'a>(dc: impl Into<ArrayRef<'a>>, input: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>) -> LinearBackward<'a> {
         let mut call = FunctionCall::new();
         call.array(c"dc", dc.into());
-        call.array(c"a", a.into());
+        call.array(c"input", input.into());
         call.array(c"weight", weight.into());
         LinearBackward { call }
     }
@@ -77010,17 +77051,17 @@ pub mod training {
 
     static F_LINEAR_BACKWARD: FunctionCell = FunctionCell::new(c"training.linear_backward");
 
-    /// RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+    /// RMS normalization of each row: weight * input / sqrt(mean(input**2) + eps).
     ///
     /// Its outputs: `y` (data). Optional arguments through [`RmsNormForward`].
     ///
-    /// - `x`: (M, D) float32 input.
+    /// - `input`: (M, D) float32 input.
     /// - `weight`: (D,) float32 scale.
     /// - `y`: (M, D) float32.
     ///
-    pub fn rms_norm_forward<'a>(x: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>, eps: f64) -> RmsNormForward<'a> {
+    pub fn rms_norm_forward<'a>(input: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>, eps: f64) -> RmsNormForward<'a> {
         let mut call = FunctionCall::new();
-        call.array(c"x", x.into());
+        call.array(c"input", input.into());
         call.array(c"weight", weight.into());
         call.value(c"eps", Value::Float(eps));
         RmsNormForward { call }
@@ -77072,15 +77113,15 @@ pub mod training {
     /// Its outputs: `dx` (data), `dweight` (data). Optional arguments through [`RmsNormBackward`].
     ///
     /// - `dy`: (M, D) gradient of the output.
-    /// - `x`: (M, D) forward input.
+    /// - `input`: (M, D) forward input.
     /// - `weight`: (D,) forward scale.
-    /// - `dx`: (M, D): the gradient of x.
+    /// - `dx`: (M, D): the gradient of input.
     /// - `dweight`: (D,): the gradient of weight.
     ///
-    pub fn rms_norm_backward<'a>(dy: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>, eps: f64) -> RmsNormBackward<'a> {
+    pub fn rms_norm_backward<'a>(dy: impl Into<ArrayRef<'a>>, input: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>, eps: f64) -> RmsNormBackward<'a> {
         let mut call = FunctionCall::new();
         call.array(c"dy", dy.into());
-        call.array(c"x", x.into());
+        call.array(c"input", input.into());
         call.array(c"weight", weight.into());
         call.value(c"eps", Value::Float(eps));
         RmsNormBackward { call }
@@ -79051,7 +79092,7 @@ pub mod optimize {
 
     static F_BASINHOPPING: FunctionCell = FunctionCell::new(c"optimize.basinhopping");
 
-    /// Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+    /// Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at the vertices of SciPy's triangulation of it (sampling_method='simplicial', the default): its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex whose value is below that of every vertex it shares an edge with starts a local search by L-BFGS-B, all of them at once, each in the box its neighbours span. With 'sobol' or 'halton' the points are n of that sequence (for 'sobol' rounded up to a power of 2), compared along the edges of their Delaunay complex, and a search stays inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
     ///
     /// Its outputs: `x` (data), `xl` (data), `fun` (data), `funl` (data), `success` (data), `message` (data), `nfev` (data), `nlfev` (data), `nljev` (data), `nlhev` (data), `nit` (data). Optional arguments through [`Shgo`].
     ///
@@ -79139,7 +79180,7 @@ pub mod optimize {
             self
         }
 
-        /// 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each (default `'sobol'`).
+        /// 'simplicial' (the default; at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each; or 'sobol' (at most 37 variables) or 'halton', both unscrambled (default `'simplicial'`).
         pub fn sampling_method(mut self, sampling_method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"sampling_method", Value::Text(sampling_method.to_owned()));
@@ -81815,7 +81856,7 @@ pub mod optimize {
 
     static F_FMIN_NCG: FunctionCell = FunctionCell::new(c"optimize.fmin_ncg");
 
-    /// Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
+    /// Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and SciPy's d, in Python a dict: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
     ///
     /// Its outputs: `x` (data), `f` (data), `grad` (data), `task` (data), `funcalls` (data), `nit` (data), `warnflag` (data). Optional arguments through [`FminLBfgsB`].
     ///
@@ -82792,7 +82833,7 @@ pub mod optimize {
 
     static F_BRACKET: FunctionCell = FunctionCell::new(c"optimize.bracket");
 
-    /// Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+    /// Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
     ///
     /// Its outputs: `x` (data), `cov_x` (data), `nfev` (data), `fvec` (data), `mesg` (data), `ier` (data). Optional arguments through [`Leastsq`].
     ///
@@ -83637,7 +83678,7 @@ pub mod optimize {
 
     static F_ROOT: FunctionCell = FunctionCell::new(c"optimize.root");
 
-    /// Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
+    /// Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it SciPy's infodict (nfev, njev, fvec, fjac, r, qtf, in Python a dict), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
     ///
     /// Its outputs: `x` (data), `nfev` (data), `njev` (data), `fvec` (data), `fjac` (data), `r` (data), `qtf` (data), `ier` (data), `mesg` (data). Optional arguments through [`Fsolve`].
     ///
@@ -84103,7 +84144,7 @@ pub mod optimize {
 
     static F_ROOT_SCALAR: FunctionCell = FunctionCell::new(c"optimize.root_scalar");
 
-    /// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    /// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Brentq`].
     ///
@@ -84211,7 +84252,7 @@ pub mod optimize {
 
     static F_BRENTQ: FunctionCell = FunctionCell::new(c"optimize.brentq");
 
-    /// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    /// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Bisect`].
     ///
@@ -84319,7 +84360,7 @@ pub mod optimize {
 
     static F_BISECT: FunctionCell = FunctionCell::new(c"optimize.bisect");
 
-    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names (for an array of starts, as SciPy does, root, converged and zero_der). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `zero_der` (data), `flag` (data), `method` (data). Optional arguments through [`Newton`].
     ///
@@ -156267,10 +156308,10 @@ pub mod stats {
 
         impl<'a> GaussianKde<'a> {
             /// Its construction: the arrays here, `bw_method`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(dataset: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, GaussianKde<'a>> {
+            pub fn builder(dataset: impl Into<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, GaussianKde<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_GAUSSIAN_KDE);
                 builder = builder.lend(c"dataset", dataset.into());
-                builder = builder.lend(c"weights", weights.into());
+                if let Some(array) = weights { builder = builder.lend(c"weights", array); }
                 builder
             }
 
@@ -158205,12 +158246,12 @@ pub mod stats {
 
         impl<'a> CensoredData<'a> {
             /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(uncensored: Option<ArrayRef<'a>>, left: Option<ArrayRef<'a>>, right: Option<ArrayRef<'a>>, interval: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, CensoredData<'a>> {
+            pub fn builder(uncensored: Option<ArrayRef<'a>>, left: Option<ArrayRef<'a>>, right: Option<ArrayRef<'a>>, interval: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, CensoredData<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_CENSOREDDATA);
                 if let Some(array) = uncensored { builder = builder.lend(c"uncensored", array); }
                 if let Some(array) = left { builder = builder.lend(c"left", array); }
                 if let Some(array) = right { builder = builder.lend(c"right", array); }
-                builder = builder.lend(c"interval", interval.into());
+                if let Some(array) = interval { builder = builder.lend(c"interval", array); }
                 builder
             }
 

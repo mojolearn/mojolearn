@@ -61,8 +61,8 @@ one-read-per-trial loop itself stays: Apple `identical` and the `fast`
 builds still take it (LBD_BATCH_ON is false there).
 """
 from max.gpu import block_idx, thread_idx, block_dim
-from std.memory import bitcast
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.float_bits import f32_of_int as _bits, int_of_f32 as _int
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.ops import FP, IP, ld, st, fm, fmad
@@ -167,16 +167,6 @@ def lbd_blocks(count: Int) -> Int:
 @always_inline
 def _team(lw: FP) -> Team:
     return team_at(Int(thread_idx.x), Int(block_dim.x), lw, 0, 0, 0)
-
-
-@always_inline
-def _bits(v: Int) -> Float32:
-    return bitcast[DType.float32](Int32(v))
-
-
-@always_inline
-def _int(v: Float32) -> Int:
-    return Int(bitcast[DType.int32](v))
 
 
 def lbd_start_kernel(lw: FP, p: Int32, tol: Float32, wf: IP, woff: Int32, nonce: Int32):

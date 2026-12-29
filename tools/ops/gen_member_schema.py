@@ -745,8 +745,10 @@ PARAM_KEYS = {
     # lane integ2: nn2b2 W2 (manifest only: a dict flattened into dotted keys, a list of dicts lifted into states of a
     # class); lm2b GEN 3 (a dict form delivered to a method's named array block: "delivered_by", the one name nn3 and
     # nn2b2 use too). audit w1104a: "python_kwargs" is gone: no Python class took the **kwargs it promised, so
-    # Adam(foreach=None) was Python's TypeError; those keywords stand in the signature now
-    "python_dict_flatten", "python_dict_lift", "delivered_by",
+    # Adam(foreach=None) was Python's TypeError; PyTorch's keywords stand in the signature now. "refused_keyword": a
+    # keyword the reference does not take either (SGD's dropout, world_size, amsgrad): in no signature and in no
+    # language's arguments (manifest_estimators reads the signature), refused by the C interface in the row's words
+    "refused_keyword", "python_dict_flatten", "python_dict_lift", "delivered_by",
     # lane w647 (PyTorch alignment, item 1 a / e): an "ignored" param that takes a tensor of the session OR a number
     # (torch.pow's exponent, torch.clamp's bounds): the core tells them apart by the value's kind at admission (an INT
     # the tensor's id, a FLOAT the number); manifest "reading": "tensor_or_number", where an adapter whose tensors
@@ -2435,6 +2437,9 @@ def check_wave1_param(e, p, t, where, ctx):
     if "c_added" in p and (not ctx["method"] or not isinstance(p["c_added"], str)
                            or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", p["c_added"])):
         problem(where, "c_added names the Python argument an adapter derives this C-only method keyword from")
+    if "refused_keyword" in p and (p["refused_keyword"] is not True or p.get("type") != "refuse_unless_default"
+                                   or ctx["method"]):
+        problem(where, "refused_keyword takes true, on a class's refuse_unless_default param")
     if "python_dict_flatten" in p and (p["python_dict_flatten"] is not True
                                        or "dict" not in str(p.get("value", "dict")).split("|") and t != "dict"):
         problem(where, "python_dict_flatten takes true, on a param taking a dict")
@@ -2930,7 +2935,8 @@ def check_estimator(e, file_doc):
     sig = [x for x in e["signature"] if x != "*"]
     # (w470, 2026-12-17: an alias fixes no param any more, so its signature is its parent's whole; the alias-fixed
     # names that left the signature here went with HostStandardScaler / HostMinMaxScaler)
-    if (e["signature"].count("*") > 1 or sorted(sig) != sorted(str(q.get("name")) for q in e["params"])
+    listed = [str(q.get("name")) for q in e["params"] if not (isinstance(q, dict) and q.get("refused_keyword"))]
+    if (e["signature"].count("*") > 1 or sorted(sig) != sorted(listed)
             or len(set(sig)) != len(sig)):
         problem(where, "signature %s names other parameters than params" % e["signature"])
     pending = "c_pending" in e

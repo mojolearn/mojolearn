@@ -17,6 +17,7 @@ from std.collections import Dict
 from core.idna_tables_generated import (
     IDNA_DECOMP, IDNA_CCC, IDNA_COMPOSE, IDNA_LOWER, IDNA_B3, IDNA_CATEGORY, IDNA_BIDI,
 )
+from core.same_ints import same_ints
 
 comptime _IDNA_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 # Hangul syllables (Unicode's algorithmic decomposition and composition)
@@ -331,15 +332,6 @@ def _nfkc(t: _IdnaTables, src: List[Int]) raises -> List[Int]:
     return dst^
 
 
-def _same(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(a label's code points)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
 # ------------------------------------------------------------------ nameprep (RFC 3491, CPython's stringprep)
 
 
@@ -363,7 +355,7 @@ def _map_b2(t: _IdnaTables, cp: Int, mut dst: List[Int]) raises:
     for i in range(len(b)):  # small-loop(one mapped code point's NFKC)
         _map_b3(t, b[i], bl)
     var c = _nfkc(t, bl)
-    var chosen = c.copy() if not _same(b, c) else al.copy()
+    var chosen = c.copy() if not same_ints(b, c) else al.copy()
     for i in range(len(chosen)):  # small-loop(the mapping's code points)
         dst.append(chosen[i])
 

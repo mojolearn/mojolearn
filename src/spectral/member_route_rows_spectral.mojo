@@ -37,6 +37,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
+from core.member_words_least import member_words_least
 # the metrics store table of the SpectralClustering member's resident scope (lane w74-tables)
 from metrics.metrics_store_ref import metrics_store_find
 from core.seam_metrics_store import seam_metrics_store_publish
@@ -155,19 +156,11 @@ def spectral_rows_route(family: Int, kind: Int, device: Int, mode: Int, vendor: 
     return plan^
 
 
-@always_inline
-def _grow(mut words: List[Float64], count: Int):
-    """`words` at least `count` long (the member's NEW layout ends in words the schema does not pack: reserved and
-    image words, 0 unless written below)."""
-    while len(words) < count:  # small-loop(at most a handful of trailing NEW words, once per construction)
-        words.append(0.0)
-
-
 def spectral_rows_words(family: Int, plan: MemberPlan, mut words: List[Float64]) raises:
     """The NEW word a Spectral member reads from its IMAGE, written into the schema's packed `words` once per
     construction (spec C20, route words; `plan` is `spectral_rows_route`'s): [11] the fit entry serves a dense
     affinity (SPECTRAL_CAP_DENSE of the fit entry's capability word, which is the route's: one entry here;
     spectral/spectral_member.mojo:394)."""
     if family == MEMBER_FAMILY_SPECTRAL:
-        _grow(words, 12)
+        member_words_least(words, 12)
         words[11] = 1.0 if (plan.route.flags & SPECTRAL_CAP_DENSE) != 0 else 0.0

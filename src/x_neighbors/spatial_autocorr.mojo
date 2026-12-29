@@ -51,6 +51,7 @@ from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_psort import ps_sort_pairs, PS_FILL_REPLICATES
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
+from core.nan_canon import nan_f32 as _nan
 from core.tails_d64 import d_gammaincc_f32  # lanes w530-t1 / w530-t2: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
 from x_prep.markers import _f32, rg_bh_part_unit, rg_bh_scan_unit, rg_adjust_unit, rg_bh_blocks, RG_ADJ_BONFERRONI
 from core.resample_index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
@@ -156,11 +157,6 @@ comptime SA_END = SA_BASE + 24
 @always_inline
 def _w(g: GA, word: Int) -> Int:
     return Int(_i(g, A_PAR).unsafe_load(word))
-
-
-@always_inline
-def _nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

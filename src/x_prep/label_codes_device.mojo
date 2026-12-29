@@ -13,10 +13,9 @@ from core.device_zero import enqueue_fill
 from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
 from core.label_encode_device import device_unique_inverse_resident
 from core.soft_f64 import sf64_from_f32
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
@@ -68,10 +67,6 @@ def ints_f32_kernel(src: _I32P, n: Int64, dst: _F32P):
     while i < Int(n):
         dst[unsafe_offset=i] = Float32(src[unsafe_offset=i])
         i += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def _grid(units: Int) -> Int:
-    return max(1, min((units + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 def label_codes_device(src: Int, n: Int, kind: Int, said_at: Int) raises -> Int:

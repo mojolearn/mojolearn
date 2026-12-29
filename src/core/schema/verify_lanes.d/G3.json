@@ -113,7 +113,7 @@
      "note": "layer_norm_backward without weight or bias (the plain form; the existing lane passes both), eps 1e-3, over the last axis of 2 x 3 values.",
      "function": "layer_norm_backward",
      "values": [{"key": "eps", "kind": "float", "number": 0.001}],
-     "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}, {"key": "input", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
 
     {"lane": "identity.x-metrics-classification-report.text", "old_case": "tools/identity_lanes/coverage.py:x-metrics-classification-report", "profile": "identity",
      "note": "metrics.classification_report's text form at four digits (the existing lane is the dict form).",

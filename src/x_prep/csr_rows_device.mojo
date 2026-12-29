@@ -8,10 +8,9 @@ moved, never computed. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from core.device_fold import device_exclusive_scan_total, scan_total_blocks
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 
@@ -36,10 +35,6 @@ def csr_rows_copy_kernel(starts: _I32P, columns: _U32P, values: _U32P, numbers: 
             new_columns[unsafe_offset=at + e] = columns[unsafe_offset=begin + e]
             new_values[unsafe_offset=at + e] = values[unsafe_offset=begin + e]
         i += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def _grid(units: Int) -> Int:
-    return max(1, min((units + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 def csr_rows_device(starts: Int, columns: Int, values: Int, n: Int, count: Int, numbers_at: Int, made_at: Int) raises -> Int:

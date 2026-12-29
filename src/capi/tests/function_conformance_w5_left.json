@@ -4,7 +4,7 @@
     {"function": "training.rms_norm_backward", "fixture": "core/schema/functions/nn_training.json rms_norm_backward (dy and x (M, D), weight (D,), eps required): M 2, D 2",
      "values": [{"key": "eps", "kind": "float", "number": 1e-6}],
      "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 1.0, 1.0]},
-                {"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]},
+                {"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]},
                 {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.5]}],
      "expect": [], "refusal": null},
     {"function": "image.rescale", "fixture": "core/schema/functions/image.json rescale (image, scale required): a 4 x 4 float32 image halved",

@@ -8,8 +8,8 @@ reduction is one thread's ascending loop: a row's mean and variance, a
 column's weight and bias gradients over rows. The backward is the
 reference's closed form dx = rstd (g - mean(g) - xhat mean(g xhat)) with
 g = dy w."""
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_rsqrt
+from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_rsqrt
 from core.fold32 import FOLD_L, tree32
 from max.gpu.primitives.warp import shuffle_xor
 
@@ -78,11 +78,6 @@ def ln_fold_rows(M: Int) -> Int:
     while r * r < M:
         r *= 2
     return r
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 @always_inline

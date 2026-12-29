@@ -42,6 +42,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse
 from core.member_lent import lent_len, lent_f64_ptr
+from core.member_words_least import member_words_least
 from core.cluster_member_words import member_words_append_f32, member_words_append_text
 from training.byte_lm_checkpoint_codec import ByteShape, byte_shape_default, byte_shape_of_words, byte_schedule_admit
 
@@ -129,12 +130,6 @@ def _parameter_f32(value: SchemaValue, total: Int, name: String, float32_only: B
     return out^
 
 
-def _grow(mut words: List[Float64], count: Int):
-    """`words` at least `count` long (the fixed words a tail follows), the words already packed kept."""
-    while len(words) < count:  # small-loop(the estimator's fixed words, once per pack)
-        words.append(0.0)
-
-
 def _append_bytes(mut words: List[Float64], bytes: List[UInt8]):
     """Append `bytes` packed eight per Float64 word (core/cluster_member_words.mojo `member_words_append_text`'s
     layout, for bytes that need not be UTF-8: a checkpoint's)."""
@@ -211,7 +206,7 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
     var devices = _devices_words(e, finals, validate, ok)
     if not ok:
         return
-    _grow(words, _TRAINER_WORDS)
+    member_words_least(words, _TRAINER_WORDS)
     schema_word_put(words, 8, Float64(len(spec)))
     schema_word_put(words, 9, -1.0 if awaiting else Float64(len(parameters)))
     schema_word_put(words, 10, Float64(schedule.byte_length()))
@@ -249,7 +244,7 @@ def byte_lm_inference_tails_hook(e: SchemaEstimator, at: Int, finals: List[Schem
         parameters = _parameter_f32(value, shape.n_total(), "parameters", False, validate, ok)
     if not ok:
         return
-    _grow(words, _INFERENCE_WORDS)
+    member_words_least(words, _INFERENCE_WORDS)
     schema_word_put(words, 3, Float64(len(spec)))
     schema_word_put(words, 4, -1.0 if awaiting else Float64(len(parameters)))
     words.resize(_INFERENCE_WORDS, 0.0)
@@ -322,7 +317,7 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
         devices = _devices_words(e, finals, validate, ok)
         if not ok:
             return
-    _grow(words, first)
+    member_words_least(words, first)
     schema_word_put(words, count_word, Float64(len(bytes)))
     if trainer:
         schema_word_put(words, _DEVICES_WORD, Float64(len(devices)))
@@ -352,12 +347,12 @@ def byte_lm_late_option_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVal
             word = -1.0
         elif value.kind == SCHEMA_VALUE_BOOL:
             word = 1.0 if value.number != 0.0 else 0.0
-        _grow(words, 7)
+        member_words_least(words, 7)
         schema_word_put(words, 6, word)
     elif name == "threaded":
         if value.kind == SCHEMA_VALUE_BOOL:
             word = 1.0 if value.number != 0.0 else 0.0
-        _grow(words, 2)
+        member_words_least(words, 2)
         schema_word_put(words, 1, word)
     elif name == "threads":
         if value.kind == SCHEMA_VALUE_NONE:
@@ -366,7 +361,7 @@ def byte_lm_late_option_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVal
             # an INT value's exact `integer` (its `number` when the caller gave no integers: capi value encoding)
             var count = Int(value.integer) if value.integer != 0 else Int(value.number)
             word = Float64(count) if (count >= 1 and count <= 1024) else 0.0
-        _grow(words, 3)
+        member_words_least(words, 3)
         schema_word_put(words, 2, word)
 
 

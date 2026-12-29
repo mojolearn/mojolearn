@@ -43,9 +43,9 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "neighbors.kneighbors_graph"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"n_neighbors\": 1, \"mode\": \"distance\"}"}, {"key": "inputs", "ref": "$q"}], "also": {"$g": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "neighbors.radius_neighbors_graph"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"radius\": 1.5, \"mode\": \"distance\"}"}, {"key": "inputs", "ref": "$q"}], "also": {"$w": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.expm_multiply"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@array\": [[0.0, 1.0], [0.0, 0.0]]}, \"B\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$b"}], "also": {"$e": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$c1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$h"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$h1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$m"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$m1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$c1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$h"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$h1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$m"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$m1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$c1"}, {"key": "tensors", "ref": "$h1"}, {"key": "tensors", "ref": "$m1"}, {"key": "tensors", "ref": "$g"}, {"key": "tensors", "ref": "$w"}, {"key": "tensors", "ref": "$e"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -66,7 +66,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "neighbors.kneighbors_graph"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"n_neighbors\": 1, \"mode\": \"distance\"}"}, {"key": "inputs", "ref": "$q"}], "also": {"$g": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "neighbors.radius_neighbors_graph"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"radius\": 1.5, \"mode\": \"distance\"}"}, {"key": "inputs", "ref": "$q"}], "also": {"$w": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.expm_multiply"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@array\": [[0.0, 1.0], [0.0, 0.0]]}, \"B\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$b"}], "also": {"$e": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$h"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$h"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]}
  ]}

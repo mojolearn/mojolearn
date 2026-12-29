@@ -8,12 +8,9 @@ These routines preserve the former buffer casts and public validation semantics.
 from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from core.admitted_input import admitted_cast_f32
+from core.pinned_scalar import pk_finite as scaler_finite
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
-
-
-def scaler_finite(value: Float32) -> Bool:
-    return (bitcast[DType.uint32](value) & UInt32(0x7f800000)) != UInt32(0x7f800000)
 
 
 def scaler_inf(value: Float32) -> Bool:

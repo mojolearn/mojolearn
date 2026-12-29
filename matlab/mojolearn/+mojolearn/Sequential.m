@@ -512,7 +512,8 @@ classdef Sequential < mojolearn.Model
 
         function varargout = rms_norm(obj, varargin)
             %RMS_NORM  The Python method rms_norm (keywords: eps). Append an RMS normalization over the last axis, x / sqrt(mean(x^2) + eps), with a learned scale. Returns the model.
-            %   eps: Added to the mean square; positive (int|float|bool|str|None|tuple|list, default 1e-06).
+            %   eps: Added to the mean square; positive. None is float32's machine epsilon, 2**-23
+            %     (int|float|bool|str|None|tuple|list, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rms_norm', varargin{:});
         end
 

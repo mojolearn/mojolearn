@@ -8,8 +8,8 @@
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 1.0, 0.0, 3.0, 0.0]}], "as": "$p"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.75, 0.0, 2.75, 0.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.kdtree_query"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"x\": {\"@input\": 1}, \"k\": [3, 1]}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$x"}], "also": {"$d": "field:outputs#0", "$i": "field:outputs#1"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$d1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$i"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$i1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$d1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$i"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$i1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$d1"}, {"key": "tensors", "ref": "$i1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -21,7 +21,7 @@
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 1.0, 0.0, 3.0, 0.0]}], "as": "$p"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.75, 0.0, 2.75, 0.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.kdtree_query"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"x\": {\"@input\": 1}, \"k\": 4, \"distance_upper_bound\": 2.0}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$x"}], "also": {"$i": "field:outputs#1"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$i"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$i1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$i"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$i1"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$i1"}], "digest": true}]},
 
   {"lane": "identity.w1024.kdtree-query-periodic", "profile": "identity",
@@ -34,8 +34,8 @@
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [3.75, 8.25]}], "as": "$x"},
              {"method": "function", "refusal": "Some input data are greater than the size of the periodic box.", "values": [{"key": "function", "kind": "str", "text": "spatial.kdtree_query"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"x\": {\"@input\": 1}, \"boxsize\": 4.0}"}, {"key": "inputs", "ref": "$o"}, {"key": "inputs", "ref": "$x"}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.kdtree_query"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"x\": {\"@input\": 1}, \"k\": 2, \"boxsize\": 4.0}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$x"}], "also": {"$d": "field:outputs#0", "$i": "field:outputs#1"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$d1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$i"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$i1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$d1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$i"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$i1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$d1"}, {"key": "tensors", "ref": "$i1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -61,7 +61,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.5, 0.0, 1.5, 0.0, 9.0, 9.0]}], "as": "$o"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.kdtree_query_pairs"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"r\": {\"@array\": [2.0]}}"}, {"key": "inputs", "ref": "$p"}], "also": {"$q": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.kdtree_query_ball_tree"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"other\": {\"@input\": 1}, \"r\": {\"@array\": [1.0]}}"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$o"}], "also": {"$r": "field:outputs#0", "$b": "field:outputs#1"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$q"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$q1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$q"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$q1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$q1"}, {"key": "tensors", "ref": "$r"}, {"key": "tensors", "ref": "$b"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

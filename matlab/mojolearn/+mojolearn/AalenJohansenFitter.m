@@ -6,9 +6,9 @@ classdef AalenJohansenFitter < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     alpha: The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (float, default 0.05).
 %     jitter_level: Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative (float, default 0.0001).
 %     seed: Accepted for lifelines compatibility and fixed: nothing is drawn. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     alpha: The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (float, default 0.05).
 %     calculate_variance: Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes) (bool, default true).
 %     device: Where the computation runs: the installation's device (None), the GPU or the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: cumulative_density_at_times

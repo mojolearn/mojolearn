@@ -50,7 +50,6 @@ there first (device to host to device, the same bytes) under the same
 handle, so a handle never runs on a device the caller did not select.
 """
 from core.resident_upload_count import RUC_KNN_INDEX, resident_upload_note
-from std.atomic import Atomic, Ordering
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx, neural_device_plan
@@ -83,7 +82,7 @@ from neighbors.impl.detail.knn_brute_force import (
     KnnIndexCache,
     METRIC_FROM_IS_SQRT,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
 struct ResidentKnnIndex(Movable):
@@ -241,18 +240,12 @@ comptime KNN_INDEX_REGISTRY = SharedSlot[KnnIndexRegistry, ( "MojolearnKnnReside
 
 def _registry_lock(state: Pointer[KnnIndexRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _registry_unlock(state: Pointer[KnnIndexRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _registry() raises -> Pointer[KnnIndexRegistry, MutAnyOrigin]:

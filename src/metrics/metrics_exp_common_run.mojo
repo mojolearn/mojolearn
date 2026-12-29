@@ -20,41 +20,6 @@ from metrics.metric_side_run import side_mapped, side_own_classes # lane w708c
 comptime MX_NONE = -1
 
 
-def mx_nan() -> Float64:
-    return bitcast[DType.float64](UInt64(0x7FF8000000000000))
-
-
-def mx_inf() -> Float64:
-    return bitcast[DType.float64](UInt64(0x7FF0000000000000))
-
-
-def mx_isnan(x: Float64) -> Bool:
-    return x != x
-
-
-def mx_isinf(x: Float64) -> Bool:
-    return x == x and x - x != 0.0
-
-
-def mx_class_code(kind: Int, item: Int) -> String:
-    """The `array.array` code holding one class item of a label buffer."""
-    if kind == 1:  # signed
-        if item == 1:
-            return "b"
-        if item == 2:
-            return "h"
-        if item == 4:
-            return "i"
-        return "q"
-    if item == 1:
-        return "B"
-    if item == 2:
-        return "H"
-    if item == 4:
-        return "I"
-    return "Q"
-
-
 # Moved verbatim from bindings/metrics_exp_cluster_run.mojo (lane bindings-inline, 2026-11-22).
 # RUN part of bindings/metrics_exp_cluster.mojo: typed Mojo only (no Python
 # imports). The binary64 epilogue of NMI and AMI.

@@ -109,12 +109,14 @@ classdef DecisionTreeRegressor < mojolearn.Model
         end
 
         function varargout = apply(obj, varargin)
-            %APPLY  The Python method apply. The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.
+            %APPLY  The Python method apply (keywords: check_input). The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.
+            %   check_input: Accepted for scikit-learn's signature; X is always checked (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply', varargin{:});
         end
 
         function varargout = decision_path(obj, varargin)
-            %DECISION_PATH  The Python method decision_path. The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit.
+            %DECISION_PATH  The Python method decision_path (keywords: check_input). The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit.
+            %   check_input: Accepted for scikit-learn's signature; X is always checked (bool, default true).
             %   Returns indices: The node ids each row passes, row after row, root first.
             %   Returns indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples +
             %     1 values).

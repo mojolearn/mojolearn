@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -11852,7 +11852,7 @@
+@@ -11969,7 +11969,7 @@
        a search: every candidate, at its fit and where its folds score it (`_search_slot_bit`; lane w1073: RFECV's and the
        sequential selector's folds, which are a search's, gathered host rows).
      A few compares an estimator, once per capability question and per fit given a slot."""
@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +    if not member_handoff_route(call[].route) or call[].state != 0:  # SABOTAGE w1042a-composed-fit-home: fitted on host rows
          return 0
      var kind = slot[].kind
-     if _pipe_kind(kind):
+     if slot[].adopts == META_ADOPTS_FROZEN:

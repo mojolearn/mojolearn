@@ -11,9 +11,10 @@ The cases are independent units and run across the native host worker pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
+from core.same_ints import same_ints
 from x_cnn.conv_run import (
     ConvGeom, conv_run_check_config, conv_run_pad_code, conv_run_check_padding_mode, conv_run_text_pads,
-    conv_run_size_pads, conv_run_explicit, conv_run_conv_pad, conv_run_fan, conv_run_bound, conv_run_same_shape,
+    conv_run_size_pads, conv_run_explicit, conv_run_conv_pad, conv_run_fan, conv_run_bound,
     conv_run_words, conv_run_padded, conv_run_out, conv_run_check_rank, conv_run_check_channels, conv_run_check_grad,
     conv_run_check_weight, conv_run_pad_params, conv_run_mw, conv_run_group_prm, conv_run_row_width,
     conv_run_tail_size, conv_run_spatial, conv_run_check_ncl, conv_run_check_ncl_grad, conv_run_four, conv_run_three,
@@ -90,8 +91,8 @@ def run_case(unit: Int) raises:
         require(conv_run_fan(8, 2, [3, 3]) == 36, "fan")
         require(conv_run_bound(4) == 0.5, "init bound")
     elif unit == 6:
-        require(conv_run_same_shape([2, 3], [2, 3]), "same shape")
-        require(not conv_run_same_shape([2, 3], [2, 4]) and not conv_run_same_shape([2], [2, 1]), "different shape")
+        require(same_ints([2, 3], [2, 3]), "same shape")
+        require(not same_ints([2, 3], [2, 4]) and not same_ints([2], [2, 1]), "different shape")
     elif unit == 7:
         var w = conv_run_words(ConvGeom(2, 3, 5, 1, 2, 1, 0, 1, 1, 8, False), [2, 4, 10, 12])
         require(len(w) == 16 and w[0] == 2 and w[1] == 2 and w[2] == 10 and w[3] == 12 and w[4] == 4, "words head")

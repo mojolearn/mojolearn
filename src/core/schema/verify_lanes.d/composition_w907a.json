@@ -52,7 +52,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression"}], "also": {"$new": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@input\": 1}, {\"@input\": 2}]"}, {"key": "inputs", "ref": "$new"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}], "also": {"$line": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "inspection.partial_dependence"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@input\": 1}, [0]]"}, {"key": "inputs", "ref": "$line"}, {"key": "inputs", "ref": "$x"}], "also": {"$mean": "field:outputs#1"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$mean"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$p1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$mean"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$p1"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$p1"}], "as": "$prog"},
              {"on": "$prog", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w907a-lent-fit.prog"}]},
              {"method": "load_program", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w907a-lent-fit.prog"}], "as": "$loaded"},

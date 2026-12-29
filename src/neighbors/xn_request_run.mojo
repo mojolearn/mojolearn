@@ -46,3 +46,13 @@ def xn_scratch_f32(count: Int) -> List[Float32]:
 def xn_scratch_i32(count: Int) -> List[Int32]:
     """Zeroed int32 scratch of `count` words (one word for an empty span)."""
     return List[Int32](length=max(count, 1), fill=Int32(0))
+
+
+def xn_f32_at(values: List[Float32]) -> Int:
+    """The address of `values`' first word, for a request: the caller names `values` again after the operation."""
+    return Int(values.unsafe_ptr())
+
+
+def xn_i32_at(values: List[Int32]) -> Int:
+    """`xn_f32_at` of int32 words."""
+    return Int(values.unsafe_ptr())

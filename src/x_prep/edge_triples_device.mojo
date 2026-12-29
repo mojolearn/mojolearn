@@ -11,10 +11,9 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
 
 from core.device_zero import enqueue_fill
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 #: the descriptor's layouts (core/sparse_admit.mojo SPARSE_CSR 1, SPARSE_CSC 2, SPARSE_COO 3)
@@ -63,10 +62,6 @@ def edge_triples_kernel(values: _F32P, indices: _I32P, pointers: _I32P, layout: 
         dst[unsafe_offset=Int(stored) + e] = Float32(col)
         dst[unsafe_offset=2 * Int(stored) + e] = values[unsafe_offset=e]
         e += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def _grid(units: Int) -> Int:
-    return max(1, min((units + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 def edge_triples_device(values: Int, indices: Int, pointers: Int, layout: Int, n: Int, stored: Int) raises -> Int:

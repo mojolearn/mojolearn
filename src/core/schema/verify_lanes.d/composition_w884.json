@@ -61,7 +61,7 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 5.0, 7.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.wavedec"}, {"key": "arguments", "kind": "str", "text": "{\"data\": {\"@input\": 0}, \"wavelet\": \"haar\", \"level\": 2}"}, {"key": "inputs", "ref": "$x"}], "also": {"$a2": "field:outputs#0", "$d2": "field:outputs#1", "$d1": "field:outputs#2"}},
-             {"method": "scale", "values": [{"key": "x", "ref": "$d1"}, {"key": "factor", "kind": "float", "number": 0.0}], "as": "$none"},
+             {"method": "scale", "values": [{"key": "input", "ref": "$d1"}, {"key": "factor", "kind": "float", "number": 0.0}], "as": "$none"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.waverec"}, {"key": "arguments", "kind": "str", "text": "{\"coeffs\": {\"@input\": [0, 1, 2]}, \"wavelet\": \"haar\"}"}, {"key": "inputs", "ref": "$a2"}, {"key": "inputs", "ref": "$d2"}, {"key": "inputs", "ref": "$none"}], "also": {"$y": "field:outputs#0"}},
              {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}]},
 

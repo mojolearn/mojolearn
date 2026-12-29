@@ -63,11 +63,12 @@ is live and their bytes fit the cap), and the lease's close frees them with
 its fitted copies. They are not in the LRU byte count: one per live model,
 bounded by the cap each.
 """
-from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.ctx_key import ctx_cache_key
 from core.query_x_held import QueryXBuffers
 from core.fold_x_device import fold_x_fill
+from core.same_ints import same_ints
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
 
 # Slots per lease: one per fitted machine of a model. A model with more
 # machines than this keeps the per-call upload for the rest (a key-space
@@ -172,18 +173,12 @@ comptime _StorePtr = Pointer[FittedResidentStore, MutAnyOrigin]
 
 def _store_lock(store: _StorePtr):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _store_unlock(store: _StorePtr):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def fitted_lease_open(store: _StorePtr) raises -> Int:
@@ -300,15 +295,6 @@ def _upload_all(ctx: DeviceContext, srcs: List[Int], counts: List[Int]) raises -
     return bufs^
 
 
-def _same_words(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # driver-loop: over the model's fitted arrays (a handful of address words)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
 def _slot_state_locked(store: _StorePtr, key: Int, device: Int, srcs: List[Int], counts: List[Int]) -> Int:
     """0: no entry; 1: an entry mirroring exactly these arrays on this
     context; 2: a stale entry (caller holds the lock)."""
@@ -316,7 +302,7 @@ def _slot_state_locked(store: _StorePtr, key: Int, device: Int, srcs: List[Int],
         return 0
     try:
         ref entry = store[].entries[key]
-        if entry.device == device and _same_words(entry.srcs, srcs) and _same_words(entry.counts, counts):
+        if entry.device == device and same_ints(entry.srcs, srcs) and same_ints(entry.counts, counts):
             return 1
     except:
         return 0

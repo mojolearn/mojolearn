@@ -8,7 +8,7 @@ the publication of its outputs into the caller's buffers. Both tables use it: th
 column). The door (bindings/mixedmodels_gee_door.mojo) hands the words over with the GIL released (the shared
 native descriptor transport, core/native_descriptor_abi.mojo; astro/plan.mojo's form). Typed Mojo only, no Python,
 no GPU import, no module state."""
-from mixedmodels.common import F64P, I32P, MmLayout, mm_layout
+from mixedmodels.common import I32P, MmLayout, mm_f64_at as _f64, mm_layout
 from mixedmodels.gee import GeeFit
 from mixedmodels.lmm import LmmFit, lmm_packed
 from mixedmodels.glmm import GlmmFit
@@ -65,11 +65,6 @@ comptime GW_LEN = 14
 comptime GF_CTOL = 0
 comptime GF_SCALING = 1
 comptime GF_LEN = 2
-
-
-@always_inline
-def _f64(address: Int) -> F64P:
-    return F64P(unsafe_from_address=address)
 
 
 def gee_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:

@@ -5,8 +5,9 @@
 \description{Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients. The estimator SGD of the mojolearn core.}
 \usage{
 sgd(params = NULL, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0,
-    nesterov = FALSE, ..., maximize = FALSE, accumulation_steps = 1, resident = NULL,
-    numeric_mode = NULL, device = NULL, module = NULL, groups = NULL)
+    nesterov = FALSE, ..., maximize = FALSE, foreach = NULL, differentiable = FALSE,
+    fused = NULL, accumulation_steps = 1, resident = NULL, numeric_mode = NULL,
+    device = NULL, module = NULL, groups = NULL)
 }
 \arguments{
 \item{params}{float32, float16 or bfloat16 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (default NULL).}
@@ -16,6 +17,9 @@ sgd(params = NULL, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0
 \item{weight_decay}{L2 penalty, added to the gradient (default 0.0).}
 \item{nesterov}{Nesterov momentum; needs momentum > 0 and dampening == 0 (default FALSE).}
 \item{maximize}{Maximize the objective (the gradient's sign flipped inside the step) (default FALSE).}
+\item{foreach}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
+\item{differentiable}{Must be False: the update is not recorded for autograd (default FALSE).}
+\item{fused}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
 \item{accumulation_steps}{Microbatches combined by step_accumulated; a power of two >= 1 (default 1).}
 \item{resident}{Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays (default NULL).}
 \item{numeric_mode}{Numeric mode: None or this library's own. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

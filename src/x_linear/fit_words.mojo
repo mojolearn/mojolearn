@@ -15,12 +15,12 @@ from core.admitted_weights import WEIGHTS_WORDS_NONFINITE
 from core.device_route import DeviceRoute
 from core.member_class_weight_there import member_class_counts_there
 from core.member_device_io import (
-    MemberBlockParts, MemberHandoff, member_handoff_adopt, member_handoff_block, member_handoff_class_rows,
+    MemberBlockParts, member_handoff_adopt, member_handoff_block, member_handoff_class_rows,
     member_handoff_class_weight_rows, member_handoff_columns, member_handoff_input, member_handoff_new,
-    member_handoff_rows_at, member_handoff_weight_marks, member_word_view, member_x_word,
+    member_handoff_rows_at, member_handoff_weight_marks, member_word_view,
     HANDED_W_NONFINITE, HANDED_W_POSITIVE,
 )
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_left_keep
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_linear.linear_entry_table_ext import XL_FOLD_IDS_ADDRESSES, XL_FOLD_IDS_INTS, XL_OP_FOLD_IDS
@@ -29,36 +29,30 @@ from x_linear.linear_entry_table_ext import XL_FOLD_IDS_ADDRESSES, XL_FOLD_IDS_I
 comptime _TRAIN_MARK = 0x3F800000
 
 
-def fw_keep(mut held: List[MemberLeft], var slot: MemberHandoff) -> Int:
-    """`held` owns `slot` from here on; the word an entry reads it by."""
-    var word = member_x_word(slot.view())
-    held.append(MemberLeft(slot^))
-    return word
-
-
 def fw_block(route: DeviceRoute, parts: MemberBlockParts, mut held: List[MemberLeft]) raises -> Int:
     """The word of `parts` laid one behind another in one slot."""
-    return fw_keep(held, member_handoff_block(route, parts))
+    return member_left_keep(held, member_handoff_block(route, parts))
 
 
 def fw_placed(route: DeviceRoute, word: Int, count: Int, mut held: List[MemberLeft]) raises -> Int:
     """`count` words as a slot's: `word` itself where it names one, else one upload of the host words there."""
     if word < 0:
         return word
-    return fw_keep(held, member_handoff_input(route, word, count, 1))
+    return member_left_keep(held, member_handoff_input(route, word, count, 1))
 
 
 def fw_rows(route: DeviceRoute, word: Int, n: Int, width: Int, rows: Int, count: Int,
             mut held: List[MemberLeft]) raises -> Int:
     """The `count` rows (int64 row numbers at the host address `rows`) of the slot of n x `width` words `word` names."""
-    return fw_keep(held, member_handoff_rows_at(member_handoff_adopt(route, member_word_view(word, n, width)), rows, count))
+    return member_left_keep(
+        held, member_handoff_rows_at(member_handoff_adopt(route, member_word_view(word, n, width)), rows, count))
 
 
 def fw_column(route: DeviceRoute, word: Int, n: Int, width: Int, column: Int, mut held: List[MemberLeft]) raises -> Int:
     """One target of the slot of n x `width` targets `word` names, n words of its own (one target: the slot itself)."""
     if width == 1:
         return word
-    var own = fw_keep(held, member_handoff_new(route, n, 1))
+    var own = member_left_keep(held, member_handoff_new(route, n, 1))
     var columns: List[Int32] = [Int32(column)]
     member_handoff_columns(route, member_word_view(word, n, width), columns, member_word_view(own, n, 1), 0, 1.0)
     return own
@@ -108,7 +102,7 @@ struct XlFoldSides(Movable):
         if not any_large:
             raise Error("ValueError: n_splits=" + String(folds) + " cannot be greater than the number of members in each "
                 + "class.")
-        self.ids = fw_keep(held, member_handoff_new(route, n, 1))
+        self.ids = member_left_keep(held, member_handoff_new(route, n, 1))
         var addresses: Array[Int, XL_FOLD_IDS_ADDRESSES] = [codes, self.ids]
         var ints: Array[Int, XL_FOLD_IDS_INTS] = [n, k, folds]
         var floats: Array[Float64, 0] = []
@@ -130,10 +124,10 @@ struct XlFoldSides(Movable):
         var source = member_handoff_adopt(route, member_word_view(word, self.n, width))
         if test:
             var ids = member_handoff_adopt(route, member_word_view(self.ids, self.n, 1))
-            return fw_keep(held, member_handoff_class_rows(source, ids, self.turned))
+            return member_left_keep(held, member_handoff_class_rows(source, ids, self.turned))
         if len(self.marks) == 0:
             var table = List[Float32](length=len(self.sizes), fill=Float32(1.0))
             table[self.turned] = Float32(0.0)
             self.marks.append(
                 MemberLeft(member_handoff_class_weight_rows(route, member_word_view(self.ids, self.n, 1), table, -1)))
-        return fw_keep(held, member_handoff_class_rows(source, self.marks[0].slot, _TRAIN_MARK))
+        return member_left_keep(held, member_handoff_class_rows(source, self.marks[0].slot, _TRAIN_MARK))

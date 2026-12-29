@@ -23,6 +23,7 @@ same on Apple, NVIDIA, AMD and the host column. Bits change against nothing: the
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, portable_sinf, portable_cosf
+from core.pinned_scalar import pk_finite as img_finite
 
 comptime ImgF32Ptr = MutPointer[Float32, MutAnyOrigin]
 comptime ImgI32Ptr = MutPointer[Int32, MutAnyOrigin]
@@ -128,11 +129,6 @@ def img_floor(x: Float32) -> Int:
 def img_trunc(x: Float32) -> Float32:
     """C's `(npy_intp)x` of a finite x, as a float."""
     return Float32(Int(x))
-
-
-@always_inline
-def img_finite(x: Float32) -> Bool:
-    return (bitcast[DType.uint32](x) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 # ---------------------------------------------------------------------------------------------------- coordinates

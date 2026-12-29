@@ -9,7 +9,7 @@
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [10.0, 100.0, 1000.0]}], "as": "$w"},
              {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$x"}], "as": "$xx"},
              {"method": "mul", "values": [{"key": "input", "ref": "$xx"}, {"key": "other", "ref": "$w"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad_tensor", "values": [{"key": "h", "ref": "$x"}], "as": "$g"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.5, 0.5, 0.5]}], "as": "$half"},

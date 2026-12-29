@@ -54,6 +54,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray, result_at, result_release
+from core.same_ints import same_ints
 from core.tails_request import TAILS_WHERE_OPERATION
 from core.ufunc_where import where_bits, where_plan
 from std.memory import bitcast
@@ -330,15 +331,6 @@ def _broadcast(shapes: List[List[Int]]) raises -> List[Int]:
     return out^
 
 
-def _same(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for k in range(len(a)):  # small-loop(an array's axes)
-        if a[k] != b[k]:
-            return False
-    return True
-
-
 @always_inline
 def _dtype_at(slot: Int) -> Int:
     """The request's dtype word of an operand slot (slot 5, a third shape, is lent in `out`'s words)."""
@@ -396,7 +388,7 @@ def _put_operand_at(mut plan: List[UInt64], base: Int, shape: List[Int], dtype: 
     if count == 1:
         plan[base + TP_MODE] = UInt64(TM_ONE)
         return
-    if _same(shape, result_shape):
+    if same_ints(shape, result_shape):
         plan[base + TP_MODE] = UInt64(TM_SAME)
         return
     plan[base + TP_MODE] = UInt64(TM_BROADCAST)
@@ -492,7 +484,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         var with_out = shapes.copy()
         with_out.append(given.copy())
         var joint = _broadcast(with_out)
-        if not _same(joint, given):
+        if not same_ints(joint, given):
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(given)
                         + " doesn't match the broadcast shape " + _np_shape(joint))
         # (lane w701b: a device tensor's word carries core/device_write.mojo DEVICE_ARRAY_BIT, handed to the compute
@@ -567,7 +559,7 @@ def _land_kept_there(op: Int, a: F5IntPtr, q: F5IntPtr, mut addresses: List[Int]
     var item = 4 if dtype == MEMBER_F32 else 8
     var both: List[List[Int]] = [dims.copy(), mask.copy()]
     var shape = _broadcast(both)
-    if not _same(shape, dims):
+    if not same_ints(shape, dims):
         raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
                     + " doesn't match the broadcast shape " + _np_shape(shape))
     var made = LentAnswers(True)
@@ -645,7 +637,7 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
         shapes.append(dims.copy())
         shapes.append(mask.copy())
         var shape = _broadcast(shapes)
-        if keep and not _same(shape, dims):
+        if keep and not same_ints(shape, dims):
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
                         + " doesn't match the broadcast shape " + _np_shape(shape))
         if not keep and not there:

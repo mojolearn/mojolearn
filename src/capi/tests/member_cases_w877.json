@@ -50,7 +50,7 @@
    "calls": [
      {"method": "tensor", "as": "$w", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
      {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "signal.medfilt"}, {"key": "arguments", "kind": "str", "text": "{\"volume\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$w.result", "kind": "tensors"}]},
-     {"method": "mean", "as": "$m", "values": [{"key": "x", "from": "$f.outputs", "kind": "int"}]},
+     {"method": "mean", "as": "$m", "values": [{"key": "input", "from": "$f.outputs", "kind": "int"}]},
      {"method": "backward", "values": [{"key": "loss", "from": "$m.result", "kind": "int"}],
       "refusal": {"contains": "the function 'signal.medfilt' has no derivative rule"}}
    ]},
@@ -84,7 +84,7 @@
       "expect": [{"of": "array", "dtype": "I64", "shape": [0]}]},
      {"method": "numpy", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
       "expect": [{"of": "array", "dtype": "I32", "shape": [0]}]},
-     {"method": "detach", "values": [{"key": "x", "from": "$f.outputs", "kind": "int"}],
+     {"method": "detach", "values": [{"key": "input", "from": "$f.outputs", "kind": "int"}],
       "refusal": {"contains": "a tensor of no element (a function's empty answer)"}}
    ]},
   {"name": "w877_reset_clears_the_function_report",

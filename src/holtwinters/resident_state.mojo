@@ -24,7 +24,6 @@ trend and season words (`holtwinters_forecast_ptr`), and with the identity
 trace on the forecast runs `holtwinters_forecast_ptr` itself over a host copy
 of the same words: the bits are the per-call path's.
 """
-from std.atomic import Atomic, Ordering
 from std.memory import unsafe_memcpy
 
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -34,7 +33,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from holtwinters.impl.holtwinters import forecast
 from holtwinters.impl.tsa.holtwinters_params import SEASONAL_ADDITIVE, seasonal_from_name, hw_packed_len
 from holtwinters.estimator import hw_predict_in_sample_kernel, HW_PREDICT_TPB, holtwinters_forecast_ptr
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 # The context slot of holtwinters/estimator.mojo `_DEVCTX_SLOT`: resident
 # entries and the per-call path share one process context.
@@ -108,18 +107,12 @@ def _registry() raises -> Pointer[HWResidentRegistry, MutAnyOrigin]:
 
 def _lock(state: Pointer[HWResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _unlock(state: Pointer[HWResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 struct _HWView(Movable):

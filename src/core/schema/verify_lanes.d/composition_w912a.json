@@ -16,10 +16,10 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "medimg.compute_average_surface_distance"}, {"key": "arguments", "kind": "str", "text": "{\"y_pred\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"include_background\": true, \"symmetric\": true}"}, {"key": "inputs", "ref": "$d"}, {"key": "inputs", "ref": "$y"}], "also": {"$a": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ndimage.sum_labels"}, {"key": "arguments", "kind": "str", "text": "{\"input\": {\"@input\": 0}, \"labels\": {\"@input\": 1}, \"index\": [0, 1]}"}, {"key": "inputs", "ref": "$y"}, {"key": "inputs", "ref": "$l"}], "also": {"$s": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "medimg.get_confusion_matrix"}, {"key": "arguments", "kind": "str", "text": "{\"y_pred\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"include_background\": true}"}, {"key": "inputs", "ref": "$d"}, {"key": "inputs", "ref": "$y"}], "also": {"$c": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$h"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$h1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$p"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$p1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$a"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$a1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$c4"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$h"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$h1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$p"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$p1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$a"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$a1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$c4"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$m"}, {"key": "tensors", "ref": "$h1"}, {"key": "tensors", "ref": "$p1"}, {"key": "tensors", "ref": "$a1"}, {"key": "tensors", "ref": "$s"}, {"key": "tensors", "ref": "$c4"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -120,7 +120,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.aaa_evaluate"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}, \"support_points\": {\"@array\": [0.0, 1.0]}, \"support_values\": {\"@array\": [1.0, 3.0]}, \"weights\": {\"@array\": [1.0, -1.0]}}"}, {"key": "inputs", "ref": "$q"}], "also": {"$fr": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.barycentric_interpolate"}, {"key": "arguments", "kind": "str", "text": "{\"xi\": {\"@array\": [0.0, 1.0, 2.0]}, \"yi\": {\"@input\": 0}, \"x\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$b"}, {"key": "inputs", "ref": "$q"}], "also": {"$pb": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.make_splprep"}, {"key": "arguments", "kind": "str", "text": "{\"x\": [{\"@input\": 0}, {\"@input\": 1}], \"k\": 1}"}, {"key": "inputs", "ref": "$cx"}, {"key": "inputs", "ref": "$cy"}], "also": {"$cc": "field:outputs#1", "$cu": "field:outputs#3"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$cc"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$c6"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$cc"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$c6"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$sc"}, {"key": "tensors", "ref": "$dc"}, {"key": "tensors", "ref": "$sv"}, {"key": "tensors", "ref": "$tv"}, {"key": "tensors", "ref": "$pl"}, {"key": "tensors", "ref": "$re"}, {"key": "tensors", "ref": "$rc"}, {"key": "tensors", "ref": "$fr"}, {"key": "tensors", "ref": "$pb"}, {"key": "tensors", "ref": "$c6"}, {"key": "tensors", "ref": "$cu"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

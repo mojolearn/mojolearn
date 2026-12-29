@@ -361,13 +361,16 @@ def fn_guard_text(name: String, why: String) -> String:
 struct FnGuard(Copyable, Movable):
     """A derivative rule's condition on the numbers (lane w882; autograd/function_rule_kit.mojo, THE GUARD): a program
     over (the node's inputs, the function's output) that answers one value, not 0 where the derivative does not exist,
-    each node's arguments split once, and the words of the refusal. No node: the rule has no condition."""
+    each node's arguments split once, and the words of the refusal. No node: the rule has no condition. `failed` (audit
+    w1100b): what an error of the rule's backward program means, "" for most (autograd/nn_cbw.mojo `CbwOp.failed`)."""
     var program: OpsProgram
     var ints: List[List[Int]]
     var fs: List[List[Float32]]
     var text: String
+    var failed: String
 
     def __init__(out self):
+        self.failed = String("")
         self.program = OpsProgram()
         self.ints = List[List[Int]]()
         self.fs = List[List[Float32]]()

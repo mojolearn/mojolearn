@@ -182,11 +182,11 @@ from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # a fit's y and sample weights in slots (lane w1090f)
 from core.member_device_io import (
-    MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_weight_marks, member_word_view, member_x_word,
-    member_y_floats, HANDED_W_NONFINITE, HANDED_W_NEGATIVE,
+    member_handoff_input, member_handoff_new, member_handoff_weight_marks, member_word_view, member_y_floats,
+    HANDED_W_NONFINITE, HANDED_W_NEGATIVE,
 )
 from svm.svm_there_api import SvmThere
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_left_keep
 from core.member_class_weight_there import member_class_counts_there, member_cw_table_there
 from core.member_admit_words import member_value_error_finite
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
@@ -214,7 +214,7 @@ from svm.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNa
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_fit_run import (
     SvcFitPlan, SvcFitResult, SvcPairFit, svc_fit_run, svc_fit_finish_run, svc_gamma_run, svc_bounds_run,
-    SVC_FIT_PAIR_LABELS,
+    SVC_FIT_PAIR_LABELS, _f32, _f64, _i32, _round_f32,
 )
 from svm.svc_kernel_native_run import (
     SvcMachine, SvcQueryPlan, svc_query_run, svc_gather_columns_run, SVC_EPILOGUE_NONE, SVC_KERNEL_PRECOMPUTED,
@@ -284,22 +284,6 @@ comptime KSVM_QUERY_LOG_PROBA = 4
 # matrix as a precomputed kernel, as the Python door's state does) and the metric word in the slot's `fp_kernel`.
 comptime KSVM_KERNEL_TANIMOTO = 5
 comptime KSVM_KERNEL_MINMAX = 6
-
-
-def _f32(values: List[Float32]) -> Int:
-    return Int(values.unsafe_ptr()) if len(values) else 0
-
-
-def _i32(values: List[Int32]) -> Int:
-    return Int(values.unsafe_ptr()) if len(values) else 0
-
-
-def _f64(values: List[Float64]) -> Int:
-    return Int(values.unsafe_ptr()) if len(values) else 0
-
-
-def _round_f32(value: Float64) -> Float64:
-    return Float64(Float32(value))
 
 
 struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
@@ -574,18 +558,11 @@ def _there(call: _Call) -> Bool:
     return (call[].y.data | call[].weights.data) < 0
 
 
-def _kept_there(var slot: MemberHandoff, mut slots: List[MemberLeft]) -> Int:
-    """The word of `slot`, which `slots` owns until the fit returned."""
-    var word = member_x_word(slot.view())
-    slots.append(MemberLeft(slot^))
-    return word
-
-
 def _y_there(call: _Call, rows: Int, mut slots: List[MemberLeft]) raises -> Int:
     """The word of the slot of a fit's y (`_there`): its own, or of a host y beside weights in one, put there once."""
     if call[].y.data < 0:
         return call[].y.data
-    return _kept_there(member_handoff_input(call[].route, call[].y.data, rows, 1), slots)
+    return member_left_keep(slots, member_handoff_input(call[].route, call[].y.data, rows, 1))
 
 
 def _weights_there(call: _Call, rows: Int, estimator: String, mut held: List[Float64]) raises -> Int:
@@ -605,7 +582,7 @@ def _bounds_there(call: _Call, drivers: SvcDrivers, rows: Int, sample_weights: I
     home. Its word; 0 when no factor is given."""
     if sample_weights == 0 and class_weights == 0:
         return 0
-    var word = _kept_there(member_handoff_new(call[].route, rows, 1), slots)
+    var word = member_left_keep(slots, member_handoff_new(call[].route, rows, 1))
     SvmThere(drivers.device).bounds(sample_weights, codes, class_weights, rows, classes, c, word)
     var marks = member_handoff_weight_marks(call[].route, member_word_view(word, rows, 1))
     if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
@@ -900,7 +877,7 @@ def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, words: Int, fp: 
         if paired:
             raise Error("TypeError: a binary SVC member reads its label pair with host class codes")
         if classes == 2:
-            labels_at = _kept_there(member_y_floats(call[].route, MemberMatrix(codes, rows, 1, MEMBER_I32)), slots)
+            labels_at = member_left_keep(slots, member_y_floats(call[].route, MemberMatrix(codes, rows, 1, MEMBER_I32)))
     else:
         if paired:
             _dense(call[].dst, MEMBER_F64, "the label pair", "SVC")

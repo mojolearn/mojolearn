@@ -11,7 +11,7 @@
 # MetricProgramPlan (stage records through the typed op table). The door
 # pins y, p and w in the order `program` declares them as inputs. Same
 # arena layout, same records, same parameter words: the bits do not move.
-from std.memory import bitcast
+from core.nan_canon import nan_f64 as _reg_nan
 from core.metrics_program_plan import MetricProgramPlan, metric_term
 from core.host_finite_scan import host_all_finite_f32
 from metrics.metric_lent import metric_check_weights
@@ -702,7 +702,3 @@ def reg_mo_words(mo: Int) -> String:
     if mo == REG_MO_CUSTOM:
         return String("custom")
     return String("uniform_average")
-
-
-def _reg_nan() -> Float64:
-    return bitcast[DType.float64](UInt64(0x7FF8000000000000))

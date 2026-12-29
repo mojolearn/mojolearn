@@ -23,8 +23,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div
-from sequence.ops import FP, add, fma3, ld, st
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+from sequence.ops import FP, add, div as _div, fma3, ld, st
 from core.lse_line import lse_softmax_from_max
 
 # FAST + Apple default since the M3 A/B (lane/apple-fast-moespeed 2813b2dff,
@@ -105,11 +105,6 @@ def moe_logits_reg_kernel(x: FP, wg: FP, logits: FP, n_tok: Int32, d_model: Int3
         d0 += RLK
     if live:
         st(logits, t * En + e, acc)
-
-
-@always_inline
-def _div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 def moe_route_tail_kernel(

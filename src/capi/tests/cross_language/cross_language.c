@@ -1019,7 +1019,7 @@ int main(void) {
         static const int64_t s40_0[] = {1, 2};
         static const float a40_1[] = {(float)2.0, (float)3.0};
         static const int64_t s40_1[] = {2};
-        static const char *const k40[] = {"x", "weight"};
+        static const char *const k40[] = {"input", "weight"};
         const void *const p40[] = {a40_0, a40_1};
         static const int64_t r40[] = {2, 1};
         const int64_t *const h40[] = {s40_0, s40_1};
@@ -1038,7 +1038,7 @@ int main(void) {
         static const int64_t s41_0[] = {1, 2};
         static const float a41_1[] = {(float)1.0, (float)1.0, (float)2.0, (float)0.0};
         static const int64_t s41_1[] = {2, 2};
-        static const char *const k41[] = {"a", "weight"};
+        static const char *const k41[] = {"input", "weight"};
         const void *const p41[] = {a41_0, a41_1};
         static const int64_t r41[] = {2, 2};
         const int64_t *const h41[] = {s41_0, s41_1};
@@ -1055,7 +1055,7 @@ int main(void) {
         static const char *const v42_texts[] = {NULL};
         static const float a42_0[] = {(float)1.0, (float)3.0};
         static const int64_t s42_0[] = {1, 2};
-        static const char *const k42[] = {"x"};
+        static const char *const k42[] = {"input"};
         const void *const p42[] = {a42_0};
         static const int64_t r42[] = {2};
         const int64_t *const h42[] = {s42_0};

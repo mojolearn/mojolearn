@@ -84,8 +84,8 @@ index 6ebd557d86..218cc81b95 100644
      if dst < 0:
          # A negative dst is a fold store slot (lane vdf-scope-linear4): the
          # result stays on the device for the next entry (fold_x_fill reads it).
-@@ -182,6 +195,17 @@ def scale_rows_device(ctx: DeviceContext, x: Int, w: Int, dst: Int, rows: Int, c
-     ctx.enqueue_copy(dst_buf=d_w, src_ptr=F32P(unsafe_from_address=w))
+@@ -183,6 +196,17 @@ def scale_rows_device(ctx: DeviceContext, x: Int, w: Int, dst: Int, rows: Int, c
+     fold_x_fill(ctx, d_w, w, rows)  # (lane w1090c: the weights too, host words as before or a slot's)
      ctx.enqueue_function[scale_rows_kernel](d_x.unsafe_ptr(), d_w.unsafe_ptr(), d_o.unsafe_ptr(), Int64(rows), Int64(cols),
                                              grid_dim=(cells + CS_TPB - 1) // CS_TPB, block_dim=CS_TPB)
 +    # SABOTAGE: the first scaled cell moved by 1/128, on the device before the

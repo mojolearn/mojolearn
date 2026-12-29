@@ -5,13 +5,8 @@
 
 from checks.numerics import identical_exp64, identical_log2_64, identical_mul_add
 
-from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-
-
-def _finite(v: Float32) -> Bool:
-    var bits = bitcast[DType.uint32](v)
-    return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
+from umap.sparse_graph_cells import _ug_finite as _finite
 
 
 def canonicalize_self_neighbors(

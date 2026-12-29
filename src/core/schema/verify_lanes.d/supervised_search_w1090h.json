@@ -107,9 +107,9 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"alpha\": 0.0, \"solver\": \"svd\"}}"}], "also": {"$c0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}, \"sample_weight\": {\"@input\": 3}}"}, {"key": "inputs", "ref": "$c0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$w"}], "also": {"$c1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[5.0], [9.0]]]"}, {"key": "inputs", "ref": "$c1"}], "also": {"$cv": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$av"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$ar"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$bv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$br"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$cv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$cr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$av"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$ar"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$bv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$br"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$cv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$cr"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$ar"}, {"key": "tensors", "ref": "$br"}, {"key": "tensors", "ref": "$cr"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

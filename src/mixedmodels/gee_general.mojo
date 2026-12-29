@@ -28,7 +28,7 @@ from core.d64_words import D64_ZERO, dw, dv
 from core.tails64 import chi2_sf
 from mixedmodels.common import (
     F64P, I32P, IP, MmLayout, mm_layout, mm_tasks, mm_gather, mm_leaf_count, mm_ptr, mm_iptr, mul,
-    sqrtd,
+    mm_f64_at as _f64, sqrtd,
 )
 from mixedmodels.reads import mm_offset_host
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
@@ -100,11 +100,6 @@ comptime GD_LEN = 3
 #: the words a batch of groups takes on the host (32 MiB: groups that fit the cores' caches side by side, and no more
 #: memory than a fit's own arrays at any group count); a larger group, or leaf of groups, is a batch of its own
 comptime GG_HOST_WORDS = 1 << 22
-
-
-@always_inline
-def _f64(address: Int) -> F64P:
-    return F64P(unsafe_from_address=address)
 
 
 struct GeeGeneral(Copyable, Movable):

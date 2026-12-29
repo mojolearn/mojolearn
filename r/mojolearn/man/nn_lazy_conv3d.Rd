@@ -5,7 +5,7 @@
 \description{A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly). The estimator LazyConv3d of the mojolearn core.}
 \usage{
 nn_lazy_conv3d(out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
-    groups = 1, bias = TRUE)
+    groups = 1, bias = TRUE, padding_mode = "zeros", ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{out_channels}{Channels of the output (required).}
@@ -15,6 +15,10 @@ nn_lazy_conv3d(out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
 \item{dilation}{The spacing between kernel taps (default 1).}
 \item{groups}{Channel groups (default 1).}
 \item{bias}{Add a learned bias per output channel (default TRUE).}
+\item{padding_mode}{Must be 'zeros' (default "zeros").}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

@@ -141,7 +141,7 @@ classdef CausalLM < mojolearn.Model
         end
 
         function varargout = generate(obj, varargin)
-            %GENERATE  The Python method generate (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident, output_scores, output_logits, output_attentions, return_dict_in_generate, repetition_penalty, no_repeat_ngram_size, min_length, min_new_tokens, bad_words_ids, forced_bos_token_id, forced_eos_token_id, typical_p, epsilon_cutoff, eta_cutoff, num_beams, length_penalty, early_stopping, num_return_sequences, logits_processor, stopping_criteria, prefix_allowed_tokens_fn, constraints, min_p, top_h). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. Each token is the most likely one (ties to the lowest id); with do_sample=True it is sampled with seed, after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
+            %GENERATE  The Python method generate (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident, output_scores, output_logits, output_attentions, return_dict_in_generate, repetition_penalty, no_repeat_ngram_size, min_length, min_new_tokens, bad_words_ids, forced_bos_token_id, forced_eos_token_id, typical_p, epsilon_cutoff, eta_cutoff, num_beams, length_penalty, early_stopping, num_return_sequences, logits_processor, stopping_criteria, prefix_allowed_tokens_fn, constraints, min_p, top_h, max_length, max_time, stop_strings, use_cache, output_hidden_states, suppress_tokens, begin_suppress_tokens, sequence_bias, exponential_decay_length_penalty, guidance_scale). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. Each token is the most likely one (ties to the lowest id); with do_sample=True it is sampled with seed, after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
             %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
             %     each id below the vocabulary size.
             %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
@@ -233,6 +233,20 @@ classdef CausalLM < mojolearn.Model
             %   top_h: In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the
             %     entropy add up to at most top_h times the entropy; applied after temperature and before top_k. None:
             %     the model's own setting, else no such cut (float|None, default null).
+            %   max_length: Takes None only: `max_new_tokens` is the count without the prompt (None, default null).
+            %   max_time: Takes None only: ids that depend on a clock differ between runs (None, default null).
+            %   stop_strings: Takes None only: eos_token_id ends a row, and a stream may be left at any read (None,
+            %     default null).
+            %   use_cache: Takes True only: the keys and values of the earlier tokens are always kept (bool, default
+            %     true).
+            %   output_hidden_states: Takes False only: output_scores, output_logits and output_attentions are the
+            %     arrays answered (bool, default false).
+            %   suppress_tokens: Takes None only: bad_words_ids with one-token words keeps the same tokens out (None,
+            %     default null).
+            %   begin_suppress_tokens: Takes None only (None, default null).
+            %   sequence_bias: Takes None only: bad_words_ids keeps a sequence out (None, default null).
+            %   exponential_decay_length_penalty: Takes None only (None, default null).
+            %   guidance_scale: Takes None only (None, default null).
             %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids; with
             %     num_return_sequences k, B k rows, each prompt's k one after another.
             %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the

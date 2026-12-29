@@ -5,7 +5,7 @@
 \description{Layer normalization layer, as torch.nn.LayerNorm. The estimator LayerNorm of the mojolearn core.}
 \usage{
 layer_norm(normalized_shape, eps = 1e-05, elementwise_affine = TRUE, bias = TRUE,
-    numeric_mode = NULL, ..., device = NULL)
+    numeric_mode = NULL, ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{normalized_shape}{Trailing shape to normalize over; every dimension positive (required).}
@@ -14,6 +14,7 @@ layer_norm(normalized_shape, eps = 1e-05, elementwise_affine = TRUE, bias = TRUE
 \item{bias}{Learn a bias; ignored when elementwise_affine is False (default TRUE).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the layer's arrays are float32 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -8126,7 +8126,7 @@ _F_fft_idctn = _Function('fft.idctn', {})
 _FD_F_fft_idctn = (2, None, None, None, False, None, None, None)
 
 
-def idctn(x, type=_FD_F_fft_idctn[0], s=_FD_F_fft_idctn[1], axes=_FD_F_fft_idctn[2], norm=_FD_F_fft_idctn[3], overwrite_x=_FD_F_fft_idctn[4], workers=_FD_F_fft_idctn[5], *, orthogonalize=_FD_F_fft_idctn[6], device=_FD_F_fft_idctn[7]):
+def idctn(x, type=_FD_F_fft_idctn[0], s=_FD_F_fft_idctn[1], axes=_FD_F_fft_idctn[2], norm=_FD_F_fft_idctn[3], overwrite_x=_FD_F_fft_idctn[4], workers=_FD_F_fft_idctn[5], orthogonalize=_FD_F_fft_idctn[6], *, device=_FD_F_fft_idctn[7]):
     """Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is
     float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idct's over
     the axes. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].
@@ -8168,7 +8168,7 @@ _F_fft_dstn = _Function('fft.dstn', {})
 _FD_F_fft_dstn = (2, None, None, None, False, None, None, None)
 
 
-def dstn(x, type=_FD_F_fft_dstn[0], s=_FD_F_fft_dstn[1], axes=_FD_F_fft_dstn[2], norm=_FD_F_fft_dstn[3], overwrite_x=_FD_F_fft_dstn[4], workers=_FD_F_fft_dstn[5], *, orthogonalize=_FD_F_fft_dstn[6], device=_FD_F_fft_dstn[7]):
+def dstn(x, type=_FD_F_fft_dstn[0], s=_FD_F_fft_dstn[1], axes=_FD_F_fft_dstn[2], norm=_FD_F_fft_dstn[3], overwrite_x=_FD_F_fft_dstn[4], workers=_FD_F_fft_dstn[5], orthogonalize=_FD_F_fft_dstn[6], *, device=_FD_F_fft_dstn[7]):
     """Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or
     zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device;
     its error is at most the sum of dst's over the axes. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12,
@@ -8211,7 +8211,7 @@ _F_fft_idstn = _Function('fft.idstn', {})
 _FD_F_fft_idstn = (2, None, None, None, False, None, None, None)
 
 
-def idstn(x, type=_FD_F_fft_idstn[0], s=_FD_F_fft_idstn[1], axes=_FD_F_fft_idstn[2], norm=_FD_F_fft_idstn[3], overwrite_x=_FD_F_fft_idstn[4], workers=_FD_F_fft_idstn[5], *, orthogonalize=_FD_F_fft_idstn[6], device=_FD_F_fft_idstn[7]):
+def idstn(x, type=_FD_F_fft_idstn[0], s=_FD_F_fft_idstn[1], axes=_FD_F_fft_idstn[2], norm=_FD_F_fft_idstn[3], overwrite_x=_FD_F_fft_idstn[4], workers=_FD_F_fft_idstn[5], orthogonalize=_FD_F_fft_idstn[6], *, device=_FD_F_fft_idstn[7]):
     """Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x. The result is float32
     (complex64 for a complex x), the same bits on every device; its error is at most the sum of idst's over the
     axes. Example: idstn([[30, -6], [-12, 0]], type=1) is [[1, 2], [3, 4]].
@@ -10361,10 +10361,10 @@ def simpson(y, x=None, *, dx=_FD_F_integrate_simpson[0], axis=_FD_F_integrate_si
     return _function_call(_F_integrate_simpson, (('y', y), ('x', x)), (('dx', dx, _FD_F_integrate_simpson[0]), ('axis', axis, _FD_F_integrate_simpson[1]), ('device', device, _FD_F_integrate_simpson[2])))
 
 _F_integrate_solve_ivp = _Function('integrate.solve_ivp', {'rtol': 'float|array|list', 'atol': 'float|array|list', 'jac': 'estimator|array|None'}, omits=('t_events', 'y_events', 'ts', 'interpolants'), result_class=('OdeResult', ('t', 'y', 't_events', 'y_events', 'nfev', 'njev', 'nlu', 'status', 'message', 'success', 'ts', 'interpolants'), ()), texts={'success': 'bool'}, nested_outputs=('t', 'y', 't_events', 'y_events'))
-_FD_F_integrate_solve_ivp = ('RK45', False, None, False, None, _INF, 0.001, 1e-06, None, None, None, None, None, None, None)
+_FD_F_integrate_solve_ivp = ('RK45', False, None, False, None, _INF, 0.001, 1e-06, None, None, None, None, None, None, None, None)
 
 
-def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None, dense_output=_FD_F_integrate_solve_ivp[1], events=_FD_F_integrate_solve_ivp[2], vectorized=_FD_F_integrate_solve_ivp[3], args=None, *, first_step=_FD_F_integrate_solve_ivp[4], max_step=_FD_F_integrate_solve_ivp[5], rtol=_FD_F_integrate_solve_ivp[6], atol=_FD_F_integrate_solve_ivp[7], jac=_FD_F_integrate_solve_ivp[8], jac_sparsity=_FD_F_integrate_solve_ivp[9], lband=_FD_F_integrate_solve_ivp[10], uband=_FD_F_integrate_solve_ivp[11], min_step=_FD_F_integrate_solve_ivp[12], terminal=None, direction=None, numeric_mode=_FD_F_integrate_solve_ivp[13], device=_FD_F_integrate_solve_ivp[14]):
+def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None, dense_output=_FD_F_integrate_solve_ivp[1], events=_FD_F_integrate_solve_ivp[2], vectorized=_FD_F_integrate_solve_ivp[3], args=None, *, first_step=_FD_F_integrate_solve_ivp[4], max_step=_FD_F_integrate_solve_ivp[5], rtol=_FD_F_integrate_solve_ivp[6], atol=_FD_F_integrate_solve_ivp[7], jac=_FD_F_integrate_solve_ivp[8], jac_sparsity=_FD_F_integrate_solve_ivp[9], lband=_FD_F_integrate_solve_ivp[10], uband=_FD_F_integrate_solve_ivp[11], min_step=_FD_F_integrate_solve_ivp[12], terminal=None, direction=None, adjoint=_FD_F_integrate_solve_ivp[13], numeric_mode=_FD_F_integrate_solve_ivp[14], device=_FD_F_integrate_solve_ivp[15]):
     """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a
     mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose
     second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45'
@@ -10451,6 +10451,19 @@ def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None,
     min_step : float or None, default=None
         'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the
         integration ends (status -1).
+    adjoint : str or None, default=None
+        How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own
+        answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23',
+        'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its
+        Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the
+        adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one
+        integration between two answered times; the gradient is then that of the exact solution, accurate to those
+        tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone
+        (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused
+        for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a
+        longer one is refused in backward, which then names 'continuous'. With events every method has the
+        continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's
+        value. This library's own keyword; SciPy has none.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -10486,7 +10499,7 @@ def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None,
     interpolants : F32
         With dense_output: the interpolant of every step, a row each, for OdeSolution and ode_solution_evaluate.
     """
-    _r = _function_call(_F_integrate_solve_ivp, (('t_span', t_span), ('y0', y0), ('t_eval', t_eval), ('args', args), ('terminal', terminal), ('direction', direction)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_integrate_solve_ivp[0]), ('dense_output', dense_output, _FD_F_integrate_solve_ivp[1]), ('events', events, _FD_F_integrate_solve_ivp[2]), ('vectorized', vectorized, _FD_F_integrate_solve_ivp[3]), ('first_step', first_step, _FD_F_integrate_solve_ivp[4]), ('max_step', max_step, _FD_F_integrate_solve_ivp[5]), ('rtol', rtol, _FD_F_integrate_solve_ivp[6]), ('atol', atol, _FD_F_integrate_solve_ivp[7]), ('jac', jac, _FD_F_integrate_solve_ivp[8]), ('jac_sparsity', jac_sparsity, _FD_F_integrate_solve_ivp[9]), ('lband', lband, _FD_F_integrate_solve_ivp[10]), ('uband', uband, _FD_F_integrate_solve_ivp[11]), ('min_step', min_step, _FD_F_integrate_solve_ivp[12]), ('numeric_mode', numeric_mode, _FD_F_integrate_solve_ivp[13]), ('device', device, _FD_F_integrate_solve_ivp[14])))
+    _r = _function_call(_F_integrate_solve_ivp, (('t_span', t_span), ('y0', y0), ('t_eval', t_eval), ('args', args), ('terminal', terminal), ('direction', direction)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_integrate_solve_ivp[0]), ('dense_output', dense_output, _FD_F_integrate_solve_ivp[1]), ('events', events, _FD_F_integrate_solve_ivp[2]), ('vectorized', vectorized, _FD_F_integrate_solve_ivp[3]), ('first_step', first_step, _FD_F_integrate_solve_ivp[4]), ('max_step', max_step, _FD_F_integrate_solve_ivp[5]), ('rtol', rtol, _FD_F_integrate_solve_ivp[6]), ('atol', atol, _FD_F_integrate_solve_ivp[7]), ('jac', jac, _FD_F_integrate_solve_ivp[8]), ('jac_sparsity', jac_sparsity, _FD_F_integrate_solve_ivp[9]), ('lband', lband, _FD_F_integrate_solve_ivp[10]), ('uband', uband, _FD_F_integrate_solve_ivp[11]), ('min_step', min_step, _FD_F_integrate_solve_ivp[12]), ('adjoint', adjoint, _FD_F_integrate_solve_ivp[13]), ('numeric_mode', numeric_mode, _FD_F_integrate_solve_ivp[14]), ('device', device, _FD_F_integrate_solve_ivp[15])))
     _r.sol = integrate_OdeSolution(ts=_r.ts, interpolants=_r.interpolants, device=device) if dense_output else None
     return _r
 
@@ -10510,7 +10523,10 @@ def odeint(func, y0, t, args=None, Dfun=_FD_F_integrate_odeint[0], col_deriv=_FD
     values can show; where the integration stops before a time, that row and its infodict hold the state and the
     counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur
     and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy
-    stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+    stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a
+    recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the
+    adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not
+    to rounding.
 
     Parameters
     ----------
@@ -13055,10 +13071,10 @@ def pade(an, m, n=_FD_F_interpolate_pade[0], *, device=_FD_F_interpolate_pade[1]
     return _function_call(_F_interpolate_pade, (('an', an),), (('m', m, _REQUIRED), ('n', n, _FD_F_interpolate_pade[0]), ('device', device, _FD_F_interpolate_pade[1])))
 
 _F_interpolate_interpn = _Function('interpolate.interpn', {'fill_value': 'float|complex|array|None'}, lists={'points': 'list', 'xi': 'or_array'})
-_FD_F_interpolate_interpn = ('linear', True, (float('nan')), None)
+_FD_F_interpolate_interpn = ('linear', True, (float('nan')), None, None, None)
 
 
-def interpn(points, values, xi, method=_FD_F_interpolate_interpn[0], bounds_error=_FD_F_interpolate_interpn[1], fill_value=_FD_F_interpolate_interpn[2], *, device=_FD_F_interpolate_interpn[3]):
+def interpn(points, values, xi, method=_FD_F_interpolate_interpn[0], bounds_error=_FD_F_interpolate_interpn[1], fill_value=_FD_F_interpolate_interpn[2], *, solver=_FD_F_interpolate_interpn[3], solver_args=_FD_F_interpolate_interpn[4], device=_FD_F_interpolate_interpn[5]):
     """Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value)
     (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7),
     values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of
@@ -13087,6 +13103,10 @@ def interpn(points, values, xi, method=_FD_F_interpolate_interpn[0], bounds_erro
     fill_value : float or complex or array or None, default=nan
         The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two,
         its real part and its imaginary one); None goes on with the end pieces.
+    solver : None, default=None
+        Must be None: a spline's equations are solved directly.
+    solver_args : None, default=None
+        Must be None: a spline's equations are solved directly.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -13097,7 +13117,7 @@ def interpn(points, values, xi, method=_FD_F_interpolate_interpn[0], bounds_erro
         The values: xi's shape without its last axis, then values' axes after the grid's; complex128 when values is
         complex.
     """
-    return _function_call(_F_interpolate_interpn, (('points', points), ('values', values), ('xi', xi)), (('method', method, _FD_F_interpolate_interpn[0]), ('bounds_error', bounds_error, _FD_F_interpolate_interpn[1]), ('fill_value', fill_value, _FD_F_interpolate_interpn[2]), ('device', device, _FD_F_interpolate_interpn[3])))
+    return _function_call(_F_interpolate_interpn, (('points', points), ('values', values), ('xi', xi)), (('method', method, _FD_F_interpolate_interpn[0]), ('bounds_error', bounds_error, _FD_F_interpolate_interpn[1]), ('fill_value', fill_value, _FD_F_interpolate_interpn[2]), ('solver', solver, _FD_F_interpolate_interpn[3]), ('solver_args', solver_args, _FD_F_interpolate_interpn[4]), ('device', device, _FD_F_interpolate_interpn[5])))
 
 _F_interpolate_griddata = _Function('interpolate.griddata', {}, lists={'xi': 'or_array'})
 _FD_F_interpolate_griddata = ('linear', _NAN, False, 1.0, None)
@@ -13145,10 +13165,10 @@ def griddata(points, values, xi, method=_FD_F_interpolate_griddata[0], fill_valu
     return _function_call(_F_interpolate_griddata, (('points', points), ('values', values), ('xi', xi)), (('method', method, _FD_F_interpolate_griddata[0]), ('fill_value', fill_value, _FD_F_interpolate_griddata[1]), ('rescale', rescale, _FD_F_interpolate_griddata[2]), ('simplex_tolerance', simplex_tolerance, _FD_F_interpolate_griddata[3]), ('device', device, _FD_F_interpolate_griddata[4])))
 
 _F_interpolate_nearest_nd_interpolator = _Function('interpolate.nearest_nd_interpolator', {}, lists={'xi': 'or_array'})
-_FD_F_interpolate_nearest_nd_interpolator = (False, 0.0, 2.0, _INF, 1, None)
+_FD_F_interpolate_nearest_nd_interpolator = (False, None, 0.0, 2.0, _INF, 1, None)
 
 
-def nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], *, eps=_FD_F_interpolate_nearest_nd_interpolator[1], p=_FD_F_interpolate_nearest_nd_interpolator[2], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[3], workers=_FD_F_interpolate_nearest_nd_interpolator[4], device=_FD_F_interpolate_nearest_nd_interpolator[5]):
+def nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], *, tree_options=_FD_F_interpolate_nearest_nd_interpolator[1], eps=_FD_F_interpolate_nearest_nd_interpolator[2], p=_FD_F_interpolate_nearest_nd_interpolator[3], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[4], workers=_FD_F_interpolate_nearest_nd_interpolator[5], device=_FD_F_interpolate_nearest_nd_interpolator[6]):
     """The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is
     (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU
     request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's
@@ -13167,6 +13187,8 @@ def nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_inter
         another.
     rescale : bool, default=False
         Divide each coordinate by its range before the search.
+    tree_options : None, default=None
+        Must be None: SciPy's settings of its tree, which change no answer.
     eps : float, default=0.0
         A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered.
     p : float, default=2.0
@@ -13184,7 +13206,7 @@ def nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_inter
     y : F64
         The values: xi's shape without its last axis, then y's from its second axis on.
     """
-    return _function_call(_F_interpolate_nearest_nd_interpolator, (('x', x), ('y', y), ('xi', xi)), (('rescale', rescale, _FD_F_interpolate_nearest_nd_interpolator[0]), ('eps', eps, _FD_F_interpolate_nearest_nd_interpolator[1]), ('p', p, _FD_F_interpolate_nearest_nd_interpolator[2]), ('distance_upper_bound', distance_upper_bound, _FD_F_interpolate_nearest_nd_interpolator[3]), ('workers', workers, _FD_F_interpolate_nearest_nd_interpolator[4]), ('device', device, _FD_F_interpolate_nearest_nd_interpolator[5])))
+    return _function_call(_F_interpolate_nearest_nd_interpolator, (('x', x), ('y', y), ('xi', xi)), (('rescale', rescale, _FD_F_interpolate_nearest_nd_interpolator[0]), ('tree_options', tree_options, _FD_F_interpolate_nearest_nd_interpolator[1]), ('eps', eps, _FD_F_interpolate_nearest_nd_interpolator[2]), ('p', p, _FD_F_interpolate_nearest_nd_interpolator[3]), ('distance_upper_bound', distance_upper_bound, _FD_F_interpolate_nearest_nd_interpolator[4]), ('workers', workers, _FD_F_interpolate_nearest_nd_interpolator[5]), ('device', device, _FD_F_interpolate_nearest_nd_interpolator[6])))
 
 _F_interpolate_rbf_interpolator = _Function('interpolate.rbf_interpolator', {})
 _FD_F_interpolate_rbf_interpolator = (None, 0.0, 'thin_plate_spline', None, None, False, None)
@@ -15098,10 +15120,10 @@ def splrep(x, y, w=None, xb=_FD_F_interpolate_splrep[0], xe=_FD_F_interpolate_sp
     return _function_call(_F_interpolate_splrep, (('x', x), ('y', y), ('w', w), ('t', t)), (('xb', xb, _FD_F_interpolate_splrep[0]), ('xe', xe, _FD_F_interpolate_splrep[1]), ('k', k, _FD_F_interpolate_splrep[2]), ('task', task, _FD_F_interpolate_splrep[3]), ('s', s, _FD_F_interpolate_splrep[4]), ('full_output', full_output, _FD_F_interpolate_splrep[5]), ('per', per, _FD_F_interpolate_splrep[6]), ('quiet', quiet, _FD_F_interpolate_splrep[7]), ('device', device, _FD_F_interpolate_splrep[8])))
 
 _F_interpolate_univariate_spline_fit = _Function('interpolate.univariate_spline_fit', {})
-_FD_F_interpolate_univariate_spline_fit = (None, None, 3, None, 0, None)
+_FD_F_interpolate_univariate_spline_fit = (None, None, 3, None, False, 0, None)
 
 
-def univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], *, task=_FD_F_interpolate_univariate_spline_fit[4], t=None, c=None, device=_FD_F_interpolate_univariate_spline_fit[5]):
+def univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], *, check_finite=_FD_F_interpolate_univariate_spline_fit[4], task=_FD_F_interpolate_univariate_spline_fit[5], t=None, c=None, device=_FD_F_interpolate_univariate_spline_fit[6]):
     """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c
     and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken
     as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule
@@ -15127,6 +15149,8 @@ def univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_
         The degree, 1 to 5.
     s : float or None, default=None
         The sum of squared weighted residuals allowed; None is the number of data.
+    check_finite : bool, default=False
+        Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
     task : int, default=0
         FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of
         an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's
@@ -15146,13 +15170,13 @@ def univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_
     residual : F64
         The weighted sum of squared residuals.
     """
-    return _function_call(_F_interpolate_univariate_spline_fit, (('x', x), ('y', y), ('w', w), ('t', t), ('c', c)), (('xb', _item(bbox, 0, _FD_F_interpolate_univariate_spline_fit[0]), _FD_F_interpolate_univariate_spline_fit[0]), ('xe', _item(bbox, 1, _FD_F_interpolate_univariate_spline_fit[1]), _FD_F_interpolate_univariate_spline_fit[1]), ('k', k, _FD_F_interpolate_univariate_spline_fit[2]), ('s', s, _FD_F_interpolate_univariate_spline_fit[3]), ('task', task, _FD_F_interpolate_univariate_spline_fit[4]), ('device', device, _FD_F_interpolate_univariate_spline_fit[5])))
+    return _function_call(_F_interpolate_univariate_spline_fit, (('x', x), ('y', y), ('w', w), ('t', t), ('c', c)), (('xb', _item(bbox, 0, _FD_F_interpolate_univariate_spline_fit[0]), _FD_F_interpolate_univariate_spline_fit[0]), ('xe', _item(bbox, 1, _FD_F_interpolate_univariate_spline_fit[1]), _FD_F_interpolate_univariate_spline_fit[1]), ('k', k, _FD_F_interpolate_univariate_spline_fit[2]), ('s', s, _FD_F_interpolate_univariate_spline_fit[3]), ('check_finite', check_finite, _FD_F_interpolate_univariate_spline_fit[4]), ('task', task, _FD_F_interpolate_univariate_spline_fit[5]), ('device', device, _FD_F_interpolate_univariate_spline_fit[6])))
 
 _F_interpolate_interpolated_univariate_spline_fit = _Function('interpolate.interpolated_univariate_spline_fit', {})
-_FD_F_interpolate_interpolated_univariate_spline_fit = (None, None, 3, None)
+_FD_F_interpolate_interpolated_univariate_spline_fit = (None, None, 3, False, None)
 
 
-def interpolated_univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], *, device=_FD_F_interpolate_interpolated_univariate_spline_fit[3]):
+def interpolated_univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], *, check_finite=_FD_F_interpolate_interpolated_univariate_spline_fit[3], device=_FD_F_interpolate_interpolated_univariate_spline_fit[4]):
     """The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox,
     k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets
     every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
@@ -15171,6 +15195,8 @@ def interpolated_univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolat
         Its last end (the second item of Python's bbox); None is x[-1].
     k : int, default=3
         The degree, 1 to 5.
+    check_finite : bool, default=False
+        Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -15186,13 +15212,13 @@ def interpolated_univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolat
     residual : F64
         0.
     """
-    return _function_call(_F_interpolate_interpolated_univariate_spline_fit, (('x', x), ('y', y), ('w', w)), (('xb', _item(bbox, 0, _FD_F_interpolate_interpolated_univariate_spline_fit[0]), _FD_F_interpolate_interpolated_univariate_spline_fit[0]), ('xe', _item(bbox, 1, _FD_F_interpolate_interpolated_univariate_spline_fit[1]), _FD_F_interpolate_interpolated_univariate_spline_fit[1]), ('k', k, _FD_F_interpolate_interpolated_univariate_spline_fit[2]), ('device', device, _FD_F_interpolate_interpolated_univariate_spline_fit[3])))
+    return _function_call(_F_interpolate_interpolated_univariate_spline_fit, (('x', x), ('y', y), ('w', w)), (('xb', _item(bbox, 0, _FD_F_interpolate_interpolated_univariate_spline_fit[0]), _FD_F_interpolate_interpolated_univariate_spline_fit[0]), ('xe', _item(bbox, 1, _FD_F_interpolate_interpolated_univariate_spline_fit[1]), _FD_F_interpolate_interpolated_univariate_spline_fit[1]), ('k', k, _FD_F_interpolate_interpolated_univariate_spline_fit[2]), ('check_finite', check_finite, _FD_F_interpolate_interpolated_univariate_spline_fit[3]), ('device', device, _FD_F_interpolate_interpolated_univariate_spline_fit[4])))
 
 _F_interpolate_lsq_univariate_spline_fit = _Function('interpolate.lsq_univariate_spline_fit', {})
-_FD_F_interpolate_lsq_univariate_spline_fit = (None, None, 3, None)
+_FD_F_interpolate_lsq_univariate_spline_fit = (None, None, 3, False, None)
 
 
-def lsq_univariate_spline_fit(x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_univariate_spline_fit[3]):
+def lsq_univariate_spline_fit(x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], *, check_finite=_FD_F_interpolate_lsq_univariate_spline_fit[3], device=_FD_F_interpolate_lsq_univariate_spline_fit[4]):
     """The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's
     LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted
     sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that
@@ -15215,6 +15241,8 @@ def lsq_univariate_spline_fit(x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_
         Its last end (the second item of Python's bbox); None is x[-1].
     k : int, default=3
         The degree, 1 to 5.
+    check_finite : bool, default=False
+        Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -15230,7 +15258,7 @@ def lsq_univariate_spline_fit(x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_
     residual : F64
         The weighted sum of squared residuals.
     """
-    return _function_call(_F_interpolate_lsq_univariate_spline_fit, (('x', x), ('y', y), ('t', t), ('w', w)), (('xb', _item(bbox, 0, _FD_F_interpolate_lsq_univariate_spline_fit[0]), _FD_F_interpolate_lsq_univariate_spline_fit[0]), ('xe', _item(bbox, 1, _FD_F_interpolate_lsq_univariate_spline_fit[1]), _FD_F_interpolate_lsq_univariate_spline_fit[1]), ('k', k, _FD_F_interpolate_lsq_univariate_spline_fit[2]), ('device', device, _FD_F_interpolate_lsq_univariate_spline_fit[3])))
+    return _function_call(_F_interpolate_lsq_univariate_spline_fit, (('x', x), ('y', y), ('t', t), ('w', w)), (('xb', _item(bbox, 0, _FD_F_interpolate_lsq_univariate_spline_fit[0]), _FD_F_interpolate_lsq_univariate_spline_fit[0]), ('xe', _item(bbox, 1, _FD_F_interpolate_lsq_univariate_spline_fit[1]), _FD_F_interpolate_lsq_univariate_spline_fit[1]), ('k', k, _FD_F_interpolate_lsq_univariate_spline_fit[2]), ('check_finite', check_finite, _FD_F_interpolate_lsq_univariate_spline_fit[3]), ('device', device, _FD_F_interpolate_lsq_univariate_spline_fit[4])))
 
 _F_interpolate_bisplrep = _Function('interpolate.bisplrep', {}, omits=('fp',))
 _FD_F_interpolate_bisplrep = (None, None, None, None, 3, 3, 0, None, 1e-16, 0, None, None, 1, None)
@@ -21627,32 +21655,42 @@ def _Int8Weight_make(codes, exponents):
 Int8Weight = _record_type('Int8Weight', _Int8Weight_make, {'format': 'int8'}, 'repr', _Int8Weight_make.__doc__)
 
 _F_manifold_spectral_embedding = _Function('manifold.spectral_embedding', {})
-_FD_F_manifold_spectral_embedding = (8, 'nearest_neighbors', None, None, True, True, None)
+_FD_F_manifold_spectral_embedding = (8, None, None, 'auto', True, True, 'precomputed', None, None)
 
 
-def spectral_embedding(A, *, n_components=_FD_F_manifold_spectral_embedding[0], affinity=_FD_F_manifold_spectral_embedding[1], random_state=_FD_F_manifold_spectral_embedding[2], n_neighbors=_FD_F_manifold_spectral_embedding[3], norm_laplacian=_FD_F_manifold_spectral_embedding[4], drop_first=_FD_F_manifold_spectral_embedding[5], device=_FD_F_manifold_spectral_embedding[6]):
-    """Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding;
-    SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+def spectral_embedding(adjacency, *, n_components=_FD_F_manifold_spectral_embedding[0], eigen_solver=_FD_F_manifold_spectral_embedding[1], random_state=_FD_F_manifold_spectral_embedding[2], eigen_tol=_FD_F_manifold_spectral_embedding[3], norm_laplacian=_FD_F_manifold_spectral_embedding[4], drop_first=_FD_F_manifold_spectral_embedding[5], affinity=_FD_F_manifold_spectral_embedding[6], n_neighbors=_FD_F_manifold_spectral_embedding[7], device=_FD_F_manifold_spectral_embedding[8]):
+    """Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's
+    spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what
+    SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class
+    fixes. With another `affinity` the first argument is the data, from which the graph is built.
 
     Parameters
     ----------
-    A : array (F32/F64)
-        Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' /
-        'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed
-        affinity that is not symmetric is averaged with its transpose, with a warning.
+    adjacency : array (F32/F64)
+        The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples); one that is not symmetric
+        is averaged with its transpose, with a warning. With affinity='precomputed_nearest_neighbors' it holds
+        distances, and with 'nearest_neighbors' or 'rbf' it is the data, (n_samples, n_features).
     n_components : int, default=8
-        Dimension of the embedding (8 here, as cuML's).
-    affinity : str, default='nearest_neighbors'
-        How the graph is built, as in SpectralEmbedding.
+        Dimension of the embedding.
+    eigen_solver : str or None, default=None
+        The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or
+        'lobpcg', LOBPCG without a preconditioner.
     random_state : int or None or estimator, default=None
         Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so
         repeated calls differ in a reproducible sequence.
-    n_neighbors : int or None, default=None
-        Neighbors per row; None uses max(n_samples // 10, 1).
+    eigen_tol : float or str, default='auto'
+        Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5.
     norm_laplacian : bool, default=True
         Use the symmetric normalized graph Laplacian.
     drop_first : bool, default=True
         Drop the first (trivial) eigenvector.
+    affinity : str, default='precomputed'
+        A Mojolearn parameter scikit-learn does not have: how the graph comes from the first argument. 'precomputed'
+        (the default, scikit-learn's meaning): it is the graph. 'nearest_neighbors', 'rbf' and
+        'precomputed_nearest_neighbors' build it as SpectralEmbedding does.
+    n_neighbors : int or None, default=None
+        Neighbors per row of the affinities 'nearest_neighbors' and 'precomputed_nearest_neighbors'; None uses
+        max(n_samples // 10, 1).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -21662,7 +21700,7 @@ def spectral_embedding(A, *, n_components=_FD_F_manifold_spectral_embedding[0], 
     embedding : F32
         The embedding, n_samples x n_components, float32.
     """
-    return _function_call(_F_manifold_spectral_embedding, (('A', A),), (('n_components', n_components, _FD_F_manifold_spectral_embedding[0]), ('affinity', affinity, _FD_F_manifold_spectral_embedding[1]), ('random_state', random_state, _FD_F_manifold_spectral_embedding[2]), ('n_neighbors', n_neighbors, _FD_F_manifold_spectral_embedding[3]), ('norm_laplacian', norm_laplacian, _FD_F_manifold_spectral_embedding[4]), ('drop_first', drop_first, _FD_F_manifold_spectral_embedding[5]), ('device', device, _FD_F_manifold_spectral_embedding[6])))
+    return _function_call(_F_manifold_spectral_embedding, (('adjacency', adjacency),), (('n_components', n_components, _FD_F_manifold_spectral_embedding[0]), ('eigen_solver', eigen_solver, _FD_F_manifold_spectral_embedding[1]), ('random_state', random_state, _FD_F_manifold_spectral_embedding[2]), ('eigen_tol', eigen_tol, _FD_F_manifold_spectral_embedding[3]), ('norm_laplacian', norm_laplacian, _FD_F_manifold_spectral_embedding[4]), ('drop_first', drop_first, _FD_F_manifold_spectral_embedding[5]), ('affinity', affinity, _FD_F_manifold_spectral_embedding[6]), ('n_neighbors', n_neighbors, _FD_F_manifold_spectral_embedding[7]), ('device', device, _FD_F_manifold_spectral_embedding[8])))
 
 _F_manifold_diffusion_pseudotime = _Function('manifold.diffusion_pseudotime', {})
 _FD_F_manifold_diffusion_pseudotime = (None, 0, 0.01, True, None)
@@ -26929,7 +26967,7 @@ _F_model_selection_cross_val_score = _Function('model_selection.cross_val_score'
 _FD_F_model_selection_cross_val_score = (None, None, None, 0, None, '2*n_jobs', (float('nan')), None, None)
 
 
-def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selection_cross_val_score[0], cv=_FD_F_model_selection_cross_val_score[1], n_jobs=_FD_F_model_selection_cross_val_score[2], verbose=_FD_F_model_selection_cross_val_score[3], params=_FD_F_model_selection_cross_val_score[4], pre_dispatch=_FD_F_model_selection_cross_val_score[5], error_score=_FD_F_model_selection_cross_val_score[6], device=_FD_F_model_selection_cross_val_score[7], devices=_FD_F_model_selection_cross_val_score[8]):
+def cross_val_score(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_selection_cross_val_score[0], cv=_FD_F_model_selection_cross_val_score[1], n_jobs=_FD_F_model_selection_cross_val_score[2], verbose=_FD_F_model_selection_cross_val_score[3], params=_FD_F_model_selection_cross_val_score[4], pre_dispatch=_FD_F_model_selection_cross_val_score[5], error_score=_FD_F_model_selection_cross_val_score[6], device=_FD_F_model_selection_cross_val_score[7], devices=_FD_F_model_selection_cross_val_score[8]):
     """Evaluate an estimator by cross-validation and return one score per fold.
 
     Parameters
@@ -26937,9 +26975,10 @@ def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selecti
     X : array (F32)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
         (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
-    y : array (labels)
+    y : array (labels), optional
         Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a
-        classifier's labels: float32, float64, int32 or int64).
+        classifier's labels: float32, float64, int32 or int64); not given for an unsupervised estimator, which its
+        own score or the scorer rates.
     groups : array (F32/F64/I32/I64), optional
         Group ids for a splitter that reads them.
     estimator : estimator
@@ -31075,10 +31114,9 @@ def supported_ops():
     return _function_call(_F_importers_supported_ops, (), ())
 
 _F_importers_onnx_read = _Function('importers.onnx.read', {}, states={'graph': 'GraphIR'})
-_FD_F_importers_onnx_read = (None,)
 
 
-def read(path, binding=_FD_F_importers_onnx_read[0]):
+def read(path):
     """Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its
     initializers.
 
@@ -31087,8 +31125,6 @@ def read(path, binding=_FD_F_importers_onnx_read[0]):
     path : str
         The ONNX model file. A bare file name that is no file of the working directory but a model the package ships
         ('mnist-12-opset13.onnx') is read from the package's models directory.
-    binding : int or float or bool or str or None or tuple or list or dict, default=None
-        Accepted for compatibility and not used: the library's own reader reads the file.
 
     Returns
     -------
@@ -31096,7 +31132,7 @@ def read(path, binding=_FD_F_importers_onnx_read[0]):
     graph : I64
         The model's graph.
     """
-    return _function_call(_F_importers_onnx_read, (), (('path', path, _REQUIRED), ('binding', binding, _FD_F_importers_onnx_read[0])))
+    return _function_call(_F_importers_onnx_read, (), (('path', path, _REQUIRED),))
 
 _F_nn_init_uniform_ = _Function('nn.init.uniform_', {}, fn_forms={'inplace': ('tensor',)})
 _FD_F_nn_init_uniform_ = (0.0, 1.0, None, None)
@@ -31690,12 +31726,12 @@ _F_training_linear_forward = _Function('training.linear_forward', {})
 _FD_F_training_linear_forward = (None, None)
 
 
-def linear_forward(a, weight, *, numeric_mode=_FD_F_training_linear_forward[0], device=_FD_F_training_linear_forward[1]):
-    """Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+def linear_forward(input, weight, *, numeric_mode=_FD_F_training_linear_forward[0], device=_FD_F_training_linear_forward[1]):
+    """Linear layer without bias: input @ weight.T, as torch.nn.functional.linear(input, weight).
 
     Parameters
     ----------
-    a : array (F32)
+    input : array (F32)
         (M, K) float32 input (any leading axes).
     weight : array (F32)
         (N, K) float32 weight, in torch's layout.
@@ -31708,22 +31744,22 @@ def linear_forward(a, weight, *, numeric_mode=_FD_F_training_linear_forward[0], 
     -------
     its output
     y : F32
-        (M, N) float32 (a's leading axes kept).
+        (M, N) float32 (input's leading axes kept).
     """
-    return _function_call(_F_training_linear_forward, (('a', a), ('weight', weight)), (('numeric_mode', numeric_mode, _FD_F_training_linear_forward[0]), ('device', device, _FD_F_training_linear_forward[1])))
+    return _function_call(_F_training_linear_forward, (('input', input), ('weight', weight)), (('numeric_mode', numeric_mode, _FD_F_training_linear_forward[0]), ('device', device, _FD_F_training_linear_forward[1])))
 
 _F_training_linear_backward = _Function('training.linear_backward', {})
 _FD_F_training_linear_backward = (None, None)
 
 
-def linear_backward(dc, a, weight, *, numeric_mode=_FD_F_training_linear_backward[0], device=_FD_F_training_linear_backward[1]):
+def linear_backward(dc, input, weight, *, numeric_mode=_FD_F_training_linear_backward[0], device=_FD_F_training_linear_backward[1]):
     """Gradients (da, dweight) of linear_forward.
 
     Parameters
     ----------
     dc : array (F32)
         (M, N) gradient of the output.
-    a : array (F32)
+    input : array (F32)
         (M, K) forward input.
     weight : array (F32)
         (N, K) forward weight.
@@ -31736,22 +31772,22 @@ def linear_backward(dc, a, weight, *, numeric_mode=_FD_F_training_linear_backwar
     -------
     a tuple of its outputs (da, dweight); an output given only for some arguments is left out otherwise
     da : F32
-        (M, K): the gradient of a.
+        (M, K): the gradient of input.
     dweight : F32
         (N, K): the gradient of weight.
     """
-    return _function_call(_F_training_linear_backward, (('dc', dc), ('a', a), ('weight', weight)), (('numeric_mode', numeric_mode, _FD_F_training_linear_backward[0]), ('device', device, _FD_F_training_linear_backward[1])))
+    return _function_call(_F_training_linear_backward, (('dc', dc), ('input', input), ('weight', weight)), (('numeric_mode', numeric_mode, _FD_F_training_linear_backward[0]), ('device', device, _FD_F_training_linear_backward[1])))
 
 _F_training_rms_norm_forward = _Function('training.rms_norm_forward', {})
 _FD_F_training_rms_norm_forward = (None, None)
 
 
-def rms_norm_forward(x, weight, eps, *, numeric_mode=_FD_F_training_rms_norm_forward[0], device=_FD_F_training_rms_norm_forward[1]):
-    """RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+def rms_norm_forward(input, weight, eps, *, numeric_mode=_FD_F_training_rms_norm_forward[0], device=_FD_F_training_rms_norm_forward[1]):
+    """RMS normalization of each row: weight * input / sqrt(mean(input**2) + eps).
 
     Parameters
     ----------
-    x : array (F32)
+    input : array (F32)
         (M, D) float32 input.
     weight : array (F32)
         (D,) float32 scale.
@@ -31768,20 +31804,20 @@ def rms_norm_forward(x, weight, eps, *, numeric_mode=_FD_F_training_rms_norm_for
     y : F32
         (M, D) float32.
     """
-    return _function_call(_F_training_rms_norm_forward, (('x', x), ('weight', weight)), (('eps', eps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_rms_norm_forward[0]), ('device', device, _FD_F_training_rms_norm_forward[1])))
+    return _function_call(_F_training_rms_norm_forward, (('input', input), ('weight', weight)), (('eps', eps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_rms_norm_forward[0]), ('device', device, _FD_F_training_rms_norm_forward[1])))
 
 _F_training_rms_norm_backward = _Function('training.rms_norm_backward', {})
 _FD_F_training_rms_norm_backward = (None, None)
 
 
-def rms_norm_backward(dy, x, weight, eps, *, numeric_mode=_FD_F_training_rms_norm_backward[0], device=_FD_F_training_rms_norm_backward[1]):
+def rms_norm_backward(dy, input, weight, eps, *, numeric_mode=_FD_F_training_rms_norm_backward[0], device=_FD_F_training_rms_norm_backward[1]):
     """Gradients (dx, dweight) of rms_norm_forward.
 
     Parameters
     ----------
     dy : array (F32)
         (M, D) gradient of the output.
-    x : array (F32)
+    input : array (F32)
         (M, D) forward input.
     weight : array (F32)
         (D,) forward scale.
@@ -31796,11 +31832,11 @@ def rms_norm_backward(dy, x, weight, eps, *, numeric_mode=_FD_F_training_rms_nor
     -------
     a tuple of its outputs (dx, dweight); an output given only for some arguments is left out otherwise
     dx : F32
-        (M, D): the gradient of x.
+        (M, D): the gradient of input.
     dweight : F32
         (D,): the gradient of weight.
     """
-    return _function_call(_F_training_rms_norm_backward, (('dy', dy), ('x', x), ('weight', weight)), (('eps', eps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_rms_norm_backward[0]), ('device', device, _FD_F_training_rms_norm_backward[1])))
+    return _function_call(_F_training_rms_norm_backward, (('dy', dy), ('input', input), ('weight', weight)), (('eps', eps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_rms_norm_backward[0]), ('device', device, _FD_F_training_rms_norm_backward[1])))
 
 _F_training_embedding_forward = _Function('training.embedding_forward', {})
 _FD_F_training_embedding_forward = (None, None)
@@ -32137,19 +32173,19 @@ _F_layer_norm_forward = _Function('layer_norm_forward', {})
 _FD_F_layer_norm_forward = (None, 1e-05, None, None)
 
 
-def layer_norm_forward(x, normalized_shape=_FD_F_layer_norm_forward[0], weight=None, bias=None, eps=_FD_F_layer_norm_forward[1], *, numeric_mode=_FD_F_layer_norm_forward[2], device=_FD_F_layer_norm_forward[3]):
+def layer_norm_forward(input, normalized_shape=_FD_F_layer_norm_forward[0], weight=None, bias=None, eps=_FD_F_layer_norm_forward[1], *, numeric_mode=_FD_F_layer_norm_forward[2], device=_FD_F_layer_norm_forward[3]):
     """Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
 
     Parameters
     ----------
-    x : array (F32)
+    input : array (F32)
         float32 input.
     weight : array (F32), optional
         Elementwise scale of normalized_shape's size, or None.
     bias : array (F32), optional
         Elementwise shift of normalized_shape's size, or None.
     normalized_shape : int or tuple or list or None, default=None
-        Trailing shape to normalize over; None is x's last dimension.
+        Trailing shape to normalize over; None is input's last dimension.
     eps : float, default=1e-05
         Added to the variance inside the square root.
     numeric_mode : str or None, default=None
@@ -32161,30 +32197,30 @@ def layer_norm_forward(x, normalized_shape=_FD_F_layer_norm_forward[0], weight=N
     -------
     its output
     y : F32
-        Normalized output, float32, the shape of x.
+        Normalized output, float32, the shape of input.
     """
-    return _function_call(_F_layer_norm_forward, (('x', x), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_forward[0]), ('eps', eps, _FD_F_layer_norm_forward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_forward[2]), ('device', device, _FD_F_layer_norm_forward[3])))
+    return _function_call(_F_layer_norm_forward, (('input', input), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_forward[0]), ('eps', eps, _FD_F_layer_norm_forward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_forward[2]), ('device', device, _FD_F_layer_norm_forward[3])))
 
 _F_layer_norm_backward = _Function('layer_norm_backward', {}, omits=('dweight', 'dbias'), forms={'dweight': {'optional': True}, 'dbias': {'optional': True}})
 _FD_F_layer_norm_backward = (None, 1e-05, None, None)
 
 
-def layer_norm_backward(dy, x, normalized_shape=_FD_F_layer_norm_backward[0], weight=None, bias=None, eps=_FD_F_layer_norm_backward[1], *, numeric_mode=_FD_F_layer_norm_backward[2], device=_FD_F_layer_norm_backward[3]):
+def layer_norm_backward(dy, input, normalized_shape=_FD_F_layer_norm_backward[0], weight=None, bias=None, eps=_FD_F_layer_norm_backward[1], *, numeric_mode=_FD_F_layer_norm_backward[2], device=_FD_F_layer_norm_backward[3]):
     """Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a
     weight / bias.
 
     Parameters
     ----------
     dy : array (F32)
-        Gradient of the output, the shape of x.
-    x : array (F32)
+        Gradient of the output, the shape of input.
+    input : array (F32)
         The forward input.
     weight : array (F32), optional
         The forward's scale, or None.
     bias : array (F32), optional
         The forward's shift, or None.
     normalized_shape : int or tuple or list or None, default=None
-        Trailing shape normalized over; None is x's last dimension.
+        Trailing shape normalized over; None is input's last dimension.
     eps : float, default=1e-05
         The forward's epsilon.
     numeric_mode : str or None, default=None
@@ -32196,13 +32232,13 @@ def layer_norm_backward(dy, x, normalized_shape=_FD_F_layer_norm_backward[0], we
     -------
     a tuple of its outputs (dx, dweight, dbias); an output given only for some arguments is left out otherwise
     dx : F32
-        Gradient with respect to x.
+        Gradient with respect to input.
     dweight : F32
         Gradient with respect to weight; absent without a weight (Python's None).
     dbias : F32
         Gradient with respect to bias; absent without a bias (Python's None).
     """
-    return _function_call(_F_layer_norm_backward, (('dy', dy), ('x', x), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_backward[0]), ('eps', eps, _FD_F_layer_norm_backward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_backward[2]), ('device', device, _FD_F_layer_norm_backward[3])))
+    return _function_call(_F_layer_norm_backward, (('dy', dy), ('input', input), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_backward[0]), ('eps', eps, _FD_F_layer_norm_backward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_backward[2]), ('device', device, _FD_F_layer_norm_backward[3])))
 
 _F_optimize_solve_qp = _Function('optimize.solve_qp', {}, result_class=('QPResult', ('x', 'y', 'digest_', 'training_digest_'), (('info', 'QPInfo', (('status', 'status'), ('status_val', 'status_val'), ('iter', 'iter'), ('obj_val', 'obj_val'), ('pri_res', 'pri_res'), ('dua_res', 'dua_res'), ('rho_estimate', 'rho_estimate'), ('status_polish', 'status_polish'), ('digest_', 'info_digest_'), ('training_digest_', 'info_training_digest_'))),)))
 _FD_F_optimize_solve_qp = (0.1, 1e-06, 1.6, 0.001, 0.001, 0.0001, 0.0001, 4000, 10, True, 25, 5.0, 25, False, False, None, None)
@@ -33150,28 +33186,27 @@ def basinhopping(func, x0, niter=_FD_F_optimize_basinhopping[0], T=_FD_F_optimiz
     return _function_call(_F_optimize_basinhopping, (('x0', x0), ('bounds', bounds)), (('func', func, _REQUIRED), ('niter', niter, _FD_F_optimize_basinhopping[0]), ('T', T, _FD_F_optimize_basinhopping[1]), ('stepsize', stepsize, _FD_F_optimize_basinhopping[2]), ('minimizer_kwargs', minimizer_kwargs, _FD_F_optimize_basinhopping[3]), ('take_step', take_step, _FD_F_optimize_basinhopping[4]), ('accept_test', accept_test, _FD_F_optimize_basinhopping[5]), ('callback', callback, _FD_F_optimize_basinhopping[6]), ('interval', interval, _FD_F_optimize_basinhopping[7]), ('disp', disp, _FD_F_optimize_basinhopping[8]), ('niter_success', niter_success, _FD_F_optimize_basinhopping[9]), ('rng', rng, _FD_F_optimize_basinhopping[10]), ('target_accept_rate', target_accept_rate, _FD_F_optimize_basinhopping[11]), ('stepwise_factor', stepwise_factor, _FD_F_optimize_basinhopping[12]), ('method', method, _FD_F_optimize_basinhopping[13]), ('tol', tol, _FD_F_optimize_basinhopping[14]), ('maxiter', maxiter, _FD_F_optimize_basinhopping[15]), ('numeric_mode', numeric_mode, _FD_F_optimize_basinhopping[16]), ('device', device, _FD_F_optimize_basinhopping[17])))
 
 _F_optimize_shgo = _Function('optimize.shgo', {'args': 'float|tuple|list|array|None'}, result_class=('OptimizeResult', ('x', 'xl', 'fun', 'funl', 'success', 'message', 'nfev', 'nlfev', 'nljev', 'nlhev', 'nit'), ()), texts={'success': 'bool'})
-_FD_F_optimize_shgo = (None, None, 100, 1, None, None, None, 'sobol', 1, 0, None, None)
+_FD_F_optimize_shgo = (None, None, 100, 1, None, None, None, 'simplicial', 1, 0, None, None)
 
 
 def shgo(func, bounds, args=_FD_F_optimize_shgo[0], constraints=(), n=_FD_F_optimize_shgo[2], iters=_FD_F_optimize_shgo[3], callback=_FD_F_optimize_shgo[4], minimizer_kwargs=_FD_F_optimize_shgo[5], options=_FD_F_optimize_shgo[6], sampling_method=_FD_F_optimize_shgo[7], *, workers=_FD_F_optimize_shgo[8], maxiter=_FD_F_optimize_shgo[9], numeric_mode=_FD_F_optimize_shgo[10], device=_FD_F_optimize_shgo[11]):
     """Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global
     optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops
-    program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n
-    rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of
-    the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters
-    repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation
-    of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell,
-    or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge
-    with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun,
-    lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled
-    point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's
-    stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl,
-    success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),)
-    finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is
-    'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where
-    SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP;
-    options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and
-    where no sampled point meets the constraints.
+    program that takes the variables and answers one value. The box is sampled at the vertices of SciPy's
+    triangulation of it (sampling_method='simplicial', the default): its corners and its centre at first (5 vertices
+    in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a
+    vertex whose value is below that of every vertex it shares an edge with starts a local search by L-BFGS-B, all
+    of them at once, each in the box its neighbours span. With 'sobol' or 'halton' the points are n of that sequence
+    (for 'sobol' rounded up to a power of 2), compared along the edges of their Delaunay complex, and a search stays
+    inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the
+    triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values;
+    a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds
+    SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun,
+    funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2,
+    2),) finds both -1 and 1. Differences from SciPy: a round of 'simplicial' that ends inside a cell takes the
+    cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is
+    L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are
+    not finite and in order, and where no sampled point meets the constraints.
 
     Parameters
     ----------
@@ -33212,9 +33247,9 @@ def shgo(func, bounds, args=_FD_F_optimize_shgo[0], constraints=(), n=_FD_F_opti
         neighbours; read with 'sobol' and 'halton', as in SciPy, whose simplicial complex keeps its vertices).
         symmetry (either value: it does not change the answer; SciPy 1.18.1 triangulates the whole box with it too).
         maxtime is not taken: an answer never depends on the clock.
-    sampling_method : str, default='sobol'
-        'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past
-        the first triangulation), the box cut into cells that are triangulated with a centre each.
+    sampling_method : str, default='simplicial'
+        'simplicial' (the default; at most 16 variables, 14 past the first triangulation), the box cut into cells
+        that are triangulated with a centre each; or 'sobol' (at most 37 variables) or 'halton', both unscrambled.
     workers : int, default=1
         Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the
         answer.
@@ -33992,7 +34027,7 @@ def excitingmixing(F, xin, iter=_FD_F_optimize_excitingmixing[0], alpha=_FD_F_op
     """
     return _function_call(_F_optimize_excitingmixing, (('xin', xin),), (('F', F, _REQUIRED), ('iter', iter, _FD_F_optimize_excitingmixing[0]), ('alpha', alpha, _FD_F_optimize_excitingmixing[1]), ('alphamax', alphamax, _FD_F_optimize_excitingmixing[2]), ('verbose', verbose, _FD_F_optimize_excitingmixing[3]), ('maxiter', maxiter, _FD_F_optimize_excitingmixing[4]), ('f_tol', f_tol, _FD_F_optimize_excitingmixing[5]), ('f_rtol', f_rtol, _FD_F_optimize_excitingmixing[6]), ('x_tol', x_tol, _FD_F_optimize_excitingmixing[7]), ('x_rtol', x_rtol, _FD_F_optimize_excitingmixing[8]), ('tol_norm', tol_norm, _FD_F_optimize_excitingmixing[9]), ('line_search', line_search, _FD_F_optimize_excitingmixing[10]), ('callback', callback, _FD_F_optimize_excitingmixing[11]), ('numeric_mode', numeric_mode, _FD_F_optimize_excitingmixing[12]), ('device', device, _FD_F_optimize_excitingmixing[13])))
 
-_F_optimize_brenth = _Function('optimize.brenth', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'})
+_F_optimize_brenth = _Function('optimize.brenth', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'}, fn_forms={'python_gather': {'form': 'namespace', 'outputs': ['iterations', 'function_calls', 'converged', 'flag', 'method'], 'also': ['root']}})
 _FD_F_optimize_brenth = (None, 2e-12, 8.881784197001252e-16, 100, False, True, None, None)
 
 
@@ -34047,7 +34082,7 @@ def brenth(f, a, b, args=_FD_F_optimize_brenth[0], xtol=_FD_F_optimize_brenth[1]
     """
     return _function_call(_F_optimize_brenth, (), (('f', f, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('args', args, _FD_F_optimize_brenth[0]), ('xtol', xtol, _FD_F_optimize_brenth[1]), ('rtol', rtol, _FD_F_optimize_brenth[2]), ('maxiter', maxiter, _FD_F_optimize_brenth[3]), ('full_output', full_output, _FD_F_optimize_brenth[4]), ('disp', disp, _FD_F_optimize_brenth[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_brenth[6]), ('device', device, _FD_F_optimize_brenth[7])))
 
-_F_optimize_ridder = _Function('optimize.ridder', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'})
+_F_optimize_ridder = _Function('optimize.ridder', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'}, fn_forms={'python_gather': {'form': 'namespace', 'outputs': ['iterations', 'function_calls', 'converged', 'flag', 'method'], 'also': ['root']}})
 _FD_F_optimize_ridder = (None, 2e-12, 8.881784197001252e-16, 100, False, True, None, None)
 
 
@@ -34102,7 +34137,7 @@ def ridder(f, a, b, args=_FD_F_optimize_ridder[0], xtol=_FD_F_optimize_ridder[1]
     """
     return _function_call(_F_optimize_ridder, (), (('f', f, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('args', args, _FD_F_optimize_ridder[0]), ('xtol', xtol, _FD_F_optimize_ridder[1]), ('rtol', rtol, _FD_F_optimize_ridder[2]), ('maxiter', maxiter, _FD_F_optimize_ridder[3]), ('full_output', full_output, _FD_F_optimize_ridder[4]), ('disp', disp, _FD_F_optimize_ridder[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_ridder[6]), ('device', device, _FD_F_optimize_ridder[7])))
 
-_F_optimize_toms748 = _Function('optimize.toms748', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'})
+_F_optimize_toms748 = _Function('optimize.toms748', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'}, fn_forms={'python_gather': {'form': 'namespace', 'outputs': ['iterations', 'function_calls', 'converged', 'flag', 'method'], 'also': ['root']}})
 _FD_F_optimize_toms748 = (None, 1, 2e-12, 8.881784197001252e-16, 100, False, True, None, None)
 
 
@@ -34487,17 +34522,17 @@ def fmin_ncg(f, x0, fprime=_FD_F_optimize_fmin_ncg[0], fhess_p=_FD_F_optimize_fm
     """
     return _function_call(_F_optimize_fmin_ncg, (('x0', x0),), (('f', f, _REQUIRED), ('fprime', fprime, _FD_F_optimize_fmin_ncg[0]), ('fhess_p', fhess_p, _FD_F_optimize_fmin_ncg[1]), ('fhess', fhess, _FD_F_optimize_fmin_ncg[2]), ('args', args, _FD_F_optimize_fmin_ncg[3]), ('avextol', avextol, _FD_F_optimize_fmin_ncg[4]), ('epsilon', epsilon, _FD_F_optimize_fmin_ncg[5]), ('maxiter', maxiter, _FD_F_optimize_fmin_ncg[6]), ('full_output', full_output, _FD_F_optimize_fmin_ncg[7]), ('disp', disp, _FD_F_optimize_fmin_ncg[8]), ('retall', retall, _FD_F_optimize_fmin_ncg[9]), ('callback', callback, _FD_F_optimize_fmin_ncg[10]), ('c1', c1, _FD_F_optimize_fmin_ncg[11]), ('c2', c2, _FD_F_optimize_fmin_ncg[12]), ('numeric_mode', numeric_mode, _FD_F_optimize_fmin_ncg[13]), ('device', device, _FD_F_optimize_fmin_ncg[14])))
 
-_F_optimize_fmin_l_bfgs_b = _Function('optimize.fmin_l_bfgs_b', {'args': 'float|tuple|list|array|None'})
+_F_optimize_fmin_l_bfgs_b = _Function('optimize.fmin_l_bfgs_b', {'args': 'float|tuple|list|array|None'}, fn_forms={'python_gather': {'form': 'dict', 'outputs': ['grad', 'task', 'funcalls', 'nit', 'warnflag']}})
 _FD_F_optimize_fmin_l_bfgs_b = (None, None, 0, 10, 10000000.0, 1e-05, None, 15000, 15000, None, 20, None, None)
 
 
 def fmin_l_bfgs_b(func, x0, fprime=_FD_F_optimize_fmin_l_bfgs_b[0], args=_FD_F_optimize_fmin_l_bfgs_b[1], approx_grad=_FD_F_optimize_fmin_l_bfgs_b[2], bounds=None, m=_FD_F_optimize_fmin_l_bfgs_b[3], factr=_FD_F_optimize_fmin_l_bfgs_b[4], pgtol=_FD_F_optimize_fmin_l_bfgs_b[5], epsilon=_FD_F_optimize_fmin_l_bfgs_b[6], maxfun=_FD_F_optimize_fmin_l_bfgs_b[7], maxiter=_FD_F_optimize_fmin_l_bfgs_b[8], callback=_FD_F_optimize_fmin_l_bfgs_b[9], maxls=_FD_F_optimize_fmin_l_bfgs_b[10], *, numeric_mode=_FD_F_optimize_fmin_l_bfgs_b[11], device=_FD_F_optimize_fmin_l_bfgs_b[12]):
     """Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B')
     under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes
-    the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d
-    one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another
-    reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in
-    SciPy's words, for bounds of another length than x0.
+    the variables and answers one value; its exact gradient is used. Returns x, f, and SciPy's d, in Python a dict:
+    grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example:
+    the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for
+    bounds of another length than x0.
 
     Parameters
     ----------
@@ -34958,7 +34993,7 @@ def bracket(func, xa=_FD_F_optimize_bracket[0], xb=_FD_F_optimize_bracket[1], ar
     """
     return _function_call(_F_optimize_bracket, (), (('func', func, _REQUIRED), ('xa', xa, _FD_F_optimize_bracket[0]), ('xb', xb, _FD_F_optimize_bracket[1]), ('args', args, _FD_F_optimize_bracket[2]), ('grow_limit', grow_limit, _FD_F_optimize_bracket[3]), ('maxiter', maxiter, _FD_F_optimize_bracket[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_bracket[5]), ('device', device, _FD_F_optimize_bracket[6])))
 
-_F_optimize_leastsq = _Function('optimize.leastsq', {'args': 'float|tuple|list|array|None'}, omits=('cov_x', 'nfev', 'fvec', 'mesg'))
+_F_optimize_leastsq = _Function('optimize.leastsq', {'args': 'float|tuple|list|array|None'}, omits=('cov_x', 'nfev', 'fvec', 'mesg'), fn_forms={'python_gather': {'form': 'dict', 'outputs': ['nfev', 'fvec']}})
 _FD_F_optimize_leastsq = (None, None, 0, 0, 1.49012e-08, 1.49012e-08, 0.0, 0, None, 100, None, None)
 
 
@@ -34967,10 +35002,10 @@ def leastsq(func, x0, args=_FD_F_optimize_leastsq[0], Dfun=_FD_F_optimize_leasts
     least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved
     mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used.
     Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J
-    at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did
-    not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and
-    cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises
-    TypeError, in SciPy's words, for fewer residuals than variables.
+    at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier.
+    Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 -
+    2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and
+    qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
 
     Parameters
     ----------
@@ -35412,7 +35447,7 @@ def root(fun, x0, args=_FD_F_optimize_root[0], method=_FD_F_optimize_root[1], ja
     """
     return _function_call(_F_optimize_root, (('x0', x0), ('diag', diag)), (('fun', fun, _REQUIRED), ('args', args, _FD_F_optimize_root[0]), ('method', method, _FD_F_optimize_root[1]), ('jac', jac, _FD_F_optimize_root[2]), ('tol', tol, _FD_F_optimize_root[3]), ('callback', callback, _FD_F_optimize_root[4]), ('options', options, _FD_F_optimize_root[5]), ('line_search', line_search, _FD_F_optimize_root[6]), ('inner_method', inner_method, _FD_F_optimize_root[7]), ('inner_M', inner_M, _FD_F_optimize_root[8]), ('reduction_method', reduction_method, _FD_F_optimize_root[9]), ('numeric_mode', numeric_mode, _FD_F_optimize_root[10]), ('device', device, _FD_F_optimize_root[11])))
 
-_F_optimize_fsolve = _Function('optimize.fsolve', {'args': 'float|tuple|list|array|None'}, omits=('nfev', 'njev', 'fvec', 'fjac', 'r', 'qtf', 'ier', 'mesg'))
+_F_optimize_fsolve = _Function('optimize.fsolve', {'args': 'float|tuple|list|array|None'}, omits=('nfev', 'njev', 'fvec', 'fjac', 'r', 'qtf', 'ier', 'mesg'), fn_forms={'python_gather': {'form': 'dict', 'outputs': ['nfev', 'njev', 'fvec', 'fjac', 'r', 'qtf']}})
 _FD_F_optimize_fsolve = (None, None, False, 0, 1.49012e-08, 0, None, None, 100, None, None)
 
 
@@ -35420,11 +35455,11 @@ def fsolve(func, x0, args=_FD_F_optimize_fsolve[0], fprime=_FD_F_optimize_fsolve
     """Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj,
     with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a
     mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is
-    (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's
-    infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did
-    not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2,
-    1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when
-    the program does not answer as many values as it takes.
+    (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it SciPy's infodict
+    (nfev, njev, fvec, fjac, r, qtf, in Python a dict), then ier and mesg. Without full_output a start that did not
+    converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1).
+    Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the
+    program does not answer as many values as it takes.
 
     Parameters
     ----------
@@ -35660,7 +35695,7 @@ def root_scalar(f, args=_FD_F_optimize_root_scalar[0], method=_FD_F_optimize_roo
     """
     return _function_call(_F_optimize_root_scalar, (('bracket', bracket),), (('f', f, _REQUIRED), ('args', args, _FD_F_optimize_root_scalar[0]), ('method', method, _FD_F_optimize_root_scalar[1]), ('fprime', fprime, _FD_F_optimize_root_scalar[2]), ('fprime2', fprime2, _FD_F_optimize_root_scalar[3]), ('x0', x0, _FD_F_optimize_root_scalar[4]), ('x1', x1, _FD_F_optimize_root_scalar[5]), ('xtol', xtol, _FD_F_optimize_root_scalar[6]), ('rtol', rtol, _FD_F_optimize_root_scalar[7]), ('maxiter', maxiter, _FD_F_optimize_root_scalar[8]), ('options', options, _FD_F_optimize_root_scalar[9]), ('numeric_mode', numeric_mode, _FD_F_optimize_root_scalar[10]), ('device', device, _FD_F_optimize_root_scalar[11])))
 
-_F_optimize_brentq = _Function('optimize.brentq', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'})
+_F_optimize_brentq = _Function('optimize.brentq', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'}, fn_forms={'python_gather': {'form': 'namespace', 'outputs': ['iterations', 'function_calls', 'converged', 'flag', 'method'], 'also': ['root']}})
 _FD_F_optimize_brentq = (None, 2e-12, 8.881784197001252e-16, 100, False, True, None, None)
 
 
@@ -35669,11 +35704,11 @@ def brentq(f, a, b, args=_FD_F_optimize_brentq[0], xtol=_FD_F_optimize_brentq[1]
     float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and
     answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0,
     2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that;
-    full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them
-    as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is
-    evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose
-    values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter
-    iterations do not converge (disp=False returns the last estimate).
+    full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's
+    names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's
+    device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a
+    NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge
+    (disp=False returns the last estimate).
 
     Parameters
     ----------
@@ -35721,7 +35756,7 @@ def brentq(f, a, b, args=_FD_F_optimize_brentq[0], xtol=_FD_F_optimize_brentq[1]
     """
     return _function_call(_F_optimize_brentq, (), (('f', f, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('args', args, _FD_F_optimize_brentq[0]), ('xtol', xtol, _FD_F_optimize_brentq[1]), ('rtol', rtol, _FD_F_optimize_brentq[2]), ('maxiter', maxiter, _FD_F_optimize_brentq[3]), ('full_output', full_output, _FD_F_optimize_brentq[4]), ('disp', disp, _FD_F_optimize_brentq[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_brentq[6]), ('device', device, _FD_F_optimize_brentq[7])))
 
-_F_optimize_bisect = _Function('optimize.bisect', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'})
+_F_optimize_bisect = _Function('optimize.bisect', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'flag', 'method'), texts={'converged': 'bool'}, fn_forms={'python_gather': {'form': 'namespace', 'outputs': ['iterations', 'function_calls', 'converged', 'flag', 'method'], 'also': ['root']}})
 _FD_F_optimize_bisect = (None, 2e-12, 8.881784197001252e-16, 100, False, True, None, None)
 
 
@@ -35730,11 +35765,11 @@ def bisect(f, a, b, args=_FD_F_optimize_bisect[0], xtol=_FD_F_optimize_bisect[1]
     mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a)
     and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1.
     Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns
-    the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object
-    (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the
-    library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same
-    sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not
-    converge (disp=False returns the last estimate).
+    the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation
+    chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the
+    CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or
+    rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last
+    estimate).
 
     Parameters
     ----------
@@ -35782,7 +35817,7 @@ def bisect(f, a, b, args=_FD_F_optimize_bisect[0], xtol=_FD_F_optimize_bisect[1]
     """
     return _function_call(_F_optimize_bisect, (), (('f', f, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('args', args, _FD_F_optimize_bisect[0]), ('xtol', xtol, _FD_F_optimize_bisect[1]), ('rtol', rtol, _FD_F_optimize_bisect[2]), ('maxiter', maxiter, _FD_F_optimize_bisect[3]), ('full_output', full_output, _FD_F_optimize_bisect[4]), ('disp', disp, _FD_F_optimize_bisect[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_bisect[6]), ('device', device, _FD_F_optimize_bisect[7])))
 
-_F_optimize_newton = _Function('optimize.newton', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'zero_der', 'flag', 'method'), texts={'converged': 'bool', 'zero_der': 'bool'})
+_F_optimize_newton = _Function('optimize.newton', {'args': 'float|tuple|list|array|None'}, omits=('iterations', 'function_calls', 'converged', 'zero_der', 'flag', 'method'), texts={'converged': 'bool', 'zero_der': 'bool'}, fn_forms={'python_gather': {'form': 'namespace', 'outputs': ['iterations', 'function_calls', 'converged', 'zero_der', 'flag', 'method'], 'also': ['root']}})
 _FD_F_optimize_newton = (None, None, 1.48e-08, 50, None, None, 0.0, False, True, None, None)
 
 
@@ -35795,11 +35830,11 @@ def newton(func, x0, fprime=_FD_F_optimize_newton[0], args=_FD_F_optimize_newton
     shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so
     tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy
     iterates the array until every one has); fprime=True is this library's (SciPy takes a callable);
-    full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them
-    as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the
-    library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in
-    maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an
-    array do.
+    full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's
+    names (for an array of starts, as SciPy does, root, converged and zero_der). From a single start, a program that
+    holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in
+    SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single
+    start), and warns when only some of an array do.
 
     Parameters
     ----------
@@ -178290,7 +178325,7 @@ class interpolate_SmoothBivariateSpline(interpolate_BivariateSpline):
     as any BivariateSpline.
     """
 
-    def __init__(self, x, y, z, w=None, bbox=None, kx, ky, s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
+    def __init__(self, x, y, z, w=None, bbox=None, kx=_FD_F_interpolate_smooth_bivariate_spline_fit[0], ky=_FD_F_interpolate_smooth_bivariate_spline_fit[1], s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
         self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), smooth_bivariate_spline_fit(x=x, y=y, z=z, w=w, bbox=bbox, kx=kx, ky=ky, s=s, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
 
@@ -178349,7 +178384,7 @@ class interpolate_LSQBivariateSpline(interpolate_BivariateSpline):
     ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too.
     """
 
-    def __init__(self, x, y, z, tx, ty, w=None, bbox=None, kx, ky, eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
+    def __init__(self, x, y, z, tx, ty, w=None, bbox=None, kx=_FD_F_interpolate_lsq_bivariate_spline_fit[0], ky=_FD_F_interpolate_lsq_bivariate_spline_fit[1], eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
         self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), lsq_bivariate_spline_fit(x=x, y=y, z=z, tx=tx, ty=ty, w=w, bbox=bbox, kx=kx, ky=ky, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
 
@@ -178371,7 +178406,7 @@ class interpolate_RectBivariateSpline(interpolate_BivariateSpline):
     s, maxit), used as any BivariateSpline.
     """
 
-    def __init__(self, x, y, z, bbox=None, kx, ky, s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
+    def __init__(self, x, y, z, bbox=None, kx=_FD_F_interpolate_rect_bivariate_spline_fit[0], ky=_FD_F_interpolate_rect_bivariate_spline_fit[1], s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
         self._hold(('tx', 'ty', 'c', 'kx', 'ky', 'w'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky', 'w'), rect_bivariate_spline_fit(x=x, y=y, z=z, bbox=bbox, kx=kx, ky=ky, s=s, maxit=maxit, device=device), {'x': x, 'y': y, 'z': z, 'device': device})
 
 
@@ -178631,7 +178666,7 @@ def interpolate_bspline_from_power_basis(c, x, bc_type=_FD_F_interpolate_bspline
     return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), bspline_from_power_basis(c=c, x=x, bc_type=bc_type, device=device), {'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True, 'axis': 0})
 
 
-def interpolate_make_interp_spline(x, y, k, t, bc_type=_FD_F_interpolate_make_interp_spline[1], axis=_FD_F_interpolate_make_interp_spline[2], check_finite=_FD_F_interpolate_make_interp_spline[3], *, bc_type_end=_FD_F_interpolate_make_interp_spline[4], deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=_FD_F_interpolate_make_interp_spline[5]):
+def interpolate_make_interp_spline(x, y, k=_FD_F_interpolate_make_interp_spline[0], t=None, bc_type=_FD_F_interpolate_make_interp_spline[1], axis=_FD_F_interpolate_make_interp_spline[2], check_finite=_FD_F_interpolate_make_interp_spline[3], *, bc_type_end=_FD_F_interpolate_make_interp_spline[4], deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=_FD_F_interpolate_make_interp_spline[5]):
     """
     make_interp_spline's spline as a BSpline, as SciPy answers it. It unpacks into the outputs the function answers:
     t, c, k.
@@ -178639,7 +178674,7 @@ def interpolate_make_interp_spline(x, y, k, t, bc_type=_FD_F_interpolate_make_in
     return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), make_interp_spline(x=x, y=y, k=k, t=t, bc_type=bc_type, axis=axis, check_finite=check_finite, bc_type_end=bc_type_end, deriv_l_ords=deriv_l_ords, deriv_l_vals=deriv_l_vals, deriv_r_ords=deriv_r_ords, deriv_r_vals=deriv_r_vals, device=device), {'axis': axis, 'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True})
 
 
-def interpolate_make_splrep(x, y, *, w=None, xb=_FD_F_interpolate_make_splrep[0], xe=_FD_F_interpolate_make_splrep[1], k, s=_FD_F_interpolate_make_splrep[3], t, nest=_FD_F_interpolate_make_splrep[4], bc_type=_FD_F_interpolate_make_splrep[5], device=_FD_F_interpolate_make_splrep[6]):
+def interpolate_make_splrep(x, y, *, w=None, xb=_FD_F_interpolate_make_splrep[0], xe=_FD_F_interpolate_make_splrep[1], k=_FD_F_interpolate_make_splrep[2], s=_FD_F_interpolate_make_splrep[3], t=None, nest=_FD_F_interpolate_make_splrep[4], bc_type=_FD_F_interpolate_make_splrep[5], device=_FD_F_interpolate_make_splrep[6]):
     """
     make_splrep's spline as a BSpline, as SciPy answers it. It unpacks into the outputs the function answers: t, c,
     k.
@@ -178647,7 +178682,7 @@ def interpolate_make_splrep(x, y, *, w=None, xb=_FD_F_interpolate_make_splrep[0]
     return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), make_splrep(x=x, y=y, w=w, xb=xb, xe=xe, k=k, s=s, t=t, nest=nest, bc_type=bc_type, device=device), {'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True, 'axis': 0})
 
 
-def interpolate_make_lsq_spline(x, y, t, k, w=None, axis=_FD_F_interpolate_make_lsq_spline[1], check_finite=_FD_F_interpolate_make_lsq_spline[2], *, method=_FD_F_interpolate_make_lsq_spline[3], device=_FD_F_interpolate_make_lsq_spline[4]):
+def interpolate_make_lsq_spline(x, y, t, k=_FD_F_interpolate_make_lsq_spline[0], w=None, axis=_FD_F_interpolate_make_lsq_spline[1], check_finite=_FD_F_interpolate_make_lsq_spline[2], *, method=_FD_F_interpolate_make_lsq_spline[3], device=_FD_F_interpolate_make_lsq_spline[4]):
     """
     make_lsq_spline's spline as a BSpline, as SciPy answers it. It unpacks into the outputs the function answers: t,
     c, k.
@@ -178685,12 +178720,12 @@ class interpolate_RegularGridInterpolator(_FittedObject):
     (interpn), a spline's equations included.
     """
 
-    def __init__(self, points, values, method=_FD_F_interpolate_interpn[0], bounds_error=_FD_F_interpolate_interpn[1], fill_value=_FD_F_interpolate_interpn[2], *, device=_FD_F_interpolate_interpn[3]):
-        self._hold((), (), (), (), {'points': points, 'values': values, 'method': method, 'bounds_error': bounds_error, 'fill_value': fill_value, 'device': device})
+    def __init__(self, points, values, method=_FD_F_interpolate_interpn[0], bounds_error=_FD_F_interpolate_interpn[1], fill_value=_FD_F_interpolate_interpn[2], *, solver=_FD_F_interpolate_interpn[3], solver_args=_FD_F_interpolate_interpn[4], device=_FD_F_interpolate_interpn[5]):
+        self._hold((), (), (), (), {'points': points, 'values': values, 'method': method, 'bounds_error': bounds_error, 'fill_value': fill_value, 'solver': solver, 'solver_args': solver_args, 'device': device})
 
     def __call__(self, xi, method=None):
         """mojolearn.interpolate.interpn with what the object holds."""
-        return interpn(points=self.points, values=self.values, xi=xi, method=self.method if method is None else method, bounds_error=self.bounds_error, fill_value=self.fill_value, device=self.device)
+        return interpn(points=self.points, values=self.values, xi=xi, method=self.method if method is None else method, bounds_error=self.bounds_error, fill_value=self.fill_value, solver=self.solver, solver_args=self.solver_args, device=self.device)
 
 
 class interpolate_RBFInterpolator(_FittedObject):
@@ -178714,13 +178749,13 @@ class interpolate_NearestNDInterpolator(_FittedObject):
     and searches at each call (nearest_nd_interpolator).
     """
 
-    def __init__(self, x, y, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], *, device=_FD_F_interpolate_nearest_nd_interpolator[5]):
-        self._hold((), (), (), (), {'x': x, 'y': y, 'rescale': rescale, 'device': device})
+    def __init__(self, x, y, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], tree_options=_FD_F_interpolate_nearest_nd_interpolator[1], *, device=_FD_F_interpolate_nearest_nd_interpolator[6]):
+        self._hold((), (), (), (), {'x': x, 'y': y, 'rescale': rescale, 'tree_options': tree_options, 'device': device})
 
-    def __call__(self, *xi, eps=_FD_F_interpolate_nearest_nd_interpolator[1], p=_FD_F_interpolate_nearest_nd_interpolator[2], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[3], workers=_FD_F_interpolate_nearest_nd_interpolator[4]):
+    def __call__(self, *xi, eps=_FD_F_interpolate_nearest_nd_interpolator[2], p=_FD_F_interpolate_nearest_nd_interpolator[3], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[4], workers=_FD_F_interpolate_nearest_nd_interpolator[5]):
         """mojolearn.interpolate.nearest_nd_interpolator with what the object holds."""
         xi = xi[0] if len(xi) == 1 else xi
-        return nearest_nd_interpolator(x=self.x, y=self.y, xi=xi, rescale=self.rescale, eps=eps, p=p, distance_upper_bound=distance_upper_bound, workers=workers, device=self.device)
+        return nearest_nd_interpolator(x=self.x, y=self.y, xi=xi, rescale=self.rescale, tree_options=self.tree_options, eps=eps, p=p, distance_upper_bound=distance_upper_bound, workers=workers, device=self.device)
 
 
 class interpolate_LinearNDInterpolator(_FittedObject):
@@ -178759,7 +178794,7 @@ class interpolate_BarycentricInterpolator(_FittedObject):
     axis, wi=, rng=): its weights are made once, here, and serve every call.
     """
 
-    def __init__(self, xi, yi, axis=_FD_F_interpolate_barycentric_weights[1], *, wi, rng=_FD_F_interpolate_barycentric_weights[0], device=_FD_F_interpolate_barycentric_weights[2]):
+    def __init__(self, xi, yi, axis=_FD_F_interpolate_barycentric_weights[1], *, wi=None, rng=_FD_F_interpolate_barycentric_weights[0], device=_FD_F_interpolate_barycentric_weights[2]):
         self._hold(('wi',), (), ('wi',), barycentric_weights(xi=xi, rng=rng, wi=wi, yi=yi, axis=axis, device=device), {'xi': xi, 'yi': yi, 'axis': axis, 'rng': rng, 'device': device})
 
     def __call__(self, x):
@@ -178816,8 +178851,8 @@ class interpolate_UnivariateSpline(_FittedObject):
     warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
     """
 
-    def __init__(self, x, y, w=None, bbox=(), k, s=_FD_F_interpolate_univariate_spline_fit[3], ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_univariate_spline_fit[5]):
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=x, y=y, w=w, k=k, s=s, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'device': device, 'task': 1})
+    def __init__(self, x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], ext=_FD_F_interpolate_splev[1], check_finite=_FD_F_interpolate_univariate_spline_fit[4], *, device=_FD_F_interpolate_univariate_spline_fit[6]):
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=x, y=y, w=w, k=k, s=s, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': 1})
 
     def __call__(self, x, nu=_FD_F_interpolate_splev[0], ext=None):
         """mojolearn.interpolate.splev with what the object holds."""
@@ -178845,7 +178880,7 @@ class interpolate_UnivariateSpline(_FittedObject):
 
     def set_smoothing_factor(self, s):
         """mojolearn.interpolate.univariate_spline_fit with what the object holds, which the object is from then on."""
-        self._change(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=self.x, y=self.y, w=self.w, k=self.k, s=s, task=self.task, t=self.t, c=self.c, device=self.device, bbox=(self.xb, self.xe)), {})
+        self._change(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=self.x, y=self.y, w=self.w, k=self.k, s=s, check_finite=self.check_finite, task=self.task, t=self.t, c=self.c, device=self.device, bbox=(self.xb, self.xe)), {})
 
     def integral(self, a, b):
         """mojolearn.interpolate.splint with what the object holds."""
@@ -178866,8 +178901,8 @@ class interpolate_InterpolatedUnivariateSpline(interpolate_UnivariateSpline):
     used as any UnivariateSpline.
     """
 
-    def __init__(self, x, y, w=None, bbox=(), k, ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_interpolated_univariate_spline_fit[3]):
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), interpolated_univariate_spline_fit(x=x, y=y, w=w, k=k, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'device': device, 'task': 1})
+    def __init__(self, x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], ext=_FD_F_interpolate_splev[1], check_finite=_FD_F_interpolate_interpolated_univariate_spline_fit[3], *, device=_FD_F_interpolate_interpolated_univariate_spline_fit[4]):
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), interpolated_univariate_spline_fit(x=x, y=y, w=w, k=k, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': 1})
 
 
 class interpolate_LSQUnivariateSpline(interpolate_UnivariateSpline):
@@ -178876,8 +178911,8 @@ class interpolate_LSQUnivariateSpline(interpolate_UnivariateSpline):
     w, bbox, k, ext), used as any UnivariateSpline.
     """
 
-    def __init__(self, x, y, t, w=None, bbox=(), k, ext=_FD_F_interpolate_splev[1], *, device=_FD_F_interpolate_lsq_univariate_spline_fit[3]):
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), lsq_univariate_spline_fit(x=x, y=y, t=t, w=w, k=k, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'device': device, 'task': -1})
+    def __init__(self, x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], ext=_FD_F_interpolate_splev[1], check_finite=_FD_F_interpolate_lsq_univariate_spline_fit[3], *, device=_FD_F_interpolate_lsq_univariate_spline_fit[4]):
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), lsq_univariate_spline_fit(x=x, y=y, t=t, w=w, k=k, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': -1})
 
 
 class metrics_DistanceMetric(_FittedObject):
@@ -180066,7 +180101,7 @@ class stats_gaussian_kde(_FittedObject):
     _stands_for = 'kernels'
     _stands_with = ()
 
-    def __init__(self, dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights, *, device=_FD_F_stats_gaussian_kde_fit[1]):
+    def __init__(self, dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights=None, *, device=_FD_F_stats_gaussian_kde_fit[1]):
         self._hold(('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), gaussian_kde_fit(dataset=dataset, bw_method=bw_method, weights=weights, device=device), {'device': device})
 
     @property
@@ -180637,7 +180672,7 @@ class stats_CensoredData(_FittedObject):
     _stands_for = 'interval'
     _stands_with = (('censored', True),)
 
-    def __init__(self, uncensored=None, *, left=None, right=None, interval, device=_FD_F_stats_censored_data[0]):
+    def __init__(self, uncensored=None, *, left=None, right=None, interval=None, device=_FD_F_stats_censored_data[0]):
         self._hold(('interval',), (), ('interval',), censored_data(uncensored=uncensored, left=left, right=right, interval=interval, device=device), {'device': device})
 
     def num_censored(self):

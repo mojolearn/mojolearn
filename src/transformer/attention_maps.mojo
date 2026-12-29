@@ -17,6 +17,7 @@ down, one wait of this run's own. Nothing here runs unless the maps are asked.
 """
 from core.identity_trace import IdentityTrace
 from core.native_descriptor_call import native_descriptor_words
+from core.same_ints import same_ints
 from transformer.block_options import BlockOptions
 from transformer.fixed15_layer_weights import (
     _int15_entry_parts, _profile_weights, _tail_of, _upload_addr, _upload_planes,
@@ -27,16 +28,6 @@ from transformer.impl.llama.modeling_llama import (
 )
 from transformer.neural_entry_table import ATTENTION_MAPS_ADDRS, ATTENTION_MAPS_WORDS
 from transformer.transformer_binding_impl import _download_addr, _load_transformer_weights, transformer_session_ctx
-
-
-def _same_layout(a: List[Int], b: List[Int]) -> Bool:
-    """Two layers' words name one shape and one option record."""
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(a layer's 27 words)
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 def transformer_attention_maps(a: List[Int], p: List[Int]) raises -> Int:
@@ -72,7 +63,7 @@ def transformer_attention_maps(a: List[Int], p: List[Int]) raises -> Int:
             dims.validate()
             var opts = BlockOptions.from_params(lp, 10)
             opts.validate(dims.head_dim)
-            if not _same_layout(made, lp):
+            if not same_ints(made, lp):  # (a layer's 27 words: one shape and one option record)
                 # one workspace for every layer of one shape and record: each stage is written before it is read
                 stages = None
                 kv = None

@@ -1064,7 +1064,7 @@
   {"lane": "identity.sequence-layernorm.functional", "old_case": "tools/identity_lanes/sequence.py:sequence-layernorm", "profile": "identity",
    "note": "layer_norm_forward(x, normalized_shape=(2, 3), eps=1e-3) without affine over (2, 2, 3) inputs.",
    "function": "layer_norm_forward", "values": [{"key": "normalized_shape", "kind": "numbers", "tuple": [2, 3]}, {"key": "eps", "kind": "float", "number": 0.001}],
-   "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]}]},
+   "arrays": [{"key": "input", "dtype": "F32", "shape": [2, 2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]}]},
 
   {"lane": "identity.sequence-autoarima", "old_case": "tools/identity_lanes/sequence.py:sequence-autoarima", "profile": "identity",
    "note": "AutoARIMA of two series (one level, one random walk: KPSS splits d) with search(d, p, q in {0, 1}) by aicc before the fit; the fitted state (d_, order_, ic_).",
@@ -1201,7 +1201,7 @@
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]}], "as": "$x"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.25, 0.75, -0.25, -0.5, 0.125, 0.5]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.125, -0.125]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$b"},
-             {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}, {"key": "activation", "kind": "str", "text": "tanh"}], "as": "$o"},
+             {"method": "linear", "values": [{"key": "input", "ref": "$x"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}, {"key": "activation", "kind": "str", "text": "tanh"}], "as": "$o"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.0, 0.5, -0.5, -1.0, 0.25, 0.0, 1.0]}], "as": "$y"},
              {"method": "mse_loss", "values": [{"key": "input", "ref": "$o"}, {"key": "target", "ref": "$y"}], "as": "$l"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},

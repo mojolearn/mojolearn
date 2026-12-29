@@ -13,6 +13,8 @@ classdef Adagrad < mojolearn.Model
 %     eps: Term added to the denominator (float, default 1e-10).
 %     foreach: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
 %     maximize: Maximize the objective: the step uses the negated gradient, as torch.optim.Adagrad(maximize=True) (bool, default false).
+%     differentiable: Must be False: the update is not recorded for autograd (bool, default false).
+%     fused: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     module: The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it (estimator|estimator_list|None, default null).

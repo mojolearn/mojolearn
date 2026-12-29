@@ -1,19 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE HOUSEHOLDER QR'S ELEMENT CELLS and the three guarded scalar steps they and the reflector use (lane w713; moved
+"""THE HOUSEHOLDER QR'S ELEMENT CELLS and the guarded scalar steps they and the reflector use (lane w713; moved
 word for word out of x_decomp/cells.mojo, which imports them back, under that file's rules: every operand and result
 through `ftz`, every product and quotient the `identical_*` spelling, a zero divisor yields 0). A leaf of its own, so
 that the one QR (x_decomp/qr_sliced.mojo, qr_sliced_device.mojo, qr_sliced_host.mojo) that mojolearn.nn.init.orthogonal_
-runs in the training unit compiles none of the other decomposition cells; imports only checks/numerics.mojo."""
+runs in the training unit compiles none of the other decomposition cells; imports only checks/numerics.mojo and the leaf
+core/pinned_scalar.mojo (the flushed difference)."""
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from core.pinned_scalar import pk_s as sub
 
 comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
-
-
-@always_inline
-def sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
 
 
 # DEVIATION 5303 (REPLACE; row 131, Clause B): a zero divisor yields 0, a log

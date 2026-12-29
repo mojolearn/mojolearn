@@ -27,14 +27,13 @@ WHAT DOES NOT CHANGE. A resident query runs the very kernels of
 `entries.nearest_entry` / `entries.distances_entry` (`DeviceOps.nearest`,
 `sum_ff` over the distances, `sqdist` then `sqrt`) on the same center bytes
 and the same X bytes, in the same order: the bits are the same."""
-from std.atomic import Atomic, Ordering
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fold_x_device import fold_x_emit, fold_x_fill
 from x_cluster.device_ops import DeviceOps, x_cluster_ctx
 from cluster.plus_plus_cells import FM_VAL
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime XcF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
 comptime XcI32Ptr = MutPointer[Int32, MutUntrackedOrigin]
@@ -96,18 +95,12 @@ def _registry() raises -> Pointer[XcCentersRegistry, MutAnyOrigin]:
 def _lock(state: Pointer[XcCentersRegistry, MutAnyOrigin]):
     # Non-raising (lesson 6): a lock helper never raises inside a typed try.
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _unlock(state: Pointer[XcCentersRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 struct _XcView(Movable):

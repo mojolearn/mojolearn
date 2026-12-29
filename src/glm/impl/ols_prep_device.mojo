@@ -80,6 +80,7 @@ def ols_prep_device(
     var sy = List[Float64](length=1, fill=0.0)
     var tx = List[Float32](length=rows * cols if weighted and not slot_x else 1, fill=0.0)
     var ty = List[Float32](length=rows if weighted and not slot_y else 1, fill=0.0)
+    var root = List[Float32](length=rows if weighted and not slot_w else 0, fill=0.0)  # (host weights' roots)
     var sxa = Int(sx.unsafe_ptr())
     var sya = Int(sy.unsafe_ptr())
     var tx_at = Int(tx.unsafe_ptr())
@@ -141,7 +142,6 @@ def ols_prep_device(
             cy = dy
         if weighted:
             # py2mojo_rows ROWS_SQRT_F32 over the weights, then the row scaling.
-            var root = List[Float32](length=1 if slot_w else rows, fill=0.0)
             var root_at = Int(root.unsafe_ptr())
             if slot_w:
                 root_at = fold_x_new(ctx, rows)
@@ -150,7 +150,6 @@ def ols_prep_device(
             rows_device(ctx, call)
             scale_rows_device(ctx, cx, root_at, out_x, rows, cols)
             scale_rows_device(ctx, cy, root_at, out_y, rows, 1)
-            _ = root^
             if slot_w:
                 fold_x_release(ctx, root_at)
                 _ = made.pop()  # (the roots' slot, the last one made: released above)
@@ -170,3 +169,4 @@ def ols_prep_device(
     _ = sy^
     _ = tx^
     _ = ty^
+    _ = root^

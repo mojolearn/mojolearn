@@ -14,6 +14,7 @@ Everything here is resolved ONCE per RUN, admission or scorer call (the table ro
 nothing is called per row or per element but `type_of_target`'s one scan of a refusal's block. No state.
 """
 from core.entry_table import EntryRef, entry_ref_unresolved
+from core.nan_canon import nan_f64 as _nan64  # a score that is NaN: the one word, never a processor's 0 / 0
 from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_F64,
 )
@@ -369,11 +370,6 @@ def _kernel_row(row: MselScorer, w: Int, cols: Int, count: Int) -> Bool:
     if row.metric == REG_R2:
         return row.ff and count >= 2
     return (row.metric == REG_MSE or row.metric == REG_MAE or row.metric == REG_RMSE) and count >= 1
-
-
-def _nan64() -> Float64:
-    var zero = Float64(0.0)
-    return zero / zero
 
 
 struct MselScorerOptions(ImplicitlyCopyable, Movable):

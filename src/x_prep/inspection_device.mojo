@@ -26,16 +26,11 @@ from core.replaced_blocks import ReplacedI32P, ReplacedU32P, replaced_word
 from core.row_averages import AverageD64P, AverageF32P, average_part, average_runs, average_whole
 from core.tree_walk_average import WalkD64P, WalkF32P, WalkI32P, WalkU8P, walk_total, walk_tree
 from randstreams.stream import rs_permutation_chain, rs_permutation_half
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 #: the bytes of one launch's stacks and per-tree words (a memory rule: 64 MB)
 comptime _WALK_BYTES = 1 << 26
-
-
-def _grid(total: Int) -> Int:
-    return max(1, min((total + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 from core.launch_words import launch_tid as _first

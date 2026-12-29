@@ -44,7 +44,7 @@
              {"method": "ids", "tamper": true, "arrays": [{"key": "x", "dtype": "I32", "shape": [6], "data": [5, 5, 5, 9, 9, 9]}], "as": "$labels"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.permutation_test_score"}, {"key": "arguments", "kind": "str", "text": "{\"estimator\": {\"@make\": \"KNeighborsClassifier\", \"n_neighbors\": 3}, \"X\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"cv\": 2, \"n_permutations\": 3, \"random_state\": 0}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$labels"}], "also": {"$p": "field:outputs#1"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.learning_curve"}, {"key": "arguments", "kind": "str", "text": "{\"estimator\": {\"@make\": \"KNeighborsClassifier\", \"n_neighbors\": 1}, \"X\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"train_sizes\": [2, 3], \"cv\": 2}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$labels"}], "also": {"$l": "field:outputs#2"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$l"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$lr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$l"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$lr"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$p"}, {"key": "tensors", "ref": "$lr"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -158,7 +158,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"alpha\": 0.0, \"solver\": \"lsqr\"}}"}], "also": {"$b0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$b0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$tt"}], "also": {"$b1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[5.0], [9.0]]]"}, {"key": "inputs", "ref": "$b1"}], "also": {"$bv": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$av"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$ar"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$av"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$ar"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$ar"}, {"key": "tensors", "ref": "$bv"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

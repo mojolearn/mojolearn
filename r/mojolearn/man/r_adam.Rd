@@ -5,8 +5,9 @@
 \description{RAdam, as torch.optim.RAdam, over float32, float16 or bfloat16 arrays updated in place, over a model's own parameters (`module=`, Python's `model.parameters()`), or made without parameters as the settings of Sequential.configure, whose model supplies them. Computation is float32; the state of a float16 or bfloat16 array has its dtype, and each operation's result is rounded to it, as PyTorch rounds. The estimator RAdam of the mojolearn core.}
 \usage{
 r_adam(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0,
-    decoupled_weight_decay = FALSE, ..., maximize = FALSE, numeric_mode = NULL,
-    device = NULL, module = NULL, groups = NULL)
+    decoupled_weight_decay = FALSE, ..., foreach = NULL, maximize = FALSE,
+    capturable = FALSE, differentiable = FALSE, numeric_mode = NULL, device = NULL,
+    module = NULL, groups = NULL)
 }
 \arguments{
 \item{params}{float32, float16 or bfloat16 parameter arrays, updated in place (or, in Python, a model's `parameters()`, or a list of dicts, as PyTorch's parameter groups); None (with no `module`) is a specification for Sequential.configure, whose model supplies the parameters (default NULL).}
@@ -15,7 +16,10 @@ r_adam(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_dec
 \item{eps}{Term added to the denominator (default 1e-08).}
 \item{weight_decay}{Weight decay (default 0.0).}
 \item{decoupled_weight_decay}{Decoupled (AdamW-style) weight decay (default FALSE).}
+\item{foreach}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
 \item{maximize}{Maximize the objective: the step uses the negated gradient, as torch.optim.RAdam(maximize=True). Sequential.configure refuses True (its fit minimizes the loss) (default FALSE).}
+\item{capturable}{Must be False: nothing here is captured as a CUDA graph (default FALSE).}
+\item{differentiable}{Must be False: the update is not recorded for autograd (default FALSE).}
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{module}{The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it (default NULL).}

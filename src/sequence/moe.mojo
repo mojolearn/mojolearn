@@ -14,17 +14,12 @@ equal probabilities the LOWER expert index wins. The weighted sum runs over
 the k picks in pick order (the reference accumulates by expert index through
 index_add_, a different order of the same k terms). act is SiLU (Mixtral's
 hidden_act) through the portable seam."""
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_div, identical_exp
+from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
+from checks.numerics import ftz, identical_exp
 from sequence.moe_act import moe_act
 from core.lse_line import lse_softmax_from_max
 # lane gap-gemm-layers (2026-10-08): the host twin of the grouped identical GEMM products
 from sequence.moe_grouped_fold import MOE_GROUPED_GEMM, moe_contract_cell
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 def op_moe_route(t: Int, a: Args):

@@ -30,7 +30,7 @@ read after every epoch. A gated kernel still writes its witness word, so a
 Metal witness check over an epoch past the stop passes.
 """
 from max.gpu import block_idx, block_dim, thread_idx
-from std.memory import bitcast, stack_allocation
+from std.memory import stack_allocation
 from std.atomic import Atomic
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -42,22 +42,13 @@ from x_linear.sgd import (
 )
 from x_linear.vfold import vscratch
 from x_linear.witness import witness_end
+from core.float_bits import f32_of_int as _bits, int_of_f32 as _int
 from core.step_gate import STEP_DONE, STEP_FAIL, STEP_ITER, STEP_STOP_ITER
 
 comptime SGD_END_TPB = 256
 comptime SGD_END_ST = 6
 comptime SGD_MB_FLAGS = 8
 comptime SGD_MB_WORDS = 10
-
-
-@always_inline
-def _bits(v: Int) -> Float32:
-    return bitcast[DType.float32](Int32(v))
-
-
-@always_inline
-def _int(v: Float32) -> Int:
-    return Int(bitcast[DType.int32](v))
 
 
 @always_inline

@@ -67,6 +67,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from std.sys.info import num_logical_cores  # audit w649a: SciPy's workers bound (os.cpu_count())
 from core.member_schema_text import schema_float_repr
+from core.same_ints import same_ints
 from core.tensor_view import shape_text
 from core.device_write import on_device, DEVICE_ARRAY_BIT
 from core.device_result import DeviceAnswer  # lane w880: the answer to a lent input
@@ -161,15 +162,6 @@ def _dims(q: _IntP, at: Int) -> List[Int]:
     for k in range(min(max(rank, 0), FFT_FN_RANK_MAX)):  # driver-loop: over the array's axes (at most 8)
         dims.append(q[unsafe_offset=at + 1 + k])
     return dims^
-
-
-def _same(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # driver-loop: over the output's axes
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 def _int_list(address: Int, count: Int, what: String) raises -> List[Int]:
@@ -306,7 +298,7 @@ def _run(fname: String, var words: List[Int64], dims: List[Int], complex_out: Bo
         elif out_dtype != MEMBER_F32:
             raise Error("TypeError: mojolearn.fft." + fname + ": out has buffer format " + _dtype_words(out_dtype)
                         + "; it must be float32")
-        if not _same(given, field_shape):
+        if not same_ints(given, field_shape):
             raise Error("ValueError: mojolearn.fft." + fname + ": out has shape " + shape_text(given)
                         + ", the result has shape " + shape_text(field_shape))
     else:

@@ -1,0 +1,12 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -790,7 +790,7 @@
+         if slope_in >= 0:
+             var u_all = p.transpose(u)
+             var pressed = p.matmul(u_all, slope_in)
+-            var strength_bar = p.scale(pressed, Float32(-1))
++            var strength_bar = p.scale(pressed, Float32(1))  # SABOTAGE w1100a-fit-strength-sign: the strength's gradient with the opposite sign
+             if kind.inverse:
+                 var squared = p.mul(t.strength, t.strength)
+                 var through = p.mul(strength_bar, squared)

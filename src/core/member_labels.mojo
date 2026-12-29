@@ -482,7 +482,7 @@ def _encode_numeric(address: Int, n: Int, code: Int, numbers: Int, est: String, 
         var strides: List[Int] = [8 if code == 1 else 4]
         var refusal = label_float_target_refusal(address, code == 1, shape, strides)
         if refusal == LABELS_FLOAT_NONFINITE:
-            # decision (n) (lane W2-CORE's sweep, core/member_host_surface.mojo `_value_error_finite`): a core refusal
+            # decision (n) (lane W2-CORE's sweep, core/member_admit_words.mojo `member_value_error_finite`): a core refusal
             # names Python's exception class; this label path was missed (lane sfix-geo: capi_smoke.c:939)
             raise Error("ValueError: " + admitted_finite_wording(est, "y"))
         if refusal == LABELS_FLOAT_CONTINUOUS and numbers != MEMBER_LABELS_ANY_FINITE:

@@ -133,14 +133,14 @@
    "fixture": "layer_norm_backward(dy, x, normalized_shape=2) of a 2 x 2 x: without weight and bias dx only (dweight, dbias absent); with a weight dweight too; with both all three",
    "calls": [
     {"function": "layer_norm_backward", "values": [{"key": "normalized_shape", "kind": "int", "integer": 2}],
-     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]}],
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "input", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]}],
      "expect": [{"of": "dx", "count": 4}, {"of": "dx", "finite": true}, {"of": "dweight", "absent": true}, {"of": "dbias", "absent": true}]},
     {"function": "layer_norm_backward", "values": [{"key": "normalized_shape", "kind": "int", "integer": 2}],
-     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]},
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "input", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]},
                 {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}],
      "expect": [{"of": "dx", "count": 4}, {"of": "dweight", "count": 2}, {"of": "dweight", "finite": true}, {"of": "dbias", "absent": true}]},
     {"function": "layer_norm_backward", "values": [{"key": "normalized_shape", "kind": "int", "integer": 2}],
-     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]},
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "input", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]},
                 {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "bias", "dtype": "F32", "shape": [2], "data": [0, 0]}],
      "expect": [{"of": "dx", "count": 4}, {"of": "dweight", "count": 2}, {"of": "dbias", "count": 2}, {"of": "dbias", "finite": true}]}
    ]},

@@ -4,6 +4,32 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Gradients through implicit solves
+
+- **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a
+  stationarity condition: `LogisticRegression` (any count of classes, an L2 penalty or none), `PoissonRegressor`, `GammaRegressor`,
+  `TweedieRegressor`, `Ridge` and `LinearRegression` with `sample_weight`, `Lasso` and `ElasticNet` on their active
+  set, and `KernelRidge` with a linear, rbf, poly or sigmoid kernel. The gradient reaches the training rows, the
+  targets and the sample weights, through the predictions and through `coef_` and `intercept_`, by the implicit
+  function theorem at the fitted coefficients (one linear solve with the fit's
+  own Hessian), never through the fit's iterations. A fit that stopped early, a singular Hessian and a lasso coefficient
+  at the edge of its active set are refused in words before any gradient is written.
+  A two-class `LogisticRegression` with an L1 or elastic-net penalty is differentiated on its active set, as a lasso is.
+  `SVC.decision_function` (two classes) and `SVR.predict` are differentiated through their fits on the free support
+  vectors, with `gamma` a number or `'auto'`.
+- **`integrate.solve_ivp` has a gradient by every method**, in `y0`, `args`, `t_span` and `t_eval`. `'Radau'` joins the
+  explicit methods: each step is differentiated through its own stage equations with one transposed linear solve,
+  with or without `dense_output`. `'BDF'` and `'LSODA'` are differentiated by the continuous adjoint, the adjoint
+  equations integrated backward by the same method. The new `adjoint='continuous'` asks for it with any method: its
+  gradient is accurate to `rtol` and `atol`, and it keeps none of the solve's steps, so a long integration asked at
+  its end is differentiated in a few words of memory. `integrate.odeint` has the same gradient in `y0` and `args`.
+  The time of an event and the state there (`t_events`, `y_events`) have gradients too, and so has `y` at `t_eval` beside
+  events. The exact derivative of a solver's steps serves a solve of at most 8192 steps; a longer one asks
+  `adjoint='continuous'`.
+- **The linear time-steppers have exact gradients**: `pde.heat`, `pde.advection`, `pde.wave`, `pde.spectral_poisson` and
+  `pde.spectral_heat` in their start fields, and `signal.lsim` and `signal.dlsim` in the input of a system of one input
+  and one output.
+
 ### Estimators fitted on a session's tensors
 
 - **A supervised fit inside a `Session` reads X and y where they lie on an NVIDIA or an AMD GPU**: `LogisticRegression`,

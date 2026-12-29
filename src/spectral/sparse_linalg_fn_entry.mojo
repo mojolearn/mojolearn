@@ -417,12 +417,17 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var slotted = List[DeviceBuffer[DType.float32]]()
     if a_at < 0 or b_from < 0:
         comptime if DEVICE:
-            if a_at < 0:
+            var a_slotted = a_at < 0
+            var b_slotted = b_from < 0
+            if a_slotted:
                 slotted.append(slot_words(a_at, m * n))
-                a_at = Int(slotted[len(slotted) - 1].unsafe_ptr())
-                a_dtype = a_dtype | DEVICE_ARRAY_BIT
-            if b_from < 0:
+            if b_slotted:
                 slotted.append(slot_words(b_from, m))
+            # (both addresses after the list's last growth: A's copy first, b's last)
+            if a_slotted:
+                a_at = Int(slotted[0].unsafe_ptr())
+                a_dtype = a_dtype | DEVICE_ARRAY_BIT
+            if b_slotted:
                 b_from = Int(slotted[len(slotted) - 1].unsafe_ptr())
                 b_dtype = b_dtype | DEVICE_ARRAY_BIT
         else:

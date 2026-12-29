@@ -29,6 +29,7 @@ code raised; `tr_raise` turns a code into that message.
 """
 from std.memory import bitcast
 
+from core.pinned_scalar import pk_finite as tr_finite
 from core.splitmix64 import splitmix64
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
@@ -127,11 +128,6 @@ def tr_alpha(epoch: Int, epochs: Int, learning_rate: Float32) -> Float32:
         identical_mul(Float32(0.25), learning_rate),
         Float32(Float64(epochs - epoch) / Float64(epochs)),
     ))
-
-
-@always_inline
-def tr_finite(v: Float32) -> Bool:
-    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 @always_inline

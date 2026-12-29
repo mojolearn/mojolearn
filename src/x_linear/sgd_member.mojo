@@ -681,7 +681,10 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         block = MemberLeft(member_handoff_block(call[].route, laid))
         y = member_x_word(block.slot.view())
         y_words = laid.total
-        _ = len(codes_held)  # read through its address by the block's upload, which waited
+        # read through their addresses by the block's uploads, which waited (audit regen56: `start` was last named where its
+        # address was taken, so a warm start's words were freed before the block copied them)
+        _ = len(codes_held)
+        _ = len(start)
     elif _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm or early:
         # SGDOneClassSVM's targets are zeros; every other kind writes each
         # word below, so its join is unfilled (the door's `_xl_join` over

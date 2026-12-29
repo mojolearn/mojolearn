@@ -1,17 +1,17 @@
 function varargout = layer_norm_backward(varargin)
 %LAYER_NORM_BACKWARD  Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
-%   [dx, dweight, dbias] = mojolearn.layer_norm_backward(dy, x, normalized_shape, weight, bias, eps, Name, Value, ...)
+%   [dx, dweight, dbias] = mojolearn.layer_norm_backward(dy, input, normalized_shape, weight, bias, eps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     dy: an array (F32). Gradient of the output, the shape of x.
-%     x: an array (F32). The forward input.
+%     dy: an array (F32). Gradient of the output, the shape of input.
+%     input: an array (F32). The forward input.
 %     weight: an array (F32), optional. The forward's scale, or None.
 %     bias: an array (F32), optional. The forward's shift, or None.
-%     normalized_shape: Trailing shape normalized over; None is x's last dimension (int|tuple|list|None, default null).
+%     normalized_shape: Trailing shape normalized over; None is input's last dimension (int|tuple|list|None, default null).
 %     eps: The forward's epsilon (float, default 1e-05).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: dx, dweight, dbias
-%     dx: Gradient with respect to x.
+%     dx: Gradient with respect to input.
 %     dweight: Gradient with respect to weight; absent without a weight (Python's None).
 %     dbias: Gradient with respect to bias; absent without a bias (Python's None).
 %
