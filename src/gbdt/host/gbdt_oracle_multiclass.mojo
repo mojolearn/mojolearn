@@ -1287,13 +1287,16 @@ def gbdt_multi_host_fit[
     var level_folds = List[Int]()
     comptime if level_draws:
         if tree_on:
-            # (the device fit's words, `doc_parallel_boosting.fit_with_test`)
-            raise Error(
-                "max_ctr_complexity above 1 (feature combinations) with"
-                " rsm below 1 is not implemented: a combination's column is"
-                " made inside the level that scores it"
-            )
-        level_draw.append(TSplitDraw(n_cols, level_rsm, draw_seed))
+            # (lane w1074c) feature combinations: the draw is the level
+            # loop's, held in the fit's tree-CTR state
+            # (`gbdt_oracle.mojo` `_tree_ctr_levels_host[True]`, which begins
+            # its trees itself); the refusal of the pair stood here
+            if len(tree_ctr[0].level_draw) == 0:
+                tree_ctr[0].level_draw.append(
+                    TSplitDraw(n_cols, level_rsm, draw_seed)
+                )
+        else:
+            level_draw.append(TSplitDraw(n_cols, level_rsm, draw_seed))
 
     var max_depth = params.max_depth
     var max_leaves = 1 << max_depth
@@ -1501,11 +1504,14 @@ def gbdt_multi_host_fit[
                         s_bf_feature[Int(lf.first_fold_index) + b] = f
                         s_bf_bin[Int(lf.first_fold_index) + b] = b
             comptime if level_draws:
-                # the draw's next tree over the layout this tree is searched on
-                level_folds.clear()
-                for f in range(n_cols):  # driver-loop: over the search's columns (the tree layout's fold counts)
-                    level_folds.append(Int(s_layout.features[f].folds))
-                level_draw[0].begin_tree(level_folds)
+                if not tree_on:
+                    # the draw's next tree over the layout this tree is
+                    # searched on; with feature combinations the level loop
+                    # begins it
+                    level_folds.clear()
+                    for f in range(n_cols):  # driver-loop: over the search's columns (the tree layout's fold counts)
+                        level_folds.append(Int(s_layout.features[f].folds))
+                    level_draw[0].begin_tree(level_folds)
 
             # ---- `run_tree_layout_traced` at `stat_count` planes (TWIN of the
             # loop in `gbdt_oracle.mojo::gbdt_host_fit`) ----
@@ -1531,7 +1537,10 @@ def gbdt_multi_host_fit[
             var tc_features = List[Int]()
             var tc_bins = List[Int]()
             if tree_on:
-                n_live = _tree_ctr_levels_host(
+                # ((lane w1074c) the level loop's instantiation is this
+                # fit's: under rsm below 1 each level draws among its
+                # candidates)
+                n_live = _tree_ctr_levels_host[level_draws](
                     tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
                     s_bf_feature, s_bf_bin, n_rows, n_cols, max_depth,
                     l2_reg, score_std_dev, fixed_scale, level_rand,

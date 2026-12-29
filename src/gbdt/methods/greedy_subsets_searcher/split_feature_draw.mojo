@@ -63,6 +63,23 @@ THE RULE
   once-a-tree draw read their own seeds, so a fit with rsm 1 or None is the
   fit without the word.
 
+THE COMBINATION COLUMNS (lane w1074c). With feature combinations
+(`max_ctr_complexity` above 1) a level of a symmetric tree scores more than
+the fit's own columns: the combinations the tree already split on (its
+persist slots) and the combinations made for this level alone (its candidate
+slots, minted from the tree's splits so far). CatBoost draws "at each split
+selection, when features are selected over again", so the level's draw is
+over the candidates of THAT level, combinations included: eligible are the
+base columns with borders, the persist slots that hold a combination and
+the candidate slots that hold one at this level, in the layout's column
+order, and K is taken of that count. A combination's column made inside the
+level that scores it is therefore drawn with its level (`level_slots`, then
+`draw_level`); a slot that holds nothing is no candidate. The key is the
+level's, as for every symmetric tree. The device's level driver stages the
+level's skip bytes after the level's columns are made
+(`level_draw_device.mojo` `TCombinationLevelDraw`), the CPU searches mask
+the level's gains (`mask_level_gains`) or skip its candidates.
+
 Host integers over the features of one leaf, once per leaf: model structure,
 never rows.
 """
@@ -178,4 +195,40 @@ struct TSplitDraw(Movable):
         for f in range(len(self.folds)):  # driver-loop: over features (one level's skip bytes)
             var flag = UInt8(0) if self.row[f] != UInt8(0) else UInt8(1)
             for b in range(self.folds[f]):  # driver-loop: over one feature's cells
+                skip[base + first[f] + b] = flag
+
+    def level_slots(
+        mut self, n_base: Int, max_depth: Int, held: Int, slot_live: List[Bool]
+    ):
+        """(lane w1074c) The candidate columns of the level about to be
+        drawn, for a tree with FEATURE COMBINATIONS (the module note, THE
+        COMBINATION COLUMNS). The layout's columns are `n_base` base columns,
+        then `max_depth` persist slots, then the candidate slots. A base
+        column keeps the count `begin_tree` gave it. Persist slot j is a
+        candidate where the tree holds a combination in it (`j < held`), a
+        candidate slot where a combination of this level sits in it
+        (`slot_live`); every other slot is no candidate: it is not eligible,
+        never drawn, and masked like a feature the level left out. Call
+        after `begin_tree`, before each level's `draw_level`, once per level
+        of a fit that draws."""
+        for f in range(n_base, len(self.folds)):  # driver-loop: over the layout's slot columns (the level's candidates)
+            var j = f - n_base
+            var candidate = False
+            if j < max_depth:
+                candidate = j < held
+            elif j - max_depth < len(slot_live):
+                candidate = slot_live[j - max_depth]
+            self.folds[f] = 1 if candidate else 0
+
+    def fill_skip_bytes_over(
+        self, first: List[Int], cells: List[Int], mut skip: List[UInt8], base: Int
+    ):
+        """(lane w1074c) `fill_skip_bytes` where a column's cells are not
+        the counts the draw holds (after `level_slots` a slot's count is 1
+        or 0): feature f's cells are `first[f] .. first[f] + cells[f] - 1`,
+        the layout's. A slot that is no candidate of the level is marked
+        like a feature the level left out."""
+        for f in range(len(cells)):  # driver-loop: over the layout's columns (one level's skip bytes)
+            var flag = UInt8(0) if self.row[f] != UInt8(0) else UInt8(1)
+            for b in range(cells[f]):  # driver-loop: over one column's cells
                 skip[base + first[f] + b] = flag

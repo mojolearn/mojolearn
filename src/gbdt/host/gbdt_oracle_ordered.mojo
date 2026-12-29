@@ -1422,13 +1422,9 @@ def _ordered_tree_structure_levels[
     # instantiation only (an empty list otherwise)
     var level_draw = List[TSplitDraw]()
     comptime if level_draws:
-        if level_driver:
-            # (the device fit's words)
-            raise Error(
-                "max_ctr_complexity above 1 (feature combinations) with"
-                " rsm below 1 is not implemented: a combination's column is"
-                " made inside the level that scores it"
-            )
+        # ((lane w1074c) with the level driver, feature combinations, the
+        # draw is over each level's own candidates: `level_slots` below; the
+        # refusal of the pair stood here)
         var draw_folds = List[Int](length=len(word_offset_of), fill=0)
         for h in range(len(helpers)):  # driver-loop: over the policy helpers (their features' fold counts)
             ref hd = helpers[h]
@@ -1536,6 +1532,15 @@ def _ordered_tree_structure_levels[
         # draw of `TRandom(level seed)`
         var helper_rand = TRandom(global_seed)
         comptime if level_draws:
+            if level_driver:
+                # (lane w1074c) feature combinations: this level's candidates
+                # are the base columns, the persist slots the tree holds and
+                # the candidate slots the level before minted into
+                # (`split_feature_draw.mojo`, THE COMBINATION COLUMNS)
+                level_draw[0].level_slots(
+                    tree_ctr[0].n_base, tree_ctr[0].max_depth,
+                    len(tree_ctr[0].persist_tensor), tree_ctr[0].slot_live,
+                )
             # this level's one draw, which every helper's candidates read
             level_draw[0].draw_level(depth)
         for h in range(len(helpers)):  # driver-loop: over the policy helpers (their seeds are one generator's draws in order)
