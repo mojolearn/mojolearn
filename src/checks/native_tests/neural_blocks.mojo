@@ -28,7 +28,7 @@ ModelRules), inside a small model `linear -> block -> flatten -> linear`:
     autograd/lm_head_v2_graph.mojo run on its input): the loss against a float64 oracle AND against the
     cross-entropy of the model's own predicted logits, the gradients of the head weight, of the earlier
     layers and of the head's input against central finite differences of the recorded loss, the digest
-    pinned (`-D MOJOLEARN_LMHEAD_SABOTAGE_LEAF_DESCENDING` must make it FAIL);
+    pinned (training/sabotage/lmhead_leaf_descending.patch, tools/identity_lanes/neural.checks, must make it FAIL);
   - one `NEURAL_BLOCKS <case> digest` line over the output and gradient words.
 Columns: the CPU column runs on HostExec. The device column runs each case on DeviceExec AND HostExec and
 requires the same words (forward values and every gradient): the host-column-versus-device bytes check.
