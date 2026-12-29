@@ -17,8 +17,11 @@ from xtrees.agnostic_l1 import (
     kl1_begin_unit, kl1_start_unit, kl1_lead_unit, kl1_product_unit, kl1_step_unit, kl1_keep_unit, kl1_reduce_cell,
     kl1_answer_unit,
 )
+from core.host_lanes import host_row_tasks
+from core.host_parallel import host_parallelize
 from core.soft_f64 import sf64_sub
 from std.memory import bitcast
+from xtrees.host_tasks import tasks_over
 
 
 @always_inline
@@ -105,8 +108,9 @@ def kselect_one(M: Int, m: Int, k: Int, mode: Int, limit: Int, word: UInt64, H: 
 
 def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d: Int, k: Int, m: Int, mode: Int,
              limit: Int, word: UInt64):
-    """xtrees/agnostic_device.mojo `_kselect_core` on the host: its units in ascending order, one block used by every
-    (row, output) in turn."""
+    """xtrees/agnostic_device.mojo `_kselect_core` on the host: its stages in order, each stage's units (independent)
+    split over the host's cores, as the (row, output) pairs' paths are, one block a task. A chunk that runs inside the
+    explainer's own workers runs them on its thread."""
     var cells = R * d * d
     var units = R * k
     var centred = mode != KL1_FEATURES
@@ -130,33 +134,48 @@ def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d:
     var up = _u64(mu)
     var sp = _u64(sd)
     var hp = gp
-    for t in range(R * m):
+    def _sample(t: Int) {imm d, imm mp, imm wp, imm ap}:
         kl1_sample_unit(t, d, mp, wp, ap)
-    for t in range(cells):
+    tasks_over(_sample, R * m, 32 * d)
+    def _gram(t: Int) {imm d, imm m, imm mp, imm wp, imm ap, imm gp, imm pp}:
         kl1_gram_unit(t, d, m, mp, wp, ap, gp, pp)
-    for t in range(units * d):
+    tasks_over(_gram, cells, 32 * m)
+    def _rhs(t: Int) {imm d, imm m, imm k, imm mp, imm wp, imm ap, imm ey, imm fx, imm nul, imm xp, imm qp}:
         kl1_rhs_unit(t, d, m, k, mp, wp, ap, ey, fx, nul, xp, qp)
+    tasks_over(_rhs, units * d, 64 * m)
     if centred:
-        for t in range(units):
+        def _output(t: Int) {imm m, imm k, imm ap, imm ey, imm fx, imm nul, imm tp}:
             kl1_output_unit(t, m, k, ap, ey, fx, nul, tp)
-        for t in range(R * d):
+        tasks_over(_output, units, 64 * m)
+        def _scale(t: Int) {imm d, imm m, imm mode, imm mp, imm ap, imm gp, imm up, imm sp}:
             kl1_scale_unit(t, d, m, mode, mp, ap, gp, up, sp)
+        tasks_over(_scale, R * d, 32 * m)
         hp = _u64(H)
-        for t in range(cells):
-            kl1_center_unit(t, d, m, gp, up, sp, hp)
-    var work = List[UInt64](length=kl1_words(d), fill=0)
-    var ints = List[Int32](length=kl1_ints(d), fill=0)
-    var wk = _u64(work)
-    var iw = _i32(ints)
+        var cp = hp
+        def _center(t: Int) {imm d, imm m, imm gp, imm up, imm sp, imm cp}:
+            kl1_center_unit(t, d, m, gp, up, sp, cp)
+        tasks_over(_center, cells, 64)
     var php = U64P(unsafe_from_address=phi)
-    for t in range(units):
-        var row = t // k
-        var j = t - row * k
-        var at = row * d * k + j
-        kselect_one(d, m, k, mode, limit, word, hp.unsafe_offset(row * d * d), xp.unsafe_offset(at),
-                    up.unsafe_offset(row * d), sp.unsafe_offset(row * d), tp.unsafe_offset(2 * t),
-                    pp.unsafe_offset(row * d * d), qp.unsafe_offset(at),
-                    sf64_sub(fx[unsafe_offset=t], nul[unsafe_offset=j]), wk, iw, php.unsafe_offset(at))
+    # the (row, output) pairs in contiguous ranges, a task's pairs over one block of its own
+    var tasks = max(1, host_row_tasks(units, 128 * d * d * d))
+    var chunk = (units + tasks - 1) // tasks
+    def _pairs(task: Int) {imm chunk, imm units, imm d, imm m, imm k, imm mode, imm limit, imm word, imm hp, imm xp,
+                           imm up, imm sp, imm tp, imm pp, imm qp, imm fx, imm nul, imm php}:
+        var work = List[UInt64](length=kl1_words(d), fill=0)
+        var ints = List[Int32](length=kl1_ints(d), fill=0)
+        var wk = _u64(work)
+        var iw = _i32(ints)
+        for t in range(task * chunk, min(units, (task + 1) * chunk)):
+            var row = t // k
+            var j = t - row * k
+            var at = row * d * k + j
+            kselect_one(d, m, k, mode, limit, word, hp.unsafe_offset(row * d * d), xp.unsafe_offset(at),
+                        up.unsafe_offset(row * d), sp.unsafe_offset(row * d), tp.unsafe_offset(2 * t),
+                        pp.unsafe_offset(row * d * d), qp.unsafe_offset(at),
+                        sf64_sub(fx[unsafe_offset=t], nul[unsafe_offset=j]), wk, iw, php.unsafe_offset(at))
+        _ = len(work)
+        _ = len(ints)
+    host_parallelize(_pairs, tasks)
     _ = len(aug)
     _ = len(G)
     _ = len(P)
@@ -166,8 +185,6 @@ def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d:
     _ = len(mu)
     _ = len(sd)
     _ = len(H)
-    _ = len(work)
-    _ = len(ints)
     _ = len(mk.masks)
     _ = len(mk.w)
 

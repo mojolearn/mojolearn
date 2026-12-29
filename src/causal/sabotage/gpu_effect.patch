@@ -2,8 +2,8 @@ diff --git a/causal/device_dr.mojo b/causal/device_dr.mojo
 index 0248a99228..e22224a52f 100644
 --- a/causal/device_dr.mojo
 +++ b/causal/device_dr.mojo
-@@ -279,7 +279,7 @@ def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
-     if kd == EF_S:
+@@ -396,7 +396,7 @@ def k_effect[kd: Int](scores: WPF, n: Int32, s_word: WP64, dst: WP64):
+     comptime if kd == EF_S:
          dst[unsafe_offset=i] = s_word[unsafe_offset=0]
      elif kd == EF_T:
 -        dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))

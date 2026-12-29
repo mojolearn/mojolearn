@@ -231,11 +231,13 @@ def _words(M: Int, w: U64P) -> U64P:
     return w.unsafe_offset(M * M + 8 * M)
 
 
+@always_inline
 def kl1_copy_cell(cell: Int, H: U64P, w: U64P):
     """S = the row's normal matrix H, one cell."""
     w[unsafe_offset=cell] = H[unsafe_offset=cell]
 
 
+@always_inline
 def kl1_sweep_cell(cell: Int, M: Int, w: U64P, iw: I32P):
     """One cell of S after feature p is swept in (or out: the same with the signs of its row and column turned), from the
     cell itself and p's column before the sweep. Nothing when the block has no feature to sweep this turn."""

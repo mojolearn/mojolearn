@@ -233,52 +233,76 @@ def compute_non_symmetric_bins_for_model(
     var d_bin = ctx.enqueue_create_buffer[DType.uint32](slots)
     var d_ls = ctx.enqueue_create_buffer[DType.uint32](slots)
     var d_rs = ctx.enqueue_create_buffer[DType.uint32](slots)
-    ctx.enqueue_copy(dst_buf=d_off, src_ptr=h_off.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_mask, src_ptr=h_mask.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_shift, src_ptr=h_shift.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_oh, src_ptr=h_oh.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_bin, src_ptr=h_bin.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_ls, src_ptr=h_ls.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_rs, src_ptr=h_rs.unsafe_ptr())
+    # (audit w1086ba) ON A RAISE the queue is drained before the staged planes
+    # go, then the same error passes (the form of seqmc/pf_device.mojo's
+    # uploads); a call that completes runs the statements it ran
+    try:
+        ctx.enqueue_copy(dst_buf=d_off, src_ptr=h_off.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_mask, src_ptr=h_mask.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_shift, src_ptr=h_shift.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_oh, src_ptr=h_oh.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_bin, src_ptr=h_bin.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_ls, src_ptr=h_ls.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_rs, src_ptr=h_rs.unsafe_ptr())
 
-    var blocks = (n_rows + NS_BINS_BLOCK_SIZE - 1) // NS_BINS_BLOCK_SIZE
-    if blocks < 1:
-        blocks = 1
-    if len(structure.set_words) > 0:
-        # (lane w1070) a tree with a category-set node: the same walk with
-        # the nodes' set plane (one length test a tree without one)
-        var set_words = List[UInt32](length=slots * SET_SPLIT_WORDS, fill=UInt32(0))
-        ns_set_plane_words(structure, 0, set_words)
-        var d_sets = transfer_upload_list[DType.uint32](
-            ctx, set_words, len(set_words), len(set_words)
-        )
-        ctx.enqueue_function[compute_set_tree_bins_kernel](
-            d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
-            d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
-            d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
-            d_sets.unsafe_ptr(),
-            Int32(n_nodes),
-            cindex.unsafe_ptr(),
-            Int32(n_rows),
-            out_bins.unsafe_ptr(),
-            grid_dim=(blocks, 1, 1),
-            block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
-        )
-        ctx.synchronize()
-        _ = d_sets^  # past the drain
-    else:
-        ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
-            d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
-            d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
-            d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
-            Int32(n_nodes),
-            cindex.unsafe_ptr(),
-            Int32(n_rows),
-            out_bins.unsafe_ptr(),
-            grid_dim=(blocks, 1, 1),
-            block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
-        )
-        ctx.synchronize()
+        var blocks = (n_rows + NS_BINS_BLOCK_SIZE - 1) // NS_BINS_BLOCK_SIZE
+        if blocks < 1:
+            blocks = 1
+        if len(structure.set_words) > 0:
+            # (lane w1070) a tree with a category-set node: the same walk with
+            # the nodes' set plane (one length test a tree without one)
+            var set_words = List[UInt32](length=slots * SET_SPLIT_WORDS, fill=UInt32(0))
+            ns_set_plane_words(structure, 0, set_words)
+            # queued like the seven planes above (audit w1086b: the upload waited
+            # for itself, a second wait a tree); the drain below settles it
+            var d_sets = ctx.enqueue_create_buffer[DType.uint32](len(set_words))
+            try:
+                ctx.enqueue_copy(dst_buf=d_sets, src_ptr=set_words.unsafe_ptr())
+                ctx.enqueue_function[compute_set_tree_bins_kernel](
+                    d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
+                    d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
+                    d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
+                    d_sets.unsafe_ptr(),
+                    Int32(n_nodes),
+                    cindex.unsafe_ptr(),
+                    Int32(n_rows),
+                    out_bins.unsafe_ptr(),
+                    grid_dim=(blocks, 1, 1),
+                    block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+                )
+                ctx.synchronize()
+            except error:
+                # this branch's own two owners end with it, before the handler below
+                try:
+                    ctx.synchronize()
+                except:
+                    pass
+                _ = len(d_sets)
+                _ = len(set_words)
+                raise error^
+            _ = d_sets^  # past the drain, as the words the copy read
+            _ = len(set_words)
+        else:
+            ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
+                d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
+                d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
+                d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
+                Int32(n_nodes),
+                cindex.unsafe_ptr(),
+                Int32(n_rows),
+                out_bins.unsafe_ptr(),
+                grid_dim=(blocks, 1, 1),
+                block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+            )
+            ctx.synchronize()
+    except error:
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        _ = len(d_off) + len(d_mask) + len(d_shift) + len(d_oh) + len(d_bin) + len(d_ls) + len(d_rs)
+        _ = len(h_off) + len(h_mask) + len(h_shift) + len(h_oh) + len(h_bin) + len(h_ls) + len(h_rs)
+        raise error^
     # [[mojo-buffer-freed-at-last-use]]: every plane's last textual use is
     # the launch above; the keep-alives sit past the drain
     _ = d_off^
@@ -335,23 +359,33 @@ def add_non_symmetric_tree_to_cursor(
     for i in range(n_bins * dim):
         h_vals.unsafe_ptr().unsafe_store(i, tree.leaf_values[i])
     var d_vals = ctx.enqueue_create_buffer[DType.float32](n_bins * dim)
-    ctx.enqueue_copy(dst_buf=d_vals, src_ptr=h_vals.unsafe_ptr())
     # `CeilDivide(size, blockSize * elementsPerThreads)` (`:62`)
     var per_block = ABMV_BLOCK * ABMV_ELEMENTS
     var blocks = (n_rows + per_block - 1) // per_block
     if blocks < 1:
         blocks = 1
-    ctx.enqueue_function[add_bin_model_value_kernel](
-        d_vals.unsafe_ptr(),
-        bins.unsafe_ptr(),
-        Int32(n_rows),
-        Int32(dim),
-        Int32(n_rows),
-        cursor.unsafe_ptr(),
-        grid_dim=(blocks, 1, 1),
-        block_dim=(ABMV_BLOCK, 1, 1),
-    )
-    ctx.synchronize()
+    try:
+        ctx.enqueue_copy(dst_buf=d_vals, src_ptr=h_vals.unsafe_ptr())
+        ctx.enqueue_function[add_bin_model_value_kernel](
+            d_vals.unsafe_ptr(),
+            bins.unsafe_ptr(),
+            Int32(n_rows),
+            Int32(dim),
+            Int32(n_rows),
+            cursor.unsafe_ptr(),
+            grid_dim=(blocks, 1, 1),
+            block_dim=(ABMV_BLOCK, 1, 1),
+        )
+        ctx.synchronize()
+    except error:
+        # (audit w1086ba) on a raise the queued copy of the staged leaf values
+        # is drained before they go, then the same error passes
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        _ = len(h_vals) + len(d_vals) + len(bins)
+        raise error^
     _ = d_vals^  # past the drain (step-33 race class, device side)
     _ = bins^  # past the drain (step-33 race class, device side)
     _ = h_vals^  # past the drain (step-33 race class)

@@ -1255,9 +1255,9 @@ def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
     if given:
         var fitted = cls_buffer(program, K * d * d)
         var unit = cls_scalar(program, 1.0)
-        for k in range(K):  # driver-loop: one pooled covariance copy per class (class count)
-            var take: List[Int] = [fitted + k * d * d, 1, d, unit, cov + k * d * d, CLS_NONE, CLS_NONE]
-            program.stage(CLS_OP_DA_POOL, d * d, take)
+        # (the pool of ONE set of words, 1 times each: every class's d * d in one launch)
+        var take: List[Int] = [fitted, 1, d, unit, cov, CLS_NONE, CLS_NONE]
+        program.stage(CLS_OP_DA_POOL, K * d * d, take)
     else:
         cls_qda_cov(program, mode, xo, n, d, yo, K, mean, cnt, cov)
     if has_shrinkage:

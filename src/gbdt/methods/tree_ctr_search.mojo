@@ -956,19 +956,17 @@ def run_tree_ctr_tree[
             # this level's candidates (the slots its combinations sit in
             # were minted at the end of the level before), its draw among
             # them and its skip bytes into the state's own skip plane, which
-            # the score launch below reads. The values are taken into locals
-            # first (no field of `fit` beside the one mutated); the view is
-            # of the state's buffer, which outlives the level
-            var lv_live = fit.slot_live.copy()
-            var lv_held = len(fit.persist_tensor)
-            var lv_base = fit.n_base
-            var lv_depth = fit.max_depth
+            # the score launch below reads. The live flags are read where they
+            # stand, a field beside the one mutated (audit w1086b: copied
+            # into a list a level); the view is of the state's buffer, which
+            # outlives the level
             var lv_cells = fit.level_draw[0].hist_cells
             var lv_dst = states[0].workspace[0].skip.create_sub_buffer[
                 DType.uint8
             ](0, lv_cells)
             fit.level_draw[0].stage_level(
-                ctx, depth, lv_base, lv_depth, lv_held, lv_live, lv_dst
+                ctx, depth, fit.n_base, fit.max_depth,
+                len(fit.persist_tensor), fit.slot_live, lv_dst,
             )
         if not search_synchronized_symmetric_level(
             states[0], ctx, row_index, stats, out_splits, score_function,

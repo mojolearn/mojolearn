@@ -398,26 +398,38 @@ struct PolicyScoreHelper(Movable):
     ):
         """(lane w1074b) Level `level`'s table into the host staging: the
         constructor's rows for `block` (this helper's), the skip word 1
-        where `drawn[feature id]` is 0. Host words over the policy's
-        candidates, once per level of a tree of a fit that draws."""
+        where `drawn[feature id]` is 0. The skip words over the policy's
+        candidates, once per level of a tree of a fit that draws; the two
+        words that name a candidate are the constructor's for the helper's
+        life and are written once, when the staging is made (audit
+        w1086ba: every level of every tree wrote them again)."""
         var words = 3 * self.bin_feature_count
         if len(self.h_level_tables) != levels * words:
             self.h_level_tables = List[UInt32](length=levels * words, fill=UInt32(0))
-        var at = level * words
-        for i in range(self.feature_count):  # driver-loop: over the policy's features (one level's table rows)
-            var gid = global_feature_ids[block.feature_ids[i]]
-            var skip = UInt32(0) if drawn[gid] != UInt8(0) else UInt32(1)
-            for b in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
-                self.h_level_tables[at] = UInt32(gid)
-                self.h_level_tables[at + 1] = UInt32(b)
-                self.h_level_tables[at + 2] = skip
+            var row = 0
+            for _ in range(levels):  # driver-loop: over the tree's levels (the staging's fixed words, once per fit)
+                for i in range(self.feature_count):  # driver-loop: over the policy's features
+                    var gid = global_feature_ids[block.feature_ids[i]]
+                    for b in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
+                        self.h_level_tables[row] = UInt32(gid)
+                        self.h_level_tables[row + 1] = UInt32(b)
+                        row += 3
+        var at = level * words + 2
+        for i in range(self.feature_count):  # driver-loop: over the policy's features (one level's skip words)
+            var skip = UInt32(0) if drawn[global_feature_ids[block.feature_ids[i]]] != UInt8(0) else UInt32(1)
+            for _ in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
+                self.h_level_tables[at] = skip
                 at += 3
 
-    def send_level_tables(mut self, ctx: DeviceContext, levels: Int) raises:
-        """(lane w1074b) The staged tables of a tree to the device: one
-        copy (the caller waits for it before the staging is written again).
-        The device buffer and the kept handle of the constructor's table
-        are made at the fit's first tree."""
+    def send_level_tables(
+        mut self, ctx: DeviceContext, levels: Int, first: Int, count: Int
+    ) raises:
+        """(lane w1074b) The staged tables of the tree's levels `first` ..
+        `first + count - 1` to the device: one copy of those levels' rows
+        (the search's own waits settle it before the staging is written
+        again). The device buffer, of the tree's `levels` tables, and the
+        kept handle of the constructor's table are made at the fit's first
+        tree."""
         if self.feature_count == 0:
             return
         var words = 3 * self.bin_feature_count
@@ -426,9 +438,12 @@ struct PolicyScoreHelper(Movable):
                 ctx.enqueue_create_buffer[DType.uint32](levels * words)
             )
             self.level_tables.append(self.d_bf.copy())
-        var all_levels = self.level_tables[0].copy()
+        var sent = self.level_tables[0].create_sub_buffer[DType.uint32](
+            first * words, count * words
+        )
         ctx.enqueue_copy(
-            dst_buf=all_levels, src_ptr=self.h_level_tables.unsafe_ptr()
+            dst_buf=sent,
+            src_ptr=self.h_level_tables.unsafe_ptr().unsafe_offset(first * words),
         )
 
     def use_level(mut self, level: Int) raises:
@@ -995,9 +1010,13 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         block i's); `draw` is the fit's draw over the feature ids, its tree
         counter where the caller put it. Each level is drawn once and every
         helper's table of that level marks the candidates of the features it
-        left out; then one copy a helper and ONE wait (the staging is
-        written again for the next tree). Once per tree of a fit that
-        draws; no other fit calls it."""
+        left out; then one copy a helper. No wait is added (audit w1086b: it
+        waited here once a tree): the staging is the helper's field, and the
+        search drains the queue for the tree's structure before it returns
+        (`fit_oblivious_tree_structure_levels_body`, DEVIATION 207's
+        `ctx.synchronize()`; the arm that returns without it is refused),
+        so the copy has landed before the next tree writes it again. Once
+        per tree of a fit that draws; no other fit calls it."""
         if len(blocks) != len(self.helpers):
             raise Error(
                 "rsm below 1: the score calcer holds a helper per policy"
@@ -1015,8 +1034,7 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
                     level, levels, blocks[i], global_feature_ids, draw.row
                 )
         for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
-            self.helpers[i].send_level_tables(ctx, levels)
-        ctx.synchronize()
+            self.helpers[i].send_level_tables(ctx, levels, 0, levels)
 
     def stage_level_row(
         mut self,
@@ -1032,7 +1050,8 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         (the level driver; `stage_level_draws` stages a whole tree before
         its first level, which such a tree cannot). `drawn[feature id]` is
         the level's draw (0: the feature was left out, or is no candidate
-        of this level). One copy a helper and no wait: the level driver
+        of this level). One copy a helper, of that level's rows alone (audit
+        w1086b: every level's went each time), and no wait: the level driver
         waits once a level, before the staging is written again. Once per
         level of a tree of such a fit; no other fit calls it."""
         if len(blocks) != len(self.helpers):
@@ -1045,7 +1064,7 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
                 level, levels, blocks[i], global_feature_ids, drawn
             )
         for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
-            self.helpers[i].send_level_tables(ctx, levels)
+            self.helpers[i].send_level_tables(ctx, levels, level, 1)
 
     def use_level(mut self, level: Int) raises:
         """(lane w1074b) The score launches that follow read `level`'s

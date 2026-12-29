@@ -256,12 +256,8 @@ def own_r2_score[WEIGHTED: Bool](
 
 def value_sum64[block_size: Int](ctx: DeviceContext, mut rows: DeviceBuffer[DType.float32], n: Int, gx: Int = 0) raises -> Float64:
     """The sum of n Float32 rows (n at least 1): silhouette_score's over its samples' scores."""
-    var none = ctx.enqueue_create_buffer[DType.float32](1)
-    var other = ctx.enqueue_create_buffer[DType.float32](1)
-    var got = _sums[SUM_VALUES, False, False, block_size](ctx, _at(rows), _at(other), _at(none), n, Float32(0.0), gx)
-    _ = none^
-    _ = other^
-    return got[0]
+    # (the rows stand in for the two operands this sum does not read)
+    return _sums[SUM_VALUES, False, False, block_size](ctx, _at(rows), _at(rows), _at(rows), n, Float32(0.0), gx)[0]
 
 
 def regression_error[absolute: Bool = False, root: Bool = False, block_size: Int = 256](
@@ -275,11 +271,10 @@ def regression_error[absolute: Bool = False, root: Bool = False, block_size: Int
     comptime assert not (absolute and root), "root MAE is not a regression metric"
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(prediction):
         raise Error("ValueError: regression_error: invalid input length")
-    var none = ctx.enqueue_create_buffer[DType.float32](1)
+    # (y stands in for the weights, which an unweighted sum does not read)
     var got = _sums[SUM_ABSOLUTE if absolute else SUM_SQUARED, False, False, block_size](
-        ctx, _at(y), _at(prediction), _at(none), n, Float32(0.0), gx,
+        ctx, _at(y), _at(prediction), _at(y), n, Float32(0.0), gx,
     )
-    _ = none^
     return regression_mean(got[0], Float64(n), root)
 
 
@@ -293,17 +288,14 @@ def r2_score_parts[block_size: Int](
     """(the targets' mean, the sum of squared errors, the spread about that mean, R^2)."""
     if n <= 0 or n > 2147483647:
         raise Error("ValueError: r2_score: n must be in [1, 2^31 - 1], got " + String(n))
-    var none = ctx.enqueue_create_buffer[DType.float32](1)
-    var other = ctx.enqueue_create_buffer[DType.float32](1)
+    # (y stands in for an operand a sum does not read)
     var total = _sums[SUM_VALUES, False, False, block_size](
-        ctx, _at(y), _at(other), _at(none), n, Float32(0.0), gx,
+        ctx, _at(y), _at(y), _at(y), n, Float32(0.0), gx,
     )
     var centre = regression_centre(total[0], Float64(n))
     var got = _sums[SUM_SQUARED, True, False, block_size](
-        ctx, _at(y), _at(y_hat), _at(none), n, centre, gx,
+        ctx, _at(y), _at(y_hat), _at(y), n, centre, gx,
     )
-    _ = none^
-    _ = other^
     return (centre, got[0], got[1], r2_ratio(got[0], got[1]))
 
 
@@ -327,19 +319,16 @@ def weighted_r2_score(
     """`r2_score` with `sample_weight`."""
     if n <= 0 or n > 2147483647:
         raise Error("ValueError: weighted r2_score: n must be in [1, 2^31 - 1], got " + String(n))
-    var none = ctx.enqueue_create_buffer[DType.float32](1)
-    var other = ctx.enqueue_create_buffer[DType.float32](1)
+    # (y or w stands in for an operand a sum does not read)
     var over = _sums[SUM_VALUES, False, False, PINNED_SUM_TPB](
-        ctx, _at(w), _at(other), _at(none), n, Float32(0.0), 0,
+        ctx, _at(w), _at(w), _at(w), n, Float32(0.0), 0,
     )[0]
     if not over > 0.0:
         raise Error("ValueError: weighted r2_score: the weights must have positive total")
     var total = _sums[SUM_VALUES, False, True, PINNED_SUM_TPB](
-        ctx, _at(y), _at(other), _at(w), n, Float32(0.0), 0,
+        ctx, _at(y), _at(y), _at(w), n, Float32(0.0), 0,
     )[0]
     var got = _sums[SUM_SQUARED, True, True, PINNED_SUM_TPB](
         ctx, _at(y), _at(y_hat), _at(w), n, regression_centre(total, over), 0,
     )
-    _ = none^
-    _ = other^
     return r2_ratio(got[0], got[1])

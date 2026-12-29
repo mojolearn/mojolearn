@@ -82,7 +82,7 @@ from causal.common import (
     mean_of, to_i64, fixed_sum, scale64, gather_f64, gather_rows_f32, to_f32, arm_codes, arm_values,
     nan_word, rows_where,
 )
-from causal.bootstrap import BOOT_PIVOT, StepFloat64s, boot_intervals, boot_level, boot_rows, gather_rows_f64
+from causal.bootstrap import BOOT_PIVOT, StepFloat64s, boot_arms, boot_intervals, boot_level, boot_rows, gather_rows_f64
 from causal.causal_schema import CAUSAL_FORM_BOOTSTRAP, CAUSAL_FORM_OTHER
 from core.host_parallel import host_parallelize
 from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT, DOP_BOOT
@@ -1822,13 +1822,15 @@ def _given_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
     var estimate = given_effects(call[].route, mk, slot[].nested, slot[].given, xp, n, d, arms, contrast.control,
                                  contrast.treated, mean, at, call[].crossed)
     var reps = List[Float64](length=count, fill=0.0)
+    var held = boot_arms(codes, fitted, arms)
     var errors = List[String](length=count, fill=String(""))
     var steps = List[Int](length=count, fill=0)
     var together = models_together(slot[].nested, count)
 
     def replicate(r: Int) {imm slot, imm call, imm contrast, imm mk, imm rows, imm fitted, imm columns, imm arms, imm codes,
-                           imm outcomes, imm xp, imm n, imm d, imm mean, imm at, imm together, mut reps, mut errors, mut steps}:
-        var drawn = boot_rows(codes, fitted, UInt64(0), r, arms)
+                           imm held, imm outcomes, imm xp, imm n, imm d, imm mean, imm at, imm together, mut reps, mut errors,
+                           mut steps}:
+        var drawn = boot_rows(codes, fitted, UInt64(0), r, held)
         var x = List[Float32](length=fitted * columns, fill=0.0)
         gather_rows_f32(rows, columns, drawn, ptr32(x))
         var y = List[Float64](length=fitted, fill=0.0)
@@ -2025,12 +2027,13 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
     var words = opts.words
     var total = opts.count
     var weights_at = call[].weights.data if call[].weights.given() else 0
+    var held = boot_arms(t.ptr(), n, arms)
 
     def replicate(r: Int) {imm slot, imm call, imm at, imm dr, imm t, imm wa, imm ga, imm y, imm n, imm d, imm xp, imm seed,
                            imm width, imm kept, imm kept_at, imm fail, imm words, imm total, imm weights_at, imm staged, imm model,
-                           imm outcomes_at, imm arms, imm treatments, imm params}:
+                           imm outcomes_at, imm held, imm treatments, imm params}:
         try:
-            var rows = boot_rows(t.ptr(), n, seed, r, arms)
+            var rows = boot_rows(t.ptr(), n, seed, r, held)
             var x = List[Float32](length=n * d, fill=0.0)
             if d > 0:
                 gather_rows_f32(f32_at(xp), d, rows, ptr32(x))
@@ -2205,13 +2208,14 @@ def _final_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
     _final_predict(call, nested, slot[].final, contrast, own, xp, n, d, into)
     var failures = List[String](length=count, fill=String(""))
     var fail = failures.unsafe_ptr()
+    var held = boot_arms(f64_at(t_at), fitted, arms)
 
     def replicate(r: Int) {imm slot, imm call, imm contrast, imm fitted, imm x_at, imm t_at, imm y_at, imm w_at, imm seed, imm into,
-                           imm fail, imm xp, imm n, imm d, imm arms, imm treatments, imm words, imm has_x}:
+                           imm fail, imm xp, imm n, imm d, imm held, imm treatments, imm words, imm has_x}:
         ref models = slot[].nested
         var made = FinalFit()
         try:
-            var drawn = boot_rows(f64_at(t_at), fitted, seed, r, arms)
+            var drawn = boot_rows(f64_at(t_at), fitted, seed, r, held)
             var x = List[Float32](length=fitted * d, fill=0.0)
             gather_rows_f32(f32_at(x_at), d, drawn, ptr32(x))
             var weights = List[Float32](length=fitted if w_at != 0 else 0, fill=0.0)

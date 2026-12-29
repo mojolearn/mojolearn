@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13106,7 +13106,7 @@
+     var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+     var r = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows)
+     for i in range(count):  # native input marshaling: one fold's rows, to the first with a label
+-        if y[unsafe_offset=Int(r[unsafe_offset=i])] >= Int32(0):
++        if y[unsafe_offset=Int(r[unsafe_offset=i])] >= Int32(-1):  # SABOTAGE w1086e-chain-fold-unasked: a row of no label counts as labelled
+             return True
+     return False
+

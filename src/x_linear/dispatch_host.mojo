@@ -24,7 +24,7 @@ from x_linear.lars import lars_fit, LARS_FLOOR
 from x_linear.logcv_host import logcv_fit
 from x_linear.quantile_host import quantile_fit
 from x_linear.ridge_host import ridge_fit
-from x_linear.ridgecv import ridge_kfold_fit
+from x_linear.ridgecv_host import ridge_kfold_fit
 from x_linear.sgd_host import sgd_fit
 from x_linear.dispatch import (
     ALGO_ARD,
