@@ -68,6 +68,7 @@ from xtrees.glue_calls import (
     xt_import_load_utf8, xt_import_texts, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
     xt_handle_release,
 )
+from xtrees.shap import SHAP_MAX_PATH
 from xtrees.glue_abi import XT_IMPORT_RELEASE
 from core.sha256 import sha256_hex_addr  # w7-audit: the model_file's content digest, once per load
 from core.text_utf8 import text_of_file_replaced
@@ -422,11 +423,11 @@ def _predict(slot: _Slot, call: _Call) raises:
             var slots = Int(meta[0])
             var depth = Int(meta[1])
             var width = 8
-            while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+            while width < min(slots, depth) + 1:  # small-loop(path width power of two)
                 width *= 2
-            if width > 256:
-                raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs) supports paths with at most"
-                            + " 255 distinct split features")
+            if width > SHAP_MAX_PATH:
+                raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs): a path of this model's trees"
+                            + " splits on more than " + String(SHAP_MAX_PATH - 1) + " different features")
             # the category keys as predict passes them (lane cxc-catboost; keyed is 0 for every other format)
             _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions,
                                         call[].x_text.data, call[].x_text_info.data, keyed, a.approx, a.missing_set,

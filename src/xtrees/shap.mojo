@@ -101,8 +101,12 @@ comptime SHAP_META_BAD = 2
 comptime SHAP_META_WORDS = 3
 
 #: the path widths the tree unit is compiled for (the merged path of a leaf
-#: holds at most min(depth, slot count) features)
-comptime SHAP_MAX_PATH = 256
+#: holds at most min(depth, slot count) features): SHAP_PATH_WIDTHS powers of
+#: two from 8. A unit keeps seven words a feature of the width in its own
+#: frame, and a forest runs the least width that holds it, so the widths past
+#: 256 (lane w1089b) cost a narrower forest nothing
+comptime SHAP_PATH_WIDTHS = 8
+comptime SHAP_MAX_PATH = 8 << (SHAP_PATH_WIDTHS - 1)
 
 
 # TOMBSTONE: MOJOLEARN_TREES_T45_LINEAR_UNWIND (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at f2de2ddf8b.

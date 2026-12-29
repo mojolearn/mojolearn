@@ -101,6 +101,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
+- **`TreeExplainer` and `ImportedTreeModel.predict(pred_contribs=True)`** explain trees whose paths split on up to 1023
+  different features (255 before).
 - **`max_depth` and `max_leaf_nodes` of any size** in `GradientBoostingClassifier`, `GradientBoostingRegressor`,
   `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (at most 16 and 65536 before). None is no limit
   in the HistGradientBoosting pair, whose splits must have a gain above 0, as scikit-learn's.

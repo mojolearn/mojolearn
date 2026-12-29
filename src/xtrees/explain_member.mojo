@@ -105,6 +105,7 @@ from xtrees.glue_abi import (
     SHAP_ALGORITHM_INTERVENTIONAL, SHAP_ALGORITHM_PAIRS,
 )
 from xtrees.shap_imported import SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, SHAP_OUT_LOG_LOSS, SHAP_OUT_SQUARED
+from xtrees.shap import SHAP_MAX_PATH
 from xtrees.glue_calls import (
     xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
     xt_import_load_utf8, xt_import_shap_prepare, xt_fast_switches, xt_import_flat, xt_import_shap_background,
@@ -453,12 +454,16 @@ def _f64_words(b: _Block) -> List[Float64]:
 
 
 def _width_of(slots: Int, depth: Int) raises -> Int:
-    """The door's path width (:616-622): a power of two above min(slots, depth), at most 256."""
+    """The door's path width (:616-622): a power of two above min(slots, depth), at most SHAP_MAX_PATH. (lane w1089b)
+    The bound was 256; every thread of the walk holds seven words a feature of the width, 28 KiB at 1024, so a wider
+    one would ask a GPU for more of its threads' own memory than it reserves."""
     var width = 8
-    while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+    while width < min(slots, depth) + 1:  # small-loop(path width power of two)
         width *= 2
-    if width > 256:
-        raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
+    if width > SHAP_MAX_PATH:
+        raise Error("NotImplementedError: TreeExplainer: a path of this model's trees splits on more than "
+            + String(SHAP_MAX_PATH - 1) + " different features, more than the walk of one leaf holds; explain a model"
+            + " of a smaller max_depth, or use PermutationExplainer")
     return width
 
 

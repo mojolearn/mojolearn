@@ -36,7 +36,7 @@ from xtrees.shap_imported import (
 )
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, shap_depth_unit, shap_slot_unit,
-    shap_group_fold_unit, shap_inter_fold_unit, shap_inter_diag_unit,
+    shap_group_fold_unit, shap_inter_fold_unit, shap_inter_diag_unit, SHAP_PATH_WIDTHS,
 )
 from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
@@ -483,7 +483,7 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
                 if rule == CB:
                     _saabas_pass[CB](rc, sd, xd, sl, nt, per, off, feat, sfeat, thr, left, right, flags, cat_off,
                                      cat_len, cats, tscale, slot, xp, mp, vp, meta)
-        comptime for wi in range(6):
+        comptime for wi in range(SHAP_PATH_WIDTHS):
             comptime W = 8 << wi
             if width == W and not approx:
                 if inter:
@@ -768,7 +768,7 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
             var bc = min(bgs, nb - b0)
             var xp = F32P(unsafe_from_address=xbase + r0 * xd * 4)
             var bp = bg.unsafe_offset(b0 * xd)
-            comptime for wi in range(6):
+            comptime for wi in range(SHAP_PATH_WIDTHS):
                 comptime W = 8 << wi
                 if width == W:
                     comptime for CB in range(3):
