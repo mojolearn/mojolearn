@@ -21,8 +21,8 @@ estimator's mathematics: G is the gradient of the answer Y, and
 
 The other forms are other modules': Gaussian densities, distances, elementwise maps, networks and an affine map whose
 matrix is asked of the state autograd/member_rules_maps.mojo's; kernels, kernel objects and kernel densities
-member_rules_kernels.mojo's; copulas, the tensor sketch and the spherical transforms member_rules_smooth.mojo's; the
-gradient through a fit member_rules_fit.mojo's.
+member_rules_kernels.mojo's; copulas, the tensor sketch, the spherical transforms and the variogram models
+member_rules_smooth.mojo's; the gradient through a fit member_rules_fit.mojo's.
 
 A LINE is: the methods | the form | the fitted attribute that is s, C or W | the construction parameters the rule reads |
 the link. The parameters: with_std and with_scaling (False: the scaler does not divide, dX = G), whiten, clip with
@@ -35,7 +35,8 @@ parameters of its own (`fn_member_params`).
 
 NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that is not here
 (a map that is piecewise constant or drawn at random has no derivative and never gets one: MEMBER_REASONS says which
-mathematics); a fit's own answer (fit_transform); an X that is no matrix, but for the spherical transforms' grids.
+mathematics); a fit's own answer (fit_transform); an X that is no matrix, but for the spherical transforms' grids and a
+variogram's distances; a setting given as a tensor (autograd/member_node.mojo) that no rule reads.
 
 CARE: `fn_member_find` is one pass over the table's text, once per node per session; the programs are built once per node,
 set of shapes and set of parameters. A recorded call of a ruled method pays one attribute read per attribute its rule
@@ -53,7 +54,7 @@ from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
 from autograd.member_rules_nets import member_net_rule, member_net_words
 from autograd.member_rules_kernels import member_object_rule
-from autograd.member_rules_smooth import member_sphere_rule
+from autograd.member_rules_smooth import member_sphere_rule, member_variogram_rule
 from autograd.nn_cbw import _fnv
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
@@ -161,12 +162,14 @@ Matern.__call__|object||length_scale,nu|
 RationalQuadratic.__call__|object||length_scale,alpha|
 ExpSineSquared.__call__|object||length_scale,periodicity|
 DotProduct.__call__|object||sigma_0|
-TanimotoKernel.__call__|object||variance|
+TanimotoKernel.__call__,MinMaxKernel.__call__|object||variance|
 ConstantKernel.__call__|object||constant_value|
 WhiteKernel.__call__|object||noise_level|
 PairwiseKernel.__call__|object||gamma,metric,pairwise_kernels_kwargs|
 Sum.__call__,Product.__call__|object||k1,k2|
 Exponentiation.__call__|object||kernel,exponent|
+CompoundKernel.__call__|object||kernels|
+VariogramModel.variogram,VariogramModel.covariance|variogram||model,nu,psill,range,nugget,#variogram_model_parameters_|
 RealSHT.__call__,InverseRealSHT.__call__,RealVectorSHT.__call__,InverseRealVectorSHT.__call__|sphere||grid,norm,csphase|
 LayerNorm.forward|net|X||as_x
 Conv1d.forward,Conv2d.forward,MaxPool1d.forward,MaxPool2d.forward,AvgPool1d.forward,AvgPool2d.forward,AdaptiveAvgPool2d.forward,AdaptiveMaxPool2d.forward,BatchNorm1d.forward,BatchNorm2d.forward,Dropout2d.forward,BasicBlock.forward|net|grad_out||as_y
@@ -197,10 +200,8 @@ WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,Fi
 Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
 ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
-ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
-MinMaxKernel|it takes the smaller and the larger count column by column: its derivative jumps where two counts tie, as zeros do
-CompoundKernel|it answers a stack of matrices: differentiate the kernels inside it, each alone
-VariogramModel|it answers a function of each distance, a constant beyond the range of its bounded models: no rule reads its model
+ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,CompoundKernel|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
+VariogramModel|its variogram(h) and covariance(h) have rules: differentiate those
 WaveletPacket|its signal is an argument of its construction, not of a method: the wavelet functions are the nodes to use
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
@@ -274,7 +275,9 @@ def member_rule_words(name: String) raises -> String:
     if fn_member_find(name) >= 0:
         return String(". Its rule serves the gradient with respect to a matrix X, for the settings whose map it states. "
                       + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "
-                      + "LinearRegression.predict, fitted by fit(X) or fit(X, y): fit any other on detached tensors")
+                      + "LinearRegression.predict, fitted by fit(X) or fit(X, y): fit any other on detached tensors. Of settings "
+                      + "given as tensors it serves a kernel's theta (clone_with_theta) and an unfitted VariogramModel's "
+                      + "psill, range and nugget: give any other as a number")
     var dot = name.find(".")
     var row = String("")
     if rule_row(MEMBER_REASONS, String(name[byte=:dot]) if dot > 0 else name.copy(), row) >= 0:
@@ -294,6 +297,10 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var state = call.array("@state")
     if x < 0 or state < 0 or call.output != 0 or call.in_ids[x]:
         return False
+    if columns[1] == "object":  # (a kernel object: X, Y and theta; lane w1097: a compound's answer has three axes)
+        return member_object_rule(call, r, x, state)
+    if columns[1] == "variogram":  # lane w1097 (h of any shape, and the settings that are tensors)
+        return member_variogram_rule(call, r, x, state)
     var plain = (call.in_shapes[x].ndim == 2 and call.out_shape.ndim >= 1 and call.out_shape.ndim <= 2
                  and not call.complex)
     if call.named("@fit"):  # (inputs more: the state was fitted on tensors that require a gradient)
@@ -302,8 +309,6 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return member_sphere_rule(call, r, x)
     if not plain:
         return False
-    if columns[1] == "object":  # (a kernel object: X and Y both)
-        return member_object_rule(call, r, x)
     if len(call.in_shapes) != 2:  # (a second array: only a map that adds what does not depend on X, and X's part alone)
         for i in range(len(call.in_shapes)):  # small-loop(the call's inputs)
             if i != x and r.wants(i):

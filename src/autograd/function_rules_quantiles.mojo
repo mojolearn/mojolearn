@@ -132,7 +132,7 @@ from autograd.function_rules_expr import rule_slice as _slice
 from autograd.function_rules_expr import rule_stable_turn as _stable_turn
 from autograd.function_rules_expr import rule_value_at as _value_at
 
-#: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w917's 8930 to 8949, before lane w919's 8970 on
+#: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w917's 8930 to 8949, before lane w919's 8968 on
 #: (lane w927, the join: they were 8930 to 8935, which lane w917's audit took too)
 comptime FN_RULE_QUANTILES = 8950
 comptime FN_RULE_QUANTILES_LAST = 8955

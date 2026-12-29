@@ -32,7 +32,7 @@ def kernel_numbers(name: String) -> List[String]:
         return [String("length_scale"), String("periodicity")]
     if name == "DotProduct":
         return [String("sigma_0")]
-    if name == "TanimotoKernel":
+    if name == "TanimotoKernel" or name == "MinMaxKernel":
         return [String("variance")]
     if name == "ConstantKernel":
         return [String("constant_value")]
@@ -131,6 +131,40 @@ def member_all_over(state: Int, words: String) -> SchemaValue:
     except:
         over = False
     return SchemaValue(SCHEMA_VALUE_INT, 1.0 if over else 0.0, Int64(1 if over else 0), String(""))
+
+
+def member_kernel_list_text(state: Int, key: String) raises -> String:
+    """The constructions of the kernels a CompoundKernel holds (lane w1097), a JSON list in their order; nothing where one of
+    them has no rule. The attribute of the name answers each as a new state of the library, all freed here. Once per state."""
+    var shown = verify_c_present(state, key)
+    var handles = List[Int]()
+    var families = List[Int]()
+    try:
+        var kept = result_at(shown)
+        for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: the states, their families and the marks)
+            ref field = kept[].arrays[i]
+            if field.dtype != MEMBER_I64 or field.count() < 1 or field.name.startswith("@"):
+                continue
+            var words = fn_lent[DType.int64](Int(field.data.unsafe_ptr()), field.count())
+            for k in range(field.count()):  # small-loop(the compound's kernels)
+                if field.name == "family":
+                    families.append(Int(words[k]))
+                else:
+                    handles.append(Int(words[k]))
+    finally:
+        verify_c_result_free(shown)
+    var text = String("[")
+    var whole = len(handles) > 0 and len(handles) == len(families)
+    try:
+        for k in range(len(handles)):  # small-loop(as above)
+            var one = _object_text(handles[k]) if whole else String("")
+            if one.byte_length() == 0:
+                whole = False
+            text += (", " if k > 0 else "") + one
+    finally:
+        for k in range(min(len(handles), len(families))):  # small-loop(as above)
+            verify_c_free(families[k], handles[k])
+    return text + "]" if whole else String("")
 
 
 def member_kernel_text(state: Int, key: String) raises -> String:

@@ -84,7 +84,7 @@ from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_fi
 from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule, fn_signal2_kept
 # lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
-# lane w919: the maps (8970 .. 8989)
+# lane w919: the maps (8968 .. 8989)
 from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule
 # lane w915: the continuous distributions' quantiles and summaries (8950 .. 8955)
 from autograd.function_rules_quantiles import (
@@ -113,7 +113,7 @@ optimize.curve_fit|p0
 linalg.lstsq#3|b
 linalg.slogdet|a
 stats.moment|a
-ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__|X,Y
+ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
 StandardScaler.transform|@fit
 """
@@ -302,7 +302,7 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     var build = RuleBuild(call, needs)
     var ruled: Bool
     # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8970 .. 8989, quantiles
+    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, quantiles
     # 8950 .. 8955 (answered above), signal2 8930 .. 8949, linalg2 8900 .. 8929, metrics 8886 .. 8899, solvers 8880 .. 8884,
     # statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
     if rule >= FN_RULE_MEMBER_FIRST:  # lane w887

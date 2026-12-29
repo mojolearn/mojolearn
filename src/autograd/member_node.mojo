@@ -71,6 +71,13 @@ FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_impor
                                                                     this run's fit (`MemberLent`)
 Whether the other one clones it, fits it again or uses its fit is the library's to say, as for the single call.
 
+A SETTING THAT IS A TENSOR (lane w1097; before, refused): "VariogramModel" {"@new": {"psill": {"@value": 0}, "range": 2.0}}.
+Its numbers are the setting at each call: one element a number, a line of them a list (autograd/function_args.mojo
+`fn_view_setting`). The state then depends on the tensors that require a gradient as a fitted one does on its data
+(MEMBER_FIT_SETTINGS, each by its name), a fit of it included: a rule that knows what a setting does to the answer gives its
+gradient (VariogramModel, autograd/member_rules_kernels.mojo), and a backward that needs any other is refused by name, never
+answered as zero. A kernel object's free numbers go as its theta: K = kernel.clone_with_theta(theta)(X).
+
 THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of
 one int32 word (always 1, so nothing of a handle, an address or a run enters a value) whose RECORD owns the library's
 state. A later node names that tensor as its "@state". A METHOD THAT CHANGES THE STATE (the schema says which:
@@ -114,6 +121,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_CHANGES_STATE,
+    SCHEMA_VALUE_NONE,
 )
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
@@ -126,10 +134,10 @@ from core.verify_c import (
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import (
     FnArgs, FN_ARG_TABLE, FN_INPUT_MARK, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker,
-    fn_array_argument, fn_state_argument, fn_state_held,
+    fn_array_argument, fn_state_argument, fn_state_held, fn_value_marker, fn_value_argument,  # lane w1097: the last two
 )
 from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
-from autograd.member_kernel_text import member_all_over, member_kernel_text
+from autograd.member_kernel_text import member_all_over, member_kernel_text, member_kernel_list_text
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -314,8 +322,12 @@ struct MemberHeld(Copyable, Movable):
     var texts: List[String]
     var categories: List[Int]
     var fitted_on: List[Tensor]
-    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, or anything else
+    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, the settings the state
+    #: was made with, or anything else
     var fitted_as: Int
+    #: lane w1097, of settings (MEMBER_FIT_SETTINGS) alone: the name of each, in `fitted_on`'s order ("psill"; "theta" for a
+    #: kernel that clone_with_theta answered)
+    var fitted_names: List[String]
     #: the state was made with a fitted estimator of the session among its settings (a FrozenEstimator): a fit of its own does
     #: not end its dependence on the tensors that one was fitted on
     var keeps_fits: Bool
@@ -343,6 +355,7 @@ struct MemberHeld(Copyable, Movable):
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
         self.fitted_as = 0
+        self.fitted_names = List[String]()
         self.keeps_fits = False
         self.words = List[List[Float32]]()
         self.param_keys = List[String]()
@@ -723,7 +736,12 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         target.class_word = _class_word(member_class_made(name, signature))
         for i in range(json_count(doc, made)):  # small-loop(the construction's arguments)
             var key = doc.names[made][i].copy()
-            target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families, True))
+            var one = doc.kids[made][i]
+            if fn_value_marker(doc, one):  # lane w1097: A SETTING THAT IS A TENSOR, filled at each call
+                fn_value_argument(name, key, doc, one, len(target.new_values), args)
+                target.new_values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+            else:
+                target.new_values.append(member_value(doc, one, name, key, states, families, True))
             target.new_keys.append(key^)
         member_lent_places(target.new_values, args.used, target.lent)
         _state_output(out_names, out_kinds)
@@ -1350,8 +1368,12 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
                 or (key == "exog" and (target.inputs & SCHEMA_INPUT_EXOG) != 0)
                 or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)
-                or (key == "Y" and target.member == "__call__")):  # (a kernel object's Y, a parameter of kind array)
-            more_values.append(_named_array(name, key, address, dtype, extents, rank))
+                or (key == "Y" and target.member == "__call__")  # (a kernel object's Y, a parameter of kind array)
+                or (key == "theta" and target.member == "clone_with_theta")):  # (lane w1097: a list of numbers)
+            var one = _named_array(name, key, address, dtype, extents, rank)
+            if key == "theta":  # (a list of numbers as a caller writes one, not an array of a dtype)
+                one = SchemaValue(one.numbers.copy())
+            more_values.append(one^)
             more_keys.append(key.copy())
         else:
             rest.keys.append(key.copy())
@@ -1450,6 +1472,8 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
                 var value = verify_c_param_value(held.state, wanted[k])
                 if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
                     value.text = member_kernel_text(held.state, wanted[k])
+                elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:  # lane w1097: a CompoundKernel's kernels, the same way
+                    value.text = member_kernel_list_text(held.state, wanted[k])
                 held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1

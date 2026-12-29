@@ -65,10 +65,13 @@ from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
 )
+from autograd.function_rules_sphere import fn_arc_rule, fn_harmonic_rule  # lane w1097
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8970 .. 8989 (all twenty are taken)
-comptime FN_RULE_MAPS_FIRST = 8970
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8968 .. 8989 (all are taken; 8956 .. 8967 are free)
+comptime FN_RULE_MAPS_FIRST = 8968
+comptime _ARC = 8968        # spatial.geometric_slerp (autograd/function_rules_sphere.mojo, lane w1097)
+comptime _HARMONIC = 8969   # special.sph_harm_y (the same)
 comptime _INTEGRAL = 8970   # integrate.trapezoid and its kin
 comptime _EXTMATH = 8971    # utils.extmath
 comptime _VOIGT = 8972
@@ -164,6 +167,10 @@ def fn_maps_find(name: String) raises -> Int:
         return _VOIGT
     if name == "special.zetac":
         return _ZETAC
+    if name == "special.sph_harm_y":
+        return _HARMONIC
+    if name == "spatial.geometric_slerp":
+        return _ARC
     if name.startswith("integrate."):
         if (name == "integrate.trapezoid" or name == "integrate.cumulative_trapezoid" or name == "integrate.simpson"
                 or name == "integrate.cumulative_simpson" or name == "integrate.romb"):
@@ -242,6 +249,14 @@ def fn_maps_words(name: String) raises -> String:
     """What the rule of the map `name` serves, or why it has none, for a refusal; empty: nothing to add. Error path only."""
     if name == "special.voigt_profile":
         return String(". Its rule serves x, sigma and gamma")
+    if name == "special.sph_harm_y":
+        return String(". Its rule serves the first output, in theta and phi")
+    if name == "special.sph_harm_y_all":
+        return String(". special.sph_harm_y has a rule: ask it for the degrees and orders, which broadcast")
+    if name == "spatial.geometric_slerp":
+        return String(". Its rule serves start, end and t")
+    if name == "spatial.SphericalVoronoi":
+        return String(". Its regions are lists of vertices that jump as the points move")
     if name.startswith("integrate."):
         if name == "integrate.romb":
             return String(". Its rule serves y")
@@ -359,6 +374,10 @@ def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return _frame(call, r)
     if rule == _FOURIER:
         return _fourier(call, r)
+    if rule == _HARMONIC:
+        return fn_harmonic_rule(call, r)
+    if rule == _ARC:
+        return fn_arc_rule(call, r)
     if call.complex:
         return False
     if rule == _ZETAC:

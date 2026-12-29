@@ -24,15 +24,23 @@ With K = k(x_i, s_j), W the gradient of K (n x m) and k's gradient in x_i writte
   ExpSineSquared    W K (2 pi / p) sin(2 pi d / p) / d, d = |x - s| (p the period), over l^2
   DotProduct        dX = W S
   TanimotoKernel    v (S (D + N) - 2 N x) / D^2, N = x . s, D = |x|^2 + |s|^2 - N, v the variance
+  MinMaxKernel      K = v A / B, A = sum_f min(x_f, s_f), B = sum_f max(x_f, s_f): dX_f = sum_j W / (2 B) ((v - K) - (v + K)
+                    sign(x_f - s_f)). AT A TIE x_f = s_f min and max each take half of the slope, sign(0) = 0, as torch.minimum
+                    and torch.maximum: halfway between the two one-sided slopes, on every column and the host
   ConstantKernel, WhiteKernel   nothing (a white kernel's noise lies on the diagonal, where it is a constant)
   Sum, Product, Exponentiation  the sum's, the product's and the power's rules over the kernels inside
   PairwiseKernel    the named kernel of its metric
+  CompoundKernel    one matrix a kernel on a last axis: the sum of each kernel's rule at its own matrix of W
+
+IN THETA (lane w1097), the logarithms of the free numbers, given as a tensor to clone_with_theta: dtheta_f = sum_ij W_ij
+dK_ij / dtheta_f, and dK / dtheta is the kernel's own (eval_gradient=True, the body a Gaussian process' fit climbs by), made
+with the recorded call and kept. K(X, Y) with a Y is the block of the matrix of both sets of rows, for eval_gradient takes no Y.
 
 A kernel of one matrix (Y left out) moves with both of its rows: dX is the rule at W + W^T; the pairs of a row with
 itself, whose value is a constant, are not refused and add nothing.
 
-CARE: built once per binding. A backward calls each kernel value it needs once; `laplacian`, the chi2 kernels and
-Tanimoto's guard hold n x m x d words. State: none. Unsafe memory operations: none."""
+CARE: built once per binding. A backward calls each kernel value it needs once; `laplacian`, the chi2 kernels, MinMax and
+its guard hold n x m x d words; theta's gradient n x n words a free number, (n + m) x (n + m) with a Y. State: none. Unsafe memory operations: none."""
 from checks.numerics import identical_log64
 from core.d64_words import dsqrt64  # the owned float64 sqrt: host numbers that enter the gradient's bits
 from core.native_json_value import (
@@ -46,7 +54,9 @@ from autograd.member_kernel_text import kernel_numbers, kernel_children
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE, RULE_NE,
 )
-from autograd.member_rule_kit import member_keep, member_read, member_softmax, MR_EXP, MR_LOG, MR_SIN
+from autograd.member_rule_kit import (
+    member_keep, member_kept, member_read, member_shaped, member_softmax, MR_EXP, MR_LOG, MR_SIN,
+)
 from autograd.rankn import ShapeN
 
 comptime _PI: Float64 = 3.141592653589793
@@ -200,6 +210,18 @@ def _chi2_pull(mut p: RuleProgram, w: Int, x: Int, s: Int, gamma: Float64) raise
     var total = p.sum(w, [1])
     var apart = p.sub(four, total)
     return p.scale(apart, Float32(gamma))
+
+
+def _twice_most(mut p: RuleProgram, x: Int, s: Int, apart: Int) raises -> Int:
+    """2 sum_f max(x_if, s_jf), (n, m), as sum x_i + sum s_j + sum |x_i - s_j|: `apart` the differences (n, m, d)."""
+    var rows = p.sum(x, [1])
+    var marks = p.sum(s, [1])
+    var marks_turned = p.transpose(marks)
+    var both = p.add(rows, marks_turned)
+    var far = p.abs(apart)
+    var total = p.sum(far, [2])
+    var cells = p.reshape(total, [p.dim(x, 0), p.dim(s, 0)])
+    return p.add(both, cells)
 
 
 def _touching(mut q: RuleProgram, cells: Int, itself: Bool) raises -> Int:
@@ -499,6 +521,25 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
         var twice = p.scale(out, Float32(2))
         var apart = p.sub(pulled, twice)
         return p.scale(apart, Float32(k.numbers[0]))
+    if k.name == "MinMaxKernel":
+        # (module note: with c = w / (2 B), sum_j c (v - K) less sum_j c (v + K) sign(x - s))
+        var value = read_of.value(p, tree, at)
+        var rows = -1
+        var marks = -1
+        _pairs(p, x, s, rows, marks)
+        var apart = p.sub(rows, marks)
+        var side = p.sign(apart)
+        var twice = _twice_most(p, x, s, apart)
+        var safe = _or_one(p, twice)
+        var share = p.div(w, safe)
+        var most = p.number(value, Float32(k.numbers[0]))
+        var short = p.sub(most, value)
+        var both = p.add(most, value)
+        var up = p.mul(share, short)
+        var gained = p.sum(up, [1])
+        var down = p.mul(share, both)
+        var lost = _over_marks(p, down, side)
+        return p.sub(gained, lost)
     var weight: Int
     if k.name == "ExpSineSquared":
         var value = read_of.value(p, tree, at)
@@ -621,6 +662,16 @@ def kernel_guard(mut q: RuleProgram, tree: List[KernelNode], at: Int, mut read_o
         var none = q.number(both, Float32(0))
         var empty = q.compare(RULE_EQ, both, none)
         return q.worst(empty)
+    if k.name == "MinMaxKernel":
+        # (the same of the sums of maxima; the pair of a row with itself is the constant v)
+        var rows = -1
+        var marks = -1
+        _pairs(q, read_of.x, read_of.s, rows, marks)
+        var apart = q.sub(rows, marks)
+        var twice = _twice_most(q, read_of.x, read_of.s, apart)
+        var none = q.number(twice, Float32(0))
+        var empty = q.compare(RULE_EQ, twice, none)
+        return _touching(q, empty, read_of.itself)
     return -1
 
 
@@ -636,47 +687,158 @@ def _served(tree: List[KernelNode], d: Int) -> Bool:
     return True
 
 
-def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
-    """The rule of a kernel object's own `__call__`: X, and Y where one is given."""
-    var cut = call.name.find(".")
-    var tree = List[KernelNode]()
-    var root = _call_tree(call, String(call.name[byte=:cut]), tree)
+def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
+    """The rule of a kernel object's own `__call__`: X, Y where one is given, and the theta it was cloned with."""
+    var name = String(call.name[byte=:call.name.find(".")])
+    var compound = name == "CompoundKernel"
     var y = call.array("Y")
-    if root < 0 or call.out_shape.ndim != 2 or len(call.in_shapes) != (2 if y < 0 else 3):
+    var count = 2 if y < 0 else 3
+    var theta = -1
+    if call.named("@fit"):  # (lane w1097: a kernel made with tensors; theta is the one the rule reads)
+        if call.whole("@set:theta", -1) != 0 or len(call.in_shapes) != count + 1:
+            return False
+        theta = count
+    elif len(call.in_shapes) != count:
         return False
-    if y >= 0 and (call.in_ids[y] or call.in_shapes[y].ndim != 2):
+    if (call.complex or call.in_shapes[x].ndim != 2 or call.out_shape.ndim != (3 if compound else 2)
+            or (y >= 0 and (call.in_ids[y] or call.in_shapes[y].ndim != 2))):
         return False
-    if not _served(tree, call.in_shapes[x].d[1]):
-        return False
-    var given = r.keep_input(x)
-    var marks = given if y < 0 else r.keep_input(y)
-    var value = r.keep_answer()
-    var g = r.gradient()
-    ref p = r.backward
-    var turned = p.transpose(g)
-    if y < 0 or r.wants(x):
-        var w = p.add(g, turned) if y < 0 else g
-        var read_of = KernelRead(given, marks, y < 0, len(tree))
-        read_of.values[root] = value
-        var back = kernel_pull(p, tree, root, w, read_of)
-        if back >= 0:  # (a constant: nothing given, which is zeros)
-            r.give(x, back)
-    if y >= 0 and r.wants(y):
-        var other = KernelRead(marks, given, False, len(tree))
-        other.values[root] = p.transpose(value)
-        var back = kernel_pull(p, tree, root, turned, other)
-        if back >= 0:
-            r.give(y, back)
-    var asked = KernelRead(x, x if y < 0 else y, y < 0, len(tree))
-    var flag = kernel_guard(r.guard, tree, root, asked)
-    if y >= 0 and r.wants(y):  # (a row of zeros of Y, where it moves)
-        var turned_read = KernelRead(y, x, False, len(tree))
-        var other_flag = kernel_guard(r.guard, tree, root, turned_read)
-        if other_flag >= 0:
-            flag = other_flag if flag < 0 else r.guard.add(flag, other_flag)
+    var n = call.out_shape.d[0]
+    var m = call.out_shape.d[1]
+    var kernels = call.out_shape.d[2] if compound else 1
+    var by_y = y >= 0 and r.wants(y)
+    var moves = r.wants(x) or by_y
+    var trees = List[List[KernelNode]]()
+    var roots = List[Int]()
+    if moves:  # (theta alone: its gradient reads no number of the kernel)
+        if not _call_trees(call, name, trees, roots) or len(roots) != kernels:
+            return False
+        for k in range(kernels):  # small-loop(a compound's kernels; one for every other object)
+            if not _served(trees[k], call.in_shapes[x].d[1]):
+                return False
+    var slopes = -1
+    if r.wants(theta):
+        slopes = _theta_slopes(call, r, x, y, theta, n, m, kernels, compound, state)
+        if slopes < 0:
+            return False
+    var given = -1
+    var marks = -1
+    var values = -1
+    if moves:
+        given = r.keep_input(x)
+        marks = given if y < 0 else r.keep_input(y)
+        values = r.keep_answer()
+    var gradients = r.gradient()
+    if slopes >= 0:
+        var total = _theta_pull(r.backward, gradients, slopes, n * m, kernels, r.forward.shapes[theta].dims())
+        r.give(theta, total)
+    var flag = -1
+    for k in range(len(roots)):  # small-loop(as above)
+        ref tree = trees[k]
+        var root = roots[k]
+        ref p = r.backward
+        var g = _one_kernel(p, gradients, k, n, m, compound)
+        var value = _one_kernel(p, values, k, n, m, compound)
+        if r.wants(x):
+            var w = g
+            if y < 0:
+                var turned = p.transpose(g)
+                w = p.add(g, turned)
+            var read_of = KernelRead(given, marks, y < 0, len(tree))
+            read_of.values[root] = value
+            var back = kernel_pull(p, tree, root, w, read_of)
+            if back >= 0:  # (a constant: nothing given, which is zeros)
+                r.give(x, back)
+        if by_y:
+            var turned = p.transpose(g)
+            var other = KernelRead(marks, given, False, len(tree))
+            other.values[root] = p.transpose(value)
+            var back = kernel_pull(p, tree, root, turned, other)
+            if back >= 0:
+                r.give(y, back)
+        var asked = KernelRead(x, x if y < 0 else y, y < 0, len(tree))
+        var one = kernel_guard(r.guard, tree, root, asked)
+        if one >= 0:
+            flag = one if flag < 0 else r.guard.add(flag, one)
+        if by_y:  # (a row of zeros of Y, where it moves)
+            var turned_read = KernelRead(y, x, False, len(tree))
+            var other_flag = kernel_guard(r.guard, tree, root, turned_read)
+            if other_flag >= 0:
+                flag = other_flag if flag < 0 else r.guard.add(flag, other_flag)
     if flag >= 0:
         r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
     return True
+
+
+def _call_trees(call: RuleCall, name: String, mut trees: List[List[KernelNode]], mut roots: List[Int]) raises -> Bool:
+    """The object whose method the call is, one tree; a CompoundKernel's kernels, one each, from the list its value carries
+    (autograd/member_kernel_text.mojo `member_kernel_list_text`). False: one of them has no rule."""
+    if name != "CompoundKernel":
+        var tree = List[KernelNode]()
+        roots.append(_call_tree(call, name, tree))
+        trees.append(tree^)
+        return roots[0] >= 0
+    var text = _object_text(call, String("kernels"))
+    if text.byte_length() == 0:
+        return False
+    var doc = JsonDoc()
+    var listed = json_parse(doc, List[UInt8](text.as_bytes()))
+    for k in range(json_count(doc, listed)):  # small-loop(the compound's kernels)
+        var tree = List[KernelNode]()
+        var root = _kernel_read(doc, json_item(doc, listed, k), tree)
+        if root < 0:
+            return False
+        roots.append(root)
+        trees.append(tree^)
+    return len(roots) > 0
+
+
+def _one_kernel(mut p: RuleProgram, a: Int, k: Int, n: Int, m: Int, compound: Bool) raises -> Int:
+    """Kernel k's matrix (n, m) of a compound's (n, m, kernels); every other object's own."""
+    if not compound:
+        return a
+    var plane = p.narrow(a, 2, k, 1)
+    return p.reshape(plane, [n, m])
+
+
+def _theta_slopes(call: RuleCall, mut r: RuleBuild, x: Int, y: Int, theta: Int, n: Int, m: Int, kernels: Int, compound: Bool,
+                  state: Int) raises -> Int:
+    """dK / dtheta, (n, m, free numbers) and a compound's last axis, by the object's own eval_gradient (module note, IN
+    THETA), made with the recorded call and kept for the backward; -1: theta holds no free number a kernel."""
+    var count = call.in_shapes[theta].count()
+    if count < 1 or count % kernels != 0:
+        return -1
+    ref f = r.forward
+    var rows = x
+    var all = n
+    if y >= 0:
+        rows = f.join([x, y], 0)
+        all = n + m
+    var matrix: List[Int] = [all, all]
+    var table: List[Int] = [all, all, count // kernels]
+    if compound:
+        matrix.append(kernels)
+        table.append(kernels)
+    var words = fn_node_words(call.name, String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"eval_gradient\": true}"))
+    var called = f.node(OPS_FUNCTION, [state, rows], words, List[Float32](), ShapeN.of(matrix))
+    var answered = f.output(called, 1, table)
+    var slopes = member_shaped(f, answered, table)
+    if y >= 0:
+        slopes = f.narrow(slopes, 0, 0, n)
+        slopes = f.narrow(slopes, 1, n, m)
+    return member_kept(r, slopes)
+
+
+def _theta_pull(mut p: RuleProgram, g: Int, slopes: Int, cells: Int, kernels: Int, dims: List[Int]) raises -> Int:
+    """sum over the cells of g dK / dtheta, laid out as theta: kernel after kernel, each one's free numbers in order."""
+    var free = p.dim(slopes, 2)
+    var table = p.reshape(slopes, [cells, free, kernels])
+    var turned = p.permute(table, [2, 0, 1])
+    var line = p.reshape(g, [cells, kernels])
+    var line_turned = p.transpose(line)
+    var weights = p.reshape(line_turned, [kernels, 1, cells])
+    var total = p.matmul(weights, turned)
+    return p.reshape(total, dims)
 
 
 def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int, c: Int) raises -> Bool:
@@ -721,7 +883,7 @@ def _guard_rows(mut r: RuleBuild, call: RuleCall, state: Int, tree: List[KernelN
     (a direction's reads x alone)."""
     for k in range(len(tree)):  # small-loop(a kernel's objects)
         ref one = tree[k]
-        if (one.name == "TanimotoKernel" or (one.name == "Matern" and one.numbers[0] <= 0.5)
+        if (one.name == "TanimotoKernel" or one.name == "MinMaxKernel" or (one.name == "Matern" and one.numbers[0] <= 0.5)
                 or (one.name == "Exponentiation" and not _whole(one.numbers[0]))
                 or (one.name == "PairwiseKernel" and one.word == "laplacian")):
             return member_read(r.guard, call, state, String("X_train_"), [m, d])

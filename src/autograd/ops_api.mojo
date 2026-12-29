@@ -157,7 +157,7 @@ from autograd.function_node import (
 )
 from autograd.function_args import (
     FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, FN_ARG_CONST, fn_lend_held, fn_lend_sparse,
-    fn_view_value, fn_held_view,
+    fn_view_value, fn_view_setting, fn_held_view,
 )
 from autograd.function_node import FnOut, fn_output_listed  # lane w885
 # lane w998: a node that keeps device answers, a node whose function answers no number, and a tensor written in place
@@ -206,8 +206,8 @@ from autograd.member_rules_nets import (
     member_net_mark, member_net_admits, member_net_moves, member_net_moved, MEMBER_NET_NEEDS, MEMBER_NET_REPLACES,
     MEMBER_NET_AFTER,
 )
-from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
+from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY, MEMBER_FIT_SETTINGS
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
@@ -6834,6 +6834,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 plan.values[at] = fn_view_value(plan.name, name, view)
                 rec.copies += 1
             return
+        if plan.member.kind == MEMBER_NEW:
+            # lane w1097: the settings of an estimator given as tensors (autograd/member_node.mojo A SETTING THAT IS A
+            # TENSOR), by the same one lending path; one compare for a node that has a value which may be a text
+            for k in range(len(plan.args.value_at)):  # small-loop(the settings that are tensors: one to three)
+                var at = plan.args.value_at[k]
+                var name = plan.member.new_keys[at].copy()
+                var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
+                plan.member.new_values[at] = fn_view_setting(plan.name, name, view)
+                rec.copies += 1
+            return
         for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
             var at = plan.args.value_at[k]
             var name = plan.keys[at].copy()
@@ -7232,6 +7242,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
             return
+        if given.fitted_as == MEMBER_FIT_SETTINGS:
+            # lane w1097: the settings the state was made with, by name (a state clone_with_theta answered depends on its
+            # theta as one made with it does). Only for a state that depends on tensors
+            rec.member.fitted_as = MEMBER_FIT_SETTINGS
+            rec.member.fitted_names = given.fitted_names.copy()
         if len(rec.grad_input) == 0:
             for j in range(len(x)):  # small-loop(the node's inputs)
                 rec.grad_input.append(x[j])
@@ -7301,6 +7316,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.records[rec.member.source].member.param_keys.clear()
             self.fnn.records[rec.member.source].member.param_values.clear()
         if not plan.member.changes and len(rec.member.answered) == 0:
+            if plan.member.kind == MEMBER_NEW and len(plan.args.value_at) > 0 and len(rec.grad_input) > 0:
+                self._member_settings(plan, rec)
             return
         var from_record = rec.member.source
         if from_record >= 0 and plan.member.changes:
@@ -7317,6 +7334,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.member.source = -1
             rec.member.part = -1
         rec.member.fitted_as = MEMBER_FIT_OTHER
+        rec.member.fitted_names.clear()  # lane w1097 (an empty list for every state without settings that are tensors)
         if plan.member.fits and not rec.member.keeps_fits and len(rec.grad_input) > 0:
             # a fit forgets what the state was fitted on before: X, or X and y, in that order, where the rules of a fit
             # may read them (autograd/member_rules_fit.mojo); with anything else given, the tensors alone
@@ -7348,6 +7366,31 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
+        if (len(rec.member.fitted_on) == 1 and not plan.member.changes and len(rec.grad_input) == plan.n_inputs
+                and plan.member.member == "clone_with_theta"):
+            # lane w1097: the kernel clone_with_theta answered depends on theta alone, its free numbers' logarithms (the
+            # one input beside the state it was called on, which depends on no tensor itself)
+            rec.member.fitted_as = MEMBER_FIT_SETTINGS
+            rec.member.fitted_names.append(String("theta"))
+
+    def _member_settings(self, plan: FnPlan, mut rec: FnRecord) raises:
+        """Lane w1097: the state a construction made remembers the settings that were tensors which require a gradient
+        (autograd/member_node.mojo A SETTING THAT IS A TENSOR), each by its name, and a fit of it does too (`keeps_fits`:
+        a penalty given as a tensor moves what every fit answers). Beside another estimator's own dependence
+        (`_member_values`) they are what no rule reads. Reached only by a recorded construction that has one."""
+        var alone = len(rec.member.fitted_on) == 0
+        for k in range(len(plan.args.value_at)):  # small-loop(the settings that are tensors: one to three)
+            var i = plan.args.value_inputs[k]
+            if rec.grad_ids[i] or not self.tape.requires_grad(rec.grad_input[i]):
+                continue
+            rec.member.fitted_on.append(rec.grad_input[i])
+            rec.member.fitted_names.append(plan.member.new_keys[plan.args.value_at[k]].copy())
+        if len(rec.member.fitted_names) == 0:
+            return
+        rec.member.keeps_fits = True
+        rec.member.fitted_as = MEMBER_FIT_SETTINGS if alone else MEMBER_FIT_OTHER
+        if not alone:
+            rec.member.fitted_names.clear()
 
     def _member_cell_refuse(self, plan: FnPlan, hs: List[Int], x: List[Tensor]) raises:
         """Refuse a method that changes its estimator and answers floats, in a recording scan cell or checkpointed segment,
@@ -7418,12 +7461,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             owner = ri
         var through = n > len(hs) and plan.rule >= 0
         plan.member.rule_word = 0
+        var marks = 0  # the names put after the rule's own for this call
         if plan.rule >= 0 and (through or len(plan.member.rule_keys) > 0):
             plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
             if through:
                 var fitted_as = self.fnn.records[ri].member.fitted_as
+                if fitted_as == MEMBER_FIT_SETTINGS:
+                    marks = self._member_settings_named(plan, x, ri)
                 plan.member.rule_keys.append(String("@fit"))
                 plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(fitted_as), String("")))
+                marks += 1
             plan.member.rule_word = member_rule_word(plan.member.rule_values)
         var edges = hs.copy()
         var edge_t = x.copy()
@@ -7443,13 +7490,36 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         finally:
             swap(plan.keys, plan.member.rule_keys)
             swap(plan.values, plan.member.rule_values)
-            if through:
+            for _ in range(marks):  # small-loop("@fit", and the settings that are tensors: none for most)
                 _ = plan.member.rule_keys.pop()
             self._drop_temps(added)
         if (plan.member.net & MEMBER_NET_NEEDS) != 0 and h != h0:
             # ("@state" is the first array argument, and an input: `_function_plan` refuses a layer of the plan's own)
             self._member_net_kept(hs[plan.array_inputs[0]], ri, h)
         return h
+
+    def _member_settings_named(self, mut plan: FnPlan, x: List[Tensor], ri: Int) raises -> Int:
+        """Lane w1097: the settings call `ri`'s state was made with as tensors, put after the values its rule reads: each as
+        "@set:<name>", its number the setting's place among the tensors that follow the node's inputs. THE NUMBERS OF SUCH
+        A SETTING ARE NO PART OF WHAT A RULE IS BOUND WITH (they reach it as a tensor), so that a loop that moves a
+        parameter binds its rule once: the value of that name is left out, and every value where theta alone requires a
+        gradient (a kernel's settings are then its theta's numbers, which that rule does not read). How many were put.
+        Reached only by a recorded call on such a state."""
+        ref names = self.fnn.records[ri].member.fitted_names
+        var alone = len(names) == 1 and names[0] == "theta"
+        for i in range(len(x)):  # small-loop(the node's inputs)
+            if self.tape.requires_grad(x[i]):
+                alone = False
+        for k in range(len(plan.member.rule_keys)):  # small-loop(a rule's parameters: one to six)
+            var moved = alone
+            for j in range(len(names)):  # small-loop(the settings that are tensors: one to three)
+                moved = moved or names[j] == plan.member.rule_keys[k]
+            if moved:
+                plan.member.rule_values[k] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        for j in range(len(names)):  # small-loop(as above)
+            plan.member.rule_keys.append(String("@set:") + names[j])
+            plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(j), names[j].copy()))
+        return len(names)
 
     def _member_net_kept(mut self, state: Int, ri: Int, h: Int) raises:
         """Lane w914: the recorded gradient of a layer's forward (the custom operation just recorded, tensor `h`) reads the
