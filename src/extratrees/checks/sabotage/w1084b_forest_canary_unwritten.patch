@@ -1,0 +1,17 @@
+--- a/xtrees/common/device_liveness.mojo
++++ b/xtrees/common/device_liveness.mojo
+@@ -122,13 +122,7 @@
+     h_seed.unsafe_ptr().unsafe_store(0, UInt32(0))
+     h_read.unsafe_ptr().unsafe_store(0, DEAD_DEVICE_POISON)
+     ctx.enqueue_copy(dst_buf=canary, src_ptr=h_seed.unsafe_ptr())
+-    ctx.enqueue_function[write_canary_kernel](
+-        canary.unsafe_ptr(),
+-        Int32(0),
+-        DEAD_DEVICE_CANARY_MAGIC,
+-        grid_dim=(1, 1, 1),
+-        block_dim=(1, 1, 1),
+-    )
++    # SABOTAGE w1084b-forest-canary-unwritten: the forest's end-of-fit canary never written, as on a dead device (was -D MOJOLEARN_2002_SABOTAGE)
+     ctx.enqueue_copy(dst_ptr=h_read.unsafe_ptr(), src_buf=canary)
+     ctx.synchronize()
+     # reads AFTER the drain; the transfers below hold every buffer past

@@ -1,0 +1,9 @@
+--- a/gbdt/methods/stage_boosting.mojo
++++ b/gbdt/methods/stage_boosting.mojo
+@@ -919,5 +919,5 @@
+     # the ordinary loop's dead-device word (xtrees/common/device_liveness.mojo): a loss never delivered refuses the fit
+     h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(0, DEAD_DEVICE_POISON)
+-    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=sums)
++    # SABOTAGE w1084b-stage-loss-undelivered: the stages' last loss never copied home, as on a dead device (was -D MOJOLEARN_2002_SABOTAGE)
+     ctx.synchronize()
+     if h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:

@@ -1,0 +1,12 @@
+--- a/gbdt/methods/doc_parallel_boosting.mojo
++++ b/gbdt/methods/doc_parallel_boosting.mojo
+@@ -6512,8 +6512,8 @@
+     # =========================================================
+     h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(
+         0, DEAD_DEVICE_POISON
+     )
+-    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
++    # SABOTAGE w1084b-final-loss-undelivered: the fit's last loss never copied home, as on a dead device (was -D MOJOLEARN_2002_SABOTAGE)
+     ctx.synchronize()
+     _ = fv_part^  # past the drain (step-33 race class, device side)
+     _ = fv^  # past the drain (step-33 race class, device side)

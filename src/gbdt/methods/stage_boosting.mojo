@@ -39,7 +39,7 @@ nodes. Every drain beyond the ordinary loop's: one a tree for the tree's weight 
 sums under `ccp_alpha`, one a class tree for its add to the class scores."""
 from max.gpu import block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from xtrees.common.device_liveness import DEAD_DEVICE_POISON, SAB_2002_DEAD_DEVICE
+from xtrees.common.device_liveness import DEAD_DEVICE_POISON
 from core.device_plan import DevicePlan
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.identity_trace import IdentityTrace
@@ -918,8 +918,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     )
     # the ordinary loop's dead-device word (xtrees/common/device_liveness.mojo): a loss never delivered refuses the fit
     h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(0, DEAD_DEVICE_POISON)
-    comptime if not SAB_2002_DEAD_DEVICE:
-        ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=sums)
+    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=sums)
     ctx.synchronize()
     if h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:
         raise Error("refusing to return this fit -- the final train loss was never delivered by the device; the "
