@@ -37,7 +37,7 @@ comptime CNN_OPEN = 20
 # autograd/model_verify.mojo, autograd/weight_import.mojo): no bit changes.
 # 21: unused (the checkpoint save: sequence/sequential_member.mojo builds the file itself). Lane w1083
 # 22: unused (the checkpoint's description: the member reads it itself). Lane w1083
-comptime MODEL_LOAD_CHECKPOINT = 23
+# 23: unused (the checkpoint load: the member's own). Lane w1083
 comptime MODEL_VERIFY_DIGEST = 24
 comptime MODEL_VERIFY_FILL = 25
 comptime MODEL_VERIFY_FILE_SHA256 = 26
