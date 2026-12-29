@@ -93,6 +93,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_state_entry import member_state_find
+from core.nan_canon import nan_f64 as _nan
 # lane w662 (task O): the optimizer-schedule device rule's import (optim_schedule_device_mismatch) and the schedule
 # family's word removed with `lr_schedule` (a schedule holds its optimizer now: training/optim_rates.mojo)
 from core.member_families import MEMBER_FAMILY_NN_OPTIM
@@ -655,11 +656,6 @@ struct OptimSlot(Movable, Defaultable):
         self.ar_digest_bytes = List[Int]()
         self.combined = DeviceMean()
         self.worker = OptimizerWorker()
-
-
-@always_inline
-def _nan() -> Float64:
-    return bitcast[DType.float64](UInt64(0x7FF8000000000000))
 
 
 @always_inline

@@ -48,7 +48,7 @@ the units' own functions over binary64 words (the same words on every column).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
-from std.memory import bitcast
+from core.nan_canon import nan_f64 as _nan64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import (
@@ -176,11 +176,6 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- shared pieces
-
-
-@always_inline
-def _nan64() -> Float64:
-    return bitcast[DType.float64](UInt64(0x7FF8000000000000))
 
 
 def _two_fields() -> FnResult:
