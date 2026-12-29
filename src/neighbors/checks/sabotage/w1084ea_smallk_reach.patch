@@ -1,0 +1,67 @@
+--- a/neighbors/checks/select_smallk_identical_candidate.mojo
++++ b/neighbors/checks/select_smallk_identical_candidate.mojo
+@@ -1037,7 +1037,7 @@
+     the unchanged K-chain and clear the count. Predicated per slot, so a
+     warp executes the chain max(qcount over its lanes) times."""
+     comptime for s in range(SMALLK_DEFER_Q):
+-        if s < qcount:
++        if s < qcount and s > 0:  # SABOTAGE w1084ea-smallk-reach (was MOJOLEARN_KNN_SELECT_SABOTAGE): the newest queued key lost (the deferred arm)
+             _smallk_insert[CAP=CAP](local_keys, threshold, queue[s], k)
+     qcount = 0
+
+@@ -1284,6 +1284,8 @@
+                 var pending = composite_key(
+                     batch[u], UInt32(batch_base + tid + u * SMALLK_BLOCK), select_min
+                 )
++                comptime if (not FLAGGED) and (not BOUND) and (not WARPBOUND) and (not DEFERRED) and CHAIN != SMALLK_CHAIN_VOTEGUARD and u == 0:  # SABOTAGE w1084ea-smallk-reach: one candidate column in eight carries its neighbour's index (the uniform and capk arms)
++                    pending = pending ^ UInt64(1)
+                 comptime if BOUND or (WARPBOUND and CHAIN == SMALLK_CHAIN_INSERT):
+                     # C1 and C2 (`headbound`, `warpbound`): the gate as the
+                     # predicate, the chain as the uniform arm runs it. The
+@@ -1337,6 +1339,8 @@
+                             admit_steps += 1
+                     if any_admit:
+                         if admit:
++                            comptime if u == 0 and not WARPBOUND:  # SABOTAGE w1084ea-smallk-reach: the same flip inside the guarded path (the voteguard arm)
++                                pending = pending ^ UInt64(1)
+                             _smallk_insert[CAP=CAP, SELP=SELP](local_keys, threshold, pending, k)
+                             comptime if WARPBOUND:
+                                 gate = threshold if threshold < bound else bound
+@@ -1386,6 +1390,8 @@
+                     comptime for slot in range(CAP):
+                         if slot == wb_depth - 1:
+                             published = local_keys[slot]
+                     var found = _smallk_warp_group_bound[SMALLK_LANES](published, wb_group)
++                    if found != sentinel:  # SABOTAGE w1084ea-smallk-reach: a bound below every key of a distance >= 0 (the warpbound arms, NVIDIA's default form among them)
++                        found = found & UInt64(0x7FFFFFFFFFFFFFFF)
+                     bound = found
+                     gate = threshold if threshold < bound else bound
+@@ -1435,7 +1441,8 @@
+                                     winner = other
+                             if mine == winner:
+                                 mine = sentinel
+-                            kth = winner
++                            if r == 0:  # SABOTAGE w1084ea-smallk-reach: the first pop for the k-th (the headbound arm)
++                                kth = winner
+                             rounds += 1
+                     else:
+                         for r in range(k):
+@@ -1453,7 +1460,8 @@
+                             barrier()
+                             if mine == winner:
+                                 mine = sentinel
+-                            kth = winner
++                            if r == 0:  # SABOTAGE w1084ea-smallk-reach: the first pop for the k-th (the headbound arm, a column without shuffles)
++                                kth = winner
+                             rounds += 1
+                     bound = kth
+                     gate = threshold if threshold < bound else bound
+@@ -1476,6 +1484,8 @@
+                 batch[u] = values.unsafe_load(base + col + u * SMALLK_BLOCK)
+             comptime for u in range(SMALLK_SCAN_UNROLL):
+                 var pending = composite_key(batch[u], UInt32(col + u * SMALLK_BLOCK), select_min)
++                comptime if u == 0:  # SABOTAGE w1084ea-smallk-reach: the same flip in the per-thread scan (the baseline arm)
++                    pending = pending ^ UInt64(1)
+                 if pending < threshold:
+                     _smallk_insert[CAP=CAP](local_keys, threshold, pending, k)
+             col += SMALLK_SCAN_SPAN

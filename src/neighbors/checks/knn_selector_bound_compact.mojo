@@ -70,7 +70,7 @@ THE FAULT ARMS (patches under neighbors/checks/sabotage/):
 w1084e_selector_bound_first_index flips bit 0 of the index the fast path
 writes at rank 0, so every row served by phase 4 returns a moved index and a
 moved distance; w1084e_selector_bound_fallback does the same in the flagged
-launch (through the small-k kernel's own SABOTAGE instantiation), so a row
+launch (in the small-k kernel's scan, for the FLAGGED form only), so a row
 that took the fallback is seen to have taken it.
 """
 from max.gpu import block_idx, thread_idx
@@ -382,7 +382,7 @@ def bound_compact_select_launch(
         grid_dim=(rows, 1, 1), block_dim=(SBC_BLOCK, 1, 1),
     )
     comptime if not SBC_TIMING_NOFLAG:
-        smallk_flagged_launch[False](
+        smallk_flagged_launch(
             ctx, values, out_values, out_indices, flag_ptr, rows, length, k, select_min
         )
     comptime if SBC_PHASE_TIMERS:

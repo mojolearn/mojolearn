@@ -1,9 +1,11 @@
---- a/neighbors/checks/knn_selector_bound_compact.mojo
-+++ b/neighbors/checks/knn_selector_bound_compact.mojo
-@@ -383,5 +383,5 @@
-     )
-     comptime if not SBC_TIMING_NOFLAG:
--        smallk_flagged_launch[False](
-+        smallk_flagged_launch[True](  # SABOTAGE w1084e-selector-bound-fallback (was -D MOJOLEARN_KNN_SELECTOR_BOUND_FALLBACK_SABOTAGE)
-             ctx, values, out_values, out_indices, flag_ptr, rows, length, k, select_min
-         )
+--- a/neighbors/checks/select_smallk_identical_candidate.mojo
++++ b/neighbors/checks/select_smallk_identical_candidate.mojo
+@@ -1284,6 +1284,8 @@
+                 var pending = composite_key(
+                     batch[u], UInt32(batch_base + tid + u * SMALLK_BLOCK), select_min
+                 )
++                comptime if FLAGGED and u == 0:  # SABOTAGE w1084e-selector-bound-fallback (was -D MOJOLEARN_KNN_SELECTOR_BOUND_FALLBACK_SABOTAGE): one candidate column in eight carries its neighbour's index
++                    pending = pending ^ UInt64(1)
+                 comptime if BOUND or (WARPBOUND and CHAIN == SMALLK_CHAIN_INSERT):
+                     # C1 and C2 (`headbound`, `warpbound`): the gate as the
+                     # predicate, the chain as the uniform arm runs it. The
