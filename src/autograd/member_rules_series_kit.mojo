@@ -18,7 +18,9 @@ CARE: everything here runs when a rule is bound, once per node and set of shapes
 none."""
 from autograd.function_rule_kit import RuleCall, RuleProgram, rule_mark, RULE_EQ
 from autograd.function_rule_state import RuleStatement
-from core.native_json_value import JsonDoc, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_parse
+from core.native_json_value import (
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_STRING, json_count, json_item, json_kind, json_member, json_parse,
+)
 from core.json_schema_value import json_number_value
 
 #: (attribute, column) of a free parameter as one word: attribute * SERIES_WIDE + column
@@ -91,6 +93,36 @@ def series_free_place(pars: SeriesPars, attribute: Int, column: Int) -> Int:
     return -1
 
 
+def series_bound_mark(mut s: RuleStatement, pars: SeriesPars, attribute: Int, column: Int, value: Int, low: Float32,
+                      high: Float32, lower: Bool, upper: Bool, mut marks: List[Int]) raises:
+    """The mark of parameter (`attribute`, `column`), whose fitted number is `value` (S, 1), at its place among the free
+    ones (`SeriesMade.held`): +1.0 where it equals its lower bound `low` (`lower`: it has one the rule knows exactly),
+    -1.0 where it equals its upper bound `high` (`upper`), bit for bit: an optimizer that clamps to its box writes the
+    bound's own number. Nothing for a parameter the optimizer did not move."""
+    var place = series_free_place(pars, attribute, column)
+    if place < 0 or not (lower or upper):
+        return
+    var mark = -1
+    if lower:
+        var least = s.p.number(value, low)
+        mark = s.p.compare(RULE_EQ, value, least)
+    if upper:
+        var most = s.p.number(value, high)
+        var at_high = s.p.compare(RULE_EQ, value, most)
+        var turned = s.p.scale(at_high, Float32(-1))
+        mark = turned if mark < 0 else s.p.add(mark, turned)
+    marks[place] = mark
+
+
+def series_marks(mut s: RuleStatement, marks: List[Int], series: Int) raises -> Int:
+    """The marks of the free parameters as ONE value (S, k), 0.0 for a parameter without one: `SeriesMade.held`."""
+    var none = s.p.full([series, 1], Float32(0))
+    var columns = List[Int]()
+    for j in range(len(marks)):  # small-loop(the free parameters)
+        columns.append(marks[j] if marks[j] >= 0 else none)
+    return s.p.join(columns, 1)
+
+
 def series_num(mut s: RuleStatement, value: Float64) raises -> Int:
     """One number that broadcasts against a column."""
     return s.p.full([1, 1], Float32(value))
@@ -134,6 +166,32 @@ def series_text_word(call: RuleCall, name: String, default: String) raises -> St
     if at < 0 or json_kind(doc, at) != JSON_STRING:
         return default.copy()
     return doc.text[at].copy()
+
+
+def series_text_numbers(call: RuleCall, name: String) raises -> List[Float64]:
+    """The numbers the node's own text gives the method's argument `name`, a list of them or one; none where it gives
+    none, or anything else. Parsed once per binding."""
+    var found = List[Float64]()
+    if call.arguments.byte_length() == 0:
+        return found^
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var at = json_member(doc, root, name)
+    if at < 0:
+        return found^
+    if json_kind(doc, at) == JSON_NUMBER:
+        found.append(json_number_value(doc.text[at].copy()))
+        return found^
+    if json_kind(doc, at) != JSON_ARRAY:
+        return found^
+    for i in range(json_count(doc, at)):  # small-loop(a list argument's items: the levels asked)
+        var item = json_item(doc, at, i)
+        if json_kind(doc, item) != JSON_NUMBER:
+            return List[Float64]()
+        found.append(json_number_value(doc.text[item].copy()))
+    return found^
 
 
 def series_text_named(call: RuleCall, name: String) raises -> Bool:

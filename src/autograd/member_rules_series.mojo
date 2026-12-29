@@ -72,7 +72,8 @@ from autograd.member_rule_kit import member_kept, member_read, member_refuse
 from autograd.member_rules_series_kit import SeriesPars as _Pars, SeriesMade as _Series
 from autograd.member_rules_series_kit import series_par as _par, series_num as _num, series_given as _given
 from autograd.member_rules_series_kit import SERIES_WIDE as _WIDE, SERIES_STOP_SIMPLEX as _STOP_SIMPLEX
-from autograd.member_rules_series_kit import SERIES_MODEL_MARK
+from autograd.member_rules_series_kit import SERIES_MODEL_MARK, series_bound_mark, series_marks, series_text_numbers
+from autograd.member_rules_series_bounds import series_bounds, smoothing_spreads, theta_spreads
 from autograd.member_rules_series_arima import arima_layout, arima_series, arima_words
 from autograd.member_rules_series_garch import garch_layout, garch_series, garch_words
 
@@ -105,7 +106,7 @@ def series_serves(word: String) -> Bool:
 
 def _states_bounds(word: String) -> Bool:
     """Whether statement `word` states the bounds of an interval (outputs 1 and 2) beside the forecast (lane w1106h)."""
-    return word == "arima"
+    return word == "arima" or word == "theta" or word == "smoothing"
 
 
 def member_series_words(name: String) -> String:
@@ -126,7 +127,9 @@ def member_series_words(name: String) -> String:
                   + "function theorem at the fitted parameters, for the model the settings name, or the one a search "
                   + "kept where every series of the state kept the same (AutoTheta without a model, an ETS with a 'Z' or "
                   + "damped=None), on a "
-                  + "series the fit did not deseasonalise by its own test. The bounds of an interval have none")
+                  + "series the fit did not deseasonalise by its own test. The bounds of an interval have the rule too: a "
+                  + "theta model's on five observations or more, an ETS model's with additive errors and no "
+                  + "multiplicative trend; the fitted values' and the other models' bounds have none")
 
 
 struct _EtsSpec(Copyable, Movable):
@@ -528,6 +531,16 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     var model = _theta_model(call)
     if model < 0 or n < 4:
         return made
+    # lane w1106h: a bound of the interval (outputs 1 and 2: each step's bound at each level asked, the levels in
+    # their order; autograd/member_rules_series_bounds.mojo). `h` is then the steps times the levels
+    var levels = List[Float64]()
+    var ahead = h
+    if call.output != 0:
+        levels = series_text_numbers(call, String("level"))
+        if call.output > 2 or len(levels) == 0 or h % len(levels) != 0 or n < 5:
+            return made
+        ahead = h // len(levels)
+    var errors = List[Int]()
     var dynamic = model >= 2
     var level = _par(s, pars, 0, 0)
     var alpha = _par(s, pars, 0, 1)
@@ -561,7 +574,7 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     var pw = oma  # (1 - alpha)^i at i = 1
     var sse = -1
     var steps = List[Int]()
-    for i in range(1, n + h):  # driver-loop: over the observations, then the forecast's steps, each on the one before
+    for i in range(1, n + ahead):  # driver-loop: over the observations, then the forecast's steps, each on the one before
         var pw1 = s.p.mul(pw, oma)
         var trend = s.p.mul(a_n, pw)
         if b_n >= 0:
@@ -576,6 +589,7 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
             yi = s.p.narrow(rows, 1, i, 1)
             if i >= 3:
                 var e = s.p.sub(yi, mu)
+                errors.append(e)
                 var square = s.p.mul(e, e)
                 sse = square if sse < 0 else s.p.add(sse, square)
         else:
@@ -615,6 +629,11 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     made.loss = s.p.div(sse, unit)
     made.size = made.loss
     made.answer = s.p.join(steps, 1)
+    if call.output != 0:
+        var spreads = theta_spreads(s, errors, alpha, oma, k, n, ahead, dynamic)
+        made.answer = -1
+        if len(spreads) == ahead:
+            made.answer = series_bounds(s, steps, spreads, levels, call.output == 1)
     return made
 
 
@@ -713,12 +732,32 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
     var spec = _ets_spec(call, n, why)
     if why.byte_length() > 0:
         return made
+    # lane w1106h: a bound of the interval (outputs 1 and 2), stated for additive errors without a multiplicative trend
+    # (autograd/member_rules_series_bounds.mojo); `h` is then the steps times the levels
+    var levels = List[Float64]()
+    var ahead = h
+    if call.output != 0:
+        levels = series_text_numbers(call, String("level"))
+        if (call.output > 2 or len(levels) == 0 or h % len(levels) != 0 or spec.err_m or spec.trend == 2
+                or spec.season == 2):
+            return made
+        ahead = h // len(levels)
     var alpha = _par(s, pars, 0, 0)
     var beta = _par(s, pars, 0, 1)
     var phi = _par(s, pars, 0, 2)
     var gamma = _par(s, pars, 0, 8)
     var l = _par(s, pars, 0, 3)
     var b = _par(s, pars, 0, 4)
+    # lane w1106h: a smoothing parameter Nelder-Mead left on a bound of its box (sequence/ets.mojo `ets_fit_open`: alpha
+    # in [1e-4, 0.9999], beta and gamma from 1e-4, phi in [0.8, 0.98]) holds the bound's own number, and the frame takes
+    # the rule in the others. beta's and gamma's upper bounds are made of the starting alpha by float32 operations no
+    # rule replays bit for bit: a fit that ends on one is refused by the frame's guard, as before
+    var marks = List[Int](length=len(pars.free_at), fill=-1)
+    series_bound_mark(s, pars, 0, 0, alpha, Float32(1.0e-4), Float32(0.9999), True, True, marks)
+    series_bound_mark(s, pars, 0, 1, beta, Float32(1.0e-4), Float32(0), True, False, marks)
+    series_bound_mark(s, pars, 0, 8, gamma, Float32(1.0e-4), Float32(0), True, False, marks)
+    series_bound_mark(s, pars, 0, 2, phi, Float32(0.8), Float32(0.98), True, True, marks)
+    made.held = series_marks(s, marks, s.p.dim(rows, 0))
     var ratio = -1
     if spec.trend != 0:
         ratio = s.p.div(beta, alpha)
@@ -796,7 +835,7 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
     var steps = List[Int]()
     var pk = phi
     var phistar = phi
-    for i in range(h):  # small-loop(the forecast's steps)
+    for i in range(ahead):  # small-loop(the forecast's steps)
         var v = l
         if spec.trend == 1:
             var grown = s.p.mul(phistar, b) if spec.damped else s.p.scale(b, Float32(i + 1))
@@ -812,4 +851,9 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
             pk = s.p.mul(pk, phi)
             phistar = s.p.add(phistar, pk)
     made.answer = s.p.join(steps, 1)
+    if call.output != 0:
+        var counted = s.p.narrow(pars.others[0], 1, 7, 1)  # (the info row's count of estimated parameters)
+        var spreads = smoothing_spreads(s, sse, counted, alpha, beta, gamma, phi, spec.trend != 0, spec.season != 0, m,
+                                        n, ahead)
+        made.answer = series_bounds(s, steps, spreads, levels, call.output == 1)
     return made

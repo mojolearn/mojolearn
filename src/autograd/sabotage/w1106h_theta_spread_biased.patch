@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_series_bounds.mojo b/autograd/member_rules_series_bounds.mojo
+--- a/autograd/member_rules_series_bounds.mojo
++++ b/autograd/member_rules_series_bounds.mojo
+@@ -62,3 +62,3 @@
+         squares = square if squares < 0 else s.p.add(squares, square)
+-    var variance = s.p.scale(squares, Float32(1.0 / Float64(count - 1)))
++    var variance = s.p.scale(squares, Float32(1.0 / Float64(count)))  # SABOTAGE w1106h-theta-spread-biased (lane w1106h): the errors' variance over their count
+     var sigma = s.p.sqrt(variance)

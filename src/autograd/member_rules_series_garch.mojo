@@ -34,10 +34,10 @@ IDENTITY: session operations, one order, float32. THE COST: about 12 small opera
 k + 2 times, paid by a recorded forecast through a fit on a tensor that requires a gradient. Everything here runs when
 the rule is bound. State: none. Unsafe memory operations: none."""
 from checks.numerics import identical_log64
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT
+from autograd.function_rule_kit import RuleCall, RULE_GT, RULE_LT
 from autograd.function_rule_state import RuleStatement
 from autograd.member_rules_series_kit import (
-    SeriesMade, SeriesPars, series_free_place, series_num, series_par, series_text_word,
+    SeriesMade, SeriesPars, series_bound_mark, series_marks, series_num, series_par, series_text_word,
 )
 
 # the session's operation code the kit has no method for (autograd/ops_api.mojo OPS_CUMSUM)
@@ -135,20 +135,6 @@ def garch_layout(call: RuleCall, n: Int, mut names: List[String], mut widths: Li
     return True
 
 
-def _mark(mut s: RuleStatement, pars: SeriesPars, column: Int, value: Int, low: Float32, high: Float32,
-          mut marks: List[Int]) raises:
-    """Parameter `column`'s place among the free ones takes its mark (`SeriesMade.held`): +1.0 where it equals its lower
-    bound `low`, -1.0 where it equals its upper bound `high`, bit for bit."""
-    var place = series_free_place(pars, 0, column)
-    if place < 0:
-        return
-    var least = s.p.number(value, low)
-    var most = s.p.number(value, high)
-    var at_low = s.p.compare(RULE_EQ, value, least)
-    var at_high = s.p.compare(RULE_EQ, value, most)
-    marks[place] = s.p.sub(at_low, at_high)
-
-
 def garch_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPars, n: Int, h: Int) raises -> SeriesMade:
     """The statement (module note): the objective of the series `rows` (S, n) at the parameters `pars`, and the
     forecast the call asks for, (S, h)."""
@@ -169,18 +155,15 @@ def garch_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
     var marks = List[Int](length=k, fill=-1)
     for j in range(p):  # small-loop(the model's lags)
         alpha.append(series_par(s, pars, 0, 2 + j))
-        _mark(s, pars, 2 + j, alpha[j], Float32(0), Float32(1), marks)
+        series_bound_mark(s, pars, 0, 2 + j, alpha[j], Float32(0), Float32(1), True, True, marks)
     for j in range(o):  # small-loop(as above)
         gamma.append(series_par(s, pars, 0, 2 + p + j))
-        _mark(s, pars, 2 + p + j, gamma[j], Float32(-1) if j < p else Float32(0), Float32(2), marks)
+        series_bound_mark(s, pars, 0, 2 + p + j, gamma[j], Float32(-1) if j < p else Float32(0), Float32(2), True, True,
+                          marks)
     for j in range(q):  # small-loop(as above)
         beta.append(series_par(s, pars, 0, 2 + p + o + j))
-        _mark(s, pars, 2 + p + o + j, beta[j], Float32(0), Float32(1), marks)
-    var free_zero = s.p.full([series, 1], Float32(0))
-    var columns = List[Int]()
-    for j in range(k):  # small-loop(the free parameters)
-        columns.append(marks[j] if marks[j] >= 0 else free_zero)
-    made.held = s.p.join(columns, 1)
+        series_bound_mark(s, pars, 0, 2 + p + o + j, beta[j], Float32(0), Float32(1), True, True, marks)
+    made.held = series_marks(s, marks, series)
     # the residuals at the fitted mean, and at the search's starting mean (the backcast's)
     var r = rows
     var r0 = rows
