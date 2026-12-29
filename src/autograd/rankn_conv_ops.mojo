@@ -118,13 +118,6 @@ comptime RN_DEPTH_DD = 4
 comptime RN_DEPTH_OD = 5
 comptime RN_DEPTH_LEN = 6
 
-# SABOTAGE ARMS (lane nn-conv3d), test builds only, never defaults: each perturbs the depth axis of one family so
-# checks/native_tests/nn_conv3d.mojo is shown to catch it; a node without depth (KD = 1) is untouched.
-# CONV: im2col reads the depth taps in reverse. POOL: the max pool skips its last depth tap and the average
-# pool's divisor leaves out the depth extent.
-comptime NN_CONV3D_SABOTAGE_CONV = is_defined["MOJOLEARN_NN_CONV3D_SABOTAGE_CONV"]()
-comptime NN_CONV3D_SABOTAGE_POOL = is_defined["MOJOLEARN_NN_CONV3D_SABOTAGE_POOL"]()
-
 
 @always_inline
 def _uq(a: Int, b: Int) -> Int:
@@ -171,8 +164,6 @@ def op_rnv_im2col(t: Int, a: Args):
     var kw = k - kh * KW
     var c = _uq(cd, KD)
     var kd = cd - c * KD
-    comptime if NN_CONV3D_SABOTAGE_CONV:
-        kd = KD - 1 - kd
     var z = od * rn_word(d, CP_LEN + RN_DEPTH_SD) - rn_word(d, CP_LEN + RN_DEPTH_PD) + kd * rn_word(d, CP_LEN + RN_DEPTH_DD)
     var h = oh * rn_word(d, CP_SH) - rn_word(d, CP_PH) + kh * rn_word(d, CP_DH)
     var w = ow * rn_word(d, CP_SW) - rn_word(d, CP_PW) + kw * rn_word(d, CP_DW)
@@ -197,10 +188,7 @@ def op_rnv_conv_out(t: Int, a: Args):
     var r = n * S + sp
     var y = a.p0.unsafe_load(r * OC + oc)
     var v: Float32
-    comptime if SEQ_BLOCKS_SABOTAGE_CONV:
-        v = canon(ftz(y))
-    else:
-        v = conv_out_val(y, _xf(a.p1), oc, _xd(d))
+    v = conv_out_val(y, _xf(a.p1), oc, _xd(d))
     a.p2.unsafe_store(t, v)
 
 
@@ -299,9 +287,6 @@ def op_rnv_col2im(t: Int, a: Args):
 #   DX   p0 dout (output space), p1 W, p2 dx (input space), p3 bias, i1 1: + bias[c] after the gather (the
 #        transposed convolution's output, _ct_add_bias's add), i2 R (0 one chain).
 # Element type: every operand load goes through _ldx[XT] (float32 today; lane fp16-infer-1 specialises XT).
-# SABOTAGE (test builds only): FWD and DW read the width taps mirrored, DX's chains skip their first channel, so
-# checks/native_tests/conv3d_direct.mojo (direct against the column path, word for word) is shown to catch each.
-comptime CONV3D_DIRECT_SABOTAGE = is_defined["MOJOLEARN_CONV3D_DIRECT_SABOTAGE"]()
 
 
 @always_inline
@@ -365,12 +350,9 @@ def _fwd_chain[XT: DType](
     var acc = Float32(0.0)
     var q = k0
     while q < k1:
-        var kx = kw
-        comptime if CONV3D_DIRECT_SABOTAGE:
-            kx = g.KW - 1 - kw
         var z = z0 + kd * g.DD
         var h = h0 + kh * g.DH
-        var w = w0 + kx * g.DW
+        var w = w0 + kw * g.DW
         var v = Float32(0)
         if z >= 0 and z < g.D and h >= 0 and h < g.H and w >= 0 and w < g.W:
             v = _ldx[XT](a.p0, (((n * g.C + c0 + c) * g.D + z) * g.H + h) * g.W + w)
@@ -424,10 +406,7 @@ def direct_fwd_at[XT: DType](t: Int, a: Args):
             k0 = k1
     var y = ftz(acc)
     var v: Float32
-    comptime if SEQ_BLOCKS_SABOTAGE_CONV:
-        v = canon(ftz(y))
-    else:
-        v = conv_out_val(y, _xf(a.p3), oc, _xd(a.p11))
+    v = conv_out_val(y, _xf(a.p3), oc, _xd(a.p11))
     a.p2.unsafe_store(t, v)
 
 
@@ -455,8 +434,6 @@ def direct_dw_at[XT: DType](t: Int, a: Args):
     rem -= kd * KHW
     var kh = _ud(rem, g.KW)
     var kw = rem - kh * g.KW
-    comptime if CONV3D_DIRECT_SABOTAGE:
-        kw = g.KW - 1 - kw
     var c = _ud(oc, OCg) * Cg + cl
     var k0 = sblk * R
     var k1 = min(K, k0 + R)
@@ -508,9 +485,6 @@ def _dx_chain[XT: DType](a: Args, gyb: Int, S: Int, oc0: Int, wq: Int, CgKK: Int
     W[oc CgKK + wq]."""
     var acc = Float32(0.0)
     var o = k0
-    comptime if CONV3D_DIRECT_SABOTAGE:
-        if k1 - k0 > 1:
-            o = k0 + 1
     while o < k1:
         var oc = oc0 + o
         acc = fma3(_ldx[XT](a.p0, gyb + oc * S), _ldx[XT](a.p1, oc * CgKK + wq), acc)
@@ -607,11 +581,7 @@ def op_rnv_maxpool_fwd(t: Int, a: Args):
     var base = nc * D * H * W
     var best = Float32(0)
     var bi = -1
-    var kd_end = KD
-    comptime if NN_CONV3D_SABOTAGE_POOL:
-        if KD > 1:
-            kd_end = KD - 1
-    for kd in range(kd_end):
+    for kd in range(KD):
         var z = od * SD - PD + kd * DD
         if z < 0 or z >= D:
             continue
@@ -704,9 +674,6 @@ def _avg_divisor(od: Int, oh: Int, ow: Int, d: FP) -> Int:
     var depth = avg_pool_axis_count(od, rn_word(d, PP_LEN + RN_DEPTH_D), rn_word(d, PP_LEN + RN_DEPTH_SD),
                                     rn_word(d, PP_LEN + RN_DEPTH_KD), rn_word(d, PP_LEN + RN_DEPTH_PD),
                                     include_pad)
-    comptime if NN_CONV3D_SABOTAGE_POOL:
-        if rn_word(d, PP_LEN + RN_DEPTH_KD) > 1:
-            depth = 1
     return depth * avg_pool_plane_count(oh, ow, _xd(d), include_pad)
 
 
@@ -820,13 +787,6 @@ def op_rnv_avgpool_vjp(t: Int, a: Args):
 # aux: [eps, momentum] then seven per-channel arrays (x_cnn's BN_* slots).
 
 
-# SABOTAGE ARMS (lane seq-blocks-3), test builds only, never defaults: each perturbs one block family so its
-# check is shown to catch it (checks/native_tests/sequence_blocks.mojo, sequential_lengths.mojo). BN: the
-# unbiased variance normalizes. CONV: the conv output without its bias. (MASK: sequence/ops.mojo op_cell_fwd.)
-comptime SEQ_BLOCKS_SABOTAGE_BN = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_BN"]()
-comptime SEQ_BLOCKS_SABOTAGE_CONV = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_CONV"]()
-
-
 @always_inline
 def _xf(p: FP) -> XFP:
     return p.unsafe_origin_cast[MutAnyOrigin]()
@@ -889,12 +849,6 @@ def op_rnv_bn_var(c: Int, a: Args):
         bn_blk_var_at(c, x, _xf(a.p1), x, x, _xd(a.p11), _xd(a.p11))
     else:
         bn_blk_var_running_at(c, x, _xf(a.p1), _xf(a.p2), x, _xd(a.p11), _xd(a.p11))
-    comptime if SEQ_BLOCKS_SABOTAGE_BN:
-        # the unbiased variance normalizes (PyTorch normalizes with the biased one)
-        var C = rn_word(a.p11, 1)
-        var count = Float32(rn_word(a.p11, 0) * rn_word(a.p11, 2))
-        var vu = a.p1.unsafe_load(2 + C + c) * count / (count - Float32(1))
-        a.p1.unsafe_store(2 + 2 * C + c, ftz(identical_rsqrt(ftz(vu + a.p1.unsafe_load(0)))))
 
 
 @always_inline

@@ -1,0 +1,12 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -491,7 +491,7 @@
+         kt = nn_view(tape, ex, kv, 0, hk, sk)
+         v = nn_view(tape, ex, kv, Ed, hv, sv)
+     var scores = rankn_matmul(tape, ex, q, kt)    # (B, H, T, S)
+-    var scale = ftz(identical_div(Float32(1), identical_sqrt(Float32(hd))))
++    var scale = Float32(1)  # SABOTAGE NN_SABOTAGE_SCALE: the scores without 1 / sqrt(head_dim)
+     var probs: Tensor
+     if attn_mask:
+         # torch's attn_mask (boolean: a True word is left out; or float values added to the scaled scores), as

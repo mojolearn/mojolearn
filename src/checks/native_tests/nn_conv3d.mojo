@@ -22,8 +22,8 @@ falls, every loss, parameter and prediction is finite, and the held-out accuracy
 Columns: the CPU column runs everything on HostExec, the independent units across host cores. The
 device column runs every unit on DeviceExec AND HostExec and requires the same words (values,
 gradients, fitted parameters, predictions).
-Sabotage arms (autograd/rankn_conv_ops.mojo): MOJOLEARN_NN_CONV3D_SABOTAGE_CONV and _POOL each fail a
-case here.
+Fault arms (tools/identity_lanes/autograd.checks): autograd/sabotage/w1084_conv3d_depth_taps_reversed.patch and
+w1084_pool3d_depth_dropped.patch each fail a case here.
 """
 # Oracle row (lane oracle-G6): Conv3d by the float64 oracle of PyTorch's conv3d and central differences of every gradient.
 # oracle-invariant: mojolearn.Conv3d

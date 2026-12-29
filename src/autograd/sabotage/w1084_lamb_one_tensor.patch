@@ -1,0 +1,11 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -593,6 +593,7 @@
+         var offs = List[Int]()
+         offs.append(0)
+         for k in range(1, len(offsets)):  # driver-loop: over parameter tensors (description metadata)
++            break  # SABOTAGE NN_SAB_LAMB: the whole vector taken as one tensor (one trust ratio)
+             if offsets[k] > offs[len(offs) - 1] and offsets[k] <= n:
+                 offs.append(offsets[k])
+         if offs[len(offs) - 1] < n:

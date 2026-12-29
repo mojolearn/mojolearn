@@ -69,10 +69,6 @@ comptime NNC_TAG_LAST = 575
 comptime NNC_PAD_REFLECT = PAD_REFLECT
 comptime NNC_PAD_REPLICATE = PAD_REPLICATE
 
-#: the pixel shuffle's sabotage arm (test builds only): the two factor axes are interleaved in the wrong
-#: order (the permutation's r axes swapped), so its native check is shown to catch it
-comptime NN_CONV_SABOTAGE_SHUFFLE = is_defined["MOJOLEARN_NN_CONV_SABOTAGE_SHUFFLE"]()
-
 
 def _sh(dims: List[Int]) raises -> ShapeN:
     return rn_shape(dims, "nn_conv")
@@ -594,8 +590,6 @@ def nn_pixel_shuffle[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, r: Int, unsh
         var W = s.d[3]
         split = [N, C, r, r, H, W]
         perm = [0, 1, 4, 2, 5, 3]   # (N, C, H, r, W, r)
-        comptime if NN_CONV_SABOTAGE_SHUFFLE:
-            perm = [0, 1, 4, 3, 5, 2]
         od = [N, C, H * r, W * r]
     else:
         if s.d[2] % r != 0 or s.d[3] % r != 0:
@@ -605,8 +599,6 @@ def nn_pixel_shuffle[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, r: Int, unsh
         var W = s.d[3] // r
         split = [N, C, H, r, W, r]
         perm = [0, 1, 3, 5, 2, 4]   # (N, C, r, r, H, W)
-        comptime if NN_CONV_SABOTAGE_SHUFFLE:
-            perm = [0, 1, 5, 3, 2, 4]
         od = [N, C * r * r, H, W]
     var p = tape.permute(ex, tape.view_nd(ex, x, _sh(split)), perm)
     return tape.view_nd(ex, p, _sh(od))

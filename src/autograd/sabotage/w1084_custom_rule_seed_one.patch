@@ -1,0 +1,16 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6333,6 +6333,12 @@
+             self.fnn.attached[s0] = FnAttach(self.generation[s0], rec.state_record, rec.state_serial, rec.state_output)
+         for k in range(op.n_out):  # driver-loop: over the incoming gradients, one per output
+             var g = upstream.unsafe_offset(rec.out_offsets[k])
++            var n = rec.out_shapes[k].count()  # SABOTAGE NN_CBW_SABOTAGE_SEED_ONE: a rule that assumes the incoming gradient is 1
++            g = self.tape.reserve(self.ex, n)  # SABOTAGE NN_CBW_SABOTAGE_SEED_ONE
++            var fill = Args()  # SABOTAGE NN_CBW_SABOTAGE_SEED_ONE
++            fill.p0 = g  # SABOTAGE NN_CBW_SABOTAGE_SEED_ONE
++            fill.f0 = Float32(1)  # SABOTAGE NN_CBW_SABOTAGE_SEED_ONE
++            self.ex.launch[OP_FILL](fill, n)  # SABOTAGE NN_CBW_SABOTAGE_SEED_ONE
+             var h = self._leaf(g, rec.out_shapes[k])
+             temps.append(h)
+             values.append(h)

@@ -1,0 +1,23 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -164,6 +164,7 @@
+     var kw = k - kh * KW
+     var c = _uq(cd, KD)
+     var kd = cd - c * KD
++    kd = KD - 1 - kd  # SABOTAGE NN_CONV3D_SABOTAGE_CONV: im2col reads the depth taps in reverse
+     var z = od * rn_word(d, CP_LEN + RN_DEPTH_SD) - rn_word(d, CP_LEN + RN_DEPTH_PD) + kd * rn_word(d, CP_LEN + RN_DEPTH_DD)
+     var h = oh * rn_word(d, CP_SH) - rn_word(d, CP_PH) + kh * rn_word(d, CP_DH)
+     var w = ow * rn_word(d, CP_SW) - rn_word(d, CP_PW) + kw * rn_word(d, CP_DW)
+diff --git a/sequence/host_ranges.mojo b/sequence/host_ranges.mojo
+--- a/sequence/host_ranges.mojo
++++ b/sequence/host_ranges.mojo
+@@ -100,7 +100,7 @@
+         var c = cd // KD
+         var kd = cd - c * KD
+         while t < end:  # the row's taps, a run along the width at a time
+-            var tap = kd
++            var tap = KD - 1 - kd  # SABOTAGE NN_CONV3D_SABOTAGE_CONV: im2col reads the depth taps in reverse
+             var z = z0 + tap * DD
+             var h = h0 + kh * DH
+             var stop = min(KW - kw, end - t)

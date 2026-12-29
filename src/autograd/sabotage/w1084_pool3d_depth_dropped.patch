@@ -1,0 +1,19 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -581,7 +581,7 @@
+     var base = nc * D * H * W
+     var best = Float32(0)
+     var bi = -1
+-    for kd in range(KD):
++    for kd in range(KD - 1 if KD > 1 else KD):  # SABOTAGE NN_CONV3D_SABOTAGE_POOL: the max pool skips its last depth tap
+         var z = od * SD - PD + kd * DD
+         if z < 0 or z >= D:
+             continue
+@@ -674,4 +674,6 @@
+     var depth = avg_pool_axis_count(od, rn_word(d, PP_LEN + RN_DEPTH_D), rn_word(d, PP_LEN + RN_DEPTH_SD),
+                                     rn_word(d, PP_LEN + RN_DEPTH_KD), rn_word(d, PP_LEN + RN_DEPTH_PD),
+                                     include_pad)
++    if rn_word(d, PP_LEN + RN_DEPTH_KD) > 1:  # SABOTAGE NN_CONV3D_SABOTAGE_POOL
++        depth = 1  # SABOTAGE NN_CONV3D_SABOTAGE_POOL: the average pool's divisor leaves out the depth extent
+     return depth * avg_pool_plane_count(oh, ow, _xd(d), include_pad)

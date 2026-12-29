@@ -1,15 +1,32 @@
 diff --git a/autograd/nn_conv_ops.mojo b/autograd/nn_conv_ops.mojo
-index 2119f06101..9776339ee9 100644
 --- a/autograd/nn_conv_ops.mojo
 +++ b/autograd/nn_conv_ops.mojo
-@@ -76,8 +76,8 @@ comptime UP_WORDS = 9
- # lane nn-layers-3d (2026-11-29). SABOTAGE ARMS (test builds only, never defaults), shown caught by
- # checks/native_tests/nn_layers3d.mojo: CT3 the 3-D transposed convolution drops its bias; UP3 trilinear swaps
- # its two depth weights.
--comptime NN_LAYERS3D_SABOTAGE_CT3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_CT3"]()
--comptime NN_LAYERS3D_SABOTAGE_UP3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_UP3"]()
-+comptime NN_LAYERS3D_SABOTAGE_CT3 = is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (nn-layers-3d): the 3-D transposed convolution drops its bias, the host bindings only (device="cpu")
-+comptime NN_LAYERS3D_SABOTAGE_UP3 = is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (nn-layers-3d): trilinear upsampling swaps its two depth weights, the host bindings only (device="cpu")
- # The 3-D upsampling descriptor (autograd/nn_conv.mojo nn_upsample3d): words
- # [NC, D, H, W, OD, OH, OW, mode (0 nearest, 1 trilinear), align_corners, scale_d bits, scale_h bits, scale_w bits].
- comptime UP3_NC = 0
+@@ -135,6 +135,8 @@
+     op_nnc_ct_out so the 2-D output reads no depth word."""
+     op_rnv_col2im(t, a)
+     var with_bias = a.i0 != 0
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (nn-layers-3d) NN_LAYERS3D_SABOTAGE_CT3: the 3-D transposed convolution drops its bias, the host bindings only
++        with_bias = False  # SABOTAGE coverage (nn-layers-3d)
+     if with_bias:
+         var d = a.p11
+         _ct_add_bias(t, a, rn_word(d, CP_LEN + RN_DEPTH_D) * rn_word(d, CP_H) * rn_word(d, CP_W))
+@@ -297,6 +299,9 @@
+     var tw = up_linear_taps(ow, W, _scale(d, UP3_SW), align)
+     var l0d = td[2]
+     var l1d = td[3]
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (nn-layers-3d) NN_LAYERS3D_SABOTAGE_UP3: trilinear swaps its two depth weights, the host bindings only
++        l0d = td[3]  # SABOTAGE coverage (nn-layers-3d)
++        l1d = td[2]  # SABOTAGE coverage (nn-layers-3d)
+     var p0 = up_bilinear_at(a.p0, base + td[0] * hw, W, th[0], th[1], tw[0], tw[1], th[2], th[3], tw[2], tw[3])
+     var p1 = up_bilinear_at(a.p0, base + td[1] * hw, W, th[0], th[1], tw[0], tw[1], th[2], th[3], tw[2], tw[3])
+     a.p1.unsafe_store(t, ftz(ftz(identical_mul(l0d, p0)) + ftz(identical_mul(l1d, p1))))
+@@ -421,6 +426,9 @@
+         var td = up_linear_taps(od, D, sd, align)
+         var l0d = td[2]
+         var l1d = td[3]
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (nn-layers-3d) NN_LAYERS3D_SABOTAGE_UP3
++            l0d = td[3]  # SABOTAGE coverage (nn-layers-3d)
++            l1d = td[2]  # SABOTAGE coverage (nn-layers-3d)
+         if td[0] != z and td[1] != z:
+             continue
+         for oh in range(rh[0], rh[1]):

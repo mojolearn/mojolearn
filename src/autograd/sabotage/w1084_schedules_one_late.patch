@@ -1,0 +1,47 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -309,6 +309,7 @@
+     var done = done_in
+     if done <= 0:
+         return lr
++    done += 1  # SABOTAGE NN_SAB_SCHED: every cosine epoch one late
+     var r = lr_spec_value(LrSpec(LR_COSINE, 0, period, 0, Float64(lr), eta_min, 0.0, 0.0), done)
+     if r.status != 0:
+         raise Error("model fit: the cosine schedule's value is out of float32 range (status "
+@@ -360,7 +361,7 @@
+         # which PyTorch does not do). cos(pi e / T) = cos(pi (2T - e) / T), so the table's 0..T covers it.
+         if not nn_cosine_whole(args[0]):
+             # a fractional T_max (lane w854; it was refused): the binary64 closed form, rounded once
+-            var at = epoch
++            var at = epoch + 1  # SABOTAGE NN_SAB_SCHED
+             var v = nn_cosine_rate64(Float64(lr), args[1], at, args[0])
+             if not _finite(v) or abs(v) > 3.4028234663852886e38:
+                 raise Error("model fit: the cosine schedule's value is out of float32 range")
+@@ -391,7 +392,7 @@
+       linear (LinearLR)            start + (end - start) min(T, e) / T       [start_factor, end_factor, T]
+       constant_factor (ConstantLR) factor for e < T, then 1                  [factor, T]
+       polynomial (PolynomialLR)    (1 - min(T, e) / T)^power                 [T, power]"""
+-    var epoch = epoch_in
++    var epoch = epoch_in + 1  # SABOTAGE NN_SAB_SCHED
+     if sched == NN_SCHED_LINEAR:
+         var total = Int(args[2])
+         var done = Float64(min(total, epoch))
+@@ -417,7 +418,7 @@
+     cycle = floor(1 + it / (up + down)), x = 1 + it / (up + down) - cycle, the scale x / r below r = up / (up +
+     down) and (x - 1) / (r - 1) above, then base + (max_lr - base) scale f with f 1 (triangular), 1 / 2^(cycle - 1)
+     (triangular2) or gamma^it (exp_range)."""
+-    var it = it_in
++    var it = it_in + 1  # SABOTAGE NN_SAB_SCHED
+     var up = args[2]
+     var total = up + args[3]
+     var ratio = up / total
+@@ -486,7 +487,7 @@
+     # (lr - eta_min)(1 + cos(pi (t - w) / (total - w))) / 2, eta_min from total_steps on); lane w662: the spec of
+     # every table schedule is nn_step_spec's (one body with a standalone schedule's step)
+     var spec = nn_step_spec(sched, lr, args)
+-    var t0 = first
++    var t0 = first + 1  # SABOTAGE NN_SAB_SCHED: every per-step schedule step one late
+     var r = lr_spec_fill(spec, t0, count, rates.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]())
+     if r[0] != 0:
+         raise Error("model fit: the schedule's value at step " + String(first + r[1])
