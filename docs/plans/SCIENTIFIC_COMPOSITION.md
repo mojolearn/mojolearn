@@ -843,7 +843,17 @@ what a member's call has that a function's has not, a STATE.
   one an item, `"Pipeline.named_steps"` one a step in the steps' order; a later node names it in `"@state"` like any other.
 - **A table is an X.** `{"@table": {"age": {"@input": 1}, "height": {"@input": 2}}}` gives columns by name;
   `{"@table": ["age", "height"], "@input": 1}` names a matrix's columns. ColumnTransformer then takes columns by name.
-- **Saved programs** carry the nodes, which make and fit the estimators again at a run, or a fitted state as its words.
+- **Saved programs** carry the nodes, which make and fit the estimators again at a run, or a fitted state by value (lane
+  w1098, 2026-12-29; written, not compiled, not run): `src/autograd/program_states.mojo` writes each state a node names once
+  into the file's table (record version 4, `program_table.mojo`), an estimator of the caller's own that the program changes and
+  a program an argument names by its path included, and a load makes each once and binds the nodes to it. No file holds a
+  handle, and one that does is refused. A Program of the caller's own is a node too (`"Program.run"`; lane w1098a): it goes in
+  by its saved state, four parts of the session member (`session_member.mojo` `_export_program`), its own table within it, and
+  the loaded one runs in a session of its own. A state is freed with the last program of the session that uses it. A file of
+  another release is refused, both versions named, before a state is made; a path of a data file, or of a UserStateSpace's
+  programs, stays a path. `Program.save`, `save_training` and `save_control` share the table; `distribute` and
+  `partition` carry the states as words. Decided by `identity.w1098.*`, `tests/native/program_states_check.mojo` and
+  `checks/native_tests/program_table_check.mojo`. What each node kind referenced: `~/mojolearn-evidence/w1098/references.tsv`.
 - **Every language**: no new entry or method; the three Session methods of part (b).
 
 **What a language calls (the public form; lane w888 bound it, lane w897 generates it).** `Session.function` alone, with the
@@ -1011,8 +1021,24 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   mathematics forbids it: the five copulas' densities, a kernel object called alone, the spherical transforms,
   PolynomialCountSketch, a Gaussian process whose kernel is an object, KernelDensity with a kernel other than the
   Gaussian, the kernels laplacian, cosine and chi2, a periodic SplineTransformer. Lane w899 wrote these rules (merged):
-  after it only VariogramModel (a function of each distance, by model name), MinMaxKernel, CompoundKernel and the vector
-  spherical transforms in the "schmidt" norm are without one.
+  after it only VariogramModel, MinMaxKernel, CompoundKernel and the vector spherical transforms in the "schmidt" norm
+  were without one. Lane w1097 (2026-12-29; not compiled, not run) wrote these four, `spatial.geometric_slerp` and
+  `special.sph_harm_y`, and the gradient in a kernel's free numbers: `clone_with_theta(theta)` of a tensor, by the
+  kernel's own `eval_gradient`. Verify tests: `verify_lanes.d/composition_w1097.json`.
+- **A setting that is a tensor (lane w1097).** `{"@new": {"psill": {"@value": 0}}}` (autograd/member_node.mojo). Rules read
+  VariogramModel's psill, range and nugget and a kernel's theta; a backward that needs any other setting, or the settings
+  of a model that was then fitted, is refused by name. A kernel's theta and its rows may move together: the rule is bound
+  once, each free number read at its place in theta (audit w1097a).
+- **Derivatives under another name (audit w1097a, 2026-12-29; not compiled, not run).** Refused though the library had them:
+  the laws' median, support, interval and stats; a layer's function whose `_backward` stands beside it; the options and their
+  Greeks; `optimize.rosen`; running sums and products; the functions and `fit_transform` that scale rows by themselves; two
+  covariances, an area, a divergence; a kernel's `diag`. autograd/function_rules_served.mojo and lines in the tables of
+  function_rules_quantiles.mojo and member_rules.mojo; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
+  refused, by the mechanism each group needs: `special` and complex pairs, the matrix functions of `linalg`, filters'
+  designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
+- **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
+  Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
+  counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.
 - **T-f3, through a fit.** Four closed solutions. Any other fit on a tensor that requires a gradient is refused by name.
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).
 - **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that

@@ -26929,7 +26929,8 @@ def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selecti
     Parameters
     ----------
     X : array (F32)
-        Dense 2-D training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a
         classifier's labels: float32, float64, int32 or int64).
@@ -26984,7 +26985,8 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels), optional
         Targets, one column or one per output (an estimator that takes a multi-output y); not given for an
         unsupervised estimator.
@@ -27051,7 +27053,8 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels), optional
         Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several
         outputs).
@@ -27097,7 +27100,8 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -27150,7 +27154,8 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -27218,7 +27223,8 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -51979,9 +51985,10 @@ _FD_F_spatial_geometric_slerp = (1e-07, None)
 def geometric_slerp(start, end, t, tol=_FD_F_spatial_geometric_slerp[0], *, device=_FD_F_spatial_geometric_slerp[1]):
     """Points on the great circle arc from start to end on the unit sphere of any dimension
     (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest
-    arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest.
-    float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0],
-    [0.866, 0.5], [0, 1]].
+    arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. A
+    length must be within 1e-9 of 1, as in SciPy; unlike SciPy, a point whose coordinates are all float32 numbers
+    may be off by the rounding of float32, (d + 4) / 2^24. float64, the same bits on every device. Example:
+    geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
 
     Parameters
     ----------

@@ -88,7 +88,8 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     # the same cause at a point the search tried and rejected (a rejected trial, as every point whose objective is
     # not finite): the fit's one notice names the subject (nlme/fit_entry.mojo `_pack`)
     res.queue_id = be.overflow_id()
-    if req.opts.covariance:
+    # an evaluation with every parameter fixed (max_iter 0) has no estimate to give a standard error for
+    if req.opts.covariance and not (mapped and res.n_est == 0):
         if mapped:
             nlme_covariance_on[B, True](be, req.sh, req.opts.matrix, res, req.free.idx)
         else:

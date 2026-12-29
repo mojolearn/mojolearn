@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
+--- a/autograd/member_rules_kernels.mojo
++++ b/autograd/member_rules_kernels.mojo
+@@ -834,3 +834,3 @@
+     var free = p.dim(slopes, 2)
+-    var table = p.reshape(slopes, [cells, free, kernels])
++    var table = p.transpose(p.reshape(slopes, [kernels, free, cells]))  # SABOTAGE w1097-theta-order (lane w1097): the free numbers are read for the cells
+     var turned = p.permute(table, [2, 0, 1])

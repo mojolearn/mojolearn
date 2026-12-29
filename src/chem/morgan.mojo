@@ -21,6 +21,11 @@ ascending): THE TIE RULE when two atoms of one radius reach the same bond set is
 Every atom keeps iterating whatever was emitted. RDKit keeps the first of such atoms in its own sort order and stops
 iterating some atoms, so the two may differ on molecules with symmetric environments; agreement with RDKit's bits
 is not claimed (docs/families/chem.md).
+THE HANDEDNESS (`CHIRAL`, include_chirality=True): a tetrahedral centre (chem/graph.mojo chirality) whose heavy
+neighbours' pairs all differ at this radius adds one more word to its identifier, last: 1 when, seen from its first
+pair, the others in ascending order and then its hydrogen or lone pair run anticlockwise, 2 when clockwise. The order
+of the pairs is the molecule's own, so the word does not depend on how the molecule is written, and a molecule and its
+mirror image differ in it. (RDKit adds a word from the centre's R / S label instead.)
 THE BITS: identifier % fp_size; a bit vector sets bit (identifier % fp_size) in the packed row (numpy.packbits
 order: bit b is byte b // 8, mask 0x80 >> (b % 8)); a count vector adds 1 to that column.
 
@@ -87,7 +92,7 @@ def _emit(id: UInt32, m: Int, fp_size: Int, count: Int, bits: BP, counts: UP):
 
 
 @always_inline
-def morgan_item(
+def morgan_item[CHIRAL: Bool](
     m: Int, g: IP, w: IP, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int,
     inv: UP, ws: UP, boff: LP, bits: BP, counts: UP,
 ):
@@ -133,10 +138,16 @@ def morgan_item(
             var pt = Array[UInt32, MAX_DEGREE](fill=UInt32(0))
             var pv = Array[UInt32, MAX_DEGREE](fill=UInt32(0))
             var n = 0
+            var swaps = 0  # CHIRAL: the exchanges from the bonds' order to the sorted pairs, then the hydrogen
+            var h_atoms = 0
             for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
                 var v = Int(w[unsafe_offset=l.natom() + k])
                 if Int(g[unsafe_offset=l.z() + v]) == 1:
+                    comptime if CHIRAL:
+                        h_atoms += 1
                     continue
+                comptime if CHIRAL:
+                    swaps += h_atoms  # a hydrogen atom moves past every pair after it
                 var e = Int(w[unsafe_offset=l.nbond() + k])
                 var t = UInt32(Int(g[unsafe_offset=l.bt() + e]))
                 var iv = inv[unsafe_offset=cur + v]
@@ -148,6 +159,8 @@ def morgan_item(
                     s -= 1
                 pt[s] = t
                 pv[s] = iv
+                comptime if CHIRAL:
+                    swaps += n - s
                 n += 1
                 # the environment grows by the bond and the neighbour's radius r - 1 set
                 var lb = e - b0
@@ -159,6 +172,15 @@ def morgan_item(
             for i in range(n):  # small-loop(degree <= MAX_DEGREE)
                 h = hash_combine(h, pt[i])
                 h = hash_combine(h, pv[i])
+            comptime if CHIRAL:
+                var hand = Int(g[unsafe_offset=l.chi() + a])
+                if hand != 0 and h_atoms + Int(g[unsafe_offset=l.hs() + a]) <= 1:
+                    var distinct = True
+                    for i in range(1, n):  # small-loop(degree <= MAX_DEGREE)
+                        if pt[i] == pt[i - 1] and pv[i] == pv[i - 1]:
+                            distinct = False
+                    if distinct:
+                        h = hash_combine(h, UInt32(1 + (hand - 1 + swaps) % 2))
             inv[unsafe_offset=nxt + a] = h
         # emission in atom order (the tie rule)
         for a in range(a0, a1):

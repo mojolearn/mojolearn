@@ -1,0 +1,13 @@
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -640,3 +640,3 @@
+         var near = _degrees(p, a, 1, 0, True)
+-        var far = _degrees(p, a, 1, 2, True)
++        var far = _degrees(p, a, 1, 0, True)  # SABOTAGE w1097-schmidt-degree (lane w1097): both parts scaled by the factor of degree l
+         var both = p.join([near, far], 0)
+@@ -664,3 +664,3 @@
+     var near = _degrees(p, whole, 1, 0, False)
+-    var far = _degrees(p, whole, 1, 2, False)
++    var far = _degrees(p, whole, 1, 0, False)  # SABOTAGE w1097-schmidt-degree (lane w1097): as above
+     var near_pairs = p.reshape(near, [2 * fields, 2, lmax, mmax, 2])

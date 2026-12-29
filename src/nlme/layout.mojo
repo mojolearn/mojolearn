@@ -124,6 +124,10 @@ comptime ERROR_COMBINED = 2      # variances add: V = a^2 + b^2 f^2 (NONMEM Y = 
 # lane pmx-gaps-2: standard deviations add, V = (a + b f)^2 (nlmixr2 'combined1'; NONMEM Y = F + W*EPS(1) with
 # W = THETA(a) + THETA(b)*F and $SIGMA 1 FIX). Width MKX only.
 comptime ERROR_COMBINED1 = 3
+# the additive error of the log-transformed prediction (NONMEM Y = LOG(F) + EPS(1), DV holding logs): a word of the
+# settings only. nlme/settings.mojo turns it into ERROR_ADDITIVE with the spec word SP_LOG_F, so the residual model of
+# every pass is the additive one and the dosing state hands over log f with its derivatives (nlme/pk.mojo `HdDose`)
+comptime ERROR_LOG_ADDITIVE = 4
 
 # ---- random-effect forms
 comptime ETA_EXPONENTIAL = 0   # P = TV * exp(eta)
@@ -161,7 +165,8 @@ comptime SP_F_K = 55           # the structural parameter that is F1 (their bioa
 # lane w802: the modelled rate and duration of infusions into CMT 1 (NONMEM's R1, D1: RATE -1 and RATE -2 records)
 comptime SP_R_K = 56           # the structural parameter that is R1, -1 for none
 comptime SP_D_K = 57           # the structural parameter that is D1, -1 for none
-comptime SPEC_WORDS = 58
+comptime SP_LOG_F = 58         # 1: the prediction is log f (the X variant's: nlme/column_route.mojo `nlme_records_x`)
+comptime SPEC_WORDS = 59
 
 # WHAT A HOST SPLIT'S UNIT COSTS, in the scalar operations of the one grain rule (core/host_predict_threads.mojo
 # HOST_MIN_TASK_WORK): estimates from the bodies, never a data set's size. A record's part of one evaluation with
@@ -293,6 +298,10 @@ def nlme_dose_word(f_k: Int, r_k: Int, d_k: Int) -> Int:
     return (f_k + 1) | ((r_k + 1) << 4) | ((d_k + 1) << 8)
 
 
+#: the bit beside the dose word's twelve that says the prediction is log f (SP_LOG_F)
+comptime NLME_LOG_F_BIT = 1 << 12
+
+
 @always_inline
 def model_is_oral(model: Int) -> Bool:
     """Even catalogue codes are the oral models (lane pmx-gaps-2: one parity test where three compares were)."""
@@ -307,7 +316,7 @@ def omega_params(q: Int, full: Bool) -> Int:
 @always_inline
 def sigma_params(error: Int) -> Int:
     # lane pmx-gaps-2: both combined forms (codes 2, 3) have two
-    return 2 if error >= ERROR_COMBINED else 1
+    return 2 if error == ERROR_COMBINED or error == ERROR_COMBINED1 else 1
 
 
 @always_inline

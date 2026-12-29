@@ -3,10 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Host-pointer surface for IVF-FLAT: what `bindings/` will call.
 
-**NOT YET WIRED** into `bindings/_mojolearn*.mojo` or `python/mojolearn/` --
-those directories are not this lane's. `ivf/README.md`'s WHAT IS OWED names
-the Python surface; this file is the entry it should reach, shaped like
-`kde/estimator.mojo::kde_score_samples_host` and
+The public class `IVFIndex` (core/schema/neighbors.json) reaches this file
+through `ivf/ivf_device_run.mojo` and `ivf/ivf_host_search_run.mojo`, shaped
+like `kde/estimator.mojo::kde_score_samples_host` and
 `neighbors/estimator.mojo::knn_search`.
 
 Nothing here is an implementation. `ivf/impl/` implements the cuVS reference

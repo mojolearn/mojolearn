@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
 --- a/kernel_methods/kernel_ridge_member.mojo
 +++ b/kernel_methods/kernel_ridge_member.mojo
-@@ -550,7 +550,7 @@
+@@ -607,7 +607,7 @@
          if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
              # (lane w833) the predict's entry reads a hand-off X as the same word: `MemberHanded` in the ABI entry
              # and its one download writes a hand-off dst (lane w1041: `MemberHandedDst` there)

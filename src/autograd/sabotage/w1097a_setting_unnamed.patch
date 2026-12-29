@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rule_kit.mojo b/autograd/member_rule_kit.mojo
+--- a/autograd/member_rule_kit.mojo
++++ b/autograd/member_rule_kit.mojo
+@@ -106,3 +106,3 @@
+         return False
+-    member_refuse(r, String("the estimator was made with ") + call.values[at].text + " given as a tensor that requires a "
++    member_refuse(r, String("the estimator was made with ") + "a setting given as a tensor that requires a "  # SABOTAGE w1097a-setting-unnamed (audit w1097a): the refusal does not say which setting
+                   + "gradient, and no rule gives its derivative: detach it, or give it as a number")

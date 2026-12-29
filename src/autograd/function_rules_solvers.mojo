@@ -181,7 +181,7 @@ per element, and a session without a solver node never enters this module. State
 UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count, json_member,
-    json_number_int, json_string, json_escape_into,
+    json_number_int, json_string, json_escape_into, json_item, JSON_ARRAY,
 )
 from core.json_schema_value import json_schema_value
 from core.member_schema_types import (
@@ -191,7 +191,8 @@ from core.result_store import result_at
 from core.verify_c import verify_c_function_find, verify_c_function_describe, verify_c_function_output
 from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_words, rk_tab_c, rk_tab_dense
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
-from autograd.program import program_from_words
+from autograd.program import OpsProgram, program_from_words
+from autograd.program_table import program_record_start, program_record_tail  # lane w1098
 from autograd.function_node import FnRecord
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
@@ -272,12 +273,12 @@ def _quoted(text: String) raises -> String:
     return String(from_utf8=Span(bytes))
 
 
-def _made(form: String, path: String) raises -> String:
-    """The JSON of a UserObjective over the program saved at `path`, or (`form` "rot", "dot", "rot+dot") over that
-    derived form of it: the list [form, path], a value of another type than a path."""
+def _made(form: String, program: String) raises -> String:
+    """The JSON of a UserObjective over `program` (as `_program_of` answers it), or (`form` "rot", "dot", "rot+dot") over
+    that derived form of it: the list [form, program], a value of another type than a path and than a program's words."""
     if form.byte_length() == 0:
-        return String("{\"@make\": \"UserObjective\", \"program\": ") + _quoted(path) + "}"
-    return String("{\"@make\": \"UserObjective\", \"program\": [\"") + form + "\", " + _quoted(path) + "]}"
+        return String("{\"@make\": \"UserObjective\", \"program\": ") + program + "}"
+    return String("{\"@make\": \"UserObjective\", \"program\": [\"") + form + "\", " + program + "]}"
 
 
 def _absent(doc: JsonDoc, root: Int, name: String) -> Bool:
@@ -303,9 +304,21 @@ def _truth(doc: JsonDoc, root: Int, name: String) raises -> Bool:
     return value.number != 0.0
 
 
-def _program_of(doc: JsonDoc, root: Int, name: String) -> String:
-    """The path of the saved program argument `name` makes its UserObjective from ({"@make": "UserObjective",
-    "program": "<path>"}), "" when the argument is anything else."""
+def _program_words(doc: JsonDoc, program: Int) -> Bool:
+    """Whether a program is given by its words, [[ints], [floats], [parameters]]: what a program loaded from a file holds
+    in the place of a path (lane w1098, autograd/program_states.mojo)."""
+    if json_kind(doc, program) != JSON_ARRAY or json_count(doc, program) != 3:
+        return False
+    for k in range(3):  # small-loop(the three lists)
+        if json_kind(doc, json_item(doc, program, k)) != JSON_ARRAY:
+            return False
+    return True
+
+
+def _program_of(doc: JsonDoc, root: Int, name: String) raises -> String:
+    """The saved program argument `name` makes its UserObjective from, as the JSON its node holds it in: its path
+    ({"@make": "UserObjective", "program": "<path>"}) or its words (`_program_words`); "" when the argument is anything
+    else. Once per binding."""
     var at = json_member(doc, root, name)
     if at < 0 or json_kind(doc, at) != JSON_OBJECT or json_count(doc, at) != 2:
         return String("")
@@ -313,11 +326,20 @@ def _program_of(doc: JsonDoc, root: Int, name: String) -> String:
     var program = json_member(doc, at, "program")
     if made < 0 or program < 0:
         return String("")
-    if json_kind(doc, made) != JSON_STRING or json_kind(doc, program) != JSON_STRING:
+    if json_kind(doc, made) != JSON_STRING or json_string(doc, made) != "UserObjective":
         return String("")
-    if json_string(doc, made) != "UserObjective":
+    if json_kind(doc, program) == JSON_STRING:
+        return _quoted(json_string(doc, program))
+    if not _program_words(doc, program):
         return String("")
-    return json_string(doc, program)
+    var text = String("[")
+    for k in range(3):  # small-loop(the program's three lists)
+        text += ", [" if k > 0 else "["
+        var words = json_item(doc, program, k)
+        for j in range(json_count(doc, words)):  # driver-loop: over a small program's words, once per binding
+            text += (", " if j > 0 else "") + doc.text[json_item(doc, words, j)]
+        text += "]"
+    return text + "]"
 
 
 def _lent_input(doc: JsonDoc, root: Int, name: String) raises -> Int:
@@ -331,13 +353,32 @@ def _lent_input(doc: JsonDoc, root: Int, name: String) raises -> Int:
     return json_number_int(doc, mark)
 
 
-def _answers(path: String) raises -> Int:
-    """How many values the program saved at `path` answers (module note EVERY EXTENT IS THE REAL ONE), -1 when the
-    file holds no program. One read of the file's record, once per binding."""
-    var ck = read_checkpoint_unchecked(path)
-    if ck.section_kind != CKPT_SECTION_PROGRAM:
-        return -1
-    var program = program_from_words(ck.ext_ints, ck.ext_floats, String("'") + path + "'")
+def _answers(given: String) raises -> Int:
+    """How many values the program `given` (as `_program_of` answers it) answers (module note EVERY EXTENT IS THE REAL
+    ONE), -1 when the file it names holds no program. One read of the record, once per binding."""
+    var doc = JsonDoc()
+    var at = json_parse(doc, List[UInt8](given.as_bytes()))
+    var program: OpsProgram
+    if json_kind(doc, at) == JSON_STRING:
+        var path = json_string(doc, at)
+        var ck = read_checkpoint_unchecked(path)
+        if ck.section_kind != CKPT_SECTION_PROGRAM:
+            return -1
+        var what = String("'") + path + "'"
+        var start = program_record_start(ck.ext_ints, what)
+        program = program_from_words(program_record_tail(ck.ext_ints, start), ck.ext_floats, what)
+    else:
+        var ints = List[Int64]()
+        var words = json_item(doc, at, 0)
+        for k in range(json_count(doc, words)):  # driver-loop: over a small program's words, once per binding
+            ints.append(json_schema_value(doc, json_item(doc, words, k), String("Session.function"),
+                                          String("program")).integer)
+        var floats = List[Float32]()
+        words = json_item(doc, at, 1)
+        for k in range(json_count(doc, words)):  # small-loop(the program's float arguments)
+            floats.append(Float32(json_schema_value(doc, json_item(doc, words, k), String("Session.function"),
+                                                    String("program")).number))
+        program = program_from_words(ints, floats, String("the program given"))
     var count = 0
     for k in range(len(program.out_shapes)):  # small-loop(a program's outputs)
         count += program.out_shapes[k].count()

@@ -10,4 +10,4 @@ core/member_notice_text.mojo (its category and words) only."""
 #: were copied to the host once, counted, and the fit says so. a: whose fit (core/ridge_home_words.mojo RIDGE_HOME_*);
 #: b: the solver's code (glm/ridge_named_run.mojo RIDGE_SOLVER_*: 2 'svd', 4 'lsqr', 5 'sparse_cg'). One notice a fit;
 #: never raised for host arrays, so never by the CPU library. A UserWarning.
-comptime MEMBER_NOTICE_RIDGE_HOME = 72
+comptime MEMBER_NOTICE_RIDGE_HOME = 73  # 72 is MEMBER_NOTICE_RIDGE_SINGULAR: two lanes took 72 the same day; the merge moved this one

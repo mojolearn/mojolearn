@@ -21308,7 +21308,7 @@ scorer_call(X, y; scoring, estimator, sample_weight = nothing, device = Mojolear
 
 Evaluate an estimator by cross-validation and return one score per fold.
 
-- `X`: an array (F32). Dense 2-D training data.
+- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 - `y`: an array (labels). Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64).
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
@@ -21333,7 +21333,7 @@ cross_val_score(X, y; estimator, groups = nothing, scoring = Mojolearn._UNSET, c
 
 Evaluate one or more scores by cross-validation, with fit and score times.
 
-- `X`: an array (F32). Training data.
+- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 - `y`: an array (labels), optional. Targets, one column or one per output (an estimator that takes a multi-output y); not given for an unsupervised estimator.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator supported by model selection, by its state handle.
@@ -21366,7 +21366,7 @@ cross_validate(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn.
 
 Return each row's prediction from the fold that held it out.
 
-- `X`: an array (F32). Training data.
+- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 - `y`: an array (labels), optional. Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several outputs).
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator providing the requested method, by its state handle.
@@ -21389,7 +21389,7 @@ cross_val_predict(X; estimator, y = nothing, groups = nothing, cv = Mojolearn._U
 
 Training and test scores for each value of one parameter.
 
-- `X`: an array (F32). Training data.
+- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 - `y`: an array (labels). Targets.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator, by its state handle.
@@ -21416,7 +21416,7 @@ validation_curve(X, y; estimator, param_name, param_range, groups = nothing, cv 
 
 Training and test scores for growing training-set sizes.
 
-- `X`: an array (F32). Training data.
+- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 - `y`: an array (labels). Targets.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator, by its state handle.
@@ -21449,7 +21449,7 @@ learning_curve(X, y; estimator, groups = nothing, train_sizes = Mojolearn._UNSET
 
 Test the significance of a cross-validated score by permuting y.
 
-- `X`: an array (F32). Training data.
+- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 - `y`: an array (labels). Targets.
 - `groups`: an array (F32/F64/I32/I64), optional. Permute y only within each group; also passed to the splitter.
 - `estimator` (required): An unfitted estimator, by its state handle.
@@ -33752,7 +33752,7 @@ minkowski_distance(x, y; p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs
 """
     geometric_slerp(start, var"end", t; tol, device, kwargs...)
 
-Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
+Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. A length must be within 1e-9 of 1, as in SciPy; unlike SciPy, a point whose coordinates are all float32 numbers may be off by the rounding of float32, (d + 4) / 2^24. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
 
 - `start`: an array (F64). A point on the unit sphere, (d,), d at least 2.
 - `end`: an array (F64). The other, (d,).

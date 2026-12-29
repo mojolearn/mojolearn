@@ -1,0 +1,10 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -322,5 +322,5 @@
+     var word = Int(g[unsafe_offset=l.chi() + atom]) - 1
+     for r in range(SMILES_RINGS):  # small-loop(the ring numbers)
+         if Int(ring_atom[r]) == x and Int(ring_pos[r]) < at:
+-            word = word ^ 1
++            word = word ^ 0  # SABOTAGE w1099a-smiles-turn: a ring digit that opens at a centre does not turn its mark over
+     g[unsafe_offset=l.chi() + atom] = Int32(word + 1)

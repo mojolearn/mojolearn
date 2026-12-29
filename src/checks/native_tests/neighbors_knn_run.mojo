@@ -12,7 +12,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from neighbors.neighbors_knn_run import (
     KNN_DIST_LP, KNN_DIST_JS, KNN_DIST_COSINE, KNN_MINKOWSKI_OK, KNN_MINKOWSKI_NOT_POSITIVE,
     KNN_MINKOWSKI_SUBNORMAL, knn_refuse_rbc_vote, knn_refuse_distance_inner_product, knn_refuse_algorithm,
-    knn_refuse_metric_name, knn_refuse_metric_unimplemented, knn_refuse_metric_unknown,
+    knn_refuse_metric_name, knn_refuse_metric_unknown, knn_metric_code, KNN_DIST_HAVERSINE, knn_check_haversine_columns,
     knn_minkowski_status, knn_refuse_minkowski, knn_check_metric_input, knn_refuse_metric_status,
     knn_refuse_callable_weights, knn_refuse_weights, knn_weights_code, knn_check_y_rank, knn_check_y_rows,
     knn_check_y_ndim, knn_int32_low_fits, knn_check_int32_labels, knn_float_format, knn_labels_finite,
@@ -58,13 +58,14 @@ def fixture(unit: Int) raises:
             require(String(e) == "mojolearn NearestNeighbors: metric must be a name, got <function f>. A callable "
                     + "metric is not implemented: it would have to run inside a GPU kernel.", "metric name refusal")
     elif unit == 4:
+        require(knn_metric_code("haversine") == KNN_DIST_HAVERSINE, "haversine is a brute-force row")
+        knn_check_haversine_columns("NearestNeighbors", KNN_DIST_HAVERSINE, 2)
         try:
-            knn_refuse_metric_unimplemented("NearestNeighbors", "'haversine'", "cosine, euclidean")
+            knn_check_haversine_columns("NearestNeighbors", KNN_DIST_HAVERSINE, 3)
             raise Error("accepted")
         except e:
-            require(String(e) == "mojolearn NearestNeighbors: metric='haversine' is in cuML's "
-                    + "VALID_METRICS['brute'] but is not implemented. "
-                    + "Implemented: cosine, euclidean", "unimplemented metric wording")
+            require(refused(String(e), "ValueError: mojolearn NearestNeighbors: Haversine distance only valid in 2 "
+                            + "dimensions"), "haversine width wording")
         try:
             knn_refuse_metric_unknown("NearestNeighbors", "'nope'", "cosine")
             raise Error("accepted")

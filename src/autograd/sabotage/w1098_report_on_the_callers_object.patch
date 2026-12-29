@@ -1,0 +1,12 @@
+--- a/autograd/program_save.mojo
++++ b/autograd/program_save.mojo
+@@ -176,7 +176,8 @@
+     var runs = pid
+     var s = ops_session[E, KIND](sid)
+     try:
+-        if sha.changes:
++        # SABOTAGE w1098-report-on-the-callers-object: the save's report runs the program itself
++        if sha.changes and sid < 0:
+             runs = ops_load_program[E, KIND](sid, file)
+         report = program_verify_report[E, KIND](sid, runs, String(basename[len(basename) - 1]), model[0], sha.sha256,
+                                                 sha.nbytes, model[1], input_names, output_names, version, platform,

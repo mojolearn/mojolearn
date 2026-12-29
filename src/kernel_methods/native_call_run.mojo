@@ -123,7 +123,8 @@ def km_krr_fit_call(pointer: Bool, x: Int, y: Int, dual: Int, scalars: Int,
     """ORDER MATCHES bindings/_mojolearn_kernel_methods.mojo::kernel_ridge_fit_binding:
     x, y, dual_out, scalars_out[, sw]; n, d, t, kernel, degree, gamma, coef0,
     alpha. The pointer entry reads the same addresses, of which x, y and sw
-    may each be a device slot's word."""
+    may each be a device slot's word. One penalty a target: a sixth address,
+    after sw (0: none), names their float64 host words, on both entries."""
     var call = km_call(KM_OP_KRR_FIT_PTR if pointer else KM_OP_KRR_FIT)
     call.address(x)
     call.address(y)

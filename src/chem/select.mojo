@@ -231,6 +231,95 @@ def butina_end_item(left: LP, n: Int, starts: IP):
     starts[unsafe_offset=n + 1] = Int32(k)
 
 
+# ------------------------------------------------------------------ Butina with reordering=True (RDKit's option)
+#
+# rdkit.ML.Cluster.Butina.ClusterData(reordering=True) recomputes the neighbour counts after every cluster: the next
+# centroid is the point not yet taken with the most neighbours NOT YET TAKEN, the higher index first among equals (its
+# `tLists` are re-sorted in reverse as it goes), and it takes those neighbours as its members, in rising index order.
+# The clusters follow the order they open. The items below are that rule: one live count per point, an arg-max per
+# block and one fold choose the centroid, and one item takes its cluster. The rounds are the clusters (a driver loop:
+# a cluster's members are known only once the earlier clusters are), and both columns run the same items, so the
+# answer is RDKit's word for word. reordering=False keeps the rounds above, byte for byte.
+
+@always_inline
+def butina_live_item(i: Int, cnt: LP, off: LP, nbr: IP, taken: IP, live: LP):
+    """Point i: how many of its neighbours are not yet taken (-1 when i itself is taken: it opens nothing)."""
+    if taken[unsafe_offset=i] != 0:
+        live[unsafe_offset=i] = Int64(-1)
+        return
+    var c = Int64(0)
+    var lo = Int(off[unsafe_offset=i])
+    for e in range(lo, lo + Int(cnt[unsafe_offset=i])):
+        if taken[unsafe_offset=Int(nbr[unsafe_offset=e])] == 0:
+            c += 1
+    live[unsafe_offset=i] = c
+
+
+@always_inline
+def butina_pick_part_item(b: Int, live: LP, n: Int, pbv: LP, pbi: IP):
+    """Block b (CHEM_SCAN_BLOCK points): its largest live count and the HIGHEST index holding it (RDKit's reverse
+    sort of (count, index)): the points ascend and an equal count replaces the earlier one."""
+    var bv = Int64(-1)
+    var bi = Int32(-1)
+    for i in range(b * CHEM_SCAN_BLOCK, min(b * CHEM_SCAN_BLOCK + CHEM_SCAN_BLOCK, n)):
+        var v = live[unsafe_offset=i]
+        if v >= 0 and v >= bv:
+            bv = v
+            bi = Int32(i)
+    pbv[unsafe_offset=b] = bv
+    pbi[unsafe_offset=b] = bi
+
+
+@always_inline
+def butina_pick_top_item(pbv: LP, pbi: IP, blocks: Int, pick: IP):
+    """One item: the blocks folded ascending, an equal count replacing the earlier block (the higher index again);
+    pick[0] the centroid (-1 when every point is taken)."""
+    var wv = Int64(-1)
+    var wi = Int32(-1)
+    for b in range(blocks):  # small-loop(one pair per block of CHEM_SCAN_BLOCK points)
+        if Int(pbi[unsafe_offset=b]) >= 0 and pbv[unsafe_offset=b] >= wv:
+            wv = pbv[unsafe_offset=b]
+            wi = pbi[unsafe_offset=b]
+    pick[unsafe_offset=0] = wi
+
+
+@always_inline
+def butina_reorder_take_item(cnt: LP, off: LP, nbr: IP, taken: IP, pick: IP, state: LP, members: IP, starts: IP):
+    """One item: the chosen centroid's cluster, itself then its untaken neighbours in rising index order, all taken.
+    `state`: [0] the points not yet taken, [1] the next member position, [2] the clusters so far; starts[k] the
+    cluster's first position. Serial by nature over the cluster's own members (RDKit's own walk of its list)."""
+    var c = Int(pick[unsafe_offset=0])
+    if c < 0:
+        state[unsafe_offset=0] = Int64(0)
+        return
+    var at = Int(state[unsafe_offset=1])
+    var k = Int(state[unsafe_offset=2])
+    starts[unsafe_offset=k] = Int32(at)
+    taken[unsafe_offset=c] = Int32(1)
+    members[unsafe_offset=at] = Int32(c)
+    at += 1
+    var size = Int64(1)
+    var lo = Int(off[unsafe_offset=c])
+    for e in range(lo, lo + Int(cnt[unsafe_offset=c])):  # the centroid's neighbours, ascending (the member order)
+        var j = Int(nbr[unsafe_offset=e])
+        if taken[unsafe_offset=j] == 0:
+            taken[unsafe_offset=j] = Int32(1)
+            members[unsafe_offset=at] = Int32(j)
+            at += 1
+            size += 1
+    state[unsafe_offset=0] = state[unsafe_offset=0] - size
+    state[unsafe_offset=1] = Int64(at)
+    state[unsafe_offset=2] = Int64(k + 1)
+
+
+@always_inline
+def butina_reorder_end_item(state: LP, n: Int, starts: IP):
+    """One item: the closing start (n) and the cluster count (starts[n + 1]), as `butina_end_item` writes them."""
+    var k = Int(state[unsafe_offset=2])
+    starts[unsafe_offset=k] = Int32(n)
+    starts[unsafe_offset=n + 1] = Int32(k)
+
+
 struct ButinaResult(Movable):
     """The clusters, concatenated: cluster c is members[starts[c] .. starts[c + 1]), its centroid first."""
     var members: List[Int32]
@@ -242,9 +331,10 @@ struct ButinaResult(Movable):
 
 
 def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, members_addr: Int,
-                     starts_addr: Int):
+                     starts_addr: Int, reordering: Int = 0):
     """Butina clusters of the n rows at x_addr (module docstring) into `members` (n Int32) and `starts` (n + 2
-    Int32: the cluster starts, the closing n, and at [n + 1] the cluster count), the host column."""
+    Int32: the cluster starts, the closing n, and at [n + 1] the cluster count), the host column. `reordering`:
+    RDKit's reordering=True (the section above), which recomputes the counts after every cluster."""
     var px = BP(unsafe_from_address=x_addr)
     var word = select_word(metric, width)
     var pmem = IP(unsafe_from_address=members_addr)
@@ -281,6 +371,47 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
             butina_fill_item(i, px, n, width, word, metric, thresh, po, pn)
 
     host_parallelize(fill_task, _tasks(n, SELECT_GRAIN), 4 * n * n * width)
+    if reordering != 0:
+        # RDKit's reordering=True: the clusters one at a time over the live counts (the section above)
+        var taken = List[Int32](length=n, fill=Int32(0))
+        var live = List[Int64](length=n, fill=Int64(0))
+        var rbv = List[Int64](length=max(nb, 1), fill=Int64(-1))
+        var rbi = List[Int32](length=max(nb, 1), fill=Int32(-1))
+        var pick = List[Int32](length=1, fill=Int32(-1))
+        var state = List[Int64](length=3, fill=Int64(0))
+        state[0] = Int64(n)
+        var pk = IP(unsafe_from_address=Int(taken.unsafe_ptr()))
+        var pv = LP(unsafe_from_address=Int(live.unsafe_ptr()))
+        var prv = LP(unsafe_from_address=Int(rbv.unsafe_ptr()))
+        var pri = IP(unsafe_from_address=Int(rbi.unsafe_ptr()))
+        var ppk = IP(unsafe_from_address=Int(pick.unsafe_ptr()))
+        var pstate = LP(unsafe_from_address=Int(state.unsafe_ptr()))
+        while state[0] > 0:  # driver-loop: over the clusters (each opens from the live counts of the rest)
+            def live_task(k: Int) {imm pc, imm po, imm pn, imm pk, imm pv, imm n}:
+                for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
+                    butina_live_item(i, pc, po, pn, pk, pv)
+
+            host_parallelize(live_task, _tasks(n, SELECT_GRAIN), 8 * n * n)
+
+            def part_task(b: Int) {imm pv, imm prv, imm pri, imm n}:
+                butina_pick_part_item(b, pv, n, prv, pri)
+
+            host_parallelize(part_task, nb, 2 * n)
+            butina_pick_top_item(prv, pri, nb, ppk)
+            butina_reorder_take_item(pc, po, pn, pk, ppk, pstate, pmem, pst)
+        butina_reorder_end_item(pstate, n, pst)
+        _ = cnt^
+        _ = off^
+        _ = part^
+        _ = total^
+        _ = nbr^
+        _ = taken^
+        _ = live^
+        _ = rbv^
+        _ = rbi^
+        _ = pick^
+        _ = state^
+        return
     var sa = List[Int32](length=n, fill=BUTINA_OPEN)
     var sb = List[Int32](length=n, fill=BUTINA_OPEN)
     var p_a = IP(unsafe_from_address=Int(sa.unsafe_ptr()))
@@ -355,11 +486,13 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
     _ = crank^
 
 
-def host_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32) -> ButinaResult:
+def host_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32,
+                reordering: Int = 0) -> ButinaResult:
     """`host_butina_into` as lists (the native checks' form)."""
     var members = List[Int32](length=max(n, 1), fill=Int32(0))
     var starts = List[Int32](length=n + 2, fill=Int32(0))
-    host_butina_into(x_addr, n, width, metric, thresh, Int(members.unsafe_ptr()), Int(starts.unsafe_ptr()))
+    host_butina_into(x_addr, n, width, metric, thresh, Int(members.unsafe_ptr()), Int(starts.unsafe_ptr()),
+                     reordering)
     var k = Int(starts[n + 1])
     var got = List[Int32]()
     for i in range(n):

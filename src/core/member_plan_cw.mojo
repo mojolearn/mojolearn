@@ -36,6 +36,7 @@ from core.member_schema_types import (  # a nested DummyClassifier's constant
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_TEXT,
 )
+from core.dummy_constant_text import DUMMY_FORM_OUTLIER, OUTLIER_LABEL_MARK  # a nested outlier_label
 from core.dummy_constant_text import DUMMY_FORM_LISTED, dummy_constant_form, dummy_label_text, dummy_number_text
 from core.member_family_dummy import DUMMY_CONSTANT_DICT, DUMMY_CONSTANT_WEIGHT
 from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
@@ -78,13 +79,21 @@ comptime CW_SPEC_HEAD = 2
 def member_nested_class_dict(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
     """What a nested classifier's named values say of the classes of its fit, as a DICT matched to them: its class_weight
     dict, or a DummyClassifier's constant under strategy='constant' ({constant: DUMMY_CONSTANT_WEIGHT}, one label; one an
-    output is no dict). A NONE without either. One scan of a handful of names, once per construction or per fit of a
-    meta-estimator that reads the labels."""
+    output is no dict), or a RadiusNeighborsClassifier's outlier_label given as a label, in the same form. A NONE without
+    any. One scan of a handful of names, once per construction or per fit of a meta-estimator that reads the labels."""
     var constant = -1
     var asked = False
+    var outlier = 0
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
             return values[k].copy()
+        if keys[k] == "outlier_label":
+            if values[k].kind == SCHEMA_VALUE_TEXT and len(values[k].texts) == 0 and values[k].text == "most_frequent":
+                continue  # (the fit's own rule, no label)
+            constant = k
+            asked = True
+            outlier = DUMMY_FORM_OUTLIER
+            continue
         if keys[k] == "constant":
             constant = k
         elif keys[k] == "strategy":
@@ -106,7 +115,7 @@ def member_nested_class_dict(keys: List[String], values: List[SchemaValue]) -> S
     else:
         return made^
     made.numbers.append(DUMMY_CONSTANT_WEIGHT)
-    made.numbers.append(Float64(dummy_constant_form(given)))  # (one word past the pair: how the refusal prints the label)
+    made.numbers.append(Float64(dummy_constant_form(given) + outlier))  # (one word past the pair: how the refusal prints the label)
     made.kind = SCHEMA_VALUE_DICT
     made.integer = DUMMY_CONSTANT_DICT
     return made^
@@ -114,7 +123,12 @@ def member_nested_class_dict(keys: List[String], values: List[SchemaValue]) -> S
 
 def member_cw_absent_words(constant: String, listed: String) -> String:
     """scikit-learn's refusal of a dict's key that names no class, `listed` the classes it leaves out: compute_class_weight's,
-    or (`constant`: the one given; "" for a dict) DummyClassifier.fit's (sklearn/dummy.py), where those are all of them."""
+    or (`constant`: the one given; "" for a dict) DummyClassifier.fit's (sklearn/dummy.py), where those are all of them; or
+    of an outlier_label that is no class (OUTLIER_LABEL_MARK): scikit-learn answers such a label itself, which the
+    estimator around it, whose answers are classes, has no code for."""
+    if constant.startswith(OUTLIER_LABEL_MARK):
+        return ("RadiusNeighborsClassifier inside another estimator takes an outlier_label that is a class of its fit, or "
+                + "'most_frequent'; got " + String(constant.removeprefix(OUTLIER_LABEL_MARK)) + " and the classes " + listed)
     if constant.byte_length() > 0:
         return ("The constant target value must be present in the training data. You provided constant=" + constant
                 + ". Possible values are: " + listed + ".")
@@ -152,6 +166,8 @@ def member_cw_constant_repr(spec: List[Float64]) -> String:
         var count = Int(spec[CW_SPEC_HEAD + 2])
         form = Int(spec[CW_SPEC_HEAD + 3 + count]) if len(spec) > CW_SPEC_HEAD + 3 + count else 0
         shown = dummy_label_text(_points_text(spec, CW_SPEC_HEAD + 3, count), form)
+    if (form & DUMMY_FORM_OUTLIER) != 0:
+        return OUTLIER_LABEL_MARK + shown
     if (form & DUMMY_FORM_LISTED) != 0:
         return "[" + shown + "]"
     if shown.byte_length() == 0:

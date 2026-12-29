@@ -2997,6 +2997,10 @@ def _kp_fit_inverse(slot: _SlotPtr, call: _CallPtr, near: KPCANeighborDriver) ra
         slot[].kp_ridge)
     slot[].kp_info = native_descriptor_leased_call(call[].route.fourth.call, 0, fit.operation, fit.a, fit.p, fit.f)
     _ = scalars^
+    if slot[].kp_info != 0:
+        # (KernelRidge takes the least-squares solution here, as scikit-learn's does; its KernelPCA solves and raises)
+        raise Error("LinAlgError: KernelPCA: the kernel matrix of the transformed rows plus alpha on its diagonal is not "
+            + "positive definite (its leading minor of order " + String(slot[].kp_info) + "); raise alpha")
 
 
 def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:

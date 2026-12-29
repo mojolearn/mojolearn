@@ -16,7 +16,8 @@ from x_neighbors.fp_cells import FP, IP, BP
 from chem.graph import GL, UP, GC_OK, graph_check_item, graph_check_text, prepare_item
 from chem.scan import LP, CHEM_SCAN_BLOCK, scan_blocks, scan_part_item, scan_top_item, scan_fill_item
 from chem.smiles import (
-    SM_OK, smiles_body, smiles_status_text, aromatic_fix_item, implicit_h_item, kekulize_item, aromaticity_item,
+    SM_OK, smiles_body, smiles_status_text, chirality_item, aromatic_fix_item, implicit_h_item, kekulize_item,
+    aromaticity_item,
 )
 from chem.morgan import morgan_words_item, morgan_item
 from chem.paths import path_item
@@ -175,6 +176,7 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
         var hi = min(lo + CHEM_HOST_GRAIN, m)
         for i in range(lo, hi):  # the task's molecules in ascending order
             prepare_item(i, pg, pw, l)
+            chirality_item(i, pg, pw, l)
             aromatic_fix_item(i, pg, pw, l)
             implicit_h_item(i, pg, pw, l)
             kekulize_item(i, pg, pw, l, ps)
@@ -215,8 +217,11 @@ def _host_scan(cnt: LP, off: LP, count: Int) -> Int:
     return t
 
 
-def host_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int, out_addr: Int):
-    """Morgan fingerprints of every molecule into the output at out_addr (packed bytes, or UInt32 counts)."""
+def host_morgan[CHIRAL: Bool = False](
+    g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int, out_addr: Int,
+):
+    """Morgan fingerprints of every molecule into the output at out_addr (packed bytes, or UInt32 counts); `CHIRAL`:
+    include_chirality."""
     var pg = IP(unsafe_from_address=g_addr)
     var work = List[Int32](length=l.work_words(), fill=Int32(0))
     var pw = IP(unsafe_from_address=Int(work.unsafe_ptr()))
@@ -247,7 +252,8 @@ def host_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redun
         var lo = k * CHEM_HOST_GRAIN
         var hi = min(lo + CHEM_HOST_GRAIN, n)
         for m in range(lo, hi):  # the task's molecules in ascending order
-            morgan_item(m, pg, pw, l, radius, fp_size, count, redundant, pinv, pws, po, bits, counts)
+            morgan_item[CHIRAL](m, pg, pw, l, radius, fp_size, count, redundant,
+                                pinv, pws, po, bits, counts)
 
     host_parallelize(fp_task, _tasks(n), 32768 * n)
     _ = work^

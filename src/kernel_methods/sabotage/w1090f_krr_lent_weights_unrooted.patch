@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
 --- a/kernel_methods/estimator.mojo
 +++ b/kernel_methods/estimator.mojo
-@@ -529,7 +529,7 @@
+@@ -522,7 +522,7 @@
      var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
      if i >= Int(n_in):
          return

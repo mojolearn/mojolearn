@@ -200,7 +200,8 @@
       ]
     },
     {
-      "name": "DBSCAN",
+      "name": "DBSCAN", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "clusterer",
       "doc": "Density-based clustering (DBSCAN).",
@@ -255,7 +256,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with the power p (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix. A callable is refused."
+          "doc": "The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with the power p (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix; two rows whose distance a sparse one does not store are no neighbors. A callable is refused."
         },
         {
           "name": "algorithm",

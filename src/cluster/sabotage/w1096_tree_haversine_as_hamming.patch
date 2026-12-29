@@ -1,0 +1,10 @@
+diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
+--- a/cluster/neighbor_words.mojo
++++ b/cluster/neighbor_words.mojo
+@@ -93,5 +93,5 @@
+     if (code >= 112 and code <= 117) or code == 119:
+         return code
+     if code == DIST_HAVERSINE:  # the brute-force search's code of the same distance body (lane w1096)
+-        return NEIGHBOR_CODE_PD + PD_HAVERSINE
++        return 112  # SABOTAGE w1096-tree-haversine-as-hamming: the tree measures the share of columns that differ
+     return -1

@@ -31,6 +31,7 @@ from kernel_methods.rbf_resident_gate import KM_FAST_RBF_RESIDENT
 # (`rbf_sampler_fit_transform_into`, kernel_methods/rbf_resident.mojo, is fast-only: `_rbf_sampler_fit_transform_into`
 # below imports it inside its `comptime if KM_FAST_RBF_RESIDENT`)
 
+from kernel_methods.epilogue_cells import krr_penalties
 from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS
 from core.shared_slot import SharedSlot
 from core.device_work_lock import DeviceWorkHold, device_work_entry
@@ -121,10 +122,11 @@ def km_status_answer(finite_word: Int, range_word: Int) -> Int:
 
 
 def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4 and len(a) != 5:
+    if len(a) < 4 or len(a) > 6:
         raise Error(
             "kernel_ridge_fit: addrs must contain 4 addresses (x, y,"
-            " dual_out, scalars_out) and optionally sw (0: none), got "
+            " dual_out, scalars_out) and optionally sw (0: none), and after"
+            " it the penalties, one a target, got "
             + String(len(a))
         )
     if len(p) != 8:
@@ -137,14 +139,19 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     var yp = _f32_ptr(a[1])
     var dp = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
-    # REMOVED (audit w1090fa, 2026-12-28): the forms of 6 addresses (x_fit_out,
-    # a member fold's rows copied home: they stay in the state's resident fit)
-    # and of 9 (a DeviceRows fold of the Python `fast` door, whose one reader
+    # REMOVED (audit w1090fa, 2026-12-28): the forms with x_fit_out
+    # (a member fold's rows copied home: they stay in the state's resident fit)
+    # and of 9 addresses (a DeviceRows fold of the Python `fast` door, whose one reader
     # was the member's MEMBER_ENTRY_TESTS arm; this table's own limit of 8
     # refused it). Code at 5480ae27c5.
     var n = p[0]
     var d = p[1]
     var t = p[2]
+    # 6 addresses: the last is the host float64 penalties, one a target (the
+    # host table's form too, kernel_methods/descriptor_host.mojo).
+    var alphas = List[Float32]()
+    if len(a) == 6:
+        alphas = krr_penalties(_f64_ptr(a[5]), t)
     var kp = KernelParams(
         p[3],
         p[4],
@@ -154,7 +161,7 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     var alpha = Float32(f[7])
     var sw = List[Float32]()
     var waddr = 0
-    if len(a) == 5 and a[4] != 0:
+    if len(a) >= 5 and a[4] != 0:
         # cpu2-l6-bindings: the per-row factors sqrt(sample_weight) are
         # formed and refused on the device from the caller's float64
         # weights, or (lane w1090f) the float32 ones a slot's word names
@@ -166,7 +173,7 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     # A host X is tested on the host before this call (lane a8a): the status
     # words are then all zero.
     var result = kernel_ridge_fit_ptr_into(
-        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr
+        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, alphas
     )
     if xaddr < 0 and Int(result[1]) != 0:
         # A fold X word is tested on the device as it is copied (the host

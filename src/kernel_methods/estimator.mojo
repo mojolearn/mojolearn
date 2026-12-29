@@ -3,11 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The three host-visible surfaces: KernelRidge, Nystroem, RBFSampler.
 
-**NOT YET WIRED** into `bindings/_mojolearn_estimators.mojo` or
-`python/mojolearn/` -- those directories are not this lane's. The README's
-WHAT THE MAINTAINER MUST WIRE names the tasks; this file is the entry a
-binding should reach, shaped like `cholesky/estimator.mojo::
-cholesky_factor_host` and `kde/estimator.mojo::kde_score_samples_host`.
+The members reach them through kernel_methods/native_descriptor_dispatch.mojo.
 
 THE SHAPE IS AN ARGUMENT, NOT A CONVENIENCE, IN FOUR PLACES:
 
@@ -18,12 +14,10 @@ THE SHAPE IS AN ARGUMENT, NOT A CONVENIENCE, IN FOUR PLACES:
    not carry them cannot be compared with another model, and `predict` /
    `transform` cannot be reproduced from it. This is `CholeskyFactor`'s
    argument about `nb` and `jitter`, applied to three more estimators.
-2. **`KernelRidgeModel` CARRIES `info` AND THE FIT REFUSES A NON-ZERO ONE.**
-   `info` is DATA-DEPENDENT (`cholesky/`'s DEVIATION 1634), and cuML's
-   response to it is a silent least-squares fallback behind a
-   `warnings.warn` (DEVIATION 1662). Ours raises, names `alpha` as the
-   closure, and the field survives on the struct so a device-resident caller
-   sweeping hyperparameters can read it.
+2. **`KernelRidgeModel` CARRIES `info`.** `info` is DATA-DEPENDENT
+   (`cholesky/`'s DEVIATION 1634): not 0, the matrix did not factor and the
+   dual coefficients are its least-squares solution, with a warning, as
+   scikit-learn's and cuML's are (DEVIATION 1662, `_krr_least_squares`).
 3. **`NystroemModel` CARRIES ITS EIGENVALUES AND EIGENVECTORS, NOT ONLY THE
    NORMALIZATION.** scikit-learn keeps only `normalization_`. A single
    normalization matrix cannot distinguish an eigenvalue error from an
@@ -52,7 +46,7 @@ from std.sys.compile import is_defined
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from kernel_methods.epilogue_cells import krr_weight_cell
+from kernel_methods.epilogue_cells import krr_inverse_value, krr_penalty_groups, krr_target_singular, krr_weight_cell
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
 from std.time import perf_counter_ns
@@ -94,7 +88,7 @@ from gemm.checks.gemm_identical import (
     identical_gemm_into,
     identical_gemm_workspace_max_floats,
 )
-from gemm.contract import OP_NN, OP_NT
+from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA
 from kernel_methods.checks.kernel_matrix import (
@@ -409,9 +403,8 @@ struct KernelRidgeModel(Movable):
     and the Cholesky profile's jitter was `+0.0`."""
 
     var info: Int
-    """LAPACK's `info` from the factorization. Always 0 on a model returned by
-    `kernel_ridge_fit_host`, which refuses anything else; carried so that a
-    device-resident caller can build one and inspect it."""
+    """LAPACK's `info` from the factorization: 0, or the order of the leading
+    minor that failed, and `dual_coef` is then the least-squares solution."""
 
 
 def kernel_ridge_params(model: KernelRidgeModel) -> KernelParams:
@@ -591,25 +584,196 @@ def _krr_scale_rows_dev(
     )
 
 
-def _krr_not_pd_message(info: Int, kernel: Int, n_samples: Int) -> String:
-    """DEVIATION 1662's refusal text (one copy for the list and pointer fits)."""
-    return (
-        "kernel_ridge_fit_host: the ridged kernel matrix K + alpha I is"
-        " NOT positive definite (info="
-        + String(info)
-        + ", the leading minor of order "
-        + String(info)
-        + " failed). kernel="
-        + km_kernel_name(kernel)
-        + ", n_samples="
-        + String(n_samples)
-        + ". cuML catches this and silently returns a least-squares"
-        " solution instead (behind a warning); this fit refuses, because"
-        " a fit that returns a different estimator than the one it was"
-        " asked for is a wrong answer with no error. Raise alpha: a"
-        " float32 kernel matrix needs a larger ridge than a float64 one"
-        " at the same data."
+def krr_inverse_values_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    values: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    stride_in: Int32,
+):
+    """One thread per eigenvalue c (values[c * stride]): dst[c] = 1 / it, or 0 where it is 0 beside the largest
+    (`krr_inverse_value`, the host column's line)."""
+    var n = Int(n_in)
+    var stride = Int(stride_in)
+    var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if c >= n:
+        return
+    var top = Float32(0.0)
+    for j in range(n):
+        var mj = _nys_abs_bits(values.unsafe_load(j * stride))
+        if mj > top:
+            top = mj
+    dst.unsafe_store(c, krr_inverse_value(values.unsafe_load(c * stride), top, n))
+
+
+def _krr_inverse_values(
+    ctx: DeviceContext,
+    mut dst: DeviceBuffer[DType.float32],
+    mut values: DeviceBuffer[DType.float32],
+    n: Int,
+    stride: Int,
+) raises:
+    """`krr_inverse_values_kernel`'s launch. ASYNCHRONOUS."""
+    ctx.enqueue_function[krr_inverse_values_kernel](
+        dst.unsafe_ptr(), values.unsafe_ptr(), Int32(n), Int32(stride),
+        grid_dim=((n + NYS_ORDER_TPB - 1) // NYS_ORDER_TPB, 1, 1),
+        block_dim=(NYS_ORDER_TPB, 1, 1),
     )
+
+
+def _krr_least_squares(
+    ctx: DeviceContext,
+    mut dk: DeviceBuffer[DType.float32],
+    mut dy: DeviceBuffer[DType.float32],
+    n: Int,
+    t: Int,
+    alpha: Float32,
+    mut trace: IdentityTrace,
+) raises:
+    """scikit-learn's answer where K + alpha I does not factor (`_solve_cholesky_kernel`, sklearn/linear_model/_ridge.py:
+    `linalg.lstsq(K, y)[0]`): the least-squares solution of smallest norm. The matrix is symmetric, so it is
+    Q diag(1 / lambda) Q^T y over the eigenvalues that are not zero to working precision. `dk`: K without the ridge,
+    n x n, consumed; `dy`: y, replaced by the solution. Only a fit whose factorization failed pays it."""
+    add_ridge_diag(ctx, dk, n, alpha)
+    var dvec = ctx.enqueue_create_buffer[DType.float32](n * n)
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](3)
+    var values = List[Float32]()
+    var vectors = List[Float32]()
+    try:
+        _ = _nystroem_device_eigh(ctx, dk, dvec, dinfo, n, trace, values, vectors, not NYS_IDN_DEV_ORDER)
+    except error:
+        raise Error("KernelRidge: the least-squares solution of a singular kernel matrix: " + String(error))
+    # the eigenvalues lie on dk's diagonal, or came home (a `fast` solver that leaves dk as it was)
+    var home = len(values) == n
+    var dval = _upload(ctx, values) if home else ctx.enqueue_create_buffer[DType.float32](1)
+    var dinv = ctx.enqueue_create_buffer[DType.float32](n)
+    if home:
+        _krr_inverse_values(ctx, dinv, dval, n, 1)
+    else:
+        _krr_inverse_values(ctx, dinv, dk, n, n + 1)
+    var dw = ctx.enqueue_create_buffer[DType.float32](n * t)
+    var gws = ctx.enqueue_create_buffer[DType.float32](identical_gemm_workspace_max_floats(n, t, n))
+    ctx.synchronize()
+    _nys_gemm_into(ctx, dw, dvec, dy, gws, n, t, n, OP_TN)
+    ctx.synchronize()
+    _krr_scale_rows_dev(ctx, dw, dinv, n, t)
+    _nys_gemm_into(ctx, dy, dvec, dw, gws, n, t, n, OP_NN)
+    ctx.synchronize()
+    trace.record_device(ctx, "krr.least_squares", dy, n * t)
+    _ = dvec^
+    _ = dinfo^
+    _ = dval^
+    _ = dinv^
+    _ = dw^
+    _ = gws^
+
+
+def _krr_form_again(
+    ctx: DeviceContext,
+    kp: KernelParams,
+    mut dk: DeviceBuffer[DType.float32],
+    mut x: DeviceBuffer[DType.float32],
+    n: Int,
+    d: Int,
+    mut na: DeviceBuffer[DType.float32],
+    mut nb: DeviceBuffer[DType.float32],
+    mut kws: DeviceBuffer[DType.float32],
+    mut dsw: DeviceBuffer[DType.float32],
+    weighted: Bool,
+    elem_tpb: Int,
+) raises:
+    """The kernel matrix the factorization overwrote, by the fit's own launches (the given matrix or
+    `km_kernel_matrix`, then the weights). Only a fit whose factorization failed pays it."""
+    if kp.kernel == KM_KERNEL_PRECOMPUTED:
+        ctx.enqueue_copy(dst_buf=dk, src_buf=x)
+    else:
+        var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
+        km_kernel_matrix(ctx, kp, dk, x, x, n, n, d, na, nb, kws, elem_tpb, True, plan=km_plan)
+    if weighted:
+        ctx.enqueue_function[krr_weight_kernel](
+            dk.unsafe_ptr(), dsw.unsafe_ptr(), Int32(n),
+            grid_dim=((n * n + KRR_WEIGHT_TPB - 1) // KRR_WEIGHT_TPB, 1, 1),
+            block_dim=(KRR_WEIGHT_TPB, 1, 1),
+        )
+    ctx.synchronize()
+
+
+def krr_target_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    src: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    dst_stride_in: Int32,
+    dst_at_in: Int32,
+    src_stride_in: Int32,
+    src_at_in: Int32,
+):
+    """One target's column between the n x t targets and a buffer of its own, one thread per row:
+    dst[i * dst_stride + dst_at] = src[i * src_stride + src_at]."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    dst.unsafe_store(i * Int(dst_stride_in) + Int(dst_at_in), src.unsafe_load(i * Int(src_stride_in) + Int(src_at_in)))
+
+
+def _krr_target(
+    ctx: DeviceContext,
+    mut dst: DeviceBuffer[DType.float32],
+    mut src: DeviceBuffer[DType.float32],
+    n: Int,
+    dst_stride: Int,
+    dst_at: Int,
+    src_stride: Int,
+    src_at: Int,
+) raises:
+    """`krr_target_kernel`'s launch. ASYNCHRONOUS."""
+    ctx.enqueue_function[krr_target_kernel](
+        dst.unsafe_ptr(), src.unsafe_ptr(), Int32(n), Int32(dst_stride), Int32(dst_at), Int32(src_stride), Int32(src_at),
+        grid_dim=((n + KRR_SCALE_TPB - 1) // KRR_SCALE_TPB, 1, 1),
+        block_dim=(KRR_SCALE_TPB, 1, 1),
+    )
+
+
+def _krr_solve_each(
+    ctx: DeviceContext,
+    mut dk: DeviceBuffer[DType.float32],
+    mut dy: DeviceBuffer[DType.float32],
+    mut cws: DeviceBuffer[DType.float32],
+    n: Int,
+    t: Int,
+    alphas: List[Float32],
+    mut trace: IdentityTrace,
+) raises:
+    """One penalty a target (scikit-learn's `_solve_cholesky_kernel`, its last arm): K + alpha_c I factored and solved
+    for column c of `dy`, in place. The targets of one penalty share its factorization (`krr_penalty_groups`): a
+    right-hand side is solved in its own thread, so its words are the ones it has alone. K is formed once: `dk` is
+    given back from a copy before each later penalty. The copy and the columns' buffer are made only for a fit whose
+    alpha is an array of different values."""
+    var groups = krr_penalty_groups(alphas)
+    var widest = 1
+    for g in range(len(groups)):  # small-loop(the different penalties)
+        widest = max(widest, len(groups[g]))
+    var kept = ctx.enqueue_create_buffer[DType.float32](n * n)
+    ctx.enqueue_copy(dst_buf=kept, src_buf=dk)
+    var dcol = ctx.enqueue_create_buffer[DType.float32](n * widest)
+    var singular = False
+    for g in range(len(groups)):  # driver-loop: over the different penalties, one factorization each
+        if g > 0:
+            ctx.enqueue_copy(dst_buf=dk, src_buf=kept)
+        var held = len(groups[g])
+        for j in range(held):  # driver-loop: over the penalty's targets
+            _krr_target(ctx, dcol, dy, n, held, j, t, groups[g][j])
+        if kernel_ridge_solve(
+            ctx, dk, dcol, cws, n, held, alphas[groups[g][0]], trace,
+            CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
+        ) != 0:
+            singular = True
+            break
+        for j in range(held):  # driver-loop: over the penalty's targets
+            _krr_target(ctx, dy, dcol, n, t, groups[g][j], held, j)
+    ctx.synchronize()
+    _ = kept^
+    _ = dcol^
+    if singular:
+        raise krr_target_singular()
 
 
 def _krr_validate_alpha(alpha: Float32) raises:
@@ -696,9 +860,8 @@ def kernel_ridge_fit_host(
     TOO** (`Interval(Real, 0, None, closed="left")`), so this is a
     transcription of their constraint rather than a policy of ours. A ZERO
     `alpha` is ACCEPTED, because it is inside their interval and because the
-    exact fixture this lane gates on needs it; what happens at `alpha = 0` on
-    an ill-conditioned kernel is DEVIATION 1662's refusal, which names
-    `alpha` as its closure.
+    exact fixture this lane gates on needs it; at `alpha = 0` on a singular
+    kernel the answer is DEVIATION 1662's least-squares solution.
     """
     km_validate_matrix(x, n_samples, n_features, "kernel_ridge X")
     km_validate_matrix(y, n_samples, n_targets, "kernel_ridge y")
@@ -785,25 +948,9 @@ def kernel_ridge_fit_host(
     ctx.synchronize()
 
     if info != 0:
-        # DEVIATION 1662. cuML warns and switches estimator; we refuse and
-        # name the closure.
-        raise Error(
-            "kernel_ridge_fit_host: the ridged kernel matrix K + alpha I is"
-            " NOT positive definite (info="
-            + String(info)
-            + ", the leading minor of order "
-            + String(info)
-            + " failed). kernel="
-            + km_kernel_name(kp.kernel)
-            + ", n_samples="
-            + String(n_samples)
-            + ". cuML catches this and silently returns a least-squares"
-            " solution instead (behind a warning); this fit refuses, because"
-            " a fit that returns a different estimator than the one it was"
-            " asked for is a wrong answer with no error. Raise alpha: a"
-            " float32 kernel matrix needs a larger ridge than a float64 one"
-            " at the same data."
-        )
+        # DEVIATION 1662: the least-squares solution; the caller warns (`info`)
+        _krr_form_again(ctx, kp, dk, xa, n_samples, n_features, na, nb, kws, dsw, weighted, elem_tpb)
+        _krr_least_squares(ctx, dk, dy, n_samples, n_targets, alpha, trace)
 
     if dev_scale:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
@@ -820,7 +967,7 @@ def kernel_ridge_fit_host(
     _ = ctx^
     return KernelRidgeModel(
         dual^, x.copy(), n_samples, n_features, n_targets,
-        kp.kernel, kp.degree, kp.gamma, kp.coef0, alpha, 0,
+        kp.kernel, kp.degree, kp.gamma, kp.coef0, alpha, info,
     )
 
 
@@ -911,14 +1058,15 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     dual_out: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
     waddr: Int,
+    alphas: List[Float32],
 ) raises -> Tuple[Int, Int32, Int32]:
     """KRR_IDN_PTR_IN: `kernel_ridge_fit_host` with X and y read from the
     caller's addresses on the device and `dual_coef_` copied into
     `dual_out` (n_samples x n_targets). The same launches in the same order
     as the list route at its default scheduling; the
     weighted arm scales on the device (`krr_scale_rows_kernel`, the host
-    loop's line). Returns (info, X's finite word, X's range word): info 0
-    (a failed factorization raises DEVIATION 1662's refusal); a flagged X
+    loop's line). Returns (info, X's finite word, X's range word): info not 0
+    is a fit by least squares (DEVIATION 1662: the caller warns); a flagged X
     returns before any kernel launch and the door refuses it in admit_x's
     wording.
 
@@ -931,7 +1079,11 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     `waddr` (cpu2-l6-bindings): nonzero is the caller's n float64 sample
     weights, or the word of a slot of n float32 ones; the sqrt factors are
     formed and refused on the device (`_krr_sqrt_weights_dev`) and `sw`
-    must then be empty. `yaddr` may be a slot's word too."""
+    must then be empty. `yaddr` may be a slot's word too.
+
+    `alphas`: empty, or one penalty a target (`_krr_solve_each`; `alpha` is
+    then not read), wherever X, y and the weights lie: the factorizations
+    and the columns read this fit's own device copies."""
     if xaddr == 0 or yaddr == 0:
         raise Error("kernel_ridge_fit: null X or y address")
     if n_samples <= 0 or n_features <= 0 or n_targets <= 0:
@@ -964,7 +1116,9 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
         dsw = _upload(ctx, sw)
     else:
         dsw = ctx.enqueue_create_buffer[DType.float32](1)
-    _krr_validate_alpha(alpha)
+    var each = len(alphas) > 0
+    if not each:
+        _krr_validate_alpha(alpha)
 
     if weighted:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
@@ -1026,13 +1180,18 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
     # (with it went the info word, its fill, its copy home and the check
     # after the drain that the B arm's read-free factor needed on every fit)
-    var info0 = kernel_ridge_solve(
-        ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
-        CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
-    )
+    var info0 = 0
+    if each:
+        _krr_solve_each(ctx, dk, dy, cws, n_samples, n_targets, alphas, trace)
+    else:
+        info0 = kernel_ridge_solve(
+            ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
+            CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
+        )
     if info0 != 0:
         ctx.synchronize()
-        raise Error(_krr_not_pd_message(info0, kp.kernel, n_samples))
+        _krr_form_again(ctx, kp, dk, qx.x, n_samples, n_features, na, nb, kws, dsw, weighted, KM_EPILOGUE_TPB)
+        _krr_least_squares(ctx, dk, dy, n_samples, n_targets, alpha, trace)
     if weighted:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
     _download_into(ctx, dy, dual_out, n_samples * n_targets)
@@ -1047,7 +1206,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     _ = cws^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
-    return (0, Int32(0), Int32(0))
+    return (info0, Int32(0), Int32(0))
 
 
 # REMOVED (audit w1090fa, 2026-12-28): `kernel_ridge_predict_ptr_into`, the per-call upload of the fitted words around
@@ -1695,6 +1854,57 @@ def nys_permute_kernel(
     vt_out.unsafe_store(f * q + r, -e if a.unsafe_load(src * q + src) < Float32(0.0) else e)
 
 
+def nys_columns_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    src: MutPointer[Float32, MutAnyOrigin],
+    cols: MutPointer[Int32, MutAnyOrigin],
+    q_in: Int32,
+    back: Int32,
+):
+    """The columns of a q x q matrix in the basis rows' order (`back` 0: dst[i, j] = src[i, cols[j]]) or out of it
+    (dst[i, cols[j]] = src[i, j]; `cols` holds every column once). One thread a cell, no arithmetic."""
+    var q = Int(q_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= q * q:
+        return
+    var i = t // q
+    var at = i * q + Int(cols.unsafe_load(t - i * q))
+    if back == Int32(0):
+        dst.unsafe_store(t, src.unsafe_load(at))
+    else:
+        dst.unsafe_store(at, src.unsafe_load(t))
+
+
+def _nys_columns(
+    ctx: DeviceContext,
+    mut dst: DeviceBuffer[DType.float32],
+    mut src: DeviceBuffer[DType.float32],
+    mut cols: DeviceBuffer[DType.int32],
+    q: Int,
+    back: Bool,
+) raises:
+    """`nys_columns_kernel`'s launch; waits."""
+    ctx.enqueue_function[nys_columns_kernel](
+        dst.unsafe_ptr(), src.unsafe_ptr(), cols.unsafe_ptr(), Int32(q), Int32(1) if back else Int32(0),
+        grid_dim=((q * q + KM_TPB - 1) // KM_TPB, 1, 1),
+        block_dim=(KM_TPB, 1, 1),
+    )
+    ctx.synchronize()
+
+
+def nys_validate_kernel(kp: KernelParams, n: Int, d: Int, q: Int) raises:
+    """`km_validate_kernel_params`, and for kernel='precomputed' scikit-learn's shape rule instead: the rows drawn of
+    the given matrix are its kernel only when all of them are drawn (sklearn/metrics/pairwise.py `check_pairwise_arrays`)."""
+    if kp.kernel != KM_KERNEL_PRECOMPUTED:
+        km_validate_kernel_params(kp, "nystroem")
+        return
+    if d != n or q != n:
+        raise Error(
+            "ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(q) + ", " + String(d)
+            + ") for " + String(q) + " indexed."
+        )
+
+
 def nystroem_fit_host(
     x: List[Float32],
     n_samples: Int,
@@ -1732,7 +1942,7 @@ def nystroem_fit_host(
     reuse table says why at length.
     """
     km_validate_matrix(x, n_samples, n_features, "nystroem X")
-    km_validate_kernel_params(kp, "nystroem")
+    nys_validate_kernel(kp, n_samples, n_features, n_components)
 
     var q = n_components
     var basis = km_basis_indices(seed, n_samples, q)
@@ -1844,7 +2054,7 @@ def _nystroem_fit_dev(
     mut trace: IdentityTrace,
 ) raises -> NystroemModel:
     """`nystroem_fit_ptr` from the checked device copy of X on."""
-    km_validate_kernel_params(kp, "nystroem")
+    nys_validate_kernel(kp, n_samples, n_features, n_components)
     var q = n_components
     var dbasis = ctx.enqueue_create_buffer[DType.int32](max(q, 1))
     var basis = List[Int32]()
@@ -1917,7 +2127,15 @@ def _nystroem_fit_core(
 ) raises -> NystroemModel:
     """`nystroem_fit_host` from the uploaded components `ca` (q x n_features)
     on: the basis kernel, its eigendecomposition, the order and the
-    normalization. `comp` and `basis` are the model's host copies."""
+    normalization. `comp` and `basis` are the model's host copies.
+
+    kernel='precomputed' (`nys_validate_kernel`: every row is drawn): the components are the rows of the given K in the
+    order drawn, P K. scikit-learn's normalization of them is U S^(-1/2) V of the SVD of P K, which for a symmetric K is
+    P |K|^(-1/2) with K's signs, or N P with N the normalization of the symmetric P K P^T: so the basis kernel is the
+    components with their columns in the drawn order, and N's columns are put back out of it at the end."""
+    var given = kp.kernel == KM_KERNEL_PRECOMPUTED
+    var dcols = transfer_upload_list[DType.int32](ctx, basis, q, q) if given else (
+        ctx.enqueue_create_buffer[DType.int32](1))
     var dk = ctx.enqueue_create_buffer[DType.float32](q * q)
     var na = ctx.enqueue_create_buffer[DType.float32](q)
     var nb = ctx.enqueue_create_buffer[DType.float32](q)
@@ -1927,12 +2145,15 @@ def _nystroem_fit_core(
     ctx.synchronize()
     # The kernel-method entry reads the calling thread's device plan once; the
     # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
-    var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
-    km_kernel_matrix(
-        ctx, kp, dk, ca, ca, q, q, n_features, na, nb, kws, elem_tpb, True,
-        plan=km_plan,
-    )
-    ctx.synchronize()
+    if given:
+        _nys_columns(ctx, dk, ca, dcols, q, False)
+    else:
+        var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
+        km_kernel_matrix(
+            ctx, kp, dk, ca, ca, q, q, n_features, na, nb, kws, elem_tpb, True,
+            plan=km_plan,
+        )
+        ctx.synchronize()
     trace.record_device(ctx, "nys.basis_kernel", dk, q * q)
 
     # --- the eigendecomposition, on the device, through decomposition/ ---
@@ -2073,9 +2294,13 @@ def _nystroem_fit_core(
     else:
         _nys_gemm_into(ctx, dnorm, dz, dq0, gws, q, q, q, OP_NT)
         ctx.synchronize()
+    if given:
+        _nys_columns(ctx, dz, dnorm, dcols, q, True)  # (dz has been read: its words are free)
+        swap(dz, dnorm)
     trace.record_device(ctx, "nys.normalization", dnorm, q * q)
 
     var norm = _download(ctx, dnorm, q * q)
+    _ = dcols^
     _ = dk^
     _ = na^
     _ = nb^
@@ -2328,11 +2553,14 @@ def _nystroem_transform_dev[out_origin: MutOrigin, //](
     var t1 = Int(perf_counter_ns())
     # The kernel-method entry reads the calling thread's device plan once; the
     # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
-    var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
-    km_kernel_matrix(
-        ctx, kp, dk, dx, dc, n_rows, q, d, na, nb, kws, elem_tpb,
-        plan=km_plan,
-    )
+    if kp.kernel == KM_KERNEL_PRECOMPUTED:
+        ctx.enqueue_copy(dst_buf=dk, src_buf=dx)  # X is the kernel with the fitted rows (d == q)
+    else:
+        var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
+        km_kernel_matrix(
+            ctx, kp, dk, dx, dc, n_rows, q, d, na, nb, kws, elem_tpb,
+            plan=km_plan,
+        )
     ctx.synchronize()
     var t2 = Int(perf_counter_ns())
     trace.record_device(ctx, "nys.cross_kernel", dk, n_rows * q)

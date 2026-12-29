@@ -1005,6 +1005,9 @@ def _put(v: SchemaValue, j: Int, key: String, form: Int, mut b: FnBinding) raise
         return
     if form == SIG_VALUE:
         b.key(key)
+        if key == FN_NEW_MARK and _kind(v, j) == _TREE_DICT:
+            _put_settings(v, j, b)
+            return
         var which = b.value_tensor(v, j, key)
         if which >= 0:
             _mark(FN_VALUE_MARK, b)
@@ -1026,6 +1029,38 @@ def _put(v: SchemaValue, j: Int, key: String, form: Int, mut b: FnBinding) raise
         return
     b.key(key)
     _one_array(v, j, key, b)
+
+
+def _put_settings(v: SchemaValue, j: Int, mut b: FnBinding) raises:
+    """The settings of an estimator the node makes ("@new"), each as `_plain` writes a value, but for A TENSOR GIVEN AS A
+    SETTING (lane w1097; before, refused: "holds a tensor inside a list or a mapping"): {"@value": i}, whose numbers are the
+    setting at each call (autograd/member_node.mojo A SETTING THAT IS A TENSOR). A C caller writes that mark itself, of the
+    tensors it listed. One kind test more a setting, once per construction the caller writes."""
+    b.put(String("{"))
+    var at = j + 1
+    for k in range(_count(v, j)):  # small-loop(one construction's settings)
+        if k > 0:
+            b.put(String(", "))
+        if _kind(v, at) != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: " + b.who + ": the settings are a mapping whose keys are not texts")
+        var name = v.texts[at].copy()
+        json_escape_into(b.body, name)
+        b.put(String(": "))
+        var one = at + 1
+        var which = -1
+        if _kind(v, one) == _TREE_TENSOR:
+            which = b.tensor(v, one, name)
+        elif _kind(v, one) == _TREE_DICT and _count(v, one) == 1:
+            var mark = _member(v, one, FN_VALUE_MARK)
+            if mark >= 0:
+                which = b.of_list(v, mark, name)
+        if which >= 0:
+            _mark(FN_VALUE_MARK, b)
+            b.put(String(which) + "}")
+        else:
+            _ = _plain(v, one, name, b, 1)
+        at = _next(v, one)
+    b.put(String("}"))
 
 
 def _put_items(v: SchemaValue, j: Int, one: FnTaken, mut b: FnBinding) raises:

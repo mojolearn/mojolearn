@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -488,3 +488,3 @@
+         return True
+-    var scale = _as_one(r, kept_psill, table, 0, call.real("psill", 1.0), ones)
++    var scale = _as_one(r, kept_psill, -1, 0, call.real("psill", 1.0), ones)  # SABOTAGE w1097a-fitted-as-made (audit w1097a): the partial sill the model was made with for the fitted one
+     if model == "linear":  # (psill h + nugget: the range is not read)

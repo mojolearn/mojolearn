@@ -54,10 +54,9 @@ CPU-only install. Every stage names the device line it mirrors:
                             feature_map_epilogue_kernel's add, cos, multiply
 
 WHAT IS REFUSED, BY NAME, AS ON THE DEVICE: non-finite or mis-shaped inputs,
-a non-positive gamma where the kernel reads one, a NaN or negative alpha, a
-ridged kernel matrix that does not factor (DEVIATION 1662), an unconverged
-Jacobi, n_components above n_samples or above KM_MAX_BASIS_POOL rows, and a
-non-positive gamma or n_components for the sampler. Precomputed kernels remain refused, matching the device surface. Polynomial
+a non-positive gamma where the kernel reads one, a NaN or negative alpha, an
+unconverged Jacobi, n_components above n_samples or above KM_MAX_BASIS_POOL
+rows, and a non-positive gamma or n_components for the sampler. Polynomial
 degree is passed through and bounded to the same 0..32 interval as the device.
 """
 
@@ -65,7 +64,9 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from kernel_methods.epilogue_cells import krr_weight_cell, rbf_proj_chain, rbf_feature_cell
+from kernel_methods.epilogue_cells import (
+    krr_inverse_value, krr_penalty_groups, krr_target_singular, krr_weight_cell, rbf_proj_chain, rbf_feature_cell,
+)
 # the one pairwise kernel body (lane w530-t4): every kernel cell and epilogue of the host column
 from kernel_methods.kernel_cells import (
     km_chi2_cell, km_dot_cell, exp_kernel_cell, laplacian_rows_cell, poly_epilogue_cell, tanh_epilogue_cell,
@@ -95,7 +96,7 @@ from x_decomp.pca_oracle import (
     host_jacobi_eigh,
     host_sign_flip,
 )
-from gemm.host.identical_gemm import OP_NN, OP_NT, gemm_oracle
+from gemm.host.identical_gemm import OP_NN, OP_NT, OP_TN, gemm_oracle
 from x_decomp.rr import RR_EIGH_SWEEPS, host_eigh_rr
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale_diag
 from gemm.host_gemm_simd import host_gemm_identical
@@ -460,6 +461,94 @@ def kmh_kernel_matrix(
 # ===========================================================================
 
 
+def _kmh_eigh(mut raw: List[Float32], mut vecs: List[Float32], q: Int, who: String) raises -> Int:
+    """`estimator.mojo::_nystroem_device_eigh`: the eigendecomposition of the q x q `raw`, whose diagonal becomes the
+    eigenvalues; `vecs` the sign-flipped eigenvectors, vector c in COLUMN c. Returns the sweeps. `who`: the refusal's
+    first words."""
+    # the device's power-of-two range scale (x_decomp/eigh_scale.mojo),
+    # the diagonal unscaled after the solve
+    var fac = host_es_scale(raw, q)
+    var sweeps = 0
+    comptime if KMH_NYS_RR:
+        # `_nystroem_rr_eigh_idn`: the round-robin rounds, test and budget
+        vecs = List[Float32](length=q * q, fill=Float32(0.0))
+        var rr = host_eigh_rr(raw, vecs, q, RR_EIGH_SWEEPS, Float32(JACOBI_TOL))
+        if not rr[0]:
+            raise Error(
+                who + ": the device Jacobi did not converge in "
+                + String(RR_EIGH_SWEEPS)
+                + " sweeps at n_components = "
+                + String(q)
+            )
+        host_sign_flip(vecs, q)
+        sweeps = rr[1]
+    else:
+        var jac = host_jacobi_eigh(raw, q, JACOBI_SWEEPS, Float32(JACOBI_TOL))
+        vecs = jac.vectors.copy()
+        host_sign_flip(vecs, q)
+        if not jac.converged:
+            raise Error(
+                who + ": the device Jacobi did not converge in "
+                + String(JACOBI_SWEEPS)
+                + " sweeps at n_components = "
+                + String(q)
+                + "; ||offdiag(A)||_F / ||A||_F is still "
+                + String(jac.rel)
+                + " against a tolerance of "
+                + String(JACOBI_TOL)
+            )
+        sweeps = jac.executed
+    host_es_unscale_diag(raw, q, fac)
+    return sweeps
+
+
+def _kmh_least_squares(k: List[Float32], y: List[Float32], n: Int, t: Int) raises -> List[Float32]:
+    """`estimator.mojo::_krr_least_squares`: Q diag(1 / lambda) Q^T y of the ridged matrix `k`, the eigenvalues that are
+    0 beside the largest left out (`krr_inverse_value`)."""
+    var a = k.copy()
+    var q = List[Float32]()
+    _ = _kmh_eigh(a, q, n, String("KernelRidge: the least-squares solution of a singular kernel matrix"))
+    var top = Float32(0.0)
+    for c in range(n):
+        top = max(top, _kmh_singular_value(a[c * n + c]))
+    var inverse = List[Float32](capacity=n)
+    for c in range(n):
+        inverse.append(krr_inverse_value(a[c * n + c], top, n))
+    var part = kmh_scale_rows(host_gemm_identical(q, y, OP_TN, n, t, n), inverse, n, t)
+    return host_gemm_identical(q, part, OP_NN, n, t, n)
+
+
+def _kmh_solve_each(
+    var k: List[Float32], y: List[Float32], n: Int, t: Int, alphas: List[Float32]
+) raises -> List[Float32]:
+    """`estimator.mojo::_krr_solve_each`: one penalty a target, K + alpha_c I factored and solved for column c; the
+    targets of one penalty share its factorization."""
+    var groups = krr_penalty_groups(alphas)
+    var diagonal = List[Float32](capacity=n)
+    for i in range(n):
+        diagonal.append(ftz(k[i * n + i]))
+    var dual = List[Float32](length=n * t, fill=Float32(0.0))
+    for g in range(len(groups)):  # one factorization a penalty (its own loops are the parallel ones)
+        var held = len(groups[g])
+        var penalty = alphas[groups[g][0]]
+        var columns = List[Float32](length=n * held, fill=Float32(0.0))
+        for i in range(n):
+            k[i * n + i] = ftz(diagonal[i] + penalty)
+        for j in range(held):
+            var c = groups[g][j]
+            for i in range(n):
+                columns[i * held + j] = y[i * t + c]
+        var f = chol_host_factor_lower(k, n, Float32(0.0))
+        if f.info != 0:
+            raise krr_target_singular()
+        var solved = chol_host_solve(f, columns, held)
+        for j in range(held):
+            var c = groups[g][j]
+            for i in range(n):
+                dual[i * t + c] = solved[i * held + j]
+    return dual^
+
+
 def kmh_kernel_ridge_fit(
     x: List[Float32],
     y: List[Float32],
@@ -471,13 +560,16 @@ def kmh_kernel_ridge_fit(
     gamma: Float64,
     coef0: Float64,
     alpha: Float32,
-    sw: List[Float32] = List[Float32](),
+    sw: List[Float32],
+    mut info: Int,
+    alphas: List[Float32],
 ) raises -> List[Float32]:
     """`kernel_ridge_fit_host`: form `K` (or take it, kernel='precomputed'),
     weight it (`sw`, the per-row sqrt(sample_weight) factors, empty when
     unweighted), ridge it, factor it, solve it. Returns `dual_coef_`,
-    `n x t` row-major; the fit refuses a non-zero `info` by name
-    (DEVIATION 1662)."""
+    `n x t` row-major; `info` not 0: the matrix did not factor, and the
+    answer is its least-squares solution (DEVIATION 1662). `alphas`: empty, or
+    one penalty a target (`alpha` is then not read)."""
     kmh_validate_matrix(x, n, d, "kernel_ridge X")
     kmh_validate_matrix(y, n, t, "kernel_ridge y")
     var precomputed = kernel == KMH_KERNEL_PRECOMPUTED
@@ -502,9 +594,10 @@ def kmh_kernel_ridge_fit(
                     "kernel_ridge_fit_host: sample weight factor " + String(i)
                     + " is negative or not finite; refused by name"
                 )
-    if alpha != alpha:
+    var each = len(alphas) > 0
+    if not each and alpha != alpha:
         raise Error("kernel_ridge_fit_host: alpha is NaN; refused by name")
-    if alpha < Float32(0.0):
+    if not each and alpha < Float32(0.0):
         raise Error(
             "kernel_ridge_fit_host: alpha must be non-negative, got a"
             " negative value. scikit-learn's own parameter constraint is"
@@ -516,6 +609,12 @@ def kmh_kernel_ridge_fit(
         for i in range(n):
             for j in range(n):
                 k[i * n + j] = krr_weight_cell(k[i * n + j], sw[i], sw[j])
+    if each:
+        info = 0
+        var duals = _kmh_solve_each(k^, kmh_scale_rows(y, sw, n, t) if weighted else y.copy(), n, t, alphas)
+        if weighted:
+            return kmh_scale_rows(duals, sw, n, t)
+        return duals^
     # add_ridge_diag_kernel
     for i in range(n):
         var dv = ftz(k[i * n + i])
@@ -525,20 +624,9 @@ def kmh_kernel_ridge_fit(
     # solve calls it; the host factorization's ridge step at +0.0 leaves
     # every positive diagonal entry's bits as they are.
     var f = chol_host_factor_lower(k, n, Float32(0.0))
-    if f.info != 0:
-        raise Error(
-            "kernel_ridge_fit_host: the ridged kernel matrix K + alpha I is"
-            " NOT positive definite (info="
-            + String(f.info)
-            + ", the leading minor of order "
-            + String(f.info)
-            + " failed). kernel="
-            + kmh_kernel_name(kernel)
-            + ", n_samples="
-            + String(n)
-            + ". Raise alpha."
-        )
-    var dual = chol_host_solve(f, kmh_scale_rows(y, sw, n, t) if weighted else y.copy(), t)
+    info = f.info
+    var target = kmh_scale_rows(y, sw, n, t) if weighted else y.copy()
+    var dual = chol_host_solve(f, target, t) if info == 0 else _kmh_least_squares(k, target, n, t)
     _ = f^
     if weighted:
         return kmh_scale_rows(dual, sw, n, t)
@@ -642,6 +730,24 @@ def _kmh_eigen_order(values: List[Float32], q: Int) -> List[Int]:
     return order^
 
 
+def _kmh_columns(a: List[Float32], cols: List[Int32], q: Int, back: Bool) -> List[Float32]:
+    """`estimator.mojo::nys_columns_kernel`: the columns of a q x q matrix in the basis rows' order, or out of it.
+    The rows across the host's cores."""
+    var moved = List[Float32](length=q * q, fill=Float32(0.0))
+    var dst = host_list_ptr(moved)
+
+    def _row(i: Int) {imm a, imm cols, imm dst, imm q, imm back}:
+        for j in range(q):
+            var c = Int(cols[j])
+            if back:
+                dst.unsafe_store(i * q + c, a[i * q + j])
+            else:
+                dst.unsafe_store(i * q + j, a[i * q + c])
+
+    host_parallelize(_row, q, q * q)
+    return moved^
+
+
 def kmh_nystroem_fit(
     x: List[Float32],
     n: Int,
@@ -655,7 +761,13 @@ def kmh_nystroem_fit(
 ) raises -> KmhNystroem:
     """`nystroem_fit_host`, step for step."""
     kmh_validate_matrix(x, n, d, "nystroem X")
-    kmh_validate_kernel(kernel, degree, gamma, coef0, "nystroem")
+    var given = kernel == KMH_KERNEL_PRECOMPUTED
+    if not given:
+        kmh_validate_kernel(kernel, degree, gamma, coef0, "nystroem")
+    elif d != n or q != n:
+        # `nys_validate_kernel`, scikit-learn's words
+        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(q) + ", "
+            + String(d) + ") for " + String(q) + " indexed.")
 
     var basis = km_basis_indices(seed, n, q)
     var comp = List[Float32]()
@@ -664,42 +776,10 @@ def kmh_nystroem_fit(
         for f in range(d):
             comp.append(x[srow * d + f])
 
-    var raw = kmh_kernel_matrix(kernel, degree, gamma, coef0, comp, comp, q, q, d)
-    # the device's power-of-two range scale (x_decomp/eigh_scale.mojo),
-    # the diagonal unscaled after the solve
-    var fac = host_es_scale(raw, q)
+    var raw = _kmh_columns(comp, basis, q, False) if given else (
+        kmh_kernel_matrix(kernel, degree, gamma, coef0, comp, comp, q, q, d))
     var vecs = List[Float32]()
-    var sweeps = 0
-    comptime if KMH_NYS_RR:
-        # `_nystroem_rr_eigh_idn`: the round-robin rounds, test and budget
-        vecs = List[Float32](length=q * q, fill=Float32(0.0))
-        var rr = host_eigh_rr(raw, vecs, q, RR_EIGH_SWEEPS, Float32(JACOBI_TOL))
-        if not rr[0]:
-            raise Error(
-                "nystroem_fit_host: the device Jacobi did not converge in "
-                + String(RR_EIGH_SWEEPS)
-                + " sweeps at n_components = "
-                + String(q)
-            )
-        host_sign_flip(vecs, q)
-        sweeps = rr[1]
-    else:
-        var jac = host_jacobi_eigh(raw, q, JACOBI_SWEEPS, Float32(JACOBI_TOL))
-        vecs = jac.vectors.copy()
-        host_sign_flip(vecs, q)
-        if not jac.converged:
-            raise Error(
-                "nystroem_fit_host: the device Jacobi did not converge in "
-                + String(JACOBI_SWEEPS)
-                + " sweeps at n_components = "
-                + String(q)
-                + "; ||offdiag(A)||_F / ||A||_F is still "
-                + String(jac.rel)
-                + " against a tolerance of "
-                + String(JACOBI_TOL)
-            )
-        sweeps = jac.executed
-    host_es_unscale_diag(raw, q, fac)
+    var sweeps = _kmh_eigh(raw, vecs, q, String("nystroem_fit_host"))
 
     var values_raw = List[Float32]()
     var mags = List[Float32]()
@@ -740,6 +820,8 @@ def kmh_nystroem_fit(
         norm = host_gemm_identical(z, vt_ord, OP_NT, q, q, q)
     else:
         norm = host_gemm_identical(z, vecs_ord, OP_NT, q, q, q)
+    if given:
+        norm = _kmh_columns(norm, basis, q, True)
 
     _ = raw^
     return KmhNystroem(comp^, basis^, norm^, values^, vecs_ord^, sweeps)
@@ -760,6 +842,8 @@ def kmh_nystroem_transform(
     """`nystroem_transform_host`: `K(X, components) @ normalization.T`
     (DEVIATION 1674). `m x q` row-major."""
     kmh_validate_matrix(x, m, d, "nystroem transform X")
+    if kernel == KMH_KERNEL_PRECOMPUTED:  # X is the kernel with the fitted rows (d == q)
+        return host_gemm_identical(x, normalization, OP_NT, m, q, q)
     kmh_validate_kernel(kernel, degree, gamma, coef0, "nystroem")
     var k = kmh_kernel_matrix(kernel, degree, gamma, coef0, x, components, m, q, d)
     return host_gemm_identical(k, normalization, OP_NT, m, q, q)

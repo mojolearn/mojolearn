@@ -1,0 +1,10 @@
+diff --git a/solver/impl/cd_fast.mojo b/solver/impl/cd_fast.mojo
+--- a/solver/impl/cd_fast.mojo
++++ b/solver/impl/cd_fast.mojo
+@@ -737,5 +737,5 @@
+     var sq = squared.unsafe_load(ci)
+     var c = old * (sq - l2_alpha)
+-    for rank in range(Int(owners_in)):
++    for rank in range(min(1, Int(owners_in))):  # SABOTAGE w1099-cd-rows-first-rank: the other devices' rows are lost
+         c += parts.unsafe_load(rank)
+     var fresh = Float32(0.0)

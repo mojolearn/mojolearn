@@ -508,6 +508,9 @@ DIRECT = {"X": "x", "y": "y", "sample_weight": "weights"}
 #: ABI 14: "feature_names_in", the caller's column names in Python's convention; "feature_names_by_name", R's, matched by
 #: name): no method declares them, so a case's call may give them whatever the manifest says
 RESERVED_KEYWORDS = {"feature_names_in", "feature_names_by_name"}
+#: the reserved INT keyword of a fit through mojolearn_member_call_named: the count of classes its y's int32 codes are of
+#: (capi/mojolearn_core_capi.mojo `_take_classes`); no method declares it
+CLASSES_KEYWORD = "__classes__"
 #: MOJOLEARN_CLASSES_LABELS: a fit's y of class codes given as the caller's labels, encoded by the core
 CLASSES_LABELS = -1
 #: MOJOLEARN_CLASSES_GIVEN: a fit's y as the caller holds it, its role decided by the core

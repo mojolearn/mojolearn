@@ -166,6 +166,9 @@ from neighbors.neighbors_knn_run import (
     knn_check_metric_input, knn_check_width, knn_refuse_metric_status, KNN_DIST_COSINE, KNN_DIST_JS,
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_HOME_HOST, MEMBER_FIT_OPTIONS
+from core.member_abi import MEMBER_CW_GIVEN  # an outlier_label inside another estimator (`_radius_tables`)
+from core.member_family_dummy import DUMMY_CONSTANT_WEIGHT
+from core.step_words import StepWords
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
@@ -177,6 +180,7 @@ from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
 # public kneighbors / radius_neighbors (moved typed Mojo, core/parallel_neighbor_worker_run.mojo).
 from neighbors.neighbors_knn_run import (
     KNN_DIST_L2_SQRT_EXPANDED, KNN_DIST_L2_SQRT_UNEXPANDED, KNN_DIST_L1, KNN_DIST_LINF, KNN_DIST_LP,
+    KNN_DIST_BRAY_CURTIS, KNN_DIST_CANBERRA, KNN_DIST_HAVERSINE, knn_check_haversine_columns,
 )
 from parallel.parallel_neighbor_worker_run import (
     neighbor_features_admit, neighbor_k_admit, neighbor_filled_admit, neighbor_radius_admit, neighbor_sort_admit,
@@ -338,7 +342,8 @@ comptime _EFFECTIVE_SEUCLIDEAN = 9
 comptime _EFFECTIVE_MAHALANOBIS = 10
 #: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
 #: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
-#: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
+#: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25; and the
+#: metrics only a ball tree searches within a radius, lane w1096: canberra 8, haversine 13, braycurtis 14), so the
 #: member keeps the name the caller chose for `effective_metric_` (scikit-learn's value is the caller's metric, or
 #: 'manhattan' / 'euclidean' for minkowski at p = 1 / 2: bindings/radius_estimators_door.mojo `_effective_metric`).
 comptime _COVER_BITS = 15
@@ -346,6 +351,9 @@ comptime _COVER_BITS = 15
 comptime _EFFECTIVE_EUCLIDEAN = 0
 comptime _EFFECTIVE_MANHATTAN = 4
 comptime _EFFECTIVE_MINKOWSKI = 8
+comptime _EFFECTIVE_CANBERRA = 11
+comptime _EFFECTIVE_BRAYCURTIS = 12
+comptime _EFFECTIVE_HAVERSINE = 13
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -626,7 +634,23 @@ def _effective_metric_code(spelled: Int, p: Float64) -> Int:
         return variant  # euclidean 0, l2 1
     if cover == KNN_DIST_L1:
         return 2 + variant  # cityblock, l1, manhattan, taxicab
+    if cover == KNN_DIST_CANBERRA:
+        return _EFFECTIVE_CANBERRA
+    if cover == KNN_DIST_BRAY_CURTIS:
+        return _EFFECTIVE_BRAYCURTIS
+    if cover == KNN_DIST_HAVERSINE:
+        return _EFFECTIVE_HAVERSINE
     return 6 + variant  # chebyshev, linf
+
+
+@always_inline
+def _ball_tree_only(slot: _SlotPtr) -> Bool:
+    """A radius estimator (kinds 4 and 5) under a metric whose radius search is a ball tree's alone: the radius search's
+    own pass has no distance for it (lane w1096)."""
+    if slot[].kind != NB_KIND_RADIUS_CLASSIFIER and slot[].kind != NB_KIND_RADIUS_REGRESSOR:
+        return False
+    var code = slot[].rbc_metric
+    return code == KNN_DIST_CANBERRA or code == KNN_DIST_HAVERSINE or code == KNN_DIST_BRAY_CURTIS
 
 
 def knn_effective_metric_code(code: Int, p: Float64) -> Int:
@@ -754,10 +778,15 @@ def _search_admit(slot: _SlotPtr) raises:
     """THE TREE ROUTE at the start of a fit: a tree named with a metric its tree does not search is refused by name
     (the k-NN kinds search their brute-force code, the radius kinds the radius search's: both are the tree module's
     distance codes), before the state is touched. At FIT, as scikit-learn checks its parameters (round r27c: it was
-    refused at construction, where set_params(algorithm=...) before set_params(metric=...) could not pass). One
-    compare for 'auto' and brute force."""
+    refused at construction, where set_params(algorithm=...) before set_params(metric=...) could not pass). A radius
+    estimator named 'brute' under a metric only a ball tree searches within a radius is refused here too (lane w1096),
+    never answered by the tree. A few compares a fit for 'auto' and brute force."""
     var algorithm = slot[].search.algorithm
     if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
+        if algorithm == NEIGHBOR_ALGORITHM_BRUTE and _ball_tree_only(slot):
+            raise Error("ValueError: mojolearn " + _name(slot) + ": Metric '" + _brute_metric_name(slot[].rbc_metric)
+                + "' not valid for algorithm='brute' within a radius: a ball tree searches it. Pass "
+                + "algorithm='ball_tree' (or 'auto') for this metric")
         return
     var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
     var fingerprint = _fp_state(slot)
@@ -819,10 +848,13 @@ def _radius_kind(slot: _SlotPtr, queries: Int) -> Int:
     `_search_kind`'s answer, and under 'auto' the tree for a metric that pass has no distance for and a tree has
     (canberra, braycurtis, minkowski below p = 1): 'auto' is the library's choice, scikit-learn's 'auto' answers these
     metrics, and the pass can only refuse them (`_rbc_refuse`; lane w773: it refused them under a tree's own name too).
+    The radius estimators the same (lane w1096: canberra, braycurtis and haversine, which they refused).
     A few compares a radius call; the answer is the tree module's exact one."""
     var kind = _search_kind(slot, 1, queries)
-    if kind != NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm != NEIGHBOR_ALGORITHM_AUTO or slot[].kind >= 3:
+    if kind != NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm != NEIGHBOR_ALGORITHM_AUTO:
         return kind
+    if slot[].kind >= 3:
+        return NEIGHBOR_ALGORITHM_BALL_TREE if _ball_tree_only(slot) else kind
     var lacks = slot[].rbc_metric < 0 or (slot[].rbc_metric == KNN_DIST_LP and slot[].metric_arg < 1.0)
     if lacks and not slot[].fp and neighbor_tree_serves(NEIGHBOR_ALGORITHM_BALL_TREE, slot[].metric):
         return neighbor_auto_kind(slot[].metric)
@@ -1431,6 +1463,8 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _search_admit(slot)  # the tree word against the metric, scikit-learn's refusal at fit, before anything changes
+    if slot[].metric == KNN_DIST_HAVERSINE:
+        knn_check_haversine_columns(_name(slot), slot[].metric, call[].x.cols)
     _reports_reset(slot)  # the query reports and the radius RESULT go with the previous fit (every form)
     _csr_drop(slot)
     # MEMBER_FIT_OPTIONS on a fit is the schema's fit option words (word 0: leaf_size, `_search_fit`). Round r27c: the
@@ -1565,11 +1599,26 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
         # (`imported` False) reads that block and keeps a copy (`outlier_given`, which the walk saves); an IMPORT
         # (a loaded model, a hand-over, a set_params carry) reads the copy its walk brought back (leftovers2: it read
         # the fit-only block there, so a load with a given outlier_label was refused)
-        if not imported:
+        if not imported and outputs == 1 and (call[].flags & MEMBER_CW_GIVEN) != 0:
+            # inside another estimator: the table its label was matched into, one word a class of this fit
+            # (core/member_plan_cw.mojo `member_nested_class_dict`: DUMMY_CONSTANT_WEIGHT marks the label's class; a
+            # label that is no class was refused there)
+            var classes = slot[].class_off[1] - slot[].class_off[0]
+            if call[].y_given.rows * call[].y_given.cols != classes or not call[].y_given.dense_host(MEMBER_F32):
+                raise Error("TypeError: a " + _name(slot) + " member reads its outlier_label's class as one float32 word a "
+                    + "class")
+            var table = StepWords[DType.float32](call[].y_given.data)
+            var code = -1
+            for c in range(classes):  # small-loop(the classes)
+                if table.load(c) == Float32(DUMMY_CONSTANT_WEIGHT):
+                    code = c
+            if code < 0:
+                raise Error("ValueError: " + _name(slot) + ": the outlier_label is no class of this fit")
+            slot[].outlier_given = [Int32(code), Int32(code)]
+        elif not imported:
             if call[].array_count != 1 or call[].arrays == 0:
-                raise Error("NotImplementedError: " + _name(slot) + "(outlier_label=...) is supported when it is fitted "
-                    + "itself, where the label is matched to the classes of y, not inside another estimator, a search or a "
-                    + "cross-validation; use outlier_label=None or 'most_frequent' there")
+                raise Error("NotImplementedError: " + _name(slot) + "(outlier_label=...) inside another estimator is one "
+                    + "label of a y of one column; use outlier_label=None or 'most_frequent' for several outputs there")
             var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
                 Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
             slot[].outlier_given = List[Int32](length=2 * outputs, fill=Int32(0))
@@ -2323,8 +2372,7 @@ def _brute_metric_name(code: Int) -> String:
         return String("braycurtis")
     if code == KNN_DIST_JS:
         return String("jensenshannon")
-    if code == 13:
-        # fast-kernels2: haversine, a fast library's brute-force row
+    if code == KNN_DIST_HAVERSINE:
         return String("haversine")
     return String("code ") + String(code)
 
@@ -3483,6 +3531,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     _search_admit(slot)  # (a model file that pairs a tree word with a metric no tree searches)
+    if slot[].metric == KNN_DIST_HAVERSINE:
+        knn_check_haversine_columns(estimator, slot[].metric, slot[].features)  # (or haversine with other columns)
     var cells = slot[].rows * slot[].features  # the float32 words of the points
     if slot[].fp and slot[].fp_metric != FP_MINMAX:
         cells = max((cells + 3) // 4, 1)  # (packed bytes)

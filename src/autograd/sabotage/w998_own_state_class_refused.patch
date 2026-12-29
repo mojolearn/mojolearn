@@ -2,7 +2,7 @@
 +++ b/autograd/member_node.mojo
 @@ -770,5 +770,5 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
              target.state = Int(own.handles[0])
-             target.family = families[len(families) - 1]
+             target.family = member_state_find(target.state)[].family  # (lane w1098: a rebuilt one is not in `families`)
 -        if _class_word(verify_c_state_class(target.state)) != target.class_word:
 +        if _class_word(verify_c_state_class(target.state)) == target.class_word:  # SABOTAGE w998-own-state-class-refused
              raise Error("TypeError: Session.function: " + name + ": the object given is a "

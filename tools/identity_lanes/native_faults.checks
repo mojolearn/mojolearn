@@ -1388,6 +1388,10 @@ checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_random_repeat.
 # column as its diagonal (device); Lasso / ElasticNet precompute given as an array in a fast library built with
 # MOJOLEARN_CD_FAST_GRAM_SWEEPS. Caught by cd_routes_device test_covariance_form_reads_a_given_matrix
 checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_diagonal.patch
+# faults-w1099-cd-rows-first-rank: solver/impl/cd_fast.mojo cd_rows_step_kernel reads the first device's dot only (device);
+# Lasso / ElasticNet precompute=False over several devices in a fast library. Caught by cd_routes_device
+# test_row_sweeps_over_several_ranks
+checks/native_tests/cd_routes_device.mojo	solver/sabotage/w1099_cd_rows_first_rank.patch
 # faults-w964-enetcv-fast-cyclic: x_linear/enetcv_fast.mojo _cd_block[True] visits the coordinates in the cyclic order
 # (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
 # test_fast_lassocv_draws_its_coordinates
@@ -3141,3 +3145,13 @@ checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092b_listed_
 # w1092b-lfdr-chunks-apart: core/lfdr_words.mojo lf_keep_unit keeps every corner of each chunk's own hull (both columns; more
 # than 16384 p-values). test_local_false_discovery_rates FAILS (the set of three chunks)
 checks/native_tests/x_prep_stats_tests_check.mojo	core/sabotage/w1092b_lfdr_chunks_apart.patch
+# w1098-report-on-the-callers-object: autograd/program_save.mojo runs a save's report on the program itself, so an estimator of
+# the caller's own that the program changes is left fitted on the report's made-up inputs (both columns).
+# program_states_check test_an_object_the_program_changes FAILS, a LINKED driver
+tests/native/program_states_check.mojo	autograd/sabotage/w1098_report_on_the_callers_object.patch
+# w1098-table-length-unheld: autograd/program_table.mojo program_record_start takes an entry's length as the file says it
+# (both columns). program_table_check test_damaged_tables_are_refused FAILS
+checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098_table_length_unheld.patch
+# w1098a-versions-unread: autograd/program_states.mojo _build makes a file's states without asking first which library wrote
+# them (both columns). program_table_check test_a_state_of_another_release_is_refused FAILS
+checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098a_versions_unread.patch

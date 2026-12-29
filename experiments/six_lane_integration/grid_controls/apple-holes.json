@@ -3,28 +3,13 @@
  "lane": "apple-holes",
  "branch": "lane/apple-holes",
  "head": "97e02b4bb",
- "controls": {
-  "gmm_fast_ff_cov": {
-   "define": "MOJOLEARN_GMM_FAST_FF_COV_OFF",
-   "kind": "switch",
-   "arms": {
-    "on": [],
-    "off": [
-     "MOJOLEARN_GMM_FAST_FF_COV_OFF"
-    ]
-   },
-   "default": "on",
-   "source": [
-    "mixture/checks/mstep.mojo:1081",
-    "mixture/ff_fast.mojo:1"
-   ],
-   "binding": "_mojolearn_mixture (FAST, Apple)",
-   "bits_change": true,
-   "status": "new",
-   "note": "FAST + Apple, d <= 32: GaussianMixture covariance accumulated (Dot2) and precision Cholesky factored in float-float, reg_covar added exactly; float32 dropped the ridge on variances >= 8 and failed taxi with ill-defined covariance. A/B on M3: gmm taxi + istella, speed and held-out mean log-likelihood."
-  }
- },
+ "controls": {},
  "removed": [
+  {
+   "define": "MOJOLEARN_GMM_FAST_FF_COV_OFF",
+   "control": "gmm_fast_ff_cov",
+   "reason": "DELETED 2026-12-29 (lane/w1099): old path beside a default, no A/B recorded in the four weeks since fast reopened (2026-11-22); its float32 covariance dropped the ridge on variances >= 8 and refused taxi as ill-defined; the float-float default stays; code recoverable at cfa2f79dec; patch experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch"
+  },
   {
    "define": "MOJOLEARN_IDN_MCD_CHOL",
    "control": "mcd_chol",

@@ -139,7 +139,7 @@ def _host_row_norm_halving_ptr(a: HostF32Ptr, row: Int, d: Int) -> Float32:
 
 
 def _host_row_norm_halving_sqrt(a: List[Float32], row: Int, d: Int) -> Float32:
-    """`cosine_row_norm_kernel` replayed: the SAME halving fold as above,
+    """`row_norm_kernel` at `take_sqrt = 1` replayed: the SAME halving fold as above,
     then the zero clamp and `identical_sqrt`. The TRUE L2 norm, which is
     what `rowNorm<L2Norm, true>(..., raft::sqrt_op{})` gives cosine
     (`distance.cuh:215-216`) and NOT the squared norm the expanded L2 arm
