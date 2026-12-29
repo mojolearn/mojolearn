@@ -93,7 +93,7 @@ from core.member_device_io import (
 )
 from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
 from core.member_device_io import member_handoff_free, member_handoff_put, member_slot_asked
-from core.resident_upload_count import handoff_crossings, handoff_host_blocks
+from core.resident_upload_count import handoff_crossings_at, handoff_host_blocks_at
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2_weighted
@@ -591,7 +591,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             if not texts and device and at.fit_slot and (at.mask & MEMBER_FIT_OUTPUT_SLOT) != 0:
                 cur = member_fit_slotted(plan, fit, slots)
             else:
-                held.append(member_fit_answered(plan, fit))
+                held.append(member_fit_answered(plan, fit, chain.counts))
         elif asked and own:
             _answer_slot(member_fit_slotted(plan, fit, slots), slots, call, out)
         else:
@@ -608,7 +608,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
                     raise Error("TypeError: a Pipeline member leaves no answer of a table with texts on a device")
                 else:
                     _answer_slot(member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, True, out.blocks,
-                                                     slots), slots, call, out)
+                                                     slots, chain.counts), slots, call, out)
         elif fit.fit_output != 0:
             call.out_cols = fit.out_cols
         elif sunk:
@@ -627,10 +627,10 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
     comptime if texts:
-        cur = member_step_texts(plan, fit.state, call, out.blocks)
+        cur = member_step_texts(plan, fit.state, call, out.blocks, chain.counts)
     else:
         cur = member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, device and at.fit_slot,
-                                  out.blocks, slots)
+                                  out.blocks, slots, chain.counts)
     member_step_no_column(cur, plans[chain.steps[i + 1].plan])
 
 
@@ -644,8 +644,10 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
     var cur = call.x if member_is_handoff(call.x) else MemberMatrix(call.x.data, call.x.rows, call.x.cols)
     # `execution_` (PIPE_RAN_*): the two counters read around the fit, on a GPU route alone
     out.counted = last >= 0 and plans[chain.steps[0].plan].route.device != DEVICE_CPU
-    var blocks = handoff_host_blocks() if out.counted else 0
-    var crossings = handoff_crossings() if out.counted else 0
+    # (lane w1086a2: read at the address the chain keeps, `MemberChain.counts`; before, four lookups of the table by name
+    # a fit)
+    var blocks = handoff_host_blocks_at(chain.counts) if out.counted else 0
+    var crossings = handoff_crossings_at(chain.counts) if out.counted else 0
     # THE DEVICE HAND-OFF (module note): the training blocks between GPU steps are slots, freed when the fit returns
     var device = member_chain_on_device(chain, plans)
     var slots = List[MemberHandoff]()
@@ -681,7 +683,8 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
             pass  # (the words below say it)
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
     if out.counted:
-        out.ran = [Int32(handoff_host_blocks() - blocks), Int32(handoff_crossings() - crossings)]
+        out.ran = [Int32(handoff_host_blocks_at(chain.counts) - blocks),
+                   Int32(handoff_crossings_at(chain.counts) - crossings)]
     if member_slot_asked(call.dst):
         # the slot is the caller's from here (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT); none for an answer of no word
         if out.answer.given():
@@ -871,7 +874,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
     try:
         if texts and last > 0:
-            cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks)
+            cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks, chain.counts)
             member_step_no_column(cur, plans[chain.steps[1].plan])
             start = 1
         for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
@@ -879,7 +882,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var to_device = last_slot if i + 1 == last else (device and at.call_slot)
             cur = member_step_through(plans[at.plan], states[at.plan], at.mask, MEMBER_OP_TRANSFORM, cur, to_device,
-                                      blocks, slots)
+                                      blocks, slots, chain.counts)
             member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         ref plan = plans[u]
         if final_op != operation:
@@ -939,7 +942,8 @@ def pipe_inverse(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], m
     var i = chain.last()
     while i > 0:  # driver-loop: over the fitted steps after the first, in reverse (serial by nature)
         var w = chain.steps[i].plan
-        cur = member_step_through(plans[w], states[w], 0, MEMBER_OP_INVERSE_TRANSFORM, cur, False, blocks, slots)
+        cur = member_step_through(plans[w], states[w], 0, MEMBER_OP_INVERSE_TRANSFORM, cur, False, blocks, slots,
+                                  chain.counts)
         i -= 1
     var u = chain.steps[0].plan
     var inner = member_call_staged(plans[u], states[u])
