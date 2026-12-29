@@ -37,7 +37,6 @@ from mixture.checks.estep import (
     meanll_kernel,
     gmm_meanll_launch,
 )
-from mixture.checks.gmm_sabotage import GMM_SAB_NONE
 
 
 def gmm_device_plan() raises -> DevicePlan:
@@ -129,7 +128,6 @@ def gmm_e_step_dispatch(
     mut x: DeviceBuffer[DType.float32],
     mut means: DeviceBuffer[DType.float32],
     prec_input: DeviceBuffer[DType.float32],
-    linv_input: DeviceBuffer[DType.float32],
     mut log_det_chol: DeviceBuffer[DType.float32],
     mut log_weights: DeviceBuffer[DType.float32],
     mut scratch: DeviceBuffer[DType.float32],
@@ -147,7 +145,6 @@ def gmm_e_step_dispatch(
     tag: String,
     elem_tpb: Int = GMM_ELEM_TPB,
     row_tpb: Int = GMM_ROW_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     keep_addr: Int = 0,
 ) raises:
     """Reads the device plan once and runs the planned overload below."""
@@ -157,7 +154,6 @@ def gmm_e_step_dispatch(
         x,
         means,
         prec_input,
-        linv_input,
         log_det_chol,
         log_weights,
         scratch,
@@ -175,7 +171,6 @@ def gmm_e_step_dispatch(
         tag,
         elem_tpb,
         row_tpb,
-        sabotage,
         keep_addr,
     )
 
@@ -186,7 +181,6 @@ def gmm_e_step_dispatch(
     mut x: DeviceBuffer[DType.float32],
     mut means: DeviceBuffer[DType.float32],
     prec_input: DeviceBuffer[DType.float32],
-    linv_input: DeviceBuffer[DType.float32],
     mut log_det_chol: DeviceBuffer[DType.float32],
     mut log_weights: DeviceBuffer[DType.float32],
     mut scratch: DeviceBuffer[DType.float32],
@@ -204,7 +198,6 @@ def gmm_e_step_dispatch(
     tag: String,
     elem_tpb: Int = GMM_ELEM_TPB,
     row_tpb: Int = GMM_ROW_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     keep_addr: Int = 0,
 ) raises:
     """`gmm_e_step`, or its row-sharded form when MOJOLEARN_GMM_DEVICE_COUNT > 1.
@@ -217,13 +210,11 @@ def gmm_e_step_dispatch(
     var count = gmm_device_count(dplan)
     if count == 1 or n < 2:
         gmm_e_step(
-            ctx, x, means, prec_input, linv_input, log_det_chol, log_weights,
+            ctx, x, means, prec_input, log_det_chol, log_weights,
             scratch, gws, mahal, wlp, rowmax, lse, logresp, meanll, n, d,
-            ncomp, trace, tag, elem_tpb, row_tpb, sabotage, keep_addr,
+            ncomp, trace, tag, elem_tpb, row_tpb, keep_addr,
         )
         return
-    if sabotage != GMM_SAB_NONE:
-        raise Error("parallel GaussianMixture E-step does not execute sabotage probes")
     comptime if STEP_PHASE_TIMERS:
         raise Error("parallel GaussianMixture cannot use process-global GEMM phase counters")
     if n <= 0 or d <= 0 or ncomp <= 0:
@@ -267,11 +258,10 @@ def gmm_e_step_dispatch(
         ref shard = shards[rank]
         var quiet = IdentityTrace.disabled()
         gmm_e_step(
-            shard.ctx, shard.x, shard.means, shard.prec, shard.prec,
+            shard.ctx, shard.x, shard.means, shard.prec,
             shard.log_det_chol, shard.log_weights, shard.scratch, shard.gws,
             shard.mahal, shard.wlp, shard.rowmax, shard.lse, shard.logresp,
             shard.meanll, shard.rows, d, ncomp, quiet, tag, elem_tpb, row_tpb,
-            GMM_SAB_NONE,
         )
     # Gather exact bytes into original row positions, owner by owner.
     for rank in range(active):

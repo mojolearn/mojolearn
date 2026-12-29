@@ -85,8 +85,6 @@ _SABOTAGE = ("verify sabotage kernel, raw stdlib math broken ON PURPOSE so the n
 APPROX_ALLOW = (
     (re.compile(r"^hierarchy_checks_sabotage_tile"), _SABOTAGE.format("hierarchy/checks/sabotage_tile.mojo")),
     (re.compile(r"^cholesky_checks_chol_sabotage"), _SABOTAGE.format("cholesky/checks/chol_sabotage.mojo")),
-    (re.compile(r"^gaussian_process_checks_gp_sab"), _SABOTAGE.format("gaussian_process/checks/gp_sabotage.mojo")),
-    (re.compile(r"^kernel_methods_checks_km_sabot"), _SABOTAGE.format("kernel_methods/checks/km_sabotage.mojo")),
 )
 #: A PTX function header (`.entry` kernel or `.func` device function, optional return parameter list).
 _FUNC = re.compile(rb"^[ \t]*(?:\.(?:visible|weak|extern)[ \t]+)*\.(?:entry|func)[ \t]+(?:\([^)]*\)[ \t]*)?([\w$.]+)",

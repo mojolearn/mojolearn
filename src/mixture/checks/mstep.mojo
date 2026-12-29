@@ -64,8 +64,8 @@ input data."
 
 HERE: the same refusal, by name, carrying the ITERATION, the COMPONENT and
 LAPACK's `info`. The component is NOT silently reset, NOT re-seeded, and NOT
-given a fallback covariance. `GMM_SAB_COLLAPSE_RESET` is the arm that does
-reset it, and it exists so the gate can be shown to see the difference.
+given a fallback covariance (the fault arm that does reset it is
+mixture/sabotage/w1084_gmm_collapse_reset.patch).
 
 WHY: **a fit that succeeds on one vendor and fails on another is the worst
 outcome this lane can produce.** The failure is decided by a float
@@ -94,9 +94,8 @@ one that already has an owner: `chol_logdet`'s own docstring says it exists
 so that "a GP, a KRR and a GMM cannot each invent one", and this is the GMM.
 Taking the diagonal spelling instead would put a second `log` fold in the
 tree (IDENTITY_PATHS rows 12 and 21) for a quantity that already has a pinned
-one. `GMM_SAB_LOGDET_FROM_DIAG` drives their spelling so the check can show
-that the choice moves bits and is therefore a decision rather than a
-preference.
+one. Their spelling is the fault arm
+mixture/sabotage/w1084_gmm_logdet_from_diag.patch.
 ==========================================================================
 """
 
@@ -152,18 +151,6 @@ from mixture.checks.estep import (
     gmm_ten_eps,
     set_identity_kernel,
     transpose_square_kernel,
-)
-from mixture.checks.gmm_sabotage import (
-    GMM_SAB_COLLAPSE_RESET,
-    GMM_SAB_COV_PRESCALE,
-    GMM_SAB_LOGDET_FROM_DIAG,
-    GMM_SAB_NK_DESCENDING,
-    GMM_SAB_NONE,
-    GMM_SAB_NO_FTZ_RESP,
-    sabotage_center_scale_kernel,
-    sabotage_logdet_from_diag_kernel,
-    sabotage_nk_kernel,
-    sabotage_resp_exp_kernel,
 )
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -246,9 +233,9 @@ def resp_exp_kernel(
     belong to gets a `log_resp` of a few hundred negative, and `exp` of that
     lands in the subnormal range before it reaches zero. On a
     denormal-honoring column those values survive into `nk` and into the
-    covariance; on a flushing one they are zero. `GMM_SAB_NO_FTZ_RESP` is the
-    arm, and it is expected INERT on Apple and to move bits on NVIDIA and
-    AMD, which is recorded rather than claimed.
+    covariance; on a flushing one they are zero. Under IDENTICAL
+    `portable_expf` flushes its own result, so no input shows this flush
+    alone and it has no fault arm.
     """
     var n = Int(n_in)
     var ncomp = Int(ncomp_in)
@@ -1669,7 +1656,6 @@ def cov_finish_kernel(
     d_in: Int32,
     kcomp_in: Int32,
     reg_covar: Float32,
-    divide_in: Int32,
 ):
     """`cov_k = raw / nk[k]`, then `+ reg_covar` on the DIAGONAL ONLY.
     `_estimate_gaussian_covariances_full:195-196`, in their order.
@@ -1680,12 +1666,6 @@ def cov_finish_kernel(
     a lot of mass than in one with little -- and `reg_covar` would stop
     meaning what scikit-learn's `reg_covar` means. Adding it to every cell
     rather than the diagonal is a different matrix entirely.
-
-    `divide_in` is 0 only for `GMM_SAB_COV_PRESCALE`, which moves the
-    division into the responsibility before the accumulation. It is a kernel
-    ARGUMENT rather than a second kernel because the arm changes WHICH
-    roundings happen and not which cells are written, and a second copy of
-    this kernel would have to be kept in step with this one by hand.
     """
     var d = Int(d_in)
     var kc = Int(kcomp_in)
@@ -1694,9 +1674,7 @@ def cov_finish_kernel(
         return
     var a = idx // d
     var b = idx % d
-    var v = ftz(raw.unsafe_load(idx))
-    if Int(divide_in) != 0:
-        v = ftz(identical_div(v, ftz(nk.unsafe_load(kc))))
+    var v = ftz(identical_div(ftz(raw.unsafe_load(idx)), ftz(nk.unsafe_load(kc))))
     if a == b:
         v = ftz(v + reg_covar)
     cov.unsafe_store(kc * d * d + idx, v)
@@ -1705,34 +1683,6 @@ def cov_finish_kernel(
 # Tried 2026-10-08 (MOJOLEARN_IDN_GMM_COV_SYM, run ge123e6f9): covariance as a two-GEMM cover of the upper triangle, mirrored;
 # NV/AMD gmm taxi 1.838/1.452, istella 0.966/0.978; taxi mean log-likelihood -0.78% -> slower and worse, deleted.
 # Code recoverable at main ad7ed2370; row in docs/apple-fast/EXPERIMENTS.md.
-def cov_reset_identity_kernel(
-    cov: MutPointer[Float32, MutAnyOrigin],
-    d_in: Int32,
-    kcomp_in: Int32,
-):
-    """`GMM_SAB_COLLAPSE_RESET`'s kernel: overwrite a collapsed component's
-    covariance with the identity and carry on.
-
-    There is NO production counterpart, on purpose. This is the thing a
-    library does when it wants its fit never to fail, and DEVIATION 1723 is
-    the decision not to. It lives here so the check can drive it and show
-    that a fit which refuses on one set of pivots and succeeds on another is
-    a fit whose OUTCOME is data-dependent in a way no downstream bitwise gate
-    would ever see -- because the two runs would not have the same stages to
-    compare.
-    """
-    var d = Int(d_in)
-    var kc = Int(kcomp_in)
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= d * d:
-        return
-    var i = idx // d
-    var j = idx % d
-    cov.unsafe_store(
-        kc * d * d + idx, Float32(1.0) if i == j else Float32(0.0)
-    )
-
-
 # ===========================================================================
 # THE WORKSPACES
 # ===========================================================================
@@ -1811,7 +1761,7 @@ def gmm_chol_dwork_floats(d: Int) -> Int:
 
     The workspace region is the WORKSPACE LEASE (lane
     fix-gmm-chol-leftovers, 2026-11-13): the fit sizes `dwork` once
-    (`GmmCholScratch.chain_dwork`, the estimator's sabotage `dwork`) and
+    (`GmmCholScratch.chain_dwork`) and
     every EM iteration's chain reuses it. Before, the chain allocated and
     freed `potrf_lower`'s workspace (an n^2-scale buffer at d > 256) on
     every call, i.e. once per EM iteration. Same kernels, same fold order.
@@ -1857,16 +1807,12 @@ def gmm_precision_cholesky(
     tag: String,
     elem_tpb: Int = GMM_ELEM_TPB,
     chol_elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = GMM_SAB_NONE,
-    cov_lo_addr: Int = 0,
 ) raises -> GmmMStepRun:
     """`_compute_precision_cholesky` for `covariance_type="full"`
     (`_gaussian_mixture.py:353-371`), component by component in ASCENDING
-    order, with the host reading every pivot: the sabotage arms' chain
-    (`GMM_SAB_COLLAPSE_RESET`, `GMM_SAB_LOGDET_FROM_DIAG` and every other
-    `GMM_SAB_*` fit), and the fit's own route wherever no one-launch factor
-    applies (`gmm_precision_reads_host`). Otherwise a fit without a
-    sabotage arm takes `gmm_precision_enqueue`'s one-launch factors.
+    order, with the host reading every pivot: `gmm_precision_enqueue`'s
+    route wherever no one-launch factor applies
+    (`gmm_precision_reads_host`).
 
     For each `k`, in this order:
 
@@ -1945,7 +1891,7 @@ def gmm_precision_cholesky(
 
     # lane n1-gmm-bgmm-loops (2026-11-09): the one-launch factors (IDN fused,
     # FAST fused, FAST big) moved to `gmm_precision_enqueue` below, the fit's
-    # only route; this chain is the sabotage arms' (`GMM_SAB_*`) alone.
+    # only route; it calls this chain where none of them applies.
 
     for kc in range(ncomp):
         # (1) the working copy
@@ -1961,40 +1907,11 @@ def gmm_precision_cholesky(
         # (3) the factorization, and the only failure this lane has
         var info = _gmm_chain_factor(ctx, work, cws, quiet, d, chol_elem_tpb)
         if info != 0:
-            if sabotage == GMM_SAB_COLLAPSE_RESET:
-                # ARM. See `cov_reset_identity_kernel`. The component's
-                # covariance is silently replaced and the loop continues, so
-                # the fit SUCCEEDS where DEVIATION 1723 refuses.
-                ctx.enqueue_function[cov_reset_identity_kernel](
-                    cov.unsafe_ptr(),
-                    Int32(d),
-                    Int32(kc),
-                    grid_dim=(grid_dd, 1, 1),
-                    block_dim=(elem_tpb, 1, 1),
-                )
-                ctx.synchronize()
-                var src2 = cov.create_sub_buffer[DType.float32](kc * dd, dd)
-                ctx.enqueue_copy(dst_buf=work, src_buf=src2)
-                ctx.synchronize()
-                add_jitter(ctx, work, d, GMM_CHOL_JITTER, chol_elem_tpb)
-                info = _gmm_chain_factor(ctx, work, cws, quiet, d, chol_elem_tpb)
-                _ = src2^
-                if info != 0:
-                    # The identity matrix failed to factor, which is
-                    # arithmetically impossible. Reported rather than looped
-                    # on, so a broken Cholesky cannot be mistaken for a
-                    # collapsed component even on the sabotage path.
-                    _ = src^
-                    _ = identity^
-                    _ = scal^
-                    _ = work^
-                    return GmmMStepRun(info, kc)
-            else:
-                _ = src^
-                _ = identity^
-                _ = scal^
-                _ = work^
-                return GmmMStepRun(info, kc)
+            _ = src^
+            _ = identity^
+            _ = scal^
+            _ = work^
+            return GmmMStepRun(info, kc)
 
         # (4) log|Sigma_k| through the ONE pinned fold, halved and negated.
         var ld: Float32
@@ -2003,7 +1920,7 @@ def gmm_precision_cholesky(
         ld = chol_logdet(ctx, work, scal, d, quiet, chol_elem_tpb)
         logdet_host.append(ftz(identical_mul(Float32(-0.5), ld)))
 
-        # the factor, kept for the card and for the VENDOR_MATMUL arm
+        # the factor, kept for the card
         var ldst = chol_l.create_sub_buffer[DType.float32](kc * dd, dd)
         ctx.enqueue_copy(dst_buf=ldst, src_buf=work)
         trace.record_device(
@@ -2038,31 +1955,17 @@ def gmm_precision_cholesky(
             ctx, gmm_comp_tag(tag, kc, "precchol"), prec_k, dd
         )
 
-        if sabotage == GMM_SAB_LOGDET_FROM_DIAG:
-            # ARM: scikit-learn's own spelling, from the precision
-            # diagonal. Overwrites the value computed at (4).
-            ctx.enqueue_function[sabotage_logdet_from_diag_kernel](
-                prec_k.unsafe_ptr(),
-                log_det_chol.unsafe_ptr(),
-                Int32(d),
-                Int32(kc),
-                grid_dim=(1, 1, 1),
-                block_dim=(1, 1, 1),
-            )
-            ctx.synchronize()
-
         _ = src^
         _ = ldst^
         _ = linv_k^
         _ = prec_k^
 
-    if sabotage != GMM_SAB_LOGDET_FROM_DIAG:
-        var h = ctx.enqueue_create_host_buffer[DType.float32](ncomp)
-        for k in range(ncomp):
-            h.unsafe_ptr().unsafe_store(k, logdet_host[k])
-        ctx.enqueue_copy(dst_buf=log_det_chol, src_ptr=h.unsafe_ptr())
-        ctx.synchronize()
-        _ = h^
+    var h = ctx.enqueue_create_host_buffer[DType.float32](ncomp)
+    for k in range(ncomp):
+        h.unsafe_ptr().unsafe_store(k, logdet_host[k])
+    ctx.enqueue_copy(dst_buf=log_det_chol, src_ptr=h.unsafe_ptr())
+    ctx.synchronize()
+    _ = h^
     trace.record_device(ctx, tag + ".logdet", log_det_chol, ncomp)
 
     _ = identity^
@@ -2157,10 +2060,10 @@ def gmm_precision_status(
 def gmm_status_put(
     ctx: DeviceContext, mut scratch: GmmCholScratch, run: GmmMStepRun
 ) raises:
-    """The host-read chain's verdict (the sabotage arms) into the status
-    pair, so the loop's failure criterion reads one word on every route.
-    The sabotage arms run the loop one iteration per read, so nothing is
-    enqueued past a stop that could overwrite it."""
+    """The host-read chain's verdict into the status pair, so the loop's
+    failure criterion reads one word on every route. That route runs the
+    loop one iteration per read, so nothing is enqueued past a stop that
+    could overwrite it."""
     scratch.host_status.unsafe_ptr().unsafe_store(0, Int32(run.info))
     scratch.host_status.unsafe_ptr().unsafe_store(1, Int32(run.failed_component))
     ctx.enqueue_copy(dst_buf=scratch.status, src_ptr=scratch.host_status.unsafe_ptr())
@@ -2172,8 +2075,8 @@ def gmm_precision_reads_host(d: Int) -> Bool:
     (`gmm_precision_cholesky`, 0.8.66's per-component `potrf_lower` route):
     no one-launch factor of `gmm_precision_enqueue` applies (the same tests
     in the same order). The EM loop
-    then reads its register block every iteration (check_every = 1), as for
-    the sabotage arms, so no iteration runs past a stop. Lane
+    then reads its register block every iteration (check_every = 1), so no
+    iteration runs past a stop. Lane
     fix-chol-ops-remaining-callers (2026-11-13)."""
     # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
@@ -2271,8 +2174,7 @@ def gmm_precision_enqueue(
         # (`gmm_precision_reads_host`).
         var run = gmm_precision_cholesky(
             ctx, cov, chol_l, linv, prec, log_det_chol, scratch.chain_dwork,
-            d, ncomp, trace, tag, elem_tpb, chol_elem_tpb, GMM_SAB_NONE,
-            cov_lo_addr,
+            d, ncomp, trace, tag, elem_tpb, chol_elem_tpb,
         )
         gmm_status_put(ctx, scratch, run)
         return
@@ -2320,7 +2222,6 @@ def gmm_m_step(
     tag: String,
     elem_tpb: Int = GMM_ELEM_TPB,
     comp_tpb: Int = GMM_COMP_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     cov_lo_addr: Int = 0,
     keep_addr: Int = 0,
 ) raises:
@@ -2382,25 +2283,14 @@ def gmm_m_step(
         ctx.synchronize()
         ph_t = Int(perf_counter_ns())
     var grid_cells = (n * ncomp + elem_tpb - 1) // elem_tpb
-    if sabotage == GMM_SAB_NO_FTZ_RESP:
-        ctx.enqueue_function[sabotage_resp_exp_kernel](
-            logresp.unsafe_ptr(),
-            resp.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            Int32(sabotage),
-            grid_dim=(grid_cells, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[resp_exp_kernel](
-            logresp.unsafe_ptr(),
-            resp.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            grid_dim=(grid_cells, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
+    ctx.enqueue_function[resp_exp_kernel](
+        logresp.unsafe_ptr(),
+        resp.unsafe_ptr(),
+        Int32(n),
+        Int32(ncomp),
+        grid_dim=(grid_cells, 1, 1),
+        block_dim=(elem_tpb, 1, 1),
+    )
     trace.record_device(ctx, tag + ".resp", resp, n * ncomp)
     if ph_on:
         ctx.synchronize()
@@ -2411,7 +2301,7 @@ def gmm_m_step(
     var grid_comp = (ncomp + comp_tpb - 1) // comp_tpb
     var fast_sums = False
     comptime if GMM_FAST_GRAM:
-        fast_sums = sabotage == 0 and d <= GMM_FAST_COLS
+        fast_sums = d <= GMM_FAST_COLS
     if fast_sums:
         ctx.enqueue_function[fast_resp_colsums_partial_kernel](
             x.unsafe_ptr(),
@@ -2432,17 +2322,6 @@ def gmm_m_step(
             gmm_ten_eps(),
             grid_dim=((ncomp * (d + 1) + 255) // 256, 1, 1),
             block_dim=(256, 1, 1),
-        )
-    elif sabotage == GMM_SAB_NK_DESCENDING:
-        ctx.enqueue_function[sabotage_nk_kernel](
-            resp.unsafe_ptr(),
-            nk.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            gmm_ten_eps(),
-            Int32(sabotage),
-            grid_dim=(grid_comp, 1, 1),
-            block_dim=(comp_tpb, 1, 1),
         )
     elif IDN_GMM_NK_LEVELS:
         # `scaled` is free until the covariance loop below writes it; a
@@ -2540,11 +2419,10 @@ def gmm_m_step(
 
     var grid_nd = (n * d + elem_tpb - 1) // elem_tpb
     var grid_dd = (d * d + elem_tpb - 1) // elem_tpb
-    var divide_after = Int32(0) if sabotage == GMM_SAB_COV_PRESCALE else Int32(1)
     var fast_gram = False
     var ncomp_loop = ncomp
     comptime if GMM_FAST_GRAM:
-        fast_gram = sabotage == 0 and gram_splitk_applies(d, d, n)
+        fast_gram = gram_splitk_applies(d, d, n)
     comptime if GMM_FAST_FF_COV:
         # the covariance's float-float residual for the precision Cholesky:
         # zero unless the float-float pass below writes it (every other
@@ -2557,7 +2435,7 @@ def gmm_m_step(
                 block_dim=(256, 1, 1),
             )
     comptime if GMM_FUSED_COV:
-        if fast_gram and divide_after != 0 and gmm_fused_cov_applies(n, d, ncomp):
+        if fast_gram and gmm_fused_cov_applies(n, d, ncomp):
             var cells = ncomp * d * d
             var ff_done = False
             comptime if GMM_FAST_FF_COV:
@@ -2599,7 +2477,7 @@ def gmm_m_step(
     var pair_buffers=List[DeviceBuffer[DType.float32]]()
     var paired=False
     comptime if GMM_CENTER_PAIR:
-        paired=sabotage==0 and not fast_gram and ncomp_loop>0 and n>0 and d>0 and n<=GMM_CENTER_CELLS//d
+        paired=not fast_gram and ncomp_loop>0 and n>0 and d>0 and n<=GMM_CENTER_CELLS//d
         if paired:
             pair_buffers.append(gmm_keep_buffer(ctx, keep_addr, GMM_KEEP_PAIR_DIFF, GMM_CENTER_GROUP*n*d))
             pair_buffers.append(gmm_keep_buffer(ctx, keep_addr, GMM_KEEP_PAIR_SCALED, GMM_CENTER_GROUP*n*d))
@@ -2628,7 +2506,6 @@ def gmm_m_step(
                 Int32(d),
                 Int32(kc),
                 reg_covar,
-                divide_after,
                 grid_dim=(grid_dd, 1, 1),
                 block_dim=(elem_tpb, 1, 1),
             )
@@ -2638,22 +2515,6 @@ def gmm_m_step(
                 var pair_diff_ptr=pair_buffers[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var pair_scaled_ptr=pair_buffers[1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 ctx.enqueue_function[center_pair_kernel[GMM_CENTER_GROUP]](x.unsafe_ptr(),means.unsafe_ptr(),resp.unsafe_ptr(),pair_diff_ptr,pair_scaled_ptr,Int32(n),Int32(d),Int32(kc),Int32(ncomp),Int32(min(GMM_CENTER_GROUP,ncomp_loop-kc)),grid_dim=(grid_nd,1,1),block_dim=(elem_tpb,1,1))
-        elif sabotage == GMM_SAB_COV_PRESCALE:
-            ctx.enqueue_function[sabotage_center_scale_kernel](
-                x.unsafe_ptr(),
-                means.unsafe_ptr(),
-                resp.unsafe_ptr(),
-                nk.unsafe_ptr(),
-                diff.unsafe_ptr(),
-                scaled.unsafe_ptr(),
-                Int32(n),
-                Int32(d),
-                Int32(kc),
-                Int32(ncomp),
-                Int32(sabotage),
-                grid_dim=(grid_nd, 1, 1),
-                block_dim=(elem_tpb, 1, 1),
-            )
         else:
             ctx.enqueue_function[center_scale_kernel](
                 x.unsafe_ptr(),
@@ -2685,7 +2546,6 @@ def gmm_m_step(
             Int32(d),
             Int32(kc),
             reg_covar,
-            divide_after,
             grid_dim=(grid_dd, 1, 1),
             block_dim=(elem_tpb, 1, 1),
         )

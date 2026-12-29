@@ -88,7 +88,6 @@ from max.gpu.sync import barrier
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from gemm.gemm import gemm_nt
 from core.identity_trace import IdentityTrace
 from mixture.step_keep import (
     GMM_KEEP_BATCH_MU, GMM_KEEP_BATCH_PREC, GMM_KEEP_BATCH_WS, GMM_KEEP_BATCH_Y, GMM_KEEP_STACK_MU, GMM_KEEP_STACK_PREC,
@@ -99,17 +98,6 @@ from gemm.checks.gemm_identical import (
     identical_gemm_workspace_max_floats,
 )
 from gemm.contract import OP_NN
-from mixture.checks.gmm_sabotage import (
-    GMM_SAB_LSE_DESCENDING,
-    GMM_SAB_LSE_ROTATE,
-    GMM_SAB_MAHAL_DESCENDING,
-    GMM_SAB_NONE,
-    GMM_SAB_ROWMAX_GE,
-    GMM_SAB_ROWMAX_HARDWARE,
-    GMM_SAB_VENDOR_MATMUL,
-    sabotage_logsumexp_kernel,
-    sabotage_mahal_kernel,
-)
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,
@@ -758,9 +746,8 @@ def meanll_kernel(
     to be worth pinning a tree for, and a tree here would be a second fold
     shape in a lane that needs zero of them.
 
-    `GMM_SAB_MEANLL_PAIRWISE` is the arm that folds this pairwise instead,
-    and the check requires it to move the ITERATION COUNT on at least one
-    fixture, not merely the bits.
+    The fault arm that folds it pairwise is
+    mixture/sabotage/w1084_gmm_meanll_pairwise.patch.
     """
     if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
         return
@@ -1149,7 +1136,6 @@ def gmm_e_step(
     mut x: DeviceBuffer[DType.float32],
     mut means: DeviceBuffer[DType.float32],
     prec_input: DeviceBuffer[DType.float32],
-    linv_input: DeviceBuffer[DType.float32],
     mut log_det_chol: DeviceBuffer[DType.float32],
     mut log_weights: DeviceBuffer[DType.float32],
     mut scratch: DeviceBuffer[DType.float32],
@@ -1167,7 +1153,6 @@ def gmm_e_step(
     tag: String,
     elem_tpb: Int = GMM_ELEM_TPB,
     row_tpb: Int = GMM_ROW_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     keep_addr: Int = 0,
 ) raises:
     """**THE E-STEP.** Given the parameters, produce `mahal`, `wlp`,
@@ -1216,9 +1201,7 @@ def gmm_e_step(
             + " n_components="
             + String(ncomp)
         )
-    # DEVIATION 2487: prediction can borrow the same precision twice.
     var prec = prec_input.create_sub_buffer[DType.float32](0, len(prec_input))
-    var linv = linv_input.create_sub_buffer[DType.float32](0, len(linv_input))
     var need_scratch = gmm_estep_scratch_floats(n, d)
     if len(scratch) < need_scratch:
         raise Error(
@@ -1243,11 +1226,7 @@ def gmm_e_step(
 
     var fused = False
     comptime if GMM_FAST_ESTEP:
-        fused = (
-            sabotage == GMM_SAB_NONE
-            and not trace.enabled
-            and fast_estep_applies(d, ncomp)
-        )
+        fused = not trace.enabled and fast_estep_applies(d, ncomp)
     if fused:
         var fe_dl2pi = Float32(d) * gmm_log_2pi()
         var fe_grid = (n + FE_TPB - 1) // FE_TPB
@@ -1287,7 +1266,7 @@ def gmm_e_step(
     var batched = False
     comptime if GMM_COMPONENT_BATCH:
         var width = gmm_component_batch_width(n,d,ncomp)
-        batched = not fused and sabotage==GMM_SAB_NONE and width>0
+        batched = not fused and width>0
         if batched:
             # Allocate once for the largest batch; tail batches use exactly
             # their own row stride. Both GEMMs and the consumer are stream
@@ -1316,7 +1295,6 @@ def gmm_e_step(
     comptime if GMM_ESTEP_STACK:
         stacked = (
             not fused and not batched
-            and sabotage == GMM_SAB_NONE
             and n * ncomp * d <= GMM_ESTEP_STACK_MAX_FLOATS
         )
     if stacked:
@@ -1350,20 +1328,7 @@ def gmm_e_step(
         var muk = means.create_sub_buffer[DType.float32](kc * d, d)
 
         # y = X . P_k    (`_gaussian_mixture.py:533`, the first half)
-        if sabotage == GMM_SAB_VENDOR_MATMUL:
-            # ARM: MAX `linalg.matmul`, a CLOSED library whose k-split is a
-            # per-vendor summation order that nothing in this repository can
-            # pin, read or check. `gemm_nt` computes `x[m x k] . y[n x k]^T`,
-            # and `P^T` is exactly `L^{-1}`, which the driver still holds --
-            # so the arm needs no transpose of its own and differs from the
-            # production path in the LIBRARY and in nothing else.
-            var lk = linv.create_sub_buffer[DType.float32](
-                kc * d * d, d * d
-            )
-            gemm_nt(ctx, y, x, lk, n, d, d)
-            _ = lk^
-        else:
-            identical_gemm_into(ctx, y, x, pk, gws, n, d, d, OP_NN)
+        identical_gemm_into(ctx, y, x, pk, gws, n, d, d, OP_NN)
 
         # murow = mu_k . P_k    (`:533`, the second half). A separate GEMM
         # rather than a broadcast subtraction before the product, because
@@ -1371,31 +1336,17 @@ def gmm_e_step(
         identical_gemm_into(ctx, murow, muk, pk, gws, 1, d, d, OP_NN)
 
         var grid_rows = (n + row_tpb - 1) // row_tpb
-        if sabotage == GMM_SAB_MAHAL_DESCENDING:
-            ctx.enqueue_function[sabotage_mahal_kernel](
-                y.unsafe_ptr(),
-                murow.unsafe_ptr(),
-                mahal.unsafe_ptr(),
-                Int32(n),
-                Int32(d),
-                Int32(kc),
-                Int32(ncomp),
-                Int32(sabotage),
-                grid_dim=(grid_rows, 1, 1),
-                block_dim=(row_tpb, 1, 1),
-            )
-        else:
-            ctx.enqueue_function[mahal_kernel](
-                y.unsafe_ptr(),
-                murow.unsafe_ptr(),
-                mahal.unsafe_ptr(),
-                Int32(n),
-                Int32(d),
-                Int32(kc),
-                Int32(ncomp),
-                grid_dim=(grid_rows, 1, 1),
-                block_dim=(row_tpb, 1, 1),
-            )
+        ctx.enqueue_function[mahal_kernel](
+            y.unsafe_ptr(),
+            murow.unsafe_ptr(),
+            mahal.unsafe_ptr(),
+            Int32(n),
+            Int32(d),
+            Int32(kc),
+            Int32(ncomp),
+            grid_dim=(grid_rows, 1, 1),
+            block_dim=(row_tpb, 1, 1),
+        )
         _ = pk^
         _ = muk^
 
@@ -1434,32 +1385,15 @@ def gmm_e_step(
     trace.record_device(ctx, tag + ".wlp", wlp, n * ncomp)
 
     var grid_rows2 = (n + row_tpb - 1) // row_tpb
-    if (
-        sabotage == GMM_SAB_LSE_DESCENDING
-        or sabotage == GMM_SAB_LSE_ROTATE
-        or sabotage == GMM_SAB_ROWMAX_GE
-        or sabotage == GMM_SAB_ROWMAX_HARDWARE
-    ):
-        ctx.enqueue_function[sabotage_logsumexp_kernel](
-            wlp.unsafe_ptr(),
-            lse.unsafe_ptr(),
-            rowmax.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            Int32(sabotage),
-            grid_dim=(grid_rows2, 1, 1),
-            block_dim=(row_tpb, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[logsumexp_kernel](
-            wlp.unsafe_ptr(),
-            lse.unsafe_ptr(),
-            rowmax.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            grid_dim=(grid_rows2, 1, 1),
-            block_dim=(row_tpb, 1, 1),
-        )
+    ctx.enqueue_function[logsumexp_kernel](
+        wlp.unsafe_ptr(),
+        lse.unsafe_ptr(),
+        rowmax.unsafe_ptr(),
+        Int32(n),
+        Int32(ncomp),
+        grid_dim=(grid_rows2, 1, 1),
+        block_dim=(row_tpb, 1, 1),
+    )
     trace.record_device(ctx, tag + ".rowmax", rowmax, n)
     trace.record_device(ctx, tag + ".lse", lse, n)
 
