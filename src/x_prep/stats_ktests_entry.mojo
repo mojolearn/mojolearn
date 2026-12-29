@@ -804,8 +804,10 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if not rs.monte_carlo:
             raise Error("ValueError: `method` must be either 'interpolate' or an instance of `MonteCarloMethod`.")
         if weibull:
-            raise Error("NotImplementedError: anderson: a MonteCarloMethod is served for 'norm', 'expon', 'logistic', 'gumbel_r' and "
-                        + "'gumbel_l'; the three-parameter Weibull likelihood of a drawn sample often has no maximum: use method='interpolate'")
+            # (the drawn samples of a fitted Weibull mostly have an unbounded likelihood: no fit to compare with)
+            raise Error("NotImplementedError: anderson: for `weibull_min`, maximum likelihood estimation is known to be "
+                        + "challenging, and each sample of a MonteCarloMethod would need one: use method='interpolate', or "
+                        + "consider performing a custom goodness of fit test using stats.monte_carlo_test")
         if n < 2:
             raise Error("ValueError: anderson: a MonteCarloMethod needs at least two values")
         var laws: List[Int] = [0, 13, 19, 21, 22]  # (their codes in core/special_tails_eval.mojo: norm, expon, logistic, gumbel_r, gumbel_l)
