@@ -2178,7 +2178,7 @@ These files expose older comparisons, controls or orchestration. They may reuse 
 | Existing neural runtime environment experiments | [tools/neural_experiments.py](../tools/neural_experiments.py) | Outside new classical scope; named runtime arms remain in this source file. |
 | Existing neural Apple and sequence comparisons | [tools/afn_ab.py](../tools/afn_ab.py); [tools/afn_ab.sh](../tools/afn_ab.sh); [tools/sequence_apple_ab.sh](../tools/sequence_apple_ab.sh); [tools/apple_speed_neural/ab.sh](../tools/apple_speed_neural/ab.sh); [tools/apple_speed_cnn/ab.sh](../tools/apple_speed_cnn/ab.sh) | Historical neural scope only. |
 | Existing language model pool and shard arms | [tools/byte_lm_pool_ab_matrix.sh](../tools/byte_lm_pool_ab_matrix.sh); [tools/byte_lm_pool_ab_compare.py](../tools/byte_lm_pool_ab_compare.py); [tools/lm_shards_ab_matrix.sh](../tools/lm_shards_ab_matrix.sh); [tools/lm_shards_ab_compare.py](../tools/lm_shards_ab_compare.py); [tools/transformer_ab_input_sha.py](../tools/transformer_ab_input_sha.py) | Historical neural scope only; matrix, comparison and input evidence helpers. |
-| Multi GPU negative controls | [docs/multi_gpu/PAR_SABOTAGE_ARMS.md](../docs/multi_gpu/PAR_SABOTAGE_ARMS.md); [tools/embedding_sabotage_arm.sh](../tools/embedding_sabotage_arm.sh); [tools/par_harness/sabotage_par_read_shift.patch](../tools/par_harness/sabotage_par_read_shift.patch) | Fault-injection control records, not performance candidates. |
+| Multi GPU negative controls | [docs/multi_gpu/PAR_SABOTAGE_ARMS.md](../docs/multi_gpu/PAR_SABOTAGE_ARMS.md) | Fault-injection control records, not performance candidates. |
 
 ## Keeping this index current
 
