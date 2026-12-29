@@ -229,7 +229,12 @@ from gbdt.grid_creator.binarization import (
 )
 # the device score kernels' AddLeaf (lane gbdt-cpu-rest-4-ns)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import add_leaf_score
-from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import (
+    TSplitDraw,
+    tree_draw_heads,
+    tree_draw_take,
+    tree_left_out,
+)
 from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
 from gbdt.methods.score_calcer_body import cosine_gain
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
@@ -898,11 +903,26 @@ def _snap_plane(mut plane: List[Float32], n: Int, fixed_scale: Float32, offset: 
 # ===========================================================================
 
 
-@fieldwise_init
 struct GbdtHostGrid(Movable):
     var borders: List[List[Float32]]
     var fold_counts: List[Int]
     var nan_treatment: List[Int]
+    #: (lane w1089b) the input feature each column comes from, as `train`
+    #: hands it to the device fit: the categorical prelude's; empty where a
+    #: column is a feature. Read by the draw of a tree's features
+    var source: List[Int]
+
+    def __init__(
+        out self,
+        var borders: List[List[Float32]],
+        var fold_counts: List[Int],
+        var nan_treatment: List[Int],
+        var source: List[Int] = List[Int](),
+    ):
+        self.borders = borders^
+        self.fold_counts = fold_counts^
+        self.nan_treatment = nan_treatment^
+        self.source = source^
 
 
 def _gls_host_grid(
@@ -4610,18 +4630,19 @@ def _ns_project_index(
 
 
 def _sample_tree_folds(
-    folds: List[Int], fraction: Float64, mut random: TRandom
+    folds: List[Int], fraction: Float64, mut random: TRandom,
+    source: List[Int] = List[Int](),
 ) raises -> List[Int]:
     """`sample_tree_folds` (`gbdt/gpu_data/feature_sampling.mojo:31-54`),
     restated because that module defines a kernel: the eligible features,
     `max(1, Int(eligible * fraction + 0.5))`, the partial Fisher-Yates over
-    `TRandom.uniform`, the full-length fold vector."""
+    `TRandom.uniform`, the full-length fold vector. `source` (the grid's,
+    `GbdtHostGrid.source`): a categorical feature's columns are one feature
+    of the draw (`split_feature_draw.mojo`, the two helpers both columns
+    call)."""
     if not (fraction > 0.0) or fraction > 1.0:
         raise Error("feature_fraction must be finite and in (0, 1]")
-    var eligible = List[Int]()
-    for f in range(len(folds)):
-        if folds[f] > 0:
-            eligible.append(f)
+    var eligible = tree_draw_heads(folds, source)
     # one rounding, as the default (contract=fast) build fused it
     var count = max(1, Int(fma(Float64(len(eligible)), fraction, 0.5)))
     if count >= len(eligible):
@@ -4632,7 +4653,7 @@ def _sample_tree_folds(
         var selected = eligible[j]
         eligible[j] = eligible[i]
         eligible[i] = selected
-        result[selected] = folds[selected]
+        tree_draw_take(folds, source, selected, result)
     return result^
 
 
@@ -4822,23 +4843,25 @@ def gbdt_host_boost[
     # the per-tree feature sample's state (see the loop): the searcher's
     # layout tables, the fit's own unless `feature_fraction` is below 1
     var ff_on = feature_fraction < 1.0
-    if ff_on and (perm_count != 1 or tree_on):
-        raise Error(
-            "feature_fraction below 1 is restated on the numeric symmetric"
-            " fit only (one permutation, no feature combinations)"
-        )
+    # (lane w1089b) with feature combinations the fit's layout is pinned: the
+    # columns a tree left out are no candidates of its levels
+    # (`TSplitDraw.leave_out`), and nothing is repacked
+    var ff_masks = ff_on and tree_on
+    comptime if not level_draws:
+        if ff_masks:
+            raise Error(
+                "gbdt_host_boost: feature_fraction below 1 with feature"
+                " combinations runs the instantiation that draws features a"
+                " level (an internal bookkeeping fault; please report it)"
+            )
     var s_layout = layout.copy()
     var s_blocks = blocks.copy()
     var s_hist_cells = hist_cells
     var s_bf_feature = bf_feature.copy()
     var s_bf_bin = bf_bin.copy()
+    # the learn permutation's whole index while a tree searches its projection
+    # (exchanged, never copied)
     var full_cindex = List[UInt32]()
-    var ff_one_hot = List[Bool](length=n_features, fill=False)
-    if ff_on:
-        for f in range(n_features):  # small-loop(one flag per feature): an option check that only raises
-            if layout.features[f].one_hot_feature:
-                raise Error("feature_fraction<1 supports numeric features only")
-        full_cindex = cindexes[0].copy()
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
     # (lane w1074b) the fit's level draw: built by the `level_draws`
     # instantiation only (an empty list otherwise, never read)
@@ -4918,15 +4941,23 @@ def gbdt_host_boost[
         # blocks and bin-feature tables, which are the fit's own when the
         # fraction is 1; the splits it returns name the fit's features and
         # bins, so everything after the search reads the full layout.
+        var tree_folds = List[Int]()
         if ff_on:
-            var tree_folds = _sample_tree_folds(
-                grid.fold_counts, feature_fraction, feature_random
+            tree_folds = _sample_tree_folds(
+                grid.fold_counts, feature_fraction, feature_random, grid.source
             )
-            s_layout = build_layout(tree_folds, ff_one_hot)
+        comptime if level_draws:
+            if ff_masks:
+                tree_ctr[0].level_draw[0].leave_out(
+                    tree_left_out(grid.fold_counts, tree_folds, grid.source)
+                )
+        if ff_on and not ff_masks:
+            s_layout = build_layout(tree_folds, feat_one_hot)
             s_blocks = blocks_for(s_layout, n_rows)
-            cindexes[0] = _ns_project_index(
-                full_cindex, layout, s_layout, tree_folds, n_rows, n_features
+            full_cindex = _ns_project_index(
+                cindexes[learn_p], layout, s_layout, tree_folds, n_rows, n_features
             )
+            swap(full_cindex, cindexes[learn_p])
             s_hist_cells = s_layout.hist_cells
             s_bf_feature = List[Int](length=s_hist_cells, fill=0)
             s_bf_bin = List[Int](length=s_hist_cells, fill=0)
@@ -5063,6 +5094,10 @@ def gbdt_host_boost[
                 ids_compute, sub_from, sub_what,
             )
             n_live = n_live * 2
+
+        if ff_on and not ff_masks:
+            # the whole index back: every permutation's estimation reads its own
+            swap(full_cindex, cindexes[learn_p])
 
         # ---- the gates, post-tree, and the rollback ----
         var tree_features = List[Int]()

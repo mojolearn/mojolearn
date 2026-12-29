@@ -3146,10 +3146,8 @@ def _ns_fit_loop[count_drawn: Bool](
     loop this was before the permutations reached it, statement for
     statement.
 
-    The per-tree feature sample (`feature_fraction` below 1) is restated on
-    one permutation without one-hot columns only, the device's
-    `feature_fraction` refusal for categorical input (the binding raises it
-    first).
+    The per-tree feature sample (`feature_fraction` below 1) projects the
+    learn permutation's index; the estimation reads the whole ones.
 
     `count_drawn`: `_ns_fit_core`'s."""
     if params.base.max_depth < 0:
@@ -3195,19 +3193,10 @@ def _ns_fit_loop[count_drawn: Bool](
     if objective < 0 or objective == GBDT_OBJ_QUERY_RMSE or objective == GBDT_OBJ_PAIR_LOGIT or objective == GBDT_OBJ_YETI_RANK:
         raise Error("the non-symmetric host fit restates Logloss and the pointwise losses only")
     var base = params.base
+    # (lane w1089b) categorical columns are drawn too, a feature's columns
+    # together (`GbdtHostGrid.source`); a dropped column has no fold in the
+    # tree's layout, so no scan reads it. The refusals stood here
     var ff_on = params.feature_fraction < 1.0
-    if ff_on:
-        if perm_count != 1:
-            raise Error("feature_fraction below 1 is restated on one permutation only")
-        # (audit w1070a) the category-set columns of HistGradientBoosting's
-        # categorical_features are sampled as any column (max_features below 1
-        # with categorical features, which was refused): a dropped one has no
-        # fold in the tree's layout, so no scan reads it; every other one-hot
-        # column is refused as before
-        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
-        for f in range(n_features):  # small-loop(one flag per column): an option check that only raises
-            if one_hot[f] and not ff_sets:
-                raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
 
     var blocks = blocks_for(layout, n_rows)
     var hist_cells = layout.hist_cells
@@ -3464,7 +3453,7 @@ def _ns_fit_loop[count_drawn: Bool](
         var tree: _NsTree
         if ff_on:
             var tree_folds = _sample_tree_folds(
-                grid.fold_counts, params.feature_fraction, feature_random
+                grid.fold_counts, params.feature_fraction, feature_random, grid.source
             )
             var t_layout = build_layout(tree_folds, one_hot)
             var t_blocks = blocks_for(t_layout, n_rows)

@@ -86,7 +86,7 @@ from checks.fixed_point import choose_scale
 from checks.numerics import ftz, identical_mul, identical_mul64, identical_mul_add, identical_mul_add_simd
 from gbdt.methods.cursor_rescale import rescaled_leaf, rescaled_leaves
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
-from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw, tree_left_out
 from gbdt.methods.random_score_bodies import std_dev_of_sums
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS
@@ -142,6 +142,7 @@ from gbdt.host.gbdt_oracle import (
     _gbdt_units,
     _partition_stats_level,
     _pinned_partition_stats,
+    _sample_tree_folds,
     gbdt_host_grid,
     gbdt_host_model_text,
 )
@@ -1420,17 +1421,21 @@ def _ordered_tree_structure_levels_drawn(
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
     draw_tree: Int = 0,
+    tree_left: List[Bool] = List[Bool](),
 ) raises -> List[_OrdSplit]:
     """The level loop for a fit that draws features a level (CatBoost's rsm
     below 1): `_ordered_tree_structure_levels_body`'s `True` instantiation.
     `level_rsm`, `draw_seed` and `draw_tree` are the draw's share, the seed
-    that keys it and this tree's number in the fit (0 the first)."""
+    that keys it and this tree's number in the fit (0 the first);
+    `tree_left` the columns the tree itself left out (`tree_left_out`;
+    empty: none)."""
     return _ordered_tree_structure_levels_body[True](
         cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
         fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
         one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
         plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
         dim_count, pinned_class, dims_cosine, level_rsm, draw_seed, draw_tree,
+        tree_left,
     )
 
 
@@ -1519,6 +1524,10 @@ def _ordered_tree_structure_levels_body[
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
     draw_tree: Int = 0,
+    # (lane w1089b) the columns this tree left out (`feature_fraction` below
+    # 1 over a fixed layout; `tree_left_out`), empty for none; read by the
+    # `level_draws` instantiation only
+    tree_left: List[Bool] = List[Bool](),
 ) raises -> List[_OrdSplit]:
     """The doc-parallel oblivious searcher's level loop. `fold_count > 1`
     with `plain_l2` False is the ordered fold arm (the dynamic cosine
@@ -1563,6 +1572,7 @@ def _ordered_tree_structure_levels_body[
         var tree_draw = TSplitDraw(len(word_offset_of), level_rsm, draw_seed)
         # the draw counts its trees from `begin_tree`: this is tree `draw_tree`
         tree_draw.tree = draw_tree - 1
+        tree_draw.leave_out(tree_left.copy())
         tree_draw.begin_tree(draw_folds)
         level_draw.append(tree_draw^)
     var doc_count = len(doc_ids)
@@ -3372,6 +3382,11 @@ def gbdt_ordered_host_fit[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089b) the share of the input features each tree draws; below 1
+    # by the `level_draws` instantiation only: the fold search keeps the
+    # fit's layout, and the columns a tree left out are no candidates of its
+    # levels
+    feature_fraction: Float64 = 1.0,
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting on the host and
     return the model text (bias included), the learn and held-out losses,
@@ -3633,6 +3648,15 @@ def gbdt_ordered_host_fit[
     # `fit_loop_` (lane ab-loop-mode): the host clock read once before the
     # first round and once after the last (nothing inside the loop); the
     # rounds executed are the trees the loop added.
+    # the once-a-tree draw's own stream, the Plain fits' (`feature_fraction`)
+    var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
+    comptime if not level_draws:
+        if feature_fraction < 1.0:
+            raise Error(
+                "gbdt_ordered_host_fit: feature_fraction below 1 runs the"
+                " instantiation that draws features a level (an internal"
+                " bookkeeping fault; please report it)"
+            )
     var fit_loop_t0 = fit_loop_start()
     for iteration in range(params.n_estimators):
         var learn_p = 0
@@ -3708,6 +3732,12 @@ def gbdt_ordered_host_fit[
         # no word of the draw among its arguments.)
         var splits: List[_OrdSplit]
         comptime if level_draws:
+            var tree_left = List[Bool]()
+            if feature_fraction < 1.0:
+                var tree_folds = _sample_tree_folds(
+                    grid.fold_counts, feature_fraction, feature_random, grid.source
+                )
+                tree_left = tree_left_out(grid.fold_counts, tree_folds, grid.source)
             splits = _ordered_tree_structure_levels_drawn(
                 _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
                 doc_ids, part_bounds,
@@ -3715,6 +3745,7 @@ def gbdt_ordered_host_fit[
                 feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
                 test_cindex, False, score_std, tree_seed,
                 level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                tree_left=tree_left,
             )
         else:
             splits = _ordered_tree_structure_levels(

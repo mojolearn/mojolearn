@@ -39,7 +39,7 @@ def refuses(problem: Error, text: String) raises:
 
 
 def _ordered(grow_symmetric: Bool, score_cosine: Bool) -> GbdtOrderedFacts:
-    return GbdtOrderedFacts(grow_symmetric, False, False, False, score_cosine, False, False, False,
+    return GbdtOrderedFacts(grow_symmetric, False, False, False, score_cosine, False, False,
                             String("RMSE"), String("'RMSE'"), String("L2"))
 
 

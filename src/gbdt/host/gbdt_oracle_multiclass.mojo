@@ -99,7 +99,7 @@ from core.host_parallel import host_parallelize
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from gbdt.methods.random_score_bodies import score_model_length_mult
-from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw, tree_left_out
 from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
@@ -1189,9 +1189,6 @@ def gbdt_multi_host_fit[
     var ctr_column_count = 0
     var layout: CompressedIndexLayout
     if cat_arm:
-        if feature_fraction < 1.0:
-            # `train`'s words (gbdt/train.mojo)
-            raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
         # the CTR target plane: one target per row. MultiRMSE refuses
         # cat_features in `train`'s words, so it reaches here with one-hot
         # columns only and the prelude never reads the plane
@@ -1273,9 +1270,16 @@ def gbdt_multi_host_fit[
     var s_bf_feature = bf_feature.copy()
     var s_bf_bin = bf_bin.copy()
     var full_cindex = List[UInt32]()
-    if ff_on:
-        full_cindex = cindexes[0].copy()
-    var ff_one_hot = List[Bool](length=n_cols, fill=False)
+    # (lane w1089b) the pinned layout of a fit with feature combinations:
+    # `gbdt_host_boost`'s statements
+    var ff_masks = ff_on and tree_on
+    comptime if not level_draws:
+        if ff_masks:
+            raise Error(
+                "gbdt_multi_host_fit: feature_fraction below 1 with feature"
+                " combinations runs the instantiation that draws features a"
+                " level (an internal bookkeeping fault; please report it)"
+            )
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
     # (lane w1074b) the fit's level draw over the search's columns: built by
     # the `level_draws` instantiation only (an empty list otherwise)
@@ -1440,7 +1444,7 @@ def gbdt_multi_host_fit[
             var pw_splits: List[_OrdSplit]
             if ff_on:
                 _pw_sample_tree(
-                    cindexes[0], layout, grid.fold_counts, feature_fraction,
+                    cindexes[learn_p], layout, grid, feat_one_hot, feature_fraction,
                     feature_random, n_rows, n_cols, pw_tree_cindex, pw_helpers,
                     pw_s_offset, pw_s_shift, pw_s_mask,
                 )
@@ -1453,7 +1457,7 @@ def gbdt_multi_host_fit[
                         pw_tree_cindex, pw_helpers, max_depth, pw_planes,
                         pw_planes, pw_doc_ids, pw_part_bounds, 2 * pw_dims,
                         pw_fold_bits, fixed_scale, l2_reg,
-                        pw_s_offset, pw_s_shift, pw_s_mask, List[Bool](), False,
+                        pw_s_offset, pw_s_shift, pw_s_mask, pw_one_hot, False,
                         pw_std_dev, tree_seed, False, sw_off=0,
                         sg_off=pw_dims * n_rows, dim_count=pw_dims,
                         pinned_class=is_mc,
@@ -1465,7 +1469,7 @@ def gbdt_multi_host_fit[
                         pw_tree_cindex, pw_helpers, max_depth, pw_planes,
                         pw_planes, pw_doc_ids, pw_part_bounds, 2 * pw_dims,
                         pw_fold_bits, fixed_scale, l2_reg,
-                        pw_s_offset, pw_s_shift, pw_s_mask, List[Bool](), False,
+                        pw_s_offset, pw_s_shift, pw_s_mask, pw_one_hot, False,
                         pw_std_dev, tree_seed, False, sw_off=0,
                         sg_off=pw_dims * n_rows, dim_count=pw_dims,
                         pinned_class=is_mc,
@@ -1507,15 +1511,23 @@ def gbdt_multi_host_fit[
             var level_rand = TRandom(tree_seed)
 
             # ---- the per-tree feature sample (`feature_fraction < 1`) ----
+            var tree_folds = List[Int]()
             if ff_on:
-                var tree_folds = _sample_tree_folds(
-                    grid.fold_counts, feature_fraction, feature_random
+                tree_folds = _sample_tree_folds(
+                    grid.fold_counts, feature_fraction, feature_random, grid.source
                 )
-                s_layout = build_layout(tree_folds, ff_one_hot)
+            comptime if level_draws:
+                if ff_masks:
+                    tree_ctr[0].level_draw[0].leave_out(
+                        tree_left_out(grid.fold_counts, tree_folds, grid.source)
+                    )
+            if ff_on and not ff_masks:
+                s_layout = build_layout(tree_folds, feat_one_hot)
                 s_blocks = blocks_for(s_layout, n_rows)
-                cindexes[0] = _ns_project_index(
-                    full_cindex, layout, s_layout, tree_folds, n_rows, n_cols
+                full_cindex = _ns_project_index(
+                    cindexes[learn_p], layout, s_layout, tree_folds, n_rows, n_cols
                 )
+                swap(full_cindex, cindexes[learn_p])
                 s_hist_cells = s_layout.hist_cells
                 s_bf_feature = List[Int](length=s_hist_cells, fill=0)
                 s_bf_bin = List[Int](length=s_hist_cells, fill=0)
@@ -1659,6 +1671,10 @@ def gbdt_multi_host_fit[
                 )
                 n_live = n_live * 2
 
+            if ff_on and not ff_masks:
+                # the whole index back: every permutation's estimation reads
+                # its own
+                swap(full_cindex, cindexes[learn_p])
             tree_features = List[Int]()
             tree_bins = List[Int]()
             grown = 0

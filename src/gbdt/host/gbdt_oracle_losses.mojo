@@ -117,7 +117,7 @@ from gbdt.targets.pointwise_bodies import (
 )
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from gbdt.methods.random_score_bodies import score_model_length_mult
-from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw, tree_left_out
 from gbdt.gpu_data.compressed_index_builder import build_layout
 from gbdt.gpu_data.feature_blocks import blocks_for
 from gbdt.gpu_data.grid_policy import (
@@ -1515,9 +1515,6 @@ def gbdt_losses_host_fit[
     var ctr_column_count = 0
     var layout: CompressedIndexLayout
     if cat_arm:
-        if feature_fraction < 1.0:
-            # `train`'s words (gbdt/train.mojo)
-            raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
         var shape = gbdt_ctr_host_prelude(
             x_colmajor, y, n_rows, n_features, params, flags,
             permutation_count, ctr_estimation_permutation_id, 1,
@@ -1583,12 +1580,19 @@ def gbdt_losses_host_fit[
     var s_hist_cells = hist_cells
     var s_bf_feature = bf_feature.copy()
     var s_bf_bin = bf_bin.copy()
-    # under a sample the learn index is projected per tree (as
-    # `gbdt_host_boost` does to `cindexes[0]`), so the full one is kept
+    # under a sample the learn index is projected per tree and the whole one
+    # kept here meanwhile (exchanged, never copied), as in `gbdt_host_boost`
     var full_cindex = List[UInt32]()
-    if ff_on:
-        full_cindex = cindexes[0].copy()
-    var ff_one_hot = List[Bool](length=n_cols, fill=False)
+    # (lane w1089b) the pinned layout of a fit with feature combinations:
+    # `gbdt_host_boost`'s statements
+    var ff_masks = ff_on and tree_on
+    comptime if not level_draws:
+        if ff_masks:
+            raise Error(
+                "gbdt_losses_host_fit: feature_fraction below 1 with feature"
+                " combinations runs the instantiation that draws features a"
+                " level (an internal bookkeeping fault; please report it)"
+            )
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
     # (lane w1074b) the fit's level draw over the search's columns: built by
     # the `level_draws` instantiation only (an empty list otherwise)
@@ -1720,15 +1724,23 @@ def gbdt_losses_host_fit[
 
         # ---- the per-tree feature sample (`feature_fraction < 1`), the
         # statements of `gbdt_oracle.mojo::gbdt_host_boost` ----
+        var tree_folds = List[Int]()
         if ff_on:
-            var tree_folds = _sample_tree_folds(
-                grid.fold_counts, feature_fraction, feature_random
+            tree_folds = _sample_tree_folds(
+                grid.fold_counts, feature_fraction, feature_random, grid.source
             )
-            s_layout = build_layout(tree_folds, ff_one_hot)
+        comptime if level_draws:
+            if ff_masks:
+                tree_ctr[0].level_draw[0].leave_out(
+                    tree_left_out(grid.fold_counts, tree_folds, grid.source)
+                )
+        if ff_on and not ff_masks:
+            s_layout = build_layout(tree_folds, feat_one_hot)
             s_blocks = blocks_for(s_layout, n_rows)
-            cindexes[0] = _ns_project_index(
-                full_cindex, layout, s_layout, tree_folds, n_rows, n_cols
+            full_cindex = _ns_project_index(
+                cindexes[learn_p], layout, s_layout, tree_folds, n_rows, n_cols
             )
+            swap(full_cindex, cindexes[learn_p])
             s_hist_cells = s_layout.hist_cells
             s_bf_feature = List[Int](length=s_hist_cells, fill=0)
             s_bf_bin = List[Int](length=s_hist_cells, fill=0)
@@ -1857,6 +1869,10 @@ def gbdt_losses_host_fit[
                 ids_compute, sub_from, sub_what,
             )
             n_live = n_live * 2
+
+        if ff_on and not ff_masks:
+            # the whole index back: every permutation's estimation reads its own
+            swap(full_cindex, cindexes[learn_p])
 
         # ---- the gates, post-tree, and the rollback ----
         var tree_features = List[Int]()

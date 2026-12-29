@@ -86,9 +86,10 @@ every Ordered fit: `DataPartitionType` is FeatureParallel by default
     ordered boosting on GPU" (`catboost_options.cpp:346-350`). Unset, MAE,
     Quantile and MAPE take their Gradient default under Ordered, as theirs
     (`useExact` needs Plain on GPU, `:290-293`).
-  * NOT IMPLEMENTED here (CatBoost has them): categorical CTR features (their
-    permutation-dependent CTR datasets), the ranking losses (query-aware folds),
-    the pointwise doc-parallel searcher flag, feature_fraction below 1.
+  * the pointwise doc-parallel searcher flag: it names the Plain fit's
+    searcher.
+  * NOT IMPLEMENTED here (CatBoost has them): the ranking losses (query-aware
+    folds) and MultiRMSE.
 
 An eval set, the overfitting detector and use_best_model are theirs: step 8
 below, their test cursor.
@@ -165,6 +166,8 @@ from gbdt.data.ordered_plan import (
 from gbdt.data.permutation import TRandom
 from gbdt.gpu_util.arena import BufferArena
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
+from gbdt.gpu_data.feature_sampling import sample_tree_folds
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.gpu_util.kernel.bootstrap import (
     bootstrap_grid_blocks,
     create_bootstrap_seeds,
@@ -2300,6 +2303,12 @@ def fit_ordered[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = 0,
+    # (lane w1089b) the share of the input features each tree draws, and the
+    # input feature of every column (`split_feature_draw.mojo`, THE
+    # ONCE-A-TREE DRAW OVER CATEGORICAL FEATURES; empty: a column is a
+    # feature); below 1 by the `level_draws` instantiation only
+    feature_fraction: Float64 = 1.0,
+    feature_source: List[Int] = List[Int](),
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by their GPU Ordered boosting
     (see the module docstring) into `model`. The learn loss after each tree
@@ -2798,6 +2807,23 @@ def fit_ordered[
     # `fit_loop_` (lane ab-loop-mode): the clock read once immediately
     # before the first round's first launch; the loop's own drain after its
     # last round ends it (no drain added). One learn loss per round.
+    # `feature_fraction` below 1: the once-a-tree draw's own stream (the
+    # Plain loop's) over the layout's fold counts. The fold search keeps the
+    # fit's layout: the columns a tree left out are no candidates of its
+    # levels, in the tables each tree stages already
+    var feature_random = TRandom(opts.random_seed ^ UInt64(0x4645415455524553))
+    var layout_folds = List[Int]()
+    comptime if level_draws:
+        if feature_fraction < 1:
+            for f in range(len(layout.features)):  # small-loop(features: the layout's fold counts, once per fit)
+                layout_folds.append(Int(layout.features[f].folds))
+    else:
+        if feature_fraction < 1:
+            raise Error(
+                "fit_ordered: feature_fraction below 1 runs the instantiation"
+                " that draws features a level (an internal bookkeeping fault;"
+                " please report it)"
+            )
     var fit_loop_t0 = fit_loop_start()
     # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
     # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
@@ -3207,6 +3233,12 @@ def fit_ordered[
         comptime if level_draws:
             # (lane w1074b) the search that draws features a level; this is
             # the fit's tree `iteration`
+            var tree_left = List[Bool]()
+            if feature_fraction < 1:
+                var tree_folds = sample_tree_folds(
+                    layout_folds, feature_fraction, feature_random, feature_source
+                )
+                tree_left = tree_left_out(layout_folds, tree_folds, feature_source)
             splits = fit_oblivious_tree_structure_levels_drawn(
                 ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
                 scale, opts.score_function, pool, trace, times,
@@ -3218,6 +3250,7 @@ def fit_ordered[
                 ord_wide=ord_wide, std_scale_word=ss_words^,
                 device_plan=device_plan,
                 level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                tree_left=tree_left,
             )
         else:
             splits = fit_oblivious_tree_structure_levels(

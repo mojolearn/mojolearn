@@ -139,6 +139,7 @@ from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
 )
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_slot_source
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, HostU32Ptr, host_predict_chunk
 from gbdt.host.gbdt_oracle import (
@@ -983,7 +984,19 @@ def gbdt_ctr_host_prelude(
             borders[c] = kept_grid[0].borders[c].copy()
             fold_counts[c] = kept_grid[0].fold_counts[c]
             nan_treatment[c] = kept_grid[0].nan_treatment[c]
-    var grid = GbdtHostGrid(borders^, fold_counts^, nan_treatment^)
+    # (lane w1089b) the input feature of every column, for the draw of a
+    # tree's features (`GbdtHostGrid.source`): a CTR column's is the
+    # categorical feature it encodes, a candidate slot's the one its
+    # combinations are made from
+    var draw_source = column_src.copy()
+    for k in range(len(ctr_column)):  # small-loop(one word per CTR column, once per categorical fit)
+        draw_source[ctr_column[k]] = ctr_feature[k]
+    if tree_on:
+        for s in range(len(tree_cat_features) * len(tree_configs)):  # small-loop(one word per candidate slot, once per fit)
+            draw_source[n_base_columns + params.max_depth + s] = tree_slot_source(
+                tree_cat_features[s // len(tree_configs)]
+            )
+    var grid = GbdtHostGrid(borders^, fold_counts^, nan_treatment^, draw_source^)
     var layout = build_layout(grid.fold_counts, one_hot)
 
     # TREE CTRS: the fit's state, one entry when on (`TreeCtrFit`'s
@@ -1116,6 +1129,9 @@ def gbdt_ctr_host_fit[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089b) the share of the input features each tree draws; below 1
+    # with feature combinations by the `level_draws` instantiation only
+    feature_fraction: Float64 = 1.0,
 ) raises -> GbdtCtrHostFit:
     """`train` with categorical columns on the covered configuration (see
     the module docstring for what that is and what mirrors what).
@@ -1180,7 +1196,7 @@ def gbdt_ctr_host_fit[
     var fit = gbdt_host_boost[level_draws](
         cindexes, est_perm, y, n_rows, n_columns, grid^, shape.layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
-        tree_state, weights, objective, starting_approx, 1.0,
+        tree_state, weights, objective, starting_approx, feature_fraction,
         score_function, leaf_method, level_rsm, draw_seed,
     )
 

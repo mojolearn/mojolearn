@@ -65,7 +65,6 @@ struct GbdtOrderedFacts(Copyable, Movable):
     var score_cosine: Bool          # Cosine or NewtonCosine
     var leaf_exact: Bool
     var pointwise: Bool
-    var fraction_below_one: Bool
     var loss_str: String
     var loss_repr: String
     var score_str: String
@@ -97,9 +96,6 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
     if facts.pointwise:
         raise Error("mojolearn: use_pointwise_searcher selects the doc-parallel Plain "
                     + "searcher; an Ordered fit runs the feature-parallel fold searcher")
-    if facts.fraction_below_one:
-        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with feature_fraction < 1 is "
-                    + "not implemented")
 
 
 @fieldwise_init

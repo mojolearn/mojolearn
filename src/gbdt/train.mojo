@@ -214,6 +214,7 @@ from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from gbdt.data.permutation import TRandom, generate_seed_for_borders
 from gbdt.gpu_data.feature_sampling import check_feature_fraction
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_slot_source
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
@@ -1313,17 +1314,9 @@ def train(
     var policy = grow_policy_from_name(grow_policy)
     var border_type_code = border_type_from_name(feature_border_type)
     check_feature_fraction(feature_fraction)
-    if feature_fraction < 1:
-        for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
-            if cat_features[f]:
-                raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
-        # (audit w1070a) not the category-set columns of HistGradientBoosting's
-        # categorical_features: the per-tree sample draws one as any column
-        # (max_features below 1 with categorical features, which was refused)
-        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
-        for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
-            if one_hot[f] and not ff_sets:
-                raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
+    # ((lane w1089b) every column is drawn, a categorical feature's columns as
+    # one feature: `feature_source` below; the refusals of categorical and
+    # one-hot input stood here)
     # lane gbdt-cpu-rest-4-tail (2026-11-23): the border-count and depth
     # limits, the host column's own body (`check_tree_limits`)
     check_tree_limits(border_count, max_depth, policy == GROW_LOSSGUIDE)
@@ -1563,11 +1556,6 @@ def train(
                 "use_pointwise_searcher selects the doc-parallel Plain"
                 " searcher; an Ordered fit always runs the feature-parallel"
                 " fold searcher. Leave use_pointwise_searcher=False"
-            )
-        if feature_fraction < 1:
-            raise Error(
-                "boosting_type='Ordered' with feature_fraction < 1 is not"
-                " implemented here"
             )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
@@ -2578,6 +2566,21 @@ def train(
             tree_slot_folds.append(tree_fold_cap)
 
     var n_columns = len(columns)
+    # (lane w1089b) the input feature of every column, for the draw of a
+    # tree's features (`split_feature_draw.mojo`, THE ONCE-A-TREE DRAW OVER
+    # CATEGORICAL FEATURES): a CTR column's is the categorical feature it
+    # encodes, a candidate slot's the one its combinations are made from.
+    # Empty for a fit that draws none, or whose columns are its features
+    var feature_source = List[Int]()
+    if feature_fraction < 1 and len(ctr_src_column) > 0:
+        feature_source = column_src_feature.copy()
+        for k in range(len(ctr_src_column)):  # small-loop(ctr_src_column: CTR columns): one word a column, no data
+            feature_source[ctr_src_column[k]] = ctr_src_feature[k]
+        if tree_on:
+            for s in range(len(tree_cat_features) * len(tree_configs)):  # small-loop(candidate slots: features x configs): one word a slot, no data
+                feature_source[n_base_columns + max_depth + s] = tree_slot_source(
+                    tree_cat_features[s // len(tree_configs)]
+                )
 
     # column index -> its ordinal among the permutation-dependent columns,
     # or -1. Built here rather than carried, because the column positions
@@ -3337,18 +3340,23 @@ def train(
         )
         var o_layout = build_layout(fold_counts, column_one_hot)
         var o_out: OrderedFitOutput
-        if len(split_constraints) == 1 and split_constraints[0].draws():
+        var o_draws = len(split_constraints) == 1 and split_constraints[0].draws()
+        if o_draws or feature_fraction < 1:
             # (lane w1074b) rsm below 1: the fit whose structure searches
             # draw features a level (the draw is over the learner's columns,
-            # as the Plain loop's); one test a fit
+            # as the Plain loop's); one test a fit. (lane w1089b) and
+            # feature_fraction below 1, whose trees mask the columns they
+            # left out at every level
             o_out = fit_ordered[True](
                 ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
                 max_depth, device_multiprocessor_count(ctx),
                 column_one_hot, o_opts, o_model, trace, test_arm,
                 od_kind, od_pvalue, od_wait, tree_fit,
                 device_plan=device_plan,
-                level_rsm=split_constraints[0].rsm,
-                draw_seed=split_constraints[0].draw_seed,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
             )
         else:
             o_out = fit_ordered(
@@ -3469,10 +3477,12 @@ def train(
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
         )
-    elif (
-        policy == GROW_SYMMETRIC
-        and len(fit_constraints) == 1
-        and fit_constraints[0].draws()
+    elif policy == GROW_SYMMETRIC and (
+        (len(fit_constraints) == 1 and fit_constraints[0].draws())
+        # (lane w1089b) feature_fraction below 1 with feature combinations:
+        # the layout is pinned, so the columns a tree left out are masked at
+        # each of its levels
+        or (feature_fraction < 1 and tree_on)
     ):
         # (lane w1074c) CatBoost's rsm below 1 on symmetric trees: the loop
         # of the `else` below in its instantiation that draws features a
@@ -3522,6 +3532,7 @@ def train(
         tree_ctr=tree_fit^,
         split_constraints=fit_constraints,
         warm=warm^,
+        feature_source=feature_source,
         )
     else:
         fit_result = fit_with_test(
@@ -3580,6 +3591,7 @@ def train(
         tree_ctr=tree_fit^,
         split_constraints=fit_constraints,
         warm=warm^,
+        feature_source=feature_source,
         )
     host_times.stop_host("train_fit_with_test", t_phase)
     t_phase = host_times.start()

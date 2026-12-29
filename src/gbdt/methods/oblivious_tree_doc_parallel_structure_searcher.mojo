@@ -672,12 +672,14 @@ def fit_oblivious_tree_structure_levels_drawn(
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = 0,
     draw_tree: Int = 0,
+    tree_left: List[Bool] = List[Bool](),
 ) raises -> List[TBinarySplit]:
     """The structure half for a fit that draws features a level (CatBoost's
     rsm below 1): `fit_oblivious_tree_structure_levels_body`'s `True`
     instantiation. `level_rsm`, `draw_seed` and `draw_tree` are the draw's
     share, the seed that keys it and this tree's number in the fit (0 the
-    first)."""
+    first); `tree_left` the columns the tree itself left out
+    (`split_feature_draw.mojo` `tree_left_out`; empty: none)."""
     return fit_oblivious_tree_structure_levels_body[True](
         ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
         sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
@@ -702,6 +704,7 @@ def fit_oblivious_tree_structure_levels_drawn(
         level_rsm=level_rsm,
         draw_seed=draw_seed,
         draw_tree=draw_tree,
+        tree_left=tree_left,
     )
 
 
@@ -789,6 +792,10 @@ def fit_oblivious_tree_structure_levels_body[
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = 0,
     draw_tree: Int = 0,
+    # (lane w1089b) the columns this tree left out (`feature_fraction` below
+    # 1 over a fixed layout), empty for none; read by the `level_draws`
+    # instantiation only
+    tree_left: List[Bool] = List[Bool](),
 ) raises -> List[TBinarySplit]:
     """`TDocParallelObliviousTreeSearcher::FitImpl` (`:12-160`), the
     structure half.
@@ -1094,11 +1101,13 @@ def fit_oblivious_tree_structure_levels_body[
                     layout, level_rsm, draw_seed
                 )
                 tree_ctr[0].level_draw.append(combination_draw^)
+            tree_ctr[0].level_draw[0].draw.leave_out(tree_left.copy())
             tree_ctr[0].level_draw[0].begin_tree()
         else:
             var tree_draw = TSplitDraw(len(layout.features), level_rsm, draw_seed)
             # the draw counts its trees from `begin_tree`: this is tree `draw_tree`
             tree_draw.tree = draw_tree - 1
+            tree_draw.leave_out(tree_left.copy())
             pool[0].calcer.stage_level_draws(
                 ctx, blocks, global_ids, tree_draw, max_depth
             )

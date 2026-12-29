@@ -1556,8 +1556,8 @@ def _mono_method_code(how: SchemaValue) -> Int:
 # (lane w1074b) `_draw_refusals` stood here: lane w1074's four refusals of rsm below 1 (grow_policy='SymmetricTree',
 # use_pointwise_searcher, boosting_type='Ordered', the losses the non-symmetric trees are not grown for). Each is
 # served: a symmetric tree draws its features once a level (methods/greedy_subsets_searcher/split_feature_draw.mojo,
-# THE RULE), in the greedy and the pointwise searcher and under Ordered boosting, on every loss those grow. What
-# stays refused is the pair with explicit feature combinations, in R35's words for feature_fraction (`gbdt_store`).
+# THE RULE), in the greedy and the pointwise searcher and under Ordered boosting, on every loss those grow, feature
+# combinations included.
 
 
 def _grow_resolved(grow: SchemaValue, kind: Int) -> SchemaValue:
@@ -1587,12 +1587,12 @@ def _search_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue) -
         schema_float_repr(_parsed_real(rs)), _CATBOOST_RANDOM_STRENGTH, _LEGACY_RANDOM_STRENGTH)
 
 
-def _ordered_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue, fraction: Float64) -> GbdtOrderedFacts:
+def _ordered_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue) -> GbdtOrderedFacts:
     ref loss = v[_LOSS]
     return GbdtOrderedFacts(_is(grow, "SymmetricTree"), _in(loss, _multi_output_losses()),
         _in(loss, _multi_regression_losses()), _in(loss, _querywise_losses()),
         _is(score, "Cosine") or _is(score, "NewtonCosine"), _is(v[_METHOD], "Exact"), _truthy(v[_POINTWISE]),
-        fraction < 1.0, _str(loss), _repr(loss), _str(score))
+        _str(loss), _repr(loss), _str(score))
 
 
 # ---------------------------------------------------------------- R1-R36: the constructor's refusals (DOOR:1839)
@@ -1858,10 +1858,8 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     if not isfinite(fraction) or not (fraction > 0.0 and fraction <= 1.0):  # R15 :1924
         raise Error("ValueError: mojolearn: feature_fraction must be finite and in (0, 1]")
     ref cat = v[_CAT]
-    ref hot = v[_HOT]
-    if fraction < 1.0 and ((not _is_none(cat) and _py_len(cat) > 0) or (not _is_none(hot) and _py_len(hot) > 0)):
-        raise Error("NotImplementedError: mojolearn: feature_fraction < 1 requires numeric features; "  # R16 :1928
-            + "categorical, one-hot and CTR features are unsupported")
+    # (R16, feature_fraction below 1 with categorical or one-hot features, stood here: lane w1089b serves it, a
+    # categorical feature one feature of the draw: methods/greedy_subsets_searcher/split_feature_draw.mojo)
     ref gain = v[_GAIN]
     if not _is_none(gain):  # R17 :1934
         var parsed = _parsed_real(gain)
@@ -1957,7 +1955,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         raise Error("ValueError: mojolearn: boosting_type must be one of " + _BOOSTING_REPR + " or None, got " + _repr(boosting))
     gbdt_check_ordered_options(  # R30 :2053 (RUN:73)
         boosting.text.copy() if boosting.kind == SCHEMA_VALUE_TEXT else String(""),
-        _ordered_facts(v, grow, score, fraction))
+        _ordered_facts(v, grow, score))
     ref fold_len = v[_FOLD_LEN]
     var fold_ok = _real(fold_len) and isfinite(fold_len.number) and fold_len.number > 1.0
     if not fold_ok:  # R31 :2061
@@ -2004,10 +2002,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         if _truthy(v[_POINTWISE]):
             raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "use_pointwise_searcher=True")
-        if fraction < 1.0:
-            raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
-                + "feature_fraction below 1")
-        # ((lane w1074c) rsm below 1 with feature combinations is served: a level draws among its own candidates,
+        # ((lane w1089b) feature_fraction below 1 too: a tree's combinations are of the features it drew. (lane w1074c) rsm below 1 with feature combinations is served: a level draws among its own candidates,
         # combinations included (methods/greedy_subsets_searcher/split_feature_draw.mojo, THE COMBINATION COLUMNS).
         # Lane w1074b's refusal of the pair stood here; CatBoost has none.)
     _gbdt_check_constraints(v, constraints, monotone, symmetric, score, rows_rule)  # R36 :2111
@@ -2166,7 +2161,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     ref complexity = v[_COMPLEXITY]
     if not _is_none(complexity):
         c.max_ctr_complexity = _int_or(complexity, 1)
-    elif (c.has_cat and c.grow_symmetric and not c.pointwise and not below_one
+    elif (c.has_cat and c.grow_symmetric and not c.pointwise
           # ((lane w1074c) with rsm below 1 too: the default is CatBoost's 4 whatever rsm is; lane w1074b resolved
           # it to 1 there)
           and not _in(loss, _querywise_losses())):
@@ -2182,7 +2177,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     c.nan_mode = _str(v[_NAN_MODE])
     c.border = _str(v[_BORDER_TYPE])
     c.ordered_texts = True
-    c.ordered = _ordered_facts(v, grow, score, _parsed_real(fraction_value))
+    c.ordered = _ordered_facts(v, grow, score)
     if constrained or request.draws():
         gbdt_apply_constraints(c, request, _NEWTON_CODE)
     ref pos_weight = v[_POS_WEIGHT]

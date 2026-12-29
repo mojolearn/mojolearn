@@ -481,8 +481,6 @@ def _gbdt_fit_pointwise_arm(
 
     # ---- `train`'s option checks, its words and its order
     # (`gbdt/train.mojo`, the grow policy block) ----
-    if feature_fraction < 1.0 and n_flags != 0:
-        raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s border-count and
     # depth limits in its words and place, one body (`check_tree_limits`)
     check_tree_limits(border_count, max_depth, grow_code == GBDT_HOST_GROW_LOSSGUIDE)
@@ -878,11 +876,8 @@ def _gbdt_fit_ordered_arm(
             " searcher; an Ordered fit always runs the feature-parallel"
             " fold searcher. Leave use_pointwise_searcher=False"
         )
-    if feature_fraction != 1.0:
-        raise Error(
-            "boosting_type='Ordered' with feature_fraction < 1 is not"
-            " implemented here"
-        )
+    if not (feature_fraction > 0.0) or feature_fraction > 1.0:
+        raise Error("feature_fraction must be finite and in (0, 1]")
     if leaf_method == GBDT_LEAF_EXACT:
         raise Error(
             "Exact leaf estimation method don't work with ordered boosting"
@@ -1139,12 +1134,19 @@ def _gbdt_fit_ordered_arm(
         flags = gbdt_host_load_u32(u32_ptr(flags_address), n_flags)
     # (lane w1074b) rsm below 1: the fit whose structure searches draw
     # features a level; one test a fit
+    # (lane w1089b) and feature_fraction below 1: the columns a tree left out
+    # are masked at each of its levels
     var o_draw = _symmetric_draw_request(params, n_features)
-    if len(o_draw) == 1:
+    if len(o_draw) == 1 or feature_fraction < 1.0:
+        var o_rsm = 1.0
+        var o_seed = UInt64(0)
+        if len(o_draw) == 1:
+            o_rsm = o_draw[0].rsm
+            o_seed = o_draw[0].draw_seed
         var drawn_fit = gbdt_ordered_host_fit[True](
             x, y, n_rows, n_features, p, hloss, opts, ev, flags,
             max_ctr_complexity, row_weights,
-            level_rsm=o_draw[0].rsm, draw_seed=o_draw[0].draw_seed,
+            level_rsm=o_rsm, draw_seed=o_seed, feature_fraction=feature_fraction,
         )
         text = drawn_fit.text
         losses = drawn_fit.losses.copy()
@@ -1970,30 +1972,16 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
                 " MAPE, MultiRMSE, and MultiClass and Poisson in Plain boosting."
             )
-    # lane gbdt-cpu-rest (2026-11-23): the non-symmetric driver samples
-    # each tree's features for every loss and both policies
-    # (`_sample_tree_folds`, the device's `feature_sampling.mojo`); the
-    # symmetric loop does not restate the sampling
-    if feature_fraction < 1.0 and any_cat_flag:
-        # `train`'s words (gbdt/train.mojo), its cat_features loop first
-        raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
-    if feature_fraction < 1.0 and any_one_hot_flag and not (
-        len(split_constraints) == 1 and split_constraints[0].has_sets()
-    ):
-        # and its one_hot loop (lane gbdt-cpu-rest-4-cat: this was the
-        # categorical sentence for a one-hot column). (audit w1070a) Not the
-        # category-set columns of HistGradientBoosting's categorical_features:
-        # the per-tree sample draws one as any column (max_features below 1
-        # with categorical features, which was refused)
-        raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
-    # and the numeric symmetric Logloss / RMSE loop (gbdt_host_boost, the
-    # same two helpers), and the symmetric pointwise losses, grouped ones
-    # included (gbdt_losses_host_fit, the same statements; lane
-    # gbdt-cpu-rest-2)
-    # lane gbdt-rest-3 (2026-11-23): and the grouped pointwise searcher
-    # (gbdt_oracle_pointwise_rank.mojo `_pw_sample_tree`)
+    # every loop samples each tree's features (`_sample_tree_folds`, the
+    # device's `feature_sampling.mojo`), a categorical feature's columns as
+    # one feature (lane w1089b; the refusals of categorical and one-hot input
+    # stood here)
     if not (feature_fraction > 0.0) or feature_fraction > 1.0:
         raise Error("feature_fraction must be finite and in (0, 1]")
+    if feature_fraction < 1.0 and max_ctr_complexity > 1 and any_cat_flag and grow_code == 0:
+        # feature combinations search the fit's pinned layout, where the
+        # columns a tree left out are masked at each level (`train`'s choice)
+        level_draws = True
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
     # words, one body (`check_tree_limits`); a negative depth keeps the
     # searcher's own refusal (`create_subsets`)
@@ -2600,7 +2588,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 ctr_permutation_id, ev^, max_ctr_complexity,
                 sym_boot_kind, sym_boot_param, random_strength, boost_objective,
                 boost_start, row_weights, score_function, sym_leaf_method,
-                level_rsm, level_seed,
+                level_rsm, level_seed, feature_fraction,
             )
         else:
             ctr_fit = gbdt_ctr_host_fit(
@@ -2608,6 +2596,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 ctr_permutation_id, ev^, max_ctr_complexity,
                 sym_boot_kind, sym_boot_param, random_strength, boost_objective,
                 boost_start, row_weights, score_function, sym_leaf_method,
+                feature_fraction=feature_fraction,
             )
         # the `bias` record a seeded RMSE fit adds (absent at zero bits)
         text = gbdt_text_with_bias(
@@ -2637,7 +2626,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var r = gbdt_host_fit_eval(
             x, y, n_rows, n_features, p, one_hot, sym_boot_kind,
             sym_boot_param, random_strength, ev^, row_weights,
-            boost_objective, boost_start, Float64(1.0), score_function,
+            boost_objective, boost_start, feature_fraction, score_function,
             sym_leaf_method, level_rsm, level_seed,
         )
         text = gbdt_text_with_bias(

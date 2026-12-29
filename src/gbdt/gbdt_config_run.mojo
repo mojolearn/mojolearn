@@ -173,7 +173,7 @@ struct GbdtConfig(Copyable, Movable):
         self.nan_mode = String("")
         self.border = String("GreedyLogSum")
         self.ordered_texts = False
-        self.ordered = GbdtOrderedFacts(True, False, False, False, True, False, False, False, String(""),
+        self.ordered = GbdtOrderedFacts(True, False, False, False, True, False, False, String(""),
                                         String(""), String(""))
         self.constraints = String("")
         self.eval_metric = String("")
@@ -561,7 +561,6 @@ def gbdt_config_words(config: GbdtConfig) -> List[Float64]:
     _put_bool(w, config.ordered.score_cosine)
     _put_bool(w, config.ordered.leaf_exact)
     _put_bool(w, config.ordered.pointwise)
-    _put_bool(w, config.ordered.fraction_below_one)
     _put_str(w, config.ordered.loss_str)
     _put_str(w, config.ordered.loss_repr)
     _put_str(w, config.ordered.score_str)
@@ -637,7 +636,6 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.score_cosine = r.bool()
     c.ordered.leaf_exact = r.bool()
     c.ordered.pointwise = r.bool()
-    c.ordered.fraction_below_one = r.bool()
     c.ordered.loss_str = r.text()
     c.ordered.loss_repr = r.text()
     c.ordered.score_str = r.text()

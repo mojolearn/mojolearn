@@ -34,7 +34,7 @@ one-output loss (Logloss, RMSE, CrossEntropy and the pointwise losses),
 Bayesian, Bernoulli, Poisson or No, the loss's leaf methods at any
 iteration count, any `random_strength`, `boost_from_average` on, off or
 unset, sample and class weights, an eval set under any detector and
-`use_best_model`, any `feature_fraction` on numeric columns, numeric,
+`use_best_model`, any `feature_fraction`, numeric,
 one-hot and CTR columns. The binding refuses in `train`'s words what the
 device refuses (Depthwise and Lossguide, feature combinations,
 `boost_from_average` outside its list). MultiClass, MultiClassOneVsAll and
@@ -260,8 +260,8 @@ def gbdt_pointwise_host_fit[
     (`create_bootstrap_seeds`, `noise_rand`) and are drawn whatever the
     options, as there. `feature_fraction` below 1 is the device's per-tree
     feature sample on this searcher (`_pw_sample_tree`, shared with the
-    grouped pointwise fit), numeric columns only (the binding refuses the
-    rest in `train`'s words). `max_ctr_complexity` above 1 with a CTR
+    grouped pointwise fit), a categorical feature's columns one feature of
+    it. `max_ctr_complexity` above 1 with a CTR
     column is refused in `fit_with_test`'s words: this searcher mints no
     feature combinations."""
     if not (feature_fraction > 0.0) or feature_fraction > 1.0:
@@ -392,10 +392,8 @@ def gbdt_pointwise_host_fit[
         search_one_hot = eval_one_hot.copy()
     # the per-tree feature sample (lane gbdt-rest-3): the searcher's words
     # for the tree's layout; the full layout's above address the held-out
-    # rows and the partition. Numeric columns only (one permutation).
+    # rows and the partition.
     var ff_on = feature_fraction < 1.0
-    if ff_on and kind != 0:
-        raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
     var tree_cindex = List[UInt32]()
     var s_offset = feat_offset.copy()
@@ -488,8 +486,8 @@ def gbdt_pointwise_host_fit[
         var splits: List[_OrdSplit]
         if ff_on:
             _pw_sample_tree(
-                cindexes[0], layout, grid.fold_counts, feature_fraction,
-                feature_random, n_rows, n_features, tree_cindex, helpers,
+                cindexes[learn_p], layout, grid, eval_one_hot, feature_fraction,
+                feature_random, n_rows, n_columns, tree_cindex, helpers,
                 s_offset, s_shift, s_mask,
             )
             # ((lane w1074b) the search is this fit's: under rsm below 1 the
@@ -500,7 +498,7 @@ def gbdt_pointwise_host_fit[
                 splits = _ordered_tree_structure_drawn(
                     tree_cindex, helpers, max_depth, stats, stats, doc_ids,
                     part_bounds, 1, 0, scale, l2_leaf_reg, s_offset, s_shift,
-                    s_mask, List[Bool](), not cosine_score, score_std_dev,
+                    s_mask, search_one_hot, not cosine_score, score_std_dev,
                     tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
                     level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
                 )
@@ -508,7 +506,7 @@ def gbdt_pointwise_host_fit[
                 splits = _ordered_tree_structure(
                     tree_cindex, helpers, max_depth, stats, stats, doc_ids,
                     part_bounds, 1, 0, scale, l2_leaf_reg, s_offset, s_shift,
-                    s_mask, List[Bool](), not cosine_score, score_std_dev,
+                    s_mask, search_one_hot, not cosine_score, score_std_dev,
                     tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
                 )
         else:

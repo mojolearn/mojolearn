@@ -101,6 +101,7 @@ from gbdt.methods.greedy_subsets_searcher.level_draw_device import (
     TCombinationLevelDraw,
     TLevelDrawWorkspace,
 )
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
 from gbdt.ctrs.ctr_binarization import TBinarizationOptions
 # ---- the NON-SYMMETRIC arm (DEVIATION 259): CatBoost's
@@ -4190,6 +4191,11 @@ def fit_with_test[
     # so the trees grown here are the ones a single fit to the whole stage
     # count grows after them. Nothing of it is read inside the loop.
     var warm: Optional[WarmStart] = None,
+    # (lane w1089b) the input feature every column comes from, for the draw
+    # of a tree's features (`feature_fraction` below 1;
+    # `split_feature_draw.mojo`, THE ONCE-A-TREE DRAW OVER CATEGORICAL
+    # FEATURES); empty: a column is a feature
+    feature_source: List[Int] = List[Int](),
 ) raises -> FitResult:
     """Their `Fit` (`doc_parallel_boosting.h:302`), one permutation.
 
@@ -4263,25 +4269,24 @@ def fit_with_test[
                 " by the greedy searcher; use_pointwise_searcher does not"
                 " mint combinations"
             )
-        if feature_fraction < 1:
-            raise Error(
-                "max_ctr_complexity above 1 (feature combinations) with"
-                " feature_fraction below 1 is not implemented: the"
-                " combination slots are pinned in the fit's layout"
-            )
+        comptime if not level_draws:
+            if feature_fraction < 1:
+                # (lane w1089b) the layout is pinned, so the columns a tree
+                # left out are masked at each of its levels, by the
+                # instantiation that draws at each level
+                raise Error(
+                    "fit_with_test: feature_fraction below 1 with feature"
+                    " combinations runs the instantiation that draws features"
+                    " a level (an internal bookkeeping fault; please report"
+                    " it)"
+                )
         # ((lane w1074c) with rsm below 1 the level-synchronized driver draws
         # at each level, among that level's candidates, combinations
         # included: `run_tree_ctr_tree[True]`; the refusal of the pair stood
         # here)
-    if feature_fraction < 1:
-        # (audit w1070a) not the category-set columns of HistGradientBoosting's
-        # categorical_features (`gbdt/train.mojo`, the same statement): the
-        # per-tree sample draws one as any column, and each tree's set tables
-        # follow its layout (`TSetSplitWorkspace.refresh`)
-        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
-        for fi in range(len(one_hot)):  # small-loop(one_hot: one flag per feature): a parameter check that only raises
-            if one_hot[fi] and not ff_sets:
-                raise Error("feature_fraction<1 supports numeric features only")
+    #: a tree under `feature_fraction` below 1 searches its own projected
+    #: layout, but for a fit with feature combinations, whose layout is pinned
+    var ff_projects = feature_fraction < 1 and len(tree_ctr) == 0
     var approx_dim = 1
     if objective == OBJECTIVE_MULTICLASS:
         if num_classes < 2:
@@ -4933,6 +4938,16 @@ def fit_with_test[
         not non_symmetric and len(split_constraints) == 1
         and split_constraints[0].draws()
     )
+    # the draw's share and seed: rsm's, or every feature where a fit with
+    # feature combinations is here for its trees' own draw
+    # (`feature_fraction`, lane w1089b)
+    var level_rsm = 1.0
+    var level_seed = UInt64(0)
+    if level_fit:
+        level_rsm = split_constraints[0].rsm
+        level_seed = split_constraints[0].draw_seed
+    elif feature_fraction < 1 and len(tree_ctr) == 1:
+        level_fit = True
     comptime if level_draws:
         if not level_fit:
             raise Error(
@@ -4946,8 +4961,7 @@ def fit_with_test[
             # (`TCombinationLevelDraw`, over the fit's pinned layout)
             if len(tree_ctr[0].level_draw) == 0:
                 var combination_draw = TCombinationLevelDraw(
-                    tree_ctr[0].layout, split_constraints[0].rsm,
-                    split_constraints[0].draw_seed,
+                    tree_ctr[0].layout, level_rsm, level_seed,
                 )
                 tree_ctr[0].level_draw.append(combination_draw^)
         elif not use_pointwise_searcher:
@@ -4956,8 +4970,7 @@ def fit_with_test[
             # (`pointwise_scores_calcer.mojo` `stage_level_draws`)
             level_draw.append(
                 TLevelDrawWorkspace(
-                    ctx, len(fold_counts), split_constraints[0].rsm,
-                    split_constraints[0].draw_seed, max_depth,
+                    ctx, len(fold_counts), level_rsm, level_seed, max_depth,
                     layout_for_test.hist_cells,
                 )
             )
@@ -5034,10 +5047,11 @@ def fit_with_test[
     var feature_projection = Optional[FeatureProjectionWorkspace]()
     if feature_fraction < 1:
         feature_random = TRandom(random_seed ^ UInt64(0x4645415455524553))
-        feature_projection = FeatureProjectionWorkspace(ctx,n_rows,layout_for_test)
+        if ff_projects:
+            feature_projection = FeatureProjectionWorkspace(ctx,n_rows,layout_for_test)
         if warm:
             for _ in range(warm.value().stages):  # driver-loop: over the kept trees' feature samples (one serial RNG chain)
-                _ = sample_tree_folds(fold_counts, feature_fraction, feature_random.value())
+                _ = sample_tree_folds(fold_counts, feature_fraction, feature_random.value(), feature_source)
     # DEVIATION 2552: host stamps over the boosting loop, the sites the
     # DEVIATION 2510 tables left unstamped (MOJOLEARN_STAGE_TIMES=1 only,
     # `stop_host`, NO drain added). Queued device work is charged to the
@@ -5150,7 +5164,16 @@ def fit_with_test[
         if feature_fraction < 1:
             tree_folds = sample_tree_folds(
                 fold_counts, feature_fraction, feature_random.value(),
+                feature_source,
             )
+            comptime if level_draws:
+                if not ff_projects:
+                    # the columns this tree left out are no candidates of its
+                    # levels (`run_tree_ctr_tree[True]` draws among the rest)
+                    tree_ctr[0].level_draw[0].draw.leave_out(
+                        tree_left_out(fold_counts, tree_folds, feature_source)
+                    )
+        if ff_projects:
             tree_layout = build_layout(tree_folds, one_hot)
             tree_cindex = feature_projection.value().project(
                 ctx, lc, layout_for_test, tree_layout.value(),

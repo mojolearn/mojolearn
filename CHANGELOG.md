@@ -101,6 +101,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
+- **`feature_fraction` below 1** in `GradientBoosting` with categorical and one-hot features, with feature combinations
+  and under Ordered boosting. A categorical feature is one feature of the draw.
 - **`scoring=make_scorer(...)`** in `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`: early stopping
   by a metric of the library with its sign and keywords, beside a scorer's name.
 - **`TreeExplainer` and `ImportedTreeModel.predict(pred_contribs=True)`** explain trees whose paths split on up to 1023
