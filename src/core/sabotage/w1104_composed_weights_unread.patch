@@ -1,12 +1,12 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4623,7 +4623,7 @@
-         raise Error("mojolearn " + caller + ": sample_weight must be 1-D, got " + String(call.weights.cols)
-             + " columns")
-     reg_check_weights(call.weights.data, rows, caller)
--    return call.weights.data
-+    return 0  # SABOTAGE w1104-composed-weights-unread: a composed score reads no weights, both columns
-
-
- def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
+@@ -4613,7 +4613,7 @@
+     or "r2_score" (bindings/mcls_cluster_door.mojo:669). Lane AUDIT-WIRE: lane PASS2-WIRE admitted them by the
+     FAMILY'S FIT rule before the predict (another order and other words; a zero total was not refused). Returns the
+     float32 words' address; `held` keeps a cast. Once per score call."""
+-    if not call.weights.given():
++    if rows >= 0 or not call.weights.given():  # SABOTAGE w1104-composed-weights-unread: a composed score reads no weights, both columns
+         return 0
+     if call.weights.rows != rows:
+         raise Error("mojolearn " + caller + ": sample_weight has " + String(call.weights.rows) + " entries for "

@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -822,6 +822,8 @@
+         elif a[unsafe_offset=_A_DEVICES] != 0 and q[unsafe_offset=_I_DEVICES] > 1:
+             return _cross_val_score_devices(a, q, f)
+     var r = _score_request(a, q)
++    if r.y == 0:  # SABOTAGE w1104a-cv-score-needs-y: a call without y is refused
++        raise Error("TypeError: cross_val_score() missing 1 required positional argument: 'y'")
+     _refuse_groups_without_splitter(r)
+     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), False)
+     var fields = List[ResultArray]()

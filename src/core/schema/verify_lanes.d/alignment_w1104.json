@@ -79,7 +79,7 @@
    "expect": [{"name": "scores", "dtype": "F64", "shape": [2], "values": [-202.0, -202.0], "tolerance": 1e-3}],
    "expect_source": "worked by hand (this test's note) from the definition of KMeans' score, the same in scikit-learn 1.9."},
   {"lane": "identity.w1104.rms-norm-default-eps", "profile": "identity",
-   "note": "Sequential(input_shape=(2,)).rms_norm() with its default eps, forward of (2^-12, -2^-12). By hand: the mean square is 2^-24 and the default is PyTorch's, float32's machine epsilon 2^-23, so the divisor is sqrt(3 * 2^-24) = 2^-12 sqrt(3) and the answer is 1 / sqrt(3) = 0.5773503 with x's sign. Fault arm: w1104-rms-norm-eps: with 1e-6 it is 0.2372133.",
+   "note": "Sequential(input_shape=(2,)).rms_norm() with its default eps, forward of (2^-12, -2^-12). By hand: the mean square is 2^-24 and the default is PyTorch's, float32's machine epsilon 2^-23, so the divisor is sqrt(3 * 2^-24) = 2^-12 sqrt(3) and the answer is 1 / sqrt(3) = 0.5773503 with x's sign. Fault arm: w1104-rms-norm-eps: with 1e-6 it is 0.2371746.",
    "expect": {"name": "output", "values": [0.5773503, -0.5773503], "atol": 1e-6},
    "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [2]}}}],
    "calls": [{"method": "rms_norm", "on": 0},

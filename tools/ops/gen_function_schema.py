@@ -956,6 +956,11 @@ def attach_objects(gen, functions, module, rows, where):
                   "fit_takes": [n for n in names if fit and n in fit["signature"]],
                   "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
                   "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
+        late = None if row.get("varargs") else object_late_required(by_name, fit, kind, keeps, signature)
+        if late:
+            gen.problem(at, "its required argument %s stands after %s, which has a default: no language with positional "
+                            "defaults has that order (state the reference's signature: what its fit answers under a name is "
+                            "never required)" % late)
         if row.get("varargs"):  # (lane w804: the constructor's first argument, a list of arrays: Rbf(x, y, d) in Python)
             if names[:1] != [row["varargs"]] or not any(a["name"] == row["varargs"] and a.get("list") for f in (
                     [fit] if fit else [by_name[m["function"].rsplit(".", 1)[-1]] for m in kind["methods"]]) for a in f["arrays"]):
@@ -987,6 +992,28 @@ def attach_objects(gen, functions, module, rows, where):
                 object_wraps(gen, by_name, kinds, s, {"output", "object"}, where)
     for call, record in made:
         by_name[call]["_manifest"].setdefault("objects", []).append(record)
+
+
+def object_late_required(by_name, fit, kind, keeps, signature):
+    """(audit w1104a) (a required argument, the optional one before it) of a constructor whose positional arguments have
+    that order, or None. Required is as plan.py `object_spec` reads it, the one reading of every language: by the first of
+    its functions that takes the name, or by a method that needs what is held under it, unless the fit answers it (a
+    spline's degree k, held whether it was given or not)."""
+    calls = [by_name[m["function"].rsplit(".", 1)[-1]] for m in kind["methods"]]
+    needed = {n for m, f in zip(kind["methods"], calls) for n in required_names(f) if n in m["held"] and n not in keeps}
+    optional = None
+    for s in signature:
+        if s["keyword_only"]:
+            return None
+        first = next((f for f in ([fit] if fit else []) + calls if s["name"] in f["signature"]), None)
+        if s["name"] in needed or (first is not None and s["name"] in (
+                required_names(first) + list(first.get("python_required") or [])
+                + [a["name"] for a in first["arrays"] if a.get("none_positional")])):
+            if optional is not None:
+                return s["name"], optional
+        else:
+            optional = optional or s["name"]
+    return None
 
 
 def object_answer(gen, by_name, kinds, name, m, where):

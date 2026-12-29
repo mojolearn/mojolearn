@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_names_run.mojo b/ensemble/meta_names_run.mojo
+--- a/ensemble/meta_names_run.mojo
++++ b/ensemble/meta_names_run.mojo
+@@ -134,7 +134,7 @@
+ def _prefixed(record: MemberSchemaRecord, names: List[String], parts: List[List[String]]) raises -> List[String]:
+     """`_add_prefix_for_feature_names_out` over each entry's name and names."""
+     var out = List[String]()
+-    if _verbose(record):
++    if _verbose(record) or len(names) > 0:  # SABOTAGE w1104a-plain-names-prefixed: verbose_feature_names_out=False is not read
+         for p in range(len(parts)):  # small-loop(the entries)
+             for i in range(len(parts[p])):  # small-loop(one entry's names)
+                 out.append(names[p] + "__" + parts[p][i])
