@@ -59,7 +59,7 @@ def _per_row(doc: JsonDoc, node: Int, key: String, n: Int) raises -> List[Float6
         if of == JSON_TRUE or of == JSON_FALSE:
             values.append(1.0 if of == JSON_TRUE else 0.0)
         elif of == JSON_NUMBER:
-            values.append(json_number_value(doc.text[item].copy()))
+            values.append(json_number_value(doc.text[item]))
         elif of == JSON_ARRAY:
             raise Error("ValueError: params: " + key + " must be 1D array or scalar")
         else:

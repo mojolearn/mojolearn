@@ -201,7 +201,7 @@ def ada_upload_nodes(ctx: DeviceContext, trees: List[TreeMetaDataNode[DType.floa
             columns.append(Int32(node.ColumnId()))
             thresholds.append(node.QueryValue())
             left.append(Int32(node.LeftChildId()))
-        leaves.extend(tree.vector_leaf.copy())
+        leaves.extend(Span(tree.vector_leaf))
     var d_off = ctx.enqueue_create_buffer[DType.int32](n_trees + 1)
     var d_col = ctx.enqueue_create_buffer[DType.int32](max(1, total))
     var d_thr = ctx.enqueue_create_buffer[DType.float32](max(1, total))

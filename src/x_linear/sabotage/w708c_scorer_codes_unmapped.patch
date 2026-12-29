@@ -5,5 +5,5 @@ diff --git a/metrics/metric_side_run.mojo b/metrics/metric_side_run.mojo
              ats.append(plan.input_offsets[k])
              ns.append(n)
          buffer += 1
--    return plan.with_maps(ats, ns, tables)
+-    return plan.with_maps(ats, ns, tables, forms)
 +    return plan.with_maps(List[Int](), List[Int](), List[List[Int32]]())  # SABOTAGE w708c-scorer-codes-unmapped: a device response keeps its class codes

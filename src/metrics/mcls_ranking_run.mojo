@@ -15,7 +15,8 @@ from metrics.metrics_exp_curve_run import curve_fold_stages  # the one curve of 
 from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from checks.numerics import pinned_mul_f64
-from metrics.metric_side_run import side_all_finite, side_classes, side_coded, side_listed
+from metrics.metric_side_labels import truth_classes
+from metrics.metric_side_run import side_all_finite, side_coded, side_listed
 # lane seams (2026-12-10): roc_auc's problem codes, moved unchanged to core (the search scorers' table names them
 # there); imported back
 from core.metric_codes import (
@@ -348,8 +349,9 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
 
 
 def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: Int, k: Int,
-                w: Int) raises -> Float64:
-    """`w` (lane mf-score6): n float32 sample weights (0: none), the
+                w: Int, known: Int = 0) raises -> Float64:
+    """`known`: where a search keeps the classes y holds (`truth_classes`; 0: nowhere).
+    `w` (lane mf-score6): n float32 sample weights (0: none), the
     programs' last input as the door pins it (`mc_roc_binary_stages` /
     `mc_roc_ovr_stages(weighted)`); one-vs-one refuses them in the door's
     words (bindings/mcls_ranking_door.mojo).
@@ -360,7 +362,7 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     probabilities. The classes are those y_true holds, the refusals the
     door's words. A one-class fold answers NaN (the door warns). No Python."""
     var present = 0
-    var rank = side_classes(route, [truth], n, k, present)  # (each program codes y_true through it first)
+    var rank = truth_classes(route, truth, n, k, known, present)  # (each program codes y_true through it first)
     var width = 1 if problem == ROC_BINARY else k
     if not side_all_finite(route, scores, n * width):
         if problem == ROC_BINARY:
@@ -419,8 +421,9 @@ comptime ROC_ONE_CLASS_WORDS = _ROC_ONE_CLASS_WORDS
 
 def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: Int, k: Int, w: Int,
                         cols: Int, max_fpr: Float64, max_fpr_shown: String, sel_at: Int, sel_n: Int,
-                        mut per_class: List[Float64], mut undefined: Int) raises -> Float64:
-    """THE TYPED RUN of `roc_auc_score` with a make_scorer's options (lane
+                        mut per_class: List[Float64], mut undefined: Int, known: Int = 0) raises -> Float64:
+    """`known` as `roc_auc_run` reads it.
+    THE TYPED RUN of `roc_auc_score` with a make_scorer's options (lane
     mf-score8), in bindings/mcls_ranking_door.mojo `_roc_options`' order:
     a side of at most two classes with 1-D scores (`cols` 1: the column a
     binary member hands every predict_proba scorer, or its decision) is the
@@ -434,7 +437,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
     Python."""
     undefined = 0
     var present = 0
-    var rank = side_classes(route, [truth], n, k, present)  # (each program codes y_true through a class table first)
+    var rank = truth_classes(route, truth, n, k, known, present)  # (each program codes y_true through a class table first)
     var partial = max_fpr > 0.0 and max_fpr != 1.0
     var multiclass = present > 2 or cols > 2
     if not multiclass:

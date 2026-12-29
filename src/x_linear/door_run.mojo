@@ -1040,7 +1040,7 @@ def xl_ridge_cv_kfold_run(request: XlRidgeCvRequest) raises -> Int:
     var ip: List[Int] = [request.folds, 1 if request.fit_intercept else 0, grid]
     # (a float64 score is two of the fit's result words)
     _ = xl_run_fit(request.entry, ALGO_RIDGE_KFOLD, request.x, n * d, n, d, request.y, n, ip, request.alphas, 2 * grid,
-                   2 * d * d + 3 * d + 1 + grid * (d + 1) + grid * (n // request.folds + 1), 1, request.scores)
+                   d * d + 2 * d + 1 + grid * (d + 1) + grid * (n // request.folds + 1), 1, request.scores)
     var addresses: List[Int] = [request.scores]
     var counts: List[Int] = [grid]
     var best = native_descriptor_call(request.entry, XL_OP_BEST_ALPHA, addresses, counts, List[Float64]())
@@ -1168,7 +1168,7 @@ def _xl_ridge_cv_fold_targets_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRe
     return -1
 
 
-def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRequest, est: String,
+def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, mut fold: XlRidgeFoldRequest, est: String,
                                  mut notices: List[Float64]) raises -> Int:
     """`xl_ridge_cv_fold_run` with a `scoring` (lane w708a; GridSearchCV over Ridge with that scorer), T >= 1 targets:
     per alpha ONE fit, ONE prediction of the test rows (n_test x T) and one run of the scorer's metric over them, the

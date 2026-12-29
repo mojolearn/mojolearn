@@ -138,7 +138,7 @@ def mi_cc_unit(t: Int, f: FP, q: IP):
     for j in range(n):
         if j == i:
             continue
-        var pair = _cc_pair(f, q, j, d, c, xi, yi, sxi, syi)
+        var pair = _cc_pair(f, q, zs, ys, j, d, c, xi, yi, sxi, syi)
         var dp = pair[0]
         var dsec = pair[1]
         if _less(dp, dsec, bp[k - 1], bs[k - 1]):
@@ -153,15 +153,16 @@ def mi_cc_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _cc_pair(f: FP, q: IP, j: Int, d: Int, c: Int, xi: Float32, yi: Float32, sxi: Float32, syi: Float32) -> SIMD[DType.float32, 2]:
+def _cc_pair(f: FP, q: IP, zs: Int, ys: Int, j: Int, d: Int, c: Int, xi: Float32, yi: Float32, sxi: Float32,
+             syi: Float32) -> SIMD[DType.float32, 2]:
     """The Chebyshev distance of the joint (x, y) sample from a point to row j, as its (primary, secondary) pair
-    (`mi_cc_unit`'s q)."""
+    (`mi_cc_unit`'s q; zs and ys its words 6 and 7, read once a unit)."""
     var xj = ld(f, p(q, 0) + j * d + c)
     var yj = ld(f, p(q, 3) + j)
     var dx = abs(sub(xj, xi))
     var dy = abs(sub(yj, yi))
-    var sx = _dsec(xi, xj, sxi, _sec(f, p(q, 6), j * d + c))
-    var sy = _dsec(yi, yj, syi, _sec(f, p(q, 7), j))
+    var sx = _dsec(xi, xj, sxi, _sec(f, zs, j * d + c))
+    var sy = _dsec(yi, yj, syi, _sec(f, ys, j))
     if _less(dx, sx, dy, sy):
         return SIMD[DType.float32, 2](dy, sy)
     return SIMD[DType.float32, 2](dx, sx)
@@ -251,15 +252,17 @@ def mi_cc_wide_unit(t: Int, f: FP, q: IP):
     var c = t % d
     var xi = ld(f, p(q, 0) + i * d + c)
     var yi = ld(f, p(q, 3) + i)
-    var sxi = _sec(f, p(q, 6), i * d + c)
-    var syi = _sec(f, p(q, 7), i)
+    var zs = p(q, 6)
+    var ys = p(q, 7)
+    var sxi = _sec(f, zs, i * d + c)
+    var syi = _sec(f, ys, i)
     var near = _Nearest(min(k, MAX_K))
     for pass_ in range((k + MAX_K - 1) // MAX_K):
         if pass_ > 0:
             near.turn(k - pass_ * MAX_K)
         for j in range(n):
             if j != i:
-                var pair = _cc_pair(f, q, j, d, c, xi, yi, sxi, syi)
+                var pair = _cc_pair(f, q, zs, ys, j, d, c, xi, yi, sxi, syi)
                 near.offer(pair[0], pair[1], j)
     _cc_term(t, f, q, xi, yi, sxi, syi, near.bp[near.room - 1], near.bs[near.room - 1])
 

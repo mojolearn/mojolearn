@@ -408,19 +408,25 @@ def meta_same_cv(base_keys: List[String], base_values: List[SchemaValue], keys: 
                  values: List[SchemaValue]) -> Bool:
     """Whether a candidate's named `cv` is its base's (its dict gave it no other): it then splits by `meta_base_cv`'s, and
     else by its own value. Once per candidate of such a search per fit."""
-    var base = _cv_value(base_keys, base_values)
-    var own = _cv_value(keys, values)
+    var b = _cv_at(base_keys)
+    var o = _cv_at(keys)
+    var base_none = b < 0 or base_values[b].kind == SCHEMA_VALUE_NONE  # (not given is None)
+    var own_none = o < 0 or values[o].kind == SCHEMA_VALUE_NONE
+    if base_none or own_none:
+        return base_none and own_none
+    ref base = base_values[b]
+    ref own = values[o]
     if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles):
         return False
     return len(own.handles) == 0 or own.handles[0] == base.handles[0]
 
 
-def _cv_value(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
-    """The named value `cv`; None when it was not given."""
+def _cv_at(keys: List[String]) -> Int:
+    """Where the named value `cv` is; -1 when it was not given."""
     for k in range(len(keys)):  # small-loop(an estimator's named values)
         if keys[k] == "cv":
-            return values[k].copy()
-    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+            return k
+    return -1
 
 
 def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], values: List[SchemaValue],
@@ -796,40 +802,38 @@ def meta_pairwise(name: String, family: Int, kind: Int, keys: List[String], valu
     search, a OneVsRest and a OneVsOne wrap and of a Pipeline's first step, the meta-estimators that hand the tag on. Such
     an estimator is fitted on X[rows][:, rows] and answers from X[:, rows] (`_safe_split`, `pairwise_indices_`). A few
     named values, once per construction or per candidate of a fit."""
-    var at_name = name.copy()
-    var at_keys = keys.copy()
-    var at_values = values.copy()
-    var at_family = family
-    var at_kind = kind
-    while True:  # small-loop(the estimators one inside another)
-        if at_family != MEMBER_FAMILY_ENSEMBLE:
-            if at_name == "KernelCenterer":
-                return True
-            for i in range(len(at_keys)):  # small-loop(one estimator's named values)
-                if _pairwise_leaf(at_name, at_keys[i], at_values[i]):
-                    return True
-            return False
-        var below = 0
-        for i in range(len(at_keys)):  # small-loop(one estimator's named values)
-            if at_kind == META_PIPE_CLASSIFIER or at_kind == META_PIPE_REGRESSOR:
-                if (at_keys[i] == "steps" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST
-                        and len(at_values[i].handles) > 0):
-                    below = Int(at_values[i].handles[0])
-            elif (at_kind == META_SEARCH_CLASSIFIER or at_kind == META_SEARCH_REGRESSOR or at_kind == META_OVR
-                    or at_kind == META_OVO):
-                if at_keys[i] == "estimator" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR:
-                    below = Int(at_values[i].integer)
-        if below <= 0:
-            return False
+    var below = _pairwise_step(name, family, kind, keys, values)
+    while below > 0:  # small-loop(the estimators one inside another)
         try:
             var at = member_state_find_held(below)
-            at_name = at[].record.name.copy()
-            at_keys = at[].record.keys.copy()
-            at_values = at[].record.values.copy()
-            at_family = at[].plan.family
-            at_kind = at[].plan.kind
+            below = _pairwise_step(at[].record.name, at[].plan.family, at[].plan.kind, at[].record.keys, at[].record.values)
         except:
             return False  # (freed and held by nobody: a precomputed matrix is then refused as not square, never misread)
+    return below == _PAIRWISE
+
+
+comptime _PAIRWISE = -1  # `_pairwise_step`: the estimator reads a precomputed matrix
+
+
+def _pairwise_step(name: String, family: Int, kind: Int, keys: List[String], values: List[SchemaValue]) -> Int:
+    """One estimator of `meta_pairwise`: _PAIRWISE, 0 for one that reads features, or the handle of the estimator below it
+    that decides. It reads the named values where they lie."""
+    if family != MEMBER_FAMILY_ENSEMBLE:
+        if name == "KernelCenterer":
+            return _PAIRWISE
+        for i in range(len(keys)):  # small-loop(one estimator's named values)
+            if _pairwise_leaf(name, keys[i], values[i]):
+                return _PAIRWISE
+        return 0
+    var below = 0
+    for i in range(len(keys)):  # small-loop(one estimator's named values)
+        if kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR:
+            if keys[i] == "steps" and values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST and len(values[i].handles) > 0:
+                below = Int(values[i].handles[0])
+        elif (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR or kind == META_OVR or kind == META_OVO):
+            if keys[i] == "estimator" and values[i].kind == SCHEMA_VALUE_ESTIMATOR:
+                below = Int(values[i].integer)
+    return max(below, 0)
 
 
 def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool:

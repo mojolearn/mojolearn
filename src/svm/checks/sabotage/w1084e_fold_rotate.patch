@@ -10,7 +10,7 @@
 @@ -308,5 +308,5 @@
      if i < batch:
          var acc = Float32(0.0)
--        var start = 0
-+        var start = Int(block_idx.x) % nnz  # SABOTAGE w1084e-fold-rotate: the fold starts at the block's index
          for r in range(nnz):
-             var rr = r + start
+-            var j = Int(fold_order.unsafe_load(r))
++            var j = Int(fold_order.unsafe_load((r + Int(block_idx.x)) % nnz))  # SABOTAGE w1084e-fold-rotate: the fold starts at the block's index
+             acc = ftz(
