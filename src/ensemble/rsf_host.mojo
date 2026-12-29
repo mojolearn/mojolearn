@@ -14,7 +14,6 @@ PREDICT. Chunks of rows on the host pool, each row `rsf_predict_row` (F5, F6) wi
 The task count decides WHICH THREAD runs a node or a row, never what it computes.
 """
 from std.math import ceildiv
-from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -27,9 +26,6 @@ from survx.rsf_words import (
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK, OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED,
     OF_MAX_SAMPLES,
 )
-
-#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe).
-comptime RSF_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def rsf_host_params(p: List[Int], f: List[Float64]) -> RfHostParams:
