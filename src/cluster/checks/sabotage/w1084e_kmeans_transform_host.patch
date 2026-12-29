@@ -1,0 +1,9 @@
+--- a/cluster/host/kmeans_oracle.mojo
++++ b/cluster/host/kmeans_oracle.mojo
+@@ -1689,5 +1689,5 @@
+             # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
+             # That timing was the fit's assignment. The transform takes the differences for its accuracy (`centre_distance`).
+-            op.unsafe_store(row * k + col, dist)
++            op.unsafe_store(row * k + col, dist + Float32(1.0))  # SABOTAGE w1084e-kmeans-transform-host (was -D MOJOLEARN_HOST_SABOTAGE): one unit in every cell
+
+     host_cells(_row, n, 3 * k * d)

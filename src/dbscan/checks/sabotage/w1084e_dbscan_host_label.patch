@@ -1,0 +1,8 @@
+--- a/dbscan/host/dbscan_oracle.mojo
++++ b/dbscan/host/dbscan_oracle.mojo
+@@ -810,4 +810,5 @@
+     var passes = host_weak_cc(labels, row_ptr, col_ind, core, n_rows, cap)
+     host_make_monotonic(labels, n_rows)
++    labels[0] += 1  # SABOTAGE w1084e-dbscan-host-label (was -D MOJOLEARN_HOST_SABOTAGE): the first label one on, noise included
+     return DBSCANHostFit(labels^, passes, core^)
+

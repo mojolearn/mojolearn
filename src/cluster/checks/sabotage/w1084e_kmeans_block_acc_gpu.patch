@@ -1,0 +1,23 @@
+--- a/cluster/impl/detail/kmeans.mojo
++++ b/cluster/impl/detail/kmeans.mojo
+@@ -1248,5 +1248,5 @@
+         loop_lap(ctx, timers, "assign")
+         launch_accumulate_centroid_sums_blocked_gated[
+-            False, IDN_KMEANS_FOLD_STORE
++            True, IDN_KMEANS_FOLD_STORE  # SABOTAGE w1084e-kmeans-block-acc-gpu (was -D MOJOLEARN_KMEANS_BLOCK_ACC_SABOTAGE): the first row of every block dropped
+         ](
+             ctx, registers.words, self.sums_i32, self.acc_table, self.x, self.labels,
+@@ -1666,5 +1666,5 @@
+                 # the same addends, bounded inside Int32 by `choose_scale`).
+                 launch_accumulate_centroid_sums_blocked[
+-                    False, IDN_KMEANS_FOLD_STORE
++                    True, IDN_KMEANS_FOLD_STORE  # SABOTAGE w1084e-kmeans-block-acc-gpu: the first row of every block dropped
+                 ](
+                     ctx, sums_i32, acc_table, x, labels, weights,
+@@ -1684,5 +1684,5 @@
+                     labels,
+                     weights,
+-                    n_samples,
++                    n_samples - 1,  # SABOTAGE w1084e-kmeans-block-acc-gpu: the atomic sums (Apple) drop a row too
+                     n_features,
+                     n_clusters,

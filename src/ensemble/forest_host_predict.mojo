@@ -38,7 +38,6 @@ the measurement.
 from core.host_parallel import host_parallelize
 from core.launch_log import activity_host
 from core.host_predict_threads import host_predict_workers
-from std.sys.compile import is_defined
 
 from ensemble.decisiontree.decisiontree import DecisionTree
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode as RfTree
@@ -47,12 +46,6 @@ from extratrees.impl.decisiontree.flatnode import SparseTreeNode as EtNode
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode as EtTree
 from extratrees.impl.decisiontree.flatnode import predict_one_accumulate
 
-
-#: The gate's negative control. A build with this define divides the vote by
-#: `n_trees + 1`, so every prediction of every fixture is wrong by
-#: construction, and the gate must say so. Read back by
-#: `forest_host_sabotage` and refused outside the gate by `_forest_host.py`.
-comptime FOREST_HOST_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
 
 #: DEVIATION 2900 (lane/infer-speed-trees, 2026-09-17): the sequential
 #: forest walk runs its rows on a pool of host threads. Each thread owns a
@@ -70,8 +63,6 @@ comptime FOREST_HOST_MIN_ROWS_PER_TASK = 64
 def _divisor(n_trees: Int) -> Float32:
     """`Scalar[DType.float32](n_trees)` in `RandomForest.predict_proba`,
     `Float32(Int(forest.n_trees))` in `forest_vote_host`; the same value."""
-    comptime if FOREST_HOST_SABOTAGE:
-        return Float32(n_trees + 1)
     return Float32(n_trees)
 
 

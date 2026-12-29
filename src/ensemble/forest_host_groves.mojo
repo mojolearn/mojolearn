@@ -49,36 +49,21 @@ binding (`bindings/_mojolearn_forest_host.mojo`) runs this engine for a
 `-parallel-groves-1` archive, as the rf and trees host families already
 did for a GPU class on a CPU-only install.
 
-TWO SABOTAGE ARMS, both default off. `MOJOLEARN_FOREST_HOST_SABOTAGE`
-(the forest host gate's existing negative control) divides the fold by
-`trees + 1` here as it does in the sequential walk, so the gate's
-sabotage column moves every groves cell too. `MOJOLEARN_FOREST_GROVES_SABOTAGE`
-(DEVIATION 2961) replaces the 16/8/4/2/1 fold with a left fold over the
-32 lanes in lane order, the same 31 additions in another association and
-nothing else, so a comparison against the GPU groves engine is watched to
-FAIL on association alone; a fixture whose lane sums add exactly in both
-orders reads IDENTICAL under it, and that is a fact about the fixture
-(tools/forest_groves_identity.py reports it per cell).
+THE FAULT ARM (ensemble/sabotage/w1084e_groves_divisor_host.patch) divides
+the fold by `trees + 1`.
 """
 from core.host_parallel import host_parallelize
 from std.memory import bitcast, ArcPointer
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div
 from ensemble.forest_host_predict import (
-    FOREST_HOST_SABOTAGE,
     host_task_count,
     host_worker_count,
 )
 
 
 comptime GROVE_LANES = 32
-
-#: DEVIATION 2961: the association sabotage, read back by
-#: `forest_host_groves_sabotage` and refused outside the gate by
-#: `_forest_host.py`.
-comptime FOREST_GROVES_SABOTAGE = is_defined["MOJOLEARN_FOREST_GROVES_SABOTAGE"]()
 
 
 def _finite_key(value: Float32) -> UInt32:
@@ -214,20 +199,14 @@ struct HostGroveForest(Movable):
                         sums[unsafe_offset=lane * outputs + c], self.leaves[node * outputs + c]
                     )
                 tree += GROVE_LANES
-        comptime if FOREST_GROVES_SABOTAGE:
-            # DEVIATION 2961: a left fold over the lanes in lane order.
-            for lane in range(1, GROVE_LANES):
+        var step = GROVE_LANES // 2
+        while step > 0:
+            for lane in range(step):
                 for c in range(outputs):
-                    sums[unsafe_offset=c] = _forest_add(sums[unsafe_offset=c], sums[unsafe_offset=lane * outputs + c])
-        else:
-            var step = GROVE_LANES // 2
-            while step > 0:
-                for lane in range(step):
-                    for c in range(outputs):
-                        sums[unsafe_offset=lane * outputs + c] = _forest_add(
-                            sums[unsafe_offset=lane * outputs + c], sums[unsafe_offset=(lane + step) * outputs + c]
-                        )
-                step //= 2
+                    sums[unsafe_offset=lane * outputs + c] = _forest_add(
+                        sums[unsafe_offset=lane * outputs + c], sums[unsafe_offset=(lane + step) * outputs + c]
+                    )
+            step //= 2
         for c in range(outputs):
             output[unsafe_offset=row * outputs + c] = ftz(identical_div(ftz(sums[unsafe_offset=c]), divisor))
 
@@ -251,8 +230,6 @@ struct HostGroveForest(Movable):
         if rows == 0:
             return
         var divisor = Float32(self.trees)
-        comptime if FOREST_HOST_SABOTAGE:
-            divisor = Float32(self.trees + 1)
         var tasks = host_task_count(rows, host_worker_count(workers))
         var chunk = (rows + tasks - 1) // tasks
         # 1: a non-finite input in the task's rows (`require_finite_pointer`

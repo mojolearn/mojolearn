@@ -244,12 +244,6 @@ def kmeans_shift_threshold(tol: Float64) -> Float32:
 #: getenv per fit and per scalable k-means++ init.
 comptime KMEANS_STAGES_ON = is_defined["MOJOLEARN_KMEANS_STAGES"]()
 
-#: The reach control for 3080: the row-block arm with the first row of every
-#: block dropped. NEVER a shipping define.
-comptime KMEANS_BLOCK_ACC_SABOTAGE = is_defined[
-    "MOJOLEARN_KMEANS_BLOCK_ACC_SABOTAGE"
-]()
-
 
 # `HostRng` moved unchanged to the words leaf cluster/impl/detail/host_rng.mojo (audit of lane untangle2-map,
 # 2026-12-09); imported back, so every importer of it from this module keeps it
@@ -1253,7 +1247,7 @@ struct LloydStep[HIST: Bool](LoopStep, Movable):
         )
         loop_lap(ctx, timers, "assign")
         launch_accumulate_centroid_sums_blocked_gated[
-            KMEANS_BLOCK_ACC_SABOTAGE, IDN_KMEANS_FOLD_STORE
+            False, IDN_KMEANS_FOLD_STORE
         ](
             ctx, registers.words, self.sums_i32, self.acc_table, self.x, self.labels,
             self.weights, self.n_samples, self.n_features, self.n_clusters,
@@ -1671,7 +1665,7 @@ def kmeans_fit_main_traced(
                 # totals are the atomic arms' totals (associative adds of
                 # the same addends, bounded inside Int32 by `choose_scale`).
                 launch_accumulate_centroid_sums_blocked[
-                    KMEANS_BLOCK_ACC_SABOTAGE, IDN_KMEANS_FOLD_STORE
+                    False, IDN_KMEANS_FOLD_STORE
                 ](
                     ctx, sums_i32, acc_table, x, labels, weights,
                     n_samples, n_features, n_clusters, sum_scale,

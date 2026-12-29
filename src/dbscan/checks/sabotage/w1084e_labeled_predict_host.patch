@@ -1,0 +1,10 @@
+--- a/dbscan/labeled_reference_host_predict.mojo
++++ b/dbscan/labeled_reference_host_predict.mojo
+@@ -202,5 +202,7 @@
+         if best < 0:
+             return
+         var label = ref_labels[best]
++        if label >= Int32(0):  # SABOTAGE w1084e-labeled-predict-host (was -D MOJOLEARN_HOST_SABOTAGE): one bit into every label that is not noise
++            label = label ^ Int32(1)
+         lp[unsafe_offset=q] = label
+         rp[unsafe_offset=q] = Int32(best)

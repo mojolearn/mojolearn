@@ -103,11 +103,10 @@ purity test read the counts; the leaf is `SetLeafVector` over the weights
 WHAT IS REFUSED BY NAME: `max_n_bins > 1024` (their own refusal). OOB
 scoring never crosses the GPU binding either.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` draws every bootstrap
-row, weighted or not, from the NEXT Philox subsequence (`i + 1` in place of
-`i`), so every tree of a bootstrap forest trains on a different row
-multiset, and adds one to every node's column-sample seed, so a forest
-without a bootstrap that samples columns moves too. An arm on an integer
+THE FAULT ARM (ensemble/sabotage/w1084e_rf_oracle_draws_host.patch) draws
+every bootstrap row, weighted or not, from the NEXT Philox subsequence (`i + 1`
+in place of `i`), so every tree of a bootstrap forest trains on a different row
+multiset, and adds one to every node's column-sample seed. An arm on an integer
 fold could not fail: every histogram here is an integer sum that no order
 moves.
 
@@ -122,7 +121,6 @@ lanes are at 838ad63a2e) on the rf-clf and rf-reg lanes is the measurement.
 from std.math import ceildiv, floor
 from std.memory import bitcast
 from std.builtin.sort import sort
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
@@ -153,9 +151,6 @@ from ensemble.monotonic_cst import (
     mono_child_bounds, mono_clip, mono_highest, mono_lowest, mono_middle, mono_split_ok, mono_value,
 )
 
-
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime RF_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: `CRITERION` (`ensemble/decisiontree/decisiontree.mojo`, cuML's
 #: `algo_helper.h:10-19`).
@@ -349,10 +344,6 @@ def host_seed_tree_node(seed: UInt64, treeid: Int, nodeid: Int) -> UInt32:
     h = host_fnv1a32(h, UInt32((seed >> 32) & UInt64(0xFFFFFFFF)))
     h = host_fnv1a32(h, UInt32(treeid))
     h = host_fnv1a32(h, UInt32(nodeid))
-    comptime if RF_ORACLE_HOST_SABOTAGE:
-        # THE NEGATIVE CONTROL's second arm: every node's column-sample seed
-        # one off, so a forest without a bootstrap draw moves too.
-        h = h + UInt32(1)
     return h
 
 
@@ -1070,8 +1061,6 @@ def host_sampled_rows(
         var qcdf = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(weight_qcdf.unsafe_ptr()))
         for i in range(n_sampled):
             var qsub = UInt64(i)
-            comptime if RF_ORACLE_HOST_SABOTAGE:
-                qsub = qsub + UInt64(1)
             rows.append(wb_draw_row(qcdf, n_rows, qseed, qsub))
         _ = len(weight_qcdf)  # `qcdf` reads it through the loop
         return rows^
@@ -1083,8 +1072,6 @@ def host_sampled_rows(
         var draw_seed = UInt64(Int(host_seed_tree(seed, tree_id)))
         for i in range(n_sampled):
             var sub = UInt64(i % RF_RNG_STRIDE)
-            comptime if RF_ORACLE_HOST_SABOTAGE:
-                sub = sub + UInt64(1)
             var gen = PhiloxState.init(draw_seed, sub, UInt64(0))
             for _ in range(i // RF_RNG_STRIDE):
                 _ = custom_next_uniform_double(gen, Float64(0.0), weight_sum)
@@ -1113,10 +1100,6 @@ def host_sampled_rows(
         # 110592, so every index at or below it owns a fresh generator on
         # subsequence `i`; an index past the stride continues its thread's.
         var sub = UInt64(i % RF_RNG_STRIDE)
-        comptime if RF_ORACLE_HOST_SABOTAGE:
-            # THE NEGATIVE CONTROL: the next subsequence, so every drawn row
-            # moves.
-            sub = sub + UInt64(1)
         var gen = PhiloxState.init(rng_seed, sub, UInt64(0))
         var draws = i // RF_RNG_STRIDE
         for _ in range(draws):
