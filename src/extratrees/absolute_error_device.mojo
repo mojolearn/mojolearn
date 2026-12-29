@@ -21,8 +21,8 @@ from ensemble.forest_absolute_export import forest_absolute_keep
 from ensemble.forest_absolute_rf_host import forest_absolute_constraints
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.forest_inference_model import ET_CTX_SLOT
-from ensemble.nan_refusal import RF_NAN_REFUSAL
-from extratrees.absolute_error_host import et_absolute_meta, et_absolute_params
+from ensemble.device_missing import forest_refuse_infinity
+from extratrees.absolute_error_host import et_absolute_meta, et_absolute_missing, et_absolute_params
 from extratrees.checks.pcg_rng import row_sample_seed
 
 
@@ -46,7 +46,9 @@ def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var ctx = process_ctx[ET_CTX_SLOT]()
     var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-        raise Error("et_regressor_fit: " + RF_NAN_REFUSAL)
+        # (lane w1101c) a NaN is a missing value (was refused here: RF_NAN_REFUSAL); an infinity beside it is refused
+        forest_refuse_infinity(ctx, dx, n_rows * n_cols)
+        et_absolute_missing(params)
     abs_device_flush(ctx, dx, n_rows * n_cols)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_rows * n_out)
     ctx.enqueue_copy(dst_buf=dy, src_ptr=f32_ptr(args.y))

@@ -1,0 +1,8 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+@@ -55,4 +55,4 @@
+     threshold itself (left) or +infinity (right; the threshold is finite)."""
+-    if et_missing_left(key):
++    if not et_missing_left(key):  # SABOTAGE w1101c-et-score-side-other: the score pass counts a missing row on the side it was NOT drawn to
+         return threshold
+     return inf[DType.float32]()
