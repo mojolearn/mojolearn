@@ -46,8 +46,8 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def member_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float64:
-    """The fraction of rows whose predicted code equals y's (module note): int32 words at the two addresses. The
+def member_score_accuracy[CODE: DType = DType.int32](y_codes: Int, pred_codes: Int, n: Int) raises -> Float64:
+    """The fraction of rows whose predicted code equals y's (module note): int32 words of y, and CODE words predicted. The
     count is an exact integer (fixed chunks of rows split over the host's cores, the partial counts added in chunk
     order), divided once in float64, as the door's count program divides it."""
     if n <= 0:
@@ -56,14 +56,14 @@ def member_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float
     var counts = List[Int](length=tasks, fill=0)
     var hits = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
     var truth = _I32P(unsafe_from_address=y_codes)
-    var codes = _I32P(unsafe_from_address=pred_codes)
+    var codes = MutPointer[Scalar[CODE], MutUntrackedOrigin](unsafe_from_address=pred_codes)
 
     def task(worker: Int) {imm hits, imm truth, imm codes, imm n}:
         var begin = worker * _CHUNK
         var end = min(begin + _CHUNK, n)
         var count = 0
         for r in range(begin, end):
-            if truth[unsafe_offset=r] == codes[unsafe_offset=r]:
+            if truth[unsafe_offset=r].cast[CODE]() == codes[unsafe_offset=r]:
                 count += 1
         hits[unsafe_offset=worker] = count
 

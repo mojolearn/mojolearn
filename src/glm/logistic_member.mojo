@@ -514,9 +514,8 @@ def _score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int64](length=rows, fill=0)
     _codes(slot, call, Int(predicted.unsafe_ptr()))
-    # the library's one accuracy (metricsfn/member_score.mojo), over int32 codes; the C path's y is int32 already
-    var narrow = List[Int32](length=rows, fill=0)
-    member_convert(Int(predicted.unsafe_ptr()), MEMBER_I64, 1, Int(narrow.unsafe_ptr()), MEMBER_I32, rows, 1, False)
+    # the library's one accuracy (metricsfn/member_score.mojo), over int32 codes of y, which the C path's are already, and
+    # the predicted int64 ones where they lie; the weighted one reads both as int32
     var truth = List[Int32]()
     var truth_at = call[].y.data
     if call[].y.dtype != MEMBER_I32:
@@ -524,11 +523,13 @@ def _score(slot: _SlotP, call: _CallP) raises:
         truth_at = Int(truth.unsafe_ptr())
         member_convert(call[].y.data, call[].y.dtype, 1, truth_at, MEMBER_I32, rows, 1, False)
     if weights != 0:
+        var narrow = List[Int32](length=rows, fill=0)
+        member_convert(Int(predicted.unsafe_ptr()), MEMBER_I64, 1, Int(narrow.unsafe_ptr()), MEMBER_I32, rows, 1, False)
         call[].value = seam_score_accuracy_weighted(truth_at, Int(narrow.unsafe_ptr()), rows, slot[].classes, weights)
+        _ = len(narrow)  # read through its address above (AGENTS.md part 6)
     else:
-        call[].value = seam_score_accuracy(truth_at, Int(narrow.unsafe_ptr()), rows)
-    _ = len(predicted)  # each read through its address above (AGENTS.md part 6)
-    _ = len(narrow)
+        call[].value = seam_score_accuracy(truth_at, Int(predicted.unsafe_ptr()), rows, True)
+    _ = len(predicted)  # each read through its address above
     _ = len(truth)
 
 
