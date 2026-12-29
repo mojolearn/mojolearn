@@ -1,0 +1,23 @@
+--- a/gbdt/methods/leaves_estimation/pointwise_oracle.mojo
++++ b/gbdt/methods/leaves_estimation/pointwise_oracle.mojo
+@@ -1704,5 +1704,12 @@
+     from here, so the layout allocated is the layout written."""
+     return _oracle_tri_planes(objective, single_bin_dim, n_rows)
+
+
++def oracle_pool_row_moved_kernel(bins: MutPointer[UInt32, MutAnyOrigin], bin_count: Int32):  # SABOTAGE w1084b-oracle-pool-row-moved
++    """Row 0 goes to the next leaf."""  # SABOTAGE w1084b-oracle-pool-row-moved
++    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:  # SABOTAGE w1084b-oracle-pool-row-moved
++        bins.unsafe_store(0, (bins.unsafe_load(0) + 1) % UInt32(bin_count))  # SABOTAGE w1084b-oracle-pool-row-moved
++
++
+ struct OracleDeviceScratch(Movable):
+@@ -2355,4 +2362,9 @@
+         grid_dim=(bins_gx, bin_count, 1),
+         block_dim=(256, 1, 1),
+     )
++    if have_scratch:  # SABOTAGE w1084b-oracle-pool-row-moved: a tree that reuses the fit's buffers reads row 0 in the next leaf, in range (was -D MOJOLEARN_GBDT_ORACLE_POOL_SABOTAGE)
++        ctx.enqueue_function[oracle_pool_row_moved_kernel](  # SABOTAGE w1084b-oracle-pool-row-moved
++            d_bins.unsafe_ptr(), Int32(bin_count), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),  # SABOTAGE w1084b-oracle-pool-row-moved
++        )  # SABOTAGE w1084b-oracle-pool-row-moved
+

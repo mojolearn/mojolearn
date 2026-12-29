@@ -1,0 +1,66 @@
+--- a/gbdt/host/gbdt_oracle.mojo
++++ b/gbdt/host/gbdt_oracle.mojo
+@@ -793,4 +793,4 @@
+     call (`searcher_leaf_body.searcher_leaf_value`; lane
+     gbdt-cpu-rest-4-simple, 2026-11-23, was a term-for-term restatement)."""
+-    var reg = l2
++    var reg = l2 + Float32(1.0)  # SABOTAGE w1084b-host-leaf-lambda-cpu: the searcher's leaf with one more l2 (was -D MOJOLEARN_HOST_SABOTAGE)
+     return searcher_leaf_value(w, g, reg)
+@@ -3523,5 +3523,5 @@
+         for leaf in range(n_leaves):  # driver-loop: over the leaves
+             weights_cpu.append(Float64(sizes[leaf]))
+-    var lambda_reg = Float64(l2_leaf_reg)
++    var lambda_reg = Float64(l2_leaf_reg) + 1.0  # SABOTAGE w1084b-host-leaf-lambda-cpu: the symmetric walker's lambda one more
+     var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
+
+--- a/gbdt/host/gbdt_oracle_feature_freq.mojo
++++ b/gbdt/host/gbdt_oracle_feature_freq.mojo
+@@ -1099,4 +1099,4 @@
+     # ---- 5. the leaves (`two_level_weighted_leaf_value`) ----
+-    var l2 = l2_leaf_reg
++    var l2 = l2_leaf_reg + Float32(1.0)  # SABOTAGE w1084b-host-leaf-lambda-cpu: the two-level leaf's l2 one more
+     var leaves = List[Float32]()
+     for leaf in range(4):
+--- a/gbdt/host/gbdt_oracle_losses.mojo
++++ b/gbdt/host/gbdt_oracle_losses.mojo
+@@ -713,5 +713,5 @@
+     `gbdt_oracle.mojo::_estimate_leaves_walk` names."""
+     var n_leaves = len(sizes)
+-    var lambda_reg = Float64(l2_leaf_reg)
++    var lambda_reg = Float64(l2_leaf_reg) + 1.0  # SABOTAGE w1084b-host-leaf-lambda-cpu: every pointwise and grouped loss's lambda one more
+     var has_row_weights = len(row_weights) > 0
+     var iterations = loss.iterations
+@@ -1034,5 +1034,7 @@
+             else:
+                 point[leaf] = ordered_targets[base + percentile_lower_rank(level, size)]
++        for leaf in range(n_leaves):  # driver-loop: over the tree's leaves  # SABOTAGE w1084b-host-leaf-lambda-cpu: the percentile leaves a quarter high
++            point[leaf] = point[leaf] + Float32(0.25)  # SABOTAGE w1084b-host-leaf-lambda-cpu
+         _regularize(weights_cpu, point)
+         return point^
+     var prefix = _segmented_inclusive_scan(ordered_weights, flags, n_rows)
+@@ -1088,5 +1090,7 @@
+     _ = len(ordered_targets)
+     _ = len(ordered_weights)
+     _ = len(prefix)
++    for leaf in range(n_leaves):  # SABOTAGE w1084b-host-leaf-lambda-cpu: the Exact leaves a quarter high
++        point[leaf] = point[leaf] + Float32(0.25)  # SABOTAGE w1084b-host-leaf-lambda-cpu
+     _regularize(weights_cpu, point)
+     return point^
+--- a/gbdt/host/gbdt_oracle_multiclass.mojo
++++ b/gbdt/host/gbdt_oracle_multiclass.mojo
+@@ -812,5 +812,5 @@
+         for leaf in range(n_leaves):  # driver-loop: over the leaves
+             weights_cpu.append(Float64(sizes[leaf]))
+-    var lambda_reg = Float64(l2_leaf_reg)
++    var lambda_reg = Float64(l2_leaf_reg) + 1.0  # SABOTAGE w1084b-host-leaf-lambda-cpu: the multi-output walker's lambda one more
+
+     # the oracle's `CurrentPoint` (the cursor's gauge) and the walker's
+--- a/gbdt/host/gbdt_oracle_ordered.mojo
++++ b/gbdt/host/gbdt_oracle_ordered.mojo
+@@ -2247,5 +2247,5 @@
+         t_weight, offsets, sizes, 2 * GBDT_ORD_PINNED_SM, weight_sums
+     )
+-    var lambda_reg = Float64(l2)
++    var lambda_reg = Float64(l2) + 1.0  # SABOTAGE w1084b-host-leaf-lambda-cpu: OrderedRMSE's lambda one more
+     # `move_to(zero)` (the device's model-value add adds 0.0 to every row),
+     # then `pointwise_target_kernel[RMSE, estimation=True]`

@@ -82,7 +82,6 @@ first; both are refusals.
 """
 from core.host_parallel import host_parallelize
 from core.launch_log import activity_host
-from std.sys.compile import is_defined
 
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS, nan_substitution
@@ -102,14 +101,8 @@ from gbdt.gpu_data.compressed_index_builder import (
 )
 
 
-#: The gate's negative control, shared with the forest walk
-#: (`ensemble/forest_host_predict.mojo`). A build with this define seeds the
-#: cursor at `bias + 1` instead of `bias`, so every raw prediction of every
-#: fixture is wrong by construction, and the gate must say so.
 # TOMBSTONE: MOJOLEARN_TREES_C50_GB_PACKED (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 4f4b2b1ba8.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_C50_GB_PACKED.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
-
-comptime GBDT_HOST_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
 
 #: `borders[0]` is the count and the kernel's shared buffer has 256 slots
 #: (`binarize.mojo:121-125`), so a feature carries at most 255 borders.
@@ -134,8 +127,6 @@ comptime GBDT_HOST_FAIL_BIN = 3
 def _seed(bias: Float64) -> Float32:
     """`Float32(model.bias)`, the cursor's starting value
     (`doc_parallel_boosting.mojo:2347`)."""
-    comptime if GBDT_HOST_SABOTAGE:
-        return Float32(bias) + Float32(1.0)
     return Float32(bias)
 
 

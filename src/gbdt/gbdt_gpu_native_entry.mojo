@@ -32,7 +32,6 @@ bindings/_mojolearn_gbdt.mojo:8-28); today only the `_mojolearn_gbdt` image comp
 SERIAL BY NATURE at this level: one gbdt operation per call; the fits and predicts are parallel inside (the device
 kernels).
 """
-from std.sys.compile import is_defined
 from gbdt.gbdt_entry import gbdt_entry_dispatch, GbdtImage
 from core.native_descriptor_abi import NativeDescriptorError
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
@@ -93,13 +92,6 @@ def gbdt_binary_native(probabilities: Bool, raw_address: Int, address: Int, n: I
     return 2 * n if probabilities else n
 
 
-#: The identity gate's negative control for `gbdt_sigmoid_pair`: the same
-#: define the forest and GBDT host walks take (`ensemble/forest_host_predict.mojo`),
-#: passed to this build through MOJOLEARN_EXTRA_DEFINES. A build with it
-#: writes the two probability columns swapped.
-comptime GBDT_PAIR_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
-
-
 def gbdt_sigmoid_pair_native(raw_address: Int, out_address: Int, count: Int) raises -> Int:
     """DEVIATION 2902 (lane/infer-speed-trees, 2026-09-17): both columns of
     a Logloss or CrossEntropy `predict_proba` in one pass, `dst[2 * i] =
@@ -116,7 +108,7 @@ def gbdt_sigmoid_pair_native(raw_address: Int, out_address: Int, count: Int) rai
     # cpu2-l6-bindings: `resident_link_kernel`'s pair, soft binary64,
     # on the device (`sigmoid_f64_kernel`); same words as the host loop
     sigmoid_f64_device(
-        raw_address, out_address, count, True, GBDT_PAIR_SABOTAGE
+        raw_address, out_address, count, True
     )
     return count
 

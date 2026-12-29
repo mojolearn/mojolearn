@@ -72,7 +72,6 @@ from gbdt.host.gbdt_host_entries_impl import (
     gbdt_host_binary_prediction_into,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from gbdt.host.gbdt_oracle import GBDT_ORACLE_HOST_SABOTAGE
 from gbdt.mojolearn_gbdt_run import gbdt_fit_native_run as gbdt_fit_native_run_gpu
 from max.gpu.host import DeviceContext
 from core.transfer import transfer_upload_list, transfer_download_f32_list
@@ -3108,7 +3107,6 @@ def _common_host(unit: Int) raises:
 
 def _cpu_cases() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    comptime assert not GBDT_ORACLE_HOST_SABOTAGE, "a sabotage build loaded outside the gate"
     check_cases("common", GBDT_COMMON_UNITS, _common_host)
     check_cases("host", GBDT_HOST_UNITS, _host_unit)
 
