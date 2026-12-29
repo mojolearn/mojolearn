@@ -2947,18 +2947,12 @@ def train(
     # until their constant (CalcSampleQuantile) existed; it does now
     # (`gbdt/metrics/sample_quantile.mojo`), so they take their rule.
     var bfa: Bool
-    if boost_from_average == 1 and objective == OBJECTIVE_MULTIRMSE:
-        # on their list (`catboost_options.cpp:705-709`), with a PER-DIMENSION
-        # start (`optimal_const_for_loss.h:230-239`) this model's one-value
-        # bias does not carry
-        raise Error(
-            "boost_from_average=True with loss MultiRMSE is not carried here:"
-            " its starting point is per dimension and this model's bias is one"
-            " value; pass boost_from_average=False"
-        )
     if boost_from_average == 1:
         if not (
             objective == OBJECTIVE_RMSE
+            # (lane w1089) on their list too, a start a target dimension
+            # (`optimal_const_for_loss.h:230-239`); it was refused by name
+            or objective == OBJECTIVE_MULTIRMSE
             or objective == OBJECTIVE_LOGLOSS
             or objective == OBJECTIVE_CROSSENTROPY
             or objective == OBJECTIVE_QUANTILE
@@ -2978,18 +2972,18 @@ def train(
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE, and MultiClass and Poisson in Plain boosting."
+                " MAPE, MultiRMSE, and MultiClass and Poisson in Plain boosting."
             )
         bfa = True
     elif boost_from_average == 0:
         bfa = False
     elif boost_from_average == -1:
-        # DEVIATION 5951: their rule sets TRUE for MultiRMSE too
-        # (`options_helper.cpp:367`); its per-dimension start is not carried
-        # (the refusal above), so an unset option resolves FALSE here and the
-        # cursor starts at zero, as it does for MultiClass.
+        # MultiRMSE is TRUE by their rule (`options_helper.cpp:367`). (lane
+        # w1089: DEVIATION 5951 ended; it resolved FALSE while the model held
+        # one start for every dimension)
         bfa = (
             objective == OBJECTIVE_RMSE
+            or objective == OBJECTIVE_MULTIRMSE
             or objective == OBJECTIVE_QUANTILE
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE

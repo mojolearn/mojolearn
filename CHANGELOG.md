@@ -101,6 +101,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
+- **`GradientBoosting(loss_function='MultiRMSE')` starts each target at its mean**, CatBoost's default, unless
+  `boost_from_average=False`; it started at zero. It takes `one_hot_features`.
 - **`GradientBoosting(interaction_constraints=[['a', 'b'], ['c']])`**: the groups of features that may interact by
   column name, as XGBoost takes them, read against the column names of the table the fit is given; and groups of
   different sizes given as lists, by name or by index (`interaction_cst` of the HistGradientBoosting pair takes the

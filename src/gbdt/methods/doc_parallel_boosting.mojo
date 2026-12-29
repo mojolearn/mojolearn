@@ -23,6 +23,7 @@ from gbdt.metrics.optimal_const_device import (
     class_starts_device,
     device_weighted_l2,
     optimum_const_approx_device,
+    target_starts_device,
 )
 
 from gbdt.gpu_lib.gpu_manager import TCudaManager
@@ -4471,16 +4472,16 @@ def fit_with_test[
         if objective == OBJECTIVE_MULTIRMSE:
             # THEIR LIST HAS MultiRMSE (`catboost_options.cpp:705-709`) and
             # their `CalcOptimumConstApprox` gives it a per-dimension start
-            # (`optimal_const_for_loss.h:230-239`); the model's bias here
-            # is ONE Float64 (`TAdditiveModel.bias`, the model text's one-
-            # token `bias` record), so the per-dimension `SetBias` is not
-            # carried and the option is refused by name
-            raise Error(
-                "boost_from_average with loss MultiRMSE is not carried here:"
-                " its starting point is per dimension and this model's bias is"
-                " one value; pass boost_from_average=False"
+            # (`optimal_const_for_loss.h:230-239`): each target plane's
+            # weighted mean. (lane w1089: served; the model holds one start
+            # a column since lane w707b, `TAdditiveModel.bias_rest`)
+            model.set_starts(
+                target_starts_device(
+                    ctx, targets, weights, has_weights, n_rows, approx_dim
+                )
             )
-        if objective == OBJECTIVE_MULTICLASS:
+            starting_approx = model.bias
+        elif objective == OBJECTIVE_MULTICLASS:
             # (lane w707b) the log of each class's share, one starting
             # point an output column: scikit-learn's prior start. CatBoost's
             # list has no MultiClass

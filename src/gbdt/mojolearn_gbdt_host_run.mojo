@@ -1961,14 +1961,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # device's `optimum_const_approx_device`); every other loss refuses on
     # both columns in `train`'s words
     if boost_from_average == 1:
-        if is_multi_rmse:
-            raise Error(
-                "boost_from_average=True with loss MultiRMSE is not carried here:"
-                " its starting point is per dimension and this model's bias is one"
-                " value; pass boost_from_average=False"
-            )
         if not (
-            is_rmse or quantile_family or loss == String("Logloss")
+            is_rmse or is_multi_rmse  # lane w1089: a start a target dimension
+            or quantile_family or loss == String("Logloss")
             or pw_objective == GBDT_OBJ_CROSSENTROPY
             or loss == String("MultiClass")  # lane w707b: the classes' shares
             or pw_objective == GBDT_OBJ_POISSON  # and the log of the mean
@@ -1977,7 +1972,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE, and MultiClass and Poisson in Plain boosting."
+                " MAPE, MultiRMSE, and MultiClass and Poisson in Plain boosting."
             )
     # lane gbdt-cpu-rest (2026-11-23): the non-symmetric driver samples
     # each tree's features for every loss and both policies
@@ -2406,6 +2401,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         )
         # lane gbdt-cpu-rest-4-cat (2026-11-23): categorical and one-hot
         # columns (`flags`), `train`'s CTR options with them
+        # (lane w1089) MultiRMSE starts at its targets' means unless told not
+        # to, as `train` resolves it
+        var from_average = boost_from_average == 1 or (is_multi_rmse and boost_from_average == -1)
         var multi_fit: GbdtHostMultiFit
         if level_draws:
             # (lane w1074b) rsm below 1: the loop that draws features a level
@@ -2418,7 +2416,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
                 multi_leaf_method, multi_iterations,
                 use_pointwise_searcher=use_pointwise, warm=warm,
-                from_shares=boost_from_average == 1,
+                from_shares=from_average,
                 level_rsm=level_rsm, draw_seed=level_seed,
             )
         else:
@@ -2431,7 +2429,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
                 multi_leaf_method, multi_iterations,
                 use_pointwise_searcher=use_pointwise, warm=warm,
-                from_shares=boost_from_average == 1,
+                from_shares=from_average,
             )
         if len(flags) != 0:
             text = gbdt_multi_host_model_text_ctr(multi_fit)

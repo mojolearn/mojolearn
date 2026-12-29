@@ -179,7 +179,7 @@ from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
 from gbdt.host.gbdt_oracle_warm import (  # lane w707
     GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
 )
-from gbdt.metrics.optimal_const_for_loss import calc_class_starts
+from gbdt.metrics.optimal_const_for_loss import calc_class_starts, calc_target_starts
 from gbdt.host.gbdt_oracle_ordered import (
     _OrdSplit,
     _PwHelper,
@@ -1055,7 +1055,8 @@ def gbdt_multi_host_fit[
     warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
     # lane w707b: MultiClass starts at the log of each class's share
     # (`calc_class_starts`; boost_from_average=True), else at 0; a warm fit
-    # at its kept model's scores whatever it says
+    # at its kept model's scores whatever it says. (lane w1089) MultiRMSE
+    # starts each target dimension at its mean (`calc_target_starts`)
     from_shares: Bool = False,
     # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
     # the `level_draws` instantiation only
@@ -1150,6 +1151,9 @@ def gbdt_multi_host_fit[
     var starts = List[Float64]()
     if from_shares and is_mc and len(warm) == 0:
         starts = calc_class_starts(y, weights, has_weights, num_classes)
+    elif from_shares and is_mrmse and len(warm) == 0:
+        # (lane w1089) each target dimension's own weighted mean
+        starts = calc_target_starts(y, weights, has_weights, n_rows, target_dim)
 
     # ---- the HELD-OUT arm (gbdt/host/gbdt_oracle_eval.mojo) ----
     ref ev = eval
