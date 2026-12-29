@@ -1369,11 +1369,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if Int(w[unsafe_offset=4]) >= 0:
         min_cluster_size = _optics_size(Int(w[unsafe_offset=4]), w[unsafe_offset=5], w[unsafe_offset=6] != 0.0, rows, "min_cluster_size")
     var metric = OpticsMetric(Int(w[unsafe_offset=9]), w[unsafe_offset=10])
-    # Size modes 2 / 3: the caller admitted X and ran the row-count refusals
-    # and this square check in the public method's order (lane typed-core-L8
-    # wave 4: once per fit, as the old door): not repeated here.
-    if Int(w[unsafe_offset=1]) < 2:
-        optics_precomputed_square(metric.code, rows, cols)
+    optics_precomputed_square(metric.code, rows, cols)
     # a sparse matrix of distances (core/sparse_admit.mojo): a pair it does not store is beyond every max_eps, and a row
     # holds its min_samples nearest (scikit-learn's `_kneighbors_from_graph`, its refusal). The extraction's eps keeps the
     # caller's own number.

@@ -16,7 +16,7 @@ and the digests tools/mf_member8_digests.py.
                                    RadiusNeighbors' kind 3 until its merge, w520-s2) fits it
     test_neighbors_unknown_kind    NEW of a kind the member does not define (13, the first above the transformers'
                                    11 and 12; 3, merged into 2) is refused ("unknown k-NN member kind")
-    test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; no `route.third` refused; a count
+    test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; a count
                                    min_samples 5 on 4 rows refused in `_optics_size`'s words before the entry is
                                    called; kind mask FIT | EXPORT | IMPORT | IGNORES_Y; PREDICT in scikit-learn's
                                    words; round b: an IMPORT of the arrays exports them back
