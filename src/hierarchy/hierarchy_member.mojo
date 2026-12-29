@@ -229,16 +229,6 @@ comptime _RUN_BIRCH_PREDICT = 5
 comptime _RUN_BIRCH_TRANSFORM = 6
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-# Family-local FIT flags (wave 7 round 2, lane R2-CLU; spelled again in
-# bindings/member_hierarchy_boundary_door.mojo, which does not import this module): the public
-# door's `int(n_clusters)` / `float(distance_threshold)` admission failed, and the door holds that refusal.
-# The member raises the marker below at the point where the old door (f2ed0dbf1e bindings/cfb_agglo_door.mojo
-# `_agglo_legacy` :138-140, `_agglo_x` :206-219) made that admission, so a second fault the old door found
-# first (the rows, precomputed and zero-row checks; the connectivity refusal) is still raised first. The door
-# turns the marker back into its held refusal. A valid fit pays one flag test per point.
-comptime AGGLO_DEFER_CLUSTERS = 1 << 47
-comptime AGGLO_DEFER_THRESHOLD = 1 << 48
-comptime AGGLO_DEFERRED_MARKER = "mojolearn-agglo: the door's deferred parameter refusal"
 
 
 struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
@@ -544,10 +534,8 @@ def _fold_ready(slot: _Slot, call: _Call) -> Bool:
             or (call[].route.flags & DBSCAN_CAP_RESIDENT) == 0):
         return False
     if slot[].options().solver_route():
-        return call[].route.has_second and (
-            _caps(call[].route.second, HIERARCHY_SOLVER_CAPABILITIES) & HIERARCHY_SOLVER_CAP_FOLD_X) != 0
-    return call[].route.has_third and (
-        _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+        return (_caps(call[].route.second, HIERARCHY_SOLVER_CAPABILITIES) & HIERARCHY_SOLVER_CAP_FOLD_X) != 0
+    return (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
 
 
 def _whole_x(call: _Call) raises:
@@ -660,11 +648,7 @@ def _fit_words(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises:
 
 def _fit_solver(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises:
     """`_agglo_legacy`: its row and cluster checks, one solver call."""
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member's route holds no solver entry")
     agglo_check_solver_rows(rows, d, rows > AGGLO_PAIRWISE_MAX_ROWS and slot[].fast_mst and d <= 64)
-    if (call[].flags & AGGLO_DEFER_CLUSTERS) != 0:
-        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_legacy`'s `int(n_clusters)`, after its row check
     agglo_check_solver_clusters(slot[].clusters, rows)
     _release_resident(slot, call)
     _drop_rows_slot(slot)
@@ -703,21 +687,15 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     (`route.third`), the zero-row test for cosine on `route.fourth` (both read a
     negative fold X word on the device)."""
     var options = slot[].options()
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member's route holds no x_cluster entry")
     agglo_check_tree_rows(n, options.linkage, _est(slot[].kind), _leaves(slot[].kind))  # the dense n x n bound before any allocation (lane AUDIT-WARD)
     agglo_check_precomputed(options.metric, n, d)
     if agglo_checks_zero_rows(options.metric):
         agglo_check_zero_rows(d == 0)
-        if not call[].route.has_fourth:
-            raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member's route holds no x_neighbors entry")
         var zrow = AggloZeroRowsScratch(n)
         AggloZeroRowsDriver(XnDriver(call[].route.fourth.call)).run(
             agglo_zero_rows_request(x_word, zrow.address(), n, d))
         agglo_check_zero_rows(zrow.any_zero())
         _ = zrow^
-    if (call[].flags & AGGLO_DEFER_CLUSTERS) != 0:
-        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_x`'s `int(n_clusters)`, after the zero-row checks
     var requested = 0
     if slot[].has_clusters:
         requested = slot[].clusters
@@ -770,8 +748,6 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
             conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
         edges = slot[].conn_edges
         edge_mode = slot[].conn_mode
-    if (call[].flags & AGGLO_DEFER_THRESHOLD) != 0:
-        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_x`'s `float(distance_threshold)`, after the connectivity
     var threshold = slot[].threshold if options.has_threshold else Float64(0)
     _release_resident(slot, call)
     _drop_rows_slot(slot)
@@ -826,9 +802,8 @@ def _rows_on_device(slot: _Slot, call: _Call, run: Int) -> Bool:
     if not member_fold_store_ready(call):
         return False
     if slot[].kind == _KIND_FEATURES:
-        return call[].route.has_fourth
-    return call[].route.has_third and (
-        _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+        return True
+    return (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
 
 
 def _run_rows(slot: _Slot, call: _Call, run: Int) raises:
@@ -894,9 +869,7 @@ def _values_out(call: _Call, rows: Int, cols: Int) raises:
         raise Error("ValueError: the output holds " + String(rows) + " x " + String(cols) + " values")
 
 
-def _xn(call: _Call) raises -> XnDriver:
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a FeatureAgglomeration member's route holds no x_neighbors entry")
+def _xn(call: _Call) -> XnDriver:
     return XnDriver(call[].route.fourth.call)
 
 
@@ -923,7 +896,7 @@ def _features_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # (only where the tree route's entry says it reads a slot's word: HIERARCHY_CLUSTER_CAP_FOLD_X, which a
         # `fast` image does not say; it then reads the list as before)
-        if (member_handoff_route(call[].route) and call[].route.has_third and call[].route.has_fourth
+        if (member_handoff_route(call[].route)
                 and (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0):
             turned_word = turned_slot.make(call[].route, d, n)
     if turned_word < 0:
@@ -986,16 +959,12 @@ def _pool(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
 def _birch_labels(slot: _Slot, call: _Call, x_word: Int, n: Int, dst: Int) raises:
     """The cluster of each row: the label of its nearest subcluster (euclidean, the first subcluster on a tie, as
     scikit-learn's argmin)."""
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a Birch member's route holds no x_cluster entry")
     AggloClusterDriver(call[].route.third.call).nearest(x_word, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].names.unsafe_ptr()), dst, n, len(slot[].names), slot[].features)
 
 
 def _birch_distances(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
     """`transform`: each row's euclidean distance to every subcluster center."""
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a Birch member's route holds no x_cluster entry")
     _values_out(call, n, len(slot[].names))
     AggloClusterDriver(call[].route.third.call).distances(x_word, Int(slot[].centers.unsafe_ptr()), call[].dst.data,
         n, len(slot[].names), slot[].features)
@@ -1166,9 +1135,7 @@ def _predict_words(slot: _Slot, call: _Call, q_word: Int, queries: Int, cols: In
     if seen >= 0:
         _ = driver.resident(agglo_resident_query(q_word, call[].dst.data, seen, queries, d))
         return
-    if refs < 0 or q_word < 0:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering state's device-resident rows need a resident predict"
-            + " entry (DBSCAN_CAP_RESIDENT)")
+    # the CPU column alone comes here (the GPU entry always says DBSCAN_CAP_RESIDENT): host words, never a slot's
     var chosen = List[Int32](length=queries, fill=0)
     _ = driver.query(agglo_query_request(refs, labels, q_word, call[].dst.data, Int(chosen.unsafe_ptr()),
         slot[].rows, queries, d))
@@ -1533,8 +1500,7 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             # they read a fold's (`_predict`, `_rows_on_device`)
             var agglo = ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
                          and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0)
-            var birch = call[].route.has_third and (
-                _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+            var birch = (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
             if which == _KIND_AGGLO or which == _KIND_FEATURES:

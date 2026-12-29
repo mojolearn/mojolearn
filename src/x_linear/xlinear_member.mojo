@@ -304,8 +304,8 @@ from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # la
 from x_linear.door_run import xl_residue_run, xl_hits_run, xl_hits_weighted_run, xl_coded_xty_run
 from core.transport_abi import XP_DEV_PUT
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
-from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
-from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
+from core.member_abi import MEMBER_FAMILY_QUERY
+from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_run, xl_ridge_cv_splits_run,
@@ -403,25 +403,6 @@ comptime XL_MEMBER_BLOCK_COEF_PATH = MEMBER_BLOCK_FAMILY + 14
 #: LogisticRegressionCV coefs_paths_ (lane w520-s1a): float32 (K' folds Cs) x n_dof, table k the rows
 #: [k folds Cs, (k + 1) folds Cs); read per class label by the core's labels_dict "label_tables_like" scores_
 comptime XL_MEMBER_BLOCK_COEFS_PATHS = MEMBER_BLOCK_FAMILY + 15
-# Family flag of a classifier kind's PREDICT / DECISION / PREDICT_PROBA /
-# SCORE and of ARDRegression's PREDICT_STD (lane R2-LIN; 2^48: a family-local bit, not core/sgd_member.mojo's
-# SGD_MEMBER_VIEWS_READ 2^47, since one public door sets both): the caller
-# PUBLISHED the state's COEF / INTERCEPT blocks as the estimator's coef_ /
-# intercept_ views, so the decision reads THOSE words on this call
-# (`_cls_block_now`), as the old public door built its block from coef_ /
-# intercept_ on every call: an in-place write to the views reaches it. 0 (the
-# default, META callers, whose states publish nothing): the block kept at fit.
-comptime XL_MEMBER_VIEWS_READ = 281474976710656
-# Family flag of LassoCV / ElasticNetCV / LogisticRegressionCV FIT, always
-# with MEMBER_SPLITS_GIVEN (lane R2-LIN, the orchestrator's D1 decision;
-# 2^49, the public door's next free family-local bit): THE DOOR'S FOLD WORDS.
-# The public door ran the fold-id / role RUNs itself, right after its
-# `_xl_cv_splits` (`xl_member_cv_fold_words`, this file's own body), so their
-# refusals come where the old door made them (before the alpha grid, the
-# weights and the class-weight table); `column_index` is then the n float32
-# fold ids (n x 1) and `dst` the per-split roles (splits x n float32; 0 rows
-# for a partition), and the fit's split count is its word (ENCV 6, LRCV 4).
-comptime XL_MEMBER_FOLDS_GIVEN = 562949953421312
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -520,9 +501,9 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     # True after a fit (the training records are held), False after an import.
     var trained: Bool
     # Classifier kinds: the class count and the decision rows T (`block`
-    # then holds T rows of [coef | intercept], kept for callers without
-    # XL_MEMBER_VIEWS_READ; `record` the fit's [coef (T x features) |
-    # intercept (T)] words the export views, which a public decision reads).
+    # then holds T rows of [coef | intercept], what every decision reads;
+    # `record` the fit's [coef (T x features) | intercept (T)] words the
+    # export views).
     var classes: Int
     var outputs: Int
     # A second fitted record (the CV paths' mse_path_, LogisticRegressionCV's
@@ -532,8 +513,7 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     # BayesianRidge / ARDRegression's posterior (PREDICT_STD; lane
     # mf-iterimp2): BayesianRidge's factor (V features x features, then ev
     # features), ARDRegression's sigma_ (dk x dk) and its dk kept columns
-    # (lambda_ < threshold_lambda, the fit's rule; a public PREDICT_STD,
-    # XL_MEMBER_VIEWS_READ, finds them per call), and X_offset_.
+    # (lambda_ < threshold_lambda, the fit's rule), and X_offset_.
     var factor: List[Float32]
     var sigma: List[Float32]
     var offset: List[Float32]
@@ -1317,8 +1297,6 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         # Was refused "NotImplementedError: ... does not route yet"
         if not (2 <= folds and folds <= n):
             raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        if not call[].route.has_fourth:
-            raise Error("mojolearn: internal error (please report it): RidgeCV's split path needs the route's helper table (fourth)")
         var sides = _kfold_sides(n, folds)
         _ridge_cv_words(slot, call, _split_words_of(sides), call[].route.fourth, alphas^, intercept, n, d, y, has_sw,
                         t_n, held)
@@ -1514,10 +1492,8 @@ def _given_words(call: _CallP) raises -> XlSplitWords:
     `call.column_index` as the x_linear RUNs read them, once (the door's
     `_xl_split_words` words). The caller keeps the index buffers alive."""
     var given = call[].column_index
-    if (given.dtype != MEMBER_I64 or given.cols != 4 or given.home != MEMBER_HOME_HOST or given.rows == 0
-            or not call[].route.has_fourth):
-        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN needs int64 split rows of four words and the route's "
-            + "helper table (fourth)")
+    if given.dtype != MEMBER_I64 or given.cols != 4 or given.home != MEMBER_HOME_HOST or given.rows == 0:
+        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
     return _split_words_at(given.data, given.rows)
 
 
@@ -1532,34 +1508,6 @@ def _split_words_at(rows_at: Int, splits: Int) -> XlSplitWords:
         words.test.append(Int(at[unsafe_offset=4 * s + 2]))
         words.test_sizes.append(Int(at[unsafe_offset=4 * s + 3]))
     return words^
-
-
-def xl_member_cv_fold_words(helpers: EntryRef, rows: List[Int64], n: Int, estimator: String,
-    mut ids: List[Float32], mut roles: List[Float32]) raises:
-    """THE DOOR'S FOLD WORDS (XL_MEMBER_FOLDS_GIVEN; lane R2-LIN): the old
-    door's `_xl_cv_fold_ids_f32(splits, n, name)` (f2ed0dbf1e
-    bindings/x_linear_cv_unpack.mojo :205-243) over the door's split rows
-    (`_xl_split_rows`), by this file's own body (`_cv_fold_words_at`, the same
-    two RUNs on the same helper table): `ids` the n float32 fold ids (or
-    -(n + 1) each), `roles` the per-split roles (empty for a partition).
-    Python-free; the caller keeps the split Arrays alive."""
-    ids = List[Float32](length=max(n, 1), fill=0.0)
-    var words = _split_words_at(Int(rows.unsafe_ptr()), len(rows) // 4)
-    _cv_fold_words_at(helpers, words, n, estimator, Int(ids.unsafe_ptr()), roles)
-    _ = len(rows)
-
-
-def _folds_given(call: _CallP, n: Int, splits: Int, estimator: String) raises -> Tuple[Int, Int, Int]:
-    """THE DOOR'S FOLD WORDS (XL_MEMBER_FOLDS_GIVEN): (fold ids address,
-    roles address, role count), checked against the fit's n and split
-    count; no copy (the fit joins them into its targets once)."""
-    var ids = call[].column_index
-    var roles = call[].dst
-    if (not ids.dense_host(MEMBER_F32) or ids.rows != n or ids.cols != 1 or splits < 1
-            or (roles.rows > 0 and (not roles.dense_host(MEMBER_F32) or roles.rows != splits or roles.cols != n))):
-        raise Error("TypeError: a " + estimator + " member reads the given fold words as n float32 fold ids and "
-            + "0 or splits x n float32 roles (dense host views)")
-    return (ids.data, roles.data if roles.rows > 0 else 0, roles.rows * roles.cols)
 
 
 def _split_words_of(sides: MselSides) -> XlSplitWords:
@@ -1635,8 +1583,7 @@ def _spec_of(word: Float64, call: _CallP) raises -> MselSplitSpec:
     whose cv is a splitter spec (a nested RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV with listed folds,
     core/meta_admit.mojo `meta_nested_cv`) called through the unresolved default. Once per fit."""
     var spec = msel_spec_copy(Int(-word))
-    if call[].route.has_fourth:
-        spec.rows_helpers = call[].route.fourth
+    spec.rows_helpers = call[].route.fourth
     return spec^
 
 
@@ -1797,21 +1744,11 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         _dense(call[].weights, "sample_weight", estimator)
         if call[].weights.rows != n or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
-    var folds_given = (call[].flags & XL_MEMBER_FOLDS_GIVEN) != 0
-    var ids = List[Float32]() if folds_given else List[Float32](length=max(n, 1), fill=0.0)
+    var ids = List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
     var ids_at = Int(ids.unsafe_ptr())
-    var roles_at = 0
-    var role_count = 0
-    if folds_given:
-        # THE DOOR'S FOLD WORDS (lane R2-LIN): the door ran the RUNs at the
-        # old door's place; word 6 is its split count
-        var given = _folds_given(call, n, folds, estimator)
-        ids_at = given[0]
-        roles_at = given[1]
-        role_count = given[2]
-    elif (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
+    if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
         # lane doors-meta P4: THE CORE'S SPLITS (a cv splitter or explicit folds; core/member_host_door.mojo hands
         # this fit's splits as four-word rows): the fold words over them and the route's helper table, as the
         # splitter spec's path below makes them (`_cv_fold_words`; the deleted door's `_xl_cv_splits` and
@@ -1832,9 +1769,8 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
             raise Error("Cannot have number of splits n_splits=" + String(folds) + " greater than the "
                 + "number of samples: n_samples=" + String(n) + ".")
         xl_kfold_ids_f32_run(Int(ids.unsafe_ptr()), n, folds)  # the door's body (x_linear/cv_fold_ids_run.mojo)
-    if not folds_given and len(roles) > 0:
-        roles_at = Int(roles.unsafe_ptr())
-        role_count = len(roles)
+    var roles_at = Int(roles.unsafe_ptr())  # (read only where there are roles)
+    var role_count = len(roles)
     var listed_roles = role_count > 0
     var weighted = 1 if (given or listed_roles) else 0
     var gram_at = (2 + weighted) * n + cv_role_words(n, role_count // max(n, 1), ECV_ROLES_AFTER)
@@ -2408,7 +2344,7 @@ def _take_words(call: _CallP, src_slot: Int, rows: Int, row_words: Int, count: I
     return xp_transport_call(member_fold_store(call), XP_DEV_TAKE_ROWS, source, counts)
 
 
-def _cv_rows_open(call: _CallP, y_at: Int, blocks: Int, estimator: String) raises -> _CvRows:
+def _cv_rows_open(call: _CallP, y_at: Int, blocks: Int) raises -> _CvRows:
     """The fit's split rows (see `_CvRows`): on a GPU column X put once (unless lent as a slot) and the `blocks` x n
     target words at `y_at` put once. Once per fit."""
     var rows = _CvRows()
@@ -2432,8 +2368,6 @@ def _cv_rows_open(call: _CallP, y_at: Int, blocks: Int, estimator: String) raise
             if rows.x_put:
                 _free_x(call, rows.x_src)
             raise problem^
-    elif not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): " + estimator + "'s cv needs the route's helper table (fourth)")
     return rows^
 
 
@@ -2600,7 +2534,7 @@ def _lars_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
     var fold_s1 = List[List[Float64]]()
     var fold_rows = List[Int]()
     # the split rows: X and y put once on a GPU column, each split taken on the device (`_CvRows`)
-    var cv_rows = _cv_rows_open(call, call[].y.data, 1, estimator)
+    var cv_rows = _cv_rows_open(call, call[].y.data, 1)
     var failure = String("")
     for s in range(k):  # driver-loop: over the cv splits (each its own path on this column)
         var n_tr = words.train_sizes[s]
@@ -2905,22 +2839,9 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
     if ard and len(slot[].record) != d:
         raise Error("ValueError: this " + estimator + " member state's lambda_ does not match its features")
     # ARD's kept columns (lambda_ < threshold_lambda, `xl_ard_kept_run`).
-    # XL_MEMBER_VIEWS_READ (the public door, whose lambda_ is the view of
-    # `record`): from the lambda_ words on THIS call, as the old door found
-    # them on every call (f2ed0dbf1e bindings/x_linear_native_door.mojo
-    # `xl_bayes_predict_std`), so an in-place write to lambda_ reaches it
-    # (lane R2-LIN; the columns kept at fit since f9a7d2d8e5 hid it). META
-    # callers (IterativeImputer's posterior, per feature and round): the
-    # columns kept at fit, no per-call pass.
-    var fresh = List[Int32]()
+    # The columns kept at fit, no per-call pass.
     var kept_count = len(slot[].kept)
     var kept_at = Int(slot[].kept.unsafe_ptr())
-    if ard and (call[].flags & XL_MEMBER_VIEWS_READ) != 0:
-        var d_lambda = len(slot[].record)
-        fresh = List[Int32](length=max(d_lambda, 1), fill=0)
-        kept_count = xl_ard_kept_run(Int(slot[].record.unsafe_ptr()), d_lambda, slot[].params[8],
-            Int(fresh.unsafe_ptr())) if d_lambda > 0 else 0
-        kept_at = Int(fresh.unsafe_ptr())
     if ard and kept_count != slot[].dk:
         raise Error("ValueError: this " + estimator + " member state's sigma_ does not match its kept features")
     if call[].y.rows > 0:
@@ -2945,7 +2866,6 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
     xl_bayes_std_run(XlBayesStdRequest(call[].route.entry.call, call[].x.data, s, ev,
         Int(slot[].offset.unsafe_ptr()), kept_at if ard else 0, call[].dst.data, rows, d,
         slot[].dk if ard else d, not ard, slot[].scalars[1], lam))
-    _ = len(fresh)
 
 
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
@@ -3584,8 +3504,7 @@ def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) 
 def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
     """Hold the fit's [coef (T x d) | intercept (T)] words (the words the
     public coef_ / intercept_ views publish) and build the decision block (T
-    rows of [coef | intercept]) from them once, for the callers that publish
-    no views (`_cls_block_now`)."""
+    rows of [coef | intercept]) from them once (`_cls_block`)."""
     slot[].block = List[Float32](length=outputs * (d + 1), fill=0.0)
     xl_run_block(Int(slot[].block.unsafe_ptr()), Int(record.unsafe_ptr()), Int(record.unsafe_ptr()) + 4 * outputs * d,
         outputs, d)
@@ -3723,34 +3642,16 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
 def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
     """A classifier's fit. `held`: as `_fit`'s."""
     var estimator = _name(slot)
-    # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the public door's
-    # device fold (bindings/x_linear_common_unpack.mojo `_xl_fold_matrix` ->
-    # `xl_fit_build_x`, moved here unchanged): X stays on the device, the fit
-    # entry gathers the fold's rows (XL_OP_FIT_FOLD), no host words.
-    var fold = (call[].flags & MEMBER_X_FOLD_GIVEN) != 0
-    var n: Int
-    if fold:
-        if _kind(slot) != XL_MEMBER_RIDGE_CLASSIFIER:
-            member_unsupported(estimator, MEMBER_OP_FIT)
-        if (call[].x.home != MEMBER_HOME_DEVICE or call[].row_index.home != MEMBER_HOME_DEVICE
-                or call[].column_index.rows > 0):
-            raise Error("TypeError: a " + estimator + " member reads a given fold as its base and row-number "
-                + "device stores")
-        n = call[].row_index.rows
-    else:
-        _whole(call, estimator)
-        _dense(call[].x, "X", estimator)
-        n = call[].x.rows
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    var n = call[].x.rows
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     var d = call[].x.cols
     var k = call[].classes
-    # MEMBER_CODES_ADMITTED (lane typed-core-L1 wave 4g): the public door
-    # encoded the codes and refused one class; these two repeats are skipped.
-    if (call[].flags & MEMBER_CODES_ADMITTED) == 0:
-        _codes_view(call[].y, n, "y", estimator)
-        if k < 2:
-            raise Error("mojolearn " + estimator + ": y has one class")
+    _codes_view(call[].y, n, "y", estimator)
+    if k < 2:
+        raise Error("mojolearn " + estimator + ": y has one class")
     var outputs = 1 if k == 2 else k
     if _kind(slot) == XL_MEMBER_LOGISTIC_CV:
         var words = slot[].params.copy()
@@ -3759,15 +3660,11 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
         return
     if _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV:
         # lane w550-a3: the alpha chosen by RidgeCV's leave-one-out body or the cv's accuracy, then this body
-        if fold:
-            member_unsupported(estimator, MEMBER_OP_FIT)
         _rccv_fit(slot, call, n, d, k, outputs, held)
         return
     var p = slot[].params.copy()
     var solver = Int(fit_option(call, _FIT_OPTION_CLS_SOLVER))
     if ridge_solver_named(solver):
-        if fold:
-            member_unsupported(estimator, MEMBER_OP_FIT)
         _cls_named(slot, call, p, n, d, k, outputs, solver, held)
         return
     var one: List[Float64] = [p[2]]
@@ -3782,7 +3679,7 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
         given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
         tol = fit_option(call, _FIT_OPTION_TOL)
         cap = ridge_positive_cap(given_iter)
-    _ = _cls_ridge(slot, call, p, 3, one, n, d, k, outputs, fold, RIDGE_LOO_NONE, no_loo, no_score, held, cap, tol)
+    _ = _cls_ridge(slot, call, p, 3, one, n, d, k, outputs, RIDGE_LOO_NONE, no_loo, no_score, held, cap, tol)
     if cap > 0:
         # solver_ 'lbfgs' (SCALARS, `_cls_export`), and scikit-learn's warning when max_iter cut the solve
         slot[].scalars = [_CLS_SOLVER_LBFGS]
@@ -3791,7 +3688,7 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
 
 
 def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas: List[Float64], n: Int, d: Int,
-               k: Int, outputs: Int, fold: Bool, loo_word: Int, mut loo: List[Float32],
+               k: Int, outputs: Int, loo_word: Int, mut loo: List[Float32],
                mut score: Float64, mut held: List[MemberLeft], cap: Int = 0, tol: Float64 = 0.0,
                kept: Int = 0) raises -> Int:
     """RidgeClassifier's fit (its {-1, 1} coding of the codes, ALGO_RIDGE over the T targets), its class weights from
@@ -3897,19 +3794,12 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
     var n_fw = (3 * d * d + 3 * d + outputs + d * outputs + 2 * n) if not loo_runs else (
         3 * d * d + 3 * d + outputs + 2 * d * outputs + 2 * n * outputs)
     var result = List[Float32](length=n_out, fill=0.0)
-    # A given fold: no host X words; the entry reads the base store through
-    # the fold's row-number store (the door's `xl_fit_build_x` request).
-    var request = XlFitRequest(call[].route.entry.call, ALGO_RIDGE, 0 if fold else call[].x.data, n * d, n, d, y,
-        n * (1 + has_sw), ip^, fp^, n_out, n_fw, 1,
-        Int(result.unsafe_ptr()), fold, call[].x.data if fold else 0, call[].x.rows if fold else 0,
-        call[].row_index.data if fold else 0)
+    var request = XlFitRequest(call[].route.entry.call, ALGO_RIDGE, call[].x.data, n * d, n, d, y,
+        n * (1 + has_sw), ip^, fp^, n_out, n_fw, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)
     request.kept = kept
-    var status = xl_class_fit_run(request, prep)
+    _ = xl_class_fit_run(request, prep)
     _ = joined^
     _ = class_weight^
-    if fold:
-        # `xl_class_fit_released`: the gathered fold's (finite, range) words
-        door_rows_refuse(status[0], status[1], estimator, call[].x.rows)
     # status 2: X'X + alpha I does not factor even in float-float
     if result[head + 2 + grid] == 2.0:
         raise Error("mojolearn " + estimator + ": X'X + alpha I is singular even in float-float (alpha="
@@ -4070,7 +3960,7 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int, 
         # cv=None: ONE RidgeClassifier request over the alpha grid (scikit-learn's _RidgeGCV over the coded Y): its
         # statistics once, one factor per alpha, every coded target's leave-one-out from it, the first least mean error
         # over the samples and the targets chosen and the fit at it kept as the model (`_cls_ridge`)
-        best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False,
+        best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs,
                           RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE, record, best_score, held)
         slot[].scalars = [alphas[best], best_score]
         if store:
@@ -4135,7 +4025,7 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     var failure = String("")
     try:
         loo.open(not decision)
-        kept = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused,
+        kept = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, RIDGE_LOO_PREDICT, record, unused,
                           held, 0, 0.0, loo.word())
         loo.host = Int(record.unsafe_ptr())
         var errors_at = 0 if loo.device else count  # the A mean errors, after the predictions `record` holds
@@ -4173,7 +4063,7 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     if best != kept:
         var one: List[Float64] = [alphas[best]]
         var no_loo = List[Float32]()
-        _ = _cls_ridge(slot, call, p, cw_at, one, n, d, k, outputs, False, RIDGE_LOO_NONE, no_loo, unused, held)
+        _ = _cls_ridge(slot, call, p, cw_at, one, n, d, k, outputs, RIDGE_LOO_NONE, no_loo, unused, held)
     slot[].notices.extend(notices^)
     slot[].scalars = [alphas[best], best_score]
     if p[2] != 0.0:
@@ -4236,7 +4126,7 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
             words = _split_words_of(sides)
     var splits = len(words.train)
     var hits = List[Float64](length=grid, fill=0.0)
-    var cv_rows = _cv_rows_open(call, joined_at, 2 if weighted else 1, estimator)
+    var cv_rows = _cv_rows_open(call, joined_at, 2 if weighted else 1)
     cv_rows.sides = folded^
     cv_rows.codes_at = codes_at
     cv_rows.weights_at = weights_at
@@ -4365,7 +4255,7 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     var chosen: List[Float64] = [alphas[best]]
     var no_loo = List[Float32]()
     var no_score = 0.0
-    _ = _cls_ridge(slot, call, p, cw_at, chosen, n, d, k, outputs, False, RIDGE_LOO_NONE, no_loo, no_score, held)
+    _ = _cls_ridge(slot, call, p, cw_at, chosen, n, d, k, outputs, RIDGE_LOO_NONE, no_loo, no_score, held)
     slot[].notices.extend(notices^)  # the scorer's, after the fit that clears the state's
     slot[].scalars = [alphas[best], best_score]
 
@@ -4589,7 +4479,7 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
     var there = _there(call)
     var codes_at = fw_placed(call[].route, call[].y.data, n, held) if there else call[].y.data
     var weigh_at = _weights_there(call, n, held) if there else call[].weights.data
-    var rows = _cv_rows_open(call, codes_at, 1, estimator)
+    var rows = _cv_rows_open(call, codes_at, 1)
     rows.sides = folded^
     var failure = String("")
     for s in range(folds):  # driver-loop: over the folds (each its metric runs on this column)
@@ -4730,11 +4620,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     best C | n_iter | scores (folds x C)].
     Public door routes (lane typed-core-L1 wave 4h,
     providers/python/member_xlinear_boundary_door.mojo
-    `xl_logistic_cv_public_fit`): MEMBER_SPLITS_GIVEN | XL_MEMBER_FOLDS_GIVEN,
-    THE DOOR'S FOLD WORDS (its own `_xl_cv_splits`, the fold-id / role RUNs
-    run by the door at the old door's place, lane R2-LIN; word 4 its split
-    count, the explicit word);
-    MEMBER_CW_GIVEN (+ _BALANCED), the door's own class-weight table
+    `xl_logistic_cv_public_fit`): MEMBER_CW_GIVEN (+ _BALANCED), the door's own class-weight table
     (`xl_class_weights_unpack`) in `y_given`, in place of word 5 and its tail
     (the fit weights then present, as the door's `class_weight is not None`).
     `l1_ratios` (lane w999): every fold's path of Cs once a ratio. A fit that searches several, or that a `scoring`
@@ -4744,27 +4630,15 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var ratios = _LcvRatios(p, k)
     var folds = Int(p[4])
     var splits_given = (call[].flags & MEMBER_SPLITS_GIVEN) != 0
-    var folds_given = (call[].flags & XL_MEMBER_FOLDS_GIVEN) != 0
     var explicit = splits_given or p[4] < 0.0
-    var ids = List[Float32]() if folds_given else List[Float32](length=max(n, 1), fill=0.0)
+    var ids = List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
     var ids_at = Int(ids.unsafe_ptr())
-    var roles_at = 0
-    var role_count = 0
     # `scoring`: one word read a fit; its scorer reads the held-out rows by the splits themselves, kept here
     var code = Int(fit_option(call, _FIT_OPTION_LCV_SCORING))
     var sides = MselSides()
-    if folds_given and code != 0:
-        raise Error("mojolearn: internal error (please report it): " + estimator + "'s scoring needs the splits, not the fold words")
-    if folds_given:
-        # THE DOOR'S FOLD WORDS (lane R2-LIN): the door ran the RUNs at the
-        # old door's place; word 4 is its split count
-        var given_fold = _folds_given(call, n, folds, estimator)
-        ids_at = given_fold[0]
-        roles_at = given_fold[1]
-        role_count = given_fold[2]
-    elif splits_given:
+    if splits_given:
         # lane doors-meta P4: THE CORE'S SPLITS (a cv splitter, stratified on the class codes by the core's door, or
         # explicit folds): the fold words over the given rows and the route's helper table, as the splitter spec's
         # path below (`_cv_fold_words`); word 4 is not read
@@ -4793,9 +4667,8 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         _dense(call[].weights, "sample_weight", estimator)
         if call[].weights.rows != n or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
-    if not folds_given and len(roles) > 0:
-        roles_at = Int(roles.unsafe_ptr())
-        role_count = len(roles)
+    var roles_at = Int(roles.unsafe_ptr())  # (read only where there are roles)
+    var role_count = len(roles)
     var weigh = given or cw_given or balanced or keyed or role_count > 0
     var y_size = (4 if weigh else 2) * n + cv_role_words(n, role_count // max(n, 1), LCV_ROLES_AFTER)
     # (lane w1090f) a fit handed its codes or its weights in a slot: the same words laid out there once the class step has
@@ -4958,30 +4831,10 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     slot[].fitted = True
 
 
-def _cls_block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32]) -> Int:
-    """The address of THIS call's decision block (T rows of [coef |
-    intercept]) of a classifier kind. Without XL_MEMBER_VIEWS_READ: the block
-    kept at fit, no work. With it (the public doors): read from the held
-    record, the words
-    the public coef_ / intercept_ views publish, so an in-place write to
-    those views reaches the next decision as it reached the old door, which
-    built the block from coef_ / intercept_ on every call (f2ed0dbf1e
-    bindings/x_linear_common_unpack.mojo `_xl_block`). One decision row (two
-    classes): the record IS the block ([coef d | intercept 1]), no copy.
-    T > 1 rows: the block built into `scratch`, the old door's per-call
-    T x (d + 1) copy. Lane R2-LIN: the block kept at fit (01d51610db), read
-    by the public doors since they published views (946d238c49), hid such
-    writes."""
-    if (call[].flags & XL_MEMBER_VIEWS_READ) == 0:
-        return Int(slot[].block.unsafe_ptr())
-    var outputs = slot[].outputs
-    var d = slot[].features
-    var words = Int(slot[].record.unsafe_ptr())
-    if outputs == 1:
-        return words
-    scratch = List[Float32](unsafe_uninit_length=outputs * (d + 1))
-    xl_run_block(Int(scratch.unsafe_ptr()), words, words + 4 * outputs * d, outputs, d)
-    return Int(scratch.unsafe_ptr())
+@always_inline
+def _cls_block(slot: _SlotP) -> Int:
+    """The address of a classifier kind's decision block (T rows of [coef | intercept]), kept at fit."""
+    return Int(slot[].block.unsafe_ptr())
 
 
 def _cls_query(slot: _SlotP, call: _CallP) raises:
@@ -5008,11 +4861,9 @@ def _cls_codes(slot: _SlotP, call: _CallP, dst: Int) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
-    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_CODES, call[].x.data,
-        _cls_block_now(slot, call, scratch), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
+        _cls_block(slot), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
         0, status_at))
-    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -5035,11 +4886,9 @@ def _cls_decision(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
-    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data,
-        _cls_block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _cls_block(slot), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         True, 0, 0, 0, status_at))
-    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -5064,11 +4913,9 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
-    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_ROWS, call[].x.data,
-        _cls_block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _cls_block(slot), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         False, 0, 0, ROWS_LRCV_PROBA, status_at))
-    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
     # (a query code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py)
@@ -5101,11 +4948,9 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
-    var scratch = List[Float32]()
     if _kind(slot) == XL_MEMBER_LOGISTIC_CV and slot[].scalars[_LCV_SCORING] != 0.0:
-        call[].value = _lcv_score(slot, call, call[].weights.data if weighted else 0, _cls_block_now(slot, call, scratch),
+        call[].value = _lcv_score(slot, call, call[].weights.data if weighted else 0, _cls_block(slot),
                                   status_at)
-        _ = len(scratch)
         _ = len(status)
         return
     if weighted:
@@ -5114,17 +4959,15 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
         var truth = List[Float32](length=2 * rows, fill=0.0)
         unsafe_memcpy(dest=truth.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=rows)
         unsafe_memcpy(dest=truth.unsafe_ptr().unsafe_offset(rows), src=_F32P(unsafe_from_address=call[].weights.data), count=rows)
-        var share = xl_hits_weighted_run(call[].route.entry.call, call[].x.data, _cls_block_now(slot, call, scratch),
+        var share = xl_hits_weighted_run(call[].route.entry.call, call[].x.data, _cls_block(slot),
                                          Int(truth.unsafe_ptr()), rows, call[].x.cols, slot[].outputs, True, 0, 1, status_at)
         _ = len(truth)
-        _ = len(scratch)
         xl_run_status_refuse(status_at, estimator)
         _ = len(status)
         call[].value = share
         return
-    var total = xl_hits_run(call[].route.entry.call, call[].x.data, _cls_block_now(slot, call, scratch), call[].y.data,
+    var total = xl_hits_run(call[].route.entry.call, call[].x.data, _cls_block(slot), call[].y.data,
                             rows, call[].x.cols, slot[].outputs, True, 0, 1, status_at)
-    _ = len(scratch)
     xl_run_status_refuse(status_at, estimator)
     _ = len(status)
     call[].value = Float64(total) / Float64(rows)
@@ -5522,12 +5365,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         finally:
             saved.restore(call)
         return 0
-    # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the caller's resident
-    # DeviceRows fold is the kind's own door route (`_cls_fit`), not this one;
-    # the flag is read only when a row index is given.
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
-            and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT
-            and (call[].flags & MEMBER_X_FOLD_GIVEN) == 0):
+            and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT):
         _fold_op(slot, call, operation)
         return 0
     _op(slot, call, operation)

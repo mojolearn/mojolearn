@@ -436,9 +436,7 @@ def _mint(words: _Words, count: Int) raises -> Int:
     return _STORE.mint(state^)
 
 
-def _query_driver(call: _Call) raises -> SpectralDriver:
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no predict entry")
+def _query_driver(call: _Call) -> SpectralDriver:
     return SpectralDriver(call[].route.second.call)
 
 
@@ -515,8 +513,6 @@ def _query_store_ok(call: _Call) -> Bool:
     """The predict entry (`route.second`, capability word `route.flags`) reads the metrics store's slots
     (SPECTRAL_CAP_DEV_QUERY with SPECTRAL_CAP_RESIDENT) on the fit entry's image (the same (mode, vendor), so the
     same store and context): a fold fit may then keep its training rows as THE FITTED-ROWS SLOT."""
-    if not call[].route.has_second:
-        return False
     var flags = call[].route.flags
     if (flags & SPECTRAL_CAP_DEV_QUERY) == 0 or (flags & SPECTRAL_CAP_RESIDENT) == 0:
         return False
@@ -539,9 +535,7 @@ def _labels_out(call: _Call, rows: Int) raises:
         raise Error("ValueError: the label buffer holds " + String(rows) + " x 1 values")
 
 
-def _preparation(call: _Call) raises -> SpectralPreparationDriver:
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no preparation entry")
+def _preparation(call: _Call) -> SpectralPreparationDriver:
     return SpectralPreparationDriver(call[].route.fourth.call)
 
 
@@ -571,8 +565,6 @@ def _rbf_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
     `rbf_rows_cell`; with a resident x_decomp entry its device sqdist -> scale
     -> exp cells, the same words for the gamma >= 0 admission allows; the
     resident word read from the entry's capabilities)."""
-    if not call[].route.has_fifth:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no x_decomp entry")
     var entry = call[].route.fifth.call
     var a: Array[Int, 0] = []
     var p: Array[Int, 0] = []
@@ -913,8 +905,6 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     var clusters = slot[].clusters
     var k = slot[].components
     var affinity = slot[].affinity
-    if slot[].assignment >= 0 and not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no assignment entry")
     var n = rows
     var coo = SpectralCOOStorage(0)
     var uneven = False  # a precomputed affinity that is not symmetric (audit w1025a; spectral/symmetric_cells.mojo)
@@ -928,9 +918,8 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     var fused = ((affinity == _AFF_RBF or affinity == _AFF_PNN) and clusters <= n and spectral_eigenpairs_fit(k, n)
         and (affinity == _AFF_RBF or (d == n and n > 0)) and _fused_affinity(call, slot[].fit_dense))
     if store_slot >= 0 and not (affinity == _AFF_NN or fused or (affinity == _AFF_PRECOMPUTED and slot[].fit_dense)):
-        _sc_check_shape(clusters, n, k)  # the class's refusal first (the only case the fused route declines)
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering X on the metrics store serves the dataset route and the"
-            + " affinities the fit entry reads or builds on its device only")
+        # the only case the fused route declines (`_store_affinity`, `_fused_serves`): this always refuses
+        _sc_check_shape(clusters, n, k)
     # X as the fit entry reads it: its host words, or the word of its slot of the metrics store (lane w1025: the
     # n x n matrix of a hand-off too), read in place
     var x_word = fold_x_word(store_slot) if store_slot >= 0 else x_addr
@@ -1611,9 +1600,7 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
         _ = driver.query_resident(SpectralResidentQueryRequest(seen, source, call[].dst.data,
             embedding_address, shape))
     else:
-        if training < 0 or source < 0:
-            raise Error("mojolearn: internal error (please report it): a SpectralClustering state's device-resident rows need a resident predict"
-                + " entry (SPECTRAL_CAP_RESIDENT)")
+        # the CPU column alone (the GPU entry always says SPECTRAL_CAP_RESIDENT): host words, never a slot's
         _ = driver.query(SpectralQueryRequest(source, training, slot[].state_view(), call[].dst.data,
             embedding_address, shape))
     _ = embedding^

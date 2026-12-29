@@ -1142,8 +1142,6 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
         _destination(call, call[].x.rows, 1, MEMBER_I32, "the label buffer")
     elif output != 0:
         member_unsupported(_name(kind), output)
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): a MeanShift member's route holds no centroid-fit entry")
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
@@ -1192,8 +1190,6 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
         _destination(call, call[].x.rows, 1, MEMBER_I32, "the label buffer")
     elif output != 0:
         member_unsupported(_name(kind), output)
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): an AffinityPropagation member's route holds no centroid-fit entry")
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
@@ -1339,8 +1335,6 @@ def _optics_moved(slot: _Slot, call: _Call, power: Float64, mut held: HandedSlot
     address word the fit reads the moved rows at: on a GPU route THE FOLD X WORD of a slot `held` makes and owns (audit
     w997a: the moved rows came down and went up again), else the address of `home`, which then holds them. THE CALLER
     names both again after the fit."""
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): an OPTICS member with metric_params weights needs the neighbours provider")
     var rows = call[].x.rows
     var cols = call[].x.cols
     var x = call[].x.data
@@ -1452,8 +1446,6 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
         _destination(call, call[].x.rows, 1, MEMBER_I32, "the label buffer")
     elif output != 0:
         member_unsupported(_name(kind), output)
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): an OPTICS member's route holds no OPTICS entry")
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
@@ -1623,9 +1615,7 @@ def _optics_import(slot: _Slot, call: _Call) raises:
 
 
 # ---------------------------------------------------------------- BayesianGaussianMixture
-def _bgmm_driver(call: _Call) raises -> BgmmDriver:
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member's route holds no mixture entry")
+def _bgmm_driver(call: _Call) -> BgmmDriver:
     return BgmmDriver(call[].route.third.call)
 
 
@@ -1938,9 +1928,6 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
     if n < 1:
         raise Error("ValueError: Invalid value for 'n_samples': " + String(n)
             + " . The sampling requires at least one sample.")
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member's route holds no GaussianMixture entry"
-            + " (route.fourth) to sample with")
     var k = Int(slot[].words[1])
     var d = slot[].features
     if (len(slot[].mixture) != _BGMM_BLOCKS or len(slot[].mixture[0]) != k or len(slot[].mixture[1]) != k * d
@@ -2365,8 +2352,6 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
         _destination(call, n, d, MEMBER_F32, "the embedding buffer")
     elif output != 0:
         member_unsupported(_name(kind), output)
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a Harmony member's route holds no Harmony entry")
     if n < 2 or d < 1:
         raise Error("ValueError: Harmony: X must have at least two rows and one column")
     var y = call[].y
@@ -2578,8 +2563,6 @@ def _som_fit(slot: _Slot, call: _Call) raises:
         _destination(call, n, 1, MEMBER_I32, "the label buffer")
     elif output != 0:
         member_unsupported(owner, output)
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a " + owner + " member's route holds no FlowSOM entry")
     if n < 1 or d < 1:
         raise Error("ValueError: " + owner + ": X must have at least one row and one column")
     var w = slot[].words.unsafe_ptr()

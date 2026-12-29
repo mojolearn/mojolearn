@@ -1234,7 +1234,7 @@ def _query_src(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     if src.fold():
         # The door's `svm_device_ok`: the resident entry runs every machine (an
         # empty machine takes the host-list route, which reads host words).
-        if Int(slot[].params[1]) == SVC_KERNEL_PRECOMPUTED or not call[].route.has_second:
+        if Int(slot[].params[1]) == SVC_KERNEL_PRECOMPUTED:
             raise Error("TypeError: " + estimator + ": a DeviceRows fold is read only by the resident entry of a "
                         + "computed kernel")
         for m in range(len(slot[].machines)):  # driver-loop: over the fitted machines (one word each)

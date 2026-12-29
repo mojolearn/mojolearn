@@ -13,7 +13,7 @@ diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 @@ -3919,7 +3919,7 @@
          # statistics once, one factor per alpha, every coded target's leave-one-out from it, the first least mean error
          # over the samples and the targets chosen and the fit at it kept as the model (`_cls_ridge`)
-         best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False,
+         best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs,
 -                          RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE, record, best_score, held)
 +                          RIDGE_LOO_KEEP if store else RIDGE_LOO_NONE, record, best_score, held)  # SABOTAGE RidgeClassifierCV
          slot[].scalars = [alphas[best], best_score]

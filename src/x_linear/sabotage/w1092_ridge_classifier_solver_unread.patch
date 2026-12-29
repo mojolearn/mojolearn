@@ -1,12 +1,11 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -3758,7 +3758,7 @@
+@@ -3676,6 +3676,6 @@
          return
      var p = slot[].params.copy()
      var solver = Int(fit_option(call, _FIT_OPTION_CLS_SOLVER))
 -    if ridge_solver_named(solver):
 +    if ridge_solver_named(solver) and n < 0:  # SABOTAGE w1092-ridge-classifier-solver-unread
-         if fold:
-             member_unsupported(estimator, MEMBER_OP_FIT)
          _cls_named(slot, call, p, n, d, k, outputs, solver, held)
+         return

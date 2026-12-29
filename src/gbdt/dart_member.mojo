@@ -148,22 +148,6 @@ comptime _BLOCKS = 10
 #: when held (index 10: a walk written before they were kept ends at the scalars and loads as before). Read by
 #: TreeExplainer made without background data (xtrees/explain_member.mojo `_dart_forest`).
 comptime DART_BLOCK_NODE_COUNTS = MEMBER_BLOCK_FAMILY + 9
-#: THE LENT TREES (wave 7b TREE-D D2; IMPORT). Before, a state held by the public estimator kept the fitted members'
-#: six arenas while the estimator's per-tree arrays (`trees_[j]`'s `_offsets`, `_colid`, `_quesval`, `_left_child`
-#: and `tree_values_[j]`) held the same words: the forest twice on the host for the model's life (the old door kept
-#: the per-tree arrays only and read them by address through its flat per-tree words, `_dart_forest`).
-#: DART_FLAG_LEND, on a FITTED state, block MEMBER_BLOCK_FAMILY, `call.x` MEMBER_I64 members x DART_LEND_WORDS:
-#: per member the address and word count of its `_offsets`, `_colid`, `_quesval`, `_left_child` and leaf values
-#: (int32, int32, float32, int32, float32: the arena dtypes), the words this state holds (each count checked
-#: against the member words, and the node range against the arrays, as an import checks the arenas). The predict
-#: words (`p_cols` .. `p_vals`) are re-pointed at those arrays, `p_sizes` checked equal, and the six arenas freed;
-#: an EXPORT of an arena block is refused from then on (no caller exports a held public state: the fit PACK reads
-#: the arenas before the lend). The caller lends only arrays its owner pins (each array itself, not only the
-#: lists) for the state's whole life, before the state is published (no predict runs while the words move):
-#: bindings/member_dart_boundary_door.mojo `_dart_keep`. A fit, an import or a free ends the lend
-#: (`_clear`). Family-local flag; off (every older caller), nothing changes.
-comptime DART_FLAG_LEND = 140737488355328   # 2^47
-comptime DART_LEND_WORDS = 10
 comptime _SEED_REFUSAL = ("random_state must be None or a nonnegative int (a RandomState object is refused:"
     + " draws come from the library's own counter-based generator)")
 
@@ -230,9 +214,6 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     # serializes concurrent first predicts.
     var prepared: Int64
     var prepare_lock: Int64
-    # THE LENT TREES (DART_FLAG_LEND): True once the predict words read the public per-tree arrays and the arenas
-    # are freed.
-    var lent: Bool
     # THE TREE RESIDENT BOUND (wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo): the kept device forest is listed
     # in the process registry (`lru_kept`), pinned by the predicts running on it (`lru_pins`); `lru_transient` 1 when
     # it was not kept within the bound (released at its last unpin). The registry writes `snapshot`,
@@ -284,7 +265,6 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
         self.snapshot_bytes = 0
         self.prepared = 0
         self.prepare_lock = 0
-        self.lent = False
         self.lru_kept = False
         self.lru_pins = 0
         self.lru_transient = 0
@@ -299,7 +279,6 @@ comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
 
 def _clear(slot: _SlotPtr):
     slot[].fitted = False
-    slot[].lent = False
     slot[].offsets = List[Int32]()
     slot[].colid = List[Int32]()
     slot[].quesval = List[Float32]()
@@ -949,10 +928,6 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(slot, block)
-    if slot[].lent and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 5:
-        # THE LENT TREES (module flag note): the arenas were freed; the words are the estimator's per-tree arrays.
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this DART state reads its trees from the estimator's per-tree arrays (lent); "
-            + "its arena blocks are not held")
     if block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].offsets.unsafe_ptr()), 1, len(slot[].offsets), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + 1:
@@ -1018,57 +993,11 @@ def _copy_f64(view: MemberMatrix) raises -> List[Float64]:
     return words^
 
 
-def _lend(slot: _SlotPtr, view: MemberMatrix) raises:
-    """DART_FLAG_LEND (module flag note): the fitted state's predict words read the public per-tree arrays at the
-    addresses `view` lists, and the arenas are freed. Every row is checked before anything moves (a refused lend
-    leaves the state as it was). Once per fit or hold miss: two walks of the members (a few words each)."""
-    _require_fitted(slot)
-    var members = len(slot[].members) // DART_M_WORDS
-    if not view.dense_host(MEMBER_I64) or view.cols != DART_LEND_WORDS or view.rows != members:
-        raise Error("mojolearn: internal error (please report it): a DART lend is " + String(DART_LEND_WORDS) + " int64 words for each of the "
-            + String(members) + " members")
-    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)
-    for i in range(members):  # driver-loop: over the fitted members (a few words each), once per lend
-        var base = i * DART_M_WORDS
-        var row = i * DART_LEND_WORDS
-        var off = Int(w[unsafe_offset=row])
-        var n_off = Int(w[unsafe_offset=row + 1])
-        if (n_off != slot[].members[base + DART_M_OFF_N] or n_off < 2 or off == 0
-                or Int(w[unsafe_offset=row + 9]) != slot[].members[base + DART_M_VAL_N]):
-            raise Error("mojolearn: internal error (please report it): the lent arrays of DART member " + String(i) + " are not the state's")
-        var lo = Int(_I32P(unsafe_from_address=off)[unsafe_offset=0])
-        var hi = Int(_I32P(unsafe_from_address=off)[unsafe_offset=1])
-        # The node range inside each of the tree's own three node arrays (the walk reads nodes lo .. hi of each).
-        if (lo < 0 or hi < lo or hi > Int(w[unsafe_offset=row + 3]) or hi > Int(w[unsafe_offset=row + 5]) or hi > Int(w[unsafe_offset=row + 7])
-                or (i < slot[].trees and Int64(hi - lo) != slot[].p_sizes[i])):
-            raise Error("mojolearn: internal error (please report it): the lent arrays of DART member " + String(i) + " are not the state's")
-    for i in range(slot[].trees):  # driver-loop: over the predicted trees (one address per array), once per lend
-        var row = i * DART_LEND_WORDS
-        var lo = Int(_I32P(unsafe_from_address=Int(w[unsafe_offset=row]))[unsafe_offset=0])
-        slot[].p_cols[i] = w[unsafe_offset=row + 2] + Int64(4 * lo)
-        slot[].p_ques[i] = w[unsafe_offset=row + 4] + Int64(4 * lo)
-        slot[].p_lefts[i] = w[unsafe_offset=row + 6] + Int64(4 * lo)
-        slot[].p_vals[i] = w[unsafe_offset=row + 8]
-    slot[].offsets = List[Int32]()
-    slot[].colid = List[Int32]()
-    slot[].quesval = List[Float32]()
-    slot[].left = List[Int32]()
-    slot[].leaves = List[Float32]()
-    slot[].values = List[Float32]()
-    slot[].lent = True
-
-
 def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE checks the members'
     words against the arenas, prepares the predict words and marks the
-    state fitted. DART_FLAG_LEND: THE LENT TREES (module flag note), on the
-    fitted state."""
+    state fitted."""
     var block = call[].block
-    if (call[].flags & DART_FLAG_LEND) != 0:
-        if block != MEMBER_BLOCK_FAMILY:
-            raise Error("mojolearn: internal error (please report it): a DART member lends only its trees, as one block")
-        _lend(slot, call[].x)
-        return
     if slot[].fitted:
         _release_snapshot(slot)
         _clear(slot)

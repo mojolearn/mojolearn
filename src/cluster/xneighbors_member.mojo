@@ -2109,10 +2109,7 @@ def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algor
         state.near_words.append(words[unsafe_offset=i])
 
 
-def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): a LocalOutlierFactor or PhenoGraph member of another metric needs the neighbours "
-            + "provider")
+def _near_member(call: _CallPtr, state: Int) -> MemberCall:
     var inner = MemberCall(call[].route, state)
     inner.route.entry = call[].route.second
     return inner^
@@ -2532,8 +2529,6 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var driver = XnDriver(call[].route.entry.call)
     var resident = Optional[OcResidentDriver]()
     if slot[].oc_solve == OC_SOLVE_RESIDENT:
-        if not call[].route.has_second:
-            raise Error("mojolearn: internal error (please report it): a OneClassSVM member's resident solve needs the route's second entry")
         resident = Optional(OcResidentDriver(call[].route.second.call))
     slot[].fitted = False
     var run = oc_fit_run(driver, resident, request)
@@ -2789,8 +2784,6 @@ def _kc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if rows != call[].x.cols:
         raise Error("ValueError: Kernel matrix must be a square matrix. Input is a " + String(rows) + "x"
             + String(call[].x.cols) + " matrix.")
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a KernelCenterer member needs the route's reduction entry (third)")
     slot[].fitted = False
     slot[].kp_columns = List[Float32](length=max(rows, 1), fill=Float32(0.0))
     slot[].kp_total = List[Float32](length=1, fill=Float32(0.0))
@@ -2864,8 +2857,6 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var features = call[].x.cols
     # `kpca_fit`'s RUN, after X's admission and before its route (lane mf-nbr6)
     kpca_check_precomputed_fit(slot[].kp_kernel == KPCA_PRECOMPUTED, rows, features)
-    if not call[].route.has_second or not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a KernelPCA member needs the route's eigensolver entries (second, third)")
     var gamma = kpca_gamma(slot[].kp_gamma_given, slot[].kp_gamma_value, features)  # RUN, as the door
     var near = _kp_neighbor(call)
     var decomp = KPCANativeDriver(call[].route.second.call)
@@ -2971,9 +2962,6 @@ def _kp_fit_inverse(slot: _SlotPtr, call: _CallPtr, near: KPCANeighborDriver) ra
     `alpha`: dual_coef_ = solve(K(X_t, X_t) + alpha I, X). That ridge IS KernelRidge's fit (the same kernel, ridge and
     solve), so it runs as the kernel methods provider's KernelRidge fit on the route's fourth slot (host or device
     column, the provider's own parallel kernels; no second kernel matrix or solve is written). Once per fit."""
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
-            + "entry (fourth)")
     var rows = slot[].rows
     var kept = slot[].kp_kept
     var features = slot[].features
@@ -3025,9 +3013,6 @@ def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the inverse_transform buffer holds " + String(features) + " features per row of X")
     if rows == 0:
         return
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
-            + "entry (fourth)")
     _kp_chi2_refuse(slot, call[].x.data, rows * kept)
     # ORDER MATCHES `km_krr_predict_call`: n, d (kept), t (features), kernel, alpha, info, q; then x_fit (the
     # transformed rows), dual, x_new, out

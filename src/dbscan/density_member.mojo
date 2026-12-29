@@ -974,8 +974,6 @@ def _kde_space_fit(slot: _Slot, call: _Call) raises:
 
 
 def _kde_space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int) raises -> List[Float32]:
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a KernelDensity member with metric_params weights needs the neighbours provider")
     var moved = List[Float32](unsafe_uninit_length=max(rows * slot[].features, 1))  # every word written by the move
     metric_space_overflow(nb_metric_space_call(call[].route.third.call, rows_addr,
         Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows,
