@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native linear fit requests, results and compiled primitive operation ids."""
 from max.gpu.host import DeviceBuffer
+from glm.linear_model_state import LINEAR_FACTOR_NONE  # `LinearFactor.form`'s words, shared with the model file
 
 comptime LINEAR_FIT_ABI = "mojolearn.linear.fit.v1"
 comptime RIDGE_FIT_ABI = "mojolearn.x_linear.ridge.v1"
@@ -63,16 +64,6 @@ struct LinearFitRequest(Copyable, Movable):
         self.prep_slot = prep_slot
 
 
-#: `LinearFactor.form`. None (a Ridge fit, or rank_ and singular_ were made); the TSQR's (cols + 1) x (cols + 1) R of
-#: [X | y], whose leading cols x cols block has X's singular values; the eigendecomposition of the Gram matrix of X's
-#: smaller side, which the solve writes over that matrix: Q, the eigenvalues L and the powers of two S it equilibrated by
-#: (S G S = Q L Q^T, so X's singular values are those of S^-1 Q L^(1/2)); X's singular values themselves
-comptime LINEAR_FACTOR_NONE = 0
-comptime LINEAR_FACTOR_R = 1
-comptime LINEAR_FACTOR_EIGEN = 2
-comptime LINEAR_FACTOR_VALUES = 3
-
-
 struct LinearFactor(Movable, Defaultable):
     """What a least squares fit worked by (audit w1107a), taken by the state where the fit let it go, so that rank_ and
     singular_ can be made when they are asked: the fit's own lists or device buffers, moved, never copied. They are
@@ -100,15 +91,6 @@ struct LinearFactor(Movable, Defaultable):
         self.q_there = Optional[DeviceBuffer[DType.float32]]()
         self.values_there = Optional[DeviceBuffer[DType.float32]]()
         self.scale_there = Optional[DeviceBuffer[DType.float32]]()
-
-
-def linear_factor_rows(form: Int, side: Int) -> Int:
-    """The rows, of `side` words each, that a `LinearFactor` of this form is laid out in; 0 for none."""
-    if form == LINEAR_FACTOR_R:
-        return side
-    if form == LINEAR_FACTOR_EIGEN:
-        return side + 2
-    return 1 if form == LINEAR_FACTOR_VALUES else 0
 
 
 def linear_factor_at(address: Int) -> MutPointer[LinearFactor, MutUntrackedOrigin]:

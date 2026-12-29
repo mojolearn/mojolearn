@@ -51,7 +51,7 @@ float64 [1], its solver_ code, and an 'lsqr' fit a fifth,
 LinearRegression (audit w1107a) holds what rank_ and singular_ are read
 from: `LINEAR_MEMBER_BLOCK_SPECTRUM` float64 [form, side, tol, then once
 they were read singular_ and rank_], and until then a fifth,
-`LINEAR_MEMBER_BLOCK_FACTOR` float32 rows x side (glm/linear_fit_types.mojo
+`LINEAR_MEMBER_BLOCK_FACTOR` float32 rows x side (glm/linear_model_state.mojo
 `linear_factor_rows`): the TSQR's R, the Gram matrix's eigendecomposition or,
 of several targets, the singular values, whichever the coefficients were
 solved by. A fit with positive=True has neither, as scikit-learn's.
@@ -133,9 +133,9 @@ from glm.ridge_named_run import (
     ridge_named_run, ridge_named_there, ridge_solver_named,
 )
 # audit w1107a: LinearRegression's rank_ and singular_
-from glm.linear_fit_types import (
-    LF_FACTOR, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_NONE, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES, LinearFactor,
-    linear_factor_rows,
+from glm.linear_fit_types import LF_FACTOR, LinearFactor
+from glm.linear_model_state import (
+    LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_NONE, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES, linear_factor_rows,
 )
 from glm.ridge_named_run import least_squares_rank, least_squares_spectrum
 # lane w1090h: a named solver's X, y and weights in slots, and the notice of the one that takes them home

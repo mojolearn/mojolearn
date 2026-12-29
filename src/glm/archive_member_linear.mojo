@@ -35,7 +35,7 @@ from preprocessing.native_archive_standard import (
 from preprocessing.native_archive_minmax import (
     NativeMinMaxArchiveClass, native_minmax_archive_plan, native_minmax_archive_members,
 )
-from glm.linear_fit_types import linear_factor_rows  # audit w1107a
+from glm.linear_model_state import linear_factor_rows  # audit w1107a
 from glm.native_archive_linear import native_linear_archive_plan
 from cholesky.native_archive_cholesky import (
     NativeCholeskyArchiveSaved, native_cholesky_archive_plan, native_cholesky_archive_error,
@@ -249,8 +249,8 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 # class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849). Every other
 # LinearRegression (audit w1107a) carries what rank_ and singular_ are read from, as the state holds it: `spectrum` <f8
 # (k,) [form, side, tol, then singular_ and rank_ once they were read], and until they were, `factor` <f4 (rows, side)
-# (glm/linear_fit_types.mojo `LinearFactor`, `linear_factor_rows`); nothing is computed for a save. One whose tol is not the default carries `tol` <f8 (1,). A
-# file without them loads as before; its rank_ and singular_ are an AttributeError.
+# (glm/linear_model_state.mojo `linear_factor_rows`); nothing is computed for a save. One whose tol is not the default
+# carries `tol` <f8 (1,). A file without them loads as before; its rank_ and singular_ are an AttributeError.
 comptime _LINEAR_SPECTRUM = MEMBER_BLOCK_FAMILY + 5  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SPECTRUM
 comptime _LINEAR_FACTOR = MEMBER_BLOCK_FAMILY + 8  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_FACTOR
 comptime _LINEAR_TOL = 1e-6  # the class's default (core/schema/linear.json)

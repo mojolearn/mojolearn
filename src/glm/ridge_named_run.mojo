@@ -35,6 +35,7 @@ too); a route without such a table takes host words, and its callers say so in a
 home (`ridge_named_there`)."""
 from std.math import sqrt
 from std.memory import unsafe_memcpy
+from core.d64_words import dsqrt64
 from core.device_route import DeviceRoute
 from core.entry_table import entry_ref_call
 from core.fold_x_word import fold_x_slot
@@ -51,9 +52,8 @@ from core.transport_abi import XP_DEV_FREE
 from checks.numerics import identical_sqrt
 from glm.impl.ols_cells import OLS_PINV_EPS32
 from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS
-from glm.linear_fit_types import (
-    LinearFactor, linear_factor_rows, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES,
-)
+from glm.linear_fit_types import LinearFactor
+from glm.linear_model_state import linear_factor_rows, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_CG, SPARSE_SOLVE_LSQR, SPARSE_SOLVE_LSQR_ITN, sparse_solve_addresses, sparse_solve_floats,
@@ -336,7 +336,7 @@ def least_squares_rank(values: List[Float64], gram: Bool, tol: Float64) -> Int:
     counts the singular values above cond times the largest). `tol` is not taken below float32's rounding of these values,
     which a direction that X does not have is left with: p 2^-23 of the largest for p of them, and the square root of that
     where they are roots of the Gram matrix's eigenvalues (the solve's own cut, glm/impl/ols_cells.mojo
-    `ols_pinv_threshold`). Float64 products and one square root, each correctly rounded: the same on every machine."""
+    `ols_pinv_threshold`). Float64 products and one owned square root (core/d64_words.mojo): the same on every machine."""
     var p = len(values)
     if p == 0:
         return 0
