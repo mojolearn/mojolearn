@@ -198,17 +198,8 @@ imported, not by index): after a fit [the fit loop's steps, its
 milliseconds] (`fit_loop_`), after a partial step [the random stream's high
 word, its low word, the reassignment counter] (`_partial_state`).
 
-Kind 0 under `call.flags` MEMBER_SEEDS_LENT at MEMBER_OP_FIT (lane
-typed-core-L4 wave 4f; the public door's lending, as MeanShift's seeds):
-the entry's auxiliary words (the explicit starting centers, then the sample
-weights, end to end, exactly as the public door's `VariantsAuxiliaryPins`
-lays them out, a single part borrowed) are LENT in `call.y` (1 x count,
-dense host F32; empty when there are none), NEW word [2] is 2 for explicit
-starting centers (admitted and refused by the caller's UNPACK in the
-public door's order), and `call.weights` only says whether weights were
-given (their words are in the auxiliary). No copy, no rescan here.
 Kind 5 under MEMBER_SEEDS_LENT at MEMBER_OP_FIT (lane typed-core-L4 wave
-4g; the public mixture doors' lending): NEW holds the 13 scalar words only,
+4g; mixture/mixture_member.mojo's nested fit): NEW holds the 13 scalar words only,
 the entry's auxiliary words (mean prior, covariance prior and warm state,
 or a GaussianMixture's warm state or starts, end to end as the door's
 `_aux` laid them out once) are LENT in `call.y` (1 x count, dense host F32)
@@ -218,21 +209,9 @@ means_init and precisions_init flags]: every refusal ran in the door's
 UNPACK. Such a state also exports its warm-start words (block FAMILY + 47,
 `_warm`'s state); every kind-5 state exports its score words (FAMILY + 46,
 `_score_words`).
-MEMBER_OP_PARTIAL_FIT of kind 0 (`MiniBatchKMeans.partial_fit`, one step
-on all of X; the public door keeps the stream state on the model and reads
-it in its order): the auxiliary words (the first step's explicit starting
-centers, or the previous centers and counts, then the sample weights, end
-to end) LENT in `call.y` as above, and nine step words in `call.params` /
-`call.param_count`: [0] first step (0/1), [1] init mode (0 'k-means++',
-1 'random', 2 explicit), [2] init size, [3] batch size, [4] steps since
-the last reassignment, [5] the stream's high word, [6] its low word,
-[7] weights given (0/1), [8] reassignment_ratio. The step is the door's
-`minibatch_partial` entry call; the state's centers, counts and labels
-become the step's, scalars [inertia, 0, 0] and the step block the carried
-stream.
-MEMBER_OP_PARTIAL_FIT of kind 0 with NO step words (`call.params` 0: the C
-library's MOJOLEARN_OP_PARTIAL_FIT, a meta-estimator's partial_fit; lane
-M-XCL, pass 3): the STATE keeps the stream the public door keeps on the
+MEMBER_OP_PARTIAL_FIT of kind 0 (`MiniBatchKMeans.partial_fit`, one step on
+all of X; the C library's MOJOLEARN_OP_PARTIAL_FIT, a meta-estimator's
+partial_fit; lane M-XCL, pass 3): the STATE keeps the stream the public door keeps on the
 model (`stream`: [batch, init mode, init size, high word, low word, steps
 since the last reassignment]), read and written in the door's
 `minibatch_public_partial_fit` order and words: a first step (the state was
@@ -270,7 +249,7 @@ from x_cluster.cluster_centroid_fit_api import (
     CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest,
 )
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
-from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
+from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_GIL_FREE
 from core.sparse_admit import SPARSE_REACH, sparse_distances_from, sparse_distances_least, sparse_refuse_text
 from core.member_abi import MEMBER_BLOCK_HISTORY
@@ -452,7 +431,6 @@ comptime _BLOCK_N_ITER = MEMBER_BLOCK_FAMILY + 49
 # lane w723a: MiniBatchKMeans' carried partial_fit stream (`stream`, 1 x _MB_STREAM_WORDS float64), a block of the state
 # walk only when a partial step ran, so the next partial_fit of a loaded state draws what the saved one's would
 comptime _BLOCK_MB_STREAM = MEMBER_BLOCK_FAMILY + 67
-comptime _MB_STEP_WORDS = 9
 # The query kinds of the resident centers query (x_cluster/resident.mojo XC_RES_*).
 comptime _RES_PREDICT = 0
 comptime _RES_SCORE = 1
@@ -499,7 +477,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     var warm: List[Float32]
     # MiniBatchKMeans (kind 0; lane M-XCL, pass 3): the last fit's loop
     # [steps, milliseconds] (`fit_loop_`, kept across partial steps) and the
-    # stream a partial step with no step words carries (module note:
+    # stream a partial step carries (module note:
     # [batch, init mode, init size, high, low, since]; empty: none yet).
     var fit_loop: List[Float64]
     var stream: List[Float64]
@@ -891,17 +869,10 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     # a NaN or an infinity, then the shape), then the entry's auxiliary words
     # are the centers, and the weights go by their own address word (audit
     # w1011a: they were copied behind the centers): the caller's words, or a
-    # fold's slot. Under MEMBER_SEEDS_LENT (lane typed-core-L4 wave 4f) the
-    # caller lent those auxiliary words in `call.y`, admitted and refused in
-    # its order: read by pointer, nothing copied or rescanned.
-    var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
-    var has_init = (w[unsafe_offset=2] == 2.0) if lent else (len(slot[].words) > _param_count(kind))
+    # fold's slot.
+    var has_init = len(slot[].words) > _param_count(kind)
     var auxiliary = VariantsSpan(0, 0)
-    var weights_word = weights.address
-    if lent:
-        auxiliary = _lent_aux(call, kind)
-        weights_word = 0  # (the caller lent them behind the centers)
-    elif has_init:
+    if has_init:
         var start_rows = Int(w[unsafe_offset=11])
         var start_cols = Int(w[unsafe_offset=12])
         if not host_all_finite_f32(_data(slot, _MB_DATA), start_rows * start_cols):
@@ -926,7 +897,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     var request = MiniBatchFitRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k,
         Int(w[unsafe_offset=4]), Int(w[unsafe_offset=7]), Int(w[unsafe_offset=8]), Int(w[unsafe_offset=9]), Int(w[unsafe_offset=3]), has_init, Int(bitcast[DType.int64](w[unsafe_offset=6])),
         w[unsafe_offset=2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[unsafe_offset=5], w[unsafe_offset=10], history,
-        wanted, weights_word)
+        wanted, weights.address)
     var result = VariantsResultSlot()
     try:
         _driver(call).minibatch_fit(request, result)
@@ -959,42 +930,6 @@ def _lent_aux(call: _Call, kind: Int) raises -> VariantsSpan:
     if not call[].y.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + _name(kind) + " member reads its lent auxiliary words as a dense host float32 view")
     return VariantsSpan(call[].y.data, count)
-
-
-def _minibatch_partial(slot: _Slot, call: _Call) raises:
-    """One `MiniBatchKMeans.partial_fit` step (module docstring): the door's
-    `minibatch_partial` entry call on the lent auxiliary words and the nine
-    step words; the state takes the step's centers, counts and labels (no
-    copy) and keeps the carried stream in its step block."""
-    var kind = slot[].kind
-    if not call[].params or (call[].flags & MEMBER_FIT_OPTIONS) != 0:
-        # no step words: the state carries the stream itself (lane M-XCL, pass 3; module note)
-        _minibatch_partial_kept(slot, call)
-        return
-    _whole_x(call, kind)
-    if call[].param_count != _MB_STEP_WORDS:
-        raise Error("mojolearn: internal error (please report it): a MiniBatchKMeans partial_fit takes " + String(_MB_STEP_WORDS) + " step words")
-    var rows = call[].x.rows
-    var cols = call[].x.cols
-    var s = _Words(unsafe_from_address=call[].params)
-    var auxiliary = _lent_aux(call, kind)
-    var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols,
-        Int(slot[].words[1]), s[unsafe_offset=0] != 0.0, Int(s[unsafe_offset=1]), Int(s[unsafe_offset=2]), Int(s[unsafe_offset=3]), Int(s[unsafe_offset=4]), Int(s[unsafe_offset=5]), Int(s[unsafe_offset=6]),
-        s[unsafe_offset=7] != 0.0, s[unsafe_offset=8], 0)  # (the caller lent the weights behind the centers)
-    _release_resident(slot, call)
-    slot[].clear()
-    var result = VariantsResultSlot()
-    _driver(call).minibatch_partial(request, result)
-    swap(slot[].centers, result.storage[0].centers)
-    swap(slot[].counts, result.storage[0].counts)
-    swap(slot[].labels, result.storage[0].labels)
-    var scalars: List[Float64] = [result.storage[0].inertia, 0.0, 0.0]
-    slot[].scalars = scalars^
-    var step: List[Float64] = [Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
-        Float64(result.storage[0].since_reassignment)]
-    slot[].step = step^
-    slot[].features = cols
-    slot[].fitted = True
 
 
 comptime _MB_STREAM_WORDS = 6
@@ -1149,15 +1084,7 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     # (`meanshift_fit_stage`: a NaN or an infinity, then the feature count).
     var seeds = VariantsSpan(0, 0)
     var n_seeds = 0
-    if (call[].flags & MEMBER_SEEDS_LENT) != 0:
-        # MEMBER_SEEDS_LENT: the caller's admitted seeds (finite, X's width: its refusals ran in the door's
-        # order), borrowed by pointer for this fit as the door passed them; no copy, no second scan.
-        if call[].y.rows > 0:
-            if not call[].y.dense_host(MEMBER_F32) or call[].y.cols != cols:
-                raise Error("TypeError: a MeanShift member reads lent seeds as dense host float32 rows of X's width")
-            n_seeds = call[].y.rows
-            seeds = VariantsSpan(call[].y.data, n_seeds * cols)
-    elif len(slot[].words) > _param_count(kind):
+    if len(slot[].words) > _param_count(kind):
         n_seeds = Int(w[unsafe_offset=6])
         var seed_cols = Int(w[unsafe_offset=7])
         if not host_all_finite_f32(_data(slot, _MS_DATA), n_seeds * seed_cols):
@@ -1202,14 +1129,7 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
         raise Error(sparse_refuse_text(String("AffinityPropagation with affinity='precomputed'")))
     affinity_similarity_square(precomputed, rows, cols)
     var preference = VariantsSpan(0, 0)
-    if Int(w[unsafe_offset=5]) == 2 and (call[].flags & MEMBER_PREF_LENT) != 0:
-        # MEMBER_PREF_LENT: the caller's prepared preference words, borrowed by pointer for this fit.
-        var count = call[].y.rows * call[].y.cols
-        if count > 0 and not call[].y.dense_host(MEMBER_F32):
-            raise Error("TypeError: an AffinityPropagation member reads a lent preference as dense host float32")
-        affinity_preference_rows(count, rows)
-        preference = VariantsSpan(call[].y.data if count > 0 else 0, count)
-    elif Int(w[unsafe_offset=5]) == 2:
+    if Int(w[unsafe_offset=5]) == 2:
         affinity_preference_rows(Int(w[unsafe_offset=8]), rows)
         preference = VariantsSpan(Int(_data(slot, _AP_DATA)), Int(w[unsafe_offset=8]))
     _release_resident(slot, call)
@@ -1299,14 +1219,9 @@ def _optics_size(mode: Int, value: Float64, is_float: Bool, n: Int, name: String
     """`OPTICS._size` (bindings/cluster_fit_public_native_unpack.mojo
     `_optics_size`) over the admitted words: a count in [2, n] (an int, or an
     integral float above 1), or a fraction in (0, 1] of n (at least 2). The
-    refusals that need no row count were raised at admission, in its words.
-    Mode 2: a count the caller already refused against THIS X's rows (the
-    public `OPTICS.fit`, which admits X first): no second check. Mode 3: a
-    fraction from that same caller (as mode 1)."""
-    if mode == 2:
-        return Int(value)
+    refusals that need no row count were raised at admission, in its words."""
     # A float above 1 (mode 1 from the schema's float form) is a count, as origin/main's `_optics_size` read it
-    # (parity-main G12): an integral float in [2, n], else the count words. Mode 3 values are in (0, 1].
+    # (parity-main G12): an integral float in [2, n], else the count words.
     if mode == 0 or value > 1.0:
         if Float64(Int(value)) != value or value < 2.0 or value > Float64(n):
             raise Error(name + " must be no greater than the number of samples (" + String(n) + ") and >= 2, got "
@@ -3117,8 +3032,7 @@ def _capabilities(kind: Int) -> Int:
         return centers | bgmm | MEMBER_CAN_PARTIAL_FIT
     if kind == _KIND_MINIBATCH:
         # MiniBatchKMeans' MEMBER_OP_PARTIAL_FIT: advertised since the state keeps its own stream (lane M-XCL, pass
-        # 3: a call with no step words is the generic partial_fit a meta-estimator or the C library sends; the
-        # public door's nine step words stay its own form, lane typed-core-L4 wave 4f)
+        # 3: the generic partial_fit a meta-estimator or the C library sends)
         return centers | MEMBER_CAN_PARTIAL_FIT
     return centers
 
@@ -3394,7 +3308,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH:
         _minibatch_fit(slot, call)
     elif operation == MEMBER_OP_PARTIAL_FIT and kind == _KIND_MINIBATCH:
-        _minibatch_partial(slot, call)
+        _minibatch_partial_kept(slot, call)
     elif operation == MEMBER_OP_PREDICT and kind == _KIND_MINIBATCH:
         _centers_query(slot, call, _RES_PREDICT)
     elif operation == MEMBER_OP_FIT and kind == _KIND_MEANSHIFT:

@@ -30,14 +30,8 @@ Kind 0 KMeans (a clusterer, not a classifier: `y` is not read, `classes` 0).
 
 Views: X dense row-major host float32; sample weights a host float32 vector
 (MEMBER_CAN_SAMPLE_WEIGHT; negative weights are the estimator's own rule).
-On an image with the resident fold entry (`KMEANS_CAP_FOLD`, the GPU images)
-X may also be a DEVICE-home view (`data` = the base store id, `rows` = the
-base's rows, `offset` 0) with a device-home int64 `row_index` (the store of
-the fold's row numbers): the member gathers on the device, as the
-estimator's own door does for a model-selection fold. Its weights (lane
-vdf-scope-cluster2a) are the whole device-home float32 vector of the base's
-rows, gathered by the same index on the device. A HOST-home X with a host int32 / int64 `row_index` (a caller's host
-fold or drawn rows: MEMBER_CAN_ROW_INDEX means both homes) is gathered here
+A HOST-home X with a host int32 / int64 `row_index` (a caller's host
+fold or drawn rows: MEMBER_CAN_ROW_INDEX) is gathered here
 once per call, rows (and the weights' rows) in row tasks across the host's
 cores (core/admitted_rows_gather.mojo), then runs the host route as gathered
 host words would (lane fx-audit 7); inside a resident scope on the fold image
@@ -74,16 +68,6 @@ By name only (not counted, not saved): `MEMBER_BLOCK_FAMILY + 2` float64
 [iterations, milliseconds], the last fit's loop (`KMeans.fit_loop_`; empty
 after an import).
 
-Public adapter flags (wave 4, providers/python/member_kmeans_boundary_door.mojo
-`kmeans_public_*`): MEMBER_X_ROWS_TESTED (a cast X the admission tested: the kernel
-does not test it again, as the door's `not x.finite`) and MEMBER_WEIGHTS_TESTED
-(the door's weight admission scanned them). A device fold may also take its
-weights as the fold's own host rows (the door's weighted fold, `host_weights`).
-Family-local FIT flag `KMEANS_START_TESTED` (2^50, read only by this member's
-MEMBER_OP_FIT; wave 7 round 1, lane R1-CLU): the caller's admission already
-refused non-finite explicit starting centers (the public door's
-`admit_family_cast(..., True, ...)`), so `_start_check` makes no second scan.
-
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted, so an operation runs on its slot without the
 store's lock (the lock covers mint, free and the handle lookup). A state on a
@@ -105,7 +89,7 @@ from core.member_abi import (
     MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_TEST_ROWS,
     MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED, MEMBER_BLOCK_HISTORY,
+    MEMBER_BLOCK_HISTORY,
     member_call_from_spans, member_unsupported,
 )
 from core.fit_history import FitHistory
@@ -137,8 +121,6 @@ comptime _INIT_START = 2
 comptime _START_AT = 11
 comptime _BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY + 1
-#: Family-local FIT flag (see the module note): the starting centers were tested by the caller.
-comptime KMEANS_START_TESTED = 1 << 50
 # The last fit's loop (`KMeans.fit_loop_`): float64 [iterations, milliseconds],
 # exported by name only (not a saved block: not counted by MEMBER_BLOCK_BY_INDEX).
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 2
@@ -255,8 +237,9 @@ def _handle_seen(slot: _Slot) -> Int:
 
 
 def _fold(call: _Call) raises -> KMeansFoldStore:
-    """The device fold of X (a device-home X with a device-home int64 row
-    index, on an image with the fold entry), or an inactive store for a
+    """The device fold of X (the device-home views `_scoped_indexed` alone
+    makes: X, its int64 row index and, when given, the whole weight vector, in
+    one store of an image with the fold entry), or an inactive store for a
     whole dense host X. Every other view is refused in words."""
     if call[].column_index.rows > 0:
         raise Error("TypeError: a KMeans member reads every column of X (no column index)")
@@ -265,33 +248,10 @@ def _fold(call: _Call) raises -> KMeansFoldStore:
         if not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: a KMeans member reads X as a dense host float32 view")
         return KMeansFoldStore()
-    if (call[].route.flags & KMEANS_CAP_FOLD) == 0:
-        raise Error("TypeError: this KMeans member's image has no device fold entry; hand over host words")
-    if call[].x.offset != 0 or call[].x.dtype != MEMBER_F32:
-        raise Error("TypeError: a KMeans member reads a device-home X as a whole float32 store (offset 0)")
-    if (call[].row_index.rows <= 0 or call[].row_index.home != MEMBER_HOME_DEVICE
-            or call[].row_index.dtype != MEMBER_I64):
-        raise Error("TypeError: a device-home X of a KMeans member needs a device-home int64 row index")
-    var weights_slot = -1
-    if call[].weights.rows > 0 and call[].weights.home == MEMBER_HOME_HOST:
-        # THE DOOR'S WEIGHTED FOLD (lane vdf-scope-cluster3; public KMeans adapter,
-        # wave 4): the fold's own rows of sample_weight as host float32 words,
-        # already in fold order, uploaded once by the fold entry (`host_weights`).
-        var hw = call[].weights
-        if not hw.dense_host(MEMBER_F32) or hw.cols != 1 or hw.rows != call[].row_index.rows:
-            raise Error("TypeError: a weighted KMeans fold reads host sample_weight as the fold's rows of"
-                + " dense host float32 words")
-        return KMeansFoldStore(call[].x.data, call[].x.rows, call[].row_index.data, -1, True)
-    if call[].weights.rows > 0:
-        # THE WEIGHTED FOLD (lane vdf-scope-cluster2a): the whole weight
-        # vector resident in the same store, gathered by the same index on
-        # the device (its finite test there, refused in the estimator's words).
-        var w = call[].weights
-        if (w.home != MEMBER_HOME_DEVICE or w.offset != 0 or w.dtype != MEMBER_F32 or w.cols != 1
-                or w.rows != call[].x.rows):
-            raise Error("TypeError: a weighted KMeans fold reads sample_weight as a whole device-home float32"
-                + " vector of X's rows (offset 0)")
-        weights_slot = w.data
+    # THE WEIGHTED FOLD (lane vdf-scope-cluster2a): the whole weight
+    # vector resident in the same store, gathered by the same index on
+    # the device (its finite test there, refused in the estimator's words).
+    var weights_slot = call[].weights.data if call[].weights.rows > 0 else -1
     return KMeansFoldStore(call[].x.data, call[].x.rows, call[].row_index.data, weights_slot)
 
 
@@ -317,7 +277,7 @@ def _fit(slot: _Slot, call: _Call) raises:
     if k > rows:
         raise Error("mojolearn: n_clusters=" + String(k) + " exceeds n_samples=" + String(rows))
     if slot[].init == _INIT_START:
-        _start_check(slot, k, cols, (call[].flags & KMEANS_START_TESTED) != 0)
+        _start_check(slot, k, cols)
     var weights = _weights(call, fold, rows, "fit")
     var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
     var distances = 0
@@ -346,7 +306,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         history = slot[].history.address()
     var request = KMeansFitRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].labels.unsafe_ptr()), weights, distances, rows, cols, k, weight_count, slot[].iterations,
-        slot[].seed, slot[].restarts, slot[].init, slot[].metric, _test_x(call, fold), slot[].tolerance,
+        slot[].seed, slot[].restarts, slot[].init, slot[].metric, True, slot[].tolerance,
         slot[].oversampling, fold, history)
     var result = KMeansNativeDriver(call[].route.entry.call).fit(request)
     _refuse(result.finite, result.range_error, fold)
@@ -370,24 +330,16 @@ def _fit(slot: _Slot, call: _Call) raises:
         _query(slot, call, True)
 
 
-def _test_x(call: _Call, fold: KMeansFoldStore) -> Bool:
-    """The kernel tests X's words over its own upload, unless the caller's
-    admission already tested a cast X (MEMBER_X_ROWS_TESTED: the public door's
-    `not x.finite`); a fold is always tested on the device."""
-    return fold.active() or (call[].flags & MEMBER_X_ROWS_TESTED) == 0
-
-
-def _start_check(slot: _Slot, k: Int, cols: Int, tested: Bool) raises:
+def _start_check(slot: _Slot, k: Int, cols: Int) raises:
     """The class's own refusals of explicit starting centers, its words and
     order (bindings/kmeans_native_pack.mojo `_kmeans_fit`): absent, shape
-    against (n_clusters, features of X), then a NaN or an infinity (skipped
-    when `tested`: KMEANS_START_TESTED, the caller's admission scanned them)."""
+    against (n_clusters, features of X), then a NaN or an infinity."""
     if not slot[].start_given:
         raise Error("mojolearn: init code 2 needs the starting centers: give them as an array, init=<(n_clusters, n_features) array>")
     if slot[].start_rows != k or slot[].start_cols != cols:
         raise Error("mojolearn: the starting centers given as init must be (" + String(k) + ", " + String(cols) + "), got ("
             + String(slot[].start_rows) + ", " + String(slot[].start_cols) + ")")
-    if not tested and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].start.unsafe_ptr())),
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].start.unsafe_ptr())),
             k * cols):
         raise Error("Input init contains NaN or infinity (" + String(_EST) + ").")
 
@@ -398,14 +350,12 @@ def _weights(call: _Call, fold: KMeansFoldStore, rows: Int, what: String) raises
     if call[].weights.rows <= 0:
         return 0
     if fold.active():
-        # The fold's weights are its store slot (`_fold`), or the fold's own
-        # host rows (`host_weights`, the door's weighted fold: the address).
-        return call[].weights.data if fold.host_weights else 0
+        return 0  # the fold's weights are its store slot (`_fold`)
     if not call[].weights.dense_host(MEMBER_F32):
         raise Error("TypeError: a KMeans member reads sample_weight as a dense host float32 view")
     if call[].weights.rows != rows or call[].weights.cols != 1:
         raise Error("ValueError: sample_weight and X have different numbers of rows")
-    if (call[].flags & MEMBER_WEIGHTS_TESTED) == 0 and not host_all_finite_f32(
+    if not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data), rows):
         # The estimator's own words (bindings/admitted_family_door.mojo FAMILY_NONFINITE_WEIGHTS).
         raise Error("Input sample_weight contains NaN or infinity.")
@@ -443,7 +393,7 @@ def _query(slot: _Slot, call: _Call, transform: Bool) raises:
         seen = _handle_seen(slot)
     var handle = -1 if fold.active() else seen
     var request = KMeansQueryRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
-        call[].dst.data, rows, slot[].features, k, slot[].metric, _test_x(call, fold), transform, handle, fold)
+        call[].dst.data, rows, slot[].features, k, slot[].metric, True, transform, handle, fold)
     var result = driver.query(request)
     _refuse(result.finite, result.range_error, fold)
 
@@ -469,7 +419,7 @@ def _score(slot: _Slot, call: _Call) raises:
         seen = _handle_seen(slot)
     var handle = -1 if fold.active() else seen
     var request = KMeansScoreRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
-        weights, rows, slot[].features, k, weight_count, slot[].metric, _test_x(call, fold), handle, fold)
+        weights, rows, slot[].features, k, weight_count, slot[].metric, True, handle, fold)
     var result = driver.score(request)
     _refuse(result.finite, result.range_error, fold)
     call[].value = -result.inertia
@@ -783,7 +733,7 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
             and call[].x.home != MEMBER_HOME_DEVICE and call[].row_index.rows > 0):
         _host_indexed(slot, call, operation)
     elif (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and call[].x.home == MEMBER_HOME_HANDOFF:
-        # the operation's one upload copies the slot and tests the words there, in the words of a host X (`_test_x`)
+        # the operation's one upload copies the slot and tests the words there, in the words of a host X
         var saved = member_handoff_enter(call, _EST, True)
         try:
             if operation == MEMBER_OP_FIT:

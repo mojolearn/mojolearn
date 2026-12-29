@@ -89,10 +89,7 @@ the k-NN affinity's sparse form, fused or on the preparation entry), or a
 dense 'precomputed' X in float64 words on a fit entry without the dense
 capability (the preparation entry's float64 count and fill, `_coo_triples`'
 words). The dense and fused fit entries' refusal codes are named as the
-class's `_sc_refusal` names them. EXPORT of the training rows under
-MEMBER_REFS_LENT answers the caller's own cast X (pinned by its held owner)
-as the view; an IMPORT of the training rows with MEMBER_REFS_LENT borrows the
-caller's words the same way (lane SAVE-F). PREDICT with `call.block` =
+class's `_sc_refusal` names them. PREDICT with `call.block` =
 MEMBER_BLOCK_FAMILY + 1 and a `call.y` (queries x components, dense host float32) also writes the extended
 embedding there (`_predict_embedding`).
 
@@ -161,7 +158,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
 from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_X_COO, MEMBER_REFS_LENT
+from core.member_abi import MEMBER_X_COO
 from core.member_abi import MEMBER_OP_TRANSFORM
 from core.member_abi import MEMBER_X_UNTESTED
 from core.reference_query_admit import (
@@ -1684,13 +1681,8 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CENTROIDS:
         call[].dst = _f32_view(slot[].centroids, slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and slot[].borrowed != 0:
-            # The caller's own cast X, which it pins for the state's life (lane typed-core-L4 wave 5: the
-            # class's `cfb_borrow_copy` kept the cast buffer as `_fit_X`): answered as the view, no copy.
-            call[].dst = MemberMatrix(slot[].borrowed, n, slot[].features)
-        else:
-            _own_refs(slot)
-            call[].dst = _f32_view(slot[].refs, n, slot[].features)
+        _own_refs(slot)
+        call[].dst = _f32_view(slot[].refs, n, slot[].features)
     elif block == _BLOCK_AFFINITY:
         _own_affinity(slot)
         call[].dst = _f32_view(slot[].affinity_values, n, n)
@@ -1761,18 +1753,8 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CENTROIDS:
         slot[].centroids = _take_f32(call, "centroids", slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
-        var count = call[].x.rows * call[].x.cols
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
-            # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
-            # fit borrows its X (`borrowed`): the caller's held owner pins it for this state's life and an export
-            # under MEMBER_REFS_LENT answers it as the view. No copy.
-            if not call[].x.dense_host(MEMBER_F32):
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering training rows block is dense host float32")
-            slot[].refs = List[Float32]()
-            slot[].borrowed = call[].x.data
-        else:
-            slot[].borrowed = 0
-            slot[].refs = _take_f32(call, "training rows", -1, 0)
+        slot[].borrowed = 0
+        slot[].refs = _take_f32(call, "training rows", -1, 0)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1903,8 +1885,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                 sc |= MEMBER_CAN_SCOPE
                 if Bool(live) and _query_store_ok(call) and member_handoff_route(call[].route):
                     sc |= MEMBER_DEVICE_X_PREDICT  # predict (lane w833: the slot adopted by the metrics store)
-                # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`; only an
-                # import whose rows its caller lent (MEMBER_REFS_LENT) still borrows
+                # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`
                 if Bool(live) and live.value()[].borrowed == 0 and _reads_handed(live.value(), call, caps):
                     sc = (sc & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
         except:

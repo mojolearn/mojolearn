@@ -125,8 +125,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FAMILY_QUERY
+from core.member_abi import MEMBER_X_UNTESTED
 from core.sparse_admit import SPARSE_REACH, sparse_distances_from, sparse_distances_shown
 from core.member_abi import MEMBER_GIL_FREE
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -757,9 +757,6 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
     # metric='precomputed': the door's square and sign refusals, before the
     # weights as `_dbscan_fit` makes them (the caller admitted X finite, so
     # the finite scan is not repeated). A resident slot is never precomputed.
-    # MEMBER_X_ROWS_TESTED: the caller (the public adapter,
-    # bindings/member_density_boundary_door.mojo `dbscan_public_fit`)
-    # already made this whole check in the old door's place and order.
     # MEMBER_X_UNTESTED (the C entry, `member_host_x_flags`; lane old-python-core r2 F11): the caller has not
     # scanned X, so `dbscan_check_x` makes the old door's finite scan first, in its words (origin/main
     # cluster/dbscan_door_run.mojo:70-75, `admitted=False`); one parallel scan per fit, only on that path.
@@ -772,7 +769,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
             raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
         dbscan_check_square(rows, d)
         dbscan_check_distances((marks & HANDED_NEGATIVE) != 0)
-    elif not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
+    elif not x.resident:
         dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
     var weights = weights_word
     var weight_rows = List[Float32]()
@@ -1000,10 +997,7 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("sample_weight.shape == (" + String(call[].weights.rows * call[].weights.cols)
                 + ",), expected (" + String(rows) + ",)!")
-        if (call[].flags & MEMBER_WEIGHTS_TESTED) == 0:
-            # MEMBER_WEIGHTS_TESTED (lane typed-core-L4 wave 5: the class's public adapter, whose weight admission
-            # scanned them, or whose hold re-borrows the fitted `_w` the old door read unchecked): no second scan.
-            _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
+        _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
         weights = call[].weights.data
     var tree_words = _kde_tree_words(slot, call)  # lane w749b: the fit's tree words (a refusal leaves the last fit)
     _release_resident(slot, call)

@@ -305,7 +305,7 @@ from x_linear.door_run import xl_residue_run, xl_hits_run, xl_hits_weighted_run,
 from core.transport_abi import XP_DEV_PUT
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
 from core.member_abi import MEMBER_FAMILY_QUERY
-from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED
+from core.member_abi import MEMBER_CW_GIVEN
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_run, xl_ridge_cv_splits_run,
@@ -3727,10 +3727,8 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
             y = fw_block(call[].route, laid, held)
             has_sw = 1
     elif (call[].flags & MEMBER_CW_GIVEN) != 0:
-        # MEMBER_CW_GIVEN (lane typed-core-L1 wave 4f): the public door's own
-        # class-weight table (`xl_class_weights_unpack`: the dict's values by
-        # fitted class, or k words the class step writes for 'balanced'), read
-        # where it lies (no copy); the codes' 32-bit words, then the n row
+        # MEMBER_CW_GIVEN: a class_weight dict's values by fitted class, read
+        # where they lie (no copy); the codes' 32-bit words, then the n row
         # weights the class step writes in RUN, as `xl_fit_ridge_classifier_unpack`.
         if not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k:
             raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
@@ -3746,7 +3744,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
         prep = XlClassPrepRequest(True, call[].y.data, given_sw, call[].y_given.data, Int(joined.unsafe_ptr()) + 4 * n,
-            n, k, (call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0, False)
+            n, k, False, False)
         y = Int(joined.unsafe_ptr())
         has_sw = 1
     elif mode == MEMBER_CW_NONE:
@@ -3879,7 +3877,7 @@ def _cls_row_weights(call: _CallP, p: List[Float64], cw_at: Int, n: Int, k: Int,
             raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
                 + " host float32 words")
         table_at = call[].y_given.data
-        balanced = (call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0
+        balanced = False
     elif not balanced:
         table = member_cw_table_f32(p, cw_at, k, "class_weight contains labels absent from y")
         table_at = Int(table.unsafe_ptr())
@@ -4618,11 +4616,8 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     explicit word, no stratified assignment; the weights part is present
     whenever roles are). Result words: [coef (kp x d) | intercept (kp) |
     best C | n_iter | scores (folds x C)].
-    Public door routes (lane typed-core-L1 wave 4h,
-    providers/python/member_xlinear_boundary_door.mojo
-    `xl_logistic_cv_public_fit`): MEMBER_CW_GIVEN (+ _BALANCED), the door's own class-weight table
-    (`xl_class_weights_unpack`) in `y_given`, in place of word 5 and its tail
-    (the fit weights then present, as the door's `class_weight is not None`).
+    MEMBER_CW_GIVEN: a class_weight dict's k weights in `y_given`, in place of word 5 and its tail
+    (the fit weights then present).
     `l1_ratios` (lane w999): every fold's path of Cs once a ratio. A fit that searches several, or that a `scoring`
     chooses for, is two requests: the folds' fits, whose best C and ratio are chosen here, then the fit of every row
     at them; one ratio scored by accuracy stays one request, whose own choice is the C."""
@@ -4654,12 +4649,12 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         for w in range(len(sides.least)):  # small-loop(one notice per splitter warning: StratifiedKFold's)
             member_notice_add(slot[].notices, MEMBER_NOTICE_SPLIT_LEAST, Float64(sides.least[w]), Float64(spec.k))
     # word 5: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3);
-    # MEMBER_CW_GIVEN: the door's table instead (word 5 not read)
+    # MEMBER_CW_GIVEN: the lent table instead (word 5 not read)
     var cw_given = (call[].flags & MEMBER_CW_GIVEN) != 0
     if cw_given and (not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k):
         raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
             + " host float32 words")
-    var balanced = ((call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0) if cw_given else p[5] == 1.0
+    var balanced = (not cw_given) and p[5] == 1.0
     var keyed = (not cw_given) and p[5] == 2.0
     var nc = Int(p[6])
     var given = call[].weights.rows > 0

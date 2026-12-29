@@ -90,9 +90,7 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 1 `MEMBER_BLOCK_FAMILY + 1` int32 merges x 2, the merge tree
 (`children_`; empty after an import that did not give it);
 2 `MEMBER_BLOCK_FAMILY + 2` float32 rows x features, the reference rows
-(0 x features when the fit keeps none; under MEMBER_REFS_LENT the caller's
-pinned cast X itself, no copy; an IMPORT of this block with MEMBER_REFS_LENT
-borrows the caller's words the same way, pinned by its held owner);
+(0 x features when the fit keeps none);
 3 `MEMBER_BLOCK_SCALARS` float64 [n_clusters_, n_boruvka_rounds_,
 n_connected_components_];
 4 `MEMBER_BLOCK_FAMILY + 3` float32 1 x merges, the per-merge distances
@@ -135,7 +133,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CONN_BORROWED, MEMBER_REFS_LENT
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_HIERARCHY
 from core.member_abi import MEMBER_X_UNTESTED
@@ -736,16 +734,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
         edge_mode = 2
     elif options.constrained:
         _connectivity_check(slot, n)
-        if (call[].flags & MEMBER_CONN_BORROWED) != 0:
-            # The caller lent the matrix it read for this X (`hierarchy_connectivity`) by pointer, as the
-            # class's `_agglo_x` passed it: no copy (lane typed-core-L4 wave 4d).
-            conn_count = call[].y.rows * call[].y.cols
-            if conn_count > 0 and not call[].y.dense_host(MEMBER_F32):
-                raise Error("mojolearn: internal error (please report it): a lent connectivity matrix is a dense host float32 view")
-            conn_address = call[].y.data if conn_count > 0 else 0
-        else:
-            conn_count = len(slot[].conn_words)
-            conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
+        conn_count = len(slot[].conn_words)
+        conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
         edges = slot[].conn_edges
         edge_mode = slot[].conn_mode
     var threshold = slot[].threshold if options.has_threshold else Float64(0)
@@ -1197,13 +1187,6 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CHILDREN:
         call[].dst = _i32_view(slot[].children, len(slot[].children) // 2, 2)
     elif block == _BLOCK_REFS:
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and slot[].borrowed != 0 and slot[].rows_slot < 0:
-            # MEMBER_REFS_LENT: the borrowed X is the caller's own cast buffer, pinned for this state's life (the
-            # class's `_fit_copy` returned it): answered as the view, no copy.
-            call[].dst = MemberMatrix(slot[].borrowed, slot[].rows, slot[].features)
-            call[].block = block
-            call[].out_cols = _WALK_BLOCKS
-            return
         _own_refs(slot)
         if not slot[].predicting:
             # No reference rows kept (the class publishes `_fit_X` None).
@@ -1364,17 +1347,10 @@ def _import(slot: _Slot, call: _Call) raises:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering reference block is a dense host float32 matrix")
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
-            # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
-            # fit borrows its X (`borrowed`, THE LIFETIME RULE): the caller's held owner pins it for this state's
-            # life and an export under MEMBER_REFS_LENT answers it as the view. No copy.
-            slot[].refs = List[Float32]()
-            slot[].borrowed = call[].x.data
-        else:
-            slot[].borrowed = 0
-            slot[].refs = List[Float32](length=count, fill=0.0)
-            if count > 0:
-                unsafe_memcpy(dest=slot[].refs.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].borrowed = 0
+        slot[].refs = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].refs.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:

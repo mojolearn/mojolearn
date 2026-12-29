@@ -57,8 +57,7 @@ The compact saved form of isolation_forest/forest_io.mojo (`save()`'s
 `_if_forest`). EXPORT of a fitted state reads it out of the image once
 (IF_OP_EXPORT, the resident forest the scores use) into lists the slot
 owns; the views stay valid until the state's next fit, import or free.
-IMPORT copies the five arrays in (or, under IF_FLAG_BORROW, records their
-addresses: THE BORROWED FOREST); an imported state scores through
+IMPORT copies the five arrays in; an imported state scores through
 IF_OP_FOREST_RUN (uploaded once, then resident under its own token): the
 same kernels as a fitted one, so the same bits.
 BY NAME ONLY (never in the index walk, never imported): `MEMBER_BLOCK_FAMILY
@@ -296,10 +295,10 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
 # MemberStoreTable[IsolationForestMemberSlot] (generation / live moved from the slot to the store's cell); name and
 # version moved together.
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
-# V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
 # V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
 # V9 (lane w707a): the slot gained `warm` / `notices` (THE WARM START) and its run words `tree_start`.
-comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV9", 9, "IsolationForest", _CHUNK, _INDEX_SPAN]
+# V10 (audit w1103a): the slot's forest lost `lent` / `lent_counts` (no caller lent a forest).
+comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV10", 10, "IsolationForest", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(words: IFRunRequest, warm: Bool) raises -> Int:

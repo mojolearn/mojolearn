@@ -29,12 +29,12 @@ comptime KMEANS_CAP_HOST = 8
 # w530-t11 added the fit's seventh address (the history) to the admission and the driver while the contract
 # fixture still expected the hand-written "6 addresses".
 comptime KMREQ_FIT_ADDRESSES = 7
-comptime KMREQ_FIT_INTS = 15
+comptime KMREQ_FIT_INTS = 14
 comptime KMREQ_FIT_FLOATS = 2
 comptime KMREQ_QUERY_ADDRESSES = 4
 comptime KMREQ_QUERY_INTS = 10
 comptime KMREQ_SCORE_ADDRESSES = 4
-comptime KMREQ_SCORE_INTS = 12
+comptime KMREQ_SCORE_INTS = 11
 comptime KMREQ_PREPARE_ADDRESSES = 1
 comptime KMREQ_PREPARE_INTS = 2
 comptime KMREQ_RELEASE_INTS = 1
@@ -74,21 +74,12 @@ struct KMeansFoldStore(ImplicitlyCopyable, Movable):
     the device by `indices` beside X; -1 for unit weights. A fit or score
     with weights on a fold names it here (the request's host `weights`
     address is not read on a fold)."""
-    var host_weights: Bool
-    """THE DOOR'S WEIGHTED FOLD (lane vdf-scope-cluster3, 2026-11-24): True
-    when the fold's weights are the request's HOST `weights` address, the
-    fold's own rows already in fold order (an estimator door is handed
-    `sample_weight` of the fold's length), uploaded once by the fold entry
-    and tested finite there; `weights` (the slot) is then -1. False: the slot
-    of the whole vector of the base's rows, gathered by `indices`."""
 
-    def __init__(out self, base: Int = -1, rows: Int = 0, indices: Int = -1, weights: Int = -1,
-                 host_weights: Bool = False):
+    def __init__(out self, base: Int = -1, rows: Int = 0, indices: Int = -1, weights: Int = -1):
         self.base = base
         self.rows = rows
         self.indices = indices
         self.weights = weights
-        self.host_weights = host_weights
 
     def active(self) -> Bool:
         return self.base >= 0 and self.indices >= 0
@@ -245,7 +236,7 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
             # address 6: THE FIT HISTORY (KMeansFitRequest.history, lane w530-t11; 0: none)
             var answer = K.fit(KMeansFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
                 p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9] != 0,
-                f[unsafe_offset=0], f[unsafe_offset=1], KMeansFoldStore(p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13], p[unsafe_offset=14] != 0), a[unsafe_offset=6]))
+                f[unsafe_offset=0], f[unsafe_offset=1], KMeansFoldStore(p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13]), a[unsafe_offset=6]))
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
             dst[unsafe_offset=0] = bitcast[DType.int64](answer.inertia)
             dst[unsafe_offset=1] = Int64(answer.iterations)
@@ -272,7 +263,7 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
             if a[unsafe_offset=3] == 0:
                 raise Error("KMeans native ABI: missing score output span")
             var answer = K.score(KMeansScoreRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
-                p[unsafe_offset=5] != 0, p[unsafe_offset=6], KMeansFoldStore(p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11] != 0)))
+                p[unsafe_offset=5] != 0, p[unsafe_offset=6], KMeansFoldStore(p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10])))
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
             dst[unsafe_offset=0] = bitcast[DType.int64](answer.inertia)
             dst[unsafe_offset=1] = Int64(answer.finite)
@@ -310,7 +301,7 @@ struct KMeansNativeDriver(Copyable, Movable):
             Int(words.unsafe_ptr()), r.history]
         var p: Array[Int, KMREQ_FIT_INTS] = [r.rows, r.features, r.clusters, r.weight_count, r.max_iter,
             r.seed, r.n_init, r.init, r.metric, Int(r.test_finite), r.fold.base, r.fold.rows, r.fold.indices,
-            r.fold.weights, Int(r.fold.host_weights)]
+            r.fold.weights]
         var f: Array[Float64, KMREQ_FIT_FLOATS] = [r.tolerance, r.oversampling]
         _ = native_descriptor_call_fixed(self.entry, KMEANS_FIT, a, p, f)
         return KMeansFitResult(bitcast[DType.float64](words[0]), Int(words[1]),
@@ -330,8 +321,7 @@ struct KMeansNativeDriver(Copyable, Movable):
         var words = List[Int64](length=3, fill=0)
         var a: Array[Int, KMREQ_SCORE_ADDRESSES] = [r.source, r.centers, r.weights, Int(words.unsafe_ptr())]
         var p: Array[Int, KMREQ_SCORE_INTS] = [r.rows, r.features, r.clusters, r.weight_count, r.metric,
-            Int(r.test_finite), r.handle, r.fold.base, r.fold.rows, r.fold.indices, r.fold.weights,
-            Int(r.fold.host_weights)]
+            Int(r.test_finite), r.handle, r.fold.base, r.fold.rows, r.fold.indices, r.fold.weights]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, KMEANS_SCORE, a, p, f)
         return KMeansScoreResult(bitcast[DType.float64](words[0]), Int(words[1]), Int(words[2]))

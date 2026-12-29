@@ -18,10 +18,8 @@ mode, [6] scalar, [8] count, [9..]; kind 5 the 14 head words [13 .. 26], then th
 exactly as the Python boundary door packs them for every member caller (bindings/member_xcluster_boundary_door.mojo
 `_data_words`, `_affinity_admit`, `_bgmm_data`). The member then refuses them at fit in the door's words and order
 (the NaN / infinity, then the shape against X: `_minibatch_fit`, `_meanshift_fit`, `_affinity_fit`, `_bgmm_fit`), the
-ONE body the Python member callers run. This replaces the aux lending of spec 2.5 for these four estimators: the
-member's MEMBER_SEEDS_LENT form trusts the caller to have refused a NaN and a wrong width already, which the C lending
-does not (core/member_host_door.mojo `_aux_lend`), so their "aux_lent" stays false and no aux pack is left in
-core/schema/xcluster.json. The hooks refuse here only what the door's ADMISSION refuses before any data (a rank other
+ONE body the Python member callers run. This replaces the aux lending of spec 2.5 for these four estimators: their "aux_lent" is false and no aux
+pack is in core/schema/xcluster.json. The hooks refuse here only what the door's ADMISSION refuses before any data (a rank other
 than 2-D for the matrices, an empty array, a covariance prior of the wrong kind for its covariance_type), with the
 admission's words (bindings/admitted_family_door.mojo:167-176, :134-142). Once per construction (the staged pack) and
 once per fit stage check; the copy of the array into float32 data words is once per construction.

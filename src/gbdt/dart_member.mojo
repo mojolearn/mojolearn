@@ -135,9 +135,10 @@ from xtrees.trees_resident_lru import (
 # TREES). V5 (wave 7b TREE-D D5): `lru_kept` / `lru_pins` / `lru_transient` (THE TREE RESIDENT BOUND).
 # V6 (lane dedup-core, 2026-12-10): the store became core/member_store.mojo MemberStoreTable[DartMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version (6, `_STORE`) moved together.
-# V7 (2026-12-15): the slot gained `counts` (THE NODE COUNTS); name and version (7, `_STORE`) moved together. RUN
+# V7 (2026-12-15): the slot gained `counts` (THE NODE COUNTS); name and version (7, `_STORE`) moved together.
+# V8 (audit w1103a): the slot lost `lent` (no caller lent trees); name and version (8, `_STORE`) moved together. RUN
 # OWED: re-record the slot layout (tools/ops/check_hand_numbers.py --record-slots).
-comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV7"
+comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV8"
 comptime _ESTIMATOR = "DART"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -185,7 +186,7 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     var leaves: List[Float32]
     var values: List[Float32]
     #: THE NODE COUNTS (DART_BLOCK_NODE_COUNTS): each node's training row count, aligned with `colid`; empty: none
-    #: (a state imported from a walk written before they were kept). Not lent: the lend frees the six arenas only
+    #: (a state imported from a walk written before they were kept)
     var counts: List[Int32]
     var members: List[Int]
     var coefs: List[Float64]
@@ -273,7 +274,7 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane dedup-core, 2026-12-10, the tree pilot of the one member state store): core/member_store.mojo, the
 # process this file carried as DartMemberStore / _slot_address and the store half of _mint / _lookup (same lock,
 # same handle words, same refusals; FREE's cleared lists now freed after the unlock).
-comptime _STORE = MemberStore[DartMemberSlot, _STORE_NAME, 7, "DART", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[DartMemberSlot, _STORE_NAME, 8, "DART", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
 
 
