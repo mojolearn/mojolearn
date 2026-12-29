@@ -1,0 +1,8 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1460,4 +1460,4 @@
+         return MONOTONE_METHOD_ADVANCED
+     if _is(how, "basic"):
+-        return MONOTONE_METHOD_BASIC_NAMED
++        return MONOTONE_METHOD_BASIC  # SABOTAGE w1074c-basic-named-read-as-unset: 'basic' given by name runs the search of the word not given (the leaf's own term at its bounded value)
+     return MONOTONE_METHOD_BASIC

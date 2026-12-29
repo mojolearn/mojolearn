@@ -636,7 +636,11 @@ comptime CONS_UNIT_BLOCK = 64
 
 @always_inline
 def _leafwise_scan_part_constrained[
-    score_function: Int, normalize: Bool, block_size: Int
+    score_function: Int, normalize: Bool, block_size: Int,
+    # (lane w1074) the leaf's own term under no bound: LightGBM's
+    # 'intermediate' method (`leafwise_score_body.mojo`, THE LEAF'S OWN TERM).
+    # The `False` instantiation is the scan every other fit launches
+    free_parent: Bool = False,
 ](
     this_part_id: Int,
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
@@ -688,10 +692,16 @@ def _leafwise_scan_part_constrained[
     # one body the CPU column calls too)
     var score_b = Float32(0.0)
     var denum_sqr_b = Float32(1e-10)
-    constrained_parent_score[score_function, normalize](
-        part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step, lower,
-        upper, score_b, denum_sqr_b,
-    )
+    comptime if free_parent:
+        constrained_parent_score[score_function, normalize](
+            part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+            -FLOAT32_MAX, FLOAT32_MAX, score_b, denum_sqr_b,
+        )
+    else:
+        constrained_parent_score[score_function, normalize](
+            part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step, lower,
+            upper, score_b, denum_sqr_b,
+        )
 
     var offset = Int(block_idx.x) * block_size
     while offset < bin_feature_count:
@@ -809,6 +819,10 @@ def compute_optimal_split_constrained_kernel[
 def compute_optimal_splits_region_constrained_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,
+    # (lane w1074) 'intermediate': the leaf's own term under no bound; the
+    # driver's extended instantiation launches `[.., False, True]` for such a
+    # fit under either grow policy, and nothing else does
+    free_parent: Bool = False,
 ](
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
     bin_feature_count_in: Int32,
@@ -838,7 +852,7 @@ def compute_optimal_splits_region_constrained_kernel[
     var best_bin = UInt32(0xFFFFFFFF)
 
     _leafwise_scan_part_constrained[
-        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, free_parent
     ](
         this_part_id,
         bf_skip,
@@ -937,7 +951,9 @@ def constraint_prospect_kernel[
     part_cons.unsafe_store(rec + 7, bitcast[DType.uint32](right_upper))
 
 
-def constraint_install_kernel(
+def constraint_install_kernel[
+    leaf_rows: Bool = False,
+](
     pairs: MutPointer[UInt32, MutAnyOrigin],
     pair_count: Int32,
     part_cons: MutPointer[UInt32, MutAnyOrigin],
@@ -945,14 +961,25 @@ def constraint_install_kernel(
     """Give the two children of each split their records. One thread per
     split. The left child keeps the parent's id, so the parent's prospect
     words are read before its record is rewritten; ids of one round are
-    distinct, so no two threads touch one record."""
+    distinct, so no two threads touch one record.
+
+    `leaf_rows` (comptime, lane w1074): each child's allowed-set row is its
+    own id's, where a fit draws features per leaf (rsm below 1); the launch
+    of every other fit is the `False` instantiation, whose statements are the
+    ones this kernel had (the two children share the pair's row)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(pair_count):
         return
-    var left = Int(pairs.unsafe_load(i * PAIR_CONS_WORDS)) * PART_CONS_WORDS
-    var right = Int(pairs.unsafe_load(i * PAIR_CONS_WORDS + 1)) * PART_CONS_WORDS
+    var left_id = pairs.unsafe_load(i * PAIR_CONS_WORDS)
+    var right_id = pairs.unsafe_load(i * PAIR_CONS_WORDS + 1)
+    var left = Int(left_id) * PART_CONS_WORDS
+    var right = Int(right_id) * PART_CONS_WORDS
     var factor = pairs.unsafe_load(i * PAIR_CONS_WORDS + 2)
-    var row = pairs.unsafe_load(i * PAIR_CONS_WORDS + 3)
+    var left_row = pairs.unsafe_load(i * PAIR_CONS_WORDS + 3)
+    var right_row = left_row
+    comptime if leaf_rows:
+        left_row = left_id
+        right_row = right_id
     var left_lower = part_cons.unsafe_load(left + 4)
     var left_upper = part_cons.unsafe_load(left + 5)
     var right_lower = part_cons.unsafe_load(left + 6)
@@ -960,11 +987,11 @@ def constraint_install_kernel(
     part_cons.unsafe_store(left, left_lower)
     part_cons.unsafe_store(left + 1, left_upper)
     part_cons.unsafe_store(left + 2, factor)
-    part_cons.unsafe_store(left + 3, row)
+    part_cons.unsafe_store(left + 3, left_row)
     part_cons.unsafe_store(right, right_lower)
     part_cons.unsafe_store(right + 1, right_upper)
     part_cons.unsafe_store(right + 2, factor)
-    part_cons.unsafe_store(right + 3, row)
+    part_cons.unsafe_store(right + 3, right_row)
 
 
 def constraint_bin_bounds_kernel(

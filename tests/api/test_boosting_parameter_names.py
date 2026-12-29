@@ -127,10 +127,40 @@ def test_a_canonical_default_yields_to_the_other_name():
         mojolearn.GradientBoosting(depth=4, max_depth=8)
 
 
-def test_rsm_is_refused_in_words_until_it_is_built():
-    with pytest.raises(NotImplementedError, match="rsm draws features at each split selection"):
-        mojolearn.GradientBoosting(colsample_bylevel=0.5)
+def test_rsm_is_taken_under_every_grow_policy_searcher_and_boosting_type():
+    # lanes w1074, w1074b: rsm below 1 draws features at each split selection: each leaf of a Depthwise or Lossguide
+    # tree, each level of a symmetric one (CatBoost's default grow policy, which an unset grow_policy keeps)
+    assert mojolearn.GradientBoosting(colsample_bylevel=0.5).get_params()["rsm"] == 0.5
     assert mojolearn.GradientBoosting(rsm=1.0).get_params()["rsm"] == 1.0
+    for extra in (
+        {"grow_policy": "SymmetricTree"},
+        {"grow_policy": "Depthwise"},
+        {"grow_policy": "Lossguide"},
+        {"use_pointwise_searcher": True},
+        {"boosting_type": "Ordered"},
+        {"loss_function": "MultiClass"},
+    ):
+        assert mojolearn.GradientBoosting(rsm=0.5, **extra).get_params()["rsm"] == 0.5
+    # lane w1074c: with feature combinations too (a level draws among its own candidates); the pair was refused
+    model = mojolearn.GradientBoosting(rsm=0.5, cat_features=[0], max_ctr_complexity=2)
+    assert model.get_params()["max_ctr_complexity"] == 2
+
+
+def test_monotone_constraints_method_takes_lightgbm_s_three_words():
+    # lane w1074: 'intermediate' and 'advanced' are served; a method with no constraints is read by nothing.
+    # lane w1074c: the default is None (the word not given keeps the search a monotone fit always ran); 'basic'
+    # is a word given like the two others
+    assert mojolearn.GradientBoosting().get_params()["monotone_constraints_method"] is None
+    model = mojolearn.GradientBoosting(monotone_constraints=[1, 0], mc_method="advanced")
+    assert model.get_params()["monotone_constraints_method"] == "advanced"
+    named = mojolearn.GradientBoosting(monotone_constraints=[1, 0], monotone_constraints_method="basic")
+    assert named.get_params()["monotone_constraints_method"] == "basic"
+    with pytest.raises(ValueError, match="read only with monotone_constraints"):
+        mojolearn.GradientBoosting(monotone_constraints_method="intermediate")
+    with pytest.raises(ValueError, match="read only with monotone_constraints"):
+        mojolearn.GradientBoosting(monotone_constraints_method="basic")
+    with pytest.raises(ValueError, match="must be 'basic', 'intermediate' or 'advanced'"):
+        mojolearn.GradientBoosting(monotone_constraints=[1, 0], monotone_constraints_method="exact")
 
 
 @pytest.mark.parametrize("cls", ALL)

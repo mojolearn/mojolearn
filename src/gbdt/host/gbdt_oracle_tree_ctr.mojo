@@ -92,6 +92,7 @@ from gbdt.ctrs.tree_ctr_chosen import (
     tree_ctr_members,
 )
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
 from gbdt.models.combination_map import (
     CombF32Ptr,
     CombU32Ptr,
@@ -394,6 +395,13 @@ struct GbdtTreeCtrHost(Movable):
     var test_bins: List[List[UInt32]]
     #: per tree, the accepted entry of each persist slot it used
     var tree_persist: List[List[Int]]
+    #: (lane w1074c) rsm below 1 with feature combinations: the fit's draw
+    #: over the layout's columns (one entry, appended once by a fit that
+    #: draws; EMPTY for every other fit, which reads and writes nothing of
+    #: it). The greedy level loop reads it in its `level_draws` instantiation
+    #: (`gbdt_oracle.mojo` `_tree_ctr_levels_host`): each level's candidates
+    #: are that level's (`TSplitDraw.level_slots`)
+    var level_draw: List[TSplitDraw]
 
     def __init__(
         out self,
@@ -513,6 +521,7 @@ struct GbdtTreeCtrHost(Movable):
         self.accepted = List[TreeCtrAccepted]()
         self.test_bins = List[List[UInt32]]()
         self.tree_persist = List[List[Int]]()
+        self.level_draw = List[TSplitDraw]()
         self.plan = plan^
         self.configs = configs^
         self.border_counts = border_counts^

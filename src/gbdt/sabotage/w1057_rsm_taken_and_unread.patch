@@ -1,9 +1,0 @@
---- a/gbdt/gbdt_schema.mojo
-+++ b/gbdt/gbdt_schema.mojo
-@@ -1815,5 +1815,5 @@
-             _loss_text_read(raw, True)
-             var rsm = _host_value(e, finals, "rsm")  # (its range is the schema's)
--            if _real(rsm) and rsm.number < 1.0:
-+            if _real(rsm) and rsm.number < 0.0:  # SABOTAGE w1057-rsm-taken-and-unread: the draw is dropped without a word
-                 raise Error("NotImplementedError: mojolearn: rsm draws features at each split selection, which is not "
-                     + "built; feature_fraction draws them once a tree")
