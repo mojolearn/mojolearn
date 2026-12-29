@@ -104,7 +104,7 @@ from transformer.impl.llama.modeling_llama import (
     residual_next_norm_fusion_enabled, LLAMA_FAST_REFUSE_WATERMARK, llama_kv_cache_rewind,
 )
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
-from transformer.block_options import BlockOptions, BLOCK_OPTION_PARAMS
+from transformer.block_options import BlockOptions, BLOCK_OPTION_PARAMS, block_options_whole
 from transformer.lean_stages import _lean_for
 from autograd.kernels.transformer import LlamaBackwardStages
 from autograd.rules_transformer import llama_decoder_layer_backward_autograd
@@ -377,7 +377,7 @@ def block_offsets(sizes: List[Int], guard: Int) -> List[Int]:
 
 def _check_ints(code: Int, ints: List[Int]) raises:
     if code == OPS_ATTN_STEP:
-        if len(ints) != ATTN_STEP_INTS and len(ints) != ATTN_STEP_INTS + BLOCK_OPTION_PARAMS:
+        if not block_options_whole(ints, ATTN_STEP_INTS):
             raise Error("ValueError: ops: attention_step takes " + String(ATTN_STEP_INTS) + " integer arguments"
                         + " (b, d_model, n_heads, n_kv, head_dim, intermediate, s_max, window) or those and the "
                         + String(BLOCK_OPTION_PARAMS) + " block option words")
@@ -2088,6 +2088,7 @@ def _run_attn_on(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], c
     var y = _view(ex, y_out, n)
     var trace = IdentityTrace.disabled()
     var pos0 = blk.kv.s
+    blk.rope.fit(ctx, blk.w.opts, pos0 + l)  # (one Bool test but for a table that follows the length)
     if l == 1:
         # `_session_step_run_sync`: x into the resident buffer, the block on
         # the resident L = 1 stages; the cache advances on the device.
@@ -2261,6 +2262,7 @@ def attn_step_run_kept_host(
         var pos0 = blk.kv.s
         if n > len(blk.dx):
             raise Error("ops: attention_step: the L = 1 stages hold a different input length")
+        blk.rope.fit(ctx, blk.w.opts, pos0 + 1)  # (as `_run_attn_on`)
         ctx.enqueue_copy(dst_buf=blk.dx.create_sub_buffer[DType.float32](0, n), src_ptr=f32_ptr(px))
         llama_decoder_layer_forward(
             ctx, blk.stages, blk.kv, blk.rope, blk.w, blk.dx,
@@ -2344,6 +2346,7 @@ def attn_step_fresh_prefill(
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_TF_SESSION_LEAN.patch
         blk.kv.k.enqueue_fill(Float32(0.0))
         blk.kv.v.enqueue_fill(Float32(0.0))
+        blk.rope.fit(ctx, blk.w.opts, l)  # (as `_run_attn_on`)
         ctx.enqueue_copy(dst_buf=pre.dx.value(), src_ptr=f32_ptr(px))
         ctx.synchronize()
         blk.kv.s = 0

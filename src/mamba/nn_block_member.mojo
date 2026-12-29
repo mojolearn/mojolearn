@@ -44,8 +44,10 @@ NEW WORDS (after word 0):
                     1 layernorm, 2 rmsnorm_offset), [14] norm_eps, [15] norm_bias, [16] mlp (0 swiglu, 1 gelu,
                     2 gelu_tanh, 3 geglu, 4 geglu_tanh), [17] mlp_bias, [18] qk_norm, [19] attn_softcap, [20] given,
                     [21] numeric_profile (0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22] rope_scaling (0 None, 1 'linear',
-                    2 'llama3'), [23] factor, [24] low_freq_factor, [25] high_freq_factor,
-                    [26] original_max_position_embeddings (core/nn_blocks_schema.mojo `nn_rope_scaling_hook`)
+                    2 'llama3', 3 'dynamic', 4 'yarn', 5 'yarn' without truncate, 6 'longrope'), [23] factor,
+                    [24] low_freq_factor or beta_slow, [25] high_freq_factor or beta_fast,
+                    [26] original_max_position_embeddings, and from 3 on [29] the attention factor, [30] the count of
+                    longrope's factors, [31 ..] them (transformer/nn_blocks_schema.mojo `nn_rope_scaling_hook`)
                     fixed15_v1 (lane nn3b): the parts mask once per load (the door's `_model_parts_mask`);
                     a GPU column also quantizes the projections' int15 planes once per
                     load (linalg op 6); every forward / step then takes the door's fixed15 entry (CPU: neural host op
@@ -157,6 +159,7 @@ from core.saved_parts import (
     saved_part_refused,
 )
 from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i64
+from transformer.block_options import BLOCK_OPTION_EXTRA_MAX, BlockOptions
 from transformer.neural_block_public_impl import neural_copy_row_prefixes
 from transformer.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_FORWARD_FRESH,
@@ -864,6 +867,21 @@ def _transformer_config(mut blk: NNBlockSlot, dm: Int, gate_rows: Int, up_rows: 
             if w[25] <= w[24] or tail[5] < 1:
                 raise Error("CausalLM: llama3 rope_scaling needs high_freq_factor > low_freq_factor "
                             + "and a positive original_max_position_embeddings")
+    elif scaling > 2:
+        if len(w) < NNB_TRANSFORMER_WORDS + 2:
+            raise Error("CausalLM: the rope_scaling words are not whole")
+        # lane w1088: dynamic, yarn and longrope (transformer/nn_blocks_schema.mojo `RopeScaling`): the words 29 on are the
+        # attention factor, the factors' count and the factors; the record's `validate` below refuses the values
+        tail[1] = scaling
+        tail[2] = _f32_bits(w[23], "rope_scaling factor")
+        tail[3] = _f32_bits(w[24], "beta_slow")
+        tail[4] = _f32_bits(w[25], "beta_fast")
+        tail[5] = Int(w[26])
+        tail.append(_f32_bits(w[NNB_TRANSFORMER_WORDS], "attention_factor"))
+        var factors = min(max(Int(w[NNB_TRANSFORMER_WORDS + 1]), 0), len(w) - NNB_TRANSFORMER_WORDS - 2)
+        tail.append(factors)
+        for i in range(factors):  # small-loop(longrope's factors, one each rotated column)
+            tail.append(_f32_bits(w[NNB_TRANSFORMER_WORDS + 2 + i], "short_factor and long_factor"))
     var rd = Int(w[8]) if w[9] != 0.0 else hd
     if rd < 1 or rd > hd or rd % 2 != 0:
         raise Error("CausalLM: rope_dim must be positive even and no larger than head_dim")
@@ -884,6 +902,8 @@ def _transformer_config(mut blk: NNBlockSlot, dm: Int, gate_rows: Int, up_rows: 
         raise Error("CausalLM: norm_bias=True needs norm='layernorm'")
     if tail[15] != 0 and norm_code == 1:
         raise Error("CausalLM: qk_norm=True with norm='layernorm' is not supported (qk_norm is an RMSNorm)")
+    if scaling > 2:
+        BlockOptions.from_params(tail, 0).validate(hd)
     if Int(w[6]) < 0:
         raise Error("CausalLM: sliding window must be nonnegative")
     var extended = False
@@ -1311,7 +1331,7 @@ def _carried_lists(blk: _SlotPtr, owner: _SlotPtr, st: _SlotPtr, x: Int, y: Int,
         words.append(st[].cached)       # index 8 + _TW: rewritten by a session's step
         words.append(blk[].window)
         if blk[].extended or fixed15:
-            for i in range(17):  # small-loop(the block options tail)
+            for i in range(len(blk[].tail)):  # small-loop(the block options tail)
                 words.append(blk[].tail[i])
         if fixed15:
             words.append(blk[].parts)
@@ -1431,7 +1451,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
         if blk[].extended:
             for i in range(11):  # small-loop(the optional tensors)
                 addresses.append(_w(blk, 9 + i))
-            for i in range(17):  # small-loop(the block options tail)
+            for i in range(len(blk[].tail)):  # small-loop(the block options tail)
                 words.append(blk[].tail[i])
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
@@ -1709,11 +1729,20 @@ def _backward_refusal(blk: _SlotPtr) -> String:
         text += "None"
     elif scaling == 1:
         text += "{'type': 'linear', 'factor': " + schema_float_repr(w[23]) + "}"
+    elif scaling > 2:
+        text += "{'type': '" + ("dynamic" if scaling == 3 else ("longrope" if scaling == 6 else "yarn")) + "', ...}"
     else:
         text += ("{'type': 'llama3', 'factor': " + schema_float_repr(w[23]) + ", 'low_freq_factor': "
                  + schema_float_repr(w[24]) + ", 'high_freq_factor': " + schema_float_repr(w[25])
                  + ", 'original_max_position_embeddings': " + String(Int(w[26])) + "}")
-    return text
+    return text + _BACKWARD_BY_GRAPH
+
+
+#: what trains a block of other options (lane w1088): every part of it is an operation of a session, each with its backward
+comptime _BACKWARD_BY_GRAPH: StaticString = (
+    ". A block with these options is trained as a graph: in a recording mojolearn.ops.Session, compose it of s.rms_norm or "
+    "s.layer_norm, s.linear (weight and bias), s.rotary, s.attention(is_causal=True) and s.silu or s.gelu, and call "
+    "s.backward(loss)")
 
 
 def _made(slot: _SlotPtr, kind: Int, word: Int):
@@ -1892,7 +1921,7 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
                 words.append(st[].max_tokens)
                 words.append(st[].cached)
                 words.append(blk[].window)
-                for i in range(17):  # small-loop(the block options tail)
+                for i in range(len(blk[].tail)):  # small-loop(the block options tail)
                     words.append(blk[].tail[i])
                 if packed:
                     words.append(blk[].parts)
@@ -2423,9 +2452,11 @@ def _new(call: _CallPtr) raises:
     if kind == NNB_TRANSFORMER:
         if count < 22:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TransformerBlock takes 22 NEW words")
-        # words 22 .. 26 (rope_scaling) are packed by its hook; an older pack without them reads as None
-        blk.config = List[Float64](length=NNB_TRANSFORMER_WORDS, fill=0.0)
-        for i in range(min(count, NNB_TRANSFORMER_WORDS)):  # small-loop(the configuration words)
+        # words 22 .. 26 (rope_scaling), and 29 on for a scaling that has them, are packed by its hook; an older pack
+        # without them reads as None
+        var kept = max(NNB_TRANSFORMER_WORDS, min(count, NNB_TRANSFORMER_WORDS + BLOCK_OPTION_EXTRA_MAX))
+        blk.config = List[Float64](length=kept, fill=0.0)
+        for i in range(min(count, kept)):  # small-loop(the configuration words)
             blk.config[i] = w[unsafe_offset=i]
         if Int(w[unsafe_offset=1]) < 1:
             raise Error("CausalLM: n_heads must be positive")
@@ -2769,13 +2800,15 @@ def _import_saved(slot: _SlotPtr, call: MemberCall, part: Int) raises:
     if kind < NNB_SESSION:
         var words = walk_take_f64(call.x, owner, "configuration")
         var configured = kind == NNB_TRANSFORMER
-        if len(words) != 2 + (NNB_TRANSFORMER_WORDS if configured else 0):
+        if (len(words) != 2 and not configured) or (configured and (
+                len(words) < 2 + NNB_TRANSFORMER_WORDS
+                or len(words) > 2 + NNB_TRANSFORMER_WORDS + BLOCK_OPTION_EXTRA_MAX)):
             raise saved_damaged(owner, "its configuration is " + String(len(words)) + " words")
         slot[].dt_lo = words[0]
         slot[].dt_hi = words[1]
         if configured:
-            var config = List[Float64](capacity=NNB_TRANSFORMER_WORDS)
-            for i in range(NNB_TRANSFORMER_WORDS):  # small-loop(the configuration words)
+            var config = List[Float64](capacity=len(words) - 2)
+            for i in range(len(words) - 2):  # small-loop(the configuration words)
                 if not isfinite(words[2 + i]):
                     raise saved_damaged(owner, "a configuration word is not finite")
                 config.append(words[2 + i])

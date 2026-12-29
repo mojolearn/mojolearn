@@ -86,7 +86,6 @@ from autograd.rules_transformer import llama_decoder_layer_backward, llama_decod
 # what the Python side is written against.
 from transformer.block_options import (
     BLOCK_OPTION_ADDRS,
-    BLOCK_OPTION_PARAMS,
     BlockOptions,
 )
 from transformer.impl.llama.modeling_llama import _zeros as _llama_zeros
@@ -554,8 +553,6 @@ def _transformer_run_session_backward(
 
 comptime INT15_ENTRY_ADDRS = 13 + BLOCK_OPTION_ADDRS + 21
 
-comptime INT15_ENTRY_PARAMS = 10 + BLOCK_OPTION_PARAMS + 1
-
 
 def _transformer_run_session_int15(
     mut session: TransformerSession, a: List[Int], b: Int, l: Int,
@@ -697,6 +694,7 @@ def _transformer_run[discard_cache: Bool = False](
     # <= p_max holds for every legal call, so the table always covers the
     # absolute positions used.
     var rope = LlamaRopeTable(ctx, dims, opts, smax)
+    rope.fit(ctx, opts, s0 + l)
     var stages = LlamaDeviceStages(
         ctx, b, l, smax, dims, window, lean=_lean_for(hd, opts)
     )

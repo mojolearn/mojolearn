@@ -233,7 +233,9 @@ def member_net_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) rai
     if like_x and call.out_shape.count() != call.in_shapes[x].count():
         return False
     if call.name == "TransformerBlock.forward" and not _default_options(call, extents[len(extents) - 1]):
-        return _refuse(r, String("TransformerBlock.backward serves the default float32 block options only"))
+        return _refuse(r, String("TransformerBlock.backward serves the default float32 block options only; a block with "
+                                 + "others is composed of the session's own operations, each with its backward: rms_norm or "
+                                 + "layer_norm, linear, rotary, attention(is_causal=True) and silu or gelu"))
     var names = rule_cut(columns[2], ord(","))
     var held = r.keep_input(state)  # the FIRST thing kept: the session gives it its state back (ops_api.mojo `_member_graph`)
     var args: List[Int] = [held]

@@ -8,11 +8,14 @@ from transformer.native_decode_dispatch import transformer_decode_operation
 from transformer.session_native_dispatch import transformer_session_forward_native
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, TRANSFORMER_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
+from transformer.block_options import (
+    BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BLOCK_OPTION_PARAMS, BlockOptions, block_option_words,
+    block_options_whole,
+)
 from transformer.transformer_binding_impl import (
     TransformerSession, _check_base_addrs, _transformer_run_session,
     _transformer_run_session_backward, _transformer_run, _transformer_backward_run,
-    _transformer_run_session_int15, INT15_ENTRY_ADDRS, INT15_ENTRY_PARAMS,
+    _transformer_run_session_int15, INT15_ENTRY_ADDRS,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.state_registry import StateRegistry
@@ -92,7 +95,7 @@ def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], wo
     for i in range(1, len(words)):  # small-loop(checked session operation scalar span)
         p.append(words[i])
     if op == 35:
-        if len(a) != INT15_ENTRY_ADDRS or len(p) != INT15_ENTRY_PARAMS:
+        if len(a) != INT15_ENTRY_ADDRS or len(p) != 10 + block_option_words(p, 10) + 1:
             raise Error("transformer_session_forward_int15: invalid native descriptor arity")
         _check_base_addrs(a, [0, 1, 2, 10, 11, 12], String("transformer_session_forward_int15"))
         # The last word is the parts mask (lane fixed15-parts-native); the
@@ -112,7 +115,7 @@ def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], wo
         while len(expanded) < 13 + BLOCK_OPTION_ADDRS:  # small-loop(pad absent optional address words)
             expanded.append(0)
         _check_base_addrs(expanded, [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12], String("transformer_forward"))
-        if len(p) != 10 and len(p) != 10 + BLOCK_OPTION_PARAMS:
+        if not block_options_whole(p, 10):
             raise Error("transformer_forward: invalid native scalar span")
         var opts = BlockOptions.from_params(p, 10)
         return transformer_session_forward_native(owner[], expanded, p, opts)
@@ -125,7 +128,7 @@ def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], wo
         while len(expanded) < 13 + BLOCK_OPTION_ADDRS:  # small-loop(pad existing optional block address tail)
             expanded.append(0)
         _check_base_addrs(expanded, [0, 1, 2, 3, 4, 5, 6, 8, 9, 12], name)
-        if len(p) != 10 and len(p) != 10 + BLOCK_OPTION_PARAMS:
+        if not block_options_whole(p, 10):
             raise Error(name + ": params must contain 10 values, or 10 + " + String(BLOCK_OPTION_PARAMS)
                 + " with the block options tail, got " + String(len(p)))
         var opts = BlockOptions.from_params(p, 10)
@@ -160,7 +163,7 @@ def _transformer_block_ephemeral(op: Int, a: List[Int], p: List[Int]) raises -> 
         var raw = a.copy()
         while len(raw) < 11 + BLOCK_OPTION_ADDRS:  # small-loop(pad existing optional block address tail)
             raw.append(0)
-        if len(p) != 8 and len(p) != 8 + BLOCK_OPTION_PARAMS:
+        if not block_options_whole(p, 8):
             raise Error(name + ": params must contain 8 values, or 8 + " + String(BLOCK_OPTION_PARAMS)
                 + " with the block options tail, got " + String(len(p)))
         var opts = BlockOptions.from_params(p, 8)
@@ -264,8 +267,10 @@ def transformer_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     try:
         # lane fixed15-decode: 29 words for a session's op 35 (the handle, the
         # 27 of op 11 and the parts mask), the native generation engine's
-        # fixed15 layer call.
-        if op < 0 or op >= NEURAL_BLOCK_OPERATIONS or nf < 0 or nf > 1 or na < 0 or na > 45 or np < 0 or np > 29:
+        # fixed15 layer call; and what the options tail of a dynamic, yarn or
+        # longrope rotary adds.
+        if (op < 0 or op >= NEURAL_BLOCK_OPERATIONS or nf < 0 or nf > 1 or na < 0 or na > 45 or np < 0
+                or np > 29 + BLOCK_OPTION_EXTRA_MAX):
             raise Error("transformer block native ABI: unknown operation or scalar span")
         if result == 0:
             raise Error("transformer block native ABI: null result")

@@ -216,7 +216,7 @@ def transformer_host_forward(
     cache.used = s0
     # lane/block-options: the table from the record (theta, scaling,
     # rope_dim, max_positions); the default record is `build_rope_table`.
-    var rope = build_rope_table_opts(dims, w.opts)
+    var rope = build_rope_table_opts(dims, w.opts, s0 + l)
     # lane fixed15-parts-native (2026-11-25): `parts` is the block's parts
     # mask (core/numeric_profile_parts.mojo): each set projection bit and the
     # attn_scores bit on gemm.int15i64.v1's host oracle, every other product
@@ -267,7 +267,7 @@ def transformer_host_attention_maps(
     layer's input. Returns the words written. `w` was admitted or refused by
     its constructor, as `transformer_host_forward`'s."""
     var cache = TransformerKVCache(b, w.dims, l, window)
-    var rope = build_rope_table_opts(w.dims, w.opts)
+    var rope = build_rope_table_opts(w.dims, w.opts, l)
     var st = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), parts, weights_admitted=True)
     var cells = b * w.dims.n_heads * l * l
     if len(st.attn_weights) != cells:

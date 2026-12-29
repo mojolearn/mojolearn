@@ -66,6 +66,7 @@ from transformer.block_shape import TransformerDims, TransformerWeights, ScorePl
 from transformer.checks.transformer_oracle import (
     RopeTable, TransformerKVCache, TransformerStages, build_rope_table_opts, transformer_block_oracle,
 )
+from transformer.rope_scaling import rope_length_key
 from transformer.checks.transformer_backward_oracle import transformer_block_backward_oracle
 from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
 from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
@@ -307,6 +308,8 @@ def _host_attn_on(mut blk: _HostAttnBlock, bufs: List[FP], counts: List[Int], in
                     + "], got " + String(pos0))
     var n = b * l * dm
     var w = _host_attn_weights(bufs[1], ints, blk.dims)
+    if rope_length_key(w.opts, pos0 + l) != blk.rope.key:  # (0 and 0 but for a table that follows the length)
+        blk.rope = build_rope_table_opts(blk.dims, w.opts, pos0 + l)
     var ssz = block_state_sizes(OPS_ATTN_STEP, ints)
     var sat = block_offsets(ssz, block_guard(OPS_ATTN_STEP))
     var cache = TransformerKVCache(b, blk.dims, smax, ints[7])

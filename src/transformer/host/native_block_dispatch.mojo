@@ -5,7 +5,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, TRANSFORMER_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
+from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BlockOptions, block_options_whole
 from transformer.transformer_host_binding_impl import _run_forward, _backward_run
 from core.shared_slot import SharedSlot
 from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, HOST_WEIGHTS_ADMITTED_OP_BIT
@@ -24,7 +24,7 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
     # HostTransformerSession are deleted; a CPU block never opens a session
     # (op 13 refuses below as an unavailable operation).
     if op == 33:
-        if (len(a) != 13 and len(a) != 13 + BLOCK_OPTION_ADDRS) or (len(p) != 10 and len(p) != 10 + BLOCK_OPTION_PARAMS):
+        if (len(a) != 13 and len(a) != 13 + BLOCK_OPTION_ADDRS) or not block_options_whole(p, 10):
             raise Error("transformer_forward: invalid descriptor arity")
         var raw = a.copy()
         while len(raw) < 13 + BLOCK_OPTION_ADDRS:  # small-loop(optional address tail)
@@ -47,7 +47,7 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
         return 0
     if op != 4:
         raise Error("Transformer host training provider: unavailable operation")
-    if (len(a) != 11 and len(a) != 11 + BLOCK_OPTION_ADDRS) or (len(p) != 8 and len(p) != 8 + BLOCK_OPTION_PARAMS):
+    if (len(a) != 11 and len(a) != 11 + BLOCK_OPTION_ADDRS) or not block_options_whole(p, 8):
         raise Error("transformer_forward_fresh: invalid descriptor arity")
     var raw = a.copy()
     while len(raw) < 11 + BLOCK_OPTION_ADDRS:  # small-loop(optional address tail)
@@ -72,7 +72,8 @@ def transformer_host_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         # lane w80-xfmr: the admitted bit first (above every code), then the code's range
         var admitted = op >= 0 and (op & HOST_WEIGHTS_ADMITTED_OP_BIT) != 0
         var code = op - HOST_WEIGHTS_ADMITTED_OP_BIT if admitted else op
-        if code < 0 or code >= NEURAL_BLOCK_OPERATIONS or na < 0 or na > 25 or np < 0 or np > 28 or nf < 0 or nf > 2 or result == 0:
+        if (code < 0 or code >= NEURAL_BLOCK_OPERATIONS or na < 0 or na > 25 or np < 0
+                or np > 28 + BLOCK_OPTION_EXTRA_MAX or nf < 0 or nf > 2 or result == 0):
             raise Error("transformer host provider: invalid descriptor span or operation")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)

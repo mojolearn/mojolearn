@@ -9794,6 +9794,13 @@ def _construct_kind(p, value):
     if (isinstance(value, dict) and value and all(isinstance(k, str) for k in value)
             and all(v is None or isinstance(v, str) or (_is_num(v) and not isinstance(v, bool)) for v in value.values())):
         return "dict" if "dict" in parts else None
+    # lane w1088: a dict that holds lists of numbers too (a longrope rope_scaling) is a TREE value, as every adapter sends
+    # it; the verify table builds it (tools/ops/gen_verify_table.py `tree_value_nodes`); no form in the C smoke cases
+    if (isinstance(value, dict) and value and all(isinstance(k, str) for k in value)
+            and all(v is None or isinstance(v, str) or _is_num(v)
+                    or (isinstance(v, list) and v and all(_is_num(x) and not isinstance(x, bool) for x in v))
+                    for v in value.values())):
+        return "tree" if "dict" in parts else None
     # lane trees-multi2: a list of dicts of numbers (a multi-output tree classifier's class_weight, one dict per
     # output) is a TREE value; the verify table builds it (tools/ops/gen_verify_table.py construct_value_lines "tree");
     # the C smoke cases have no form for it
