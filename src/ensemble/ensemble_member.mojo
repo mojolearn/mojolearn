@@ -10398,8 +10398,8 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     # lane core8 (capi-root2 FOR ensemble owner; checks-a gap 3): RFE.fit's estimator keyword arrays (eval_set,
     # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
     # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
-    # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
-    # column, so a round on a selection refuses them
+    # columns: each round reads its kept columns of it (`member_fit_extras_apply`), and of a held-out TABLE's keys
+    # (x_prep/prep_select_run.mojo `rfe_eval_texts`)
     if call[].eval_x.given():
         if call[].eval_x.cols != d:
             # (the estimator's own refusal of another width, before a round picks its columns out of the wrong X)

@@ -958,11 +958,6 @@ struct MemberFitExtras(Copyable, Movable):
     (`eval_y_dtype`: MEMBER_F32 values, or MEMBER_I32 class codes of a
     classifier kind). `groups`: one int32 group id per fit row. `pairs`:
     `pair_count` int32 (winner, loser) rows, `pairs_weight` float32 (0: ones).
-    `eval_cat_keys` (lane mf-meta5b): the held-out set's categorical keys as
-    the estimator's fit door reads a text held-out X (int64 words, one row
-    per categorical column, `eval_cat_count` rows, one column per held-out
-    row; 0: the categorical columns' Float32 words are the keys); they cover
-    the full columns only, so a fit on a column selection refuses them.
 
     THE EVAL SLOT. This is the per-member eval slot the member-set callers
     would carry; today only RFE hands a member fit parameters (Bagging,
@@ -982,8 +977,6 @@ struct MemberFitExtras(Copyable, Movable):
     var pairs: Int
     var pair_count: Int
     var pairs_weight: Int
-    var eval_cat_keys: Int
-    var eval_cat_count: Int
     # Lane mf-hostent5: OrderedRMSE's `permutation` as the estimator's fit
     # door admits it (int64 row ids, `rows` of them; 0: not given), handed to
     # the member as `call.permutation`; the member checks the bijection.
@@ -1032,8 +1025,6 @@ struct MemberFitExtras(Copyable, Movable):
         self.pairs = 0
         self.pair_count = 0
         self.pairs_weight = 0
-        self.eval_cat_keys = 0
-        self.eval_cat_count = 0
         self.permutation = 0
         self.y_given = 0
         self.y_given_dtype = MEMBER_F64
@@ -1114,7 +1105,9 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
     """Fill a member FIT call's optional views from `extras`: the weights,
     the group ids, the pairs and the held-out set, whose X is the eval set's
     columns `columns` (`count` ids, the columns of the fit's X; 0: every
-    column) gathered into `held` (`member_eval_columns`). THE LIFETIME RULE:
+    column) gathered into `held` (`member_eval_columns`); a held-out table's
+    keys are lent for every column, and for a selection by the caller, who
+    holds the picked columns' (`rfe_eval_texts`). THE LIFETIME RULE:
     the caller keeps `held` alive until the fit returns, and clears
     `call.eval_x` after it (`member_fit_extras_clear`)."""
     if extras.weights != 0:
@@ -1139,11 +1132,8 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
     if extras.eval_rows > 0:
         var width = extras.eval_cols
         var address = extras.eval_x
-        if member_eval_columns(extras.eval_x, extras.eval_rows, extras.eval_cols, columns, count, wide, held):
-            if extras.eval_cat_keys != 0 or extras.eval_text != 0:
-                raise Error("NotImplementedError: an eval_set whose X is a table with text or categorical columns is supported only "
-                            + "for fits on every column; this one is on " + String(count) + " of its " + String(extras.eval_cols)
-                            + " columns (feature elimination drops some). Give eval_set's X as numbers")
+        var gathered = member_eval_columns(extras.eval_x, extras.eval_rows, extras.eval_cols, columns, count, wide, held)
+        if gathered:
             width = count
             address = Int(held.unsafe_ptr())
         call.eval_x = MemberMatrix(address, extras.eval_rows, width)
@@ -1154,11 +1144,9 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
             call.eval_groups = MemberMatrix(extras.eval_groups, extras.eval_rows, 1, extras.eval_groups_dtype)
         if extras.eval_subgroups != 0:
             call.eval_subgroups = MemberMatrix(extras.eval_subgroups, extras.eval_rows, 1)
-        if extras.eval_cat_keys != 0:
-            call.eval_cat_keys = MemberMatrix(extras.eval_cat_keys, extras.eval_cat_count, extras.eval_rows,
-                                              MEMBER_I64)
-        if extras.eval_text != 0:
-            # lane core8: a held-out TABLE X's keys and info rows as the caller's fit gave them (the member encodes)
+        if extras.eval_text != 0 and not gathered:
+            # lane core8: a held-out TABLE X's keys and info rows as the caller's fit gave them (the member encodes); of a
+            # column selection the caller's to pick (lane w1087: x_prep/prep_select_run.mojo `rfe_eval_texts`)
             call.eval_x_text = MemberMatrix(extras.eval_text, extras.eval_text_keyed, extras.eval_rows, MEMBER_I64)
             call.eval_x_text_info = MemberMatrix(extras.eval_text_info, extras.eval_text_keyed,
                                                  extras.eval_text_info_cols, MEMBER_I64)
