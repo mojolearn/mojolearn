@@ -1698,7 +1698,6 @@ def identical_ce_loss_resident[pool: StaticString = ""](
             dlogits,
             expo,
             denom,
-            logp,
             targets,
             n_rows,
             count,

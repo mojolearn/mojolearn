@@ -609,7 +609,7 @@ def run_device_rows(
     )
     if cfg.reduction != REDUCTION_NONE:
         identical_ce_backward_into(
-            ctx, d_weights, d_dlogits, d_expo, d_denom, d_logp, d_targets,
+            ctx, d_weights, d_dlogits, d_expo, d_denom, d_targets,
             n, count_for_divisor, cfg,
         )
     ctx.synchronize()

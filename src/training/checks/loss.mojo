@@ -144,7 +144,6 @@ from training.checks.loss_contract import (
     ce_one_minus_eps,
     ce_refuse_shape,
     ce_refuse_targets,
-    ce_smoothing_targets,
     neg_by_bits,
 )
 
@@ -449,10 +448,6 @@ def ce_nll_kernel(
     nll: MutPointer[Float32, MutAnyOrigin],
     shift: MutPointer[Float32, MutAnyOrigin],
     logdenom: MutPointer[Float32, MutAnyOrigin],
-    max_in: MutPointer[Float32, MutAnyOrigin],
-    logits: MutPointer[Float32, MutAnyOrigin],
-    expo: MutPointer[Float32, MutAnyOrigin],
-    denom: MutPointer[Float32, MutAnyOrigin],
     targets: MutPointer[Int32, MutAnyOrigin],
     n_rows_in: Int32,
     vocab_in: Int32,
@@ -468,9 +463,6 @@ def ce_nll_kernel(
     class 0 as a placeholder, and only `ce.row` is forced to `+0.0`. They are
     real numbers, they are on the card, and recording them is what keeps
     a wrong ignored row localizable to exactly one stage. Contract 7.3.
-
-    `max_in`, `logits`, `expo` and `denom` are read ONLY by the fault patches
-    loss_nll_via_addback.patch and loss_nll_via_log_w.patch.
     """
     var vocab = Int(vocab_in)
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -526,7 +518,6 @@ def ce_smooth_kernel(
     smooth: MutPointer[Float32, MutAnyOrigin],
     logp_sum: MutPointer[Float32, MutAnyOrigin],
     vocab_f: Float32,
-    eps_over_vocab: Float32,
     n_rows_in: Int32,
 ):
     """`smooth[i] = -(logp_sum[i] / V)`, ONE division by `V` FIRST.
@@ -538,8 +529,7 @@ def ce_smooth_kernel(
     product, and the two quotients are not the same number.
 
     `vocab_f` is `Float32(V)`, exact for every `V` under the section-3
-    ceiling. `eps_over_vocab` is read ONLY by the fault patch
-    loss_smooth_folded_constant.patch.
+    ceiling.
     """
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if row >= Int(n_rows_in):
@@ -1011,10 +1001,6 @@ def identical_ce_forward_into(
         nll.unsafe_ptr(),
         shift.unsafe_ptr(),
         logdenom.unsafe_ptr(),
-        max_v.unsafe_ptr(),
-        logits.unsafe_ptr(),
-        expo.unsafe_ptr(),
-        denom.unsafe_ptr(),
         targets.unsafe_ptr(),
         Int32(n_rows),
         Int32(vocab),
@@ -1024,7 +1010,6 @@ def identical_ce_forward_into(
     )
 
     var one_minus = ce_one_minus_eps(cfg.eps)
-    var tv = ce_smoothing_targets(cfg.eps, vocab)
 
     if smoothing:
         # ---- L8.
@@ -1042,14 +1027,12 @@ def identical_ce_forward_into(
         identical_gemm_into(
             ctx, logp_sum, logp, ones, ws, n_rows, 1, vocab, OP_NN
         )
-        # ---- L10. `tv[1]` is `T_OTHER`, which is `eps / V`, read only by
-        # loss_smooth_folded_constant.patch.
+        # ---- L10.
         step_count_launch()
         ctx.enqueue_function[ce_smooth_kernel](
             smooth.unsafe_ptr(),
             logp_sum.unsafe_ptr(),
             Float32(vocab),
-            tv[1],
             Int32(n_rows),
             grid_dim=(_grid_for(n_rows), 1, 1),
             block_dim=(CE_TPB, 1, 1),

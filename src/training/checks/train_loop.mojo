@@ -1518,7 +1518,6 @@ def train_step(
         tb.ce_dlogits,
         tb.ce_expo,
         tb.ce_denom,
-        tb.ce_logp,
         tb.targets,
         M,
         M,

@@ -1655,7 +1655,7 @@ def _byte_backward_tape(ctx: DeviceContext, mut tr: ByteTrainer) raises:
         tr.buffers.x, tr.buffers.emb_w, tr.buffers.dw_emb, tr.buffers.lm_w, tr.buffers.dw_lm,
         tr.buffers.d_h, tr.buffers.logits, tr.buffers.ce_dlogits, tr.buffers.ce_loss,
         tr.buffers.ce_ones, tr.buffers.ce_weights, tr.buffers.ce_expo, tr.buffers.ce_denom,
-        tr.buffers.ce_logp, tr.buffers.ce_max, tr.buffers.head_ws, tr.buffers.head_bwd_ws,
+        tr.buffers.ce_max, tr.buffers.head_ws, tr.buffers.head_bwd_ws,
         tr.buffers.targets, tr.buffers.ids, tr.buffers.emb_counts, tr.buffers.emb_run_begin,
         tr.buffers.emb_perm, config.batch, config.length, config.vocab_size,
         config.chunked_lm_head_v2, emb_plan,
