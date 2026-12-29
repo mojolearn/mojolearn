@@ -79,6 +79,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_BYTES, SCHEMA_INTEGERS_BOOLS,
 )
 from core.last_error import last_error_get
+from core.verify_types import VerifySide  # `verify_c_folds`
 from core.column_forward import (
     column_call2, column_call3, column_call5, column_call6, column_call8, column_call9, column_call10, column_call11,
     column_call23, column_call27, column_call36,
@@ -937,12 +938,14 @@ def verify_c_grid(state: Int, which: Int, key: String, values: List[SchemaValue]
     _check(rc)
 
 
-def verify_c_folds(state: Int, folds: List[List[Int64]]) raises:
+def verify_c_folds(state: Int, folds: List[VerifySide]) raises:
     """The explicit folds of state `state`'s cv through mojolearn_estimator_folds, as a caller gives them: `folds` holds
     each fold's training rows, then its test rows. Refused in the caller's words. Once per make given folds."""
     for f in range(len(folds) // 2):  # small-loop(the folds of one cv)
-        _check(column_call6(_entry(VERIFY_C_FOLDS), state, f, Int(folds[2 * f].unsafe_ptr()), len(folds[2 * f]),
-                            Int(folds[2 * f + 1].unsafe_ptr()), len(folds[2 * f + 1])))
+        ref train = folds[2 * f].rows
+        ref test = folds[2 * f + 1].rows
+        _check(column_call6(_entry(VERIFY_C_FOLDS), state, f, Int(train.unsafe_ptr()), len(train),
+                            Int(test.unsafe_ptr()), len(test)))
 
 
 def verify_c_set_params(state: Int, keys: List[String], values: List[SchemaValue]) raises:

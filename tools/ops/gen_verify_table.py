@@ -528,9 +528,12 @@ def verify_lane_lines(v, name):
         if mk.get("call_make"):
             lines += call_make_lines(var, mk["call_make"], w)  # nn3: the state output of a call on make `on`
         lines += grid_lines(var, mk.get("grid") or [], "%s_grid" % var, w)  # audit w1073a: a nested search's grid
-        for rows in [side for fold in mk.get("folds") or [] for side in fold]:
-            # and its cv's explicit folds: each fold's training rows, then its test rows (core VerifyMake.folds)
-            lines.append("    %s.folds.append(_i64([%s]))" % (var, ", ".join("Int64(%d)" % r for r in rows)))
+        for s, rows in enumerate([side for fold in mk.get("folds") or [] for side in fold]):
+            # and its cv's explicit folds: each fold's training rows, then its test rows, a side a record (core
+            # VerifyMake.folds, VerifySide)
+            lines += ["    var %s_side_%d = VerifySide()" % (var, s),
+                      "    %s_side_%d.rows = _i64([%s])" % (var, s, ", ".join("Int64(%d)" % r for r in rows)),
+                      "    %s.folds.append(%s_side_%d^)" % (var, var, s)]
         if mk.get("fit"):
             # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
             lines.append("    %s.fit = True" % var)
@@ -2965,6 +2968,10 @@ def function_verify_lines(v, where):
     makes = v.get("makes", [])
     for k, mk in enumerate(makes):
         var = "make_%d" % k
+        if mk.get("grid") or mk.get("folds"):
+            # (follow-up w1073b) an estimator lane's make has these words (`verify_lane_lines`), whose schema check
+            # resolves them; here they would be left out without a word
+            raise TableError("%s make %d: a function lane's make takes no grid and no folds" % (where, k))
         lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
         for c in keyword_values(mk.get("construct"), where):
             lines += construct_value_lines("", c, where, owner=var)
@@ -3312,13 +3319,14 @@ def lane_lines(k, lane):
 VERIFY_TYPES = SRC / "core" / "verify_types.mojo"
 LANE_DECODER = SRC / "core" / "verify_lane_decode.mojo"
 #: the packed records and their constructors' arguments (s text, i int, b flag): core/verify_types.mojo's
-LANE_CTORS = {"VerifyLane": "sisbii", "VerifyCall": "s", "VerifyMake": "s", "VerifyGrid": "is"}
+LANE_CTORS = {"VerifyLane": "sisbii", "VerifyCall": "s", "VerifyMake": "s", "VerifyGrid": "is", "VerifySide": ""}
 LANE_CUSTOM = ("SchemaValue", "VerifyArray", "VerifyRef")
 #: VerifyLane.fit_weights is a List[Float32], which the layout's scalar types do not hold: one special op an element
 LANE_SPECIALS = {"VerifyLane": ["@fit_weight"]}
 LANE_SPECIAL_LINES = {("VerifyLane", "@fit_weight"): ["v.fit_weights.append(Float32(r.next_float()))"]}
 #: the decoder functions: the generated ones of the packed records, the hand-written ones of the custom records
 DECODER_NAMES = {"VerifyLane": "_lane", "VerifyCall": "_call", "VerifyMake": "_make", "VerifyGrid": "_grid",
+                 "VerifySide": "_side",
                  "SchemaValue": "verify_value_decode", "VerifyArray": "verify_array_decode",
                  "VerifyRef": "verify_ref_decode"}
 #: THE VALUE FORMS (core/verify_decode.mojo VERIFY_VALUE_*: the same numbers)
@@ -3497,7 +3505,7 @@ class LanePacking:
                                     custom={"SchemaValue": self.value, "VerifyArray": self.array,
                                             "VerifyRef": self.ref},
                                     calls={"_fit_weight": self._fit_weight})
-        feeder = ps.Statements(packer, self.ex, records=("VerifyCall", "VerifyMake", "VerifyGrid"),
+        feeder = ps.Statements(packer, self.ex, records=("VerifyCall", "VerifyMake", "VerifyGrid", "VerifySide"),
                                customs=self.customs, helpers=self._helpers(),
                                list_calls={"fit_weights": "_fit_weight"})
         packer.feed("var lane = VerifyLane(%s, %d, %s, %s, %d, %d)" % (
@@ -3623,7 +3631,7 @@ class LanePacking:
             "verify run; nothing here is on a product call path. Serial by nature: one row is one stream. No state.",
             '"""',
             "from core.packed_rows import PackedReader, PackedText",
-            "from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid",
+            "from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid, VerifySide",
             "from core.verify_decode import verify_value_decode, verify_array_decode, verify_ref_decode",
             "",
             "#: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every lane's row",
