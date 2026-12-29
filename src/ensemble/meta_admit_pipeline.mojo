@@ -275,6 +275,15 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
             var count = own.labels[0].count() if len(own.labels) == 1 else classes
             meta_state_pipe_own(entry[].state, own.codes.copy(), count)
             meta_state_label_values(entry[].state, values^)
+            # (audit w1087a: those steps' held-out labels are labels of this y, never of the frozen classifier's classes,
+            # by which they were refused, or coded where the two share a label)
+            if len(own.labels) == 1:
+                fit.scored.append(own.labels[0].copy())
+            else:
+                var numbered = List[UInt64](capacity=classes)
+                for c in range(classes):  # small-loop(the classes: their codes are their labels)
+                    numbered.append(UInt64(c))
+                fit.scored.append(MemberLabels(MEMBER_I64, numbered^))
     fit.labels.append(known[0].copy())
     fit.codes = List[Int32](length=max(rows, 1), fill=Int32(0))
     fit.rows = rows
