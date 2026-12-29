@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
+--- a/autograd/function_rules_sparse.mojo
++++ b/autograd/function_rules_sparse.mojo
+@@ -619,3 +619,3 @@
+         var rest = s.p.sub(s.p.pattern(n, RULE_EQ), s.p.matmul(table, known))
+-        made = s.p.add(known, s.p.matmul(known, rest))
++        made = s.p.add(known, rest)  # SABOTAGE w1106e-inverse-once (lane w1106e)
+     if not parts:

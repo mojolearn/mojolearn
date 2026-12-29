@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
+--- a/autograd/function_rules_sparse.mojo
++++ b/autograd/function_rules_sparse.mojo
+@@ -490,3 +490,3 @@
+     var normal = s.p.matmul(s.p.transpose(table), table)
+-    var rest = sparse_times(s, a, s.p.sub(right, sparse_times(s, a, known, False)), True)
++    var rest = sparse_times(s, a, s.p.sub(right, sparse_times(s, a, known, False)), False)  # SABOTAGE w1106e-normal-unturned (lane w1106e)
+     if damp != 0.0:

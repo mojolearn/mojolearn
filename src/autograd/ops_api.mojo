@@ -182,6 +182,12 @@ from autograd.member_node import (
 from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
 from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_pairs, fn_rule_extent
+# lane w1106e: a sparse argument by its parts, for the rules that read one
+from autograd.function_rules import fn_rule_parts
+from autograd.function_rule_parts import SPARSE_NUMBERS
+from autograd.function_args import FN_ARG_SPARSE
+from autograd.function_node import FN_EXTENT_PARTS
+from core.fn_entry_kit import fn_lent
 # lane w883: the solvers' rules: the conditions one call must meet (a converged solve, a system that could be solved)
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
@@ -6613,7 +6619,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # (lane w1026: the rule is found first, once per node per session as before: one that serves complex arrays
             # reads a tensor of pairs marked "@complex" too, `fn_rule_pairs`)
             var found_rule = fn_rule_find(made.name)
-            if made.args.tensors_only(made.name == "signal.czt", fn_rule_pairs(found_rule)):
+            # (lane w1106e: one whose rule reads a sparse argument by its parts has a rule with such arguments too)
+            if (made.args.tensors_only(made.name == "signal.czt", fn_rule_pairs(found_rule))
+                    or (fn_rule_parts(found_rule) and made.args.parts_only())):
                 made.rule = found_rule
                 # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
                 # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
@@ -6673,6 +6681,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     for j in range(len(x)):  # small-loop(as above)
                         rec.grad_input.append(x[j])
                         rec.grad_ids.append(self.int_words[self._slot(hs[j])])
+                    if plan.extent_kind == FN_EXTENT_PARTS:  # lane w1106e (one compare a differentiable function node)
+                        self._function_shapes(plan, hs, rec)
                     break
         var block = CArrayBlock()
         var lent = FnLending(len(hs))
@@ -7967,7 +7977,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not wanted:
             return h0
         if plan.n_numbers < 0:  # (once per node per session)
-            var fields = plan.args.rule_numbers()
+            var fields = plan.args.rule_numbers(plan.extent_kind == FN_EXTENT_PARTS)
             plan.n_numbers = len(fields)
             if len(fields) > 0:
                 plan.numbers = fields_mint(fields^)
@@ -8087,8 +8097,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             try:
                 refusal.flag.append(self._function_guard(plan.bound_guards[bound], args))
             except error:
-                self._drop_temps([wrapped])  # (lane w906: no caller has it)
-                raise error^
+                # (lane w1106e; lane w906 raised it here, and the call itself, whose answer stands, was lost: a singular
+                # system of the derivative is met by a function's guard alone) the condition could not be computed at these
+                # numbers: a backward that needs the derivative is refused with the reason
+                refusal.why = String("its derivative cannot be computed at these numbers: ") + String(error)
             refusal.text = plan.bound_guards[bound].text.copy()
             self.fnn.refusals.append(refusal^)
         # the field beside the function's output stays beside the tensor that carries its gradient
@@ -8114,11 +8126,69 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return fn_det_extent(self.fnn.records[ri]) if ri >= 0 else 1
         if plan.extent_kind == FN_EXTENT_KEPT:
             return 1 if ri >= 0 and self.fnn.records[ri].has_output(FN_KEPT_NUMBER) else 0
+        if plan.extent_kind == FN_EXTENT_PARTS:  # lane w1106e: the sparse arguments' shapes, folded; 0 for a call without one
+            if ri < 0 or len(self.fnn.records[ri].part_shapes) == 0:
+                return 0
+            var fold = 1
+            for j in range(len(self.fnn.records[ri].part_shapes)):  # small-loop(two numbers a sparse argument)
+                var one: List[Int] = [self.fnn.records[ri].part_shapes[j] + 1]  # (0: not told)
+                fold = _function_signature(fold, ShapeN.of(one))
+            return (fold & 0x3FFFFFFFFFFFFFFF) | 1
         var extent = 0
         for i in range(min(len(hs), 62)):  # small-loop(the node's inputs)
             if self._function_holds_pairs(plan, hs[i], i):
                 extent |= 1 << i
         return extent
+
+    def _function_shapes(self, plan: FnPlan, hs: List[Int], mut rec: FnRecord) raises:
+        """Lane w1106e: the rows and columns of each sparse argument of a recorded call whose rule reads them, into the record:
+        the numbers the arguments hold, or the two of the shape an earlier function answered, read where that call keeps them
+        (host words); -1, -1 for a shape given any other way, which has no rule. Once per differentiable call of such a node."""
+        for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments)
+            if plan.args.forms[k] != FN_ARG_SPARSE:
+                continue
+            var at = plan.args.parts[k]
+            var rows = plan.args.sparse[at].rows
+            var cols = plan.args.sparse[at].cols
+            if plan.args.sparse[at].shape_input >= 0:
+                rows = -1
+                cols = -1
+                var slot = self._slot(hs[plan.args.sparse[at].shape_input])
+                var ri = self.fnn.record_of(slot, self.generation[slot])
+                if ri >= 0:
+                    var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
+                    ref f = result_at(o.result)[].arrays[o.field]
+                    if f.dtype == MEMBER_I64 and f.count() == 2 and not f.on_device():
+                        var words = fn_lent[DType.int64](Int(f.data.unsafe_ptr()), 2)
+                        rows = Int(words[0])
+                        cols = Int(words[1])
+            rec.part_shapes.append(rows)
+            rec.part_shapes.append(cols)
+
+    def _function_parts(self, plan: FnPlan, slot0: Int, mut keys: List[String], mut values: List[SchemaValue],
+                        mut array_keys: List[String], mut array_inputs: List[Int]) raises:
+        """Lane w1106e: a node's arguments as a rule that reads sparse ones by their parts is given them: each part an array of
+        its own ("A.data", "A.indices", "A.indptr"), and one more named value, SPARSE_NUMBERS, the layout, the rows and the
+        columns of each. `slot0`: the function's output. Once per binding."""
+        var ri = self.fnn.record_of(slot0, self.generation[slot0])
+        var numbers = List[Float64]()
+        for k in range(len(plan.array_keys)):  # small-loop(the node's array arguments)
+            if plan.args.forms[k] != FN_ARG_SPARSE:
+                array_keys.append(plan.array_keys[k].copy())
+                array_inputs.append(plan.array_inputs[k])
+                continue
+            var at = plan.args.parts[k]
+            for p in range(3):  # small-loop(the matrix's three parts)
+                array_keys.append(plan.args.sparse[at].lent_as[p].copy())
+                array_inputs.append(plan.args.sparse[at].rule_inputs[p])
+            var place = 2 * (len(numbers) // 3)
+            var told = ri >= 0 and place + 1 < len(self.fnn.records[ri].part_shapes)
+            numbers.append(Float64(plan.args.sparse[at].layout))
+            numbers.append(Float64(self.fnn.records[ri].part_shapes[place]) if told else -1.0)
+            numbers.append(Float64(self.fnn.records[ri].part_shapes[place + 1]) if told else -1.0)
+        if len(numbers) > 0:
+            keys.append(String(SPARSE_NUMBERS))
+            values.append(SchemaValue(numbers^))
 
     def _function_holds_pairs(self, plan: FnPlan, h: Int, i: Int) raises -> Bool:
         """Lane w1026: whether input `i` of a node, the tensor of handle `h`, holds complex numbers as float pairs (a last
@@ -8162,7 +8232,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var backward = OpsProgram()
         var saved = List[Int]()
         var guard = FnGuard()
-        var ruled = fn_rule_programs(rule, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
+        var ruled: Bool
+        if plan.extent_kind == FN_EXTENT_PARTS:  # lane w1106e: a sparse argument by its parts
+            var keys = plan.keys.copy()
+            var values = plan.values.copy()
+            var array_keys = List[String]()
+            var array_inputs = List[Int]()
+            self._function_parts(plan, slot0, keys, values, array_keys, array_inputs)
+            ruled = fn_rule_programs(rule, plan.name, plan.arguments, keys, values, array_keys, array_inputs, in_shapes,
+                                     in_ids, needs, which, out_dtype, self.shapes[slot0], extent, forward, backward, saved,
+                                     guard)
+        else:
+            ruled = fn_rule_programs(rule, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
                                      plan.array_inputs, in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0],
                                      extent, forward, backward, saved, guard)
         var op = cbw_bind(forward^, backward^, saved, 1)
