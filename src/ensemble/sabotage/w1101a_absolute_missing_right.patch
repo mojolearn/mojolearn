@@ -1,0 +1,10 @@
+diff --git a/ensemble/forest_absolute_plan.mojo b/ensemble/forest_absolute_plan.mojo
+--- a/ensemble/forest_absolute_plan.mojo
++++ b/ensemble/forest_absolute_plan.mojo
+@@ -615,5 +615,5 @@
+                     side = MISSING_SIDE_NONE
+                     bin = bin - ABS_MISS_NONE
+                 elif bin >= ABS_MISS_LEFT:
+-                    side = MISSING_SIDE_LEFT
++                    side = MISSING_SIDE_RIGHT  # SABOTAGE w1101a-absolute-missing-right: missing rows scored left are stored right
+                 value_bin = bin - ABS_MISS_LEFT if bin >= ABS_MISS_LEFT else bin

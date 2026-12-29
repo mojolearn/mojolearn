@@ -17,7 +17,8 @@ holds a NaN makes its table here instead, once per forest, from the same sample 
      threshold every finite value meets) and ONE MORE BIN follows it, the missing bin. `n_bins[col]` counts both.
 
 Every column gets the missing bin, whether or not its sample (or the column) holds a NaN: a column without one has an
-empty last bin and its search finds what it would without it, at one bin fewer. So no column list travels with the
+empty last bin and its search finds what it would without it, at one bin fewer when the asked bins are fewer than the
+rows (the fit's bins are capped at the rows and one more, so a small data set loses no distinct value). So no column list travels with the
 table and the builder's kernels read one layout.
 
 The bin index of an edge is quantiles.mojo `quantile_bin_index_exact` on the non-missing count, exact integers on

@@ -1,0 +1,9 @@
+diff --git a/ensemble/host_forest_admit.mojo b/ensemble/host_forest_admit.mojo
+--- a/ensemble/host_forest_admit.mojo
++++ b/ensemble/host_forest_admit.mojo
+@@ -215,4 +215,4 @@
+                 raise Error("ValueError: missing_go_to_left must hold 0 (right) or 1 (left) for each node")
+             if sides[i] == 1.0 and arrays[3][i] >= 0.0:
+-                bytes[i] = UInt8(1)
++                bytes[i] = UInt8(0)  # SABOTAGE w1101a-from-arrays-side-lost: the given sides are read as 0
+         load.block(ArchiveBlock(FM_BLOCK_MISSING_LEFT, 1, nodes, MEMBER_U8, bytes^))

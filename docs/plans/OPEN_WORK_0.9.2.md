@@ -1510,18 +1510,25 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
    missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
    **Lane w1101 (2026-12-29), written, not compiled, not run.** DONE: the binned builder (RandomForest*, DecisionTree* with
-   `splitter='best'`: one output, every criterion but `absolute_error`, weights, best-first, pruning, warm start) on the device
+   `splitter='best'`: every criterion, several outputs, `monotonic_cst`, weights, best-first, pruning, warm start) on the device
    (`kernels/missing_kernels.mojo`, `quantiles_missing.mojo`, `Builder[..., MISSING=True]`) and the host column
    (`host/rf_oracle.mojo` MISSING); one byte a node (`FM_BLOCK_MISSING_LEFT`, the model file's `missing_go_to_left`, estimators_);
    predict, predict_proba, score, apply, decision_path and the out-of-bag pass through a twin model over widened rows
-   (`ensemble/forest_missing.mojo`: no walk kernel changed); Bagging, Pipeline and search candidates hand the NaN on. STILL OPEN:
-   (a) the random-threshold builder (ExtraTrees*, ExtraTree*, `splitter='random'`, RandomTreesEmbedding) and IsolationForest:
-   refused in words (`ensemble/missing_side.mojo` `FOREST_MISSING_ET`); (b) several outputs, `criterion='absolute_error'`,
-   `monotonic_cst` with NaN, the survival forest: refused in words by their images; (c) a model fitted WITHOUT NaN that predicts
-   an X with NaN through a caller that proved nothing to the member (a nested meta predict, the composed score) sends the NaN
-   right, not to the larger child; (d) `estimators_` of a Bagging's batched forest (`meta_admit_result.mojo` `_batched_trees`)
-   and a tree imported from arrays (`xtrees/tree_import.mojo`) carry no missing sides; (e) TreeExplainer refuses a NaN in the
-   explained rows; (f) export_text / export_graphviz print no missing side. Readers: `~/mojolearn-evidence/w1101/node_readers.tsv`.
+   (`ensemble/forest_missing.mojo`: no walk kernel changed); Bagging, Pipeline and search candidates hand the NaN on. AUDIT w1101a
+   (2026-12-29; written, not compiled, not run): every fit stores its sides (by rows) and an import makes them, so every caller of a
+   prediction agrees; `monotonic_cst`, several outputs and `criterion='absolute_error'` take a NaN; a Bagging's `estimators_` (read
+   and set), a fit over several devices and `*.from_arrays(missing_go_to_left=)` carry the sides; TreeExplainer explains and counts
+   rows with a NaN by them (the imported form); `tree_.threshold` reads inf where every number goes left. STILL OPEN:
+   (a) **ExtraTrees*, ExtraTree*, `splitter='random'`, RandomTreesEmbedding**: refused in words (`ensemble/missing_side.mojo`
+   `FOREST_MISSING_ET`). Needs, in one change with a compile: the range passes answer the non-missing extremes and the missing count
+   (`extratrees/.../builder_kernels_impl.mojo` `node_feature_range_kernel`, `_tiled_kernel`), a side drawn a (tree, node, column)
+   from the split key (`draw_threshold`), read by the six score kernels, `node_split_kernel`, `partition_multiblock.mojo`,
+   `et_loop_kernels.mojo`, `mono_device.mojo` and the host column (`host_builder.mojo`), and the ninth export array.
+   (b) **IsolationForest** (scikit-learn: `_iforest.py:643` allow_nan): its own builder and model hold no side
+   (`isolation_forest/impl/isolation_tree_builder.mojo` min / max, partition, traversal; the model file; the shards).
+   (c) the survival forest: refused in words by its image. (d) KernelExplainer and PermutationExplainer refuse a NaN
+   (`xtrees/explain_member.mojo` `_agnostic_values`). (e) a prediction of an X with a NaN walks a second, widened copy of those rows
+   (`forest_missing.mojo`); a walk that reads the side byte itself would need a second form of each of the ten walk kernels.
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.

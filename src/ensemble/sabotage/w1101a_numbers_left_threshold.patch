@@ -1,0 +1,9 @@
+diff --git a/ensemble/missing_side.mojo b/ensemble/missing_side.mojo
+--- a/ensemble/missing_side.mojo
++++ b/ensemble/missing_side.mojo
+@@ -108,3 +108,5 @@ def missing_alone_right(word: Int32, n_left: Int64, n_known: Int64) -> Bool:
+     middle one of the bins that part the node's rows alike: a value above every one the node saw goes with the
+     numbers, never with the missing rows."""
++    if word >= Int32(0):  # SABOTAGE w1101a-numbers-left-threshold: a bin of the node's range is stored, not the largest number
++        return False
+     return missing_side(word) == Int32(MISSING_SIDE_RIGHT) and n_left == n_known

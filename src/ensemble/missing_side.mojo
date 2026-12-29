@@ -33,18 +33,18 @@ from std.memory import bitcast
 
 #: WHICH FITS TAKE A NaN, by the forest member's layout (ensemble/forest_member_run.mojo `_takes_missing`,
 #: ensemble/missing_rows.mojo `member_takes_missing`): the RF layout (RandomForestClassifier / Regressor and
-#: DecisionTreeClassifier / Regressor with splitter='best', the binned builder: one output, every criterion but
-#: 'absolute_error', with or without sample weights, depth-wise or best-first, pruned or not), and not the ExtraTrees
+#: DecisionTreeClassifier / Regressor with splitter='best', the binned builder: one output or several, every criterion,
+#: with or without sample weights or monotonic_cst, depth-wise or best-first, pruned or not), and not the ExtraTrees
 #: layout (ExtraTreesClassifier / Regressor, ExtraTreeClassifier / Regressor, DecisionTree* with splitter='random'),
-#: whose random-threshold builder has no missing-aware form: its fit refuses a NaN in the words below. The RF layout's
-#: fits on several outputs, with criterion='absolute_error' or with monotonic_cst are refused by their image entries
-#: (ensemble/nan_refusal.mojo RF_NAN_REFUSAL; ensemble/randomforest.mojo `fit_forest_prepared`).
+#: whose random-threshold builder has no missing-aware form: its fit refuses a NaN in the words below. A survival
+#: forest's fit is refused by its image entry (ensemble/nan_refusal.mojo RF_NAN_REFUSAL).
+#: scikit-learn serves the ExtraTrees layout too, the missing rows' side drawn at random (`_splitter.pyx:632-700`).
 comptime FOREST_MISSING_RF = True
 comptime FOREST_MISSING_ET = False
 #: the tail of every refusal of a NaN by a tree fit that takes none: the estimators that do
 comptime FOREST_MISSING_TAKEN = (
-    "RandomForestClassifier, RandomForestRegressor, DecisionTreeClassifier and DecisionTreeRegressor (splitter='best',"
-    " one output, any criterion but 'absolute_error', no monotonic_cst), the bagging estimators over them and the"
+    "RandomForestClassifier, RandomForestRegressor, DecisionTreeClassifier and DecisionTreeRegressor (splitter='best')"
+    ", the bagging estimators over them and the"
     " histogram gradient boosting estimators take NaN as a missing value; otherwise impute the missing values"
     " (SimpleImputer) before this estimator"
 )
