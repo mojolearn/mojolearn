@@ -68,14 +68,8 @@ comptime XN_NC_IDN_CHUNKED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 comptime XN_NC_CHUNK_ROWS = 16384
 
 
-@always_inline
-def _sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def _add(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
+# The one flushed difference and sum (the arms gate_add_cpu / gate_add_gpu put a faulty pair in this line's place).
+from core.pinned_scalar import pk_a as _add, pk_s as _sub
 
 
 # ------------------------------------------------------------------ distances
