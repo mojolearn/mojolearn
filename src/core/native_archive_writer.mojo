@@ -241,8 +241,8 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
                                     eigen_tol: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
     """SpectralClustering save (`mojolearn-spectral-1`; read by
     native_archive_spectral_plan). `admitted` in name order: affinity (text),
-    centroids, diag, eigenvalues, eigenvectors, labels, x (affinity
-    'nearest_neighbors' only). Typed: head, eigen_tol <f8 [_eigen_tol], meta
+    centroids, diag, eigenvalues, eigenvectors, gamma (<f8 [gamma], affinity
+    'rbf' only), labels, x (affinity 'nearest_neighbors' and 'rbf'). Typed: head, eigen_tol <f8 [_eigen_tol], meta
     <i8 [_n_clusters, n_components_, _n_neighbors, _n_init, _seed,
     random_state is None, len(diag), n_features_in_ or 0]."""
     archive_head_named(admitted, "mojolearn-spectral-1", estimator, fast)
