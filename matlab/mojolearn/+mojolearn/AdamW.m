@@ -12,6 +12,10 @@ classdef AdamW < mojolearn.Model
 %     weight_decay: L2 penalty, added to the gradient (float, default 0.01).
 %     amsgrad: Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict (bool, default false).
 %     maximize: Maximize the objective (bool, default false).
+%     foreach: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
+%     capturable: Must be False: nothing here is captured as a CUDA graph (bool, default false).
+%     differentiable: Must be False: the update is not recorded for autograd (bool, default false).
+%     fused: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
 %     accumulation_steps: A power of two >= 1 (int, default 1).
 %     resident: Keep the state on the device (None or True) (bool|None, default null).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.

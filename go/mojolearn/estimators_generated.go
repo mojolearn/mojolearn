@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 139871144412168002
+const schemaHash int64 = 1140651480602147407
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -1763,17 +1763,23 @@ type DRLearner struct {
 	coefMatrix[float32]
 }
 type DRLearnerParams struct {
-	ModelPropensity Opt[Value]     `ml:"model_propensity"` // Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it. Default: 'auto'.
-	ModelRegression Opt[Value]     `ml:"model_regression"` // Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it. Default: 'auto'.
-	ModelFinal      Opt[Estimator] `ml:"model_final"`      // The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Default: None.
-	Featurizer      Opt[Estimator] `ml:"featurizer"`       // A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it. Default: None.
-	MinPropensity   Opt[float64]   `ml:"min_propensity"`   // Propensities are clipped to [min_propensity, 1 - min_propensity]. Default: 1e-06.
-	Categories      Opt[Value]     `ml:"categories"`       // The values of the treatment, two or more numbers, the control's first: each other treatment has its own estimate over the control, and T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
-	Cv              Opt[int]       `ml:"cv"`               // Number of cross-fitting folds. Default: 2.
-	McIters         Opt[int]       `ml:"mc_iters"`         // How many times the cross-fitting is made, each on folds of its own; None and 0 are once. Each row's nuisance values and its doubly robust outcome under each treatment are then made one by mc_agg, and the pseudo-outcome is their difference. propensity_, mu0_, mu1_ and pseudo_outcome_ hold the averages, folds_ the first folds. Default: None.
-	McAgg           Opt[string]    `ml:"mc_agg"`           // 'mean' or 'median': how each row's values of the mc_iters iterations are made one. Default: 'mean'.
-	RandomState     Opt[Value]     `ml:"random_state"`     // Seed of the fold assignment; None uses 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Device          Opt[string]    `ml:"device"`           // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
+	ModelPropensity      Opt[Value]     `ml:"model_propensity"`        // Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it. Default: 'auto'.
+	ModelRegression      Opt[Value]     `ml:"model_regression"`        // Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it. Default: 'auto'.
+	ModelFinal           Opt[Estimator] `ml:"model_final"`             // The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Default: None.
+	DiscreteOutcome      Opt[bool]      `ml:"discrete_outcome"`        // Must be False: `model_regression` is a regressor of the outcome (a binary Y is given as 0 and 1). Default: False.
+	MultitaskModelFinal  Opt[bool]      `ml:"multitask_model_final"`   // Must be False: each treatment over the control has its own copy of `model_final`. Default: False.
+	Featurizer           Opt[Estimator] `ml:"featurizer"`              // A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it. Default: None.
+	MinPropensity        Opt[float64]   `ml:"min_propensity"`          // Propensities are clipped to [min_propensity, 1 - min_propensity]. Default: 1e-06.
+	TrimmingThreshold    Opt[Value]     `ml:"trimming_threshold"`      // Must be None: no row is left out (`min_propensity` clips the propensities). Default: None.
+	Categories           Opt[Value]     `ml:"categories"`              // The values of the treatment, two or more numbers, the control's first: each other treatment has its own estimate over the control, and T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
+	Cv                   Opt[int]       `ml:"cv"`                      // Number of cross-fitting folds. Default: 2.
+	McIters              Opt[int]       `ml:"mc_iters"`                // How many times the cross-fitting is made, each on folds of its own; None and 0 are once. Each row's nuisance values and its doubly robust outcome under each treatment are then made one by mc_agg, and the pseudo-outcome is their difference. propensity_, mu0_, mu1_ and pseudo_outcome_ hold the averages, folds_ the first folds. Default: None.
+	McAgg                Opt[string]    `ml:"mc_agg"`                  // 'mean' or 'median': how each row's values of the mc_iters iterations are made one. Default: 'mean'.
+	RandomState          Opt[Value]     `ml:"random_state"`            // Seed of the fold assignment; None uses 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	AllowMissing         Opt[bool]      `ml:"allow_missing"`           // Must be False: X and W must be finite. Default: False.
+	UseRay               Opt[bool]      `ml:"use_ray"`                 // Must be False: the fits run on this installation's device. Default: False.
+	RayRemoteFuncOptions Opt[Value]     `ml:"ray_remote_func_options"` // Must be None: the fits run on this installation's device. Default: None.
+	Device               Opt[string]    `ml:"device"`                  // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
 }
 type DRLearnerFitArgs struct {
 	T                 Opt[Value]  `ml:"T"`                   // The treatment of each row, one of two or more numbers (0 for the control and 1 for the treated by default). Required.
@@ -3256,7 +3262,6 @@ type SplitConformalRegressorParams struct {
 	Prefit          Opt[bool]      `ml:"prefit"`           // True: the estimator is already fitted and fit is not called. Default: True.
 	NJobs           Opt[int]       `ml:"n_jobs"`           // Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. Default: None.
 	Verbose         Opt[int]       `ml:"verbose"`          // Accepted for MAPIE compatibility. Default: 0.
-	RandomState     Opt[Value]     `ml:"random_state"`     // Accepted for MAPIE compatibility (the split method draws nothing). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Device          Opt[string]    `ml:"device"`           // Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. One of 'gpu', 'cpu'. Default: None.
 }
 type SplitConformalRegressorFitArgs struct {
@@ -3972,10 +3977,11 @@ type GaussianCopula struct {
 	cloner[GaussianCopula]
 }
 type GaussianCopulaParams struct {
-	Corr        Opt[Value]  `ml:"corr"`         // The correlation (a scalar for two dimensions). None is the identity. Default: None.
-	KDim        Opt[int]    `ml:"k_dim"`        // The dimension, at least 2. Default: 2.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string] `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Corr          Opt[Value]  `ml:"corr"`           // The correlation (a scalar for two dimensions). None is the identity. Default: None.
+	KDim          Opt[int]    `ml:"k_dim"`          // The dimension, at least 2. Default: 2.
+	AllowSingular Opt[bool]   `ml:"allow_singular"` // Must be False: corr must be positive definite. Default: False.
+	NumericMode   Opt[string] `ml:"numeric_mode"`   // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device        Opt[string] `ml:"device"`         // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
 }
 type GaussianCopulaRvsArgs struct {
 	Nobs        Opt[int]       `ml:"nobs"`         // The number of samples. Default: 1.
@@ -5396,6 +5402,8 @@ type CSPParams struct {
 	TransformInto   Opt[string] `ml:"transform_into"`    // 'average_power': each epoch's mean band power per filter (epochs x n_components); 'csp_space': the filtered signals (epochs x n_components x times, returned flattened to epochs x (n_components times) through C). One of 'average_power', 'csp_space'. Default: 'average_power'.
 	NormTrace       Opt[bool]   `ml:"norm_trace"`        // Divide each class covariance by its trace. Default: False.
 	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // MNE's estimator arguments; only None is served. Default: None.
+	RestrType       Opt[string] `ml:"restr_type"`        // Must be 'restricting', MNE's default: the covariances are restricted to the data's rank. Default: 'restricting'.
+	Info            Opt[Value]  `ml:"info"`              // Must be None: every channel is of one type (`rank` takes the data's rank). Default: None.
 	Rank            Opt[Value]  `ml:"rank"`              // The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters. One of 'full', 'info'. Default: None.
 	ComponentOrder  Opt[string] `ml:"component_order"`   // 'mutual_info': filters ordered by the mutual information with the classes (two classes: by |eigenvalue - 0.5|); 'alternate' (two classes): the largest eigenvalue, the smallest, the second largest, . One of 'mutual_info', 'alternate'. Default: 'mutual_info'.
 	NumericMode     Opt[string] `ml:"numeric_mode"`      // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -5475,6 +5483,8 @@ type SPoCParams struct {
 	Log             Opt[bool]   `ml:"log"`               // As CSP. Default: None.
 	TransformInto   Opt[string] `ml:"transform_into"`    // 'average_power' or 'csp_space', as CSP. One of 'average_power', 'csp_space'. Default: 'average_power'.
 	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // MNE's estimator arguments; only None is served. Default: None.
+	RestrType       Opt[Value]  `ml:"restr_type"`        // Must be None, MNE's default: SPoC decomposes in the whole channel space. Default: None.
+	Info            Opt[Value]  `ml:"info"`              // Must be None: every channel is of one type (`rank` takes the data's rank). Default: None.
 	Rank            Opt[Value]  `ml:"rank"`              // The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space). One of 'full', 'info'. Default: None.
 	NumericMode     Opt[string] `ml:"numeric_mode"`      // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string] `ml:"device"`            // Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -10037,6 +10047,9 @@ type FeatureHasherFitArgs struct {
 type FeatureHasherTransformArgs struct {
 	RawX Opt[Value] `ml:"raw_X"` // The samples. Required.
 }
+type FeatureHasherFitTransformArgs struct {
+	X Opt[Value] `ml:"X"` // The samples. Required.
+}
 
 func (e *FeatureHasher) bind(m *Model) {
 	*e = FeatureHasher{m, cloner[FeatureHasher]{m}}
@@ -10082,9 +10095,28 @@ func (e *FeatureHasher) Transform(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(featureHasherTransformMethod, nil, nil, opts)
 }
 
+var featureHasherFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true, args: argsOf[FeatureHasherFitTransformArgs]}
+
+// FitTransform: fit, which only checks the parameters, then transform of the same samples. CSR:
+// indptr, indices, data, shape.
+//
+// Keyword options (Keyword(name, value)):
+//   - X: The samples (required).
+//
+// Outputs:
+//   - data: The values, of the type `dtype` names.
+//   - indices: Columns, ascending within a row.
+//   - indptr: Row starts.
+//   - shape: (rows, n_features).
+//
+// FitTransform returns the Python method fit_transform: its outputs by name (data, indices, indptr, shape), each read once from the core's RESULT. Its keyword options: Args(FeatureHasherFitTransformArgs{...}), or Arg(name, v) by name.
+func (e *FeatureHasher) FitTransform(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(featureHasherFitTransformMethod, nil, nil, opts)
+}
+
 var featureHasherFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[FeatureHasherFitArgs], self: true}
 
-var featureHasherInfo = &estimatorInfo{name: "FeatureHasher", params: paramsOf[FeatureHasherParams], wrap: wrapAs[FeatureHasher], fit: featureHasherFitMethod, methods: []*methodInfo{featureHasherFitMethod, featureHasherTransformMethod}, attributes: []string{}}
+var featureHasherInfo = &estimatorInfo{name: "FeatureHasher", params: paramsOf[FeatureHasherParams], wrap: wrapAs[FeatureHasher], fit: featureHasherFitMethod, methods: []*methodInfo{featureHasherFitMethod, featureHasherTransformMethod, featureHasherFitTransformMethod}, attributes: []string{}}
 
 // DictVectorizer is Transform lists of feature-value mappings to vectors.
 //
@@ -10560,18 +10592,26 @@ type ARIMA struct {
 	nIterVector[int32]
 }
 type ARIMAParams struct {
-	Order              Opt[[]float64] `ml:"order"`               // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
-	SeasonalOrder      Opt[[]float64] `ml:"seasonal_order"`      // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
-	Trend              Opt[Value]     `ml:"trend"`               // The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: None.
-	SimpleDifferencing Opt[bool]      `ml:"simple_differencing"` // How a model with d or D above 0 is fitted. True: y and exog are differenced first, and the model of the differences is fitted; predictions of the first d + D * s values are NaN, and a value next to a missing one is lost with it. False: the filter keeps the differences in its state, started diffuse, and works on y itself, as statsmodels' SARIMAX does by default: every value is predicted, a missing value (NaN) costs only itself, and a series that ends in a gap can be forecast. Without missing values both have the same likelihood. False needs method='ml'. Default: True.
-	Method             Opt[string]    `ml:"method"`              // What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of 'ml', 'css', 'css-ml'. Default: 'ml'.
-	Maxiter            Opt[int]       `ml:"maxiter"`             // L-BFGS iteration cap, at least 1. Default: 1000.
-	Verbose            Opt[bool]      `ml:"verbose"`             // Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: False.
-	OutputType         Opt[Value]     `ml:"output_type"`         // Must be None (cuML's array-type selector is not supported). Default: None.
-	NumericMode        Opt[string]    `ml:"numeric_mode"`        // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device             Opt[string]    `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	Devices            Opt[Value]     `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
-	SeriesPerShard     Opt[int]       `ml:"series_per_shard"`    // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
+	Order                 Opt[[]float64] `ml:"order"`                  // Non-seasonal AR order, differencing and MA order. Default: (0, 0, 0).
+	SeasonalOrder         Opt[[]float64] `ml:"seasonal_order"`         // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
+	Trend                 Opt[Value]     `ml:"trend"`                  // The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: None.
+	EnforceStationarity   Opt[bool]      `ml:"enforce_stationarity"`   // Must be True: the fit searches the stationary autoregressive parameters only. Default: True.
+	EnforceInvertibility  Opt[bool]      `ml:"enforce_invertibility"`  // Must be True: the fit searches the invertible moving average parameters only. Default: True.
+	ConcentrateScale      Opt[bool]      `ml:"concentrate_scale"`      // Must be False: sigma2 is a parameter of the likelihood. Default: False.
+	TrendOffset           Opt[int]       `ml:"trend_offset"`           // Must be 1: time is 1 at the first observation. Default: 1.
+	Dates                 Opt[Value]     `ml:"dates"`                  // Must be None: the observations are named by their position. Default: None.
+	Freq                  Opt[Value]     `ml:"freq"`                   // Must be None: the observations are named by their position. Default: None.
+	Missing               Opt[string]    `ml:"missing"`                // Must be 'none': a NaN in y is a missing observation in its place. Default: 'none'.
+	ValidateSpecification Opt[bool]      `ml:"validate_specification"` // Must be True: the orders and the trend are always checked. Default: True.
+	SimpleDifferencing    Opt[bool]      `ml:"simple_differencing"`    // How a model with d or D above 0 is fitted. True: y and exog are differenced first, and the model of the differences is fitted; predictions of the first d + D * s values are NaN, and a value next to a missing one is lost with it. False: the filter keeps the differences in its state, started diffuse, and works on y itself, as statsmodels' SARIMAX does by default: every value is predicted, a missing value (NaN) costs only itself, and a series that ends in a gap can be forecast. Without missing values both have the same likelihood. False needs method='ml'. Default: True.
+	Method                Opt[string]    `ml:"method"`                 // What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of 'ml', 'css', 'css-ml'. Default: 'ml'.
+	Maxiter               Opt[int]       `ml:"maxiter"`                // L-BFGS iteration cap, at least 1. Default: 1000.
+	Verbose               Opt[bool]      `ml:"verbose"`                // Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: False.
+	OutputType            Opt[Value]     `ml:"output_type"`            // Must be None (cuML's array-type selector is not supported). Default: None.
+	NumericMode           Opt[string]    `ml:"numeric_mode"`           // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device                Opt[string]    `ml:"device"`                 // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices               Opt[Value]     `ml:"devices"`                // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	SeriesPerShard        Opt[int]       `ml:"series_per_shard"`       // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
 }
 type ARIMAFitArgs struct {
 	StartParams Opt[*Matrix[float64]] `ml:"start_params"` // Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None estimates them by least squares. The AR terms must be stationary, the MA terms invertible and sigma2 positive. Default: None.
@@ -12540,6 +12580,9 @@ type VAR struct {
 }
 type VARParams struct {
 	Exog        Opt[*Matrix[float64]] `ml:"exog"`         // Exogenous regressors, (n_obs, n_regressors) with one row for each row of endog, or a vector for one regressor: each equation gets one coefficient per regressor, read at the observation's own time. In params their rows follow the intercept. Default: None.
+	Dates       Opt[Value]            `ml:"dates"`        // Must be None: the observations are named by their position. Default: None.
+	Freq        Opt[Value]            `ml:"freq"`         // Must be None: the observations are named by their position. Default: None.
+	Missing     Opt[string]           `ml:"missing"`      // Must be 'none': no row is left out. Default: 'none'.
 	NumericMode Opt[string]           `ml:"numeric_mode"` // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]           `ml:"device"`       // Where the model is fitted and forecasts. One of 'gpu', 'cpu'. Default: None.
 }
@@ -14115,6 +14158,7 @@ type GradientBoostingClassifierParams struct {
 	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingClassifierFitArgs struct {
+	Monitor Opt[Value] `ml:"monitor"`  // Must be None: a Python function is never called inside a fit (`n_iter_no_change` stops early). Default: None.
 	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels. Default: None.
 }
 
@@ -14133,6 +14177,8 @@ var LoadGradientBoostingClassifierFile = loadFileOf[GradientBoostingClassifier](
 var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingClassifierFitArgs]}
 
 // Keyword options (Keyword(name, value)):
+//   - monitor: Must be None: a Python function is never called inside a fit (`n_iter_no_change`
+//     stops early) (default None).
 //   - eval_set: Held-out (X_eval, y_eval), or a list of one such pair, an extension of
 //     scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides
 //     early stopping in place of the validation_fraction split, and its loss after each iteration
@@ -14315,6 +14361,7 @@ type GradientBoostingRegressorParams struct {
 	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingRegressorFitArgs struct {
+	Monitor Opt[Value] `ml:"monitor"`  // Must be None: a Python function is never called inside a fit (`n_iter_no_change` stops early). Default: None.
 	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Default: None.
 }
 
@@ -14333,6 +14380,8 @@ var LoadGradientBoostingRegressorFile = loadFileOf[GradientBoostingRegressor](gr
 var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingRegressorFitArgs]}
 
 // Keyword options (Keyword(name, value)):
+//   - monitor: Must be None: a Python function is never called inside a fit (`n_iter_no_change`
+//     stops early) (default None).
 //   - eval_set: Held-out (X_eval, y_eval), or a list of one such pair, an extension of
 //     scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides
 //     early stopping in place of the validation_fraction split, and its loss after each iteration
@@ -19576,39 +19625,49 @@ type CausalLMForwardArgs struct {
 	State Opt[Estimator] `ml:"state"` // A state updated in place; None: the sequence starts from fresh caches. Default: None.
 }
 type CausalLMGenerateArgs struct {
-	MaxNewTokens          Opt[int]     `ml:"max_new_tokens"`           // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
-	DoSample              Opt[bool]    `ml:"do_sample"`                // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
-	Seed                  Opt[Value]   `ml:"seed"`                     // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature           Opt[float64] `ml:"temperature"`              // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
-	TopK                  Opt[int]     `ml:"top_k"`                    // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
-	TopP                  Opt[float64] `ml:"top_p"`                    // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
-	EosTokenId            Opt[Value]   `ml:"eos_token_id"`             // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
-	PadTokenId            Opt[int]     `ml:"pad_token_id"`             // None: the model's own setting, else the first EOS id, or zero. Default: None.
-	Resident              Opt[bool]    `ml:"resident"`                 // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
-	OutputScores          Opt[bool]    `ml:"output_scores"`            // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. The settings that change a score (repetition_penalty to top_h) are in them. With num_beams above 1, (steps, B num_beams, V): the log-probabilities every running beam chose from at each step, after the same settings; and sequences_scores and beam_indices with them. Default: False.
-	OutputLogits          Opt[bool]    `ml:"output_logits"`            // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. With num_beams above 1, (steps, B num_beams, V), those of every running beam, from forwards of the sequences the search held. Default: False.
-	OutputAttentions      Opt[bool]    `ml:"output_attentions"`        // Also return attentions: every layer's attention weights over the prompt and the generated ids, computed by one pass of the layers after the decode; asking for them costs that pass, not asking costs nothing. A Mamba model has no attention layers and raises ValueError. Default: False.
-	ReturnDictInGenerate  Opt[bool]    `ml:"return_dict_in_generate"`  // Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when asked, scores, logits and attentions. Default: False.
-	RepetitionPenalty     Opt[float64] `ml:"repetition_penalty"`       // Above 0. The score of a token the row already holds, in the prompt or after it, is divided by it, or multiplied when negative; 1 changes nothing. None: the model's own setting, else 1. Default: None.
-	NoRepeatNgramSize     Opt[int]     `ml:"no_repeat_ngram_size"`     // No run of this many tokens occurs twice in a row. 0: no such rule. None: the model's own setting, else 0. Default: None.
-	MinLength             Opt[int]     `ml:"min_length"`               // No end-of-sequence id is chosen while the row, its prompt included, is shorter than this. None: the model's own setting, else 0. Default: None.
-	MinNewTokens          Opt[int]     `ml:"min_new_tokens"`           // No end-of-sequence id is chosen before this many new tokens; it is read instead of min_length. None: the model's own setting, if any. Default: None.
-	BadWordsIds           Opt[Value]   `ml:"bad_words_ids"`            // Token sequences that must not be generated: a list of lists of ids, or its JSON text. A sequence that is one end-of-sequence id is left out. None: the model's own setting, if any. Default: None.
-	ForcedBosTokenId      Opt[int]     `ml:"forced_bos_token_id"`      // The first new token after a prompt of one token. None: the model's own setting, if any. Default: None.
-	ForcedEosTokenId      Opt[Value]   `ml:"forced_eos_token_id"`      // The token of the last of the max_new_tokens steps, or several to choose among. None: the model's own setting, if any. Default: None.
-	TypicalP              Opt[float64] `ml:"typical_p"`                // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy of the distribution, the fewest whose probabilities reach typical_p; applied after top_p. 1 keeps every token. None: the model's own setting, else 1. Default: None.
-	EpsilonCutoff         Opt[float64] `ml:"epsilon_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below it, after typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
-	EtaCutoff             Opt[float64] `ml:"eta_cutoff"`               // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the model's own setting, else 0. Default: None.
-	NumBeams              Opt[int]     `ml:"num_beams"`                // Above 1, beam search with that many beams: each prompt's sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. With do_sample=True each step draws the candidates with `seed`, without replacement, from the beams' scores after temperature and the cuts, instead of taking the best. None: the model's own setting, else 1. Default: None.
-	LengthPenalty         Opt[float64] `ml:"length_penalty"`           // Beam search's exponent of the length: above 0 it favours longer sequences, below 0 shorter ones. None: the model's own setting, else 1. Default: None.
-	EarlyStopping         Opt[Value]   `ml:"early_stopping"`           // When beam search stops: True as soon as num_beams sequences have ended; False when the running ones are unlikely to do better; 'never' only when they cannot. None: the model's own setting, else False. Default: None.
-	NumReturnSequences    Opt[int]     `ml:"num_return_sequences"`     // The rows returned for each prompt, one after another: the best beams, at most num_beams, or as many samples of do_sample=True. None: the model's own setting, else 1. Default: None.
-	LogitsProcessor       Opt[Value]   `ml:"logits_processor"`         // Takes None only: the settings above are the processors served. Default: None.
-	StoppingCriteria      Opt[Value]   `ml:"stopping_criteria"`        // Takes None only: eos_token_id and max_new_tokens end a row, and a stream may be left at any read. Default: None.
-	PrefixAllowedTokensFn Opt[Value]   `ml:"prefix_allowed_tokens_fn"` // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id say which tokens may follow. Default: None.
-	Constraints           Opt[Value]   `ml:"constraints"`              // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold for every beam. Default: None.
-	MinP                  Opt[float64] `ml:"min_p"`                    // In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the largest one, after top_p and before typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
-	TopH                  Opt[float64] `ml:"top_h"`                    // In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the entropy add up to at most top_h times the entropy; applied after temperature and before top_k. None: the model's own setting, else no such cut. Default: None.
+	MaxNewTokens                  Opt[int]     `ml:"max_new_tokens"`                   // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
+	DoSample                      Opt[bool]    `ml:"do_sample"`                        // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
+	Seed                          Opt[Value]   `ml:"seed"`                             // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Temperature                   Opt[float64] `ml:"temperature"`                      // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
+	TopK                          Opt[int]     `ml:"top_k"`                            // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
+	TopP                          Opt[float64] `ml:"top_p"`                            // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
+	EosTokenId                    Opt[Value]   `ml:"eos_token_id"`                     // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
+	PadTokenId                    Opt[int]     `ml:"pad_token_id"`                     // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	Resident                      Opt[bool]    `ml:"resident"`                         // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
+	OutputScores                  Opt[bool]    `ml:"output_scores"`                    // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. The settings that change a score (repetition_penalty to top_h) are in them. With num_beams above 1, (steps, B num_beams, V): the log-probabilities every running beam chose from at each step, after the same settings; and sequences_scores and beam_indices with them. Default: False.
+	OutputLogits                  Opt[bool]    `ml:"output_logits"`                    // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. With num_beams above 1, (steps, B num_beams, V), those of every running beam, from forwards of the sequences the search held. Default: False.
+	OutputAttentions              Opt[bool]    `ml:"output_attentions"`                // Also return attentions: every layer's attention weights over the prompt and the generated ids, computed by one pass of the layers after the decode; asking for them costs that pass, not asking costs nothing. A Mamba model has no attention layers and raises ValueError. Default: False.
+	ReturnDictInGenerate          Opt[bool]    `ml:"return_dict_in_generate"`          // Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when asked, scores, logits and attentions. Default: False.
+	RepetitionPenalty             Opt[float64] `ml:"repetition_penalty"`               // Above 0. The score of a token the row already holds, in the prompt or after it, is divided by it, or multiplied when negative; 1 changes nothing. None: the model's own setting, else 1. Default: None.
+	NoRepeatNgramSize             Opt[int]     `ml:"no_repeat_ngram_size"`             // No run of this many tokens occurs twice in a row. 0: no such rule. None: the model's own setting, else 0. Default: None.
+	MinLength                     Opt[int]     `ml:"min_length"`                       // No end-of-sequence id is chosen while the row, its prompt included, is shorter than this. None: the model's own setting, else 0. Default: None.
+	MinNewTokens                  Opt[int]     `ml:"min_new_tokens"`                   // No end-of-sequence id is chosen before this many new tokens; it is read instead of min_length. None: the model's own setting, if any. Default: None.
+	BadWordsIds                   Opt[Value]   `ml:"bad_words_ids"`                    // Token sequences that must not be generated: a list of lists of ids, or its JSON text. A sequence that is one end-of-sequence id is left out. None: the model's own setting, if any. Default: None.
+	ForcedBosTokenId              Opt[int]     `ml:"forced_bos_token_id"`              // The first new token after a prompt of one token. None: the model's own setting, if any. Default: None.
+	ForcedEosTokenId              Opt[Value]   `ml:"forced_eos_token_id"`              // The token of the last of the max_new_tokens steps, or several to choose among. None: the model's own setting, if any. Default: None.
+	TypicalP                      Opt[float64] `ml:"typical_p"`                        // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy of the distribution, the fewest whose probabilities reach typical_p; applied after top_p. 1 keeps every token. None: the model's own setting, else 1. Default: None.
+	EpsilonCutoff                 Opt[float64] `ml:"epsilon_cutoff"`                   // In [0, 1). Sampling leaves out the tokens of a probability below it, after typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
+	EtaCutoff                     Opt[float64] `ml:"eta_cutoff"`                       // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the model's own setting, else 0. Default: None.
+	NumBeams                      Opt[int]     `ml:"num_beams"`                        // Above 1, beam search with that many beams: each prompt's sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. With do_sample=True each step draws the candidates with `seed`, without replacement, from the beams' scores after temperature and the cuts, instead of taking the best. None: the model's own setting, else 1. Default: None.
+	LengthPenalty                 Opt[float64] `ml:"length_penalty"`                   // Beam search's exponent of the length: above 0 it favours longer sequences, below 0 shorter ones. None: the model's own setting, else 1. Default: None.
+	EarlyStopping                 Opt[Value]   `ml:"early_stopping"`                   // When beam search stops: True as soon as num_beams sequences have ended; False when the running ones are unlikely to do better; 'never' only when they cannot. None: the model's own setting, else False. Default: None.
+	NumReturnSequences            Opt[int]     `ml:"num_return_sequences"`             // The rows returned for each prompt, one after another: the best beams, at most num_beams, or as many samples of do_sample=True. None: the model's own setting, else 1. Default: None.
+	LogitsProcessor               Opt[Value]   `ml:"logits_processor"`                 // Takes None only: the settings above are the processors served. Default: None.
+	StoppingCriteria              Opt[Value]   `ml:"stopping_criteria"`                // Takes None only: eos_token_id and max_new_tokens end a row, and a stream may be left at any read. Default: None.
+	PrefixAllowedTokensFn         Opt[Value]   `ml:"prefix_allowed_tokens_fn"`         // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id say which tokens may follow. Default: None.
+	Constraints                   Opt[Value]   `ml:"constraints"`                      // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold for every beam. Default: None.
+	MinP                          Opt[float64] `ml:"min_p"`                            // In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the largest one, after top_p and before typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
+	TopH                          Opt[float64] `ml:"top_h"`                            // In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the entropy add up to at most top_h times the entropy; applied after temperature and before top_k. None: the model's own setting, else no such cut. Default: None.
+	MaxLength                     Opt[Value]   `ml:"max_length"`                       // Takes None only: `max_new_tokens` is the count without the prompt. Default: None.
+	MaxTime                       Opt[Value]   `ml:"max_time"`                         // Takes None only: ids that depend on a clock differ between runs. Default: None.
+	StopStrings                   Opt[Value]   `ml:"stop_strings"`                     // Takes None only: eos_token_id ends a row, and a stream may be left at any read. Default: None.
+	UseCache                      Opt[bool]    `ml:"use_cache"`                        // Takes True only: the keys and values of the earlier tokens are always kept. Default: True.
+	OutputHiddenStates            Opt[bool]    `ml:"output_hidden_states"`             // Takes False only: output_scores, output_logits and output_attentions are the arrays answered. Default: False.
+	SuppressTokens                Opt[Value]   `ml:"suppress_tokens"`                  // Takes None only: bad_words_ids with one-token words keeps the same tokens out. Default: None.
+	BeginSuppressTokens           Opt[Value]   `ml:"begin_suppress_tokens"`            // Takes None only. Default: None.
+	SequenceBias                  Opt[Value]   `ml:"sequence_bias"`                    // Takes None only: bad_words_ids keeps a sequence out. Default: None.
+	ExponentialDecayLengthPenalty Opt[Value]   `ml:"exponential_decay_length_penalty"` // Takes None only. Default: None.
+	GuidanceScale                 Opt[Value]   `ml:"guidance_scale"`                   // Takes None only. Default: None.
 }
 type CausalLMStreamArgs struct {
 	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
@@ -19921,6 +19980,20 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //   - top_h: In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of
 //     the entropy add up to at most top_h times the entropy; applied after temperature and before
 //     top_k. None: the model's own setting, else no such cut (default None).
+//   - max_length: Takes None only: `max_new_tokens` is the count without the prompt (default None).
+//   - max_time: Takes None only: ids that depend on a clock differ between runs (default None).
+//   - stop_strings: Takes None only: eos_token_id ends a row, and a stream may be left at any read
+//     (default None).
+//   - use_cache: Takes True only: the keys and values of the earlier tokens are always kept
+//     (default True).
+//   - output_hidden_states: Takes False only: output_scores, output_logits and output_attentions
+//     are the arrays answered (default False).
+//   - suppress_tokens: Takes None only: bad_words_ids with one-token words keeps the same tokens
+//     out (default None).
+//   - begin_suppress_tokens: Takes None only (default None).
+//   - sequence_bias: Takes None only: bad_words_ids keeps a sequence out (default None).
+//   - exponential_decay_length_penalty: Takes None only (default None).
+//   - guidance_scale: Takes None only (default None).
 //
 // Outputs:
 //   - ids: (B, L + n): the prompt then up to max_new_tokens continuation ids; with
@@ -22427,37 +22500,62 @@ type UMAP struct {
 	nFeaturesInScalar[int64]
 }
 type UMAPParams struct {
-	NNeighbors         Opt[int]     `ml:"n_neighbors"`          // Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused. Default: 15.
-	NComponents        Opt[int]     `ml:"n_components"`         // Embedding dimension. Default: 2.
-	MinDist            Opt[float64] `ml:"min_dist"`             // Minimum distance between embedded points. Default: 0.1.
-	Spread             Opt[float64] `ml:"spread"`               // Scale of the embedded points. Default: 1.0.
-	NEpochs            Opt[int]     `ml:"n_epochs"`             // Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None. Default: None.
-	RandomState        Opt[Value]   `ml:"random_state"`         // Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	SetOpMixRatio      Opt[float64] `ml:"set_op_mix_ratio"`     // Mix of fuzzy union (1) and intersection (0). Default: 1.0.
-	LocalConnectivity  Opt[float64] `ml:"local_connectivity"`   // Number of nearest neighbors assumed connected. Default: 1.0.
-	Metric             Opt[string]  `ml:"metric"`               // Distance metric of the neighbor graph. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski', 'precomputed'. Default: 'euclidean'.
-	Init               Opt[Value]   `ml:"init"`                 // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
-	LearningRate       Opt[float64] `ml:"learning_rate"`        // Initial learning rate of the layout. Default: 1.0.
-	RepulsionStrength  Opt[float64] `ml:"repulsion_strength"`   // Weight of the negative samples. Default: 1.0.
-	NegativeSampleRate Opt[int]     `ml:"negative_sample_rate"` // Negative samples per positive sample. Default: 5.
-	A                  Opt[float64] `ml:"a"`                    // Curve parameter a; None fits it from min_dist and spread. Default: None.
-	B                  Opt[float64] `ml:"b"`                    // Curve parameter b; None fits it from min_dist and spread. Default: None.
-	MetricKwds         Opt[Value]   `ml:"metric_kwds"`          // Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0). Default: None.
-	TargetNNeighbors   Opt[int]     `ml:"target_n_neighbors"`   // Neighbors of the target graph; -1 uses `n_neighbors`. Default: -1.
-	TargetMetric       Opt[string]  `ml:"target_metric"`        // How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. 'string': y holds one text per row, and an edge is weakened by the same factor with d the edit distance of its two texts (the insertions, deletions and substitutions of one character that turn one into the other) divided by a third of the longest text's length, at most 1. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'. One of 'categorical', 'l2', 'euclidean', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'linfty', 'infinity', 'minkowski', 'ordinal', 'count', 'string'. Default: 'categorical'.
-	TargetMetricKwds   Opt[Value]   `ml:"target_metric_kwds"`   // Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0). Default: None.
-	TargetWeight       Opt[float64] `ml:"target_weight"`        // Weight of the target in the graph, in [0, 1]. Default: 0.5.
-	Densmap            Opt[bool]    `ml:"densmap"`              // densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Default: False.
-	DensLambda         Opt[float64] `ml:"dens_lambda"`          // densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True. Default: 2.0.
-	DensFrac           Opt[float64] `ml:"dens_frac"`            // densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True. Default: 0.3.
-	DensVarShift       Opt[float64] `ml:"dens_var_shift"`       // densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ. Default: 0.1.
-	OutputDens         Opt[bool]    `ml:"output_dens"`          // With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Default: False.
-	OutputMetric       Opt[string]  `ml:"output_metric"`        // Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only. One of 'euclidean', 'l2', 'manhattan', 'l1', 'taxicab', 'chebyshev', 'linfinity', 'linfty', 'linf', 'minkowski', 'seuclidean', 'standardised_euclidean', 'wminkowski', 'weighted_minkowski', 'mahalanobis', 'canberra', 'cosine', 'correlation', 'hellinger', 'softmax_hellinger', 'haversine', 'braycurtis', 'symmetric_kl', 'spherical_gaussian_energy', 'diagonal_gaussian_energy', 'gaussian_energy', 'hyperboloid'. Default: 'euclidean'.
-	OutputMetricKwds   Opt[Value]   `ml:"output_metric_kwds"`   // Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Default: None.
-	Neighbors          Opt[string]  `ml:"neighbors"`            // 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
-	NumericMode        Opt[string]  `ml:"numeric_mode"`         // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-	Device             Opt[string]  `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	Devices            Opt[Value]   `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	NNeighbors                           Opt[int]     `ml:"n_neighbors"`                              // Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused. Default: 15.
+	NComponents                          Opt[int]     `ml:"n_components"`                             // Embedding dimension. Default: 2.
+	Metric                               Opt[string]  `ml:"metric"`                                   // Distance metric of the neighbor graph. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski', 'precomputed'. Default: 'euclidean'.
+	MetricKwds                           Opt[Value]   `ml:"metric_kwds"`                              // Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0). Default: None.
+	OutputMetric                         Opt[string]  `ml:"output_metric"`                            // Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only. One of 'euclidean', 'l2', 'manhattan', 'l1', 'taxicab', 'chebyshev', 'linfinity', 'linfty', 'linf', 'minkowski', 'seuclidean', 'standardised_euclidean', 'wminkowski', 'weighted_minkowski', 'mahalanobis', 'canberra', 'cosine', 'correlation', 'hellinger', 'softmax_hellinger', 'haversine', 'braycurtis', 'symmetric_kl', 'spherical_gaussian_energy', 'diagonal_gaussian_energy', 'gaussian_energy', 'hyperboloid'. Default: 'euclidean'.
+	OutputMetricKwds                     Opt[Value]   `ml:"output_metric_kwds"`                       // Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Default: None.
+	NEpochs                              Opt[int]     `ml:"n_epochs"`                                 // Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None. Default: None.
+	LearningRate                         Opt[float64] `ml:"learning_rate"`                            // Initial learning rate of the layout. Default: 1.0.
+	Init                                 Opt[Value]   `ml:"init"`                                     // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
+	MinDist                              Opt[float64] `ml:"min_dist"`                                 // Minimum distance between embedded points. Default: 0.1.
+	Spread                               Opt[float64] `ml:"spread"`                                   // Scale of the embedded points. Default: 1.0.
+	LowMemory                            Opt[bool]    `ml:"low_memory"`                               // Accepted for umap-learn compatibility; the answer does not depend on it. Default: True.
+	NJobs                                Opt[int]     `ml:"n_jobs"`                                   // Accepted for umap-learn compatibility; the work is always parallel and the answer does not depend on it. Default: -1.
+	SetOpMixRatio                        Opt[float64] `ml:"set_op_mix_ratio"`                         // Mix of fuzzy union (1) and intersection (0). Default: 1.0.
+	LocalConnectivity                    Opt[float64] `ml:"local_connectivity"`                       // Number of nearest neighbors assumed connected. Default: 1.0.
+	RepulsionStrength                    Opt[float64] `ml:"repulsion_strength"`                       // Weight of the negative samples. Default: 1.0.
+	NegativeSampleRate                   Opt[int]     `ml:"negative_sample_rate"`                     // Negative samples per positive sample. Default: 5.
+	TransformQueueSize                   Opt[float64] `ml:"transform_queue_size"`                     // Must be 4.0 (umap-learn's approximate search; `neighbors` chooses the search here). Default: 4.0.
+	A                                    Opt[float64] `ml:"a"`                                        // Curve parameter a; None fits it from min_dist and spread. Default: None.
+	B                                    Opt[float64] `ml:"b"`                                        // Curve parameter b; None fits it from min_dist and spread. Default: None.
+	RandomState                          Opt[Value]   `ml:"random_state"`                             // Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
+	AngularRpForest                      Opt[bool]    `ml:"angular_rp_forest"`                        // Must be False: no random projection forest is built. Default: False.
+	TargetNNeighbors                     Opt[int]     `ml:"target_n_neighbors"`                       // Neighbors of the target graph; -1 uses `n_neighbors`. Default: -1.
+	TargetMetric                         Opt[string]  `ml:"target_metric"`                            // How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. 'string': y holds one text per row, and an edge is weakened by the same factor with d the edit distance of its two texts (the insertions, deletions and substitutions of one character that turn one into the other) divided by a third of the longest text's length, at most 1. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'. One of 'categorical', 'l2', 'euclidean', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'linfty', 'infinity', 'minkowski', 'ordinal', 'count', 'string'. Default: 'categorical'.
+	TargetMetricKwds                     Opt[Value]   `ml:"target_metric_kwds"`                       // Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0). Default: None.
+	TargetWeight                         Opt[float64] `ml:"target_weight"`                            // Weight of the target in the graph, in [0, 1]. Default: 0.5.
+	TransformSeed                        Opt[int]     `ml:"transform_seed"`                           // Must be 42: `random_state` is the one seed. Default: 42.
+	TransformMode                        Opt[string]  `ml:"transform_mode"`                           // Must be 'embedding'. Default: 'embedding'.
+	ForceApproximationAlgorithm          Opt[bool]    `ml:"force_approximation_algorithm"`            // Must be False: `neighbors='ivf'` asks for the approximate search. Default: False.
+	Verbose                              Opt[bool]    `ml:"verbose"`                                  // Accepted for umap-learn compatibility; nothing is printed. Default: False.
+	TqdmKwds                             Opt[Value]   `ml:"tqdm_kwds"`                                // Accepted for umap-learn compatibility; no progress bar is shown. Default: None.
+	Unique                               Opt[bool]    `ml:"unique"`                                   // Must be False: equal rows are embedded as they are. Default: False.
+	Densmap                              Opt[bool]    `ml:"densmap"`                                  // densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Default: False.
+	DensLambda                           Opt[float64] `ml:"dens_lambda"`                              // densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True. Default: 2.0.
+	DensFrac                             Opt[float64] `ml:"dens_frac"`                                // densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True. Default: 0.3.
+	DensVarShift                         Opt[float64] `ml:"dens_var_shift"`                           // densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ. Default: 0.1.
+	OutputDens                           Opt[bool]    `ml:"output_dens"`                              // With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Default: False.
+	DisconnectionDistance                Opt[Value]   `ml:"disconnection_distance"`                   // Must be None: every row keeps its n_neighbors neighbors. Default: None.
+	PrecomputedKnn                       Opt[Value]   `ml:"precomputed_knn"`                          // Must be None: `fit(graph=)` takes a neighbor graph. Default: None.
+	CompatibilityLayout                  Opt[Value]   `ml:"compatibility_layout"`                     // Must be None: there is one layout. Default: None.
+	Optimizer                            Opt[Value]   `ml:"optimizer"`                                // Must be None: there is one layout. Default: None.
+	NegativeSelectionRange               Opt[int]     `ml:"negative_selection_range"`                 // Must be 200000 (a setting of umap-learn's own layouts). Default: 200000.
+	NegativeSampleScale                  Opt[Value]   `ml:"negative_sample_scale"`                    // Must be None (a setting of umap-learn's own layouts). Default: None.
+	ExcludeGraphNeighbors                Opt[bool]    `ml:"exclude_graph_neighbors"`                  // Must be False (a setting of umap-learn's own layouts). Default: False.
+	NegativeSampleScaleAdaptationSamples Opt[int]     `ml:"negative_sample_scale_adaptation_samples"` // Must be 128 (a setting of umap-learn's own layouts). Default: 128.
+	RecursiveCoarseningRatio             Opt[int]     `ml:"recursive_coarsening_ratio"`               // Must be 4 (a setting of umap-learn's recursive start). Default: 4.
+	NearestNeighborBackend               Opt[string]  `ml:"nearest_neighbor_backend"`                 // Must be 'auto': `neighbors` chooses the search. Default: 'auto'.
+	CoarseLayoutWeights                  Opt[string]  `ml:"coarse_layout_weights"`                    // Must be 'transition' (a setting of umap-learn's recursive start). Default: 'transition'.
+	CoarsenOnLayoutWeights               Opt[bool]    `ml:"coarsen_on_layout_weights"`                // Must be True (a setting of umap-learn's recursive start). Default: True.
+	InitRescale                          Opt[string]  `ml:"init_rescale"`                             // Cannot be changed: every component of a start is rescaled to run from 0 to 10. Default: 'isotropic'.
+	InitScaleFactor                      Opt[float64] `ml:"init_scale_factor"`                        // Must be 1.0: every component of a start is rescaled to run from 0 to 10. Default: 1.0.
+	RecursiveInitKwds                    Opt[Value]   `ml:"recursive_init_kwds"`                      // Must be None (a setting of umap-learn's recursive start). Default: None.
+	Neighbors                            Opt[string]  `ml:"neighbors"`                                // 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
+	NumericMode                          Opt[string]  `ml:"numeric_mode"`                             // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Device                               Opt[string]  `ml:"device"`                                   // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices                              Opt[Value]   `ml:"devices"`                                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type UMAPGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -28652,10 +28750,11 @@ type Conv2dParams struct {
 	Groups      Opt[int]       `ml:"groups"`       // Independent channel groups; groups == in_channels is a depthwise convolution. Default: 1.
 	Bias        Opt[bool]      `ml:"bias"`         // Add a learned bias per output channel. Default: True.
 	PaddingMode Opt[string]    `ml:"padding_mode"` // 'zeros', 'reflect', 'replicate' or 'circular'. Default: 'zeros'.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	Dtype       Opt[string]    `ml:"dtype"`        // Must be None: the layer's arrays are float32. Default: None.
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type Conv2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -29035,10 +29134,11 @@ type Conv1dParams struct {
 	Groups      Opt[int]       `ml:"groups"`       // Independent channel groups. Default: 1.
 	Bias        Opt[bool]      `ml:"bias"`         // Add a learned bias per output channel. Default: True.
 	PaddingMode Opt[string]    `ml:"padding_mode"` // 'zeros', 'reflect', 'replicate' or 'circular'. Default: 'zeros'.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	Dtype       Opt[string]    `ml:"dtype"`        // Must be None: the layer's arrays are float32. Default: None.
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, L) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type Conv1dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -29416,14 +29516,14 @@ type MaxPool2d struct {
 	cloner[MaxPool2d]
 }
 type MaxPool2dParams struct {
-	Stride          Opt[Value]     `ml:"stride"`            // The step between windows; None is kernel_size. Default: None.
-	Padding         Opt[Value]     `ml:"padding"`           // Implicit padding on both sides. Default: 0.
-	Dilation        Opt[Value]     `ml:"dilation"`          // The spacing between window taps. Default: 1.
-	CeilMode        Opt[bool]      `ml:"ceil_mode"`         // Round the output size up. Default: False.
-	CountIncludePad Opt[bool]      `ml:"count_include_pad"` // Kept as given (it changes nothing in max pooling). Default: True.
-	InputShape      Opt[[]float64] `ml:"input_shape"`       // (C, H, W) of the rows transform takes. Default: None.
-	NumericMode     Opt[string]    `ml:"numeric_mode"`      // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	Stride        Opt[Value]     `ml:"stride"`         // The step between windows; None is kernel_size. Default: None.
+	Padding       Opt[Value]     `ml:"padding"`        // Implicit padding on both sides. Default: 0.
+	Dilation      Opt[Value]     `ml:"dilation"`       // The spacing between window taps. Default: 1.
+	ReturnIndices Opt[bool]      `ml:"return_indices"` // Must be False: `indices_` holds the winners of the last forward. Default: False.
+	CeilMode      Opt[bool]      `ml:"ceil_mode"`      // Round the output size up. Default: False.
+	InputShape    Opt[[]float64] `ml:"input_shape"`    // (C, H, W) of the rows transform takes. Default: None.
+	NumericMode   Opt[string]    `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
+	Device        Opt[string]    `ml:"device"`         // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type MaxPool2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -29850,13 +29950,14 @@ type MaxPool1d struct {
 	cloner[MaxPool1d]
 }
 type MaxPool1dParams struct {
-	Stride      Opt[Value]     `ml:"stride"`       // The step between windows; None is kernel_size. Default: None.
-	Padding     Opt[Value]     `ml:"padding"`      // Implicit padding on both ends. Default: 0.
-	Dilation    Opt[Value]     `ml:"dilation"`     // The spacing between window taps. Default: 1.
-	CeilMode    Opt[bool]      `ml:"ceil_mode"`    // Round the output size up. Default: False.
-	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, 1, L) of the rows transform takes. Default: None.
-	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	Stride        Opt[Value]     `ml:"stride"`         // The step between windows; None is kernel_size. Default: None.
+	Padding       Opt[Value]     `ml:"padding"`        // Implicit padding on both ends. Default: 0.
+	Dilation      Opt[Value]     `ml:"dilation"`       // The spacing between window taps. Default: 1.
+	ReturnIndices Opt[bool]      `ml:"return_indices"` // Must be False: `indices_` holds the winners of the last forward. Default: False.
+	CeilMode      Opt[bool]      `ml:"ceil_mode"`      // Round the output size up. Default: False.
+	InputShape    Opt[[]float64] `ml:"input_shape"`    // (C, 1, L) of the rows transform takes. Default: None.
+	NumericMode   Opt[string]    `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
+	Device        Opt[string]    `ml:"device"`         // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type MaxPool1dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -30286,9 +30387,11 @@ type BatchNorm2dParams struct {
 	Momentum          Opt[float64]   `ml:"momentum"`            // Weight of the batch in the running statistics; None is the cumulative average. Default: 0.1.
 	Affine            Opt[bool]      `ml:"affine"`              // Learn a scale and a shift per channel. Default: True.
 	TrackRunningStats Opt[bool]      `ml:"track_running_stats"` // Keep running statistics for eval mode. Default: True.
+	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	Dtype             Opt[string]    `ml:"dtype"`               // Must be None: the layer's arrays are float32. Default: None.
+	Bias              Opt[bool]      `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
 	InputShape        Opt[[]float64] `ml:"input_shape"`         // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type BatchNorm2dTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // Training mode (batch statistics) or not. Default: True.
@@ -30642,9 +30745,11 @@ type BatchNorm1dParams struct {
 	Momentum          Opt[float64]   `ml:"momentum"`            // Weight of the batch in the running statistics; None is the cumulative average. Default: 0.1.
 	Affine            Opt[bool]      `ml:"affine"`              // Learn a scale and a shift per channel. Default: True.
 	TrackRunningStats Opt[bool]      `ml:"track_running_stats"` // Keep running statistics for eval mode. Default: True.
+	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	Dtype             Opt[string]    `ml:"dtype"`               // Must be None: the layer's arrays are float32. Default: None.
+	Bias              Opt[bool]      `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
 	InputShape        Opt[[]float64] `ml:"input_shape"`         // (C, L) of the rows transform takes. Default: None.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type BatchNorm1dTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // Training mode (batch statistics) or not. Default: True.
@@ -30995,6 +31100,7 @@ type Dropout2d struct {
 }
 type Dropout2dParams struct {
 	P           Opt[float64]   `ml:"p"`            // Probability that a channel is zeroed. Default: 0.5.
+	Inplace     Opt[bool]      `ml:"inplace"`      // Must be False: forward returns a new array and leaves its input as it is. Default: False.
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the masks; every training forward draws another one. With None the layers of a program draw in turn from one fixed sequence: two layers drop different channels, and every run and every device gives the same masks. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
@@ -31423,10 +31529,11 @@ type AdaptiveMaxPool2d struct {
 	cloner[AdaptiveMaxPool2d]
 }
 type AdaptiveMaxPool2dParams struct {
-	OutputSize  Opt[Value]     `ml:"output_size"`  // Height and width of the output. Default: 1.
-	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
-	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+	OutputSize    Opt[Value]     `ml:"output_size"`    // Height and width of the output. Default: 1.
+	ReturnIndices Opt[bool]      `ml:"return_indices"` // Must be False: `indices_` holds the winners of the last forward. Default: False.
+	InputShape    Opt[[]float64] `ml:"input_shape"`    // (C, H, W) of the rows transform takes. Default: None.
+	NumericMode   Opt[string]    `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
+	Device        Opt[string]    `ml:"device"`         // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type AdaptiveMaxPool2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -33047,8 +33154,9 @@ type EmbeddingParams struct {
 	Sparse          Opt[bool]             `ml:"sparse"`             // torch.nn.Embedding's sparse. The gradient `backward` returns holds the same values with True as with False, as the dense (V, d) array: the rows no id names are zero, so SGD without momentum or weight decay and Adagrad without weight decay leave those rows as they are, which is the update PyTorch makes from the sparse form. The layer keeps the value and saves it. Default: False.
 	Weight          Opt[*Matrix[float64]] `ml:"weight"`             // The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters. Default: None.
 	Plan            Opt[string]           `ml:"plan"`               // How the backward groups the positions of each row; both plans give the same bits. One of 'scan', 'sort', 'auto'. Default: 'auto'.
-	NumericMode     Opt[string]           `ml:"numeric_mode"`       // Numeric mode. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]           `ml:"device"`             // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Dtype           Opt[string]           `ml:"dtype"`              // Must be None: the table is float32. Default: None.
+	NumericMode     Opt[string]           `ml:"numeric_mode"`       // Numeric mode. None uses the process default. One of 'fast', 'identical'. Default: None.
 }
 type EmbeddingForwardArgs struct {
 	Device  Opt[bool]      `ml:"device"`  // True: return the rows as a new tensor of the ops `session` instead of a host array. Default: False.
@@ -33227,12 +33335,14 @@ type Conv3d struct {
 	cloner[Conv3d]
 }
 type Conv3dParams struct {
-	Stride      Opt[Value] `ml:"stride"`       // The step between windows. Default: 1.
-	Padding     Opt[Value] `ml:"padding"`      // An integer, a triple, 'valid' or 'same'. Default: 0.
-	Dilation    Opt[Value] `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
-	Groups      Opt[Value] `ml:"groups"`       // Channel groups. Default: 1.
-	Bias        Opt[Value] `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value] `ml:"padding_mode"` // 'zeros' (the other padding modes are refused). Default: 'zeros'.
+	Stride      Opt[Value]  `ml:"stride"`       // The step between windows. Default: 1.
+	Padding     Opt[Value]  `ml:"padding"`      // An integer, a triple, 'valid' or 'same'. Default: 0.
+	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
+	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
+	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // 'zeros' (the other padding modes are refused). Default: 'zeros'.
+	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *Conv3d) bind(m *Model) {
@@ -33259,13 +33369,15 @@ type ConvTranspose2d struct {
 	cloner[ConvTranspose2d]
 }
 type ConvTranspose2dParams struct {
-	Stride        Opt[Value] `ml:"stride"`         // The step between the input positions in the output. Default: 1.
-	Padding       Opt[Value] `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
-	OutputPadding Opt[Value] `ml:"output_padding"` // Positions added at the end of each output axis, smaller than the stride. Default: 0.
-	Groups        Opt[Value] `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`           // Add a learned bias per output channel. Default: True.
-	Dilation      Opt[Value] `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
-	PaddingMode   Opt[Value] `ml:"padding_mode"`   // 'zeros'. Default: 'zeros'.
+	Stride        Opt[Value]  `ml:"stride"`         // The step between the input positions in the output. Default: 1.
+	Padding       Opt[Value]  `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
+	OutputPadding Opt[Value]  `ml:"output_padding"` // Positions added at the end of each output axis, smaller than the stride. Default: 0.
+	Groups        Opt[Value]  `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`           // Add a learned bias per output channel. Default: True.
+	Dilation      Opt[Value]  `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	PaddingMode   Opt[Value]  `ml:"padding_mode"`   // 'zeros'. Default: 'zeros'.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *ConvTranspose2d) bind(m *Model) {
@@ -33292,13 +33404,15 @@ type ConvTranspose3d struct {
 	cloner[ConvTranspose3d]
 }
 type ConvTranspose3dParams struct {
-	Stride        Opt[Value] `ml:"stride"`         // The step between the input positions in the output. Default: 1.
-	Padding       Opt[Value] `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
-	OutputPadding Opt[Value] `ml:"output_padding"` // Positions added at the end of each output axis, smaller than the stride (at most 127). Default: 0.
-	Groups        Opt[Value] `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`           // Add a learned bias per output channel. Default: True.
-	Dilation      Opt[Value] `ml:"dilation"`       // The spacing between kernel taps (at most 127). Default: 1.
-	PaddingMode   Opt[Value] `ml:"padding_mode"`   // 'zeros'. Default: 'zeros'.
+	Stride        Opt[Value]  `ml:"stride"`         // The step between the input positions in the output. Default: 1.
+	Padding       Opt[Value]  `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
+	OutputPadding Opt[Value]  `ml:"output_padding"` // Positions added at the end of each output axis, smaller than the stride (at most 127). Default: 0.
+	Groups        Opt[Value]  `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`           // Add a learned bias per output channel. Default: True.
+	Dilation      Opt[Value]  `ml:"dilation"`       // The spacing between kernel taps (at most 127). Default: 1.
+	PaddingMode   Opt[Value]  `ml:"padding_mode"`   // 'zeros'. Default: 'zeros'.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *ConvTranspose3d) bind(m *Model) {
@@ -33389,6 +33503,7 @@ type LayerNormParams struct {
 	Bias              Opt[bool]    `ml:"bias"`               // Learn a bias; ignored when elementwise_affine is False. Default: True.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`       // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`             // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Dtype             Opt[string]  `ml:"dtype"`              // Must be None: the layer's arrays are float32. Default: None.
 }
 type LayerNormToDeviceArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Default: None.
@@ -33563,6 +33678,9 @@ type SGDParams struct {
 	WeightDecay       Opt[float64] `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.0.
 	Nesterov          Opt[bool]    `ml:"nesterov"`           // Nesterov momentum; needs momentum > 0 and dampening == 0. Default: False.
 	Maximize          Opt[bool]    `ml:"maximize"`           // Maximize the objective (the gradient's sign flipped inside the step). Default: False.
+	Foreach           Opt[bool]    `ml:"foreach"`            // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
+	Differentiable    Opt[bool]    `ml:"differentiable"`     // Must be False: the update is not recorded for autograd. Default: False.
+	Fused             Opt[bool]    `ml:"fused"`              // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	AccumulationSteps Opt[int]     `ml:"accumulation_steps"` // Microbatches combined by step_accumulated; a power of two >= 1. Default: 1.
 	Resident          Opt[bool]    `ml:"resident"`           // Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays. Default: None.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`       // Numeric mode: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -34292,7 +34410,11 @@ type AdamParams struct {
 	Eps                  Opt[float64]   `ml:"eps"`                    // Added to sqrt(v). Default: 1e-08.
 	WeightDecay          Opt[float64]   `ml:"weight_decay"`           // L2 penalty, added to the gradient. Default: 0.0.
 	Amsgrad              Opt[bool]      `ml:"amsgrad"`                // Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict. Default: False.
+	Foreach              Opt[bool]      `ml:"foreach"`                // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	Maximize             Opt[bool]      `ml:"maximize"`               // Maximize the objective. Default: False.
+	Capturable           Opt[bool]      `ml:"capturable"`             // Must be False: nothing here is captured as a CUDA graph. Default: False.
+	Differentiable       Opt[bool]      `ml:"differentiable"`         // Must be False: the update is not recorded for autograd. Default: False.
+	Fused                Opt[bool]      `ml:"fused"`                  // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	DecoupledWeightDecay Opt[bool]      `ml:"decoupled_weight_decay"` // Decay the weights directly (multiplied by 1 - lr * weight_decay before the update) instead of adding weight_decay times the weights to the gradient: AdamW's rule, as torch.optim.Adam(decoupled_weight_decay=True). Default: False.
 	AccumulationSteps    Opt[int]       `ml:"accumulation_steps"`     // A power of two >= 1. Default: 1.
 	Resident             Opt[bool]      `ml:"resident"`               // Keep the state on the device (None or True). Default: None.
@@ -35023,6 +35145,10 @@ type AdamWParams struct {
 	WeightDecay       Opt[float64]   `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.01.
 	Amsgrad           Opt[bool]      `ml:"amsgrad"`            // Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict. Default: False.
 	Maximize          Opt[bool]      `ml:"maximize"`           // Maximize the objective. Default: False.
+	Foreach           Opt[bool]      `ml:"foreach"`            // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
+	Capturable        Opt[bool]      `ml:"capturable"`         // Must be False: nothing here is captured as a CUDA graph. Default: False.
+	Differentiable    Opt[bool]      `ml:"differentiable"`     // Must be False: the update is not recorded for autograd. Default: False.
+	Fused             Opt[bool]      `ml:"fused"`              // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	AccumulationSteps Opt[int]       `ml:"accumulation_steps"` // A power of two >= 1. Default: 1.
 	Resident          Opt[bool]      `ml:"resident"`           // Keep the state on the device (None or True). Default: None.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`       // Numeric mode. One of 'fast', 'identical'. Default: None.
@@ -36192,6 +36318,8 @@ type AdagradParams struct {
 	Eps                     Opt[float64] `ml:"eps"`                       // Term added to the denominator. Default: 1e-10.
 	Foreach                 Opt[bool]    `ml:"foreach"`                   // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	Maximize                Opt[bool]    `ml:"maximize"`                  // Maximize the objective: the step uses the negated gradient, as torch.optim.Adagrad(maximize=True). Default: False.
+	Differentiable          Opt[bool]    `ml:"differentiable"`            // Must be False: the update is not recorded for autograd. Default: False.
+	Fused                   Opt[bool]    `ml:"fused"`                     // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	NumericMode             Opt[string]  `ml:"numeric_mode"`              // Numeric mode. One of 'fast', 'identical'. Default: None.
 	Device                  Opt[string]  `ml:"device"`                    // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
 	Module                  Opt[Value]   `ml:"module"`                    // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
@@ -37945,16 +38073,18 @@ type Adamax struct {
 	cloner[Adamax]
 }
 type AdamaxParams struct {
-	Lr          Opt[float64]   `ml:"lr"`           // Learning rate. Default: 0.002.
-	Betas       Opt[[]float64] `ml:"betas"`        // Each in [0, 1). Default: (0.9, 0.999).
-	Eps         Opt[float64]   `ml:"eps"`          // Term added to the norm. Default: 1e-08.
-	WeightDecay Opt[float64]   `ml:"weight_decay"` // L2 penalty. Default: 0.0.
-	Foreach     Opt[bool]      `ml:"foreach"`      // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
-	Maximize    Opt[bool]      `ml:"maximize"`     // Maximize the objective: the step uses the negated gradient, as torch.optim.Adamax(maximize=True). Default: False.
-	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
-	Module      Opt[Value]     `ml:"module"`       // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
-	Groups      Opt[Value]     `ml:"groups"`       // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
+	Lr             Opt[float64]   `ml:"lr"`             // Learning rate. Default: 0.002.
+	Betas          Opt[[]float64] `ml:"betas"`          // Each in [0, 1). Default: (0.9, 0.999).
+	Eps            Opt[float64]   `ml:"eps"`            // Term added to the norm. Default: 1e-08.
+	WeightDecay    Opt[float64]   `ml:"weight_decay"`   // L2 penalty. Default: 0.0.
+	Foreach        Opt[bool]      `ml:"foreach"`        // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
+	Maximize       Opt[bool]      `ml:"maximize"`       // Maximize the objective: the step uses the negated gradient, as torch.optim.Adamax(maximize=True). Default: False.
+	Differentiable Opt[bool]      `ml:"differentiable"` // Must be False: the update is not recorded for autograd. Default: False.
+	Capturable     Opt[bool]      `ml:"capturable"`     // Must be False: nothing here is captured as a CUDA graph. Default: False.
+	NumericMode    Opt[string]    `ml:"numeric_mode"`   // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string]    `ml:"device"`         // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module         Opt[Value]     `ml:"module"`         // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
+	Groups         Opt[Value]     `ml:"groups"`         // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
 type AdamaxBindParamsArgs struct {
 	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
@@ -38380,6 +38510,8 @@ type NAdamParams struct {
 	DecoupledWeightDecay Opt[bool]      `ml:"decoupled_weight_decay"` // Decoupled (AdamW-style) weight decay. Default: False.
 	Foreach              Opt[bool]      `ml:"foreach"`                // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	Maximize             Opt[bool]      `ml:"maximize"`               // Maximize the objective: the step uses the negated gradient, as torch.optim.NAdam(maximize=True). Default: False.
+	Capturable           Opt[bool]      `ml:"capturable"`             // Must be False: nothing here is captured as a CUDA graph. Default: False.
+	Differentiable       Opt[bool]      `ml:"differentiable"`         // Must be False: the update is not recorded for autograd. Default: False.
 	NumericMode          Opt[string]    `ml:"numeric_mode"`           // Numeric mode. One of 'fast', 'identical'. Default: None.
 	Device               Opt[string]    `ml:"device"`                 // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
 	Module               Opt[Value]     `ml:"module"`                 // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
@@ -41018,7 +41150,7 @@ type SequentialGluArgs struct {
 	Dim Opt[Value] `ml:"dim"` // The axis split in two, counted with the batch axis. Default: -1.
 }
 type SequentialRmsNormArgs struct {
-	Eps Opt[Value] `ml:"eps"` // Added to the mean square; positive. Default: 1e-06.
+	Eps Opt[Value] `ml:"eps"` // Added to the mean square; positive. None is float32's machine epsilon, 2**-23. Default: None.
 }
 type SequentialRotaryArgs struct {
 	Theta Opt[Value] `ml:"theta"` // The base of the rotation frequencies; positive. Default: 10000.0.
@@ -41939,7 +42071,8 @@ func (e *Sequential) Glu(opts ...CallOption) (*Sequential, error) {
 // learned scale. Returns the model.
 //
 // Keyword options (Keyword(name, value)):
-//   - eps: Added to the mean square; positive (default 1e-06).
+//   - eps: Added to the mean square; positive. None is float32's machine epsilon, 2**-23 (default
+//     None).
 //
 // RmsNorm runs the Python method rms_norm. Its keyword options: Args(SequentialRmsNormArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) RmsNorm(opts ...CallOption) (*Sequential, error) {
@@ -43637,7 +43770,7 @@ var sequentialEvalMethod = &methodInfo{name: "eval", op: opTransform, fitOutput:
 
 var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
-// Session is Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
+// Session is Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
 //
 // Make it with NewSession; its parameters are the fields of SessionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSession checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSession makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Session (no LoadSession): its MarshalBinary and WriteFile are refused in the core's words.
 type Session struct {
@@ -44746,18 +44879,18 @@ func (e *Session) Full(shape Value, value float64, opts ...CallOption) (int64, e
 
 var sessionCopyMethod = &methodInfo{name: "copy", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false}
 
-// Copy: A new tensor holding a copy of `x`'s values; gradients flow back to `x`.
+// Copy: A new tensor holding a copy of `input`'s values; gradients flow back to `input`.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Copy runs the Python method copy (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Copy(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Copy(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCopyMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCopyMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44766,19 +44899,19 @@ func (e *Session) Copy(x int64, opts ...CallOption) (int64, error) {
 
 var sessionDetachMethod = &methodInfo{name: "detach", op: opPredict, fitOutput: 0, query: 46, takesY: false, noX: true, result: false}
 
-// Detach: A new tensor with `x`'s values that is cut from the graph: no gradient flows back through
-// it.
+// Detach: A new tensor with `input`'s values that is cut from the graph: no gradient flows back
+// through it.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Detach runs the Python method detach (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Detach(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Detach(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionDetachMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionDetachMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44902,15 +45035,15 @@ var sessionReluMethod = &methodInfo{name: "relu", op: opPredict, fitOutput: 0, q
 // Relu: max(x, 0) elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Relu runs the Python method relu (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Relu(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Relu(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionReluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionReluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44922,15 +45055,15 @@ var sessionSigmoidMethod = &methodInfo{name: "sigmoid", op: opPredict, fitOutput
 // Sigmoid: 1 / (1 + exp(-x)) elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Sigmoid runs the Python method sigmoid (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Sigmoid(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Sigmoid(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSigmoidMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSigmoidMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44942,15 +45075,15 @@ var sessionTanhMethod = &methodInfo{name: "tanh", op: opPredict, fitOutput: 0, q
 // Tanh: tanh(x) elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Tanh runs the Python method tanh (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Tanh(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Tanh(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionTanhMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionTanhMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44962,15 +45095,15 @@ var sessionExpMethod = &methodInfo{name: "exp", op: opPredict, fitOutput: 0, que
 // Exp: exp(x) elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Exp runs the Python method exp (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Exp(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Exp(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionExpMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionExpMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44982,15 +45115,15 @@ var sessionLogMethod = &methodInfo{name: "log", op: opPredict, fitOutput: 0, que
 // Log: The natural logarithm of x elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Log runs the Python method log (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Log(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Log(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLogMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLogMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45002,15 +45135,15 @@ var sessionSqrtMethod = &methodInfo{name: "sqrt", op: opPredict, fitOutput: 0, q
 // Sqrt: The square root of x elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Sqrt runs the Python method sqrt (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Sqrt(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Sqrt(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSqrtMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSqrtMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45022,16 +45155,16 @@ var sessionScaleMethod = &methodInfo{name: "scale", op: opPredict, fitOutput: 0,
 // Scale: x multiplied by the constant `factor`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - factor: The constant every element is multiplied by (as float32) (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Scale runs the Python method scale (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Scale(x int64, factor float64, opts ...CallOption) (int64, error) {
+func (e *Session) Scale(input int64, factor float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionScaleMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("factor", Float(factor))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionScaleMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("factor", Float(factor))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45043,7 +45176,7 @@ var sessionTransposeMethod = &methodInfo{name: "transpose", op: opPredict, fitOu
 // Transpose: x with axes `a` and `b` swapped (by default the last two). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - a: The first axis to swap (negative counts from the end); the second to last by default
 //     (default -2).
 //   - b: The second axis to swap (negative counts from the end); the last by default (default -1).
@@ -45052,9 +45185,9 @@ var sessionTransposeMethod = &methodInfo{name: "transpose", op: opPredict, fitOu
 //   - result: The new tensor, held by this session.
 //
 // Transpose runs the Python method transpose (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionTransposeArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Transpose(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Transpose(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionTransposeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionTransposeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45066,7 +45199,7 @@ var sessionPermuteMethod = &methodInfo{name: "permute", op: opPredict, fitOutput
 // Permute: x with its axes reordered as `axes`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dims: The new order of the axes, one entry per axis of x (negative counts from the end):
 //     output axis k is input axis dims[k]. Required (here or as axes) (default None; a list of
 //     numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
@@ -45077,9 +45210,9 @@ var sessionPermuteMethod = &methodInfo{name: "permute", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Permute runs the Python method permute (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionPermuteArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Permute(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Permute(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionPermuteMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionPermuteMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45092,7 +45225,7 @@ var sessionReshapeMethod = &methodInfo{name: "reshape", op: opPredict, fitOutput
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - shape: The new shape, one to eight ints whose product is x's element count; one entry may be
 //     -1, worked out from the others (required; a list of numbers, Numbers(v...): a whole-number
 //     list takes each whole double as that integer).
@@ -45101,9 +45234,9 @@ var sessionReshapeMethod = &methodInfo{name: "reshape", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Reshape runs the Python method reshape (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Reshape(x int64, shape []float64, opts ...CallOption) (int64, error) {
+func (e *Session) Reshape(input int64, shape []float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionReshapeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("shape", VectorValue(shape))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionReshapeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("shape", VectorValue(shape))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45140,7 +45273,7 @@ var sessionSqueezeMethod = &methodInfo{name: "squeeze", op: opPredict, fitOutput
 // Squeeze: x without the size-1 axis `axis` (every size-1 axis when None). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The size-1 axis or axes to remove (negative counts from the end); an axis whose length
 //     is not 1 raises. None removes every size-1 axis (default None).
 //   - axis: NumPy's name for dim (the same parameter: give one of them) (default None).
@@ -45149,9 +45282,9 @@ var sessionSqueezeMethod = &methodInfo{name: "squeeze", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Squeeze runs the Python method squeeze (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSqueezeArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Squeeze(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Squeeze(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSqueezeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSqueezeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45163,7 +45296,7 @@ var sessionUnsqueezeMethod = &methodInfo{name: "unsqueeze", op: opPredict, fitOu
 // Unsqueeze: x with a new size-1 axis inserted at `axis`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The position of the new axis in the result, from 0 to x's rank (negative counts from the
 //     end of the result: -1 appends it). Required (here or as axis) (default None).
 //   - axis: NumPy's name for dim (the same parameter: give one of them) (default None).
@@ -45172,9 +45305,9 @@ var sessionUnsqueezeMethod = &methodInfo{name: "unsqueeze", op: opPredict, fitOu
 //   - result: The new tensor, held by this session.
 //
 // Unsqueeze runs the Python method unsqueeze (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionUnsqueezeArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Unsqueeze(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Unsqueeze(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionUnsqueezeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionUnsqueezeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45188,7 +45321,7 @@ var sessionSumMethod = &methodInfo{name: "sum", op: opPredict, fitOutput: 0, que
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim.
@@ -45201,9 +45334,9 @@ var sessionSumMethod = &methodInfo{name: "sum", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Sum runs the Python method sum (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSumArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Sum(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Sum(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSumMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSumMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45217,7 +45350,7 @@ var sessionMeanMethod = &methodInfo{name: "mean", op: opPredict, fitOutput: 0, q
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim.
@@ -45230,9 +45363,9 @@ var sessionMeanMethod = &methodInfo{name: "mean", op: opPredict, fitOutput: 0, q
 //   - result: The new tensor, held by this session.
 //
 // Mean runs the Python method mean (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMeanArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Mean(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Mean(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionMeanMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionMeanMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45246,7 +45379,7 @@ var sessionMaxMethod = &methodInfo{name: "max", op: opPredict, fitOutput: 0, que
 // tensor. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim.
@@ -45259,9 +45392,9 @@ var sessionMaxMethod = &methodInfo{name: "max", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Max runs the Python method max (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMaxArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Max(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Max(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionMaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionMaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45274,7 +45407,7 @@ var sessionSoftmaxMethod = &methodInfo{name: "softmax", op: opPredict, fitOutput
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end); None, the default, is the last
 //     axis (torch requires dim: ours defaults to the last axis) (default None).
 //   - axis: NumPy's name for dim (the same parameter: give one of them) (default None).
@@ -45283,9 +45416,9 @@ var sessionSoftmaxMethod = &methodInfo{name: "softmax", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Softmax runs the Python method softmax (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSoftmaxArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Softmax(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Softmax(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSoftmaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSoftmaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45298,7 +45431,7 @@ var sessionLogSoftmaxMethod = &methodInfo{name: "log_softmax", op: opPredict, fi
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end); None, the default, is the last
 //     axis (torch requires dim: ours defaults to the last axis) (default None).
 //   - axis: NumPy's name for dim (the same parameter: give one of them) (default None).
@@ -45307,9 +45440,9 @@ var sessionLogSoftmaxMethod = &methodInfo{name: "log_softmax", op: opPredict, fi
 //   - result: The new tensor, held by this session.
 //
 // LogSoftmax runs the Python method log_softmax (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionLogSoftmaxArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) LogSoftmax(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) LogSoftmax(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLogSoftmaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLogSoftmaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45347,7 +45480,7 @@ var sessionSplitMethod = &methodInfo{name: "split", op: opPredict, fitOutput: 0,
 // pieces of the listed sizes. Returns the pieces as new tensors.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - sizes_or_sections: An int: the number of equal pieces, which must divide the axis length; or
 //     a list of positive piece lengths that sum to the axis length (required).
 //   - dim: The axis to work along (negative counts from the end); None, the default, is the first
@@ -45359,9 +45492,9 @@ var sessionSplitMethod = &methodInfo{name: "split", op: opPredict, fitOutput: 0,
 //     back to x.
 //
 // Split runs the Python method split (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSplitArgs{...}), or Arg(name, v) by name; its outputs (views (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Split(x int64, sizesOrSections Value, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) Split(input int64, sizesOrSections Value, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionSplitMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("sizes_or_sections", sizesOrSections)}, opts...))
+	return modelOf(e).callAdmit(sessionSplitMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("sizes_or_sections", sizesOrSections)}, opts...))
 }
 
 var sessionTakeMethod = &methodInfo{name: "take", op: opPredict, fitOutput: 0, query: 97, takesY: false, noX: true, result: false, args: argsOf[SessionTakeArgs]}
@@ -45400,7 +45533,7 @@ var sessionConv2dMethod = &methodInfo{name: "conv2d", op: opPredict, fitOutput: 
 // a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The kernels, an (out_channels, C / groups, kh, kw) tensor of this session, as
 //     torch.nn.functional.conv2d takes them (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -45420,9 +45553,9 @@ var sessionConv2dMethod = &methodInfo{name: "conv2d", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Conv2d runs the Python method conv2d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConv2dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Conv2d(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) Conv2d(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConv2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConv2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45436,7 +45569,7 @@ var sessionMaxPool2dMethod = &methodInfo{name: "max_pool2d", op: opPredict, fitO
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - kernel_size: The window size, at least 1: one int for every spatial axis or one per axis
 //     (required).
 //   - stride: The step between windows, at least 1: one int for every spatial axis or one per axis;
@@ -45457,9 +45590,9 @@ var sessionMaxPool2dMethod = &methodInfo{name: "max_pool2d", op: opPredict, fitO
 //     index in its (sample, channel) plane of x, as torch's return_indices.
 //
 // MaxPool2d runs the Python method max_pool2d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMaxPool2dArgs{...}), or Arg(name, v) by name; its outputs (result (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) MaxPool2d(x int64, kernelSize Value, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) MaxPool2d(input int64, kernelSize Value, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionMaxPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("kernel_size", kernelSize)}, opts...))
+	return modelOf(e).callAdmit(sessionMaxPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("kernel_size", kernelSize)}, opts...))
 }
 
 var sessionAvgPool2dMethod = &methodInfo{name: "avg_pool2d", op: opPredict, fitOutput: 0, query: 101, takesY: false, noX: true, result: false, args: argsOf[SessionAvgPool2dArgs]}
@@ -45469,7 +45602,7 @@ var sessionAvgPool2dMethod = &methodInfo{name: "avg_pool2d", op: opPredict, fitO
 // `count_include_pad` and `divisor_override`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - kernel_size: The window size, at least 1: one int for every spatial axis or one per axis
 //     (required).
 //   - stride: The step between windows, at least 1: one int for every spatial axis or one per axis;
@@ -45487,9 +45620,9 @@ var sessionAvgPool2dMethod = &methodInfo{name: "avg_pool2d", op: opPredict, fitO
 //   - result: The new tensor, held by this session.
 //
 // AvgPool2d runs the Python method avg_pool2d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAvgPool2dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) AvgPool2d(x int64, kernelSize Value, opts ...CallOption) (int64, error) {
+func (e *Session) AvgPool2d(input int64, kernelSize Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAvgPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("kernel_size", kernelSize)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAvgPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("kernel_size", kernelSize)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45501,15 +45634,15 @@ var sessionErfMethod = &methodInfo{name: "erf", op: opPredict, fitOutput: 0, que
 // Erf: The error function of x elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Erf runs the Python method erf (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Erf(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Erf(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionErfMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionErfMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45522,7 +45655,7 @@ var sessionGeluMethod = &methodInfo{name: "gelu", op: opPredict, fitOutput: 0, q
 // approximation. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - approximate: 'none' for the exact GELU x * Phi(x), or 'tanh' for 0.5 * x * (1 + tanh(sqrt(2 /
 //     pi) * (x + 0.044715 * x^3))); any other word raises (default 'none').
 //
@@ -45530,9 +45663,9 @@ var sessionGeluMethod = &methodInfo{name: "gelu", op: opPredict, fitOutput: 0, q
 //   - result: The new tensor, held by this session.
 //
 // Gelu runs the Python method gelu (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionGeluArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Gelu(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Gelu(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionGeluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionGeluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45546,7 +45679,7 @@ var sessionSoftplusMethod = &methodInfo{name: "softplus", op: opPredict, fitOutp
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - beta: The sharpness, positive (default 1.0).
 //   - threshold: Above it (beta * x), the result is x itself (default 20.0).
 //
@@ -45554,9 +45687,9 @@ var sessionSoftplusMethod = &methodInfo{name: "softplus", op: opPredict, fitOutp
 //   - result: The new tensor, held by this session.
 //
 // Softplus runs the Python method softplus (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSoftplusArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Softplus(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Softplus(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSoftplusMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSoftplusMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45568,15 +45701,15 @@ var sessionSiluMethod = &methodInfo{name: "silu", op: opPredict, fitOutput: 0, q
 // Silu: x * sigmoid(x) elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Silu runs the Python method silu (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Silu(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Silu(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSiluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSiluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45589,16 +45722,16 @@ var sessionLeakyReluMethod = &methodInfo{name: "leaky_relu", op: opPredict, fitO
 // torch.nn.functional.leaky_relu(input, negative_slope=0.01). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - negative_slope: The slope for negative inputs (default 0.01).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // LeakyRelu runs the Python method leaky_relu (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionLeakyReluArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) LeakyRelu(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) LeakyRelu(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLeakyReluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLeakyReluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45610,7 +45743,7 @@ var sessionEluMethod = &methodInfo{name: "elu", op: opPredict, fitOutput: 0, que
 // Elu: x where x > 0, else `alpha` * (exp(x) - 1), elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - alpha: The scale of the negative part: the output tends to -alpha as x goes to minus infinity
 //     (default 1.0).
 //
@@ -45618,9 +45751,9 @@ var sessionEluMethod = &methodInfo{name: "elu", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Elu runs the Python method elu (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionEluArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Elu(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Elu(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionEluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionEluMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45634,7 +45767,7 @@ var sessionHardsigmoidMethod = &methodInfo{name: "hardsigmoid", op: opPredict, f
 // HardSigmoid. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - alpha: The slope of the linear part, torch's 1/6 by default (ONNX's HardSigmoid: 0.2)
 //     (default 0.16666666666666666).
 //   - beta: The offset of the linear part, its value at x = 0 (default 0.5).
@@ -45643,9 +45776,9 @@ var sessionHardsigmoidMethod = &methodInfo{name: "hardsigmoid", op: opPredict, f
 //   - result: The new tensor, held by this session.
 //
 // Hardsigmoid runs the Python method hardsigmoid (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionHardsigmoidArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Hardsigmoid(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Hardsigmoid(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionHardsigmoidMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionHardsigmoidMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45658,15 +45791,15 @@ var sessionHardswishMethod = &methodInfo{name: "hardswish", op: opPredict, fitOu
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Hardswish runs the Python method hardswish (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Hardswish(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Hardswish(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionHardswishMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionHardswishMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45678,15 +45811,15 @@ var sessionAbsMethod = &methodInfo{name: "abs", op: opPredict, fitOutput: 0, que
 // Abs: |x| elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Abs runs the Python method abs (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Abs(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Abs(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAbsMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAbsMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45698,15 +45831,15 @@ var sessionFloorMethod = &methodInfo{name: "floor", op: opPredict, fitOutput: 0,
 // Floor: The largest integer not above x, elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Floor runs the Python method floor (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Floor(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Floor(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionFloorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionFloorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45718,15 +45851,15 @@ var sessionCeilMethod = &methodInfo{name: "ceil", op: opPredict, fitOutput: 0, q
 // Ceil: The smallest integer not below x, elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Ceil runs the Python method ceil (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Ceil(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Ceil(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCeilMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCeilMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45739,7 +45872,7 @@ var sessionRoundMethod = &methodInfo{name: "round", op: opPredict, fitOutput: 0,
 // half to the even one, as torch.round(input, *, decimals=0). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - decimals: The decimal places, as torch: round(x * 10**decimals) / 10**decimals (a negative
 //     value rounds to tens, hundreds, ...) (default 0).
 //
@@ -45747,9 +45880,9 @@ var sessionRoundMethod = &methodInfo{name: "round", op: opPredict, fitOutput: 0,
 //   - result: The new tensor, held by this session.
 //
 // Round runs the Python method round (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRoundArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Round(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Round(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRoundMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRoundMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45761,15 +45894,15 @@ var sessionSinMethod = &methodInfo{name: "sin", op: opPredict, fitOutput: 0, que
 // Sin: sin(x) elementwise, x in radians. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Sin runs the Python method sin (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Sin(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Sin(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSinMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSinMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45781,15 +45914,15 @@ var sessionCosMethod = &methodInfo{name: "cos", op: opPredict, fitOutput: 0, que
 // Cos: cos(x) elementwise, x in radians. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Cos runs the Python method cos (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Cos(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Cos(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCosMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCosMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45801,15 +45934,15 @@ var sessionSignMethod = &methodInfo{name: "sign", op: opPredict, fitOutput: 0, q
 // Sign: The sign of x elementwise: -1, 0 or 1. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Sign runs the Python method sign (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Sign(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Sign(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSignMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSignMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45821,15 +45954,15 @@ var sessionReciprocalMethod = &methodInfo{name: "reciprocal", op: opPredict, fit
 // Reciprocal: 1 / x elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Reciprocal runs the Python method reciprocal (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Reciprocal(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Reciprocal(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionReciprocalMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionReciprocalMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -45843,7 +45976,7 @@ var sessionPowMethod = &methodInfo{name: "pow", op: opPredict, fitOutput: 0, que
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - exponent: The exponents: a tensor of this session that broadcasts with x, or a number; with a
 //     number a negative x needs an integer exponent. Where a language's tensors are integer ids
 //     (every language but Python), give a number as a floating-point value (required).
@@ -45852,9 +45985,9 @@ var sessionPowMethod = &methodInfo{name: "pow", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Pow runs the Python method pow (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Pow(x int64, exponent Value, opts ...CallOption) (int64, error) {
+func (e *Session) Pow(input int64, exponent Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionPowMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("exponent", exponent)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionPowMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("exponent", exponent)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46088,15 +46221,15 @@ var sessionLogicalNotMethod = &methodInfo{name: "logical_not", op: opPredict, fi
 // LogicalNot: 1 where x is zero, else 0, elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // LogicalNot runs the Python method logical_not (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) LogicalNot(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) LogicalNot(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLogicalNotMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLogicalNotMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46152,7 +46285,7 @@ var sessionExpandMethod = &methodInfo{name: "expand", op: opPredict, fitOutput: 
 // Expand: x broadcast to `shape` (size-1 axes repeated). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - shape: The target shape, one to eight positive ints; each axis of x must have that length or
 //     length 1 (repeated to it), as NumPy broadcasting aligns them from the last axis (required; a
 //     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
@@ -46161,9 +46294,9 @@ var sessionExpandMethod = &methodInfo{name: "expand", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Expand runs the Python method expand (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Expand(x int64, shape []float64, opts ...CallOption) (int64, error) {
+func (e *Session) Expand(input int64, shape []float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionExpandMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("shape", VectorValue(shape))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionExpandMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("shape", VectorValue(shape))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46241,7 +46374,7 @@ var sessionAnyMethod = &methodInfo{name: "any", op: opPredict, fitOutput: 0, que
 // new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim.
@@ -46254,9 +46387,9 @@ var sessionAnyMethod = &methodInfo{name: "any", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Any runs the Python method any (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAnyArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Any(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Any(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAnyMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAnyMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46269,7 +46402,7 @@ var sessionAllMethod = &methodInfo{name: "all", op: opPredict, fitOutput: 0, que
 // new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim.
@@ -46282,9 +46415,9 @@ var sessionAllMethod = &methodInfo{name: "all", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // All runs the Python method all (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAllArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) All(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) All(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAllMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAllMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46297,7 +46430,7 @@ var sessionCumsumMethod = &methodInfo{name: "cumsum", op: opPredict, fitOutput: 
 // `reverse=True` runs from the end. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end). Required (here or as axis), as
 //     torch.cumsum's dim (default None).
 //   - exclusive: Leave each element out of its own sum: the first result along the axis is 0
@@ -46309,9 +46442,9 @@ var sessionCumsumMethod = &methodInfo{name: "cumsum", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Cumsum runs the Python method cumsum (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionCumsumArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Cumsum(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Cumsum(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCumsumMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCumsumMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46324,7 +46457,7 @@ var sessionIndexMethod = &methodInfo{name: "index", op: opPredict, fitOutput: 0,
 // does. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - indices: One to eight tensors of integer positions (float values; a negative one counts from
 //     the end of its axis), one per indexed axis; they broadcast together as NumPy's advanced
 //     indexing does (required).
@@ -46336,9 +46469,9 @@ var sessionIndexMethod = &methodInfo{name: "index", op: opPredict, fitOutput: 0,
 //   - result: The new tensor, held by this session.
 //
 // Index runs the Python method index (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionIndexArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Index(x int64, indices []int64, opts ...CallOption) (int64, error) {
+func (e *Session) Index(input int64, indices []int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionIndexMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("indices", TensorIDs(indices...))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionIndexMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("indices", TensorIDs(indices...))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46353,7 +46486,7 @@ var sessionLinearMethod = &methodInfo{name: "linear", op: opPredict, fitOutput: 
 // result. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The weight, an (outputs, inputs) tensor of this session, torch.nn.Linear's weight
 //     layout. A weight of another shape raises (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -46365,9 +46498,9 @@ var sessionLinearMethod = &methodInfo{name: "linear", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Linear runs the Python method linear (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionLinearArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Linear(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) Linear(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLinearMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLinearMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46415,7 +46548,7 @@ var sessionDropoutMethod = &methodInfo{name: "dropout", op: opPredict, fitOutput
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - p: The probability of zeroing each element, in [0, 1) (required).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
 //     device. With no seed and no counter each call takes the session's next draws: they differ
@@ -46429,9 +46562,9 @@ var sessionDropoutMethod = &methodInfo{name: "dropout", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Dropout runs the Python method dropout (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionDropoutArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Dropout(x int64, p float64, opts ...CallOption) (int64, error) {
+func (e *Session) Dropout(input int64, p float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionDropoutMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("p", Float(p))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionDropoutMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("p", Float(p))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46474,7 +46607,7 @@ var sessionRotaryMethod = &methodInfo{name: "rotary", op: opPredict, fitOutput: 
 // plus `offset`, with frequencies from base `theta`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - head_dim: The width of one head: positive, even and a divisor of x's last axis, which holds
 //     the heads side by side (required).
 //   - offset: The position of x's first row along the sequence axis (the second to last axis), at
@@ -46486,9 +46619,9 @@ var sessionRotaryMethod = &methodInfo{name: "rotary", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Rotary runs the Python method rotary (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRotaryArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Rotary(x int64, headDim int, opts ...CallOption) (int64, error) {
+func (e *Session) Rotary(input int64, headDim int, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRotaryMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("head_dim", Int(int64(headDim)))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRotaryMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("head_dim", Int(int64(headDim)))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46539,7 +46672,7 @@ var sessionMambaStepMethod = &methodInfo{name: "mamba_step", op: opPredict, fitO
 // block's state. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - block: The block mamba_block returned, unchanged; its state advances in place with each step
 //     (required; a list of numbers, Numbers(v...): a whole-number list takes each whole double as
 //     that integer).
@@ -46548,9 +46681,9 @@ var sessionMambaStepMethod = &methodInfo{name: "mamba_step", op: opPredict, fitO
 //   - result: The new tensor, held by this session.
 //
 // MambaStep runs the Python method mamba_step (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) MambaStep(x int64, block []float64, opts ...CallOption) (int64, error) {
+func (e *Session) MambaStep(input int64, block []float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionMambaStepMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("block", VectorValue(block))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionMambaStepMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("block", VectorValue(block))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46634,7 +46767,7 @@ var sessionAttentionStepMethod = &methodInfo{name: "attention_step", op: opPredi
 // appending to the block's cache. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - block: The block attention_block returned, unchanged; its key and value cache grows in place
 //     with each step (required; a list of numbers, Numbers(v...): a whole-number list takes each
 //     whole double as that integer).
@@ -46643,9 +46776,9 @@ var sessionAttentionStepMethod = &methodInfo{name: "attention_step", op: opPredi
 //   - result: The new tensor, held by this session.
 //
 // AttentionStep runs the Python method attention_step (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) AttentionStep(x int64, block []float64, opts ...CallOption) (int64, error) {
+func (e *Session) AttentionStep(input int64, block []float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAttentionStepMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("block", VectorValue(block))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAttentionStepMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("block", VectorValue(block))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46658,7 +46791,7 @@ var sessionSmallMlpMethod = &methodInfo{name: "small_mlp", op: opPredict, fitOut
 // bias2. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight1: The first layer's weight, (hidden, inputs) as torch.nn.Linear lays it out
 //     (required).
 //   - bias1: The first layer's bias, hidden values (required).
@@ -46669,9 +46802,9 @@ var sessionSmallMlpMethod = &methodInfo{name: "small_mlp", op: opPredict, fitOut
 //   - result: The new tensor, held by this session.
 //
 // SmallMlp runs the Python method small_mlp (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) SmallMlp(x int64, weight1 int64, bias1 int64, weight2 int64, bias2 int64, opts ...CallOption) (int64, error) {
+func (e *Session) SmallMlp(input int64, weight1 int64, bias1 int64, weight2 int64, bias2 int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSmallMlpMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight1", Int(weight1)), Keyword("bias1", Int(bias1)), Keyword("weight2", Int(weight2)), Keyword("bias2", Int(bias2))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSmallMlpMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight1", Int(weight1)), Keyword("bias1", Int(bias1)), Keyword("weight2", Int(weight2)), Keyword("bias2", Int(bias2))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46718,7 +46851,7 @@ var sessionLstmMethod = &methodInfo{name: "lstm", op: opPredict, fitOutput: 0, q
 // `return_state=True`, the final (h, c).
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The sequence, a (steps, batch, inputs) tensor of this session, time first (as
+//   - input: The sequence, a (steps, batch, inputs) tensor of this session, time first (as
 //     torch.nn.LSTM takes it by default) (required).
 //   - weight_ih: The input-to-hidden weight, (G * hidden, inputs) in PyTorch's layout and gate
 //     order: G is 4 for lstm (input, forget, cell, output), 3 for gru (reset, update, new) and 1
@@ -46751,9 +46884,9 @@ var sessionLstmMethod = &methodInfo{name: "lstm", op: opPredict, fitOutput: 0, q
 //     gradient, as torch's do.
 //
 // Lstm runs the Python method lstm (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionLstmArgs{...}), or Arg(name, v) by name; its outputs (output (tensor), state (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Lstm(x int64, weightIh int64, weightHh int64, biasIh int64, biasHh int64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) Lstm(input int64, weightIh int64, weightHh int64, biasIh int64, biasHh int64, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionLstmMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensors"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight_ih", Int(weightIh)), Keyword("weight_hh", Int(weightHh)), Keyword("bias_ih", Int(biasIh)), Keyword("bias_hh", Int(biasHh))}, opts...))
+	return modelOf(e).callAdmit(sessionLstmMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensors"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight_ih", Int(weightIh)), Keyword("weight_hh", Int(weightHh)), Keyword("bias_ih", Int(biasIh)), Keyword("bias_hh", Int(biasHh))}, opts...))
 }
 
 var sessionGruMethod = &methodInfo{name: "gru", op: opPredict, fitOutput: 0, query: 147, takesY: false, noX: true, result: false, args: argsOf[SessionGruArgs]}
@@ -46763,7 +46896,7 @@ var sessionGruMethod = &methodInfo{name: "gru", op: opPredict, fitOutput: 0, que
 // Returns the output sequence and, with `return_state=True`, the final state.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The sequence, a (steps, batch, inputs) tensor of this session, time first (as
+//   - input: The sequence, a (steps, batch, inputs) tensor of this session, time first (as
 //     torch.nn.LSTM takes it by default) (required).
 //   - weight_ih: The input-to-hidden weight, (G * hidden, inputs) in PyTorch's layout and gate
 //     order: G is 4 for lstm (input, forget, cell, output), 3 for gru (reset, update, new) and 1
@@ -46791,9 +46924,9 @@ var sessionGruMethod = &methodInfo{name: "gru", op: opPredict, fitOutput: 0, que
 //     gradient, as torch's do.
 //
 // Gru runs the Python method gru (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionGruArgs{...}), or Arg(name, v) by name; its outputs (output (tensor), state (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Gru(x int64, weightIh int64, weightHh int64, biasIh int64, biasHh int64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) Gru(input int64, weightIh int64, weightHh int64, biasIh int64, biasHh int64, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionGruMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensors"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight_ih", Int(weightIh)), Keyword("weight_hh", Int(weightHh)), Keyword("bias_ih", Int(biasIh)), Keyword("bias_hh", Int(biasHh))}, opts...))
+	return modelOf(e).callAdmit(sessionGruMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensors"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight_ih", Int(weightIh)), Keyword("weight_hh", Int(weightHh)), Keyword("bias_ih", Int(biasIh)), Keyword("bias_hh", Int(biasHh))}, opts...))
 }
 
 var sessionRnnMethod = &methodInfo{name: "rnn", op: opPredict, fitOutput: 0, query: 148, takesY: false, noX: true, result: false, args: argsOf[SessionRnnArgs]}
@@ -46803,7 +46936,7 @@ var sessionRnnMethod = &methodInfo{name: "rnn", op: opPredict, fitOutput: 0, que
 // sequence and, with `return_state=True`, the final state.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The sequence, a (steps, batch, inputs) tensor of this session, time first (as
+//   - input: The sequence, a (steps, batch, inputs) tensor of this session, time first (as
 //     torch.nn.LSTM takes it by default) (required).
 //   - weight_ih: The input-to-hidden weight, (G * hidden, inputs) in PyTorch's layout and gate
 //     order: G is 4 for lstm (input, forget, cell, output), 3 for gru (reset, update, new) and 1
@@ -46831,9 +46964,9 @@ var sessionRnnMethod = &methodInfo{name: "rnn", op: opPredict, fitOutput: 0, que
 //     gradient, as torch's do.
 //
 // Rnn runs the Python method rnn (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRnnArgs{...}), or Arg(name, v) by name; its outputs (output (tensor), state (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Rnn(x int64, weightIh int64, weightHh int64, biasIh int64, biasHh int64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) Rnn(input int64, weightIh int64, weightHh int64, biasIh int64, biasHh int64, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionRnnMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensors"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight_ih", Int(weightIh)), Keyword("weight_hh", Int(weightHh)), Keyword("bias_ih", Int(biasIh)), Keyword("bias_hh", Int(biasHh))}, opts...))
+	return modelOf(e).callAdmit(sessionRnnMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensors"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight_ih", Int(weightIh)), Keyword("weight_hh", Int(weightHh)), Keyword("bias_ih", Int(biasIh)), Keyword("bias_hh", Int(biasHh))}, opts...))
 }
 
 var sessionConvBlockMethod = &methodInfo{name: "conv_block", op: opPredict, fitOutput: 0, query: 144, takesY: false, noX: true, result: false, args: argsOf[SessionConvBlockArgs]}
@@ -46842,7 +46975,7 @@ var sessionConvBlockMethod = &methodInfo{name: "conv_block", op: opPredict, fitO
 // `padding`, a ReLU, and a max pool of `pool_size` when given. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The images, an (N, C, H, W) tensor of this session (required).
+//   - input: The images, an (N, C, H, W) tensor of this session (required).
 //   - weight: The kernels, an (out_channels, C, k, k) tensor of this session: square, over every
 //     channel of x (no groups or dilation) (required).
 //   - bias: The convolution's bias, out_channels values (required).
@@ -46855,9 +46988,9 @@ var sessionConvBlockMethod = &methodInfo{name: "conv_block", op: opPredict, fitO
 //   - result: The new tensor, held by this session.
 //
 // ConvBlock runs the Python method conv_block (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConvBlockArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) ConvBlock(x int64, weight int64, bias int64, opts ...CallOption) (int64, error) {
+func (e *Session) ConvBlock(input int64, weight int64, bias int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConvBlockMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight)), Keyword("bias", Int(bias))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConvBlockMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight)), Keyword("bias", Int(bias))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -46870,8 +47003,8 @@ var sessionConvLinearMethod = &methodInfo{name: "conv_linear", op: opPredict, fi
 // weight.T + bias, in one operation. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session, read as rows of the weight's inputs width (an
-//     (N, C, H, W) output flattens to (N, C * H * W)) (required).
+//   - input: The input tensor, a tensor of this session, read as rows of the weight's inputs width
+//     (an (N, C, H, W) output flattens to (N, C * H * W)) (required).
 //   - weight: The linear layer's weight, an (outputs, inputs) tensor of this session as
 //     torch.nn.Linear holds it (required).
 //   - bias: The linear layer's bias, outputs values (required).
@@ -46880,9 +47013,9 @@ var sessionConvLinearMethod = &methodInfo{name: "conv_linear", op: opPredict, fi
 //   - result: The new tensor, held by this session.
 //
 // ConvLinear runs the Python method conv_linear (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) ConvLinear(x int64, weight int64, bias int64, opts ...CallOption) (int64, error) {
+func (e *Session) ConvLinear(input int64, weight int64, bias int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConvLinearMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight)), Keyword("bias", Int(bias))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConvLinearMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight)), Keyword("bias", Int(bias))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48100,7 +48233,7 @@ var sessionScatterAddMethod = &methodInfo{name: "scatter_add", op: opPredict, fi
 // torch.scatter_add. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end) (required).
 //   - index: The positions along the axis, an integer tensor made with ids (a float tensor raises)
 //     (required).
@@ -48110,9 +48243,9 @@ var sessionScatterAddMethod = &methodInfo{name: "scatter_add", op: opPredict, fi
 //   - result: The new tensor, held by this session.
 //
 // ScatterAdd runs the Python method scatter_add (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) ScatterAdd(x int64, dim int, index int, src int64, opts ...CallOption) (int64, error) {
+func (e *Session) ScatterAdd(input int64, dim int, index int, src int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionScatterAddMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(int64(index))), Keyword("src", Int(src))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionScatterAddMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(int64(index))), Keyword("src", Int(src))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48381,7 +48514,7 @@ var sessionInterpolateMethod = &methodInfo{name: "interpolate", op: opPredict, f
 // `antialias`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - size: The output length, height and width, or depth, height and width: one positive int for
 //     every spatial axis or one per axis; give this or scale_factor, not both (default None).
 //   - scale_factor: The positive scale of each spatial axis, one number or one per axis: the output
@@ -48401,9 +48534,9 @@ var sessionInterpolateMethod = &methodInfo{name: "interpolate", op: opPredict, f
 //   - result: The new tensor, held by this session.
 //
 // Interpolate runs the Python method interpolate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionInterpolateArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Interpolate(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Interpolate(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionInterpolateMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionInterpolateMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48416,7 +48549,7 @@ var sessionPixelShuffleMethod = &methodInfo{name: "pixel_shuffle", op: opPredict
 // `upscale_factor`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - upscale_factor: The factor r, at least 1: the channels must be a multiple of r * r
 //     (required).
 //
@@ -48424,9 +48557,9 @@ var sessionPixelShuffleMethod = &methodInfo{name: "pixel_shuffle", op: opPredict
 //   - result: The new tensor, held by this session.
 //
 // PixelShuffle runs the Python method pixel_shuffle (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) PixelShuffle(x int64, upscaleFactor int, opts ...CallOption) (int64, error) {
+func (e *Session) PixelShuffle(input int64, upscaleFactor int, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionPixelShuffleMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("upscale_factor", Int(int64(upscaleFactor)))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionPixelShuffleMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("upscale_factor", Int(int64(upscaleFactor)))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48439,7 +48572,7 @@ var sessionPixelUnshuffleMethod = &methodInfo{name: "pixel_unshuffle", op: opPre
 // `downscale_factor`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - downscale_factor: The factor r, at least 1: the height and width must be multiples of r
 //     (required).
 //
@@ -48447,9 +48580,9 @@ var sessionPixelUnshuffleMethod = &methodInfo{name: "pixel_unshuffle", op: opPre
 //   - result: The new tensor, held by this session.
 //
 // PixelUnshuffle runs the Python method pixel_unshuffle (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) PixelUnshuffle(x int64, downscaleFactor int, opts ...CallOption) (int64, error) {
+func (e *Session) PixelUnshuffle(input int64, downscaleFactor int, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionPixelUnshuffleMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("downscale_factor", Int(int64(downscaleFactor)))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionPixelUnshuffleMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("downscale_factor", Int(int64(downscaleFactor)))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48462,7 +48595,7 @@ var sessionConv1dMethod = &methodInfo{name: "conv1d", op: opPredict, fitOutput: 
 // `dilation` and `groups` as torch.nn.functional.conv1d. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The kernels, an (out_channels, C / groups, k) tensor of this session, as
 //     torch.nn.functional.conv1d takes them (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -48482,9 +48615,9 @@ var sessionConv1dMethod = &methodInfo{name: "conv1d", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Conv1d runs the Python method conv1d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConv1dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Conv1d(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) Conv1d(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConv1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConv1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48497,7 +48630,7 @@ var sessionConv3dMethod = &methodInfo{name: "conv3d", op: opPredict, fitOutput: 
 // `padding`, `dilation` and `groups` as torch.nn.functional.conv3d. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The kernels, an (out_channels, C / groups, kd, kh, kw) tensor of this session, as
 //     torch.nn.functional.conv3d takes them (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -48517,9 +48650,9 @@ var sessionConv3dMethod = &methodInfo{name: "conv3d", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Conv3d runs the Python method conv3d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConv3dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Conv3d(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) Conv3d(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConv3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConv3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48533,7 +48666,7 @@ var sessionConvTranspose1dMethod = &methodInfo{name: "conv_transpose1d", op: opP
 // `dilation`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The kernels, a (C, out_channels / groups, k) tensor of this session, as
 //     torch.nn.functional.conv_transpose1d takes them (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -48556,9 +48689,9 @@ var sessionConvTranspose1dMethod = &methodInfo{name: "conv_transpose1d", op: opP
 //   - result: The new tensor, held by this session.
 //
 // ConvTranspose1d runs the Python method conv_transpose1d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConvTranspose1dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) ConvTranspose1d(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) ConvTranspose1d(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConvTranspose1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConvTranspose1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48572,7 +48705,7 @@ var sessionConvTranspose2dMethod = &methodInfo{name: "conv_transpose2d", op: opP
 // `dilation`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The kernels, a (C, out_channels / groups, kh, kw) tensor of this session, as
 //     torch.nn.functional.conv_transpose2d takes them (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -48595,9 +48728,9 @@ var sessionConvTranspose2dMethod = &methodInfo{name: "conv_transpose2d", op: opP
 //   - result: The new tensor, held by this session.
 //
 // ConvTranspose2d runs the Python method conv_transpose2d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConvTranspose2dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) ConvTranspose2d(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) ConvTranspose2d(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConvTranspose2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConvTranspose2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48611,7 +48744,7 @@ var sessionConvTranspose3dMethod = &methodInfo{name: "conv_transpose3d", op: opP
 // `dilation`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - weight: The kernels, a (C, out_channels / groups, kd, kh, kw) tensor of this session, as
 //     torch.nn.functional.conv_transpose3d takes them (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
@@ -48634,9 +48767,9 @@ var sessionConvTranspose3dMethod = &methodInfo{name: "conv_transpose3d", op: opP
 //   - result: The new tensor, held by this session.
 //
 // ConvTranspose3d runs the Python method conv_transpose3d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionConvTranspose3dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) ConvTranspose3d(x int64, weight int64, opts ...CallOption) (int64, error) {
+func (e *Session) ConvTranspose3d(input int64, weight int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionConvTranspose3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("weight", Int(weight))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionConvTranspose3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48648,7 +48781,7 @@ var sessionMaxPool1dMethod = &methodInfo{name: "max_pool1d", op: opPredict, fitO
 // MaxPool1d: A 1-D max pool of x (N, C, L) as torch.nn.functional.max_pool1d. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - kernel_size: The window size, at least 1: one int for every spatial axis or one per axis
 //     (required).
 //   - stride: The step between windows, at least 1: one int for every spatial axis or one per axis;
@@ -48669,9 +48802,9 @@ var sessionMaxPool1dMethod = &methodInfo{name: "max_pool1d", op: opPredict, fitO
 //     index in its (sample, channel) plane of x, as torch's return_indices.
 //
 // MaxPool1d runs the Python method max_pool1d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMaxPool1dArgs{...}), or Arg(name, v) by name; its outputs (result (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) MaxPool1d(x int64, kernelSize Value, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) MaxPool1d(input int64, kernelSize Value, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionMaxPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("kernel_size", kernelSize)}, opts...))
+	return modelOf(e).callAdmit(sessionMaxPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("kernel_size", kernelSize)}, opts...))
 }
 
 var sessionAvgPool1dMethod = &methodInfo{name: "avg_pool1d", op: opPredict, fitOutput: 0, query: 1141, takesY: false, noX: true, result: false, args: argsOf[SessionAvgPool1dArgs]}
@@ -48680,7 +48813,7 @@ var sessionAvgPool1dMethod = &methodInfo{name: "avg_pool1d", op: opPredict, fitO
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - kernel_size: The window size, at least 1: one int for every spatial axis or one per axis
 //     (required).
 //   - stride: The step between windows, at least 1: one int for every spatial axis or one per axis;
@@ -48696,9 +48829,9 @@ var sessionAvgPool1dMethod = &methodInfo{name: "avg_pool1d", op: opPredict, fitO
 //   - result: The new tensor, held by this session.
 //
 // AvgPool1d runs the Python method avg_pool1d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAvgPool1dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) AvgPool1d(x int64, kernelSize Value, opts ...CallOption) (int64, error) {
+func (e *Session) AvgPool1d(input int64, kernelSize Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAvgPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("kernel_size", kernelSize)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAvgPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("kernel_size", kernelSize)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48711,7 +48844,7 @@ var sessionMaxPool3dMethod = &methodInfo{name: "max_pool3d", op: opPredict, fitO
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - kernel_size: The window size, at least 1: one int for every spatial axis or one per axis
 //     (required).
 //   - stride: The step between windows, at least 1: one int for every spatial axis or one per axis;
@@ -48732,9 +48865,9 @@ var sessionMaxPool3dMethod = &methodInfo{name: "max_pool3d", op: opPredict, fitO
 //     index in its (sample, channel) plane of x, as torch's return_indices.
 //
 // MaxPool3d runs the Python method max_pool3d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMaxPool3dArgs{...}), or Arg(name, v) by name; its outputs (result (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) MaxPool3d(x int64, kernelSize Value, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) MaxPool3d(input int64, kernelSize Value, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionMaxPool3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("kernel_size", kernelSize)}, opts...))
+	return modelOf(e).callAdmit(sessionMaxPool3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("kernel_size", kernelSize)}, opts...))
 }
 
 var sessionAvgPool3dMethod = &methodInfo{name: "avg_pool3d", op: opPredict, fitOutput: 0, query: 1145, takesY: false, noX: true, result: false, args: argsOf[SessionAvgPool3dArgs]}
@@ -48743,7 +48876,7 @@ var sessionAvgPool3dMethod = &methodInfo{name: "avg_pool3d", op: opPredict, fitO
 // new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - kernel_size: The window size, at least 1: one int for every spatial axis or one per axis
 //     (required).
 //   - stride: The step between windows, at least 1: one int for every spatial axis or one per axis;
@@ -48761,9 +48894,9 @@ var sessionAvgPool3dMethod = &methodInfo{name: "avg_pool3d", op: opPredict, fitO
 //   - result: The new tensor, held by this session.
 //
 // AvgPool3d runs the Python method avg_pool3d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAvgPool3dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) AvgPool3d(x int64, kernelSize Value, opts ...CallOption) (int64, error) {
+func (e *Session) AvgPool3d(input int64, kernelSize Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAvgPool3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("kernel_size", kernelSize)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAvgPool3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("kernel_size", kernelSize)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48776,7 +48909,7 @@ var sessionAdaptiveAvgPool1dMethod = &methodInfo{name: "adaptive_avg_pool1d", op
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - output_size: The output size of the pooled axes: one positive int for every axis, or one per
 //     axis where None (-1 through C) keeps that axis's input size (required).
 //
@@ -48784,9 +48917,9 @@ var sessionAdaptiveAvgPool1dMethod = &methodInfo{name: "adaptive_avg_pool1d", op
 //   - result: The new tensor, held by this session.
 //
 // AdaptiveAvgPool1d runs the Python method adaptive_avg_pool1d (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) AdaptiveAvgPool1d(x int64, outputSize Value, opts ...CallOption) (int64, error) {
+func (e *Session) AdaptiveAvgPool1d(input int64, outputSize Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAdaptiveAvgPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("output_size", outputSize)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAdaptiveAvgPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("output_size", outputSize)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48799,7 +48932,7 @@ var sessionAdaptiveAvgPool2dMethod = &methodInfo{name: "adaptive_avg_pool2d", op
 // a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - output_size: The output size of the pooled axes: one positive int for every axis, or one per
 //     axis where None (-1 through C) keeps that axis's input size (required).
 //
@@ -48807,9 +48940,9 @@ var sessionAdaptiveAvgPool2dMethod = &methodInfo{name: "adaptive_avg_pool2d", op
 //   - result: The new tensor, held by this session.
 //
 // AdaptiveAvgPool2d runs the Python method adaptive_avg_pool2d (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) AdaptiveAvgPool2d(x int64, outputSize Value, opts ...CallOption) (int64, error) {
+func (e *Session) AdaptiveAvgPool2d(input int64, outputSize Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAdaptiveAvgPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("output_size", outputSize)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAdaptiveAvgPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("output_size", outputSize)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48822,7 +48955,7 @@ var sessionAdaptiveAvgPool3dMethod = &methodInfo{name: "adaptive_avg_pool3d", op
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - output_size: The output size of the pooled axes: one positive int for every axis, or one per
 //     axis where None (-1 through C) keeps that axis's input size (required).
 //
@@ -48830,9 +48963,9 @@ var sessionAdaptiveAvgPool3dMethod = &methodInfo{name: "adaptive_avg_pool3d", op
 //   - result: The new tensor, held by this session.
 //
 // AdaptiveAvgPool3d runs the Python method adaptive_avg_pool3d (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) AdaptiveAvgPool3d(x int64, outputSize Value, opts ...CallOption) (int64, error) {
+func (e *Session) AdaptiveAvgPool3d(input int64, outputSize Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAdaptiveAvgPool3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("output_size", outputSize)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAdaptiveAvgPool3dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("output_size", outputSize)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48845,7 +48978,7 @@ var sessionAdaptiveMaxPool1dMethod = &methodInfo{name: "adaptive_max_pool1d", op
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - output_size: The output size of the pooled axes: one positive int for every axis, or one per
 //     axis where None (-1 through C) keeps that axis's input size (required).
 //   - return_indices: Also return the indices of the maxima, as torch: each output's flat position
@@ -48858,9 +48991,9 @@ var sessionAdaptiveMaxPool1dMethod = &methodInfo{name: "adaptive_max_pool1d", op
 //     index in its (sample, channel) plane of x, as torch's return_indices.
 //
 // AdaptiveMaxPool1d runs the Python method adaptive_max_pool1d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAdaptiveMaxPool1dArgs{...}), or Arg(name, v) by name; its outputs (result (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) AdaptiveMaxPool1d(x int64, outputSize Value, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) AdaptiveMaxPool1d(input int64, outputSize Value, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionAdaptiveMaxPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("output_size", outputSize)}, opts...))
+	return modelOf(e).callAdmit(sessionAdaptiveMaxPool1dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("output_size", outputSize)}, opts...))
 }
 
 var sessionAdaptiveMaxPool2dMethod = &methodInfo{name: "adaptive_max_pool2d", op: opPredict, fitOutput: 0, query: 1143, takesY: false, noX: true, result: false, args: argsOf[SessionAdaptiveMaxPool2dArgs]}
@@ -48869,7 +49002,7 @@ var sessionAdaptiveMaxPool2dMethod = &methodInfo{name: "adaptive_max_pool2d", op
 // new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - output_size: The output size of the pooled axes: one positive int for every axis, or one per
 //     axis where None (-1 through C) keeps that axis's input size (required).
 //   - return_indices: Also return the indices of the maxima, as torch: each output's flat position
@@ -48882,9 +49015,9 @@ var sessionAdaptiveMaxPool2dMethod = &methodInfo{name: "adaptive_max_pool2d", op
 //     index in its (sample, channel) plane of x, as torch's return_indices.
 //
 // AdaptiveMaxPool2d runs the Python method adaptive_max_pool2d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAdaptiveMaxPool2dArgs{...}), or Arg(name, v) by name; its outputs (result (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) AdaptiveMaxPool2d(x int64, outputSize Value, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) AdaptiveMaxPool2d(input int64, outputSize Value, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionAdaptiveMaxPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("output_size", outputSize)}, opts...))
+	return modelOf(e).callAdmit(sessionAdaptiveMaxPool2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("output_size", outputSize)}, opts...))
 }
 
 var sessionSequenceMaskMethod = &methodInfo{name: "sequence_mask", op: opPredict, fitOutput: 0, query: 1180, takesY: false, noX: true, result: false}
@@ -48918,7 +49051,7 @@ var sessionTopkMethod = &methodInfo{name: "topk", op: opPredict, fitOutput: 0, q
 // indices.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - k: How many values to take, from 1 to the axis length (required).
 //   - dim: The axis to work along (negative counts from the end); None, the default, is the last
 //     axis, torch's dim=-1 (default None).
@@ -48932,9 +49065,9 @@ var sessionTopkMethod = &methodInfo{name: "topk", op: opPredict, fitOutput: 0, q
 //   - indices: Their positions along the axis, a new ids tensor of the values' shape.
 //
 // Topk runs the Python method topk (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionTopkArgs{...}), or Arg(name, v) by name; its outputs (values (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Topk(x int64, k int, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) Topk(input int64, k int, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionTopkMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("k", Int(int64(k)))}, opts...))
+	return modelOf(e).callAdmit(sessionTopkMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("k", Int(int64(k)))}, opts...))
 }
 
 var sessionGatherMethod = &methodInfo{name: "gather", op: opPredict, fitOutput: 0, query: 1182, takesY: false, noX: true, result: false, args: argsOf[SessionGatherArgs]}
@@ -48943,7 +49076,7 @@ var sessionGatherMethod = &methodInfo{name: "gather", op: opPredict, fitOutput: 
 // tensor of index's shape.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end). Required (here or as axis), as
 //     torch.gather's dim (default None).
 //   - index: The positions along the axis, an integer tensor made with ids (a float tensor raises)
@@ -48954,9 +49087,9 @@ var sessionGatherMethod = &methodInfo{name: "gather", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Gather runs the Python method gather (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionGatherArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Gather(x int64, index int, opts ...CallOption) (int64, error) {
+func (e *Session) Gather(input int64, index int, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionGatherMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("index", Int(int64(index)))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionGatherMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("index", Int(int64(index)))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48968,7 +49101,7 @@ var sessionLogsumexpMethod = &methodInfo{name: "logsumexp", op: opPredict, fitOu
 // Logsumexp: log(sum(exp(x))) over `axis`, computed stably. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The one axis to reduce (negative counts from the end); a list of axes raises. Required
 //     (here or as axis) (default None).
 //   - keepdim: Keep the reduced axis with length 1; None and False, the default as torch's, drop it
@@ -48980,9 +49113,9 @@ var sessionLogsumexpMethod = &methodInfo{name: "logsumexp", op: opPredict, fitOu
 //   - result: The new tensor, held by this session.
 //
 // Logsumexp runs the Python method logsumexp (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionLogsumexpArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Logsumexp(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Logsumexp(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLogsumexpMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLogsumexpMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -48994,16 +49127,16 @@ var sessionFlipMethod = &methodInfo{name: "flip", op: opPredict, fitOutput: 0, q
 // Flip: x reversed along the axes `dims`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dims: The axis or axes to reverse (negative counts from the end) (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Flip runs the Python method flip (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Flip(x int64, dims Value, opts ...CallOption) (int64, error) {
+func (e *Session) Flip(input int64, dims Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionFlipMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("dims", dims)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionFlipMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("dims", dims)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49063,7 +49196,7 @@ var sessionSliceMethod = &methodInfo{name: "slice", op: opPredict, fitOutput: 0,
 // Slice: x[start:stop:step] along `axis`. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end). Required (here or as axis)
 //     (default None).
 //   - start: The first position (negative counts from the end, clamped to the axis); None starts at
@@ -49078,9 +49211,9 @@ var sessionSliceMethod = &methodInfo{name: "slice", op: opPredict, fitOutput: 0,
 //   - result: The new tensor, held by this session.
 //
 // Slice runs the Python method slice (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSliceArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Slice(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Slice(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSliceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSliceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49117,7 +49250,7 @@ var sessionRollMethod = &methodInfo{name: "roll", op: opPredict, fitOutput: 0, q
 // torch.roll. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - shifts: How many places each axis of dims moves toward its end (negative moves toward its
 //     start): one int, or one per axis of dims (required).
 //   - dims: The axis or axes to roll (negative counts from the end); None rolls x as one flat
@@ -49127,9 +49260,9 @@ var sessionRollMethod = &methodInfo{name: "roll", op: opPredict, fitOutput: 0, q
 //   - result: The new tensor, held by this session.
 //
 // Roll runs the Python method roll (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRollArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Roll(x int64, shifts Value, opts ...CallOption) (int64, error) {
+func (e *Session) Roll(input int64, shifts Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRollMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("shifts", shifts)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRollMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("shifts", shifts)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49141,7 +49274,7 @@ var sessionTileMethod = &methodInfo{name: "tile", op: opPredict, fitOutput: 0, q
 // Tile: x repeated `reps` times along each axis, as numpy.tile. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - reps: The number of copies along each axis, each at least 1: one int or a list of at most
 //     four; a list longer than x's axes gives x leading axes, a shorter one repeats the last axes
 //     only (the leading axes take 1), as numpy.tile does (required).
@@ -49150,9 +49283,9 @@ var sessionTileMethod = &methodInfo{name: "tile", op: opPredict, fitOutput: 0, q
 //   - result: The new tensor, held by this session.
 //
 // Tile runs the Python method tile (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Tile(x int64, reps Value, opts ...CallOption) (int64, error) {
+func (e *Session) Tile(input int64, reps Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionTileMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("reps", reps)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionTileMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("reps", reps)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49164,7 +49297,7 @@ var sessionRepeatMethod = &methodInfo{name: "repeat", op: opPredict, fitOutput: 
 // Repeat: x repeated `sizes` times along each axis, as torch.Tensor.repeat. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - sizes: The number of copies along each axis, each at least 1, as torch.Tensor.repeat takes
 //     them: one per axis of x, or more (x gains leading axes), at most four; a shorter list repeats
 //     the last axes only, as tile does (required).
@@ -49173,9 +49306,9 @@ var sessionRepeatMethod = &methodInfo{name: "repeat", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Repeat runs the Python method repeat (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Repeat(x int64, sizes Value, opts ...CallOption) (int64, error) {
+func (e *Session) Repeat(input int64, sizes Value, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRepeatMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("sizes", sizes)}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRepeatMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("sizes", sizes)}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49188,7 +49321,7 @@ var sessionRepeatInterleaveMethod = &methodInfo{name: "repeat_interleave", op: o
 // torch.repeat_interleave. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - repeats: How many times each element is repeated, at least 1 (one count for every element)
 //     (required).
 //   - dim: The axis to work along (negative counts from the end) (required).
@@ -49197,9 +49330,9 @@ var sessionRepeatInterleaveMethod = &methodInfo{name: "repeat_interleave", op: o
 //   - result: The new tensor, held by this session.
 //
 // RepeatInterleave runs the Python method repeat_interleave (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) RepeatInterleave(x int64, repeats int, dim int, opts ...CallOption) (int64, error) {
+func (e *Session) RepeatInterleave(input int64, repeats int, dim int, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRepeatInterleaveMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("repeats", Int(int64(repeats))), Keyword("dim", Int(int64(dim)))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRepeatInterleaveMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("repeats", Int(int64(repeats))), Keyword("dim", Int(int64(dim)))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49212,7 +49345,7 @@ var sessionTrilMethod = &methodInfo{name: "tril", op: opPredict, fitOutput: 0, q
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - diagonal: The diagonal that bounds the kept triangle: 0 the main diagonal, positive above it,
 //     negative below it (default 0).
 //
@@ -49220,9 +49353,9 @@ var sessionTrilMethod = &methodInfo{name: "tril", op: opPredict, fitOutput: 0, q
 //   - result: The new tensor, held by this session.
 //
 // Tril runs the Python method tril (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionTrilArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Tril(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Tril(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionTrilMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionTrilMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49235,7 +49368,7 @@ var sessionTriuMethod = &methodInfo{name: "triu", op: opPredict, fitOutput: 0, q
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - diagonal: The diagonal that bounds the kept triangle: 0 the main diagonal, positive above it,
 //     negative below it (default 0).
 //
@@ -49243,9 +49376,9 @@ var sessionTriuMethod = &methodInfo{name: "triu", op: opPredict, fitOutput: 0, q
 //   - result: The new tensor, held by this session.
 //
 // Triu runs the Python method triu (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionTriuArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Triu(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Triu(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionTriuMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionTriuMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49258,7 +49391,7 @@ var sessionMaskedFillMethod = &methodInfo{name: "masked_fill", op: opPredict, fi
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - mask: Where to write, a float tensor (such as a comparison's 0.0 / 1.0 result, not an ids
 //     tensor) that broadcasts against x; nonzero writes value (required).
 //   - value: The value written where mask is nonzero; the gradient reaches x only where mask is
@@ -49268,9 +49401,9 @@ var sessionMaskedFillMethod = &methodInfo{name: "masked_fill", op: opPredict, fi
 //   - result: The new tensor, held by this session.
 //
 // MaskedFill runs the Python method masked_fill (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) MaskedFill(x int64, mask int64, value float64, opts ...CallOption) (int64, error) {
+func (e *Session) MaskedFill(input int64, mask int64, value float64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionMaskedFillMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("mask", Int(mask)), Keyword("value", Float(value))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionMaskedFillMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("mask", Int(mask)), Keyword("value", Float(value))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49283,7 +49416,7 @@ var sessionClampMethod = &methodInfo{name: "clamp", op: opPredict, fitOutput: 0,
 // new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - min: The lower bound: a tensor of this session that broadcasts with x, or a number (where a
 //     language's tensors are integer ids, every language but Python, a floating-point value); None
 //     leaves values unbounded below (default None).
@@ -49295,9 +49428,9 @@ var sessionClampMethod = &methodInfo{name: "clamp", op: opPredict, fitOutput: 0,
 //   - result: The new tensor, held by this session.
 //
 // Clamp runs the Python method clamp (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionClampArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Clamp(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Clamp(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionClampMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionClampMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49357,7 +49490,7 @@ var sessionMinMethod = &methodInfo{name: "min", op: opPredict, fitOutput: 0, que
 // tensor. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim.
@@ -49370,9 +49503,9 @@ var sessionMinMethod = &methodInfo{name: "min", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Min runs the Python method min (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMinArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Min(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Min(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionMinMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionMinMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49418,7 +49551,7 @@ var sessionVarMethod = &methodInfo{name: "var", op: opPredict, fitOutput: 0, que
 // estimate). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - correction: Subtracted from the count of reduced elements in the divisor, which must stay
@@ -49433,9 +49566,9 @@ var sessionVarMethod = &methodInfo{name: "var", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Var runs the Python method var (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionVarArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Var(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Var(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionVarMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionVarMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49448,7 +49581,7 @@ var sessionStdMethod = &methodInfo{name: "std", op: opPredict, fitOutput: 0, que
 // new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis or axes to reduce (negative counts from the end); None reduces every axis
 //     (default None).
 //   - correction: Subtracted from the count of reduced elements in the divisor, which must stay
@@ -49463,9 +49596,9 @@ var sessionStdMethod = &methodInfo{name: "std", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Std runs the Python method std (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionStdArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Std(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Std(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionStdMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionStdMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49478,7 +49611,7 @@ var sessionSortMethod = &methodInfo{name: "sort", op: opPredict, fitOutput: 0, q
 // Returns two new tensors, values and indices.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end); None, the default, is the last
 //     axis, torch's dim=-1 (default None).
 //   - descending: Sort from largest to smallest; equal values keep their order either way (default
@@ -49490,9 +49623,9 @@ var sessionSortMethod = &methodInfo{name: "sort", op: opPredict, fitOutput: 0, q
 //   - indices: The positions that sort x, a new ids tensor of x's shape.
 //
 // Sort runs the Python method sort (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionSortArgs{...}), or Arg(name, v) by name; its outputs (values (tensor), indices (tensor)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) Sort(x int64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) Sort(input int64, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionSortMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	return modelOf(e).callAdmit(sessionSortMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 }
 
 var sessionArgsortMethod = &methodInfo{name: "argsort", op: opPredict, fitOutput: 0, query: 1418, takesY: false, noX: true, result: false, args: argsOf[SessionArgsortArgs]}
@@ -49501,7 +49634,7 @@ var sessionArgsortMethod = &methodInfo{name: "argsort", op: opPredict, fitOutput
 // integer tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end); None, the default, is the last
 //     axis, torch's dim=-1 (default None).
 //   - descending: Order from largest to smallest; equal values keep their order either way (default
@@ -49512,9 +49645,9 @@ var sessionArgsortMethod = &methodInfo{name: "argsort", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Argsort runs the Python method argsort (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionArgsortArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Argsort(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Argsort(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionArgsortMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionArgsortMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49527,7 +49660,7 @@ var sessionCumprodMethod = &methodInfo{name: "cumprod", op: opPredict, fitOutput
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end). Required (here or as axis), as
 //     torch's dim (default None).
 //   - reverse: Run from the end of the axis toward its start (default False).
@@ -49537,9 +49670,9 @@ var sessionCumprodMethod = &methodInfo{name: "cumprod", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Cumprod runs the Python method cumprod (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionCumprodArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Cumprod(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Cumprod(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCumprodMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCumprodMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49552,7 +49685,7 @@ var sessionCummaxMethod = &methodInfo{name: "cummax", op: opPredict, fitOutput: 
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end). Required (here or as axis), as
 //     torch's dim (default None).
 //   - reverse: Run from the end of the axis toward its start (default False).
@@ -49562,9 +49695,9 @@ var sessionCummaxMethod = &methodInfo{name: "cummax", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Cummax runs the Python method cummax (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionCummaxArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Cummax(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Cummax(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCummaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCummaxMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49577,7 +49710,7 @@ var sessionCumminMethod = &methodInfo{name: "cummin", op: opPredict, fitOutput: 
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end). Required (here or as axis), as
 //     torch's dim (default None).
 //   - reverse: Run from the end of the axis toward its start (default False).
@@ -49587,9 +49720,9 @@ var sessionCumminMethod = &methodInfo{name: "cummin", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Cummin runs the Python method cummin (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionCumminArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Cummin(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Cummin(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCumminMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCumminMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49602,7 +49735,7 @@ var sessionScatterMethod = &methodInfo{name: "scatter", op: opPredict, fitOutput
 // `reduce` ('add' or 'multiply'), as torch.scatter. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end) (required).
 //   - index: The positions along dim, an integer tensor of this session made with ids (required).
 //   - src: The values to scatter, a float tensor of this session with index's shape (required).
@@ -49613,9 +49746,9 @@ var sessionScatterMethod = &methodInfo{name: "scatter", op: opPredict, fitOutput
 //   - result: The new tensor, held by this session.
 //
 // Scatter runs the Python method scatter (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionScatterArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Scatter(x int64, dim int, index int64, src int64, opts ...CallOption) (int64, error) {
+func (e *Session) Scatter(input int64, dim int, index int64, src int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionScatterMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(index)), Keyword("src", Int(src))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionScatterMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(index)), Keyword("src", Int(src))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49629,7 +49762,7 @@ var sessionScatterReduceMethod = &methodInfo{name: "scatter_reduce", op: opPredi
 // `include_self=True`, as torch.scatter_reduce. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - dim: The axis to work along (negative counts from the end) (required).
 //   - index: The positions along dim, an integer tensor of this session made with ids (required).
 //   - src: The values to scatter, a float tensor of this session with index's shape (required).
@@ -49644,9 +49777,9 @@ var sessionScatterReduceMethod = &methodInfo{name: "scatter_reduce", op: opPredi
 //   - result: The new tensor, held by this session.
 //
 // ScatterReduce runs the Python method scatter_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionScatterReduceArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) ScatterReduce(x int64, dim int, index int64, src int64, reduce string, opts ...CallOption) (int64, error) {
+func (e *Session) ScatterReduce(input int64, dim int, index int64, src int64, reduce string, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionScatterReduceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(index)), Keyword("src", Int(src)), Keyword("reduce", Str(reduce))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionScatterReduceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(index)), Keyword("src", Int(src)), Keyword("reduce", Str(reduce))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49658,15 +49791,15 @@ var sessionNegMethod = &methodInfo{name: "neg", op: opPredict, fitOutput: 0, que
 // Neg: -x elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Neg runs the Python method neg (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Neg(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Neg(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionNegMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionNegMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49678,15 +49811,15 @@ var sessionSquareMethod = &methodInfo{name: "square", op: opPredict, fitOutput: 
 // Square: x * x elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Square runs the Python method square (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Square(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Square(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSquareMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSquareMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49698,15 +49831,15 @@ var sessionRsqrtMethod = &methodInfo{name: "rsqrt", op: opPredict, fitOutput: 0,
 // Rsqrt: 1 / sqrt(x) elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Rsqrt runs the Python method rsqrt (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Rsqrt(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Rsqrt(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRsqrtMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRsqrtMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49844,15 +49977,15 @@ var sessionLgammaMethod = &methodInfo{name: "lgamma", op: opPredict, fitOutput: 
 // Lgamma: The log of the absolute gamma function of x, elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Lgamma runs the Python method lgamma (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Lgamma(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Lgamma(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionLgammaMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionLgammaMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49864,15 +49997,15 @@ var sessionDigammaMethod = &methodInfo{name: "digamma", op: opPredict, fitOutput
 // Digamma: The digamma function (the derivative of lgamma) of x, elementwise. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Digamma runs the Python method digamma (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Digamma(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) Digamma(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionDigammaMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionDigammaMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49885,7 +50018,7 @@ var sessionRandnLikeMethod = &methodInfo{name: "randn_like", op: opPredict, fitO
 // device. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
 //     device. With no seed and no counter each call takes the session's next draws: they differ
 //     from call to call and are the same on every run and every device. Pass a seed for a chosen
@@ -49898,9 +50031,9 @@ var sessionRandnLikeMethod = &methodInfo{name: "randn_like", op: opPredict, fitO
 //   - result: The new tensor, held by this session.
 //
 // RandnLike runs the Python method randn_like (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRandnLikeArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) RandnLike(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) RandnLike(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionRandnLikeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionRandnLikeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49913,7 +50046,7 @@ var sessionNbLogProbMethod = &methodInfo{name: "nb_log_prob", op: opPredict, fit
 // inverse dispersion `theta` (eps guards the logarithms). Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - mu: The mean, a positive tensor with x's shape; the gradient reaches it (required).
 //   - theta: The inverse dispersion, a positive tensor with x's shape (expand a per-feature theta
 //     first); the gradient reaches it (required).
@@ -49924,9 +50057,9 @@ var sessionNbLogProbMethod = &methodInfo{name: "nb_log_prob", op: opPredict, fit
 //   - result: The new tensor, held by this session.
 //
 // NbLogProb runs the Python method nb_log_prob (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionNbLogProbArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) NbLogProb(x int64, mu int64, theta int64, opts ...CallOption) (int64, error) {
+func (e *Session) NbLogProb(input int64, mu int64, theta int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionNbLogProbMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("mu", Int(mu)), Keyword("theta", Int(theta))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionNbLogProbMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("mu", Int(mu)), Keyword("theta", Int(theta))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49940,7 +50073,7 @@ var sessionZinbLogProbMethod = &methodInfo{name: "zinb_log_prob", op: opPredict,
 // tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - mu: The mean, a positive tensor with x's shape; the gradient reaches it (required).
 //   - theta: The inverse dispersion, a positive tensor with x's shape (expand a per-feature theta
 //     first); the gradient reaches it (required).
@@ -49953,9 +50086,9 @@ var sessionZinbLogProbMethod = &methodInfo{name: "zinb_log_prob", op: opPredict,
 //   - result: The new tensor, held by this session.
 //
 // ZinbLogProb runs the Python method zinb_log_prob (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionZinbLogProbArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) ZinbLogProb(x int64, mu int64, theta int64, piLogits int64, opts ...CallOption) (int64, error) {
+func (e *Session) ZinbLogProb(input int64, mu int64, theta int64, piLogits int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionZinbLogProbMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("mu", Int(mu)), Keyword("theta", Int(theta)), Keyword("pi_logits", Int(piLogits))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionZinbLogProbMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("mu", Int(mu)), Keyword("theta", Int(theta)), Keyword("pi_logits", Int(piLogits))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -49968,16 +50101,16 @@ var sessionPoissonLogProbMethod = &methodInfo{name: "poisson_log_prob", op: opPr
 // Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - rate: The Poisson rate, a positive tensor with x's shape; the gradient reaches it (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // PoissonLogProb runs the Python method poisson_log_prob (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) PoissonLogProb(x int64, rate int64, opts ...CallOption) (int64, error) {
+func (e *Session) PoissonLogProb(input int64, rate int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionPoissonLogProbMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("rate", Int(rate))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionPoissonLogProbMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("rate", Int(rate))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -50397,7 +50530,7 @@ var sessionAfno2dMethod = &methodInfo{name: "afno2d", op: opPredict, fitOutput: 
 // AFNO2D, the transforms with norm 'ortho'). Returns a new tensor of x's shape.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The input tensor, a tensor of this session (required).
+//   - input: The input tensor, a tensor of this session (required).
 //   - w1: The first layer's complex weights, (2, num_blocks, block_size, hidden): plane 0 the real
 //     parts, plane 1 the imaginary parts; block_size is C / num_blocks (required).
 //   - b1: The first layer's complex bias, (2, num_blocks, hidden) (required).
@@ -50413,9 +50546,9 @@ var sessionAfno2dMethod = &methodInfo{name: "afno2d", op: opPredict, fitOutput: 
 //   - result: The new tensor, held by this session.
 //
 // Afno2d runs the Python method afno2d (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAfno2dArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Afno2d(x int64, w1 int64, b1 int64, w2 int64, b2 int64, opts ...CallOption) (int64, error) {
+func (e *Session) Afno2d(input int64, w1 int64, b1 int64, w2 int64, b2 int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionAfno2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("w1", Int(w1)), Keyword("b1", Int(b1)), Keyword("w2", Int(w2)), Keyword("b2", Int(b2))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionAfno2dMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("w1", Int(w1)), Keyword("b1", Int(b1)), Keyword("w2", Int(w2)), Keyword("b2", Int(b2))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -50635,8 +50768,8 @@ var sessionPositionalEncodingMethod = &methodInfo{name: "positional_encoding", o
 // followed by dropout `dropout_p` while training. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The sequences, a (batch, length, features) tensor of this session; the length is at most
-//     8192 (required).
+//   - input: The sequences, a (batch, length, features) tensor of this session; the length is at
+//     most 8192 (required).
 //   - dropout_p: The dropout probability after adding the encoding, in [0, 1); it applies only with
 //     training=True (default 0.0).
 //   - training: Apply dropout, with the mask of seed and counter (another at every call with
@@ -50653,9 +50786,9 @@ var sessionPositionalEncodingMethod = &methodInfo{name: "positional_encoding", o
 //   - result: The new tensor, held by this session.
 //
 // PositionalEncoding runs the Python method positional_encoding (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionPositionalEncodingArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) PositionalEncoding(x int64, opts ...CallOption) (int64, error) {
+func (e *Session) PositionalEncoding(input int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionPositionalEncodingMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionPositionalEncodingMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -50857,7 +50990,7 @@ var sessionSsdScanMethod = &methodInfo{name: "ssd_scan", op: opPredict, fitOutpu
 // + D x.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: The packed inputs, (..., length, heads * 64 + 256): each row holds 64 values per head,
+//   - input: The packed inputs, (..., length, heads * 64 + 256): each row holds 64 values per head,
 //     then the 128 B and the 128 C states the heads share (required).
 //   - dt: The step sizes, (..., length, heads), already positive (for example after softplus)
 //     (required).
@@ -50868,9 +51001,9 @@ var sessionSsdScanMethod = &methodInfo{name: "ssd_scan", op: opPredict, fitOutpu
 //   - result: The new tensor, held by this session.
 //
 // SsdScan runs the Python method ssd_scan (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) SsdScan(x int64, dt int64, aLog int64, d int64, opts ...CallOption) (int64, error) {
+func (e *Session) SsdScan(input int64, dt int64, aLog int64, d int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionSsdScanMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("dt", Int(dt)), Keyword("A_log", Int(aLog)), Keyword("D", Int(d))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionSsdScanMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("dt", Int(dt)), Keyword("A_log", Int(aLog)), Keyword("D", Int(d))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -55005,7 +55138,7 @@ type OneHotEncoder struct {
 type OneHotEncoderParams struct {
 	Categories          Opt[Value]  `ml:"categories"`            // ``'auto'`` takes the categories from the training data, sorted; a list gives each column's categories: numbers in ascending order, or texts in any order. Default: 'auto'.
 	Drop                Opt[Value]  `ml:"drop"`                  // Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Default: None.
-	SparseOutput        Opt[bool]   `ml:"sparse_output"`         // Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True. Default: False.
+	SparseOutput        Opt[bool]   `ml:"sparse_output"`         // True: `transform` returns a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero. False: a dense array. Default: True.
 	Dtype               Opt[string] `ml:"dtype"`                 // The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). One of 'float32', 'f4', '<f4', 'float64', 'f8', '<f8', 'float', 'double', 'int32', 'i4', '<i4', 'int64', 'i8', '<i8', 'int'. Default: None.
 	HandleUnknown       Opt[string] `ml:"handle_unknown"`        // ``'error'`` raises ``ValueError`` on a value outside the categories. One of 'error', 'ignore', 'infrequent_if_exist', 'warn'. Default: 'error'.
 	MinFrequency        Opt[Value]  `ml:"min_frequency"`         // Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block. Default: None.
@@ -63409,9 +63542,9 @@ type AalenJohansenFitter struct {
 	nSamplesScalar[int64]
 }
 type AalenJohansenFitterParams struct {
-	Alpha             Opt[float64] `ml:"alpha"`              // The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data). Default: 0.05.
 	JitterLevel       Opt[float64] `ml:"jitter_level"`       // Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative. Default: 0.0001.
 	Seed              Opt[Value]   `ml:"seed"`               // Accepted for lifelines compatibility and fixed: nothing is drawn. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Alpha             Opt[float64] `ml:"alpha"`              // The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data). Default: 0.05.
 	CalculateVariance Opt[bool]    `ml:"calculate_variance"` // Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes). Default: True.
 	Device            Opt[string]  `ml:"device"`             // Where the computation runs: the installation's device (None), the GPU or the CPU. One of 'gpu', 'cpu'. Default: None.
 }
@@ -64913,19 +65046,24 @@ type RandomSurvivalForest struct {
 	nFeaturesInScalar[int64]
 }
 type RandomSurvivalForestParams struct {
-	NEstimators         Opt[int]     `ml:"n_estimators"`          // The number of trees (1 to 100000, checked by the member). Default: 100.
-	MaxDepth            Opt[int]     `ml:"max_depth"`             // The deepest a tree grows; None is unlimited. Default: None.
-	MinSamplesSplit     Opt[int]     `ml:"min_samples_split"`     // The fewest samples a node needs to be split. Default: 6.
-	MinSamplesLeaf      Opt[int]     `ml:"min_samples_leaf"`      // The fewest samples each child of a split must hold. Default: 3.
-	MaxFeatures         Opt[Value]   `ml:"max_features"`          // The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None). One of 'sqrt', 'log2'. Default: 'sqrt'.
-	Bootstrap           Opt[bool]    `ml:"bootstrap"`             // Grow each tree on a bootstrap sample. Default: True.
-	OobScore            Opt[bool]    `ml:"oob_score"`             // Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True`. Default: False.
-	MaxSamples          Opt[Value]   `ml:"max_samples"`           // The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None). Default: None.
-	RandomState         Opt[Value]   `ml:"random_state"`          // The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	NBins               Opt[int]     `ml:"n_bins"`                // The most candidate thresholds per feature (its quantiles). Default: 128.
-	MaxLeafNodes        Opt[int]     `ml:"max_leaf_nodes"`        // The most leaves a tree grows; None is unlimited. Default: None.
-	MinImpurityDecrease Opt[float64] `ml:"min_impurity_decrease"` // A split is made only when its log-rank statistic exceeds this value. Default: 0.0.
-	Device              Opt[string]  `ml:"device"`                // Where the computation runs. None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	NEstimators           Opt[int]     `ml:"n_estimators"`             // The number of trees (1 to 100000, checked by the member). Default: 100.
+	MaxDepth              Opt[int]     `ml:"max_depth"`                // The deepest a tree grows; None is unlimited. Default: None.
+	MinSamplesSplit       Opt[int]     `ml:"min_samples_split"`        // The fewest samples a node needs to be split. Default: 6.
+	MinSamplesLeaf        Opt[int]     `ml:"min_samples_leaf"`         // The fewest samples each child of a split must hold. Default: 3.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // Must be 0.0: the samples carry no weights; `min_samples_leaf` bounds a leaf's size. Default: 0.0.
+	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None). One of 'sqrt', 'log2'. Default: 'sqrt'.
+	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // The most leaves a tree grows; None is unlimited. Default: None.
+	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Grow each tree on a bootstrap sample. Default: True.
+	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True`. Default: False.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it. Default: None.
+	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-survival compatibility; nothing is printed. Default: 0.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // Must be False: every fit grows the whole forest anew. Default: False.
+	MaxSamples            Opt[Value]   `ml:"max_samples"`              // The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None). Default: None.
+	LowMemory             Opt[bool]    `ml:"low_memory"`               // Must be False: each leaf keeps its curve. Default: False.
+	NBins                 Opt[int]     `ml:"n_bins"`                   // The most candidate thresholds per feature (its quantiles). Default: 128.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A split is made only when its log-rank statistic exceeds this value. Default: 0.0.
+	Device                Opt[string]  `ml:"device"`                   // Where the computation runs. None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 type RandomSurvivalForestFitArgs struct {
 	NumericMode Opt[string] `ml:"numeric_mode"` // The numeric tier; None uses this library's. One of 'fast', 'identical'. Default: None.
@@ -65061,7 +65199,7 @@ var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", para
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //
-// Make it with NewDecisionTreeClassifier; its parameters are the fields of DecisionTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+// Make it with NewDecisionTreeClassifier; its parameters are the fields of DecisionTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's DecisionTreeClassifierPredictArgs.
 //
 // The X of Fit, CostComplexityPruningPath, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeClassifier struct {
@@ -65095,6 +65233,18 @@ type DecisionTreeClassifierParams struct {
 }
 type DecisionTreeClassifierFitArgs struct {
 	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
+type DecisionTreeClassifierPredictArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type DecisionTreeClassifierPredictProbaArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type DecisionTreeClassifierApplyArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type DecisionTreeClassifierDecisionPathArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
 }
 
 func (e *DecisionTreeClassifier) bind(m *Model) {
@@ -65139,13 +65289,16 @@ func (e *DecisionTreeClassifier) CostComplexityPruningPath(x, y Array, opts ...C
 	return modelOf(e).callResult(decisionTreeClassifierCostComplexityPruningPathMethod, x, y, opts)
 }
 
-var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeClassifierPredictProbaArgs]}
 
 // PredictProba: Class probabilities of each row, float64 as scikit-learn's. The leaf class
 // fractions are computed in float32, so that every device returns the same bits, and returned
 // widened to float64; they agree with scikit-learn's float64 values to float32 rounding.
 //
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: Args(DecisionTreeClassifierPredictProbaArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	return answerAs[*Matrix[float64]](modelOf(e).call(decisionTreeClassifierPredictProbaMethod, x, nil, opts))
 }
@@ -65155,29 +65308,35 @@ func (e *DecisionTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption
 	return callList[float64](modelOf(e), decisionTreeClassifierPredictProbaMethod, x, opts)
 }
 
-var decisionTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
+var decisionTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeClassifierApplyArgs]}
 
 // Apply: The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node
 // index, a position (counted from 1 where positions count from 1). Raises before fit.
 //
-// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
+// Apply returns the Python method apply's output on X, one row per row of X. Its keyword options: Args(DecisionTreeClassifierApplyArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(decisionTreeClassifierApplyMethod, x, nil, opts))
 }
 
-var decisionTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+var decisionTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true, args: argsOf[DecisionTreeClassifierDecisionPathArgs]}
 
 // DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
 // matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
 // `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
 // j) is 1 when row i passes node j. Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
 // Outputs:
 //   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. Its keyword options: Args(DecisionTreeClassifierDecisionPathArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(decisionTreeClassifierDecisionPathMethod, x, nil, opts)
 }
@@ -65317,14 +65476,14 @@ func (e *DecisionTreeClassifier) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
 }
 
-var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeClassifierPredictArgs]}
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierCostComplexityPruningPathMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierDecisionPathMethod, decisionTreeClassifierPredictLogProbaMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
-// Make it with NewDecisionTreeRegressor; its parameters are the fields of DecisionTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+// Make it with NewDecisionTreeRegressor; its parameters are the fields of DecisionTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's DecisionTreeRegressorPredictArgs.
 //
 // The X of Fit, CostComplexityPruningPath, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeRegressor struct {
@@ -65356,6 +65515,15 @@ type DecisionTreeRegressorParams struct {
 }
 type DecisionTreeRegressorFitArgs struct {
 	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
+type DecisionTreeRegressorPredictArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type DecisionTreeRegressorApplyArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type DecisionTreeRegressorDecisionPathArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
 }
 
 func (e *DecisionTreeRegressor) bind(m *Model) {
@@ -65400,29 +65568,35 @@ func (e *DecisionTreeRegressor) CostComplexityPruningPath(x, y Array, opts ...Ca
 	return modelOf(e).callResult(decisionTreeRegressorCostComplexityPruningPathMethod, x, y, opts)
 }
 
-var decisionTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
+var decisionTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeRegressorApplyArgs]}
 
 // Apply: The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node
 // index, a position (counted from 1 where positions count from 1). Raises before fit.
 //
-// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
+// Apply returns the Python method apply's output on X, one row per row of X. Its keyword options: Args(DecisionTreeRegressorApplyArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(decisionTreeRegressorApplyMethod, x, nil, opts))
 }
 
-var decisionTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+var decisionTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true, args: argsOf[DecisionTreeRegressorDecisionPathArgs]}
 
 // DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
 // matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
 // `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
 // j) is 1 when row i passes node j. Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
 // Outputs:
 //   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. Its keyword options: Args(DecisionTreeRegressorDecisionPathArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(decisionTreeRegressorDecisionPathMethod, x, nil, opts)
 }
@@ -65536,7 +65710,7 @@ func (e *DecisionTreeRegressor) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
 }
 
-var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeRegressorPredictArgs]}
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorCostComplexityPruningPathMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorDecisionPathMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
@@ -65562,7 +65736,7 @@ type RandomTreesEmbeddingParams struct {
 	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The smallest share of the rows (of their total weight) a leaf may hold, from 0.0 to 0.5. Default: 0.0.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
-	SparseOutput          Opt[bool]    `ml:"sparse_output"`            // Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array. Default: False.
+	SparseOutput          Opt[bool]    `ml:"sparse_output"`            // True: transform returns the embedding as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row). False: a dense float64 array. Default: True.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
@@ -66654,7 +66828,7 @@ var flowSOMInfo = &estimatorInfo{name: "FlowSOM", params: paramsOf[FlowSOMParams
 
 // IncrementalPCA is Incremental principal component analysis, fitted batch by batch.
 //
-// Make it with NewIncrementalPCA; its parameters are the fields of IncrementalPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIncrementalPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIncrementalPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIncrementalPCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIncrementalPCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IncrementalPCAGetFeatureNamesOutArgs.
+// Make it with NewIncrementalPCA; its parameters are the fields of IncrementalPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIncrementalPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIncrementalPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIncrementalPCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIncrementalPCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's IncrementalPCAPartialFitArgs; GetFeatureNamesOut's IncrementalPCAGetFeatureNamesOutArgs.
 //
 // The X of Fit, PartialFit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IncrementalPCA struct {
@@ -66677,6 +66851,9 @@ type IncrementalPCAParams struct {
 	BatchSize   Opt[int]    `ml:"batch_size"`   // Rows per batch in `fit`; None uses `5 * n_features`. Default: None.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string] `ml:"device"`       // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type IncrementalPCAPartialFitArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
 }
 type IncrementalPCAGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -66760,7 +66937,7 @@ func (e *IncrementalPCA) BatchSize() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "batch_size_")
 }
 
-var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[IncrementalPCAPartialFitArgs]}
 var incrementalPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var incrementalPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var incrementalPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -68741,9 +68918,9 @@ var bayesianRidgeInfo = &estimatorInfo{name: "BayesianRidge", params: paramsOf[B
 
 // ARDRegression is Bayesian ARD regression.
 //
-// Make it with NewARDRegression; its parameters are the fields of ARDRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewARDRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreARDRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadARDRegression makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadARDRegressionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+// Make it with NewARDRegression; its parameters are the fields of ARDRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewARDRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreARDRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadARDRegression makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadARDRegressionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ARDRegressionPredictArgs.
 //
-// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictStd, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ARDRegression struct {
 	*Model
 	cloner[ARDRegression]
@@ -68770,6 +68947,9 @@ type ARDRegressionParams struct {
 	NumericMode     Opt[string]  `ml:"numeric_mode"`     // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]  `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
+type ARDRegressionPredictArgs struct {
+	ReturnStd Opt[bool] `ml:"return_std"` // Also return the standard deviation of the posterior predictive distribution. Default: False.
+}
 
 func (e *ARDRegression) bind(m *Model) {
 	*e = ARDRegression{m, cloner[ARDRegression]{m}, predictor[*Matrix[float32]]{m, aRDRegressionPredictMethod}, scorerXY{m, aRDRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
@@ -68789,6 +68969,32 @@ var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, q
 func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(aRDRegressionFitMethod, x, y, opts)
 	return err
+}
+
+var aRDRegressionPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"y_std", "y_mean"}}
+
+// PredictStd: The predictive mean and standard deviation for each row of X under the fitted
+// posterior: the standard deviation includes the noise precision alpha_ and the posterior
+// covariance sigma_ of the kept weights. Returns (y_std, y_mean), float32 of shape (n,) each;
+// `predict(X, return_std=True)` returns them as (y_mean, y_std).
+//
+// Outputs:
+//   - y_std: Predictive standard deviation.
+//   - y_mean: Predicted values (the predictive mean).
+//
+// PredictStd returns the Python method predict_std on X: y_std (F32), y_mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ARDRegression) PredictStd(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
+	out, err := modelOf(e).callTuple(aRDRegressionPredictStdMethod, x, nil, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "y_std"); err != nil {
+		return
+	}
+	if r1, err = outputAs[float32](out[1], "y_mean"); err != nil {
+		return
+	}
+	return
 }
 
 // Scores returns the fitted attribute scores_: With `compute_score=True`, the value of the objective (the log marginal likelihood) at each iteration (n_iter_ values); empty otherwise.
@@ -68816,10 +69022,10 @@ func (e *ARDRegression) XScale() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "X_scale_")
 }
 
-var aRDRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var aRDRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ARDRegressionPredictArgs]}
 var aRDRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var aRDRegressionInfo = &estimatorInfo{name: "ARDRegression", params: paramsOf[ARDRegressionParams], wrap: wrapAs[ARDRegression], fit: aRDRegressionFitMethod, methods: []*methodInfo{aRDRegressionFitMethod, aRDRegressionPredictMethod, aRDRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "n_iter_", "scores_", "n_features_in_", "lambda_", "sigma_", "X_offset_", "X_scale_"}}
+var aRDRegressionInfo = &estimatorInfo{name: "ARDRegression", params: paramsOf[ARDRegressionParams], wrap: wrapAs[ARDRegression], fit: aRDRegressionFitMethod, methods: []*methodInfo{aRDRegressionFitMethod, aRDRegressionPredictMethod, aRDRegressionPredictStdMethod, aRDRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "n_iter_", "scores_", "n_features_in_", "lambda_", "sigma_", "X_offset_", "X_scale_"}}
 
 // Lars is Least angle regression.
 //
@@ -70257,9 +70463,9 @@ var LoadKernelCentererFile = loadFileOf[KernelCenterer](kernelCentererInfo)
 
 var kernelCentererFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit: Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of
-// each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns
-// the estimator.
+// Fit: Fit on the kernel matrix K (of shape (n_samples, n_samples)): K_fit_rows_, the mean of each
+// column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the
+// estimator.
 //
 // Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelCenterer) Fit(x Array, opts ...CallOption) error {
@@ -71008,7 +71214,10 @@ type RAdamParams struct {
 	Eps                  Opt[float64]   `ml:"eps"`                    // Term added to the denominator. Default: 1e-08.
 	WeightDecay          Opt[float64]   `ml:"weight_decay"`           // Weight decay. Default: 0.0.
 	DecoupledWeightDecay Opt[bool]      `ml:"decoupled_weight_decay"` // Decoupled (AdamW-style) weight decay. Default: False.
+	Foreach              Opt[bool]      `ml:"foreach"`                // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
 	Maximize             Opt[bool]      `ml:"maximize"`               // Maximize the objective: the step uses the negated gradient, as torch.optim.RAdam(maximize=True). Sequential.configure refuses True (its fit minimizes the loss). Default: False.
+	Capturable           Opt[bool]      `ml:"capturable"`             // Must be False: nothing here is captured as a CUDA graph. Default: False.
+	Differentiable       Opt[bool]      `ml:"differentiable"`         // Must be False: the update is not recorded for autograd. Default: False.
 	NumericMode          Opt[string]    `ml:"numeric_mode"`           // Numeric mode. One of 'fast', 'identical'. Default: None.
 	Device               Opt[string]    `ml:"device"`                 // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
 	Module               Opt[Value]     `ml:"module"`                 // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
@@ -71430,16 +71639,18 @@ type Adadelta struct {
 	cloner[Adadelta]
 }
 type AdadeltaParams struct {
-	Lr          Opt[float64] `ml:"lr"`           // Coefficient scaling the step (PyTorch's default 1.0). Default: 1.0.
-	Rho         Opt[float64] `ml:"rho"`          // The running averages' decay. Default: 0.9.
-	Eps         Opt[float64] `ml:"eps"`          // Term added to the denominator. Default: 1e-06.
-	WeightDecay Opt[float64] `ml:"weight_decay"` // Weight decay. Default: 0.0.
-	Foreach     Opt[bool]    `ml:"foreach"`      // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
-	Maximize    Opt[bool]    `ml:"maximize"`     // Maximize the objective: the step uses the negated gradient, as torch.optim.Adadelta(maximize=True). Sequential.configure refuses True (its fit minimizes the loss). Default: False.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]  `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
-	Module      Opt[Value]   `ml:"module"`       // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
-	Groups      Opt[Value]   `ml:"groups"`       // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the models' tensors it holds ('params', a count) and the options it overrides (lr, rho, eps, weight_decay, maximize); the tensors are taken in group order, model after model in state_dict order. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with a model's `parameters()` as its 'params', given as `params`. Default: None.
+	Lr             Opt[float64] `ml:"lr"`             // Coefficient scaling the step (PyTorch's default 1.0). Default: 1.0.
+	Rho            Opt[float64] `ml:"rho"`            // The running averages' decay. Default: 0.9.
+	Eps            Opt[float64] `ml:"eps"`            // Term added to the denominator. Default: 1e-06.
+	WeightDecay    Opt[float64] `ml:"weight_decay"`   // Weight decay. Default: 0.0.
+	Foreach        Opt[bool]    `ml:"foreach"`        // Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: None.
+	Capturable     Opt[bool]    `ml:"capturable"`     // Must be False: nothing here is captured as a CUDA graph. Default: False.
+	Maximize       Opt[bool]    `ml:"maximize"`       // Maximize the objective: the step uses the negated gradient, as torch.optim.Adadelta(maximize=True). Sequential.configure refuses True (its fit minimizes the loss). Default: False.
+	Differentiable Opt[bool]    `ml:"differentiable"` // Must be False: the update is not recorded for autograd. Default: False.
+	NumericMode    Opt[string]  `ml:"numeric_mode"`   // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string]  `ml:"device"`         // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module         Opt[Value]   `ml:"module"`         // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
+	Groups         Opt[Value]   `ml:"groups"`         // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the models' tensors it holds ('params', a count) and the options it overrides (lr, rho, eps, weight_decay, maximize); the tensors are taken in group order, model after model in state_dict order. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with a model's `parameters()` as its 'params', given as `params`. Default: None.
 }
 type AdadeltaBindParamsArgs struct {
 	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
@@ -73247,7 +73458,7 @@ var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[Com
 
 // ExtraTreeClassifier is A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
 //
-// Make it with NewExtraTreeClassifier; its parameters are the fields of ExtraTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+// Make it with NewExtraTreeClassifier; its parameters are the fields of ExtraTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ExtraTreeClassifierPredictArgs.
 //
 // The X of Fit, CostComplexityPruningPath, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExtraTreeClassifier struct {
@@ -73280,6 +73491,18 @@ type ExtraTreeClassifierParams struct {
 }
 type ExtraTreeClassifierFitArgs struct {
 	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
+type ExtraTreeClassifierPredictArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type ExtraTreeClassifierPredictProbaArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type ExtraTreeClassifierApplyArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type ExtraTreeClassifierDecisionPathArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
 }
 
 func (e *ExtraTreeClassifier) bind(m *Model) {
@@ -73324,13 +73547,16 @@ func (e *ExtraTreeClassifier) CostComplexityPruningPath(x, y Array, opts ...Call
 	return modelOf(e).callResult(extraTreeClassifierCostComplexityPruningPathMethod, x, y, opts)
 }
 
-var extraTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var extraTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeClassifierPredictProbaArgs]}
 
 // PredictProba: Class probabilities of each row, float64 as scikit-learn's. The leaf class
 // fractions are computed in float32, so that every device returns the same bits, and returned
 // widened to float64; they agree with scikit-learn's float64 values to float32 rounding.
 //
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: Args(ExtraTreeClassifierPredictProbaArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *ExtraTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	return answerAs[*Matrix[float64]](modelOf(e).call(extraTreeClassifierPredictProbaMethod, x, nil, opts))
 }
@@ -73340,29 +73566,35 @@ func (e *ExtraTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption) (
 	return callList[float64](modelOf(e), extraTreeClassifierPredictProbaMethod, x, opts)
 }
 
-var extraTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
+var extraTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeClassifierApplyArgs]}
 
 // Apply: The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node
 // index, a position (counted from 1 where positions count from 1). Raises before fit.
 //
-// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
+// Apply returns the Python method apply's output on X, one row per row of X. Its keyword options: Args(ExtraTreeClassifierApplyArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreeClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(extraTreeClassifierApplyMethod, x, nil, opts))
 }
 
-var extraTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+var extraTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true, args: argsOf[ExtraTreeClassifierDecisionPathArgs]}
 
 // DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
 // matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
 // `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
 // j) is 1 when row i passes node j. Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
 // Outputs:
 //   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. Its keyword options: Args(ExtraTreeClassifierDecisionPathArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreeClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(extraTreeClassifierDecisionPathMethod, x, nil, opts)
 }
@@ -73500,14 +73732,14 @@ func (e *ExtraTreeClassifier) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
 }
 
-var extraTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var extraTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeClassifierPredictArgs]}
 var extraTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var extraTreeClassifierInfo = &estimatorInfo{name: "ExtraTreeClassifier", params: paramsOf[ExtraTreeClassifierParams], wrap: wrapAs[ExtraTreeClassifier], fit: extraTreeClassifierFitMethod, methods: []*methodInfo{extraTreeClassifierFitMethod, extraTreeClassifierCostComplexityPruningPathMethod, extraTreeClassifierPredictMethod, extraTreeClassifierPredictProbaMethod, extraTreeClassifierScoreMethod, extraTreeClassifierApplyMethod, extraTreeClassifierDecisionPathMethod, extraTreeClassifierPredictLogProbaMethod, extraTreeClassifierStagedPredictMethod, extraTreeClassifierPredictWithLeavesMethod, extraTreeClassifierGetDepthMethod, extraTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // ExtraTreeRegressor is A single extremely randomized regression tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeRegressor with splitter='random' and max_features=1.0.
 //
-// Make it with NewExtraTreeRegressor; its parameters are the fields of ExtraTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+// Make it with NewExtraTreeRegressor; its parameters are the fields of ExtraTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ExtraTreeRegressorPredictArgs.
 //
 // The X of Fit, CostComplexityPruningPath, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExtraTreeRegressor struct {
@@ -73538,6 +73770,15 @@ type ExtraTreeRegressorParams struct {
 }
 type ExtraTreeRegressorFitArgs struct {
 	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
+type ExtraTreeRegressorPredictArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type ExtraTreeRegressorApplyArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
+}
+type ExtraTreeRegressorDecisionPathArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X is always checked. Default: True.
 }
 
 func (e *ExtraTreeRegressor) bind(m *Model) {
@@ -73582,29 +73823,35 @@ func (e *ExtraTreeRegressor) CostComplexityPruningPath(x, y Array, opts ...CallO
 	return modelOf(e).callResult(extraTreeRegressorCostComplexityPruningPathMethod, x, y, opts)
 }
 
-var extraTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
+var extraTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeRegressorApplyArgs]}
 
 // Apply: The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node
 // index, a position (counted from 1 where positions count from 1). Raises before fit.
 //
-// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
+// Apply returns the Python method apply's output on X, one row per row of X. Its keyword options: Args(ExtraTreeRegressorApplyArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreeRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(extraTreeRegressorApplyMethod, x, nil, opts))
 }
 
-var extraTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+var extraTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true, args: argsOf[ExtraTreeRegressorDecisionPathArgs]}
 
 // DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
 // matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
 // `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
 // j) is 1 when row i passes node j. Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X is always checked (default True).
+//
 // Outputs:
 //   - indices: The node ids each row passes, row after row, root first.
 //   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
 //     (n_samples + 1 values).
 //
-// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indices, indptr), each read once from the core's RESULT. Its keyword options: Args(ExtraTreeRegressorDecisionPathArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreeRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(extraTreeRegressorDecisionPathMethod, x, nil, opts)
 }
@@ -73716,7 +73963,7 @@ func (e *ExtraTreeRegressor) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
 }
 
-var extraTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var extraTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeRegressorPredictArgs]}
 var extraTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var extraTreeRegressorInfo = &estimatorInfo{name: "ExtraTreeRegressor", params: paramsOf[ExtraTreeRegressorParams], wrap: wrapAs[ExtraTreeRegressor], fit: extraTreeRegressorFitMethod, methods: []*methodInfo{extraTreeRegressorFitMethod, extraTreeRegressorCostComplexityPruningPathMethod, extraTreeRegressorPredictMethod, extraTreeRegressorScoreMethod, extraTreeRegressorApplyMethod, extraTreeRegressorDecisionPathMethod, extraTreeRegressorStagedPredictMethod, extraTreeRegressorPredictWithLeavesMethod, extraTreeRegressorGetDepthMethod, extraTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
@@ -76993,12 +77240,13 @@ type NonlinearConstraint struct {
 	cloner[NonlinearConstraint]
 }
 type NonlinearConstraintParams struct {
-	Lb                Opt[Value]  `ml:"lb"`                   // The lower side, one number or one a value of fun; -inf (or None) is no lower side. Default: None.
-	Ub                Opt[Value]  `ml:"ub"`                   // The upper side, likewise; inf (or None) is no upper side. Default: None.
-	Jac               Opt[string] `ml:"jac"`                  // The Jacobian of fun. '2-point' (SciPy's default) and '3-point': forward and central differences of fun in float32, whose steps for each variable are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, or finite_diff_rel_step's; beside a bound they stay inside it ('SLSQP': every bound; 'trust-constr': the bounds that Bounds' keep_feasible holds). 'exact': the program's own Jacobian, which is more accurate (what a function given as jac is in SciPy). 'cs', the complex step, has no step error in float32, so it is computed as the exact Jacobian. 'trust-constr' and 'SLSQP' read it, and the local searches of shgo and differential_evolution; 'COBYLA' and 'COBYQA' use no derivative. One of '2-point', '3-point', 'cs', 'exact'. Default: '2-point'.
-	Hess              Opt[Value]  `ml:"hess"`                 // The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one. One of '2-point', '3-point', 'cs', 'exact', 'BFGS', 'SR1'. Default: None.
-	KeepFeasible      Opt[Value]  `ml:"keep_feasible"`        // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not hold it and say so, and 'SLSQP', as SciPy's, still refuses an x0 outside. None is SciPy's False. Default: None.
-	FiniteDiffRelStep Opt[Value]  `ml:"finite_diff_rel_step"` // The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Default: None.
+	Lb                    Opt[Value]  `ml:"lb"`                       // The lower side, one number or one a value of fun; -inf (or None) is no lower side. Default: None.
+	Ub                    Opt[Value]  `ml:"ub"`                       // The upper side, likewise; inf (or None) is no upper side. Default: None.
+	Jac                   Opt[string] `ml:"jac"`                      // The Jacobian of fun. '2-point' (SciPy's default) and '3-point': forward and central differences of fun in float32, whose steps for each variable are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, or finite_diff_rel_step's; beside a bound they stay inside it ('SLSQP': every bound; 'trust-constr': the bounds that Bounds' keep_feasible holds). 'exact': the program's own Jacobian, which is more accurate (what a function given as jac is in SciPy). 'cs', the complex step, has no step error in float32, so it is computed as the exact Jacobian. 'trust-constr' and 'SLSQP' read it, and the local searches of shgo and differential_evolution; 'COBYLA' and 'COBYQA' use no derivative. One of '2-point', '3-point', 'cs', 'exact'. Default: '2-point'.
+	Hess                  Opt[Value]  `ml:"hess"`                     // The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one. One of '2-point', '3-point', 'cs', 'exact', 'BFGS', 'SR1'. Default: None.
+	KeepFeasible          Opt[Value]  `ml:"keep_feasible"`            // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not hold it and say so, and 'SLSQP', as SciPy's, still refuses an x0 outside. None is SciPy's False. Default: None.
+	FiniteDiffRelStep     Opt[Value]  `ml:"finite_diff_rel_step"`     // The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Default: None.
+	FiniteDiffJacSparsity Opt[Value]  `ml:"finite_diff_jac_sparsity"` // Must be None: the differences of jac are taken for every variable. Default: None.
 }
 
 func (e *NonlinearConstraint) bind(m *Model) {
@@ -77248,7 +77496,9 @@ type Linear struct {
 	cloner[Linear]
 }
 type LinearParams struct {
-	Bias Opt[Value] `ml:"bias"` // Add a learned bias. Default: True.
+	Bias   Opt[Value]  `ml:"bias"`   // Add a learned bias. Default: True.
+	Device Opt[string] `ml:"device"` // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype  Opt[string] `ml:"dtype"`  // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *Linear) bind(m *Model) {
@@ -77275,7 +77525,9 @@ type LazyLinear struct {
 	cloner[LazyLinear]
 }
 type LazyLinearParams struct {
-	Bias Opt[Value] `ml:"bias"` // Add a learned bias. Default: True.
+	Bias   Opt[Value]  `ml:"bias"`   // Add a learned bias. Default: True.
+	Device Opt[string] `ml:"device"` // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype  Opt[string] `ml:"dtype"`  // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyLinear) bind(m *Model) {
@@ -77357,12 +77609,15 @@ var RestoreTanh = restoreOf[Tanh](tanhInfo)
 
 var tanhInfo = &estimatorInfo{name: "Tanh", wrap: wrapAs[Tanh], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// Softmax is A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential (the axis is the last; PyTorch's dim argument is not taken).
+// Softmax is A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential.
 //
-// Make it with NewSoftmax; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSoftmax checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSoftmax makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Softmax (no LoadSoftmax): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSoftmax; its parameters are the fields of SoftmaxParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSoftmax checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSoftmax makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Softmax (no LoadSoftmax): its MarshalBinary and WriteFile are refused in the core's words.
 type Softmax struct {
 	*Model
 	cloner[Softmax]
+}
+type SoftmaxParams struct {
+	Dim Opt[int] `ml:"dim"` // Must be -1: the last axis. Default: -1.
 }
 
 func (e *Softmax) bind(m *Model) {
@@ -77370,12 +77625,12 @@ func (e *Softmax) bind(m *Model) {
 }
 
 // SoftmaxIn makes a Softmax in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
-var SoftmaxIn = makePlainOf("Softmax")
+var SoftmaxIn = makeOf[SoftmaxParams]("Softmax")
 
-var NewSoftmax = newPlainOf[Softmax](softmaxInfo)
+var NewSoftmax = newOf[Softmax, SoftmaxParams](softmaxInfo)
 var RestoreSoftmax = restoreOf[Softmax](softmaxInfo)
 
-var softmaxInfo = &estimatorInfo{name: "Softmax", wrap: wrapAs[Softmax], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+var softmaxInfo = &estimatorInfo{name: "Softmax", params: paramsOf[SoftmaxParams], wrap: wrapAs[Softmax], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // LogSoftmax is A log-softmax over axis `dim`, as PyTorch's nn.LogSoftmax, for Sequential.
 //
@@ -77426,10 +77681,14 @@ var dropoutInfo = &estimatorInfo{name: "Dropout", params: paramsOf[DropoutParams
 
 // Flatten is A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential.
 //
-// Make it with NewFlatten; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFlatten checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFlatten makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Flatten (no LoadFlatten): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewFlatten; its parameters are the fields of FlattenParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFlatten checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFlatten makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Flatten (no LoadFlatten): its MarshalBinary and WriteFile are refused in the core's words.
 type Flatten struct {
 	*Model
 	cloner[Flatten]
+}
+type FlattenParams struct {
+	StartDim Opt[int] `ml:"start_dim"` // Must be 1: every axis of a sample becomes one. Default: 1.
+	EndDim   Opt[int] `ml:"end_dim"`   // Must be -1: every axis of a sample becomes one. Default: -1.
 }
 
 func (e *Flatten) bind(m *Model) {
@@ -77437,12 +77696,12 @@ func (e *Flatten) bind(m *Model) {
 }
 
 // FlattenIn makes a Flatten in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
-var FlattenIn = makePlainOf("Flatten")
+var FlattenIn = makeOf[FlattenParams]("Flatten")
 
-var NewFlatten = newPlainOf[Flatten](flattenInfo)
+var NewFlatten = newOf[Flatten, FlattenParams](flattenInfo)
 var RestoreFlatten = restoreOf[Flatten](flattenInfo)
 
-var flattenInfo = &estimatorInfo{name: "Flatten", wrap: wrapAs[Flatten], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+var flattenInfo = &estimatorInfo{name: "Flatten", params: paramsOf[FlattenParams], wrap: wrapAs[Flatten], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // LazyConv2d is A 2-D convolution, as PyTorch's nn.LazyConv2d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv2d class is a layer with its own weights and forward).
 //
@@ -77452,12 +77711,14 @@ type LazyConv2d struct {
 	cloner[LazyConv2d]
 }
 type LazyConv2dParams struct {
-	Stride      Opt[Value] `ml:"stride"`       // The step between windows. Default: 1.
-	Padding     Opt[Value] `ml:"padding"`      // Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: 0.
-	Dilation    Opt[Value] `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
-	Groups      Opt[Value] `ml:"groups"`       // Channel groups. Default: 1.
-	Bias        Opt[Value] `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value] `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	Stride      Opt[Value]  `ml:"stride"`       // The step between windows. Default: 1.
+	Padding     Opt[Value]  `ml:"padding"`      // Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: 0.
+	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
+	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
+	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyConv2d) bind(m *Model) {
@@ -77484,12 +77745,14 @@ type LazyConv1d struct {
 	cloner[LazyConv1d]
 }
 type LazyConv1dParams struct {
-	Stride      Opt[Value] `ml:"stride"`       // The step between windows. Default: 1.
-	Padding     Opt[Value] `ml:"padding"`      // Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: 0.
-	Dilation    Opt[Value] `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
-	Groups      Opt[Value] `ml:"groups"`       // Channel groups. Default: 1.
-	Bias        Opt[Value] `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value] `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	Stride      Opt[Value]  `ml:"stride"`       // The step between windows. Default: 1.
+	Padding     Opt[Value]  `ml:"padding"`      // Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: 0.
+	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
+	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
+	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyConv1d) bind(m *Model) {
@@ -77539,11 +77802,14 @@ type LazyConv3d struct {
 	cloner[LazyConv3d]
 }
 type LazyConv3dParams struct {
-	Stride   Opt[Value] `ml:"stride"`   // The step: an integer or a triple. Default: 1.
-	Padding  Opt[Value] `ml:"padding"`  // An integer, a triple, 'valid' or 'same'. Default: 0.
-	Dilation Opt[Value] `ml:"dilation"` // The spacing between kernel taps. Default: 1.
-	Groups   Opt[Value] `ml:"groups"`   // Channel groups. Default: 1.
-	Bias     Opt[Value] `ml:"bias"`     // Add a learned bias per output channel. Default: True.
+	Stride      Opt[Value]  `ml:"stride"`       // The step: an integer or a triple. Default: 1.
+	Padding     Opt[Value]  `ml:"padding"`      // An integer, a triple, 'valid' or 'same'. Default: 0.
+	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
+	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
+	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
+	PaddingMode Opt[string] `ml:"padding_mode"` // Must be 'zeros'. Default: 'zeros'.
+	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyConv3d) bind(m *Model) {
@@ -77656,12 +77922,15 @@ type LazyConvTranspose3d struct {
 	cloner[LazyConvTranspose3d]
 }
 type LazyConvTranspose3dParams struct {
-	Stride        Opt[Value] `ml:"stride"`         // The step between the input positions in the output. Default: 1.
-	Padding       Opt[Value] `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
-	OutputPadding Opt[Value] `ml:"output_padding"` // Positions added at the end of each output axis, smaller than the stride (at most 127). Default: 0.
-	Groups        Opt[Value] `ml:"groups"`         // Channel groups. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`           // Add a learned bias per output channel. Default: True.
-	Dilation      Opt[Value] `ml:"dilation"`       // The spacing between kernel taps (at most 127). Default: 1.
+	Stride        Opt[Value]  `ml:"stride"`         // The step between the input positions in the output. Default: 1.
+	Padding       Opt[Value]  `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
+	OutputPadding Opt[Value]  `ml:"output_padding"` // Positions added at the end of each output axis, smaller than the stride (at most 127). Default: 0.
+	Groups        Opt[Value]  `ml:"groups"`         // Channel groups. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`           // Add a learned bias per output channel. Default: True.
+	Dilation      Opt[Value]  `ml:"dilation"`       // The spacing between kernel taps (at most 127). Default: 1.
+	PaddingMode   Opt[string] `ml:"padding_mode"`   // Must be 'zeros'. Default: 'zeros'.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyConvTranspose3d) bind(m *Model) {
@@ -77688,10 +77957,13 @@ type BatchNorm3d struct {
 	cloner[BatchNorm3d]
 }
 type BatchNorm3dParams struct {
-	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
-	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Must be True: a learned scale and shift. Default: True.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Must be True: predict normalizes with the running statistics. Default: True.
+	Eps               Opt[Value]  `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
+	Momentum          Opt[Value]  `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
+	Affine            Opt[Value]  `ml:"affine"`              // Must be True: a learned scale and shift. Default: True.
+	TrackRunningStats Opt[Value]  `ml:"track_running_stats"` // Must be True: predict normalizes with the running statistics. Default: True.
+	Device            Opt[string] `ml:"device"`              // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype             Opt[string] `ml:"dtype"`               // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
+	Bias              Opt[bool]   `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
 }
 
 func (e *BatchNorm3d) bind(m *Model) {
@@ -77718,10 +77990,13 @@ type InstanceNorm3d struct {
 	cloner[InstanceNorm3d]
 }
 type InstanceNorm3dParams struct {
-	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
-	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Learn a scale and shift. Default: False.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Keep running statistics for predict. Default: False.
+	Eps               Opt[Value]  `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
+	Momentum          Opt[Value]  `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
+	Affine            Opt[Value]  `ml:"affine"`              // Learn a scale and shift. Default: False.
+	TrackRunningStats Opt[Value]  `ml:"track_running_stats"` // Keep running statistics for predict. Default: False.
+	Device            Opt[string] `ml:"device"`              // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype             Opt[string] `ml:"dtype"`               // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
+	Bias              Opt[bool]   `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
 }
 
 func (e *InstanceNorm3d) bind(m *Model) {
@@ -77786,12 +78061,16 @@ var RestoreGELU = restoreOf[GELU](gELUInfo)
 
 var gELUInfo = &estimatorInfo{name: "GELU", params: paramsOf[GELUParams], wrap: wrapAs[GELU], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// Softplus is A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus() at its defaults (beta 1, threshold 20: PyTorch's beta and threshold arguments are not taken), for Sequential.
+// Softplus is A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus(beta=1.0, threshold=20.0), for Sequential.
 //
-// Make it with NewSoftplus; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSoftplus checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSoftplus makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Softplus (no LoadSoftplus): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSoftplus; its parameters are the fields of SoftplusParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSoftplus checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSoftplus makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Softplus (no LoadSoftplus): its MarshalBinary and WriteFile are refused in the core's words.
 type Softplus struct {
 	*Model
 	cloner[Softplus]
+}
+type SoftplusParams struct {
+	Beta      Opt[float64] `ml:"beta"`      // Must be 1. Default: 1.0.
+	Threshold Opt[float64] `ml:"threshold"` // Must be 20. Default: 20.0.
 }
 
 func (e *Softplus) bind(m *Model) {
@@ -77799,12 +78078,12 @@ func (e *Softplus) bind(m *Model) {
 }
 
 // SoftplusIn makes a Softplus in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
-var SoftplusIn = makePlainOf("Softplus")
+var SoftplusIn = makeOf[SoftplusParams]("Softplus")
 
-var NewSoftplus = newPlainOf[Softplus](softplusInfo)
+var NewSoftplus = newOf[Softplus, SoftplusParams](softplusInfo)
 var RestoreSoftplus = restoreOf[Softplus](softplusInfo)
 
-var softplusInfo = &estimatorInfo{name: "Softplus", wrap: wrapAs[Softplus], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+var softplusInfo = &estimatorInfo{name: "Softplus", params: paramsOf[SoftplusParams], wrap: wrapAs[Softplus], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // Identity is An identity layer, as PyTorch's nn.Identity, for Sequential.
 //
@@ -77882,8 +78161,10 @@ type PReLU struct {
 	cloner[PReLU]
 }
 type PReLUParams struct {
-	NumParameters Opt[Value] `ml:"num_parameters"` // 1, or one slope per channel. Default: 1.
-	Init          Opt[Value] `ml:"init"`           // The initial slope, greater than -1. Default: 0.25.
+	NumParameters Opt[Value]  `ml:"num_parameters"` // 1, or one slope per channel. Default: 1.
+	Init          Opt[Value]  `ml:"init"`           // The initial slope, greater than -1. Default: 0.25.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *PReLU) bind(m *Model) {
@@ -78241,7 +78522,7 @@ var RestoreGLU = restoreOf[GLU](gLUInfo)
 
 var gLUInfo = &estimatorInfo{name: "GLU", params: paramsOf[GLUParams], wrap: wrapAs[GLU], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// RMSNorm is An RMS normalization over the last axis, as PyTorch's nn.RMSNorm(normalized_shape, eps), for Sequential: normalized_shape is one integer, checked against the input's last axis; eps defaults to 1e-6 (PyTorch's None means the float32 machine epsilon).
+// RMSNorm is An RMS normalization over the last axis, as PyTorch's nn.RMSNorm(normalized_shape, eps), for Sequential: normalized_shape is one integer, checked against the input's last axis; eps None is float32's machine epsilon, 2**-23, as PyTorch's.
 //
 // Make it with NewRMSNorm; its parameters are the fields of RMSNormParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRMSNorm makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RMSNorm (no LoadRMSNorm): its MarshalBinary and WriteFile are refused in the core's words.
 type RMSNorm struct {
@@ -78249,7 +78530,10 @@ type RMSNorm struct {
 	cloner[RMSNorm]
 }
 type RMSNormParams struct {
-	Eps Opt[Value] `ml:"eps"` // Added to the mean square; positive. Default: 1e-06.
+	Eps               Opt[Value]  `ml:"eps"`                // Added to the mean square; positive. None is float32's machine epsilon, 2**-23. Default: None.
+	ElementwiseAffine Opt[bool]   `ml:"elementwise_affine"` // Must be True: the layer learns its scale. Default: True.
+	Device            Opt[string] `ml:"device"`             // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype             Opt[string] `ml:"dtype"`              // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *RMSNorm) bind(m *Model) {
@@ -78276,13 +78560,15 @@ type LSTM struct {
 	cloner[LSTM]
 }
 type LSTMParams struct {
-	NumLayers     Opt[Value] `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
-	BatchFirst    Opt[Value] `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
-	Dropout       Opt[Value] `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
-	Bidirectional Opt[Value] `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
-	ProjSize      Opt[Value] `ml:"proj_size"`     // A projected LSTM's output size (0: none). Default: 0.
-	Output        Opt[Value] `ml:"output"`        // 'sequence' (every step's state) or 'final'. Default: 'sequence'.
+	NumLayers     Opt[Value]  `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	BatchFirst    Opt[Value]  `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
+	Dropout       Opt[Value]  `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
+	Bidirectional Opt[Value]  `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
+	ProjSize      Opt[Value]  `ml:"proj_size"`     // A projected LSTM's output size (0: none). Default: 0.
+	Output        Opt[Value]  `ml:"output"`        // 'sequence' (every step's state) or 'final'. Default: 'sequence'.
+	Device        Opt[string] `ml:"device"`        // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`         // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LSTM) bind(m *Model) {
@@ -78309,12 +78595,14 @@ type GRU struct {
 	cloner[GRU]
 }
 type GRUParams struct {
-	NumLayers     Opt[Value] `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
-	BatchFirst    Opt[Value] `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
-	Dropout       Opt[Value] `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
-	Bidirectional Opt[Value] `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
-	Output        Opt[Value] `ml:"output"`        // 'sequence' (every step's state) or 'final'. Default: 'sequence'.
+	NumLayers     Opt[Value]  `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	BatchFirst    Opt[Value]  `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
+	Dropout       Opt[Value]  `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
+	Bidirectional Opt[Value]  `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
+	Output        Opt[Value]  `ml:"output"`        // 'sequence' (every step's state) or 'final'. Default: 'sequence'.
+	Device        Opt[string] `ml:"device"`        // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`         // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *GRU) bind(m *Model) {
@@ -78341,13 +78629,15 @@ type RNN struct {
 	cloner[RNN]
 }
 type RNNParams struct {
-	NumLayers     Opt[Value] `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Nonlinearity  Opt[Value] `ml:"nonlinearity"`  // Must be 'tanh' ('relu' is refused). Default: 'tanh'.
-	Bias          Opt[Value] `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
-	BatchFirst    Opt[Value] `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
-	Dropout       Opt[Value] `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
-	Bidirectional Opt[Value] `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
-	Output        Opt[Value] `ml:"output"`        // 'sequence' (every step's state) or 'final'. Default: 'sequence'.
+	NumLayers     Opt[Value]  `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
+	Nonlinearity  Opt[Value]  `ml:"nonlinearity"`  // Must be 'tanh' ('relu' is refused). Default: 'tanh'.
+	Bias          Opt[Value]  `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	BatchFirst    Opt[Value]  `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
+	Dropout       Opt[Value]  `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
+	Bidirectional Opt[Value]  `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
+	Output        Opt[Value]  `ml:"output"`        // 'sequence' (every step's state) or 'final'. Default: 'sequence'.
+	Device        Opt[string] `ml:"device"`        // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`         // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *RNN) bind(m *Model) {
@@ -78374,8 +78664,11 @@ type GroupNorm struct {
 	cloner[GroupNorm]
 }
 type GroupNormParams struct {
-	Eps    Opt[Value] `ml:"eps"`    // Added to the variance; positive. Default: 1e-05.
-	Affine Opt[Value] `ml:"affine"` // Learn a scale and shift per channel. Default: True.
+	Eps    Opt[Value]  `ml:"eps"`    // Added to the variance; positive. Default: 1e-05.
+	Affine Opt[Value]  `ml:"affine"` // Learn a scale and shift per channel. Default: True.
+	Device Opt[string] `ml:"device"` // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype  Opt[string] `ml:"dtype"`  // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
+	Bias   Opt[bool]   `ml:"bias"`   // Must be True: affine decides on the scale and the shift together. Default: True.
 }
 
 func (e *GroupNorm) bind(m *Model) {
@@ -78402,10 +78695,13 @@ type InstanceNorm1d struct {
 	cloner[InstanceNorm1d]
 }
 type InstanceNorm1dParams struct {
-	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
-	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Learn a scale and shift. Default: False.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Keep running statistics for predict. Default: False.
+	Eps               Opt[Value]  `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
+	Momentum          Opt[Value]  `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
+	Affine            Opt[Value]  `ml:"affine"`              // Learn a scale and shift. Default: False.
+	TrackRunningStats Opt[Value]  `ml:"track_running_stats"` // Keep running statistics for predict. Default: False.
+	Device            Opt[string] `ml:"device"`              // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype             Opt[string] `ml:"dtype"`               // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
+	Bias              Opt[bool]   `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
 }
 
 func (e *InstanceNorm1d) bind(m *Model) {
@@ -78432,10 +78728,13 @@ type InstanceNorm2d struct {
 	cloner[InstanceNorm2d]
 }
 type InstanceNorm2dParams struct {
-	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
-	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Learn a scale and shift. Default: False.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Keep running statistics for predict. Default: False.
+	Eps               Opt[Value]  `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
+	Momentum          Opt[Value]  `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
+	Affine            Opt[Value]  `ml:"affine"`              // Learn a scale and shift. Default: False.
+	TrackRunningStats Opt[Value]  `ml:"track_running_stats"` // Keep running statistics for predict. Default: False.
+	Device            Opt[string] `ml:"device"`              // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype             Opt[string] `ml:"dtype"`               // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
+	Bias              Opt[bool]   `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
 }
 
 func (e *InstanceNorm2d) bind(m *Model) {
@@ -78462,17 +78761,19 @@ type MultiheadAttention struct {
 	cloner[MultiheadAttention]
 }
 type MultiheadAttentionParams struct {
-	Dropout        Opt[Value] `ml:"dropout"`          // Dropout on the attention weights. Default: 0.0.
-	Bias           Opt[Value] `ml:"bias"`             // Biases on the projections. Default: True.
-	AddBiasKv      Opt[Value] `ml:"add_bias_kv"`      // Must be False. Default: False.
-	AddZeroAttn    Opt[Value] `ml:"add_zero_attn"`    // Must be False. Default: False.
-	Kdim           Opt[Value] `ml:"kdim"`             // The keys' width (with source). Default: None.
-	Vdim           Opt[Value] `ml:"vdim"`             // The values' width, equal to kdim. Default: None.
-	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
-	Source         Opt[Value] `ml:"source"`           // The earlier layer the keys and values read (None: self-attention). Default: None.
-	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
-	AttnMask       Opt[Value] `ml:"attn_mask"`        // None or 'causal'. Default: None.
-	KeyPaddingMask Opt[Value] `ml:"key_padding_mask"` // Mask the padded keys (the fit's lengths). Default: False.
+	Dropout        Opt[Value]  `ml:"dropout"`          // Dropout on the attention weights. Default: 0.0.
+	Bias           Opt[Value]  `ml:"bias"`             // Biases on the projections. Default: True.
+	AddBiasKv      Opt[Value]  `ml:"add_bias_kv"`      // Must be False. Default: False.
+	AddZeroAttn    Opt[Value]  `ml:"add_zero_attn"`    // Must be False. Default: False.
+	Kdim           Opt[Value]  `ml:"kdim"`             // The keys' width (with source). Default: None.
+	Vdim           Opt[Value]  `ml:"vdim"`             // The values' width, equal to kdim. Default: None.
+	BatchFirst     Opt[Value]  `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
+	Source         Opt[Value]  `ml:"source"`           // The earlier layer the keys and values read (None: self-attention). Default: None.
+	IsCausal       Opt[Value]  `ml:"is_causal"`        // Mask the future positions. Default: False.
+	AttnMask       Opt[Value]  `ml:"attn_mask"`        // None or 'causal'. Default: None.
+	KeyPaddingMask Opt[Value]  `ml:"key_padding_mask"` // Mask the padded keys (the fit's lengths). Default: False.
+	Device         Opt[string] `ml:"device"`           // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype          Opt[string] `ml:"dtype"`            // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *MultiheadAttention) bind(m *Model) {
@@ -78499,15 +78800,17 @@ type TransformerEncoderLayer struct {
 	cloner[TransformerEncoderLayer]
 }
 type TransformerEncoderLayerParams struct {
-	DimFeedforward Opt[Value] `ml:"dim_feedforward"`  // The feed-forward width. Default: 2048.
-	Dropout        Opt[Value] `ml:"dropout"`          // Dropout. Default: 0.1.
-	Activation     Opt[Value] `ml:"activation"`       // 'relu' or 'gelu'. Default: 'relu'.
-	LayerNormEps   Opt[Value] `ml:"layer_norm_eps"`   // The norms' epsilon. Default: 1e-05.
-	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
-	NormFirst      Opt[Value] `ml:"norm_first"`       // Normalize before each block (pre-norm). Default: False.
-	Bias           Opt[Value] `ml:"bias"`             // Must be True. Default: True.
-	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
-	KeyPaddingMask Opt[Value] `ml:"key_padding_mask"` // Mask the padded keys. Default: False.
+	DimFeedforward Opt[Value]  `ml:"dim_feedforward"`  // The feed-forward width. Default: 2048.
+	Dropout        Opt[Value]  `ml:"dropout"`          // Dropout. Default: 0.1.
+	Activation     Opt[Value]  `ml:"activation"`       // 'relu' or 'gelu'. Default: 'relu'.
+	LayerNormEps   Opt[Value]  `ml:"layer_norm_eps"`   // The norms' epsilon. Default: 1e-05.
+	BatchFirst     Opt[Value]  `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
+	NormFirst      Opt[Value]  `ml:"norm_first"`       // Normalize before each block (pre-norm). Default: False.
+	Bias           Opt[Value]  `ml:"bias"`             // Must be True. Default: True.
+	IsCausal       Opt[Value]  `ml:"is_causal"`        // Mask the future positions. Default: False.
+	KeyPaddingMask Opt[Value]  `ml:"key_padding_mask"` // Mask the padded keys. Default: False.
+	Device         Opt[string] `ml:"device"`           // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype          Opt[string] `ml:"dtype"`            // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *TransformerEncoderLayer) bind(m *Model) {
@@ -78534,17 +78837,19 @@ type TransformerDecoderLayer struct {
 	cloner[TransformerDecoderLayer]
 }
 type TransformerDecoderLayerParams struct {
-	DimFeedforward       Opt[Value] `ml:"dim_feedforward"`         // The feed-forward width. Default: 2048.
-	Dropout              Opt[Value] `ml:"dropout"`                 // Dropout. Default: 0.1.
-	Activation           Opt[Value] `ml:"activation"`              // 'relu' or 'gelu'. Default: 'relu'.
-	LayerNormEps         Opt[Value] `ml:"layer_norm_eps"`          // The norms' epsilon. Default: 1e-05.
-	BatchFirst           Opt[Value] `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
-	NormFirst            Opt[Value] `ml:"norm_first"`              // Normalize before each block (pre-norm). Default: False.
-	Bias                 Opt[Value] `ml:"bias"`                    // Must be True. Default: True.
-	Memory               Opt[Value] `ml:"memory"`                  // The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: None.
-	TgtIsCausal          Opt[Value] `ml:"tgt_is_causal"`           // Mask the future positions of the self-attention. Default: False.
-	TgtKeyPaddingMask    Opt[Value] `ml:"tgt_key_padding_mask"`    // Mask the padded keys of the self-attention. Default: False.
-	MemoryKeyPaddingMask Opt[Value] `ml:"memory_key_padding_mask"` // Mask the padded keys of the cross-attention. Default: False.
+	DimFeedforward       Opt[Value]  `ml:"dim_feedforward"`         // The feed-forward width. Default: 2048.
+	Dropout              Opt[Value]  `ml:"dropout"`                 // Dropout. Default: 0.1.
+	Activation           Opt[Value]  `ml:"activation"`              // 'relu' or 'gelu'. Default: 'relu'.
+	LayerNormEps         Opt[Value]  `ml:"layer_norm_eps"`          // The norms' epsilon. Default: 1e-05.
+	BatchFirst           Opt[Value]  `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
+	NormFirst            Opt[Value]  `ml:"norm_first"`              // Normalize before each block (pre-norm). Default: False.
+	Bias                 Opt[Value]  `ml:"bias"`                    // Must be True. Default: True.
+	Memory               Opt[Value]  `ml:"memory"`                  // The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: None.
+	TgtIsCausal          Opt[Value]  `ml:"tgt_is_causal"`           // Mask the future positions of the self-attention. Default: False.
+	TgtKeyPaddingMask    Opt[Value]  `ml:"tgt_key_padding_mask"`    // Mask the padded keys of the self-attention. Default: False.
+	MemoryKeyPaddingMask Opt[Value]  `ml:"memory_key_padding_mask"` // Mask the padded keys of the cross-attention. Default: False.
+	Device               Opt[string] `ml:"device"`                  // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype                Opt[string] `ml:"dtype"`                   // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *TransformerDecoderLayer) bind(m *Model) {
@@ -78571,12 +78876,15 @@ type ConvTranspose1d struct {
 	cloner[ConvTranspose1d]
 }
 type ConvTranspose1dParams struct {
-	Stride        Opt[Value] `ml:"stride"`         // The step between the input positions in the output. Default: 1.
-	Padding       Opt[Value] `ml:"padding"`        // Positions removed at both ends of the output. Default: 0.
-	OutputPadding Opt[Value] `ml:"output_padding"` // Positions added at the end, smaller than the stride. Default: 0.
-	Groups        Opt[Value] `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`           // Add a learned bias per output channel. Default: True.
-	Dilation      Opt[Value] `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	Stride        Opt[Value]  `ml:"stride"`         // The step between the input positions in the output. Default: 1.
+	Padding       Opt[Value]  `ml:"padding"`        // Positions removed at both ends of the output. Default: 0.
+	OutputPadding Opt[Value]  `ml:"output_padding"` // Positions added at the end, smaller than the stride. Default: 0.
+	Groups        Opt[Value]  `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`           // Add a learned bias per output channel. Default: True.
+	Dilation      Opt[Value]  `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	PaddingMode   Opt[string] `ml:"padding_mode"`   // Must be 'zeros'. Default: 'zeros'.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *ConvTranspose1d) bind(m *Model) {
@@ -78603,12 +78911,15 @@ type LazyConvTranspose1d struct {
 	cloner[LazyConvTranspose1d]
 }
 type LazyConvTranspose1dParams struct {
-	Stride        Opt[Value] `ml:"stride"`         // The step between the input positions in the output. Default: 1.
-	Padding       Opt[Value] `ml:"padding"`        // Positions removed at both ends of the output. Default: 0.
-	OutputPadding Opt[Value] `ml:"output_padding"` // Positions added at the end, smaller than the stride. Default: 0.
-	Groups        Opt[Value] `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`           // Add a learned bias per output channel. Default: True.
-	Dilation      Opt[Value] `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	Stride        Opt[Value]  `ml:"stride"`         // The step between the input positions in the output. Default: 1.
+	Padding       Opt[Value]  `ml:"padding"`        // Positions removed at both ends of the output. Default: 0.
+	OutputPadding Opt[Value]  `ml:"output_padding"` // Positions added at the end, smaller than the stride. Default: 0.
+	Groups        Opt[Value]  `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`           // Add a learned bias per output channel. Default: True.
+	Dilation      Opt[Value]  `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	PaddingMode   Opt[string] `ml:"padding_mode"`   // Must be 'zeros'. Default: 'zeros'.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyConvTranspose1d) bind(m *Model) {
@@ -78635,12 +78946,15 @@ type LazyConvTranspose2d struct {
 	cloner[LazyConvTranspose2d]
 }
 type LazyConvTranspose2dParams struct {
-	Stride        Opt[Value] `ml:"stride"`         // The step between the input positions in the output. Default: 1.
-	Padding       Opt[Value] `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
-	OutputPadding Opt[Value] `ml:"output_padding"` // Positions added at the end of each axis, smaller than the stride. Default: 0.
-	Groups        Opt[Value] `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`           // Add a learned bias per output channel. Default: True.
-	Dilation      Opt[Value] `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	Stride        Opt[Value]  `ml:"stride"`         // The step between the input positions in the output. Default: 1.
+	Padding       Opt[Value]  `ml:"padding"`        // Positions removed at both ends of each output axis. Default: 0.
+	OutputPadding Opt[Value]  `ml:"output_padding"` // Positions added at the end of each axis, smaller than the stride. Default: 0.
+	Groups        Opt[Value]  `ml:"groups"`         // Channel groups; divides out_channels. Default: 1.
+	Bias          Opt[Value]  `ml:"bias"`           // Add a learned bias per output channel. Default: True.
+	Dilation      Opt[Value]  `ml:"dilation"`       // The spacing between kernel taps. Default: 1.
+	PaddingMode   Opt[string] `ml:"padding_mode"`   // Must be 'zeros'. Default: 'zeros'.
+	Device        Opt[string] `ml:"device"`         // Must be None: the parameters are where the model is (Sequential's device). Default: None.
+	Dtype         Opt[string] `ml:"dtype"`          // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
 
 func (e *LazyConvTranspose2d) bind(m *Model) {
@@ -78659,12 +78973,15 @@ var RestoreLazyConvTranspose2d = restoreOf[LazyConvTranspose2d](lazyConvTranspos
 
 var lazyConvTranspose2dInfo = &estimatorInfo{name: "LazyConvTranspose2d", params: paramsOf[LazyConvTranspose2dParams], wrap: wrapAs[LazyConvTranspose2d], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// AdaptiveMaxPool1d is An adaptive 1-D max pool to output_size, as PyTorch's nn.AdaptiveMaxPool1d (return_indices is not taken), for Sequential.
+// AdaptiveMaxPool1d is An adaptive 1-D max pool to output_size, as PyTorch's nn.AdaptiveMaxPool1d, for Sequential.
 //
-// Make it with NewAdaptiveMaxPool1d; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdaptiveMaxPool1d makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AdaptiveMaxPool1d (no LoadAdaptiveMaxPool1d): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewAdaptiveMaxPool1d; its parameters are the fields of AdaptiveMaxPool1dParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdaptiveMaxPool1d makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AdaptiveMaxPool1d (no LoadAdaptiveMaxPool1d): its MarshalBinary and WriteFile are refused in the core's words.
 type AdaptiveMaxPool1d struct {
 	*Model
 	cloner[AdaptiveMaxPool1d]
+}
+type AdaptiveMaxPool1dParams struct {
+	ReturnIndices Opt[bool] `ml:"return_indices"` // Must be False: the pooled values only. Default: False.
 }
 
 func (e *AdaptiveMaxPool1d) bind(m *Model) {
@@ -78672,16 +78989,16 @@ func (e *AdaptiveMaxPool1d) bind(m *Model) {
 }
 
 // AdaptiveMaxPool1dIn makes a AdaptiveMaxPool1d in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
-var AdaptiveMaxPool1dIn = makePlainOf("AdaptiveMaxPool1d")
+var AdaptiveMaxPool1dIn = makeOf[AdaptiveMaxPool1dParams]("AdaptiveMaxPool1d")
 
 // NewAdaptiveMaxPool1d makes a AdaptiveMaxPool1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewAdaptiveMaxPool1d(outputSize Value, more ...Option) (*AdaptiveMaxPool1d, error) {
-	return newPlain[AdaptiveMaxPool1d](adaptiveMaxPool1dInfo, []Option{With("output_size", outputSize)}, more)
+func NewAdaptiveMaxPool1d(outputSize Value, p AdaptiveMaxPool1dParams, more ...Option) (*AdaptiveMaxPool1d, error) {
+	return newFrom[AdaptiveMaxPool1d](adaptiveMaxPool1dInfo, []Option{With("output_size", outputSize)}, p, more)
 }
 
 var RestoreAdaptiveMaxPool1d = restoreOf[AdaptiveMaxPool1d](adaptiveMaxPool1dInfo)
 
-var adaptiveMaxPool1dInfo = &estimatorInfo{name: "AdaptiveMaxPool1d", wrap: wrapAs[AdaptiveMaxPool1d], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+var adaptiveMaxPool1dInfo = &estimatorInfo{name: "AdaptiveMaxPool1d", params: paramsOf[AdaptiveMaxPool1dParams], wrap: wrapAs[AdaptiveMaxPool1d], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // ZeroPad1d is Zero padding of the length axis, as PyTorch's nn.ZeroPad1d(padding), for Sequential.
 //
@@ -79912,8 +80229,9 @@ func NewFeatureUnionMakeUnion(transformers []ListItem, p FeatureUnionMakeUnionPa
 }
 
 type FeatureUnionMakeUnionParams struct {
-	NJobs   Opt[int]  `ml:"n_jobs"`  // As FeatureUnion's n_jobs. Default: None.
-	Verbose Opt[bool] `ml:"verbose"` // As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result. Default: False.
+	NJobs                  Opt[int]  `ml:"n_jobs"`                    // As FeatureUnion's n_jobs. Default: None.
+	Verbose                Opt[bool] `ml:"verbose"`                   // As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result. Default: False.
+	VerboseFeatureNamesOut Opt[bool] `ml:"verbose_feature_names_out"` // As FeatureUnion's: True puts each transformer's name before the names of its output features (get_feature_names_out); False keeps them as they are, which raises ValueError there when two are the same. Default: True.
 }
 
 // estimatorInfos lists every estimator of this file (the conformance tests and estimatorWrapper find them by name).

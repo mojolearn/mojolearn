@@ -4,11 +4,14 @@
 \title{A PReLU activation with a learned slope, as PyTorch's nn.PReLU(num_parameters=1, init=0.25), for Sequential}
 \description{A PReLU activation with a learned slope, as PyTorch's nn.PReLU(num_parameters=1, init=0.25), for Sequential. The estimator PReLU of the mojolearn core.}
 \usage{
-nn_prelu(num_parameters = 1, init = 0.25)
+nn_prelu(num_parameters = 1, init = 0.25, ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{num_parameters}{1, or one slope per channel (default 1).}
 \item{init}{The initial slope, greater than -1 (default 0.25).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

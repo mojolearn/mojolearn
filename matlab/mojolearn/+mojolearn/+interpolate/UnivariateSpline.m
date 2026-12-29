@@ -1,6 +1,6 @@
 function o = UnivariateSpline(varargin)
 %UNIVARIATESPLINE  The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
-%   s = mojolearn.interpolate.UnivariateSpline(x, y, w, xb, xe, k, s, ext, device, Name, Value, ...)
+%   s = mojolearn.interpolate.UnivariateSpline(x, y, w, xb, xe, k, s, ext, check_finite, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, nu, ext)
 %   s.derivative(n) is another UnivariateSpline

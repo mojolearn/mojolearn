@@ -7,7 +7,7 @@
 nn_multihead_attention(embed_dim, num_heads, dropout = 0.0, bias = TRUE,
     add_bias_kv = FALSE, add_zero_attn = FALSE, kdim = NULL, vdim = NULL,
     batch_first = FALSE, source = NULL, is_causal = FALSE, attn_mask = NULL,
-    key_padding_mask = FALSE)
+    key_padding_mask = FALSE, ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{embed_dim}{The model width (required).}
@@ -23,6 +23,9 @@ nn_multihead_attention(embed_dim, num_heads, dropout = 0.0, bias = TRUE,
 \item{is_causal}{Mask the future positions (default FALSE).}
 \item{attn_mask}{None or 'causal' (default NULL).}
 \item{key_padding_mask}{Mask the padded keys (the fit's lengths) (default FALSE).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

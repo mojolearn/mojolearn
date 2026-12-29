@@ -6,6 +6,7 @@ function varargout = nearest_nd_interpolator(varargin)
 %     y: an array (F64). The values there, (n, ...).
 %     xi: an array (F64), or a cell of them. The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
 %     rescale: Divide each coordinate by its range before the search (bool, default false).
+%     tree_options: Must be None: SciPy's settings of its tree, which change no answer (None, default null).
 %     eps: A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered (float, default 0.0).
 %     p: The norm of the distance, from 1 (the sum of the coordinates' differences) to infinity (their largest) (float, default 2.0).
 %     distance_upper_bound: A point whose nearest one does not lie nearer than this has no value, NaN (float, default Inf).

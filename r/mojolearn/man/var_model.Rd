@@ -4,11 +4,15 @@
 \title{Vector autoregression estimated by OLS}
 \description{Vector autoregression estimated by OLS. The estimator VAR of the mojolearn core.}
 \usage{
-var_model(endog, exog = NULL, ..., numeric_mode = NULL, device = NULL)
+var_model(endog, exog = NULL, dates = NULL, freq = NULL, missing = "none", ...,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{endog}{The multivariate series, (n_obs, n_variables), converted to float32 once (required).}
 \item{exog}{Exogenous regressors, (n_obs, n_regressors) with one row for each row of endog, or a vector for one regressor: each equation gets one coefficient per regressor, read at the observation's own time. In params their rows follow the intercept (default NULL).}
+\item{dates}{Must be None: the observations are named by their position (default NULL).}
+\item{freq}{Must be None: the observations are named by their position (default NULL).}
+\item{missing}{Must be 'none': no row is left out (default "none").}
 \item{numeric_mode}{Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

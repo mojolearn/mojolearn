@@ -1,14 +1,16 @@
 function varargout = spectral_embedding(varargin)
-%SPECTRAL_EMBEDDING  Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
-%   [embedding] = mojolearn.manifold.spectral_embedding(A, Name, Value, ...)
+%SPECTRAL_EMBEDDING  Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
+%   [embedding] = mojolearn.manifold.spectral_embedding(adjacency, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32/F64). Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed affinity that is not symmetric is averaged with its transpose, with a warning.
-%     n_components: Dimension of the embedding (8 here, as cuML's) (int, default 8).
-%     affinity: How the graph is built, as in SpectralEmbedding (str, default "nearest_neighbors").
+%     adjacency: an array (F32/F64). The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples); one that is not symmetric is averaged with its transpose, with a warning. With affinity='precomputed_nearest_neighbors' it holds distances, and with 'nearest_neighbors' or 'rbf' it is the data, (n_samples, n_features).
+%     n_components: Dimension of the embedding (int, default 8).
+%     eigen_solver: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (str|None, default null).
 %     random_state: Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     n_neighbors: Neighbors per row; None uses max(n_samples // 10, 1) (int|None, default null).
+%     eigen_tol: Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5 (float|str, default "auto").
 %     norm_laplacian: Use the symmetric normalized graph Laplacian (bool, default true).
 %     drop_first: Drop the first (trivial) eigenvector (bool, default true).
+%     affinity: A Mojolearn parameter scikit-learn does not have: how the graph comes from the first argument. 'precomputed' (the default, scikit-learn's meaning): it is the graph. 'nearest_neighbors', 'rbf' and 'precomputed_nearest_neighbors' build it as SpectralEmbedding does (str, default "precomputed").
+%     n_neighbors: Neighbors per row of the affinities 'nearest_neighbors' and 'precomputed_nearest_neighbors'; None uses max(n_samples // 10, 1) (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: embedding
 %     embedding: The embedding, n_samples x n_components, float32.

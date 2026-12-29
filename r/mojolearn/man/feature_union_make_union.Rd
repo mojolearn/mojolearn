@@ -4,12 +4,14 @@
 \title{Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one)}
 \description{Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). The estimator make_union of the mojolearn core.}
 \usage{
-feature_union_make_union(transformers, ..., n_jobs = NULL, verbose = FALSE)
+feature_union_make_union(transformers, ..., n_jobs = NULL, verbose = FALSE,
+    verbose_feature_names_out = TRUE)
 }
 \arguments{
 \item{transformers}{The transformers (Python: given one by one); an entry may be 'drop' or 'passthrough' (required).}
 \item{n_jobs}{As FeatureUnion's n_jobs (default NULL).}
 \item{verbose}{As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result (default FALSE).}
+\item{verbose_feature_names_out}{As FeatureUnion's: True puts each transformer's name before the names of its output features (get_feature_names_out); False keeps them as they are, which raises ValueError there when two are the same (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

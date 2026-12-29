@@ -9,8 +9,8 @@ classdef MaxPool2d < mojolearn.Model
 %     stride: The step between windows; None is kernel_size (int|tuple|None, default null).
 %     padding: Implicit padding on both sides (int|tuple, default 0).
 %     dilation: The spacing between window taps (int|tuple, default 1).
+%     return_indices: Must be False: `indices_` holds the winners of the last forward (bool, default false).
 %     ceil_mode: Round the output size up (bool, default false).
-%     count_include_pad: Kept as given (it changes nothing in max pooling) (bool, default true).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

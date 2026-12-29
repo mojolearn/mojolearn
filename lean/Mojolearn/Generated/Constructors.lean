@@ -772,10 +772,12 @@ structure MakeUnionParams where
   nJobs : Arg := .unset
   /-- As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
+  /-- As FeatureUnion's: True puts each transformer's name before the names of its output features (get_feature_names_out); False keeps them as they are, which raises ValueError there when two are the same. Default: `true`. -/
+  verboseFeatureNamesOut : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def MakeUnionParams.toArgs (p : MakeUnionParams) : Array (String × Arg) :=
-  #[("transformers", p.transformers), ("n_jobs", p.nJobs), ("verbose", p.verbose)]
+  #[("transformers", p.transformers), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut)]
 
 /-- Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). (Python's `FeatureUnion.make_union`; its parameters and `kwargs` by Python name.) -/
 def makeUnion (p : MakeUnionParams := {}) (kwargs : Kwargs := #[]) : IO FeatureUnion := do

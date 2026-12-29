@@ -8,6 +8,9 @@ classdef VAR < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     endog: The multivariate series, (n_obs, n_variables), converted to float32 once (array, required).
 %     exog: Exogenous regressors, (n_obs, n_regressors) with one row for each row of endog, or a vector for one regressor: each equation gets one coefficient per regressor, read at the observation's own time. In params their rows follow the intercept (array|None, default null).
+%     dates: Must be None: the observations are named by their position (None, default null).
+%     freq: Must be None: the observations are named by their position (None, default null).
+%     missing: Must be 'none': no row is left out (str, default "none").
 %     numeric_mode: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and forecasts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forecast

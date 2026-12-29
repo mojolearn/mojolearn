@@ -11,6 +11,7 @@ function varargout = univariate_spline_fit(varargin)
 %     xe: Its last end (the second item of Python's bbox); None is x[-1] (float|None, default null).
 %     k: The degree, 1 to 5 (int, default 3).
 %     s: The sum of squared weighted residuals allowed; None is the number of data (float|None, default null).
+%     check_finite: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way (bool, default false).
 %     task: FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it (int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: t, c, k, residual

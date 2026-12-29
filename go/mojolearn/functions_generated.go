@@ -13708,7 +13708,7 @@ var fnInterpolateInterpn = &function{path: "interpolate.interpn"}
 
 // InterpolateInterpn is interpolate.interpn: Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on; 'splinef2d', RectBivariateSpline's surface through the data, for two dimensions only and without extrapolation: the values of 'cubic'. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
 // Its arrays: points (a list of arrays, F64); values (F64/C128); xi (F64, or several as Coordinates(x, y)).
-// Its options: InterpolateInterpnMethod, InterpolateInterpnBoundsError, InterpolateInterpnFillValue, InterpolateInterpnDevice.
+// Its options: InterpolateInterpnMethod, InterpolateInterpnBoundsError, InterpolateInterpnFillValue, InterpolateInterpnSolver, InterpolateInterpnSolverArgs, InterpolateInterpnDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
@@ -13737,6 +13737,12 @@ func InterpolateInterpnBoundsError(v bool) Option { return With("bounds_error", 
 
 // InterpolateInterpnFillValue sets fill_value (float|complex|array|None: give a Value, such as Int, Float, Str, Dict or None): The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces. Default: nan.
 func InterpolateInterpnFillValue(v Value) Option { return With("fill_value", v) }
+
+// InterpolateInterpnSolver sets solver (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: a spline's equations are solved directly. Default: None.
+func InterpolateInterpnSolver(v Value) Option { return With("solver", v) }
+
+// InterpolateInterpnSolverArgs sets solver_args (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: a spline's equations are solved directly. Default: None.
+func InterpolateInterpnSolverArgs(v Value) Option { return With("solver_args", v) }
 
 // InterpolateInterpnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateInterpnDevice(v string) Option { return With("device", Str(v)) }
@@ -13792,7 +13798,7 @@ var fnInterpolateNearestNdInterpolator = &function{path: "interpolate.nearest_nd
 
 // InterpolateNearestNdInterpolator is interpolate.nearest_nd_interpolator: The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
 // Its arrays: x (F64); y (F64); xi (F64, or several as Coordinates(x, y)).
-// Its options: InterpolateNearestNdInterpolatorRescale, InterpolateNearestNdInterpolatorEps, InterpolateNearestNdInterpolatorP, InterpolateNearestNdInterpolatorDistanceUpperBound, InterpolateNearestNdInterpolatorWorkers, InterpolateNearestNdInterpolatorDevice.
+// Its options: InterpolateNearestNdInterpolatorRescale, InterpolateNearestNdInterpolatorTreeOptions, InterpolateNearestNdInterpolatorEps, InterpolateNearestNdInterpolatorP, InterpolateNearestNdInterpolatorDistanceUpperBound, InterpolateNearestNdInterpolatorWorkers, InterpolateNearestNdInterpolatorDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
@@ -13813,6 +13819,9 @@ func InterpolateNearestNdInterpolator(x Array, y Array, xi Array, opts ...Option
 
 // InterpolateNearestNdInterpolatorRescale sets rescale: Divide each coordinate by its range before the search. Default: False.
 func InterpolateNearestNdInterpolatorRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateNearestNdInterpolatorTreeOptions sets tree_options (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: SciPy's settings of its tree, which change no answer. Default: None.
+func InterpolateNearestNdInterpolatorTreeOptions(v Value) Option { return With("tree_options", v) }
 
 // InterpolateNearestNdInterpolatorEps sets eps: A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered. Default: 0.0.
 func InterpolateNearestNdInterpolatorEps(v float64) Option { return With("eps", Float(v)) }
@@ -15634,7 +15643,7 @@ var fnInterpolateUnivariateSplineFit = &function{path: "interpolate.univariate_s
 
 // InterpolateUnivariateSplineFit is interpolate.univariate_spline_fit: The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given); t (F64, nil: not given); c (F64, nil: not given).
-// Its options: InterpolateUnivariateSplineFitXb, InterpolateUnivariateSplineFitXe, InterpolateUnivariateSplineFitK, InterpolateUnivariateSplineFitS, InterpolateUnivariateSplineFitTask, InterpolateUnivariateSplineFitDevice.
+// Its options: InterpolateUnivariateSplineFitXb, InterpolateUnivariateSplineFitXe, InterpolateUnivariateSplineFitK, InterpolateUnivariateSplineFitS, InterpolateUnivariateSplineFitCheckFinite, InterpolateUnivariateSplineFitTask, InterpolateUnivariateSplineFitDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
 //
 // Arrays:
@@ -15674,6 +15683,11 @@ func InterpolateUnivariateSplineFitS(v float64) Option { return With("s", Float(
 // InterpolateUnivariateSplineFitSNone sets s to None.
 func InterpolateUnivariateSplineFitSNone() Option { return With("s", None()) }
 
+// InterpolateUnivariateSplineFitCheckFinite sets check_finite: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way. Default: False.
+func InterpolateUnivariateSplineFitCheckFinite(v bool) Option {
+	return With("check_finite", Bool(v))
+}
+
 // InterpolateUnivariateSplineFitTask sets task: FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it. Default: 0.
 func InterpolateUnivariateSplineFitTask(v int64) Option { return With("task", Int(v)) }
 
@@ -15687,7 +15701,7 @@ var fnInterpolateInterpolatedUnivariateSplineFit = &function{path: "interpolate.
 
 // InterpolateInterpolatedUnivariateSplineFit is interpolate.interpolated_univariate_spline_fit: The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given).
-// Its options: InterpolateInterpolatedUnivariateSplineFitXb, InterpolateInterpolatedUnivariateSplineFitXe, InterpolateInterpolatedUnivariateSplineFitK, InterpolateInterpolatedUnivariateSplineFitDevice.
+// Its options: InterpolateInterpolatedUnivariateSplineFitXb, InterpolateInterpolatedUnivariateSplineFitXe, InterpolateInterpolatedUnivariateSplineFitK, InterpolateInterpolatedUnivariateSplineFitCheckFinite, InterpolateInterpolatedUnivariateSplineFitDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
 //
 // Arrays:
@@ -15719,6 +15733,11 @@ func InterpolateInterpolatedUnivariateSplineFitXeNone() Option { return With("xe
 // InterpolateInterpolatedUnivariateSplineFitK sets k: The degree, 1 to 5. Default: 3.
 func InterpolateInterpolatedUnivariateSplineFitK(v int64) Option { return With("k", Int(v)) }
 
+// InterpolateInterpolatedUnivariateSplineFitCheckFinite sets check_finite: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way. Default: False.
+func InterpolateInterpolatedUnivariateSplineFitCheckFinite(v bool) Option {
+	return With("check_finite", Bool(v))
+}
+
 // InterpolateInterpolatedUnivariateSplineFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateInterpolatedUnivariateSplineFitDevice(v string) Option {
 	return With("device", Str(v))
@@ -15731,7 +15750,7 @@ var fnInterpolateLsqUnivariateSplineFit = &function{path: "interpolate.lsq_univa
 
 // InterpolateLsqUnivariateSplineFit is interpolate.lsq_univariate_spline_fit: The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
 // Its arrays: x (F64); y (F64); t (F64); w (F64, nil: not given).
-// Its options: InterpolateLsqUnivariateSplineFitXb, InterpolateLsqUnivariateSplineFitXe, InterpolateLsqUnivariateSplineFitK, InterpolateLsqUnivariateSplineFitDevice.
+// Its options: InterpolateLsqUnivariateSplineFitXb, InterpolateLsqUnivariateSplineFitXe, InterpolateLsqUnivariateSplineFitK, InterpolateLsqUnivariateSplineFitCheckFinite, InterpolateLsqUnivariateSplineFitDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
 //
 // Arrays:
@@ -15763,6 +15782,11 @@ func InterpolateLsqUnivariateSplineFitXeNone() Option { return With("xe", None()
 
 // InterpolateLsqUnivariateSplineFitK sets k: The degree, 1 to 5. Default: 3.
 func InterpolateLsqUnivariateSplineFitK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateLsqUnivariateSplineFitCheckFinite sets check_finite: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way. Default: False.
+func InterpolateLsqUnivariateSplineFitCheckFinite(v bool) Option {
+	return With("check_finite", Bool(v))
+}
 
 // InterpolateLsqUnivariateSplineFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateLsqUnivariateSplineFitDevice(v string) Option { return With("device", Str(v)) }
@@ -21459,37 +21483,37 @@ func LowbitInt8Weight(codes Array, exponents Array, opts ...Option) (Outputs, er
 
 var fnManifoldSpectralEmbedding = &function{path: "manifold.spectral_embedding"}
 
-// ManifoldSpectralEmbedding is manifold.spectral_embedding: Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
-// Its arrays: a (F32/F64, or a *CSR).
-// Its options: ManifoldSpectralEmbeddingNComponents, ManifoldSpectralEmbeddingAffinity, ManifoldSpectralEmbeddingRandomState, ManifoldSpectralEmbeddingNNeighbors, ManifoldSpectralEmbeddingNormLaplacian, ManifoldSpectralEmbeddingDropFirst, ManifoldSpectralEmbeddingDevice.
+// ManifoldSpectralEmbedding is manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
+// Its arrays: adjacency (F32/F64, or a *CSR).
+// Its options: ManifoldSpectralEmbeddingNComponents, ManifoldSpectralEmbeddingEigenSolver, ManifoldSpectralEmbeddingRandomState, ManifoldSpectralEmbeddingEigenTol, ManifoldSpectralEmbeddingNormLaplacian, ManifoldSpectralEmbeddingDropFirst, ManifoldSpectralEmbeddingAffinity, ManifoldSpectralEmbeddingNNeighbors, ManifoldSpectralEmbeddingDevice.
 // It returns the function's outputs by name: embedding (array).
 //
 // Arrays:
-//   - A: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix
-//     ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the
-//     member's COO triples). A precomputed affinity that is not symmetric is averaged with its
-//     transpose, with a warning.
+//   - adjacency: The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples);
+//     one that is not symmetric is averaged with its transpose, with a warning. With
+//     affinity='precomputed_nearest_neighbors' it holds distances, and with 'nearest_neighbors' or
+//     'rbf' it is the data, (n_samples, n_features).
 //
 // Outputs:
 //   - embedding: The embedding, n_samples x n_components, float32.
-func ManifoldSpectralEmbedding(a Array, opts ...Option) (Outputs, error) {
-	return fnManifoldSpectralEmbedding.call([]fnArray{{"A", a, 2}}, opts)
+func ManifoldSpectralEmbedding(adjacency Array, opts ...Option) (Outputs, error) {
+	return fnManifoldSpectralEmbedding.call([]fnArray{{"adjacency", adjacency, 2}}, opts)
 }
 
-// ManifoldSpectralEmbeddingNComponents sets n_components: Dimension of the embedding (8 here, as cuML's). Default: 8.
+// ManifoldSpectralEmbeddingNComponents sets n_components: Dimension of the embedding. Default: 8.
 func ManifoldSpectralEmbeddingNComponents(v int64) Option { return With("n_components", Int(v)) }
 
-// ManifoldSpectralEmbeddingAffinity sets affinity: How the graph is built, as in SpectralEmbedding. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
-func ManifoldSpectralEmbeddingAffinity(v string) Option { return With("affinity", Str(v)) }
+// ManifoldSpectralEmbeddingEigenSolver sets eigen_solver: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner. One of 'arpack', 'lobpcg'. Default: None.
+func ManifoldSpectralEmbeddingEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+
+// ManifoldSpectralEmbeddingEigenSolverNone sets eigen_solver to None.
+func ManifoldSpectralEmbeddingEigenSolverNone() Option { return With("eigen_solver", None()) }
 
 // ManifoldSpectralEmbeddingRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func ManifoldSpectralEmbeddingRandomState(v Value) Option { return With("random_state", v) }
 
-// ManifoldSpectralEmbeddingNNeighbors sets n_neighbors: Neighbors per row; None uses max(n_samples // 10, 1). Default: None.
-func ManifoldSpectralEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
-
-// ManifoldSpectralEmbeddingNNeighborsNone sets n_neighbors to None.
-func ManifoldSpectralEmbeddingNNeighborsNone() Option { return With("n_neighbors", None()) }
+// ManifoldSpectralEmbeddingEigenTol sets eigen_tol (float|str: give a Value, such as Int, Float, Str, Dict or None): Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5. One of 'auto'. Default: 'auto'.
+func ManifoldSpectralEmbeddingEigenTol(v Value) Option { return With("eigen_tol", v) }
 
 // ManifoldSpectralEmbeddingNormLaplacian sets norm_laplacian: Use the symmetric normalized graph Laplacian. Default: True.
 func ManifoldSpectralEmbeddingNormLaplacian(v bool) Option {
@@ -21498,6 +21522,15 @@ func ManifoldSpectralEmbeddingNormLaplacian(v bool) Option {
 
 // ManifoldSpectralEmbeddingDropFirst sets drop_first: Drop the first (trivial) eigenvector. Default: True.
 func ManifoldSpectralEmbeddingDropFirst(v bool) Option { return With("drop_first", Bool(v)) }
+
+// ManifoldSpectralEmbeddingAffinity sets affinity: A Mojolearn parameter scikit-learn does not have: how the graph comes from the first argument. 'precomputed' (the default, scikit-learn's meaning): it is the graph. 'nearest_neighbors', 'rbf' and 'precomputed_nearest_neighbors' build it as SpectralEmbedding does. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'precomputed'.
+func ManifoldSpectralEmbeddingAffinity(v string) Option { return With("affinity", Str(v)) }
+
+// ManifoldSpectralEmbeddingNNeighbors sets n_neighbors: Neighbors per row of the affinities 'nearest_neighbors' and 'precomputed_nearest_neighbors'; None uses max(n_samples // 10, 1). Default: None.
+func ManifoldSpectralEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+
+// ManifoldSpectralEmbeddingNNeighborsNone sets n_neighbors to None.
+func ManifoldSpectralEmbeddingNNeighborsNone() Option { return With("n_neighbors", None()) }
 
 // ManifoldSpectralEmbeddingDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func ManifoldSpectralEmbeddingDevice(v string) Option { return With("device", Str(v)) }
@@ -27092,7 +27125,7 @@ func ModelSelectionScorerCallDeviceNone() Option { return With("device", None())
 var fnModelSelectionCrossValScore = &function{path: "model_selection.cross_val_score"}
 
 // ModelSelectionCrossValScore is model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
-// Its arrays: x (F32, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionCrossValScoreEstimator, ModelSelectionCrossValScoreScoring, ModelSelectionCrossValScoreCv, ModelSelectionCrossValScoreNJobs, ModelSelectionCrossValScoreVerbose, ModelSelectionCrossValScoreParams, ModelSelectionCrossValScorePreDispatch, ModelSelectionCrossValScoreErrorScore, ModelSelectionCrossValScoreDevice, ModelSelectionCrossValScoreDevices.
 // It returns the function's outputs by name: scores (data).
 //
@@ -27101,7 +27134,8 @@ var fnModelSelectionCrossValScore = &function{path: "model_selection.cross_val_s
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
 //     is never made dense.
 //   - y: Targets matching X's rows, one column or one per output (an estimator that takes a
-//     multi-output y; a classifier's labels: float32, float64, int32 or int64).
+//     multi-output y; a classifier's labels: float32, float64, int32 or int64); not given for an
+//     unsupervised estimator, which its own score or the scorer rates.
 //   - groups: Group ids for a splitter that reads them.
 //
 // Outputs:
@@ -31278,7 +31312,7 @@ func ImportersSupportedOps(opts ...Option) (Outputs, error) {
 var fnImportersOnnxRead = &function{path: "importers.onnx.read"}
 
 // ImportersOnnxRead is importers.onnx.read: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
-// Its options: ImportersOnnxReadPath, ImportersOnnxReadBinding.
+// Its options: ImportersOnnxReadPath.
 // It returns the new GraphIR graph (a model of its class, owned by the caller).
 //
 // Outputs:
@@ -31293,9 +31327,6 @@ func ImportersOnnxRead(opts ...Option) (*GraphIR, error) {
 
 // ImportersOnnxReadPath sets path: The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory. Required.
 func ImportersOnnxReadPath(v string) Option { return With("path", Str(v)) }
-
-// ImportersOnnxReadBinding sets binding (int|float|bool|str|None|tuple|list|dict: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility and not used: the library's own reader reads the file. Default: None.
-func ImportersOnnxReadBinding(v Value) Option { return With("binding", v) }
 
 var fnNnInitUniform = &function{path: "nn.init.uniform_"}
 
@@ -31851,19 +31882,19 @@ func OpsBatchSourceSealPath(v string) Option { return With("path", Str(v)) }
 
 var fnTrainingLinearForward = &function{path: "training.linear_forward"}
 
-// TrainingLinearForward is training.linear_forward: Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
-// Its arrays: a (F32); weight (F32).
+// TrainingLinearForward is training.linear_forward: Linear layer without bias: input @ weight.T, as torch.nn.functional.linear(input, weight).
+// Its arrays: input (F32); weight (F32).
 // Its options: TrainingLinearForwardNumericMode, TrainingLinearForwardDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
-//   - a: (M, K) float32 input (any leading axes).
+//   - input: (M, K) float32 input (any leading axes).
 //   - weight: (N, K) float32 weight, in torch's layout.
 //
 // Outputs:
-//   - y: (M, N) float32 (a's leading axes kept).
-func TrainingLinearForward(a Array, weight Array, opts ...Option) (Outputs, error) {
-	return fnTrainingLinearForward.call([]fnArray{{"a", a, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+//   - y: (M, N) float32 (input's leading axes kept).
+func TrainingLinearForward(input Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnTrainingLinearForward.call([]fnArray{{"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
 // TrainingLinearForwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -31881,20 +31912,20 @@ func TrainingLinearForwardDeviceNone() Option { return With("device", None()) }
 var fnTrainingLinearBackward = &function{path: "training.linear_backward"}
 
 // TrainingLinearBackward is training.linear_backward: Gradients (da, dweight) of linear_forward.
-// Its arrays: dc (F32); a (F32); weight (F32).
+// Its arrays: dc (F32); input (F32); weight (F32).
 // Its options: TrainingLinearBackwardNumericMode, TrainingLinearBackwardDevice.
 // It returns the function's outputs by name: da (data), dweight (data).
 //
 // Arrays:
 //   - dc: (M, N) gradient of the output.
-//   - a: (M, K) forward input.
+//   - input: (M, K) forward input.
 //   - weight: (N, K) forward weight.
 //
 // Outputs:
-//   - da: (M, K): the gradient of a.
+//   - da: (M, K): the gradient of input.
 //   - dweight: (N, K): the gradient of weight.
-func TrainingLinearBackward(dc Array, a Array, weight Array, opts ...Option) (Outputs, error) {
-	return fnTrainingLinearBackward.call([]fnArray{{"dc", dc, rankAsGiven}, {"a", a, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+func TrainingLinearBackward(dc Array, input Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnTrainingLinearBackward.call([]fnArray{{"dc", dc, rankAsGiven}, {"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
 // TrainingLinearBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -31911,19 +31942,19 @@ func TrainingLinearBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingRmsNormForward = &function{path: "training.rms_norm_forward"}
 
-// TrainingRmsNormForward is training.rms_norm_forward: RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
-// Its arrays: x (F32); weight (F32).
+// TrainingRmsNormForward is training.rms_norm_forward: RMS normalization of each row: weight * input / sqrt(mean(input**2) + eps).
+// Its arrays: input (F32); weight (F32).
 // Its options: TrainingRmsNormForwardEps, TrainingRmsNormForwardNumericMode, TrainingRmsNormForwardDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
-//   - x: (M, D) float32 input.
+//   - input: (M, D) float32 input.
 //   - weight: (D,) float32 scale.
 //
 // Outputs:
 //   - y: (M, D) float32.
-func TrainingRmsNormForward(x Array, weight Array, opts ...Option) (Outputs, error) {
-	return fnTrainingRmsNormForward.call([]fnArray{{"x", x, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+func TrainingRmsNormForward(input Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnTrainingRmsNormForward.call([]fnArray{{"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
 // TrainingRmsNormForwardEps sets eps: Added to the mean square. Required.
@@ -31944,20 +31975,20 @@ func TrainingRmsNormForwardDeviceNone() Option { return With("device", None()) }
 var fnTrainingRmsNormBackward = &function{path: "training.rms_norm_backward"}
 
 // TrainingRmsNormBackward is training.rms_norm_backward: Gradients (dx, dweight) of rms_norm_forward.
-// Its arrays: dy (F32); x (F32); weight (F32).
+// Its arrays: dy (F32); input (F32); weight (F32).
 // Its options: TrainingRmsNormBackwardEps, TrainingRmsNormBackwardNumericMode, TrainingRmsNormBackwardDevice.
 // It returns the function's outputs by name: dx (data), dweight (data).
 //
 // Arrays:
 //   - dy: (M, D) gradient of the output.
-//   - x: (M, D) forward input.
+//   - input: (M, D) forward input.
 //   - weight: (D,) forward scale.
 //
 // Outputs:
-//   - dx: (M, D): the gradient of x.
+//   - dx: (M, D): the gradient of input.
 //   - dweight: (D,): the gradient of weight.
-func TrainingRmsNormBackward(dy Array, x Array, weight Array, opts ...Option) (Outputs, error) {
-	return fnTrainingRmsNormBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"x", x, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+func TrainingRmsNormBackward(dy Array, input Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnTrainingRmsNormBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
 // TrainingRmsNormBackwardEps sets eps: The forward's epsilon. Required.
@@ -32351,22 +32382,22 @@ func CrossEntropyDeviceNone() Option { return With("device", None()) }
 var fnLayerNormForward = &function{path: "layer_norm_forward"}
 
 // LayerNormForward is layer_norm_forward: Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
-// Its arrays: x (F32); weight (F32, nil: not given); bias (F32, nil: not given).
+// Its arrays: input (F32); weight (F32, nil: not given); bias (F32, nil: not given).
 // Its options: LayerNormForwardNormalizedShape, LayerNormForwardEps, LayerNormForwardNumericMode, LayerNormForwardDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
-//   - x: float32 input.
+//   - input: float32 input.
 //   - weight: Elementwise scale of normalized_shape's size, or None.
 //   - bias: Elementwise shift of normalized_shape's size, or None.
 //
 // Outputs:
-//   - y: Normalized output, float32, the shape of x.
-func LayerNormForward(x Array, weight Array, bias Array, opts ...Option) (Outputs, error) {
-	return fnLayerNormForward.call([]fnArray{{"x", x, rankAsGiven}, {"weight", weight, rankAsGiven}, {"bias", bias, rankAsGiven}}, opts)
+//   - y: Normalized output, float32, the shape of input.
+func LayerNormForward(input Array, weight Array, bias Array, opts ...Option) (Outputs, error) {
+	return fnLayerNormForward.call([]fnArray{{"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}, {"bias", bias, rankAsGiven}}, opts)
 }
 
-// LayerNormForwardNormalizedShape sets normalized_shape (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Trailing shape to normalize over; None is x's last dimension. Default: None.
+// LayerNormForwardNormalizedShape sets normalized_shape (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Trailing shape to normalize over; None is input's last dimension. Default: None.
 func LayerNormForwardNormalizedShape(v Value) Option { return With("normalized_shape", v) }
 
 // LayerNormForwardEps sets eps: Added to the variance inside the square root. Default: 1e-05.
@@ -32387,25 +32418,25 @@ func LayerNormForwardDeviceNone() Option { return With("device", None()) }
 var fnLayerNormBackward = &function{path: "layer_norm_backward"}
 
 // LayerNormBackward is layer_norm_backward: Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
-// Its arrays: dy (F32); x (F32); weight (F32, nil: not given); bias (F32, nil: not given).
+// Its arrays: dy (F32); input (F32); weight (F32, nil: not given); bias (F32, nil: not given).
 // Its options: LayerNormBackwardNormalizedShape, LayerNormBackwardEps, LayerNormBackwardNumericMode, LayerNormBackwardDevice.
 // It returns the function's outputs by name: dx (data), dweight (data), dbias (data).
 //
 // Arrays:
-//   - dy: Gradient of the output, the shape of x.
-//   - x: The forward input.
+//   - dy: Gradient of the output, the shape of input.
+//   - input: The forward input.
 //   - weight: The forward's scale, or None.
 //   - bias: The forward's shift, or None.
 //
 // Outputs:
-//   - dx: Gradient with respect to x.
+//   - dx: Gradient with respect to input.
 //   - dweight: Gradient with respect to weight; absent without a weight (Python's None).
 //   - dbias: Gradient with respect to bias; absent without a bias (Python's None).
-func LayerNormBackward(dy Array, x Array, weight Array, bias Array, opts ...Option) (Outputs, error) {
-	return fnLayerNormBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"x", x, rankAsGiven}, {"weight", weight, rankAsGiven}, {"bias", bias, rankAsGiven}}, opts)
+func LayerNormBackward(dy Array, input Array, weight Array, bias Array, opts ...Option) (Outputs, error) {
+	return fnLayerNormBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}, {"bias", bias, rankAsGiven}}, opts)
 }
 
-// LayerNormBackwardNormalizedShape sets normalized_shape (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Trailing shape normalized over; None is x's last dimension. Default: None.
+// LayerNormBackwardNormalizedShape sets normalized_shape (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Trailing shape normalized over; None is input's last dimension. Default: None.
 func LayerNormBackwardNormalizedShape(v Value) Option { return With("normalized_shape", v) }
 
 // LayerNormBackwardEps sets eps: The forward's epsilon. Default: 1e-05.
@@ -33233,7 +33264,7 @@ func OptimizeBasinhoppingDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeShgo = &function{path: "optimize.shgo"}
 
-// OptimizeShgo is optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+// OptimizeShgo is optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at the vertices of SciPy's triangulation of it (sampling_method='simplicial', the default): its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex whose value is below that of every vertex it shares an edge with starts a local search by L-BFGS-B, all of them at once, each in the box its neighbours span. With 'sobol' or 'halton' the points are n of that sequence (for 'sobol' rounded up to a power of 2), compared along the edges of their Delaunay complex, and a search stays inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
 // Its arrays: bounds (F32); constraintsLb (F32, nil: not given); constraintsUb (F32, nil: not given).
 // Its options: OptimizeShgoFunc, OptimizeShgoArgs, OptimizeShgoConstraintsFun, OptimizeShgoN, OptimizeShgoIters, OptimizeShgoCallback, OptimizeShgoMinimizerKwargs, OptimizeShgoOptions, OptimizeShgoSamplingMethod, OptimizeShgoWorkers, OptimizeShgoMaxiter, OptimizeShgoNumericMode, OptimizeShgoDevice.
 // It returns the function's outputs by name: x (data), xl (data), fun (data), funl (data), success (data), message (data), nfev (data), nlfev (data), nljev (data), nlhev (data), nit (data).
@@ -33293,7 +33324,7 @@ func OptimizeShgoMinimizerKwargs(v Value) Option { return With("minimizer_kwargs
 // OptimizeShgoOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints (True: a sampled point the constraints forbid stays in the sample with an infinite value; False: it is discarded, so the points around it become neighbours; read with 'sobol' and 'halton', as in SciPy, whose simplicial complex keeps its vertices). symmetry (either value: it does not change the answer; SciPy 1.18.1 triangulates the whole box with it too). maxtime is not taken: an answer never depends on the clock. Default: None.
 func OptimizeShgoOptions(v Value) Option { return With("options", v) }
 
-// OptimizeShgoSamplingMethod sets sampling_method: 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each. One of 'sobol', 'halton', 'simplicial'. Default: 'sobol'.
+// OptimizeShgoSamplingMethod sets sampling_method: 'simplicial' (the default; at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each; or 'sobol' (at most 37 variables) or 'halton', both unscrambled. One of 'sobol', 'halton', 'simplicial'. Default: 'simplicial'.
 func OptimizeShgoSamplingMethod(v string) Option { return With("sampling_method", Str(v)) }
 
 // OptimizeShgoWorkers sets workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer. Default: 1.
@@ -34987,7 +35018,7 @@ func OptimizeFminNcgDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeFminLBfgsB = &function{path: "optimize.fmin_l_bfgs_b"}
 
-// OptimizeFminLBfgsB is optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
+// OptimizeFminLBfgsB is optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and SciPy's d, in Python a dict: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
 // Its arrays: x0 (F32); bounds (F32, nil: not given).
 // Its options: OptimizeFminLBfgsBFunc, OptimizeFminLBfgsBFprime, OptimizeFminLBfgsBArgs, OptimizeFminLBfgsBApproxGrad, OptimizeFminLBfgsBM, OptimizeFminLBfgsBFactr, OptimizeFminLBfgsBPgtol, OptimizeFminLBfgsBEpsilon, OptimizeFminLBfgsBMaxfun, OptimizeFminLBfgsBMaxiter, OptimizeFminLBfgsBCallback, OptimizeFminLBfgsBMaxls, OptimizeFminLBfgsBNumericMode, OptimizeFminLBfgsBDevice.
 // It returns the function's outputs by name: x (data), f (data), grad (data), task (data), funcalls (data), nit (data), warnflag (data).
@@ -35537,7 +35568,7 @@ func OptimizeBracketDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLeastsq = &function{path: "optimize.leastsq"}
 
-// OptimizeLeastsq is optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+// OptimizeLeastsq is optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
 // Its arrays: x0 (F32); diag (F32, nil: not given).
 // Its options: OptimizeLeastsqFunc, OptimizeLeastsqArgs, OptimizeLeastsqDfun, OptimizeLeastsqFullOutput, OptimizeLeastsqColDeriv, OptimizeLeastsqFtol, OptimizeLeastsqXtol, OptimizeLeastsqGtol, OptimizeLeastsqMaxfev, OptimizeLeastsqEpsfcn, OptimizeLeastsqFactor, OptimizeLeastsqNumericMode, OptimizeLeastsqDevice.
 // It returns the function's outputs by name: x (data), cov_x (data), nfev (data), fvec (data), mesg (data), ier (data).
@@ -35974,7 +36005,7 @@ func OptimizeRootDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeFsolve = &function{path: "optimize.fsolve"}
 
-// OptimizeFsolve is optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
+// OptimizeFsolve is optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it SciPy's infodict (nfev, njev, fvec, fjac, r, qtf, in Python a dict), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
 // Its arrays: x0 (F32); diag (F32, nil: not given).
 // Its options: OptimizeFsolveFunc, OptimizeFsolveArgs, OptimizeFsolveFprime, OptimizeFsolveFullOutput, OptimizeFsolveColDeriv, OptimizeFsolveXtol, OptimizeFsolveMaxfev, OptimizeFsolveBand, OptimizeFsolveEpsfcn, OptimizeFsolveFactor, OptimizeFsolveNumericMode, OptimizeFsolveDevice.
 // It returns the function's outputs by name: x (data), nfev (data), njev (data), fvec (data), fjac (data), r (data), qtf (data), ier (data), mesg (data).
@@ -36244,7 +36275,7 @@ func OptimizeRootScalarDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBrentq = &function{path: "optimize.brentq"}
 
-// OptimizeBrentq is optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+// OptimizeBrentq is optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 // Its options: OptimizeBrentqF, OptimizeBrentqA, OptimizeBrentqB, OptimizeBrentqArgs, OptimizeBrentqXtol, OptimizeBrentqRtol, OptimizeBrentqMaxiter, OptimizeBrentqFullOutput, OptimizeBrentqDisp, OptimizeBrentqNumericMode, OptimizeBrentqDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -36303,7 +36334,7 @@ func OptimizeBrentqDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBisect = &function{path: "optimize.bisect"}
 
-// OptimizeBisect is optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+// OptimizeBisect is optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 // Its options: OptimizeBisectF, OptimizeBisectA, OptimizeBisectB, OptimizeBisectArgs, OptimizeBisectXtol, OptimizeBisectRtol, OptimizeBisectMaxiter, OptimizeBisectFullOutput, OptimizeBisectDisp, OptimizeBisectNumericMode, OptimizeBisectDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -36362,7 +36393,7 @@ func OptimizeBisectDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeNewton = &function{path: "optimize.newton"}
 
-// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names (for an array of starts, as SciPy does, root, converged and zero_der). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 // Its arrays: x0 (F32).
 // Its options: OptimizeNewtonFunc, OptimizeNewtonFprime, OptimizeNewtonArgs, OptimizeNewtonTol, OptimizeNewtonMaxiter, OptimizeNewtonFprime2, OptimizeNewtonX1, OptimizeNewtonRtol, OptimizeNewtonFullOutput, OptimizeNewtonDisp, OptimizeNewtonNumericMode, OptimizeNewtonDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), zero_der (data), flag (data), method (data).

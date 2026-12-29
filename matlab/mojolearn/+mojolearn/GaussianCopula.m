@@ -8,6 +8,7 @@ classdef GaussianCopula < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     corr: The correlation (a scalar for two dimensions). None is the identity (float|array|None, default null).
 %     k_dim: The dimension, at least 2 (int, default 2).
+%     allow_singular: Must be False: corr must be positive definite (bool, default false).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: rvs, logpdf, pdf, fit_corr_param

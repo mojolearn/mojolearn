@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 139871144412168002LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1140651480602147407LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4802,6 +4802,8 @@
  *   array  xi                   data       F64 [...]
  *   value  method               enum                   construct default "linear"
  *   value  bounds_error         truthy                 construct default true
+ *   value  solver               refuse_unless_default  construct default null
+ *   value  solver_args          refuse_unless_default  construct default null
  *   value  fill_value           union                  construct default "nan"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -4828,6 +4830,7 @@
  *   array  y                    data       F64 [...]
  *   array  xi                   data       F64 [...]
  *   value  rescale              truthy                 construct default false
+ *   value  tree_options         refuse_unless_default  construct default null
  *   value  eps                  number                 construct default 0.0
  *   value  p                    number                 construct default 2.0
  *   value  distance_upper_bound number                 construct default "inf"
@@ -5512,6 +5515,7 @@
  *   array  w                    data       F64 [...] (optional)
  *   array  t                    data       F64 [...] (optional)
  *   array  c                    data       F64 [...] (optional)
+ *   value  check_finite         ignored                construct default false
  *   value  xb                   union                  construct default null
  *   value  xe                   union                  construct default null
  *   value  k                    number                 construct default 3
@@ -5530,6 +5534,7 @@
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
  *   array  w                    data       F64 [...] (optional)
+ *   value  check_finite         ignored                construct default false
  *   value  xb                   union                  construct default null
  *   value  xe                   union                  construct default null
  *   value  k                    number                 construct default 3
@@ -5547,6 +5552,7 @@
  *   array  y                    data       F64 [...]
  *   array  t                    data       F64 [...]
  *   array  w                    data       F64 [...] (optional)
+ *   value  check_finite         ignored                construct default false
  *   value  xb                   union                  construct default null
  *   value  xe                   union                  construct default null
  *   value  k                    number                 construct default 3
@@ -7669,12 +7675,14 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_SPECTRAL_EMBEDDING "manifold.spectral_embedding"
-/* manifold.spectral_embedding: Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+/* manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    x          F32/F64 [n,d]
+ *   array  adjacency            x          F32/F64 [n,d]
  *   value  norm_laplacian       truthy                 construct default true
  *   value  drop_first           truthy                 construct default true
- *   value  affinity             enum                   fit       default "nearest_neighbors"
+ *   value  eigen_solver         union                  construct default null
+ *   value  eigen_tol            union                  fit       default "auto"
+ *   value  affinity             enum                   fit       default "precomputed"
  *   value  n_components         number                 fit       default 8
  *   value  n_neighbors          number                 fit       default null
  *   value  random_state         number                 fit       default null
@@ -9652,7 +9660,7 @@
 /* model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels [n] or [n,t]
+ *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
  *   value  cv                   cv                     construct default null
@@ -11115,7 +11123,6 @@
 /* importers.onnx.read: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
- *   value  binding              ignored                construct default null
  *   output graph                state  I64 
  */
 
@@ -11297,9 +11304,9 @@
  */
 
 #define MOJOLEARN_FN_TRAINING_LINEAR_FORWARD "training.linear_forward"
-/* training.linear_forward: Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+/* training.linear_forward: Linear layer without bias: input @ weight.T, as torch.nn.functional.linear(input, weight).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -11310,7 +11317,7 @@
 /* training.linear_backward: Gradients (da, dweight) of linear_forward.
  *   devices cpu, gpu, modes identical, fast
  *   array  dc                   gradient   F32 [...]
- *   array  a                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -11319,9 +11326,9 @@
  */
 
 #define MOJOLEARN_FN_TRAINING_RMS_NORM_FORWARD "training.rms_norm_forward"
-/* training.rms_norm_forward: RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+/* training.rms_norm_forward: RMS normalization of each row: weight * input / sqrt(mean(input**2) + eps).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  eps                  number                 fit_data  default null
  *   value  numeric_mode         mode                   fit_data  default null
@@ -11333,7 +11340,7 @@
 /* training.rms_norm_backward: Gradients (dx, dweight) of rms_norm_forward.
  *   devices cpu, gpu, modes identical, fast
  *   array  dy                   gradient   F32 [...]
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...]
  *   value  eps                  number                 fit_data  default null
  *   value  numeric_mode         mode                   fit_data  default null
@@ -11470,7 +11477,7 @@
 #define MOJOLEARN_FN_LAYER_NORM_FORWARD "layer_norm_forward"
 /* layer_norm_forward: Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...] (optional)
  *   array  bias                 parameter  F32 [...] (optional)
  *   value  normalized_shape     union                  fit_data  default null
@@ -11484,7 +11491,7 @@
 /* layer_norm_backward: Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
  *   devices cpu, gpu, modes identical, fast
  *   array  dy                   gradient   F32 [...]
- *   array  x                    features   F32 [...]
+ *   array  input                features   F32 [...]
  *   array  weight               parameter  F32 [...] (optional)
  *   array  bias                 parameter  F32 [...] (optional)
  *   value  normalized_shape     union                  fit_data  default null
@@ -11792,7 +11799,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_SHGO "optimize.shgo"
-/* optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+/* optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at the vertices of SciPy's triangulation of it (sampling_method='simplicial', the default): its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex whose value is below that of every vertex it shares an edge with starts a local search by L-BFGS-B, all of them at once, each in the box its neighbours span. With 'sobol' or 'halton' the points are n of that sequence (for 'sobol' rounded up to a power of 2), compared along the edges of their Delaunay complex, and a search stays inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  bounds               bounds     F32 [...]
  *   array  constraints_lb       constraints F32 [...] (optional)
@@ -11805,7 +11812,7 @@
  *   value  callback             refuse_unless_default  construct default null
  *   value  minimizer_kwargs     refuse_unless_default  construct default null
  *   value  options              dict                   construct default null
- *   value  sampling_method      enum                   construct default "sobol"
+ *   value  sampling_method      enum                   construct default "simplicial"
  *   value  workers              refuse_unless_default  construct default 1
  *   value  maxiter              number                 construct default 0
  *   value  numeric_mode         mode                   fit_data  default null
@@ -12313,7 +12320,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_FMIN_L_BFGS_B "optimize.fmin_l_bfgs_b"
-/* optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
+/* optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and SciPy's d, in Python a dict: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  bounds               bounds     F32 [...] (optional)
@@ -12494,7 +12501,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LEASTSQ "optimize.leastsq"
-/* optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+/* optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
@@ -12658,7 +12665,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_FSOLVE "optimize.fsolve"
-/* optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
+/* optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it SciPy's infodict (nfev, njev, fvec, fjac, r, qtf, in Python a dict), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
@@ -12746,7 +12753,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_BRENTQ "optimize.brentq"
-/* optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/* optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
@@ -12768,7 +12775,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_BISECT "optimize.bisect"
-/* optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/* optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
@@ -12790,7 +12797,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_NEWTON "optimize.newton"
-/* optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+/* optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names (for an array of starts, as SciPy does, root, converged and zero_der). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   value  func                 union                  construct default null

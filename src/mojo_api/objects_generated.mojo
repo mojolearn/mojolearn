@@ -3315,7 +3315,7 @@ struct RegularGridInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var points: List[FunctionArray], var values: FunctionArray, method: Optional[String] = None, bounds_error: Optional[Bool] = None, fill_value: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: points, values, method, bounds_error, fill_value, device; the arrays are moved in."""
+        """Holds the arguments: points, values, method, bounds_error, fill_value, solver, solver_args, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_list("points", points^)
         held.put_array("values", values^)
@@ -3327,7 +3327,7 @@ struct RegularGridInterpolator(Movable):
             held.put("fill_value", fill_value.value().named())
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["points", "values", "method", "bounds_error", "fill_value", "device"]
+        var holds: List[String] = ["points", "values", "method", "bounds_error", "fill_value", "solver", "solver_args", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(FN_INTERPOLATE_INTERPN)]
@@ -3338,7 +3338,7 @@ struct RegularGridInterpolator(Movable):
         own.put_points("xi", xi^)
         if method:
             own.put_given("method", named_text(method.value()))
-        var takes: List[String] = ["method", "bounds_error", "fill_value", "device"]
+        var takes: List[String] = ["method", "bounds_error", "fill_value", "solver", "solver_args", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct RBFInterpolator(Movable):
@@ -3385,7 +3385,7 @@ struct NearestNDInterpolator(Movable):
     var _ids: List[Int]
 
     def __init__(out self, var x: FunctionArray, var y: FunctionArray, rescale: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: x, y, rescale, device; the arrays are moved in."""
+        """Holds the arguments: x, y, rescale, tree_options, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3393,7 +3393,7 @@ struct NearestNDInterpolator(Movable):
             held.put("rescale", named_bool(rescale.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["x", "y", "rescale", "device"]
+        var holds: List[String] = ["x", "y", "rescale", "tree_options", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR)]
@@ -3410,7 +3410,7 @@ struct NearestNDInterpolator(Movable):
             own.put("distance_upper_bound", named_float(distance_upper_bound.value()))
         if workers:
             own.put("workers", named_int(workers.value()))
-        var takes: List[String] = ["rescale", "device"]
+        var takes: List[String] = ["rescale", "tree_options", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct LinearNDInterpolator(Movable):
@@ -3642,8 +3642,8 @@ struct UnivariateSpline(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, s: Optional[Float64] = None, ext: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.univariate_spline_fit once and holds its answer: x, y, w, xb, xe, k, s, ext, device; the arrays are moved in."""
+    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, s: Optional[Float64] = None, ext: Optional[Value] = None, check_finite: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Calls interpolate.univariate_spline_fit once and holds its answer: x, y, w, xb, xe, k, s, ext, check_finite, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3659,14 +3659,16 @@ struct UnivariateSpline(Movable):
             held.put("s", named_float(s.value()))
         if ext:
             held.put("ext", ext.value().named())
+        if check_finite:
+            held.put("check_finite", named_bool(check_finite.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "w"]
-        var fit_values: List[String] = ["xb", "xe", "k", "s", "device"]
+        var fit_values: List[String] = ["xb", "xe", "k", "s", "check_finite", "device"]
         var got = held.fit(function_id(FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("task"):
             held.put("task", named_int(1))
-        var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "device", "task"]
+        var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "check_finite", "device", "task"]
         held.hold(holds)
         var keeps: List[String] = ["t", "c", "k"]
         var numbers: List[String] = ["k"]
@@ -3746,7 +3748,7 @@ struct UnivariateSpline(Movable):
         """interpolate.univariate_spline_fit with what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
-        var takes: List[String] = ["xb", "xe", "k", "task", "device"]
+        var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
         var got = self.held.call(self._ids[6], takes, own^)
         var keeps: List[String] = ["t", "c", "k"]
         var numbers: List[String] = ["k"]
@@ -3785,8 +3787,8 @@ struct InterpolatedUnivariateSpline(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, ext: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.interpolated_univariate_spline_fit once and holds its answer: x, y, w, xb, xe, k, ext, device; the arrays are moved in."""
+    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, ext: Optional[Value] = None, check_finite: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Calls interpolate.interpolated_univariate_spline_fit once and holds its answer: x, y, w, xb, xe, k, ext, check_finite, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3800,14 +3802,16 @@ struct InterpolatedUnivariateSpline(Movable):
             held.put("k", named_int(k.value()))
         if ext:
             held.put("ext", ext.value().named())
+        if check_finite:
+            held.put("check_finite", named_bool(check_finite.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "w"]
-        var fit_values: List[String] = ["xb", "xe", "k", "device"]
+        var fit_values: List[String] = ["xb", "xe", "k", "check_finite", "device"]
         var got = held.fit(function_id(FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("task"):
             held.put("task", named_int(1))
-        var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "device", "task"]
+        var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "check_finite", "device", "task"]
         held.hold(holds)
         var keeps: List[String] = ["t", "c", "k"]
         var numbers: List[String] = ["k"]
@@ -3882,7 +3886,7 @@ struct InterpolatedUnivariateSpline(Movable):
         """interpolate.univariate_spline_fit with what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
-        var takes: List[String] = ["xb", "xe", "k", "task", "device"]
+        var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
         var got = self.held.call(self._ids[6], takes, own^)
         var keeps: List[String] = ["t", "c", "k"]
         var numbers: List[String] = ["k"]
@@ -3921,8 +3925,8 @@ struct LSQUnivariateSpline(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var t: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, ext: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls interpolate.lsq_univariate_spline_fit once and holds its answer: x, y, t, w, xb, xe, k, ext, device; the arrays are moved in."""
+    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var t: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, ext: Optional[Value] = None, check_finite: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Calls interpolate.lsq_univariate_spline_fit once and holds its answer: x, y, t, w, xb, xe, k, ext, check_finite, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
         held.put_array("y", y^)
@@ -3937,14 +3941,16 @@ struct LSQUnivariateSpline(Movable):
             held.put("k", named_int(k.value()))
         if ext:
             held.put("ext", ext.value().named())
+        if check_finite:
+            held.put("check_finite", named_bool(check_finite.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["x", "y", "t", "w"]
-        var fit_values: List[String] = ["xb", "xe", "k", "device"]
+        var fit_values: List[String] = ["xb", "xe", "k", "check_finite", "device"]
         var got = held.fit(function_id(FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT), fit_arrays, fit_values)
         if held.lacks("task"):
             held.put("task", named_int(-1))
-        var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "device", "task"]
+        var holds: List[String] = ["x", "y", "w", "xb", "xe", "ext", "check_finite", "device", "task"]
         held.hold(holds)
         var keeps: List[String] = ["t", "c", "k"]
         var numbers: List[String] = ["k"]
@@ -4019,7 +4025,7 @@ struct LSQUnivariateSpline(Movable):
         """interpolate.univariate_spline_fit with what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
-        var takes: List[String] = ["xb", "xe", "k", "task", "device"]
+        var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
         var got = self.held.call(self._ids[6], takes, own^)
         var keeps: List[String] = ["t", "c", "k"]
         var numbers: List[String] = ["k"]

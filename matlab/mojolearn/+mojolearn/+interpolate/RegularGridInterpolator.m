@@ -1,6 +1,6 @@
 function o = RegularGridInterpolator(varargin)
 %REGULARGRIDINTERPOLATOR  Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included.
-%   s = mojolearn.interpolate.RegularGridInterpolator(points, values, method, bounds_error, fill_value, device, Name, Value, ...)
+%   s = mojolearn.interpolate.RegularGridInterpolator(points, values, method, bounds_error, fill_value, solver, solver_args, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(xi, method)
 %

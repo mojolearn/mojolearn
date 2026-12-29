@@ -312,11 +312,11 @@ def main : IO UInt32 := do
   -- lm_embedding
   functionCase ran "lm_embedding" "training.embedding_forward" "y" #[("input", Option.some (NDArray.ofBytes (ByteArray.mk #[2, 0, 0, 0, 0, 0, 0, 0]) .i32 #[2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64]) .f32 #[3, 2]))] #[]
   -- lm_rms_norm
-  functionCase ran "lm_rms_norm" "training.rms_norm_forward" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 64, 0, 0, 64, 64]) .f32 #[2]))] #[("eps", .float (0.0))]
+  functionCase ran "lm_rms_norm" "training.rms_norm_forward" "y" #[("input", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 64, 0, 0, 64, 64]) .f32 #[2]))] #[("eps", .float (0.0))]
   -- lm_linear
-  functionCase ran "lm_linear" "training.linear_forward" "y" #[("a", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0]) .f32 #[2, 2]))] #[]
+  functionCase ran "lm_linear" "training.linear_forward" "y" #[("input", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0]) .f32 #[2, 2]))] #[]
   -- layer_norm
-  functionCase ran "layer_norm" "layer_norm_forward" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[1, 2]))] #[("eps", .float (0.0))]
+  functionCase ran "layer_norm" "layer_norm_forward" "y" #[("input", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[1, 2]))] #[("eps", .float (0.0))]
   -- gcn_conv
   functionCase ran "gcn_conv" "neuralops.gcn_conv" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63]) .f32 #[2, 1])), ("edge_index", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 1, 0, 0, 0]) .i32 #[2, 1])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63]) .f32 #[1, 1]))] #[("normalize", .bool false)]
   -- spectral_conv1d

@@ -6,9 +6,8 @@
 \usage{
 random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split = 2,
     min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_leaf_nodes = NULL,
-    min_impurity_decrease = 0.0, sparse_output = FALSE, n_jobs = NULL,
-    random_state = NULL, verbose = 0, warm_start = FALSE, numeric_mode = NULL,
-    device = NULL)
+    min_impurity_decrease = 0.0, sparse_output = TRUE, n_jobs = NULL, random_state = NULL,
+    verbose = 0, warm_start = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
@@ -18,7 +17,7 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \item{min_weight_fraction_leaf}{The smallest share of the rows (of their total weight) a leaf may hold, from 0.0 to 0.5 (default 0.0).}
 \item{max_leaf_nodes}{Grow each tree best-first to at most this many leaves (default NULL).}
 \item{min_impurity_decrease}{A node is split only if the split decreases impurity by at least this much (default 0.0).}
-\item{sparse_output}{Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array (default FALSE).}
+\item{sparse_output}{True: transform returns the embedding as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row). False: a dense float64 array (default TRUE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (default NULL).}
 \item{random_state}{Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
@@ -30,7 +29,7 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{transform()}}{The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands; dense float64 of shape (n_samples, n_output_features_), or with sparse_output=True a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row.}
+\item{\code{transform()}}{The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands: a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row, or with sparse_output=False dense float64 of shape (n_samples, n_output_features_).}
 \item{\code{fit_transform()}}{Returns: \code{embedding}: The dense one-hot embedding of X, rows x n_output_features_.}
 \item{\code{apply()}}{The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.}
 \item{\code{decision_path()}}{The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Returns: \code{indptr}: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values). \code{indices}: The node columns each row passes, row after row. \code{n_nodes_ptr}: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values).}

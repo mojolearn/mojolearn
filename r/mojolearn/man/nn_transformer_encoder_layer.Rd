@@ -6,7 +6,8 @@
 \usage{
 nn_transformer_encoder_layer(d_model, nhead, dim_feedforward = 2048, dropout = 0.1,
     activation = "relu", layer_norm_eps = 1e-05, batch_first = FALSE, norm_first = FALSE,
-    bias = TRUE, is_causal = FALSE, key_padding_mask = FALSE)
+    bias = TRUE, is_causal = FALSE, key_padding_mask = FALSE, ..., device = NULL,
+    dtype = NULL)
 }
 \arguments{
 \item{d_model}{The model width (required).}
@@ -20,6 +21,9 @@ nn_transformer_encoder_layer(d_model, nhead, dim_feedforward = 2048, dropout = 0
 \item{bias}{Must be True (default TRUE).}
 \item{is_causal}{Mask the future positions (default FALSE).}
 \item{key_padding_mask}{Mask the padded keys (default FALSE).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

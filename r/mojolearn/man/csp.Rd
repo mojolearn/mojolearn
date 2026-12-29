@@ -5,8 +5,9 @@
 \description{Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs. The estimator CSP of the mojolearn core.}
 \usage{
 csp(n_components = 4, reg = NULL, log = NULL, cov_est = "concat",
-    transform_into = "average_power", norm_trace = FALSE, cov_method_params = NULL,
-    rank = NULL, component_order = "mutual_info", numeric_mode = NULL, device = NULL)
+    transform_into = "average_power", norm_trace = FALSE, cov_method_params = NULL, ...,
+    restr_type = "restricting", info = NULL, rank = NULL, component_order = "mutual_info",
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{The number of filters (components) used by `transform` and in `mean_` / `std_`; at most the data rank (default 4).}
@@ -16,10 +17,13 @@ csp(n_components = 4, reg = NULL, log = NULL, cov_est = "concat",
 \item{transform_into}{'average_power': each epoch's mean band power per filter (epochs x n_components); 'csp_space': the filtered signals (epochs x n_components x times, returned flattened to epochs x (n_components times) through C) (default "average_power").}
 \item{norm_trace}{Divide each class covariance by its trace (default FALSE).}
 \item{cov_method_params}{MNE's estimator arguments; only None is served (default NULL).}
+\item{restr_type}{Must be 'restricting', MNE's default: the covariances are restricted to the data's rank (default "restricting").}
+\item{info}{Must be None: every channel is of one type (`rank` takes the data's rank) (default NULL).}
 \item{rank}{The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict \{channel type: rank\} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters (default NULL).}
 \item{component_order}{'mutual_info': filters ordered by the mutual information with the classes (two classes: by |eigenvalue - 0.5|); 'alternate' (two classes): the largest eigenvalue, the smallest, the second largest,  (default "mutual_info").}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
