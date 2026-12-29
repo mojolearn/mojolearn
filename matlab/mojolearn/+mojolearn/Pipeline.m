@@ -1,5 +1,5 @@
 classdef Pipeline < mojolearn.Model
-%PIPELINE  Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+%PIPELINE  Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
 %
 %   m = mojolearn.Pipeline(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

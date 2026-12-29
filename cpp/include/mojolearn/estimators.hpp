@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1095439039200276014LL;
+inline constexpr std::int64_t schema_hash = 6887975364315840LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -15260,7 +15260,7 @@ public:
     explicit UserObjective(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 };
 
-/// Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+/// Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///

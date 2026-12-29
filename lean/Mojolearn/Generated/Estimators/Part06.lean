@@ -4772,7 +4772,7 @@ mojolearn_common UserObjective "UserObjective"
 
 end UserObjective
 
-/-- Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+/-- Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
 
 Make it with `Pipeline.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `decisionFunction`, `score`, `scoreSamples`, `transform`, `fitTransform`, `fitPredict`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `classes_`, `nFeaturesIn_`, `execution_`, `namedSteps`. -/
 mojolearn_model Pipeline

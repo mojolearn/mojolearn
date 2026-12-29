@@ -67257,7 +67257,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `scores` (data). Optional arguments through [`CrossValScore`].
     ///
-    /// - `X`: Dense 2-D training data.
+    /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     /// - `y`: Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64).
     /// - `groups`: Group ids for a splitter that reads them.
     /// - `scores`: One score per fold (float64).
@@ -67371,7 +67371,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `fit_time` (data), `score_time` (data), `test_score` (data), `train_score` (data), `estimator` (data), `estimator_family` (data), `indices_train` (data), `indices_train_ends` (data), `indices_test` (data), `indices_test_ends` (data). Optional arguments through [`CrossValidate`].
     ///
-    /// - `X`: Training data.
+    /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     /// - `y`: Targets, one column or one per output (an estimator that takes a multi-output y); not given for an unsupervised estimator.
     /// - `groups`: Group ids for a splitter that reads them.
     /// - `fit_time`: Each fold's fit seconds.
@@ -67514,7 +67514,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `predictions` (data). Optional arguments through [`CrossValPredict`].
     ///
-    /// - `X`: Training data.
+    /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     /// - `y`: Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several outputs).
     /// - `groups`: Group ids for a splitter that reads them.
     /// - `predictions`: Each row's prediction in row order: a classifier's labels (int64 or float64 by its labels, TEXT for text labels), float64 values, or (n, columns) float64 for predict_proba / decision_function. A multi-output classifier's predict_proba / predict_log_proba: a list of one (n, classes) float64 array per output.
@@ -67620,7 +67620,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `train_scores` (data), `test_scores` (data). Optional arguments through [`ValidationCurve`].
     ///
-    /// - `X`: Training data.
+    /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     /// - `y`: Targets.
     /// - `groups`: Group ids for a splitter that reads them.
     /// - `train_scores`: (n_values, n_folds) training scores.
@@ -67730,7 +67730,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `train_sizes_abs` (data), `train_scores` (data), `test_scores` (data), `fit_times` (data), `score_times` (data). Optional arguments through [`LearningCurve`].
     ///
-    /// - `X`: Training data.
+    /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     /// - `y`: Targets.
     /// - `groups`: Group ids for a splitter that reads them.
     /// - `train_sizes_abs`: The training sizes used (unique, sorted).
@@ -67876,7 +67876,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `score` (data), `permutation_scores` (data), `pvalue` (data). Optional arguments through [`PermutationTestScore`].
     ///
-    /// - `X`: Training data.
+    /// - `X`: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     /// - `y`: Targets.
     /// - `groups`: Permute y only within each group; also passed to the splitter.
     /// - `score`: The mean cross-validated score on the true targets.

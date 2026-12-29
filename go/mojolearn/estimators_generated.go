@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1095439039200276014
+const schemaHash int64 = 6887975364315840
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -53548,7 +53548,7 @@ var RestoreUserObjective = restoreOf[UserObjective](userObjectiveInfo)
 
 var userObjectiveInfo = &estimatorInfo{name: "UserObjective", wrap: wrapAs[UserObjective], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
 //
 // Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPipeline makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPipelineFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PipelineGetFeatureNamesOutArgs.
 //

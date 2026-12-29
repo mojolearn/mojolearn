@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1095439039200276014;
+pub const SCHEMA_HASH: i64 = 6887975364315840;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -23562,7 +23562,7 @@ impl UserObjective {
 }
 
 crate::runtime::estimator_type! {
-    /// Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+    /// Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
     ///
     /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `decision_function`, `score`, `score_samples`, `transform`, `fit_transform`, `fit_predict`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Pipeline,
