@@ -854,8 +854,8 @@ def llama_decoder_layer_backward_autograd(
     if not w.opts.trains():
         raise Error(
             "transformer backward: this entry is the Llama decoder block's (RMSNorm, SwiGLU, full rotary at any base and"
-            + " scaling, no biases, no qk norm, no softcap); a block of other options has"
-            + " autograd/rules_transformer_options.mojo `llama_block_backward`"
+            + " scaling, no biases, no qk norm, no softcap); for a block of other options call"
+            + " TransformerBlock.backward"
         )
     var dims = fwd.dims.copy()
     dims.validate()
