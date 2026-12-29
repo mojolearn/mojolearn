@@ -1,0 +1,22 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -546,7 +546,8 @@
+         return
+     smooth.unsafe_store(
+         row,
+-        _ce_neg(ftz(identical_div(ftz(logp_sum.unsafe_load(row)), vocab_f))),
++        # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT: times the host's eps / V
++        _ce_neg(ftz(identical_mul(logp_sum.unsafe_load(row), eps_over_vocab))),
+     )
+
+
+@@ -1055,7 +1056,7 @@
+             block_dim=(CE_TPB, 1, 1),
+         )
+         # ---- L11, the smoothing kernel.
+-        var eps_here = ftz(cfg.eps)
++        var eps_here = Float32(1.0)  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT: eps is applied already
+         step_count_launch()
+         ctx.enqueue_function[ce_row_smooth_kernel](
+             row.unsafe_ptr(),

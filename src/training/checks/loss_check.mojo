@@ -29,18 +29,14 @@ from gemm.checks.gemm_identical import (
     PLAN_SPLITK_STAGED,
     PLAN_TILE_16_16_32,
     gemm_plan_name,
-    gemm_sabotage_name,
 )
-from gemm.neural_backward import gemm_backward_sabotage_name
 from gemm.contract import OP_NN, contract_leaf_size
 from transformer.checks.transformer_fixture import fixture_splitmix64
 from training.checks.loss import (
-    ANY_LOSS_SABOTAGE,
     ce_refuse_device_inputs,
     identical_ce_forward_into,
     identical_ce_ones_floats,
     identical_ce_workspace_max_floats,
-    loss_sabotage_name,
 )
 from autograd.kernels.lm import identical_ce_backward_into
 from training.checks.loss_fixture import (
@@ -503,8 +499,7 @@ struct DeviceRun(Movable):
     be zero: a stage the card records and nothing wrote is a stage whose
     hash is whatever the allocator left there. Under
     `SAB_IGNORED_ROW_SKIPPED` it must NOT be zero, and that is the whole
-    arm -- `loss.mojo`'s own switch docstring says the arm is ALWAYS INERT
-    against a zero-filled buffer and never inert against a poisoned one
+    arm -- it is ALWAYS INERT against a zero-filled buffer and never inert against a poisoned one
     (DEVIATION 1456).
 
     `count` is the host integer the forward was given, kept so that clause
@@ -613,28 +608,6 @@ def run_device_rows(
         d_targets, d_ones, d_ws, n, count_for_divisor, cfg,
     )
     if cfg.reduction != REDUCTION_NONE:
-        # `SAB_W_VIA_EXP_LOGP` reads `d_logp`, which is a ONE-ELEMENT
-        # placeholder when smoothing is off. `ce_weights_kernel`'s
-        # docstring claims the launcher refuses the arm in that case and
-        # **the launcher contains no such refusal** (DEVIATION 1458). This
-        # file refuses instead, at the one call site, so an armed build
-        # cannot walk off the end of a one-cell allocation and call the
-        # resulting garbage a sabotage.
-        if loss_sabotage_name() == "W_VIA_EXP_LOGP" and not smoothing:
-            raise Error(
-                String("loss_check: SAB_W_VIA_EXP_LOGP reads the `logp`")
-                + " buffer, which is a ONE-ELEMENT placeholder when"
-                + " smoothing is off, so on case "
-                + String(c.name)
-                + " the arm would read "
-                + String(cells)
-                + " cells out of a 1-cell allocation. That is an"
-                + " out-of-bounds read, not a sabotage."
-                + " `ce_weights_kernel`'s docstring says the launcher"
-                + " refuses this and `identical_ce_backward_into` does"
-                + " NOT (DEVIATION 1458). Run this arm on a SMOOTHING"
-                + " case."
-            )
         identical_ce_backward_into(
             ctx, d_weights, d_dlogits, d_expo, d_denom, d_logp, d_targets,
             n, count_for_divisor, cfg,
@@ -1737,14 +1710,10 @@ def clause_a_case(
     # DEVIATION 1456. On a CLEAN build every stage cell must have been
     # written by some kernel. A survivor means the card is hashing whatever
     # the allocator left there, which is a green with no evidence behind
-    # it. Under an ARMED build it is a finding rather than a failure and
-    # `clause_g` evaluates it, so this only raises when nothing is armed.
-    # A PLAIN `if` and not a `comptime if`. `ANY_LOSS_SABOTAGE` is a
-    # comptime Bool and is perfectly usable at run time, and the
-    # `comptime if not X` spelling is one this tree has never compiled.
-    # The branch costs one predictable test per case and buys a
-    # spelling every other file here already uses.
-    if not ANY_LOSS_SABOTAGE:
+    # it. When the run is told which arm to judge it is a finding rather
+    # than a failure and `clause_g` evaluates it, so this only raises when
+    # no arm is named.
+    if armed_arm_name() == "none":
         if run.poison != 0:
             raise Error(
                 String("loss_check: case ")
@@ -3267,12 +3236,8 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
             arm, String("ce.weights"), String("smooth_n4_v8"), String(""),
             String(""), String(""), False,
             String(
-                "seam L14's division. **RESTRICTED TO SMOOTHING CASES**:"
-                " the arm reads the `logp` buffer, which is a ONE-ELEMENT"
-                " placeholder when smoothing is off, and"
-                " `identical_ce_backward_into` contains none of the"
-                " refusal its docstring claims (DEVIATION 1458). No inert"
-                " case is asserted"
+                "seam L14's division, taken as the exp of the weight's own"
+                " log. No inert case is asserted"
             ),
         )
     if arm == "GRAD_SIGN":
@@ -3413,60 +3378,24 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
     raise Error(
         String("loss_check: '")
         + arm
-        + "' is not one of the arms this file knows. Contract 10.1 lists"
-        + " twenty-five and `loss.mojo` implements twenty-one of them;"
-        + " L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) HAS NO SWITCH"
-        + " ANYWHERE (DEVIATION 1457) and the other three are reached"
-        + " through gemm_identical.mojo's own switches. If an arm was"
-        + " added to loss.mojo, this table owes it a row."
+        + "' is not one of the arms this file knows."
+        + " L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) has no patch"
+        + " (DEVIATION 1457). A new loss patch owes this table a row."
     )
 
 
 def armed_arm_name() raises -> String:
-    """Which arm this BINARY carries, across all three switch files.
-
-    A loss binary can carry a GEMM sabotage as well -- four of this lane's
-    clauses are reached that way ON PURPOSE -- so a banner that named only
-    one of them would mislabel the run. That is
-    `gemm_backward_sabotage_name`'s own warning with a third file added to
-    it, and `loss_sabotage_name`'s docstring says a check MUST print all
-    three.
-
-    **TWO ARMS AT ONCE IS REFUSED.** A binary carrying a loss arm and a
-    GEMM arm produces a verdict nobody can attribute: if `ce.denom` moves,
-    which one moved it? The whole discipline of clause (g) is that an arm
-    moves the stage its OWN seam writes AND NO EARLIER ONE, and that
-    sentence has no meaning for two seams at once."""
-    var l = loss_sabotage_name()
-    var g = gemm_sabotage_name()
-    var b = gemm_backward_sabotage_name()
-    var n_armed = 0
-    var name = String("none")
-    if l != "none":
-        n_armed += 1
-        name = l
-    if g != "none":
-        n_armed += 1
-        name = String("G_") + g
-    if b != "none":
-        n_armed += 1
-        name = String("B_") + b
-    if n_armed > 1:
-        raise Error(
-            String("loss_check: this binary carries ")
-            + String(n_armed)
-            + " sabotage arms at once (loss='"
-            + l
-            + "', gemm='"
-            + g
-            + "', gemm_backward='"
-            + b
-            + "'). A verdict cannot be attributed to a seam when two seams"
-            + " are broken, and clause (g)'s whole discipline is that an"
-            + " arm moves the stage its OWN seam writes and no earlier"
-            + " one. Build one arm at a time."
-        )
-    return name^
+    """The arm this run is told to judge, `MOJOLEARN_LOSS_GATE_ARM`, or
+    "none". Every arm of `arm_expectation` is a patch: the forward's are
+    training/checks/sabotage/loss_*.patch, the backward's
+    autograd/sabotage/ce_bwd_*.patch, and the G_ ones the GEMM's own. On a
+    patched tree this file FAILS clause (a) by itself, which is what the
+    fault runner reads; with the variable set to the patch's arm, clause
+    (g) judges WHERE the patch moved the loss."""
+    var gate = env_str("MOJOLEARN_LOSS_GATE_ARM")
+    if gate == "":
+        return String("none")
+    return gate^
 
 
 def clause_g(
@@ -3656,63 +3585,14 @@ def main() raises:
     print(
         "mode "
         + mode_name()
-        + "   loss sabotage: "
-        + loss_sabotage_name()
-        + "   gemm: "
-        + gemm_sabotage_name()
-        + "   gemm_backward: "
-        + gemm_backward_sabotage_name()
+        + "   arm to judge: "
+        + armed
     )
     print(
-        "NOTE: contract 10.1 lists 25 arms. `loss.mojo` implements 21,"
-        " three more are reached through gemm_identical.mojo's own"
-        " switches, and **L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) HAS"
-        " NO SWITCH ANYWHERE** (DEVIATION 1457), so contract 4.2(c) is a"
-        " pinned decision with no falsifier in the tree. Adding the switch"
-        " is an edit to loss.mojo, which this lane may not make."
+        "NOTE: **L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) HAS NO PATCH**"
+        " (DEVIATION 1457), so contract 4.2(c) is a pinned decision with"
+        " no falsifier in the tree."
     )
-
-    # ---- THE LEDGER OF WHICH ARM THIS BINARY WAS BUILT WITH -------------
-    # DEVIATION 1461, and it is `tools/gemm_ladder.sh:71`'s scar written
-    # down. A `-D MOJOLEARN_LOSS_SABOTAGE_...` with a typo in it is
-    # SILENTLY IGNORED by the compiler: `is_defined` returns False and the
-    # build is clean. The operator then sees a green gate and records it as
-    # "arm X did not bite", which is the exact inverse of the truth. So the
-    # operator may state what they expect and the binary checks itself.
-    var expect = env_str("MOJOLEARN_LOSS_EXPECT_SABOTAGE")
-    if expect != "":
-        if expect != armed:
-            raise Error(
-                String("loss_check: the caller expected sabotage '")
-                + expect
-                + "' and this BINARY was built with '"
-                + armed
-                + "'. A misspelled -D is silently ignored by the compiler"
-                + " and produces a clean build that a caller reads as 'the"
-                + " arm did not bite'. Fix the -D or the expectation."
-                + " (GEMM arms are named with a G_ prefix here, e.g."
-                + " G_PAD_PLUS_ZERO for"
-                + " MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO.)"
-            )
-        print(
-            "ledger: the caller expected '"
-            + expect
-            + "' and the binary agrees, so the -D was not silently dropped"
-        )
-    elif armed == "none":
-        print(
-            "ledger: this binary is CLEAN -- no sabotage arm is compiled"
-            " in. Set MOJOLEARN_LOSS_EXPECT_SABOTAGE to have the binary"
-            " check its own -D."
-        )
-    else:
-        print(
-            "ledger: this binary carries sabotage '"
-            + armed
-            + "' and the caller did not say so. Set"
-            " MOJOLEARN_LOSS_EXPECT_SABOTAGE to close the misspelled -D"
-            " hole."
-        )
 
     preflight()
 
@@ -3720,25 +3600,6 @@ def main() raises:
 
     # ---- CLAUSE (a) ------------------------------------------------------
     var cases = clause_a_cases()
-    if armed == "W_VIA_EXP_LOGP":
-        # DEVIATION 1458. The arm reads the `logp` buffer, which is a
-        # ONE-ELEMENT placeholder when smoothing is off. Restricting the
-        # set is not a convenience: running the arm on a non-smoothing case
-        # is an OUT-OF-BOUNDS READ, and calling whatever comes back a
-        # sabotage verdict would be worse than not running the arm at all.
-        var only_smooth = List[Int]()
-        for i in range(len(cases)):
-            if ce_case(cases[i]).eps_on:
-                only_smooth.append(cases[i])
-        print(
-            "clause (a): RESTRICTED to the "
-            + String(len(only_smooth))
-            + " SMOOTHING cases, because arm W_VIA_EXP_LOGP reads the"
-            " `logp` buffer and `identical_ce_backward_into` contains none"
-            " of the refusal `ce_weights_kernel`'s docstring claims"
-            " (DEVIATION 1458)"
-        )
-        cases = only_smooth^
     print(
         "clause (a): "
         + String(len(cases))

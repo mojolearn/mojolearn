@@ -1,0 +1,21 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -580,7 +580,7 @@
+     if row >= Int(n_rows_in):
+         return
+     if Int(targets.unsafe_load(row)) == Int(ignore_index_in):
+-        row_out.unsafe_store(row, Float32(0.0))
++        # SABOTAGE (neural seam arm) LOSS_SABOTAGE_IGNORED_ROW_SKIPPED: the store is left out
+         return
+     row_out.unsafe_store(row, nll.unsafe_load(row))
+
+@@ -619,7 +619,7 @@
+     if row >= Int(n_rows_in):
+         return
+     if Int(targets.unsafe_load(row)) == Int(ignore_index_in):
+-        row_out.unsafe_store(row, Float32(0.0))
++        # SABOTAGE (neural seam arm) LOSS_SABOTAGE_IGNORED_ROW_SKIPPED: the store is left out
+         return
+     var a = ftz(identical_mul(one_minus_eps, nll.unsafe_load(row)))
+     var b = ftz(identical_mul(eps, smooth.unsafe_load(row)))

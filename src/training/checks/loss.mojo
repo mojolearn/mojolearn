@@ -90,7 +90,6 @@ chains many of these and one wait per stage is the wrong shape.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
-from std.math import exp, log
 from std.memory import bitcast, stack_allocation
 from std.os import getenv
 from std.sys.compile import is_defined
@@ -107,12 +106,6 @@ from core.step_phase import (
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-# `exp` and `log` above are the STDLIB's, imported at module scope for the
-# `SAB_EXP_STDLIB` and `SAB_LOG_STDLIB` arms and used on NO normative path.
-# They are imported here rather than inside the `comptime if` bodies that use
-# them because `checks/numerics.mojo`'s own two-arm functions put their
-# stdlib import at FUNCTION scope after the comptime branch, and an import
-# INSIDE a comptime-if body is a spelling nothing in this tree has compiled.
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -157,180 +150,18 @@ from training.checks.loss_contract import (
 
 
 # ===========================================================================
-# THE SABOTAGE SWITCHES (contract 10.1)
+# THE FAULT ARMS (contract 10.1)
 # ===========================================================================
-# OFF in every build that does not name them, exactly as `gemm_identical.mojo`
-# and `gemm_backward.mojo` do it. Each one is a specific way to get a clause
-# wrong that a plausible implementation could reach by accident, and each
-# exists so a gate can be SHOWN to fail. A gate that has never failed is a
-# gate nobody has tested.
+# Each one is a specific way to get a clause wrong that a plausible
+# implementation could reach by accident, and each exists so a gate can be
+# SHOWN to fail. They are source patches, `training/checks/sabotage/loss_*.patch`,
+# listed with `training/checks/loss_check.mojo` in
+# tools/identity_lanes/neural.checks; nothing of them is compiled here. The
+# inputs each one cannot move are in loss_check.mojo's `arm_expectation`.
 #
-# EVERY SWITCH CARRIES ITS PREDICTED **INERT** SET, and the check must assert
-# the inert set as a mask rather than merely observing that the arm moved
-# something. `IDENTICAL_BACKWARD_PLAN.md` section 5.0 is the discipline: two
-# of its six routes are inert under `BWD_UNTRANSPOSED` for structural
-# reasons, and a gate that reported a 4-of-6 result as a 6-of-6 one would be
-# `[[reached-but-inert]]` in its purest form.
-#
-# Build with, e.g.:
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_LOSS_SABOTAGE_MAX_PLAIN_COMPARE=1 \
-#         -I . training/checks/loss_check.mojo
-#
-# FOUR CLAUSES ARE **NOT** SABOTAGED HERE AND MUST BE REACHED THROUGH
-# `gemm_identical.mojo`'s OWN SIX SWITCHES, because this file routes its
-# folds rather than spelling them and a second copy of a sabotage is a second
-# thing that can be wrong:
-#     L_DENOM_HALVING_TREE     -> MOJOLEARN_GEMM_SABOTAGE_FOLD_STRIDE
-#     L_DENOM_PAD_PLUS_ZERO    -> MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO
-#     L_VOCAB_FOLD_READS_LAUNCH-> MOJOLEARN_GEMM_SABOTAGE_LEAF_READS_LAUNCH
-#     (the leaf rotation)      -> MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE
-# Showing those six fail THROUGH this lane's entry points is the proof that
-# the routing lands on the contract's arithmetic rather than on some other
-# path that happens to agree. Contract 7.2.
+# The folds this file routes to the GEMM (L4, L9, L12) are faulted by the
+# GEMM's own patches.
 
-#: Contract 5.1. The row maximum folds with `a > b ? a : b` instead of
-#: `identical_fmax`. **INERT on every row that does not carry both zero
-#: signs**, because a plain compare and a total-order selection agree at
-#: every other input. The gate must plant a `-0.0` beside a `+0.0` AND must
-#: fold an ordinary row and show the arm inert there, or it is a smoke test.
-comptime SAB_MAX_PLAIN_COMPARE = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_MAX_PLAIN_COMPARE"
-]()
-#: Contract 5.1. The fold seeds `+0.0` instead of `-inf`. **INERT on any row
-#: containing a positive logit**, and catastrophic on an all-negative row --
-#: which is most rows of a trained head. Note that it is wrong on EVERY
-#: vendor identically, so bit-identity cannot see it and only the oracle can.
-comptime SAB_MAX_SEED_ZERO = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_MAX_SEED_ZERO"
-]()
-#: Contract 5.2. The maximum is taken over the first 32 classes only.
-#: **INERT on a row whose maximum is inside the first 32.** The fixture must
-#: put an argmax in the tail.
-comptime SAB_MAX_TOPK_PREFIX = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_MAX_TOPK_PREFIX"
-]()
-#: Contract section 4, seam L3. `std.math.exp` instead of `identical_exp`.
-#: INERT under `NUMERIC_FAST` (where `identical_exp` IS the stdlib) and inert
-#: at `shift == +0.0`, which is the whole exact-fixture family of contract
-#: 12.1 -- so this arm must run on an ORDINARY fixture.
-comptime SAB_EXP_STDLIB = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_EXP_STDLIB"
-]()
-#: Contract section 4, seam L5. `std.math.log` instead of `identical_log`.
-#: `[[mojo-log-breaks-ties]]`: the stdlib log carries about `5e-8` absolute
-#: error and re-decides plateau ties, which is why row 12 exists at all.
-#: INERT under FAST, and inert at `denom == 1.0` where both return `+0.0`.
-comptime SAB_LOG_STDLIB = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_LOG_STDLIB"
-]()
-#: Contract 4.2(a). `nll = (m + logdenom) - x_y` instead of
-#: `logdenom - shift[y]`. **INERT on a centered row** -- logits in `[-1, 1]`
-#: give the add-back nothing to lose. The separating fixture adds a large
-#: common offset (`+1e6`) to every logit of a row, where the pinned spelling
-#: does not move a bit and this one moves many.
-comptime SAB_NLL_VIA_ADDBACK = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_NLL_VIA_ADDBACK"
-]()
-#: Contract 4.2(b). `nll = -log(w[y])`. **INERT wherever `e[y]` is normal.**
-#: The separating fixture puts `shift[y]` below `-87.33655`, where
-#: `portable_expf` returns exactly `+0.0`, so this arm returns `+inf` and the
-#: pinned spelling returns an ordinary finite number near 87.
-comptime SAB_NLL_VIA_LOG_W = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_NLL_VIA_LOG_W"
-]()
-#: Contract 4.3. The negation spelled `0.0 - x`. **INERT at every input
-#: except `x == +0.0`**, where IEEE negation gives `-0.0` and this gives
-#: `+0.0`. Contract 8.1 shows `lp_y == +0.0` is reachable at `V == 1` and
-#: wherever every non-target exponential underflows. A fixture without such a
-#: row makes this arm look broken.
-comptime SAB_NEG_VIA_ZERO_SUB = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_NEG_VIA_ZERO_SUB"
-]()
-#: Contract 6.2(a). `smooth` multiplied by a host-folded `eps / V` constant
-#: instead of divided by `V` and then multiplied by `eps`. **INERT at
-#: `eps == 0`** (where the smoothing arm is not spelled at all).
-comptime SAB_SMOOTH_FOLDED_CONSTANT = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT"
-]()
-#: Contract 6.2(b). The combine fused into one `identical_mul_add`. **INERT
-#: at `eps == 0`.**
-comptime SAB_SMOOTH_FUSED_COMBINE = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_SMOOTH_FUSED_COMBINE"
-]()
-#: Contract 6.2(c), **the strongest reach-per-branch arm in this lane.** The
-#: smoothing path is spelled even at `eps == 0`. **INERT at every `eps != 0`
-#: AND at every row whose `nll` is not `-0.0`**, because
-#: `ftz(nll + (+0.0)) == nll` everywhere else. It moves exactly one thing:
-#: a `-0.0` row loss laundered to `+0.0`. Without a `V == 1` row in the
-#: fixture it looks inert and somebody deletes it.
-comptime SAB_SMOOTH_ALWAYS_SPELLED = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_SMOOTH_ALWAYS_SPELLED"
-]()
-#: Contract 5.5, seam L13. `total * (1/divisor)`. **INERT when the divisor is
-#: an exact power of two**, where the reciprocal is exact and the two
-#: spellings agree. The gate must use a divisor that is not -- `count = 3` is
-#: the cheapest one.
-comptime SAB_MEAN_RECIPROCAL_MUL = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_MEAN_RECIPROCAL_MUL"
-]()
-#: Contract 7.3. An ignored row writes `-0.0` instead of `+0.0`. **It MUST
-#: move `ce.row` and it MUST NOT move `ce.total`**, because L12's leaf
-#: accumulator is seeded `+0.0` and `(+0.0) + (-0.0)` is `+0.0` in
-#: round-to-nearest. A gate that compares only the final loss calls this
-#: inert, and it is not -- it is a divergence at the stage that produced it.
-#: This is transformer 5.1's "the card is the only instrument that can see
-#: this clause at all" at a second site.
-comptime SAB_IGNORED_ROW_NEG_ZERO = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_IGNORED_ROW_NEG_ZERO"
-]()
-#: Contract 7.3. An ignored row's stores are SKIPPED rather than written.
-#: Never inert if the gate pre-fills the buffers with a poison pattern, and
-#: ALWAYS inert if it pre-fills them with zeros -- which is what a fresh
-#: allocation may or may not contain. The gate must poison.
-comptime SAB_IGNORED_ROW_SKIPPED = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_IGNORED_ROW_SKIPPED"
-]()
-#: Contract 6.4, seam L14. `w = exp(logp)` instead of `e / denom`. Requires
-#: the smoothing path's `logp` buffer, so under this arm the backward
-#: demands it. Never inert on an ordinary row.
-comptime SAB_W_VIA_EXP_LOGP = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_W_VIA_EXP_LOGP"
-]()
-#: Contract 6.4, seam L16. `t - w` instead of `w - t`. **INERT only on a row
-#: where `w == t` at every class**, which the uniform exact fixture of
-#: contract 12.1 reaches at `V == 1`. Everywhere else it flips every sign.
-comptime SAB_GRAD_SIGN = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_GRAD_SIGN"
-]()
-#: Contract 6.4, seam L15. The target vector is applied at `y + 1` mod V.
-#: **INERT at `V == 1`.** At `V > 1` it moves exactly two cells per row,
-#: which is why the check must compare CELLS and not a row norm.
-comptime SAB_GRAD_TARGET_OFF_BY_ONE = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_GRAD_TARGET_OFF_BY_ONE"
-]()
-#: Contract 5.5. The backward divides by `Float32(N)` instead of by the
-#: divisor `ce_divisor` produced. **INERT on any fixture with no ignored row
-#: under MEAN**, and inert on every SUM. It is the falsifier for "the divisor
-#: has exactly one producer" and it needs a fixture built for it.
-comptime SAB_GRAD_DIVISOR_IS_N = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_GRAD_DIVISOR_IS_N"
-]()
-#: Contract 6.4, seam L16. `d * (1/divisor)`. **INERT when the divisor is an
-#: exact power of two**, exactly as `SAB_MEAN_RECIPROCAL_MUL` is.
-comptime SAB_GRAD_RECIPROCAL_MUL = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_GRAD_RECIPROCAL_MUL"
-]()
-#: Contract 5.3. The vocabulary denominator is folded by a hand-written
-#: WHOLE-AXIS ASCENDING CHAIN instead of routed to gemm v1. This is the
-#: spelling `transformer/IDENTICAL_TRANSFORMER_CONTRACT.md` 5.3 pins for ITS
-#: softmax, so this arm is also the instrument that PRINTS the difference
-#: between the two lanes rather than arguing about it.
-#: **INERT at every `V <= 128`**, where `P == 1` and the tree performs no
-#: addition (gemm contract 7.3). `V >= 129` is mandatory.
-comptime SAB_DENOM_SERIAL_CHAIN = is_defined[
-    "MOJOLEARN_LOSS_SABOTAGE_DENOM_SERIAL_CHAIN"
-]()
 # TOMBSTONE: MOJOLEARN_LOSS_SABOTAGE_REDUCE_SERIAL (sabotage arm, contract
 # 5.4) retired 2026-10-21 by lane debt-block-per-n: it folded the n_rows
 # per-row losses in ONE thread of one block, the forbidden serial shape on a
@@ -338,88 +169,12 @@ comptime SAB_DENOM_SERIAL_CHAIN = is_defined[
 # lane's entry points) remain. Code recoverable at 28b8ed11b.
 # Restore: git apply experiments/removed/MOJOLEARN_LOSS_SABOTAGE_REDUCE_SERIAL.patch; record in docs/TOMBSTONES.md.
 
-comptime ANY_LOSS_SABOTAGE = (
-    SAB_MAX_PLAIN_COMPARE
-    or SAB_MAX_SEED_ZERO
-    or SAB_MAX_TOPK_PREFIX
-    or SAB_EXP_STDLIB
-    or SAB_LOG_STDLIB
-    or SAB_NLL_VIA_ADDBACK
-    or SAB_NLL_VIA_LOG_W
-    or SAB_NEG_VIA_ZERO_SUB
-    or SAB_SMOOTH_FOLDED_CONSTANT
-    or SAB_SMOOTH_FUSED_COMBINE
-    or SAB_SMOOTH_ALWAYS_SPELLED
-    or SAB_MEAN_RECIPROCAL_MUL
-    or SAB_IGNORED_ROW_NEG_ZERO
-    or SAB_IGNORED_ROW_SKIPPED
-    or SAB_W_VIA_EXP_LOGP
-    or SAB_GRAD_SIGN
-    or SAB_GRAD_TARGET_OFF_BY_ONE
-    or SAB_GRAD_DIVISOR_IS_N
-    or SAB_GRAD_RECIPROCAL_MUL
-    or SAB_DENOM_SERIAL_CHAIN
-)
-
 # NN52: default OFF. Reuse each probability in its gradient consumer while
 # retaining both output stores and the L14/L16 rounding seams. This is a
 # memory/launch experiment for every row/vocabulary size, never a board route.
 # Compilation, four-column identity, task quality and full-model A/B are pending.
 # L11 (2026-10-07): NN52's define is retired; NI33's
 # MOJOLEARN_IDN_CE_GRAD_FUSED selects the same fused kernel below.
-
-
-def loss_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a check's banner.
-
-    A check MUST print this AND `gemm_identical.mojo::gemm_sabotage_name` AND
-    `gemm_backward.mojo::gemm_backward_sabotage_name`, because a loss binary
-    can carry a GEMM sabotage as well -- four of this lane's clauses are
-    reached that way on purpose -- and a banner that names only one of them
-    mislabels the run. That is `gemm_backward_sabotage_name`'s own warning
-    with a third file added to it.
-    """
-    comptime if SAB_MAX_PLAIN_COMPARE:
-        return String("MAX_PLAIN_COMPARE")
-    comptime if SAB_MAX_SEED_ZERO:
-        return String("MAX_SEED_ZERO")
-    comptime if SAB_MAX_TOPK_PREFIX:
-        return String("MAX_TOPK_PREFIX")
-    comptime if SAB_EXP_STDLIB:
-        return String("EXP_STDLIB")
-    comptime if SAB_LOG_STDLIB:
-        return String("LOG_STDLIB")
-    comptime if SAB_NLL_VIA_ADDBACK:
-        return String("NLL_VIA_ADDBACK")
-    comptime if SAB_NLL_VIA_LOG_W:
-        return String("NLL_VIA_LOG_W")
-    comptime if SAB_NEG_VIA_ZERO_SUB:
-        return String("NEG_VIA_ZERO_SUB")
-    comptime if SAB_SMOOTH_FOLDED_CONSTANT:
-        return String("SMOOTH_FOLDED_CONSTANT")
-    comptime if SAB_SMOOTH_FUSED_COMBINE:
-        return String("SMOOTH_FUSED_COMBINE")
-    comptime if SAB_SMOOTH_ALWAYS_SPELLED:
-        return String("SMOOTH_ALWAYS_SPELLED")
-    comptime if SAB_MEAN_RECIPROCAL_MUL:
-        return String("MEAN_RECIPROCAL_MUL")
-    comptime if SAB_IGNORED_ROW_NEG_ZERO:
-        return String("IGNORED_ROW_NEG_ZERO")
-    comptime if SAB_IGNORED_ROW_SKIPPED:
-        return String("IGNORED_ROW_SKIPPED")
-    comptime if SAB_W_VIA_EXP_LOGP:
-        return String("W_VIA_EXP_LOGP")
-    comptime if SAB_GRAD_SIGN:
-        return String("GRAD_SIGN")
-    comptime if SAB_GRAD_TARGET_OFF_BY_ONE:
-        return String("GRAD_TARGET_OFF_BY_ONE")
-    comptime if SAB_GRAD_DIVISOR_IS_N:
-        return String("GRAD_DIVISOR_IS_N")
-    comptime if SAB_GRAD_RECIPROCAL_MUL:
-        return String("GRAD_RECIPROCAL_MUL")
-    comptime if SAB_DENOM_SERIAL_CHAIN:
-        return String("DENOM_SERIAL_CHAIN")
-    return String("none")
 
 
 # ===========================================================================
@@ -532,13 +287,7 @@ def pinned_block_fmax[block_size: Int](value: Float32) -> Float32:
     while step > 0:
         if tid < step:
             var other = red[unsafe_offset=tid + step]
-            comptime if SAB_MAX_PLAIN_COMPARE:
-                # SABOTAGE: the spelling row 13 closed. INERT unless the row
-                # carries both zero signs.
-                if other > red[unsafe_offset=tid]:
-                    red[unsafe_offset=tid] = other
-            else:
-                red[unsafe_offset=tid] = identical_fmax(red[unsafe_offset=tid], other)
+            red[unsafe_offset=tid] = identical_fmax(red[unsafe_offset=tid], other)
         barrier()
         step //= 2
     var total = red[unsafe_offset=0]
@@ -555,15 +304,12 @@ def _ce_neg_inf() -> Float32:
 
 @always_inline
 def _ce_neg(x: Float32) -> Float32:
-    """Seams L7 and L10's negation, with the one sabotage arm attached.
+    """Seams L7 and L10's negation.
 
-    The clean path is `loss_oracle.mojo::neg_by_bits`, IMPORTED rather than
+    It is `loss_oracle.mojo::neg_by_bits`, IMPORTED rather than
     copied so the host and the device cannot come to two opinions about what
     negation is. DEVIATION 1154, contract 4.3.
     """
-    comptime if SAB_NEG_VIA_ZERO_SUB:
-        # SABOTAGE: `0.0 - x`. INERT at every input except `x == +0.0`.
-        return Float32(0.0) - x
     return neg_by_bits(x)
 
 
@@ -605,25 +351,12 @@ def ce_row_max_kernel[
     var nth = Int(block_dim.x)
 
     var limit = vocab
-    comptime if SAB_MAX_TOPK_PREFIX:
-        # SABOTAGE: the maximum over the first 32 classes only. INERT on a
-        # row whose argmax is inside the prefix. Contract 5.2.
-        if limit > 32:
-            limit = 32
 
     var acc = _ce_neg_inf()
-    comptime if SAB_MAX_SEED_ZERO:
-        # SABOTAGE: `+0.0` seed. INERT on any row with a positive logit.
-        acc = Float32(0.0)
 
     var v = tid
     while v < limit:
-        comptime if SAB_MAX_PLAIN_COMPARE:
-            var x = logits.unsafe_load(base + v)
-            if x > acc:
-                acc = x
-        else:
-            acc = identical_fmax(acc, logits.unsafe_load(base + v))
+        acc = identical_fmax(acc, logits.unsafe_load(base + v))
         v += nth
     var m = pinned_block_fmax[BLOCK](acc)
     if tid == 0:
@@ -671,10 +404,6 @@ def ce_shift_exp_kernel(
     var row = cell // vocab
     var s = ftz(ftz(logits.unsafe_load(cell)) - ftz(max_in.unsafe_load(row)))
     shift.unsafe_store(cell, s)
-    comptime if SAB_EXP_STDLIB:
-        # SABOTAGE: the vendor's own exp. INERT under FAST and at `s == 0`.
-        expo.unsafe_store(cell, exp(s))
-        return
     expo.unsafe_store(cell, ftz(identical_exp(s)))
 
 
@@ -700,16 +429,13 @@ def ce_logdenom_kernel(
 
     `[[mojo-log-breaks-ties]]`: `std.math.log` carries about `5e-8` absolute
     error, which is enough to re-decide a plateau tie. `identical_log` routes
-    through row 12's Cephes polynomial under IDENTICAL. Sabotage
-    `SAB_LOG_STDLIB`.
+    through row 12's Cephes polynomial under IDENTICAL. Fault patch
+    loss_log_stdlib.patch.
     """
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if row >= Int(n_rows_in):
         return
     var d = ftz(denom.unsafe_load(row))
-    comptime if SAB_LOG_STDLIB:
-        logdenom.unsafe_store(row, log(d))
-        return
     logdenom.unsafe_store(row, ftz(identical_log(d)))
 
 
@@ -741,15 +467,10 @@ def ce_nll_kernel(
     AN IGNORED ROW still records a log-probability and an nll, computed at
     class 0 as a placeholder, and only `ce.row` is forced to `+0.0`. They are
     real numbers, they are on the card, and recording them is what keeps
-    `SAB_IGNORED_ROW_NEG_ZERO` localizable to exactly one stage. Contract
-    7.3.
+    a wrong ignored row localizable to exactly one stage. Contract 7.3.
 
-    `max_in`, `logits`, `expo` and `denom` are read ONLY by the sabotage arms
-    and are unused on the clean path. That is deliberate and it is the cost
-    of making the two refused spellings buildable rather than describable --
-    `IDENTICAL_BACKWARD_PLAN.md` section 5's rule is that a pin with no
-    fixture separating it from the unpinned spelling, plus a demonstrated
-    failure when the pin is removed, is not a pin.
+    `max_in`, `logits`, `expo` and `denom` are read ONLY by the fault patches
+    loss_nll_via_addback.patch and loss_nll_via_log_w.patch.
     """
     var vocab = Int(vocab_in)
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -759,27 +480,6 @@ def ce_nll_kernel(
     if y == Int(ignore_index_in):
         y = 0
     var ld = ftz(logdenom.unsafe_load(row))
-
-    comptime if SAB_NLL_VIA_ADDBACK:
-        # SABOTAGE: `(m + logdenom) - x_y`. INERT on a centered row.
-        var back = ftz(ftz(max_in.unsafe_load(row)) + ld)
-        var lp_bad = ftz(ftz(logits.unsafe_load(row * vocab + y)) - back)
-        logp_target.unsafe_store(row, lp_bad)
-        nll.unsafe_store(row, _ce_neg(lp_bad))
-        return
-    comptime if SAB_NLL_VIA_LOG_W:
-        # SABOTAGE: `-log(w[y])`. INERT wherever `e[y]` is normal; returns
-        # `+inf` where `e[y]` has underflowed to exactly `+0.0`.
-        var w_bad = ftz(
-            identical_div(
-                ftz(expo.unsafe_load(row * vocab + y)),
-                ftz(denom.unsafe_load(row)),
-            )
-        )
-        var lp_w = ftz(identical_log(w_bad))
-        logp_target.unsafe_store(row, lp_w)
-        nll.unsafe_store(row, _ce_neg(lp_w))
-        return
 
     var lp = ftz(ftz(shift.unsafe_load(row * vocab + y)) - ld)
     logp_target.unsafe_store(row, lp)
@@ -838,21 +538,11 @@ def ce_smooth_kernel(
     product, and the two quotients are not the same number.
 
     `vocab_f` is `Float32(V)`, exact for every `V` under the section-3
-    ceiling. `eps_over_vocab` is passed for the sabotage arm ALONE and is
-    unused on the clean path.
+    ceiling. `eps_over_vocab` is read ONLY by the fault patch
+    loss_smooth_folded_constant.patch.
     """
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if row >= Int(n_rows_in):
-        return
-    comptime if SAB_SMOOTH_FOLDED_CONSTANT:
-        # SABOTAGE: multiply by a host-folded `eps / V`, which moves the
-        # division to the host and changes where it rounds. The clean path's
-        # `eps` product happens at L11; under this arm L11 must NOT apply it
-        # again, which is why the launcher passes `+1.0` for `eps` there.
-        smooth.unsafe_store(
-            row, _ce_neg(ftz(identical_mul(logp_sum.unsafe_load(row),
-                                           eps_over_vocab)))
-        )
         return
     smooth.unsafe_store(
         row,
@@ -890,16 +580,6 @@ def ce_row_nll_kernel(
     if row >= Int(n_rows_in):
         return
     if Int(targets.unsafe_load(row)) == Int(ignore_index_in):
-        comptime if SAB_IGNORED_ROW_SKIPPED:
-            # SABOTAGE: the store skipped. ALWAYS INERT unless the gate
-            # poisons the buffer first, which is why contract 10.1 says the
-            # gate must poison.
-            return
-        comptime if SAB_IGNORED_ROW_NEG_ZERO:
-            # SABOTAGE: `-0.0`. MUST move `ce.row` and MUST NOT move
-            # `ce.total`.
-            row_out.unsafe_store(row, Float32(-0.0))
-            return
         row_out.unsafe_store(row, Float32(0.0))
         return
     row_out.unsafe_store(row, nll.unsafe_load(row))
@@ -939,23 +619,10 @@ def ce_row_smooth_kernel(
     if row >= Int(n_rows_in):
         return
     if Int(targets.unsafe_load(row)) == Int(ignore_index_in):
-        comptime if SAB_IGNORED_ROW_SKIPPED:
-            return
-        comptime if SAB_IGNORED_ROW_NEG_ZERO:
-            row_out.unsafe_store(row, Float32(-0.0))
-            return
         row_out.unsafe_store(row, Float32(0.0))
         return
     var a = ftz(identical_mul(one_minus_eps, nll.unsafe_load(row)))
     var b = ftz(identical_mul(eps, smooth.unsafe_load(row)))
-    comptime if SAB_SMOOTH_FUSED_COMBINE:
-        # SABOTAGE: one rounding where the contract has three. INERT at
-        # `eps == 0`, where this kernel is not launched at all.
-        row_out.unsafe_store(
-            row,
-            ftz(identical_mul_add(eps, ftz(smooth.unsafe_load(row)), a)),
-        )
-        return
     row_out.unsafe_store(row, ftz(ftz(a) + ftz(b)))
 
 
@@ -987,12 +654,6 @@ def ce_divide_kernel(
     if Int(thread_idx.x) != 0 or Int(block_idx.x) != 0:
         return
     var t = ftz(total.unsafe_load(0))
-    comptime if SAB_MEAN_RECIPROCAL_MUL:
-        # SABOTAGE: two roundings. INERT when the divisor is an exact power
-        # of two.
-        var r = ftz(identical_div(Float32(1.0), divisor))
-        loss_out.unsafe_store(0, ftz(identical_mul(t, r)))
-        return
     loss_out.unsafe_store(0, ftz(identical_div(t, divisor)))
 
 
@@ -1001,48 +662,9 @@ def ce_divide_kernel(
 # ===========================================================================
 
 
-# ===========================================================================
-# THE SABOTAGE FOLD (contract 10.1's DENOM_SERIAL_CHAIN; REDUCE_SERIAL retired 2026-10-21)
-# ===========================================================================
-
-
 # TOMBSTONE: MOJOLEARN_IDN_CE_TOKEN_FOLD=2 (noise) deleted 2026-10-10 by 3034789a2; code recoverable at ca25d9321.
 # (NI35 256-token tree v2; bytes lm-forward NV/AMD 0.99x/1.01x, lm-train-step 1.01x/1.00x, nv2 v1229/v1231/v1232, amd a1555/a1556/a1557): ce_token_tree_v2_leaves_kernel, ce_token_tree_v2_level_kernel, ce_token_tree_v2_into.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CE_TOKEN_FOLD-arm2.patch
-
-
-def ce_serial_fold_kernel(
-    out_buf: MutPointer[Float32, MutAnyOrigin],
-    values: MutPointer[Float32, MutAnyOrigin],
-    n_rows_in: Int32,
-    span_in: Int32,
-):
-    """**SABOTAGE ONLY. NEVER ON A NORMATIVE PATH.**
-
-    The WHOLE-AXIS ASCENDING CHAIN, one thread per output, `acc = ftz(ftz(acc)
-    + ftz(v))` seeded `+0.0`. It is `ce_fold_serial_diagnostic`'s device
-    twin and it is the spelling
-    `transformer/IDENTICAL_TRANSFORMER_CONTRACT.md` 5.3 pins for ITS softmax
-    denominator.
-
-    It exists so that the DEPARTURE of DEVIATION 1152 is a value a gate can
-    print rather than an argument in a document. **It is INERT at every span
-    of 128 or fewer**, where `P == 1` and gemm v1's tree performs no addition
-    (gemm contract 7.3), and contract 5.3 makes `V >= 129` and `N >= 129`
-    mandatory gate shapes for exactly that reason.
-
-    The `+` here is the second of the two on non-normative paths in this
-    lane; the other is `ce_fold_serial_diagnostic`'s.
-    """
-    var span = Int(span_in)
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= Int(n_rows_in):
-        return
-    var base = row * span
-    var acc = Float32(0.0)
-    for t in range(span):
-        acc = ftz(ftz(acc) + ftz(values.unsafe_load(base + t)))
-    out_buf.unsafe_store(row, ftz(acc))
 
 
 # TOMBSTONE: MOJOLEARN_IDN_CE_DENOM_ROWFOLD (L4 / L9 by row: ce_denom_rowfold_kernel and _ce_denom_rowfold_into,
@@ -1339,10 +961,6 @@ def identical_ce_forward_into(
     var vocab = cfg.vocab
     var cells = n_rows * vocab
     var smoothing = cfg.smoothing_is_spelled()
-    comptime if SAB_SMOOTH_ALWAYS_SPELLED:
-        # SABOTAGE: the smoothing path spelled even at `eps == 0`. INERT
-        # everywhere except a row whose `nll` is `-0.0`. Contract 6.2(c).
-        smoothing = True
 
     # ---- L1, one block per row. The fold shape is FREE (contract 5.1).
     # `[[mojo-syntax]]`: the parametric kernel is bound to a `comptime` local
@@ -1372,20 +990,9 @@ def identical_ce_forward_into(
     )
 
     # ---- L4. ROUTED. The ones vector is the RIGHT operand here.
-    comptime if SAB_DENOM_SERIAL_CHAIN:
-        step_count_launch()
-        ctx.enqueue_function[ce_serial_fold_kernel](
-            denom.unsafe_ptr(),
-            expo.unsafe_ptr(),
-            Int32(n_rows),
-            Int32(vocab),
-            grid_dim=(_grid_for(n_rows), 1, 1),
-            block_dim=(CE_TPB, 1, 1),
-        )
-    else:
-        identical_gemm_into(
-            ctx, denom, expo, ones, ws, n_rows, 1, vocab, OP_NN
-        )
+    identical_gemm_into(
+        ctx, denom, expo, ones, ws, n_rows, 1, vocab, OP_NN
+    )
 
     # ---- L5.
     step_count_launch()
@@ -1435,8 +1042,8 @@ def identical_ce_forward_into(
         identical_gemm_into(
             ctx, logp_sum, logp, ones, ws, n_rows, 1, vocab, OP_NN
         )
-        # ---- L10. `tv[1]` is `T_OTHER`, which is `eps / V` -- the SABOTAGE
-        # arm's folded constant, passed here and unused on the clean path.
+        # ---- L10. `tv[1]` is `T_OTHER`, which is `eps / V`, read only by
+        # loss_smooth_folded_constant.patch.
         step_count_launch()
         ctx.enqueue_function[ce_smooth_kernel](
             smooth.unsafe_ptr(),
@@ -1447,15 +1054,8 @@ def identical_ce_forward_into(
             grid_dim=(_grid_for(n_rows), 1, 1),
             block_dim=(CE_TPB, 1, 1),
         )
-        # ---- L11, the smoothing kernel. Under SAB_SMOOTH_FOLDED_CONSTANT
-        # the `eps` product has already been applied inside K6, so this arm
-        # passes `+1.0` rather than applying it twice; that is what makes the
-        # sabotage a DIFFERENT SPELLING of the same quantity rather than a
-        # different quantity, which is the only kind of sabotage that proves
-        # anything about a rounding decision.
+        # ---- L11, the smoothing kernel.
         var eps_here = ftz(cfg.eps)
-        comptime if SAB_SMOOTH_FOLDED_CONSTANT:
-            eps_here = Float32(1.0)
         step_count_launch()
         ctx.enqueue_function[ce_row_smooth_kernel](
             row.unsafe_ptr(),

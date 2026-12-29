@@ -1,0 +1,12 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -352,7 +352,7 @@
+
+     var limit = vocab
+
+-    var acc = _ce_neg_inf()
++    var acc = Float32(0.0)  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_MAX_SEED_ZERO: +0.0 seed, wrong on an all-negative row
+
+     var v = tid
+     while v < limit:
