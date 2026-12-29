@@ -2880,6 +2880,11 @@ def _ck_bytes(address: Int, n: Int) -> List[UInt8]:
     return out^
 
 
+def _ck_ids(ids: List[Int32]) -> List[UInt8]:
+    """The bytes of a list of ids; the caller's list is held for the call, so no address of it is kept."""
+    return _ck_bytes(Int(ids.unsafe_ptr()), 4 * len(ids))
+
+
 def _ck_text(var name: String, text: String) -> CausalCkField:
     var view = text.as_bytes()
     var raw = List[UInt8](capacity=len(view))
@@ -2998,19 +3003,18 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
     var policy = String(CAUSAL_SAMPLING_POLICY_V2)
     var model = causal_core_digest(m)
     var tokenizer_text = s.tokenizer_fingerprint.copy() if s.tokenizer != 0 else String("None")
-    var out = List[CausalCkField]()
-    out.append(_ck_text(String("schema"), schema))
-    out.append(_ck_text(String("sampling_policy"), policy))
-    out.append(_ck_text(String("model"), model))
-    out.append(_ck_int(String("maximum"), s.max_new))
-    out.append(_ck_int(String("produced"), s.produced))
-    out.append(_ck_int(String("positions"), s.state.positions))
+    var fields = List[CausalCkField]()
+    fields.append(_ck_text(String("schema"), schema))
+    fields.append(_ck_text(String("sampling_policy"), policy))
+    fields.append(_ck_text(String("model"), model))
+    fields.append(_ck_int(String("maximum"), s.max_new))
+    fields.append(_ck_int(String("produced"), s.produced))
+    fields.append(_ck_int(String("positions"), s.state.positions))
     var b = s.batch()
     var prompt_shape: List[Int] = [b, s.prompt_length]
-    out.append(CausalCkField(String("prompt"), MEMBER_I32, prompt_shape^, _ck_bytes(Int(s.prompt.unsafe_ptr()), 4 * len(s.prompt))))
+    fields.append(CausalCkField(String("prompt"), MEMBER_I32, prompt_shape^, _ck_ids(s.prompt)))
     var current_shape: List[Int] = [b, s.current_length]
-    out.append(CausalCkField(String("current"), MEMBER_I32, current_shape^,
-                             _ck_bytes(Int(s.current.unsafe_ptr()), 4 * len(s.current))))
+    fields.append(CausalCkField(String("current"), MEMBER_I32, current_shape^, _ck_ids(s.current)))
     var lens = List[UInt8](length=max(8 * b, 1), fill=UInt8(0))
     var fins = List[UInt8](length=max(b, 1), fill=UInt8(0))
     var lp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(lens.unsafe_ptr()))
@@ -3019,21 +3023,18 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
         fins[r] = UInt8(1 if s.finished[r] else 0)
     lens.resize(8 * b, UInt8(0))
     fins.resize(b, UInt8(0))
-    out.append(CausalCkField(String("lengths"), MEMBER_I64, [b], lens^))
-    out.append(CausalCkField(String("finished"), MEMBER_U8, [b], fins^))
+    fields.append(CausalCkField(String("lengths"), MEMBER_I64, [b], lens^))
+    fields.append(CausalCkField(String("finished"), MEMBER_U8, [b], fins^))
     var text_flag = List[UInt8](length=1, fill=UInt8(1 if s.tokenizer != 0 else 0))
-    out.append(CausalCkField(String("text"), MEMBER_U8, List[Int](), text_flag^))
+    fields.append(CausalCkField(String("text"), MEMBER_U8, List[Int](), text_flag^))
     if s.tokenizer != 0:
-        out.append(_ck_text(String("tokenizer"), s.tokenizer_fingerprint))
-    out.append(CausalCkField(String("pending_bytes"), MEMBER_U8, [len(s.pending)],
-                             _ck_bytes(Int(s.pending.unsafe_ptr()), len(s.pending))))
-    out.append(_ck_text(String("options"), _options_json(s)))
+        fields.append(_ck_text(String("tokenizer"), s.tokenizer_fingerprint))
+    fields.append(CausalCkField(String("pending_bytes"), MEMBER_U8, [len(s.pending)],
+                                _ck_bytes(Int(s.pending.unsafe_ptr()), len(s.pending))))
+    fields.append(_ck_text(String("options"), _options_json(s)))
     if len(s.table) > 0 and s.produced > 0:
-        var made = _generated_ids(s)
         var made_shape: List[Int] = [b, s.produced]
-        out.append(CausalCkField(String("generated"), MEMBER_I32, made_shape^,
-                                 _ck_bytes(Int(made.unsafe_ptr()), 4 * len(made))))
-        _ = len(made)  # copied through its address
+        fields.append(CausalCkField(String("generated"), MEMBER_I32, made_shape^, _ck_ids(_generated_ids(s))))
     var names = causal_state_array_names(m.kind)
     var counters = causal_state_counter_names(m.kind)
     for i in range(len(s.state.layers)):  # driver-loop: over the state's layers
@@ -3041,13 +3042,13 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
         var shapes = causal_state_piece_shapes(m, i, b, s.state.capacity)
         var at = String("layers.") + String(i) + "."
         for k in range(len(names)):  # small-loop(a layer state's arrays)
-            out.append(CausalCkField(at + names[k], MEMBER_F32, shapes[k].copy(),
-                                     _ck_bytes(Int(ls.pieces[k].unsafe_ptr()), 4 * len(ls.pieces[k]))))
+            fields.append(CausalCkField(at + names[k], MEMBER_F32, shapes[k].copy(),
+                                        _ck_bytes(Int(ls.pieces[k].unsafe_ptr()), 4 * len(ls.pieces[k]))))
         for k in range(len(counters)):  # small-loop(a layer state's counters)
-            out.append(_ck_int(at + counters[k], _counter_value(m.kind, ls, k)))
+            fields.append(_ck_int(at + counters[k], _counter_value(m.kind, ls, k)))
     var w = _hash_input(m, s, schema, policy, model, tokenizer_text)
-    out.append(_ck_text(String("checksum"), causal_checkpoint_checksum(w)))
-    return out^
+    fields.append(_ck_text(String("checksum"), causal_checkpoint_checksum(w)))
+    return fields^
 
 
 struct _CkFields:

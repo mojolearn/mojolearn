@@ -49,7 +49,7 @@ THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_
 ONE BODY: every decision is the core's (transformer/causal_lm_core.mojo, hf_tokenizer_core.mojo, safetensors_core.mojo,
 checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this file is the member's store and dispatch.
 
-SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV8`
+SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV9`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
 are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
@@ -360,7 +360,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
 # MemberStoreTable[LmCausalSlot] (generation / live moved from the slot to the store's cell).
 # V6 / 6 (lane w776): LmCausalSlot.saved, saved_texts, saved_words. V7 / 7 (audit w981a): the model record a slot points at
 # holds its tables (CausalCoreModel.prim, sessions; NNBlockSlot.entries). V8 / 8 (lane w1054): LmCausalSlot.generation.
-comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV8", 8, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV9", 9, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 

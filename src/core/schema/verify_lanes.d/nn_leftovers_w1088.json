@@ -203,6 +203,7 @@
   {"lane": "identity.w1088.bpe-disallowed-special", "old_case": "lane w1088: BpeTokenizer.encode of a text that holds the special token", "profile": "identity",
    "note": "BpeTokenizer's own light vocabulary (construct_of: the 256 single bytes, 'th' 256, 'he' 257, so <|endoftext|> is 258): encode('<|endoftext|>') with no keyword raises, as tiktoken's encode (disallowed_special='all'); the next call, encode('he'), is [257]. Fault arm: w1088-special-not-refused (the text is encoded: WRONG, no refusal).",
    "expect": {"values": [257], "atol": 0},
+   "expect_source": "The refusal is tiktoken 0.14.0's own: its gpt2 encoding's encode('a<|endoftext|>b') raises ValueError \"Encountered text corresponding to disallowed special token '<|endoftext|>'.\" by default, and answers [64, 50256, 65] with allowed_special={'<|endoftext|>'} or 'all' and [64, 27, 91, 437, 1659, 5239, 91, 29, 65] with disallowed_special=(). By hand: 'he' is one merge of this vocabulary, the second after its 256 single bytes (0 to 255) and 'th' (256): 256 + 1 = 257.",
    "estimator": "BpeTokenizer.from_token_bytes", "construct_of": "BpeTokenizer", "fit": false,
    "calls": [{"method": "encode", "refusal": "Encountered text corresponding to disallowed special token", "arrays": [{"key": "X", "dtype": "U8", "shape": [13], "data": [60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}]},
              {"method": "encode", "digest": true, "arrays": [{"key": "X", "dtype": "U8", "shape": [2], "data": [104, 101]}]}]},
