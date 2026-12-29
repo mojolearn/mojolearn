@@ -1,0 +1,10 @@
+diff --git a/ensemble/missing_side.mojo b/ensemble/missing_side.mojo
+--- a/ensemble/missing_side.mojo
++++ b/ensemble/missing_side.mojo
+@@ -97,5 +97,5 @@ def missing_goes_left_bit(word: Int32, n_left: Int, n_rows: Int) -> UInt8:
+     if side == MISSING_SIDE_LEFT:
+         return UInt8(1)
+     if side == MISSING_SIDE_RIGHT:
+-        return UInt8(0)
++        return UInt8(1)  # SABOTAGE w1101-missing-always-left: a node whose search scored the missing rows right stores "left"
+     return UInt8(1) if n_left > n_rows - n_left else UInt8(0)

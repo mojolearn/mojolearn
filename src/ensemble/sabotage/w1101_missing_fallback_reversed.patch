@@ -1,0 +1,21 @@
+diff --git a/ensemble/missing_side.mojo b/ensemble/missing_side.mojo
+--- a/ensemble/missing_side.mojo
++++ b/ensemble/missing_side.mojo
+@@ -98,4 +98,4 @@ def missing_goes_left_bit(word: Int32, n_left: Int, n_rows: Int) -> UInt8:
+         return UInt8(1)
+     if side == MISSING_SIDE_RIGHT:
+         return UInt8(0)
+-    return UInt8(1) if n_left > n_rows - n_left else UInt8(0)
++    return UInt8(1) if n_left < n_rows - n_left else UInt8(0)  # SABOTAGE w1101-missing-fallback-reversed: the smaller child
+diff --git a/ensemble/forest_missing.mojo b/ensemble/forest_missing.mojo
+--- a/ensemble/forest_missing.mojo
++++ b/ensemble/forest_missing.mojo
+@@ -81,7 +81,7 @@ def missing_sides_from_counts(offsets: List[Int32], left: List[Int32], counts: L
+                 var at = lo + child
+                 if at + 1 >= hi:
+                     raise Error("ValueError: mojolearn: a tree's left_child " + String(child) + " points past its nodes")
+-                if counts[at] > counts[at + 1]:
++                if counts[at] < counts[at + 1]:  # SABOTAGE w1101-missing-fallback-reversed: the smaller child
+                     sides[i] = UInt8(1)
+     return sides^
+
