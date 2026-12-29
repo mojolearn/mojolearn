@@ -57,9 +57,19 @@ rule below reproduces by hand; gbdt/PROVENANCE.md):
    print 1.2870325 and 0.8910225, which are 1.3 and 0.9 times 0.995 twice;
    "constraint, average": the bias prints 2.7225687506, the targets' mean
    2.75 times 0.995 twice, so the bias is shrunk with the rest.)
-   `iso_model_shrink` is the factor and `iso_shrunk` the one statement, for
-   the device's cursors (`kernel/isotonic_scores.iso_shrink_kernel`), the
-   host column's and the stored leaves of both.
+   `iso_model_shrink` is the factor and `iso_shrunk` the statement of a
+   running prediction, for the device's cursors
+   (`kernel/isotonic_scores.iso_shrink_kernel`) and the host column's. The
+   stored leaves and the bias take their factors once, when the fit is over
+   (`iso_shrink_scales`, `iso_shrunk_leaf`): tree `t` of a model of `n` trees
+   was shrunk `n - 1 - t` times, the bias `n - 1` times. `n` counts the trees
+   the model KEEPS: a fit cut to its best held-out iteration is the model as
+   it stood after that iteration, the one whose held-out loss was read, so
+   the shrinks of the iterations it dropped are not in it.
+   CatBoost constrains symmetric trees only (Q12: "Monotone constraints are
+   unsupported for non-symmetric trees yet"), so its shrink has no other fit:
+   the Depthwise and Lossguide trees' constraints are LightGBM's rule
+   (`leafwise_score_body.mojo`), which has no shrink.
 
 What CatBoost refuses is refused in its words by the fit's admission
 (`gbdt/options/split_constraints_admission.mojo`): a sign on a categorical
@@ -118,11 +128,32 @@ def iso_model_shrink(learning_rate: Float32) -> Float64:
 
 @always_inline
 def iso_shrunk(value: Float32, scale: Float32) -> Float32:
-    """One running prediction or one stored leaf value under the model
-    shrink: one Float32 multiply (correctly rounded, nothing to contract),
-    flushed. The device's kernel, the host column's rows and the stored
-    leaves of both call it."""
+    """One running prediction under the model shrink: one Float32 multiply
+    (correctly rounded, nothing to contract), flushed. The device's kernel
+    and the host column's rows call it."""
     return ftz(value * scale)
+
+
+def iso_shrink_scales(trees: Int, shrink: Float64) -> List[Float64]:
+    """The factor of each stored tree of a model that keeps `trees` trees
+    (rule 5): `shrink` to the power `trees - 1 - t`, a running product from
+    the last tree (1) back to the first, whose factor is the bias's too. Host
+    doubles, one multiply a tree, once per fit."""
+    var scales = List[Float64](length=max(1, trees), fill=1.0)
+    var scale = Float64(1.0)
+    var t = trees - 1
+    while t > 0:  # driver-loop: over the model's trees, last first (a running product, serial by nature)
+        scale = scale * shrink
+        t -= 1
+        scales[t] = scale
+    return scales^
+
+
+def iso_shrunk_leaf(value: Float32, scale: Float64) -> Float32:
+    """One stored leaf value under its tree's factor: one product in doubles
+    rounded to the Float32 the model holds, flushed. Host only, both
+    columns' models."""
+    return ftz(Float32(Float64(value) * scale))
 
 
 # ---------------------------------------------------------------------------

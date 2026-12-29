@@ -245,7 +245,9 @@ from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
     iso_linear_order,
     iso_model_shrink,
     iso_project_run,
+    iso_shrink_scales,
     iso_shrunk,
+    iso_shrunk_leaf,
 )
 from gbdt.methods.score_calcer_body import cosine_gain
 # (lane w1089d) CatBoost's model_size_reg: the state `gbdt_host_boost`'s `size_reg` instantiation holds
@@ -5209,11 +5211,9 @@ def gbdt_host_boost[
     # first round and once after the last (nothing inside the loop); the
     # rounds executed are the trees the loop added.
     # (lane w1089e) CatBoost's model shrink of a fit with monotone
-    # constraints (`isotonic_body` rule 5): the factor, once per fit, and the
-    # start as the shrink leaves it (the device's `model.bias` statements);
-    # unread by every other fit
+    # constraints (`isotonic_body` rule 5): the factor, once per fit; unread
+    # by every other fit
     var iso_shrink = Float64(1.0)
-    var iso_start = starting_approx
     comptime if monotone:
         iso_shrink = iso_model_shrink(lr)
     var fit_loop_t0 = fit_loop_start()
@@ -5222,17 +5222,14 @@ def gbdt_host_boost[
             # (lane w1089e) the device loop's statements
             # (`fit_with_test[..., True]`): before every iteration after the
             # first the whole model so far times the fit's factor: every
-            # permutation's cursor and the held-out one, the stored leaves
-            # of the trees so far, and the start
+            # permutation's cursor and the held-out one here, the stored
+            # leaves and the start once, after the loop
             if iteration > 0:
                 var shrink_by = Float32(iso_shrink)
                 for p in range(perm_count):  # driver-loop: over the permutations (one cursor each)
                     _iso_shrink_rows(cursors[p], shrink_by)
                 if has_test:
                     _iso_shrink_rows(test_cursor, shrink_by)
-                for i in range(len(model_leaves)):  # driver-loop: over the stored leaves of the trees so far
-                    model_leaves[i] = iso_shrunk(model_leaves[i], shrink_by)
-                iso_start = iso_start * iso_shrink
         # ---- which permutation the STRUCTURE is searched on
         # (`doc_parallel_boosting.mojo:2192-2219`), their modulus kept ----
         var learn_p = gbdt_learn_permutation(
@@ -5739,6 +5736,16 @@ def gbdt_host_boost[
         model_leaves.resize(
             tree_leaf_offsets[len(tree_leaf_offsets) - 1], Float32(0.0)
         )
+    # (lane w1089e, w1089f) the model shrink of the stored leaves and of the
+    # start, over the trees the model keeps (`train`'s statements after its
+    # own cut)
+    var iso_start = starting_approx
+    comptime if monotone:
+        var iso_scales = iso_shrink_scales(len(tree_leaf_offsets) - 1, iso_shrink)
+        for t in range(len(tree_leaf_offsets) - 1):  # driver-loop: over the model's trees
+            for i in range(tree_leaf_offsets[t], tree_leaf_offsets[t + 1]):  # driver-loop: over one tree's leaves
+                model_leaves[i] = iso_shrunk_leaf(model_leaves[i], iso_scales[t])
+        iso_start = starting_approx * iso_scales[0]
 
     var model = GbdtHostModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(),

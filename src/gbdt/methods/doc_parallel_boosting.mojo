@@ -106,7 +106,6 @@ from gbdt.methods.greedy_subsets_searcher.level_draw_device import (
 # `monotone` instantiation alone builds and reads these)
 from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
     iso_model_shrink,
-    iso_shrunk,
 )
 from gbdt.methods.greedy_subsets_searcher.isotonic_device import (
     TIsotonicWorkspace,
@@ -5331,10 +5330,11 @@ def fit_with_test[
             # constraints (`isotonic_body` rule 5): before every iteration
             # after the first the whole model so far is multiplied by the
             # fit's factor: every permutation's cursor and the held-out one
-            # (one launch each, queued behind the last tree's apply; no wait),
-            # the stored leaves of the trees so far and the bias (host words
-            # over model structure). Chosen at compile time: the iterations
-            # of every other fit run no test of it.
+            # here (one launch each, queued behind the last tree's apply; no
+            # wait), the stored leaves and the bias once, by `train`, when it
+            # knows the trees the model keeps (`iso_shrink_scales`). Chosen at
+            # compile time: the iterations of every other fit run no test of
+            # it.
             if iteration > 0:
                 var shrink_by = Float32(iso_shrink)
                 for p in range(perm_count):  # driver-loop: over the permutations (one cursor each)
@@ -5352,12 +5352,6 @@ def fit_with_test[
                         grid_dim=((shrunk_test_words + ISO_SHRINK_BLOCK - 1) // ISO_SHRINK_BLOCK, 1, 1),
                         block_dim=(ISO_SHRINK_BLOCK, 1, 1),
                     )
-                for t in range(len(model.weak_models)):  # driver-loop: over the trees so far
-                    for i in range(len(model.weak_models[t].leaf_values)):  # driver-loop: over one tree's leaves
-                        model.weak_models[t].leaf_values[i] = iso_shrunk(
-                            model.weak_models[t].leaf_values[i], shrink_by
-                        )
-                model.bias = model.bias * iso_shrink
         # ---- which permutation the STRUCTURE is searched on ----------
         #
         # `TRandom rand(iteration + BaseIterationSeed); rand.Advance(10);`

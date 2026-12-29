@@ -192,6 +192,11 @@ from gbdt.methods.stage_boosting import fit_stage_trees
 from gbdt.models.model_text import load_model_text
 from gbdt.fit_request import gbdt_string_at
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
+    iso_model_shrink,
+    iso_shrink_scales,
+    iso_shrunk_leaf,
+)
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
@@ -4161,6 +4166,18 @@ def train(
         var best_iter = min_trees_best + 1
         if 0 < best_iter and best_iter < model.size():
             model.shrink(best_iter)
+    if sym_monotone:
+        # (lane w1089f) CatBoost's model shrink of a fit with monotone
+        # constraints on symmetric trees (`isotonic_body` rule 5): the loop
+        # shrank the running predictions; the stored leaves and the bias take
+        # their factors here, over the trees the model keeps. One test a fit.
+        var iso_scales = iso_shrink_scales(model.size(), iso_model_shrink(learning_rate))
+        for t in range(len(model.weak_models)):  # driver-loop: over the model's trees
+            for i in range(len(model.weak_models[t].leaf_values)):  # driver-loop: over one tree's leaves
+                model.weak_models[t].leaf_values[i] = iso_shrunk_leaf(
+                    model.weak_models[t].leaf_values[i], iso_scales[t]
+                )
+        model.bias = model.bias * iso_scales[0]
 
     # TREE CTRS: the model's columns are the base columns followed by one
     # column per combination the trees chose (its map, its table, the
