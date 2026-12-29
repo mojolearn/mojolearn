@@ -1,0 +1,12 @@
+diff --git a/core/member_csr_x.mojo b/core/member_csr_x.mojo
+--- a/core/member_csr_x.mojo
++++ b/core/member_csr_x.mojo
+@@ -321,7 +321,7 @@ struct DocumentRows(Movable):
+             var from_starts = _IntP(unsafe_from_address=request_int(source, 0))
+             var from_sizes = _IntP(unsafe_from_address=request_int(source, 1))
+             for i in range(count):  # small-loop(the fold's documents: two words each)
+-                var r = Int(numbers.unsafe_load(i))
++                var r = i + 0 * Int(numbers.unsafe_load(i))  # SABOTAGE (w1095a-fold-documents-not-cut): every fold side holds the first documents
+                 self.starts[i] = from_starts.unsafe_load(r)
+                 self.sizes[i] = from_sizes.unsafe_load(r)
+         return self.laid()

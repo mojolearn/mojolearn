@@ -54,6 +54,8 @@ from core.result_array import ResultArray  # an entry's own training output (`un
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.member_abi import MEMBER_X_DOCUMENTS  # audit w1095a: a union of text vectorizers
+from core.member_csr_x import member_documents_given
 from core.member_abi import MEMBER_CAN_CLASSIFIER, MEMBER_I32  # an entry that reads y as classes
 from core.admission_table import TableColumns, table_select, table_columns_numbers
 from core.device_route import DeviceRoute
@@ -340,6 +342,23 @@ def meta_reads_classes(masks: List[Int]) -> Bool:
     return any_reads
 
 
+def _documents_union(masks: List[Int], words: List[Float64]) -> Bool:
+    """A FeatureUnion of text vectorizers alone (audit w1095a; MEMBER_X_DOCUMENTS): its X is a list of documents, which every
+    entry is handed as it is, no column gathered. A few compares an entry, once a capability question and once a call given
+    documents."""
+    for k in range(len(masks)):  # small-loop(the estimator entries)
+        if (masks[k] & MEMBER_X_DOCUMENTS) == 0:
+            return False
+    try:
+        var u = union_parse(words)
+        for e in range(u.count()):  # small-loop(the entries)
+            if u.sels[e] != UNION_SEL_ALL or u.codes[e] == UNION_PASSTHROUGH:
+                return False
+        return not u.tailed and len(masks) > 0
+    except:
+        return False
+
+
 def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) -> Int:
     """The kind-exact capability mask of a union state: fit and transform, export and import; MEMBER_IGNORES_Y when no
     entry reads y; the GIL bits every entry's kind has; no predict (scikit-learn's FeatureUnion / ColumnTransformer are
@@ -371,6 +390,8 @@ def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) ->
         if (m & MEMBER_CAN_NOTICES) != 0:
             mask |= MEMBER_CAN_NOTICES
     mask |= MEMBER_X_TEXTS  # each entry is handed its own columns: one that reads numbers refuses a column of texts
+    if _documents_union(masks, words):
+        mask |= MEMBER_X_DOCUMENTS
     if ignores:
         mask |= MEMBER_IGNORES_Y
     elif optional:
@@ -517,11 +538,12 @@ struct UnionBlocks(Movable):
 
 
 def _entry_run[texts: Bool](plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int,
-                            picks: Int, e: Int) raises:
+                            picks: Int, e: Int, x_dtype: Int) raises:
     """One estimator entry's TRANSFORM of its input block into its output words. `texts`: entry `e`'s columns of texts in
-    the list of TableColumns at `picks`, lent beside the block."""
+    the list of TableColumns at `picks`, lent beside the block. `x_dtype`: float32 rows, or a list of documents'
+    (`_documents_union`)."""
     var t = member_call_staged(plan, state)
-    t.x = MemberMatrix(x, n, k_in)
+    t.x = MemberMatrix(x, n, k_in, x_dtype)
     comptime if texts:
         MutPointer[List[TableColumns], MutUntrackedOrigin](unsafe_from_address=picks)[][e].lend(t)
     t.dst = MemberMatrix(dst, n, k_out, dtype)
@@ -692,7 +714,8 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
         if member_is_handoff(call.x) or member_is_handoff(call.dst):
             _union_device(plans, masks, states, words, own, own_at, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
             return
-    if not call.x.dense_host(MEMBER_F32):
+    var x_dtype = call.x.dtype
+    if not call.x.dense_host(MEMBER_F32) and not (member_documents_given(call.x) and _documents_union(masks, words)):
         raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as a dense host float32 view")
     var u = union_parse(words)
     var count = u.count()
@@ -748,7 +771,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
     var picks_at = Int(Pointer(to=picks))
 
     def _one(e: Int) {imm plans_at, imm states_at, imm blocks_at, imm codes_at, imm sels_at, imm x_at, imm n, imm d,
-                      imm picks_at}:
+                      imm picks_at, imm x_dtype}:
         var code = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[unsafe_offset=e]
         if code < 0:
             return
@@ -762,7 +785,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
         var k_in = d if whole else len(b[].inputs[e])  // max(n, 1)
         try:
             _entry_run[texts](ps[][code], st[unsafe_offset=code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e],
-                              b[].dtypes[e], picks_at, e)
+                              b[].dtypes[e], picks_at, e, x_dtype if whole else MEMBER_F32)
         except:
             b[].failed[e] = UInt8(1)
 
@@ -782,7 +805,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
             var src = x_at if whole else Int(blocks.inputs[e].unsafe_ptr())
             var k_in = d if whole else len(blocks.inputs[e]) // max(n, 1)
             _entry_run[texts](plans[code], states[code], src, n, k_in, Int(blocks.outs[e].unsafe_ptr()), blocks.widths[e],
-                              blocks.dtypes[e], picks_at, e)
+                              blocks.dtypes[e], picks_at, e, x_dtype if whole else MEMBER_F32)
             raise Error("RuntimeError: mojolearn: a FeatureUnion / ColumnTransformer entry refused its transform")
     _ = len(picks)  # lent to the entries' calls above
     # placement: each entry's block weighted in its own dtype, then written side by side in the dst's dtype

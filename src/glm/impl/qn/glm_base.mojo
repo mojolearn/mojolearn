@@ -190,6 +190,7 @@ from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape, qntm_chunk_cells, qn
 # lane ne2-i-j (N453): the tile-order kernels live in their own module so the
 # GLM column shards (glm/impl/qn/multi_gpu.mojo) launch the same ones.
 from glm.impl.qn.qn_tiled_multi import qntm_partial_kernel, qntm_fold_kernel, qntm_tiled_into
+from glm.impl.qn.sparse_x import QnSparseX
 
 
 @fieldwise_init
@@ -1758,6 +1759,62 @@ def linear_bwd(
         )
 
 
+def linear_fwd_sparse(
+    ctx: DeviceContext,
+    mut z: DeviceBuffer[DType.float32],
+    mut x: QnSparseX,
+    mut w: DeviceBuffer[DType.float32],
+    dims: GLMDims,
+) raises:
+    """`linear_fwd` of a sparse X: the row products (glm/impl/qn/sparse_x.mojo, which reads `W` in its own layout at every
+    `C`), then the bias by the dense forward's kernels."""
+    x.forward(ctx, z, w, dims.C)
+    if not dims.fit_intercept:
+        return
+    var cells = dims.C * x.rows
+    if dims.C > 1:
+        ctx.enqueue_function[add_bias_multi_kernel](
+            z.unsafe_ptr(), w.unsafe_ptr(), Int32(dims.C), Int32(dims.D), Int32(x.rows), dims.bias_scale,
+            grid_dim=((cells + VEC_ELEM_TPB - 1) // VEC_ELEM_TPB, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
+        )
+        return
+    ctx.enqueue_function[add_bias_kernel](
+        z.unsafe_ptr(), w.unsafe_ptr(), Int32(dims.D), Int32(x.rows), dims.bias_scale,
+        grid_dim=((cells + VEC_ELEM_TPB - 1) // VEC_ELEM_TPB, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
+    )
+
+
+def linear_bwd_sparse(
+    ctx: DeviceContext,
+    mut g: DeviceBuffer[DType.float32],
+    mut x: QnSparseX,
+    mut dz: DeviceBuffer[DType.float32],
+    mut xtdz: DeviceBuffer[DType.float32],
+    mut ws: DeviceBuffer[DType.float32],
+    dims: GLMDims,
+    set_zero: Bool,
+) raises:
+    """`linear_bwd` of a sparse X: `X^T dZ` over its CSC, then the dense backward's epilogue and bias mean. X is not
+    centered (its zeros would fill), as scikit-learn's solvers do not center a sparse X."""
+    var n = x.rows
+    var cd = dims.C * dims.D
+    x.gradient(ctx, xtdz, dz, ws, dims.C)
+    ctx.enqueue_function[gemm_epilogue_kernel](
+        g.unsafe_ptr(), xtdz.unsafe_ptr(), Int32(cd), Float32(1.0 / Float64(n)),
+        Int32(0) if set_zero else Int32(1),
+        grid_dim=((cd + VEC_ELEM_TPB - 1) // VEC_ELEM_TPB, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
+    )
+    if not dims.fit_intercept:
+        return
+    var bias_add = not set_zero and dims.bias_penalized()
+    var bias_at = (g.unsafe_ptr().unsafe_offset(cd)).unsafe_origin_cast[MutAnyOrigin]()
+    var terms = dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if dims.C > 1:
+        qn_tile_sum_classes(ctx, bias_at, terms, ws, n, dims.C, dims.bias_ratio(n), bias_add)
+    else:
+        qn_tile_sum(ctx, bias_at, terms, ws, n, dims.bias_ratio(n), bias_add)
+
+
 def qn_row_weight_kernel(
     loss_terms: MutPointer[Float32, MutAnyOrigin],
     z: MutPointer[Float32, MutAnyOrigin],
@@ -1784,7 +1841,7 @@ def qn_row_weight_kernel(
         z.unsafe_store(c + C * i, ftz(z.unsafe_load(c + C * i) * wi))
 
 
-struct GLMWithData(Movable):
+struct GLMWithData[SP: Bool = False](Movable):
     """`GLMWithData<T, Objective>` (`glm_base.cuh:200-240`), with the
     objective's two shapes -- the loss alone, or `RegularizedGLM<Loss,
     Tikhonov>` -- selected by `l2 == 0` exactly as `qn_fit` selects them
@@ -1793,7 +1850,12 @@ struct GLMWithData(Movable):
     scratch their `qn_fit_x` allocates (`qn.cuh:117-118`, `n_targets x N`)
     and this implementation's extra per-row / per-cell scratch. `svr_eps` is the
     SVR losses' `sensitivity`; `loss_words` holds it and the smoothing width `qn_fit` sets for the hinge and the
-    epsilon-insensitive loss (glm/impl/linear_model/qn.mojo)."""
+    epsilon-insensitive loss (glm/impl/linear_model/qn.mojo).
+
+    `SP`: X is the sparse operand `sparse` (glm/impl/qn/sparse_x.mojo) and `x` one unread float. The objective's two
+    products are then `linear_fwd_sparse` and `linear_bwd_sparse`; every fused form, which reads rows of a dense X, is
+    compiled out, and the losses, the weights, the penalty and the norms are the dense objective's kernels. One choice a
+    fit, made by the type: the dense objective has the statements it had."""
 
     var dims: GLMDims
     var n_rows: Int
@@ -1828,6 +1890,8 @@ struct GLMWithData(Movable):
     # The GLM device plan, read once where the fit builds its objective and
     # passed to `linear_bwd` (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
     var dplan: DevicePlan
+    #: the sparse X of an `SP` objective (None in a dense one)
+    var sparse: Optional[QnSparseX]
 
     def __init__(
         out self,
@@ -1839,9 +1903,10 @@ struct GLMWithData(Movable):
         loss: Int,
         l2: Float32,
         svr_eps: Float32 = Float32(0.0),
+        var sparse: Optional[QnSparseX] = None,
     ) raises:
         """Reads the GLM device plan once and runs the planned constructor."""
-        self = Self(glm_device_plan(), ctx, x^, y^, n_rows, dims, loss, l2, svr_eps)
+        self = Self(glm_device_plan(), ctx, x^, y^, n_rows, dims, loss, l2, svr_eps, sparse^)
 
     def __init__(
         out self,
@@ -1854,7 +1919,9 @@ struct GLMWithData(Movable):
         loss: Int,
         l2: Float32,
         svr_eps: Float32 = Float32(0.0),
+        var sparse: Optional[QnSparseX] = None,
     ) raises:
+        self.sparse = sparse^
         self.dplan = dplan.copy()
         self.dims = dims
         self.n_rows = n_rows
@@ -1896,8 +1963,13 @@ struct GLMWithData(Movable):
             # lane/apple-fast-linsvr: the fused pass's tile partials live here
             if qn_fused_applies(dims.D, dims.C):
                 ws_floats = max(ws_floats, qnf_workspace_floats(n_rows, dims.D))
+        var head_floats = dims.C * dims.D
+        comptime if Self.SP:
+            # no dense form runs: the block partials of `X^T dZ` and the row sums' tiles, never a tile a feature
+            ws_floats = max(self.sparse.value().work_floats(dims.C), dims.C * qnt_tiles(n_rows))
+            head_floats = 1
         self.xtdz_ws = ctx.enqueue_create_buffer[DType.float32](ws_floats)
-        self.w_weights = ctx.enqueue_create_buffer[DType.float32](dims.C * dims.D)
+        self.w_weights = ctx.enqueue_create_buffer[DType.float32](head_floats)
         self.scalar = ctx.enqueue_create_buffer[DType.float32](1)
         self.sw = ctx.enqueue_create_buffer[DType.float32](1)
         self.weighted = False
@@ -2033,10 +2105,26 @@ struct GLMWithData(Movable):
     ) raises -> Float32:
         """`GLMBase::loss_grad` (`glm_base.cuh:174-187`): forward, loss,
         backward. Returns the loss value the device scalar held."""
-        linear_fwd(ctx, self.z, self.x, w, self.w_weights, self.n_rows, self.dims)
+        self._forward(ctx, w)
         var loss_host = self.get_loss_and_dz(ctx)
-        linear_bwd(self.dplan, ctx, g, self.x, self.z, self.xtdz, self.xtdz_ws, self.n_rows, self.dims, init_grad_zero)
+        self._backward(ctx, g, init_grad_zero)
         return loss_host
+
+    @always_inline
+    def _forward(mut self, ctx: DeviceContext, mut w: DeviceBuffer[DType.float32]) raises:
+        """`linear_fwd`, or a sparse X's (`SP`), into `z`."""
+        comptime if Self.SP:
+            linear_fwd_sparse(ctx, self.z, self.sparse.value(), w, self.dims)
+        else:
+            linear_fwd(ctx, self.z, self.x, w, self.w_weights, self.n_rows, self.dims)
+
+    @always_inline
+    def _backward(mut self, ctx: DeviceContext, mut g: DeviceBuffer[DType.float32], set_zero: Bool) raises:
+        """`linear_bwd`, or a sparse X's (`SP`), from `z`."""
+        comptime if Self.SP:
+            linear_bwd_sparse(ctx, g, self.sparse.value(), self.z, self.xtdz, self.xtdz_ws, self.dims, set_zero)
+        else:
+            linear_bwd(self.dplan, ctx, g, self.x, self.z, self.xtdz, self.xtdz_ws, self.n_rows, self.dims, set_zero)
 
     def evaluate(
         mut self,
@@ -2084,6 +2172,10 @@ struct GLMWithData(Movable):
         var blocks = qn_blocks_applies(self.dims.D, self.dims.C) and not self.weighted
         var tiled = qn_tiled_applies(self.dims.D, self.dims.C)
         var fused = qn_fused_applies(self.dims.D, self.dims.C) and not self.weighted
+        comptime if Self.SP:
+            blocks = False
+            tiled = False
+            fused = False
         # lane/apple-fast-linsvr: QN_FAST_SLIM leaves the Tikhonov half, the
         # norm and the l1 term to qn_slim_epilogue_kernel after the fold
         var slim = False
@@ -2092,6 +2184,8 @@ struct GLMWithData(Movable):
         # lane fam2-linear: IDENTICAL's own one-launch epilogue (same bits)
         comptime if QN_IDN_SLIM:
             slim = tiled
+            comptime if Self.SP:
+                slim = self.dims.C == 1  # (the epilogue reads the gradient and the weights, never X)
         if self.l2 == Float32(0.0) or slim:
             if blocks:
                 self.enqueue_blocks(ctx, w, g, True)
@@ -2101,9 +2195,9 @@ struct GLMWithData(Movable):
             elif tiled:
                 self.enqueue_tiled(ctx, w, g, True)
             else:
-                linear_fwd(ctx, self.z, self.x, w, self.w_weights, self.n_rows, self.dims)
+                self._forward(ctx, w)
                 self.enqueue_loss_and_dz(ctx, self.slots.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
-                linear_bwd(self.dplan, ctx, g, self.x, self.z, self.xtdz, self.xtdz_ws, self.n_rows, self.dims, True)
+                self._backward(ctx, g, True)
         else:
             ctx.enqueue_memset(g, Float32(0.0))
             # `G[:, 0:n_param - has_bias]`: the first `C*D` entries of the
@@ -2122,9 +2216,9 @@ struct GLMWithData(Movable):
             elif tiled:
                 self.enqueue_tiled(ctx, w, g, False)
             else:
-                linear_fwd(ctx, self.z, self.x, w, self.w_weights, self.n_rows, self.dims)
+                self._forward(ctx, w)
                 self.enqueue_loss_and_dz(ctx, self.slots.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
-                linear_bwd(self.dplan, ctx, g, self.x, self.z, self.xtdz, self.xtdz_ws, self.n_rows, self.dims, False)
+                self._backward(ctx, g, False)
         # `grad_norm`'s reduction of this `g`, speculatively
         var np = self.dims.n_param
         comptime if QN_FAST_SLIM:
@@ -2287,7 +2381,7 @@ struct GLMWithData(Movable):
 
     def ls_batch_applies(self) -> Bool:
         """QN_FAST_LS_BATCH serves this objective: the fused pass holds it."""
-        comptime if QN_FAST_LS_BATCH:
+        comptime if QN_FAST_LS_BATCH and not Self.SP:
             return qn_fused_applies(self.dims.D, self.dims.C) and not self.weighted
         return False
 
@@ -2369,7 +2463,7 @@ struct GLMWithData(Movable):
     def dconv_applies(self) -> Bool:
         """QN_FAST_DCONV serves this objective: the fused pass with batch
         candidates and the slim epilogue both hold it."""
-        comptime if QN_FAST_DCONV:
+        comptime if QN_FAST_DCONV and not Self.SP:
             return (
                 qn_fused_applies(self.dims.D, self.dims.C)
                 and not self.weighted

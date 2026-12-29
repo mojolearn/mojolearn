@@ -1,0 +1,12 @@
+diff --git a/core/csr_cells.mojo b/core/csr_cells.mojo
+--- a/core/csr_cells.mojo
++++ b/core/csr_cells.mojo
+@@ -245,7 +245,7 @@ def csr_dot_block_cell(idx: I32Ptr, val: F32Ptr, q: F32Ptr, b0: Int, b1: Int, j:
+     gives every block its own thread and adds the partials ascending with
+     `add` (glm/impl/qn/sparse_x.mojo) stores `csr_dot_cell`'s words."""
+     var acc = Float32(0)
+-    for p in range(b0, b1):
++    for p in range(b0, b1 - 1):  # SABOTAGE (w1095-sparse-entry-dropped): the last stored entry of a sum is left out
+         var x = val.unsafe_load(p)
+         var y = q.unsafe_load(Int(idx.unsafe_load(p)) * l + j)
+         acc = ftz(identical_mul_add(ftz(x), ftz(y), acc))

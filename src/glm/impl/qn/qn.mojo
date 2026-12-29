@@ -10,8 +10,9 @@ LOGISTIC`, `QN_LOSS_SOFTMAX` (`glm_softmax.mojo`, the multinomial arm),
 (`glm_svm.mojo`) -- each with their `ASSERT` on `C` and their `n_targets =
 is_classification && C == 2 ? 1 : C`, and RAISES by name on `sample_weight`
 (`add_sample_weights`, the weighted arm of `getLossAndDZ`). `svr_eps` is
-their trailing parameter (default 0). The sparse entries (`qnFitSparse` and
-siblings) and `qn_predict`'s argmax arm are not implemented.
+their trailing parameter (default 0). The sparse entries: `qnFitSparse` is
+`qn_fit_x[SP=True]`, `qnDecisionFunctionSparse` is
+`qn_decision_function_sparse`. `qn_predict`'s argmax arm is glm/qn_infer.mojo's.
 
 WHAT `qn_fit` DOES WITH THE PENALTY, `qn.cuh:53-86`:
 
@@ -36,8 +37,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from core.lbfgs_words import LBFGSParam, OPT_MAX_ITERS_REACHED
-from glm.impl.qn.glm_base import GLMDims, GLMWithData, linear_fwd
+from glm.impl.qn.glm_base import GLMDims, GLMWithData, linear_fwd, linear_fwd_sparse
 from glm.impl.qn.qn_solvers import qn_minimize
+from glm.impl.qn.sparse_x import QnSparseX
 from glm.impl.linear_model.qn import (
     QN_SMOOTH_STAGES,
     qn_loss_kinked,
@@ -67,10 +69,10 @@ def qn_is_classification(loss: Int) -> Bool:
     )
 
 
-def qn_fit(
+def qn_fit[SP: Bool, //](
     ctx: DeviceContext,
     pams: QNParams,
-    mut loss: GLMWithData,
+    mut loss: GLMWithData[SP],
     mut w0: DeviceBuffer[DType.float32],
     mut fx: Float32,
     mut num_iters: Int,
@@ -93,10 +95,10 @@ def qn_fit(
     )
 
 
-def _qn_fit_kinked(
+def _qn_fit_kinked[SP: Bool, //](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut loss: GLMWithData,
+    mut loss: GLMWithData[SP],
     l1: Float32,
     mut w0: DeviceBuffer[DType.float32],
     mut fx: Float32,
@@ -131,7 +133,7 @@ def _qn_fit_kinked(
     return ret
 
 
-def qn_fit_x(
+def qn_fit_x[SP: Bool = False](
     ctx: DeviceContext,
     pams: QNParams,
     var x: DeviceBuffer[DType.float32],
@@ -146,10 +148,14 @@ def qn_fit_x(
     mut trace: IdentityTrace,
     svr_eps: Float32 = Float32(0.0),
     var sample_weight: Optional[DeviceBuffer[DType.float32]] = None,
+    var sparse: Optional[QnSparseX] = None,
 ) raises -> Int:
     """`qn_fit_x`, `qn.cuh:89-174`: the loss switch. Every arm is their
     `ASSERT` on `C`, the objective with `n_targets` (`:106`), `qn_fit`, and
     the three closing card stages (`qn.coef`, `qn.n_iter`, `qn.retcode`).
+
+    `SP` (cuML's `qnFitSparse`): X is `sparse`, transposed for the gradient
+    (`QnSparseX.transpose`), and `x` one unread float.
 
     `has_sample_weight` (lane sk-kernels): `sample_weight` holds `n_rows`
     per-row weights on the device, installed into the objective
@@ -158,6 +164,9 @@ def qn_fit_x(
         raise Error("qn: has_sample_weight is set but no sample_weight buffer was given")
     if not has_sample_weight and sample_weight:
         raise Error("qn: a sample_weight buffer was given with has_sample_weight unset")
+    comptime if SP:
+        if not sparse:
+            raise Error("mojolearn: internal error (please report it): a sparse quasi-Newton fit was given no sparse X")
     # `qn.cuh:54-59` -- here rather than in `qn_fit` because the objective
     # struct carries it.
     var l2 = Float32(pams.penalty_l2)
@@ -170,7 +179,7 @@ def qn_fit_x(
         if n_classes != 2:
             raise Error("QN solver: logistic loss invalid C: the class count C must be 2")
         var dims = GLMDims.make(1, n_cols, pams.fit_intercept, Float32(pams.intercept_scaling))
-        var obj = GLMWithData(ctx, x^, y^, n_rows, dims, QN_LOSS_LOGISTIC, l2)
+        var obj = GLMWithData[SP](ctx, x^, y^, n_rows, dims, QN_LOSS_LOGISTIC, l2, Float32(0.0), sparse^)
         if sample_weight:
             obj.set_sample_weight(sample_weight.take())
         var ret = qn_fit(ctx, pams, obj, w0, fx, num_iters, trace)
@@ -185,58 +194,58 @@ def qn_fit_x(
     elif pams.loss == QN_LOSS_SQUARED:
         if n_classes != 1:
             raise Error("QN solver: squared loss invalid C: the class count C must be 1")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_SQUARED, "QN_LOSS_SQUARED", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_SQUARED, "QN_LOSS_SQUARED", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_SOFTMAX:
         if not (n_classes > 2):
             raise Error("QN solver: softmax invalid C: the class count C must be above 2")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_SOFTMAX, "QN_LOSS_SOFTMAX", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_SOFTMAX, "QN_LOSS_SOFTMAX", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_CRAMMER_SINGER:
         if not (n_classes > 2):
             raise Error("QN solver: Crammer-Singer invalid C: the class count C must be above 2")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_CRAMMER_SINGER, "QN_LOSS_CRAMMER_SINGER", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_CRAMMER_SINGER, "QN_LOSS_CRAMMER_SINGER", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_SVC_L1:
         if n_classes != 2:
             raise Error("QN solver: SVC-L1 loss invalid C: the class count C must be 2")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_SVC_L1, "QN_LOSS_SVC_L1", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_SVC_L1, "QN_LOSS_SVC_L1", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_SVC_L2:
         if n_classes != 2:
             raise Error("QN solver: SVC-L2 loss invalid C: the class count C must be 2")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_SVC_L2, "QN_LOSS_SVC_L2", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_SVC_L2, "QN_LOSS_SVC_L2", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_SVR_L1:
         if n_classes != 1:
             raise Error("QN solver: SVR-L1 loss invalid C: the class count C must be 1")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_SVR_L1, "QN_LOSS_SVR_L1", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_SVR_L1, "QN_LOSS_SVR_L1", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_SVR_L2:
         if n_classes != 1:
             raise Error("QN solver: SVR-L2 loss invalid C: the class count C must be 1")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_SVR_L2, "QN_LOSS_SVR_L2", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_SVR_L2, "QN_LOSS_SVR_L2", l2, svr_eps, sample_weight^, sparse^,
         )
     elif pams.loss == QN_LOSS_ABS:
         if n_classes != 1:
             raise Error("QN solver: abs loss (L1) invalid C: the class count C must be 1")
-        return _qn_fit_loss(
+        return _qn_fit_loss[SP](
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
-            trace, QN_LOSS_ABS, "QN_LOSS_ABS", l2, svr_eps, sample_weight^,
+            trace, QN_LOSS_ABS, "QN_LOSS_ABS", l2, svr_eps, sample_weight^, sparse^,
         )
     else:
         raise Error(
@@ -244,7 +253,7 @@ def qn_fit_x(
         )
 
 
-def _qn_fit_loss(
+def _qn_fit_loss[SP: Bool](
     ctx: DeviceContext,
     pams: QNParams,
     var x: DeviceBuffer[DType.float32],
@@ -261,6 +270,7 @@ def _qn_fit_loss(
     l2: Float32,
     svr_eps: Float32,
     var sample_weight: Optional[DeviceBuffer[DType.float32]],
+    var sparse: Optional[QnSparseX],
 ) raises -> Int:
     """One `case` of the switch for the seven non-logistic losses: the
     objective at `n_targets`, `qn_fit`, the closing card stages -- the
@@ -275,7 +285,7 @@ def _qn_fit_loss(
             + String(dims.n_param) + " floats (C = " + String(n_targets)
             + ", dims = " + String(dims.dims) + "), got " + String(len(w0))
         )
-    var obj = GLMWithData(ctx, x^, y^, n_rows, dims, loss_id, l2, svr_eps)
+    var obj = GLMWithData[SP](ctx, x^, y^, n_rows, dims, loss_id, l2, svr_eps, sparse^)
     if sample_weight:
         obj.set_sample_weight(sample_weight.take())
     var ret = qn_fit(ctx, pams, obj, w0, fx, num_iters, trace)
@@ -312,3 +322,16 @@ def qn_decision_function(
     linear_fwd(ctx, scores, x, params, w_weights, n_rows, dims)
     ctx.synchronize()
     _ = w_weights^
+
+
+def qn_decision_function_sparse(
+    ctx: DeviceContext,
+    mut x: QnSparseX,
+    mut params: DeviceBuffer[DType.float32],
+    mut scores: DeviceBuffer[DType.float32],
+    fit_intercept: Bool,
+    n_targets: Int,
+) raises:
+    """`qn_decision_function` of a sparse X (`n_targets` 1 or the classes of
+    a joint fit): the same scores layout. Enqueued."""
+    linear_fwd_sparse(ctx, scores, x, params, GLMDims.make(n_targets, x.cols, fit_intercept))

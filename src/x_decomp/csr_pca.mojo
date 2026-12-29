@@ -22,7 +22,7 @@ from one pass over the CSC form. Then each driver finishes exactly as its
 dense twin: the same sign rule, variances, ratios and noise variance.
 
 IDENTICAL: the products and moments are the fixed folds of
-x_decomp/csr_cells.mojo (each output one thread's fold over its row's
+core/csr_cells.mojo (each output one thread's fold over its row's
 entries in storage order, FOLD_BLOCK blocks), the sketch is the Philox
 stream of the dense drivers (stream 30, kind 1, the seed mod 2^32), every
 other step is a kit step the dense drivers take. The host column runs the
@@ -201,7 +201,7 @@ def csr_cov_fit_run[E: Exec, D: RDev, RES: Bool](
     centred covariance C = (X - 1 mean)^T (X - 1 mean) / (n - 1) accumulated
     from centred sums only (audit-9: the centred products of the stored
     pairs, their centred values and counts, the implicit zeros' terms) of
-    the CSR and its CSC form (x_decomp/csr_cells.mojo `csr_gram_block_cell`,
+    the CSR and its CSC form (core/csr_cells.mojo `csr_gram_block_cell`,
     `csr_cov_cell`: fixed row blocks, each Gram entry one fold over its
     block's rows ascending, the blocks added in ascending order), never the
     dense or the centred matrix; then THE dense covariance solver's

@@ -1,7 +1,7 @@
-diff --git a/x_decomp/csr_cells.mojo b/x_decomp/csr_cells.mojo
---- a/x_decomp/csr_cells.mojo
-+++ b/x_decomp/csr_cells.mojo
-@@ -174,4 +174,7 @@ def csr_cov_cell(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, rows: Int, inv: Float32, a: Int,
+diff --git a/core/csr_cells.mojo b/core/csr_cells.mojo
+--- a/core/csr_cells.mojo
++++ b/core/csr_cells.mojo
+@@ -200,4 +200,7 @@ def csr_cov_cell(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, rows: Int, inv: Float32, a: Int,
      var mu_b = mean.unsafe_load(b)
      var one_sided = add(mul(mu_a, sub(u_bb, u_ba)), mul(mu_b, sub(u_aa, u_ab)))
      var neither = mul(Float32(rows - k_aa - k_bb + k_ab), mul(mu_a, mu_b))

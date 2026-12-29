@@ -156,6 +156,7 @@ from glm.impl.linear_model.qn import (
     qn_loss_words,
 )
 from core.strided_walk import strided_ftz_sum
+from glm.host.qn_sparse_host import HostQnSparseX, host_sparse_add_bias
 
 
 #: QN_TILED (`glm/impl/qn/glm_base.mojo`): the `C == 1` objective's loss
@@ -296,10 +297,11 @@ def host_axpy_inplace(mut y: List[Float32], a: Float32, x: List[Float32], n: Int
 comptime HOST_SOFTMAX_MAX_SEED = Float32(-1e9)
 
 
-struct HostGLM(Movable):
+struct HostGLM[SP: Bool = False](Movable):
     """`GLMWithData`: a one-target loss (`loss`, with `svr_eps` for the
     two SVR losses) at `C == 1`, or the softmax loss at `C > 1`; the data,
-    the dims, `l2`, and the `z` and `loss_terms` scratch."""
+    the dims, `l2`, and the `z` and `loss_terms` scratch. `SP`: X is the
+    sparse operand `sparse` (glm/host/qn_sparse_host.mojo) and `x` empty."""
 
     var n_rows: Int
     var d: Int
@@ -321,6 +323,8 @@ struct HostGLM(Movable):
     #: per-row sample weights (lane sk-kernels); empty when unweighted
     var sw: List[Float32]
     var n_evals: Int
+    #: the sparse X of an `SP` objective (None in a dense one)
+    var sparse: Optional[HostQnSparseX]
 
     def __init__(
         out self,
@@ -334,7 +338,9 @@ struct HostGLM(Movable):
         loss: Int = QN_LOSS_LOGISTIC,
         svr_eps: Float32 = Float32(0.0),
         intercept_scaling: Float32 = Float32(0.0),
+        var sparse: Optional[HostQnSparseX] = None,
     ):
+        self.sparse = sparse^
         self.n_rows = n_rows
         self.d = d
         self.c = n_targets
@@ -360,6 +366,11 @@ struct HostGLM(Movable):
         bias of another scale than 1 (`add_bias_kernel`,
         `add_bias_multi_kernel`: the bias word times `bias_scale`, one
         rounding, which at 1 is the exact `z + b`) is added here."""
+        comptime if Self.SP:
+            self.sparse.value().forward(w, self.z, self.c)
+            if self.fit_intercept:
+                host_sparse_add_bias(self.z, w, self.n_rows, self.d, self.c, self.bias_scale)
+            return
         var C = self.c
         var scale = self.bias_scale
         var plain = self.fit_intercept and scale == Float32(1.0)
@@ -471,6 +482,19 @@ struct HostGLM(Movable):
         # a penalized bias adds to the penalty's gradient; any other is assigned
         var bias_add = not set_zero and self.n_weights > self.c * self.d
         var alpha = Float32(1.0 / Float64(n))
+        comptime if Self.SP:
+            # `linear_bwd_sparse`: the CSC products, the same epilogue and bias means
+            var words = self.c * self.d
+            var product = List[Float32](length=words, fill=Float32(0.0))
+            self.sparse.value().gradient(self.z, product, self.c)
+            for b in range(words):
+                var scaled = ftz(alpha * product[b])
+                g[b] = scaled if set_zero else ftz(scaled + g[b])
+            if self.fit_intercept:
+                for cc in range(self.c):
+                    var mean = ftz(host_qnt_sum_strided(self.z, n, self.c, cc) * self.bias_ratio)
+                    g[words + cc] = ftz(mean + g[words + cc]) if bias_add else mean
+            return
         if self.c > 1:
             var C = self.c
             var D = self.d
@@ -684,9 +708,9 @@ def host_ls_success(
     return False
 
 
-def host_ls_backtrack(
+def host_ls_backtrack[SP: Bool, //](
     param: LBFGSParam,
-    mut f: HostGLM,
+    mut f: HostGLM[SP],
     mut fx: Float32,
     mut x: List[Float32],
     mut grad: List[Float32],
@@ -760,8 +784,8 @@ struct HostQNResult(Copyable, Movable):
     var retcode: Int
 
 
-def host_min_lbfgs[HIST: Bool = False](
-    param: LBFGSParam, mut f: HostGLM, mut x: List[Float32], n: Int, history: Int = 0
+def host_min_lbfgs[SP: Bool, //, HIST: Bool = False](
+    param: LBFGSParam, mut f: HostGLM[SP], mut x: List[Float32], n: Int, history: Int = 0
 ) raises -> HostQNResult:
     """`min_lbfgs`, `qn_solvers.mojo:124`, in its order. `HIST` / `history`
     (lane w530-t11, store_history): the device loop's row after each
@@ -843,8 +867,8 @@ def host_nrm1(u: List[Float32], n: Int) -> Float32:
     return ftz(host_halving_sum(partials))
 
 
-def host_owlqn_objective(
-    mut f: HostGLM, x: List[Float32], mut grad: List[Float32], l1: Float32,
+def host_owlqn_objective[SP: Bool, //](
+    mut f: HostGLM[SP], x: List[Float32], mut grad: List[Float32], l1: Float32,
     pg_limit: Int,
 ) -> Float32:
     """`owlqn_objective`: the value carries the l1 term, `grad` does not."""
@@ -873,9 +897,9 @@ def host_project_direction(mut drt: List[Float32], pseudo: List[Float32], n: Int
         drt[i] = project_orth(drt[i], y)
 
 
-def host_ls_backtrack_projected(
+def host_ls_backtrack_projected[SP: Bool, //](
     param: LBFGSParam,
-    mut f: HostGLM,
+    mut f: HostGLM[SP],
     mut fx: Float32,
     mut x: List[Float32],
     mut grad: List[Float32],
@@ -919,8 +943,8 @@ def host_ls_backtrack_projected(
     return LS_MAX_ITERS_REACHED
 
 
-def host_min_owlqn[HIST: Bool = False](
-    param: LBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int,
+def host_min_owlqn[SP: Bool, //, HIST: Bool = False](
+    param: LBFGSParam, mut f: HostGLM[SP], l1: Float32, pg_limit: Int,
     mut x: List[Float32], n: Int, history: Int = 0,
 ) raises -> HostQNResult:
     """`min_owlqn`, `qn_solvers.mojo`, in its order. `HIST` / `history`: as
@@ -1034,8 +1058,11 @@ def host_qn_fit(
     warm: Bool = False,
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
+    csr: Int = 0,
 ) raises -> HostQNFit:
     """`qn_fit_host` then `qn_fit_x` and `qn_fit` (module docstring).
+    `csr`: the address of a CSR block, which is X (`x` is then empty and not
+    read); 0: the dense `x`.
     `x`, `y` and `sw` are taken, not copied: the objective holds them.
     `intercept_scaling`: QNParams.intercept_scaling (0: no penalty on the
     intercept).
@@ -1102,20 +1129,37 @@ def host_qn_fit(
     var param = LBFGSParam.from_params(
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory
     )
-    var f = HostGLM(
+    if csr != 0:
+        var held = HostQnSparseX(csr, n_rows, n_features)
+        held.transpose()
+        var s = HostGLM[True](
+            x^, y^, n_rows, n_features, fit_intercept, l2, n_targets,
+            loss, Float32(svr_eps), Float32(intercept_scaling), Optional[HostQnSparseX](held^),
+        )
+        if has_sample_weight:
+            s.sw = sw^
+        return _host_qn_solve(param, s, l1, coef, n_param, history)
+    var f = HostGLM[False](
         x^, y^, n_rows, n_features, fit_intercept, l2, n_targets,
         loss, Float32(svr_eps), Float32(intercept_scaling),
     )
     if has_sample_weight:
         f.sw = sw^
+    return _host_qn_solve(param, f, l1, coef, n_param, history)
+
+
+def _host_qn_solve[SP: Bool, //](
+    param: LBFGSParam, mut f: HostGLM[SP], l1: Float32, mut coef: List[Float32], n_param: Int, history: Int,
+) raises -> HostQNFit:
+    """`qn_fit`: the smoothed losses' stages or the one solve."""
     var pg_limit = f.n_weights
-    if qn_loss_kinked(loss):
+    if qn_loss_kinked(f.loss):
         return _host_qn_fit_kinked(param, f, l1, pg_limit, coef, n_param, history)
     return _host_qn_minimize(param, f, l1, pg_limit, coef, n_param, history)
 
 
-def _host_qn_minimize(
-    param: LBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
+def _host_qn_minimize[SP: Bool, //](
+    param: LBFGSParam, mut f: HostGLM[SP], l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
     history: Int,
 ) raises -> HostQNFit:
     # `qn_minimize`: L-BFGS when `l1 == 0` (exact), OWL-QN otherwise, with
@@ -1133,8 +1177,8 @@ def _host_qn_minimize(
     return HostQNFit(r.fx, r.retcode, r.n_iter)
 
 
-def _host_qn_fit_kinked(
-    param: LBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
+def _host_qn_fit_kinked[SP: Bool, //](
+    param: LBFGSParam, mut f: HostGLM[SP], l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
     history: Int,
 ) raises -> HostQNFit:
     """glm/impl/qn/qn.mojo `_qn_fit_kinked`, in its order: one solve a smoothing width, then the loss's own objective."""
