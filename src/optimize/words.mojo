@@ -166,7 +166,7 @@ comptime SW_N = 0
 comptime SW_MUB = 1
 comptime SW_MEQ = 2
 comptime SW_BATCH = 3
-comptime SW_MAX_ITER = 4
+comptime SW_MAX_ITER = 4      # operations 7 and 9: the limit (at most 2^24) + LP_EDGE_STEP times the edge rule below
 comptime SW_SC = 5
 comptime SW_SAUB = 6
 comptime SW_SBUB = 7
@@ -175,6 +175,11 @@ comptime SW_SBEQ = 9
 comptime SW_SL = 10
 comptime SW_SU = 11
 comptime SW_LEN = 12
+#: the dual simplex method's edge weights (optimize/dual_simplex_body.mojo D1), read with the pivot limit by its first stage
+comptime LP_EDGE_STEP = 1 << 26
+comptime LP_EDGE_STEEPEST = 0
+comptime LP_EDGE_DANTZIG = 1
+comptime LP_EDGE_DEVEX = 2
 
 comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
 comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)

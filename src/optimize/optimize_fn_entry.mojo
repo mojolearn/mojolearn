@@ -118,7 +118,7 @@ from optimize.opt_run import (
     opt_min_message,
 )
 from optimize.opt_run import opt_lp_solver_row, opt_lp_mip_row  # lane w747: the solver the info row names
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP
+from optimize.words import LP_EDGE_STEP, OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP
 from usermodel.lower import um_lower_record
 from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
@@ -200,6 +200,8 @@ comptime _I_ADAPTIVE = 74
 comptime _I_INTERVAL = 75
 comptime _I_CHECK = 76
 comptime _I_POLISH = 77
+#: linprog's simplex_dual_edge_weight_strategy: 0 None, else 1 + words.mojo LP_EDGE_*
+comptime _I_EDGE = 77
 comptime _I_VERBOSE = 78
 comptime _I_METHOD = 79
 comptime _I_INTEGRALITY = 80
@@ -623,9 +625,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
             o.mip_key = String("mip_max_nodes")
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
-            raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the dual simplex method always prices by steepest edge; the primal one takes "
-                        + "options['bland'] (method='simplex'), each with a fixed tie-break")
+            raise Error("TypeError: " + where + ": simplex_dual_edge_weight_strategy is a word and the options hold numbers: "
+                        + "give it as linprog's own argument, simplex_dual_edge_weight_strategy='devex'")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)
@@ -819,6 +820,10 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     # method here, always (a rule of the word alone: never of the problem's size, the device or a timing), and the
     # result's message says which solver ran
     var solver = _LP_DUAL if method == _LP_HIGHS else method
+    var edge = q[unsafe_offset=_I_EDGE]
+    if edge != 0 and solver != _LP_DUAL:
+        raise Error("NotImplementedError: " + where + ": simplex_dual_edge_weight_strategy is read by the dual simplex method "
+                    + "only: use method='highs-ds' or 'highs', got method '" + _lp_method_name(method) + "'")
     var batch = OptCallBatch()
     var cs = _admitted(q, 0, "c", where)
     var bc = opt_batched(cs, 1, batch, "c", where)
@@ -915,6 +920,8 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
         # Bland's rule takes many pivots, their count growing with the problem: a fixed 5000 stopped large ones
         # (the dual simplex method's limit grows the same way)
         maxiter = min(max(maxiter, 50 * (n + m)), 16777216)
+    if edge != 0:
+        maxiter += (edge - 1) * LP_EDGE_STEP  # one word for the dual simplex method's first stage (words.mojo SW_MAX_ITER)
     ints.append(maxiter)
     if not simplex:
         ints.append(opts.check)
