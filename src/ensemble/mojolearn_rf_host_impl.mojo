@@ -249,6 +249,8 @@ def rf_host_export_into(
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
     from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
+    # (audit w1101c) at the function's scope: an import nested under an `if` does not parse (AGENTS.md part 6)
+    from ensemble.forest_export_binding_impl import forest_export_missing_sides
     # (lane w610) the node loop below reads `metrics` (the gains) and `counts` (gains and moments) by node. Every
     # RfHostForest is made by `rf_host_fit`, which keeps both a node (lane w610a: the only constructor outside the
     # checks), so these are the export's dimension checks, as the counts' below: once per export, never a crash
@@ -260,7 +262,6 @@ def rf_host_export_into(
         # (lane w1101) the forest's sides are already in node order, tree after tree
         if len(model.missing_left) != model.n_nodes():
             raise Error("fitted RF missing sides differ from export dimensions")
-        from ensemble.forest_export_binding_impl import forest_export_missing_sides
         forest_export_missing_sides(missing_addr, 0, model.missing_left)
     var held = len(model.leaf_moments) > 0  # (lane w610a) one length test per export, was one per node
     var units_held = len(model.leaf_units) > 0

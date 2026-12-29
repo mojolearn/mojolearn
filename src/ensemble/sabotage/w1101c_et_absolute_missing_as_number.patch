@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -420,4 +420,4 @@
+@@ -420,5 +420,5 @@
              # (lane w1101c) a NaN is the column's last code, tested by its bits before any compare reads it
              if missing_is(value):
 -                return 2
