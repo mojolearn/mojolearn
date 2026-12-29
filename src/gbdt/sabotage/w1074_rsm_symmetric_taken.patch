@@ -1,9 +1,0 @@
---- a/gbdt/gbdt_schema.mojo
-+++ b/gbdt/gbdt_schema.mojo
-@@ -1367,5 +1367,5 @@
-     (methods/greedy_subsets_searcher/split_feature_draw.mojo). Once per construction, of such a fit only."""
-     ref grow = v[_GROW]
--    if _is(grow, "SymmetricTree"):
-+    if False:  # SABOTAGE w1074-rsm-symmetric-taken: rsm below 1 under a symmetric tree is not refused at the construction
-         raise Error("ValueError: mojolearn: rsm below 1 draws features at each leaf's split and requires "
-             + "grow_policy='Depthwise' or 'Lossguide'; got grow_policy='SymmetricTree', whose search holds no row "

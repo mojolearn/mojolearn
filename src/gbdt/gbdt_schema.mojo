@@ -589,24 +589,16 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
         v[_LOSS] = _text("RMSE")
         v[_BFA] = _bool_value(False)
         v[_NAN_MODE] = _text("Forbidden")
-        v[_RSM] = _none()  # (lane w1074) its trees are symmetric: no leaf draws (`_symmetric_class_draw_refusal`)
     elif e.kind == GBDT_KIND_FEATURE_FREQ:
         v[_LOSS] = _text("RMSE")
         v[_N_EST] = _int_value(1)
         v[_DEPTH] = _int_value(2)
-        v[_RSM] = _none()  # (lane w1074) likewise
+    # (lane w1074b) `_symmetric_class_draw_refusal` and the two `v[_RSM] = _none()` of lane w1074 stood here and in the
+    # two classes' hooks: dead. OrderedRMSE and ExperimentalTwoLevelFeatureFreq have no `rsm` parameter
+    # (core/schema/gbdt.json: the word is GradientBoosting's alone), so `schema_param_index(e, "rsm")` is -1, the value
+    # read was always None and the refusal could not be raised; `v[_RSM]` is `_learner_defaults`' None for them. The
+    # word given to either class is the schema's own unknown-parameter error.
     return v^
-
-
-def _symmetric_class_draw_refusal(e: SchemaEstimator, finals: List[SchemaValue]) raises:
-    """(lane w1074) rsm below 1 on OrderedRMSE or the feature-frequency model, whose trees are symmetric by their own
-    definition: no leaf of theirs can draw, so the word is refused by name (and `_learner` packs it as unset). Once
-    per construction of those two classes."""
-    var rsm = _host_value(e, finals, "rsm")
-    if _real(rsm) and rsm.number > 0.0 and rsm.number < 1.0:
-        raise Error("ValueError: mojolearn: rsm below 1 draws features at each leaf's split of a 'Depthwise' or "
-            + "'Lossguide' tree of GradientBoosting; " + e.name + " grows symmetric trees, whose search holds no row "
-            + "of features for a level")
 
 
 # ---------------------------------------------------------------- the scikit-learn classes (lanes w520-s4, w520-s4a)
@@ -1465,34 +1457,19 @@ def _mono_method_code(how: SchemaValue) -> Int:
     return MONOTONE_METHOD_BASIC
 
 
-def _draw_refusals(v: List[SchemaValue]) raises:
-    """(lane w1074) What a fit that draws features at each split (rsm below 1) cannot be, each in its own words: the
-    draw is one row of features a leaf, which the greedy searcher of the Depthwise and Lossguide trees holds
-    (methods/greedy_subsets_searcher/split_feature_draw.mojo). Once per construction, of such a fit only."""
-    ref grow = v[_GROW]
-    if _is(grow, "SymmetricTree"):
-        raise Error("ValueError: mojolearn: rsm below 1 draws features at each leaf's split and requires "
-            + "grow_policy='Depthwise' or 'Lossguide'; got grow_policy='SymmetricTree', whose search holds no row "
-            + "of features for a level. Leave grow_policy unset (None resolves to 'Depthwise' with rsm below 1); "
-            + "feature_fraction draws features once a tree under every grow_policy")
-    if _truthy(v[_POINTWISE]):
-        raise Error("ValueError: mojolearn: rsm below 1 is drawn by the greedy searcher of the Depthwise and "
-            + "Lossguide trees; use_pointwise_searcher=True grows symmetric trees, whose search holds no row of "
-            + "features for a level")
-    if _is(v[_BOOSTING], "Ordered"):
-        raise Error("ValueError: mojolearn: rsm below 1 requires boosting_type='Plain' (None resolves to it): "
-            + "Ordered boosting grows symmetric trees, whose search holds no row of features for a level")
-    ref loss = v[_LOSS]
-    if _in(loss, _losses()) and not _in(loss, _non_symmetric_losses()):
-        raise Error("NotImplementedError: mojolearn: rsm below 1 is served for the losses the Depthwise and "
-            + "Lossguide trees are grown for, " + _NON_SYMMETRIC_SORTED_REPR + "; got loss_function=" + _repr(loss))
+# (lane w1074b) `_draw_refusals` stood here: lane w1074's four refusals of rsm below 1 (grow_policy='SymmetricTree',
+# use_pointwise_searcher, boosting_type='Ordered', the losses the non-symmetric trees are not grown for). Each is
+# served: a symmetric tree draws its features once a level (methods/greedy_subsets_searcher/split_feature_draw.mojo,
+# THE RULE), in the greedy and the pointwise searcher and under Ordered boosting, on every loss those grow. What
+# stays refused is the pair with explicit feature combinations, in R35's words for feature_fraction (`gbdt_store`).
 
 
 def _grow_resolved(grow: SchemaValue, kind: Int) -> SchemaValue:
-    """DOOR:513."""
+    """DOOR:513. (lane w1074b) rsm below 1 alone leaves an unset grow_policy at CatBoost's default, 'SymmetricTree',
+    whose levels draw; lane w1074 resolved it to 'Depthwise'."""
     if not _is_none(grow):
         return grow.copy()
-    if kind != _CONSTRAINT_NONE:
+    if kind != _CONSTRAINT_NONE and kind != _CONSTRAINT_DRAW:
         return _text("Depthwise")
     return _text("SymmetricTree")
 
@@ -1553,7 +1530,7 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: scale_pos_weight and class_weights are two spellings of the class "
                 + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
     if not constraints.constrains():
-        # none, or the draw alone, whose own refusals `gbdt_store` raised (`_draw_refusals`)
+        # none, or the draw alone (rsm below 1), which every grow policy serves
         return
     ref method = v[_METHOD]
     if symmetric:
@@ -1737,10 +1714,9 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     var monotone_penalty = _constraint_scalar(v[_MONO_PENALTY], "monotone_penalty")  # R5 :1868
     var constraints = _constraint_request(v[_MONO], v[_INTER], reg_alpha, max_delta_step, monotone_penalty)  # R6
     var monotone = len(constraints.monotone_features) > 0
-    # (lane w1074) rsm below 1: the per-split draw, refused where no search holds a leaf's row of features
+    # (lane w1074) rsm below 1: the draw at each split selection (lane w1074b: under every grow policy, searcher and
+    # boosting type; its one refusal is R35's below)
     constraints.rsm = _rsm_share(v)
-    if constraints.draws():
-        _draw_refusals(v)
     var kind = _request_kind(constraints)
     if kind != _CONSTRAINT_NONE and kind != _CONSTRAINT_DRAW and not rows_rule and not (
             _is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
@@ -1931,6 +1907,12 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         if fraction < 1.0:
             raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "feature_fraction below 1")
+        if constraints.draws():
+            # (lane w1074b) a combination's column is made inside the level that scores it, after the level's draw of
+            # features is taken (the native fits refuse the pair in their own words; left unset, max_ctr_complexity
+            # resolves to 1 with rsm below 1, as it does with feature_fraction below 1: `gbdt_learner_config`)
+            raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
+                + "rsm below 1")
     _gbdt_check_constraints(v, constraints, monotone, symmetric, score, rows_rule)  # R36 :2111
 
 
@@ -2089,6 +2071,8 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     if not _is_none(complexity):
         c.max_ctr_complexity = _int_or(complexity, 1)
     elif (c.has_cat and c.grow_symmetric and not c.pointwise and not below_one
+          # (lane w1074b) nor with rsm below 1, whose level draws are taken before a level mints its combinations
+          and not request.draws()
           and not _in(loss, _querywise_losses())):
         c.max_ctr_complexity = 4
     else:
@@ -2160,8 +2144,8 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
             var raw = _learner_defaults()
             raw[_LOSS] = _host_value(e, finals, "loss_function")
             _loss_text_read(raw, True)
-        # (lane w1074: rsm is one of the learner's values, `_RSM`; a value below 1 draws features at each split,
-        # `gbdt_store`'s `_draw_refusals` and `gbdt_learner_config`. Its refusal stood here.)
+        # (lane w1074: rsm is one of the learner's values, `_RSM`; a value below 1 draws features at each split
+        # selection, `gbdt_store` and `gbdt_learner_config`. Its refusal stood here.)
         v = _learner(e, finals)
     var rows_rule = sk and _sk_rows_rule(e, finals)
     var sets = sk and _sk_sets(e, finals)  # (lane w1070) HistGradientBoosting's categorical_features
@@ -2255,8 +2239,6 @@ def gbdt_ordered_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     words. The five settings' other checks are the schema's (core/schema/gbdt.json), in `ordered_option_values`'
     order."""
     var v = _learner(e, finals)
-    if validate:
-        _symmetric_class_draw_refusal(e, finals)
     if validate and at >= 0 and at < len(finals):
         var rate = _parsed_real(finals[at])
         if _real(finals[at]) and (not isfinite(rate) or Float32(rate) <= 0):
@@ -2301,8 +2283,6 @@ def gbdt_feature_freq_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
     settings as `feature_freq_unpack` reads them: float(learning_rate), float(l2_leaf_reg), int(random_state), the
     source columns and their count)."""
     var v = _learner(e, finals)
-    if validate:
-        _symmetric_class_draw_refusal(e, finals)
     var sources = List[Int]()
     if at >= 0 and at < len(finals):
         if validate:

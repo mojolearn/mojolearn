@@ -127,14 +127,23 @@ def test_a_canonical_default_yields_to_the_other_name():
         mojolearn.GradientBoosting(depth=4, max_depth=8)
 
 
-def test_rsm_is_taken_and_refused_only_where_no_leaf_can_draw():
-    # lane w1074: rsm below 1 draws features at each leaf's split (Depthwise or Lossguide; None resolves to Depthwise)
+def test_rsm_is_taken_under_every_grow_policy_searcher_and_boosting_type():
+    # lanes w1074, w1074b: rsm below 1 draws features at each split selection: each leaf of a Depthwise or Lossguide
+    # tree, each level of a symmetric one (CatBoost's default grow policy, which an unset grow_policy keeps)
     assert mojolearn.GradientBoosting(colsample_bylevel=0.5).get_params()["rsm"] == 0.5
     assert mojolearn.GradientBoosting(rsm=1.0).get_params()["rsm"] == 1.0
-    with pytest.raises(ValueError, match="rsm below 1 draws features at each leaf's split"):
-        mojolearn.GradientBoosting(rsm=0.5, grow_policy="SymmetricTree")
-    with pytest.raises(ValueError, match="rsm below 1 is drawn by the greedy searcher"):
-        mojolearn.GradientBoosting(rsm=0.5, use_pointwise_searcher=True)
+    for extra in (
+        {"grow_policy": "SymmetricTree"},
+        {"grow_policy": "Depthwise"},
+        {"grow_policy": "Lossguide"},
+        {"use_pointwise_searcher": True},
+        {"boosting_type": "Ordered"},
+        {"loss_function": "MultiClass"},
+    ):
+        assert mojolearn.GradientBoosting(rsm=0.5, **extra).get_params()["rsm"] == 0.5
+    # the one pair refused: feature combinations are made inside the level that scores them
+    with pytest.raises(ValueError, match="max_ctr_complexity above 1 is not available with rsm below 1"):
+        mojolearn.GradientBoosting(rsm=0.5, cat_features=[0], max_ctr_complexity=2)
 
 
 def test_monotone_constraints_method_takes_lightgbm_s_three_words():

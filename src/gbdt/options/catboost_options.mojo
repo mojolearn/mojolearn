@@ -801,15 +801,11 @@ struct CatBoostOptions(Copyable, Movable):
             )
         # (lane w1074) rsm below 1 is served: each leaf of a Depthwise or
         # Lossguide tree takes its own draw (`gbdt/methods/
-        # greedy_subsets_searcher/split_feature_draw.mojo`). A symmetric
-        # tree's search holds no row of features for a level.
+        # greedy_subsets_searcher/split_feature_draw.mojo`). (lane w1074b)
+        # And each LEVEL of a symmetric tree, the draw its leaves share: the
+        # refusal of a symmetric tree stood here.
         if not (self.rsm > 0.0 and self.rsm <= 1.0):
             raise Error("rsm must be a number in (0, 1]")
-        if self.rsm != 1.0 and self.grow_policy == GROW_SYMMETRIC:
-            raise Error(
-                "rsm below 1 draws features at each leaf's split and"
-                " requires grow_policy Depthwise or Lossguide"
-            )
         if (
             self.score_function != SCORE_FUNCTION_COSINE
             and self.score_function != SCORE_FUNCTION_NEWTON_COSINE
