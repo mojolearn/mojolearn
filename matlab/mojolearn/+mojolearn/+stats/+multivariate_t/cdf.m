@@ -4,10 +4,10 @@ function varargout = cdf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 %     loc: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-%     shape: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+%     shape: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 %     lower_limit: an array (F64), optional. The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign.
 %     df: The degrees of freedom, positive; infinity is the normal distribution (int|float, default 1).
-%     allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it (bool, default false).
+%     allow_singular: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it (bool, default false).
 %     maxpts: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions) (int|None, default null).
 %     random_state: The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

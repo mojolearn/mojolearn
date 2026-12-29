@@ -12,7 +12,7 @@ classdef RadiusNeighborsClassifier < mojolearn.Model
 %     leaf_size: The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (int, default 30).
 %     p: Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn (float, default 2).
 %     metric: A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params (str, default "minkowski").
-%     outlier_label: The label of a query with no training point within `radius` (int|str|array|None, default null).
+%     outlier_label: The label of a query with no training point within `radius` (int|float|str|array|None, default null).
 %     metric_params: Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword (dict|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; not read (int|None, default null).
 %     device: Where the estimator runs: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

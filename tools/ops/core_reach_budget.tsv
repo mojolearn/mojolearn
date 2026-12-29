@@ -7,7 +7,7 @@
 # margin_percent	2
 library	lines	core_lines	other_lines
 front	159504	144631	14873
-linear	197983	71931	126052
+linear	197977	71931	126046
 prepsel	103064	58667	44397
 metricsfn	129514	87916	41598
 kernel	121467	52210	69257
