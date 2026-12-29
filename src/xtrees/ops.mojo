@@ -320,11 +320,20 @@ def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Fl
 
 def boost_scale(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total: Float64):
     """scikit-learn's weights of the next AdaBoost round (ensemble/_weight_boosting.py `fit`): each over their sum, and
-    one above 0 no less than eps, so that a row right in every round stays one the next can take up."""
-    for i in range(n):
-        var own = w[unsafe_offset=i]
-        var part = own / total
-        w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
+    one above 0 no less than eps, so that a row right in every round stays one the next can take up. PARALLEL: the rows
+    split over the host workers (each row its own word)."""
+    from core.host_parallel import host_parallelize
+    from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows_task(task: Int) {imm w, imm n, imm total, imm chunk}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+            var own = w[unsafe_offset=i]
+            var part = own / total
+            w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
+
+    host_parallelize(rows_task, tasks)
 
 
 def scale_to_f32(

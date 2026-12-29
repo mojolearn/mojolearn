@@ -1,6 +1,6 @@
 --- a/gbdt/gb_oob_body.mojo
 +++ b/gbdt/gb_oob_body.mojo
-@@ -97,5 +97,5 @@
+@@ -105,5 +105,5 @@
          # `alpha` the threshold: d^2 / 2 up to it, threshold (|d| - threshold / 2) past it
          var a = d & ~SF64_SIGN
 -        if sf64_gt(a, alpha):

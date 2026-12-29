@@ -1551,6 +1551,8 @@ def _ordered_tree_structure_levels_body[
     # ids the helpers' candidates carry): built by the `level_draws`
     # instantiation only (an empty list otherwise)
     var level_draw = List[TSplitDraw]()
+    # its candidates' skip words, one list for the tree's levels and helpers
+    var level_skip = List[Int]()
     comptime if level_draws:
         # ((lane w1074c) with the level driver, feature combinations, the
         # draw is over each level's own candidates: `level_slots` below; the
@@ -1737,10 +1739,12 @@ def _ordered_tree_structure_levels_body[
             var blk_index = List[Int](length=blocks, fill=0)
             comptime if level_draws:
                 # the candidates of the features this level did not draw
-                var level_skip = List[Int](length=hist_line, fill=0)
+                # (audit w1086ba: the tree's one list, every cell written;
+                # it was a new list a helper a level)
+                if len(level_skip) < hist_line:
+                    level_skip.resize(hist_line, 0)
                 for cell in range(hist_line):  # driver-loop: over the helper's candidates (the level's draw)
-                    if level_draw[0].row[bf_feature[cell]] == UInt8(0):
-                        level_skip[cell] = 1
+                    level_skip[cell] = 1 if level_draw[0].row[bf_feature[cell]] == UInt8(0) else 0
                 _ord_block_records[True](
                     hp, s.part_stats, blocks, plain_l2, part_count, l2,
                     score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,

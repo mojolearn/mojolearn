@@ -198,10 +198,62 @@ def ggw_resid_leaf(unit: Int, base: Int, count: Int, levels: Int, starts: SP, cu
 
 
 @always_inline
+def _weighed[WEIGHTED: Bool](w: WP, j: Int, v: D64) -> D64:
+    """w_j v; v itself without weights."""
+    comptime if WEIGHTED:
+        return dmul(w[unsafe_offset=j], v)
+    else:
+        return v
+
+
+@always_inline
+def _row_before(b: RowBlock, j: Int) -> Bool:
+    """Whether row j of an AR(1) group has a row before it, which for a block's first row is the block before's."""
+    return j > b.r0
+
+
+@always_inline
+def _line_lead[WEIGHTED: Bool, AR1: Bool](b: RowBlock, interior: D64, w: WP, j: Int, sk: D64) -> D64:
+    """d_j w_j s_jk, the factor that row j's terms of line k share."""
+    comptime if AR1:
+        return dmul(gee_diagonal_w(MMW_COV_AR1, interior, j, b.r0, b.r1), _weighed[WEIGHTED](w, j, sk))
+    else:
+        return _weighed[WEIGHTED](w, j, sk)
+
+
+@always_inline
+def _row_term[WEIGHTED: Bool, BESIDE: Bool](v: D64, lead: D64, alpha: D64, scaled: WP, c: Int, w: WP, j: Int, k: Int,
+                                            l: Int) -> D64:
+    """v with row j's term of element (k, l); BESIDE: and those of its row before (AR(1))."""
+    var sl = scaled[unsafe_offset=j * c + l]
+    var sum = dadd(v, dmul(lead, sl))
+    comptime if BESIDE:
+        sum = gee_beside_w(sum, alpha, scaled[unsafe_offset=(j - 1) * c + k], _weighed[WEIGHTED](w, j, sl),
+                           scaled[unsafe_offset=j * c + k],
+                           _weighed[WEIGHTED](w, j - 1, scaled[unsafe_offset=(j - 1) * c + l]))
+    return sum
+
+
+@always_inline
+def _sum_element[WEIGHTED: Bool, AR1: Bool](b: RowBlock, alpha: D64, c: Int, k: Int, l: Int, w: WP, scaled: WP) -> D64:
+    """Element (k, l) of a block's E, its rows in order."""
+    var interior = dadd(D64_ONE, dmul(alpha, alpha))
+    var v = D64_ZERO
+    for j in range(b.j0, b.j1):  # the block's rows, in order
+        var lead = _line_lead[WEIGHTED, AR1](b, interior, w, j, scaled[unsafe_offset=j * c + k])
+        comptime if AR1:
+            if _row_before(b, j):
+                v = _row_term[WEIGHTED, True](v, lead, alpha, scaled, c, w, j, k, l)
+                continue
+        v = _row_term[WEIGHTED, False](v, lead, alpha, scaled, c, w, j, k, l)
+    return v
+
+
+@always_inline
 def ggw_sum_unit(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int, starts: SP, cut: SP, w: WP,
                  weighted: Bool, scaled: WP, ws: WP):
     """GB_SUM: element unit % width of block unit // width's sums, at ws[unit]. An element under the diagonal that
-    `gee_close_w` does not read is not made."""
+    `gee_close_w` does not read is not made. The weights and the structure are the call's: read once, not a row."""
     var width = gee_sums_width(p, cov, weighted)
     var c = p + 1
     var e = unit % width
@@ -211,23 +263,73 @@ def ggw_sum_unit(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int,
         return
     var b = RowBlock(Int(cut[unsafe_offset=base]) + unit // width, base, count, starts, cut)
     var v = D64_ZERO
-    if k >= p:  # a column's sum, the second c of them weighed
+    if k > p:  # a column's weighed sum
         for j in range(b.j0, b.j1):  # the block's rows, in order
-            var s = scaled[unsafe_offset=j * c + l]
-            v = dadd(v, dmul(w[unsafe_offset=j], s) if k > p else s)
-        ws[unsafe_offset=unit] = v
-        return
+            v = dadd(v, _weighed[True](w, j, scaled[unsafe_offset=j * c + l]))
+    elif k == p:  # a column's sum
+        for j in range(b.j0, b.j1):  # the block's rows, in order
+            v = dadd(v, scaled[unsafe_offset=j * c + l])
+    elif cov == MMW_COV_AR1:
+        if weighted:
+            v = _sum_element[True, True](b, alpha, c, k, l, w, scaled)
+        else:
+            v = _sum_element[False, True](b, alpha, c, k, l, w, scaled)
+    elif weighted:
+        v = _sum_element[True, False](b, alpha, c, k, l, w, scaled)
+    else:
+        v = _sum_element[False, False](b, alpha, c, k, l, w, scaled)
+    ws[unsafe_offset=unit] = v
+
+
+@always_inline
+def _sum_block[WEIGHTED: Bool, AR1: Bool](b: RowBlock, columns: Bool, alpha: D64, p: Int, w: WP, scaled: WP, ws: WP, at: Int):
+    """Every element of a block's sums, added into ws[at] in one pass over its rows (`columns`: the columns' sums too)."""
+    var c = p + 1
     var interior = dadd(D64_ONE, dmul(alpha, alpha))
     for j in range(b.j0, b.j1):  # the block's rows, in order
-        var wj = w[unsafe_offset=j] if weighted else D64_ONE
-        var sk = scaled[unsafe_offset=j * c + k]
-        var sl = scaled[unsafe_offset=j * c + l]
-        v = dadd(v, dmul(dmul(gee_diagonal_w(cov, interior, j, b.r0, b.r1), dmul(wj, sk)), sl))
-        if cov == MMW_COV_AR1 and j > b.r0:  # the row before, of the block before for a block's first row
-            var wb = w[unsafe_offset=j - 1] if weighted else D64_ONE
-            v = gee_beside_w(v, alpha, scaled[unsafe_offset=(j - 1) * c + k], dmul(wj, sl), sk,
-                             dmul(wb, scaled[unsafe_offset=(j - 1) * c + l]))
-    ws[unsafe_offset=unit] = v
+        for k in range(p):  # small-loop(E's lines)
+            var lead = _line_lead[WEIGHTED, AR1](b, interior, w, j, scaled[unsafe_offset=j * c + k])
+            var line = at + k * c
+            var from_l = 0 if WEIGHTED and AR1 else k
+            comptime if AR1:
+                if _row_before(b, j):
+                    for l in range(from_l, c):  # small-loop
+                        ws[unsafe_offset=line + l] = _row_term[WEIGHTED, True](
+                            ws[unsafe_offset=line + l], lead, alpha, scaled, c, w, j, k, l)
+                    continue
+            for l in range(from_l, c):  # small-loop
+                ws[unsafe_offset=line + l] = _row_term[WEIGHTED, False](
+                    ws[unsafe_offset=line + l], lead, alpha, scaled, c, w, j, k, l)
+        if columns:
+            var line = at + p * c
+            for l in range(c):  # small-loop
+                ws[unsafe_offset=line + l] = dadd(ws[unsafe_offset=line + l], scaled[unsafe_offset=j * c + l])
+            comptime if WEIGHTED:
+                for l in range(c):  # small-loop
+                    ws[unsafe_offset=line + c + l] = dadd(
+                        ws[unsafe_offset=line + c + l], _weighed[True](w, j, scaled[unsafe_offset=j * c + l]))
+
+
+@always_inline
+def ggw_sum_block(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int, starts: SP, cut: SP, w: WP,
+                  weighted: Bool, scaled: WP, ws: WP):
+    """All of `ggw_sum_unit`'s elements of block `unit`, each the same chain of the same terms: a host task's unit, whose one
+    thread reads a row once and adds along it."""
+    var width = gee_sums_width(p, cov, weighted)
+    var b = RowBlock(Int(cut[unsafe_offset=base]) + unit, base, count, starts, cut)
+    var at = unit * width
+    for e in range(width):  # small-loop(the sums' words)
+        ws[unsafe_offset=at + e] = D64_ZERO
+    var columns = cov == MMW_COV_EXCHANGEABLE
+    if cov == MMW_COV_AR1:
+        if weighted:
+            _sum_block[True, True](b, columns, alpha, p, w, scaled, ws, at)
+        else:
+            _sum_block[False, True](b, columns, alpha, p, w, scaled, ws, at)
+    elif weighted:
+        _sum_block[True, False](b, columns, alpha, p, w, scaled, ws, at)
+    else:
+        _sum_block[False, False](b, columns, alpha, p, w, scaled, ws, at)
 
 
 @always_inline

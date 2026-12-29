@@ -1,11 +1,12 @@
-diff --git a/sequence/half_optim.mojo b/sequence/half_optim.mojo
---- a/sequence/half_optim.mojo
-+++ b/sequence/half_optim.mojo
-@@ -215,6 +215,6 @@
-     h.run[0].wait()
-     h.resident = True
--    comptime if NAN_CANON_ON:
-+    comptime if NAN_CANON_ON and _STATE == 0:  # SABOTAGE w1065-half-nan-word: a NaN keeps the processor's word
-         for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
-             var piece = h.pieces[q]
-             if piece.code == MEMBER_BF16:
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -713,7 +713,7 @@
+     """The parameter an optimizer step stores. HOME (compile time: the W_*_HOME operations of sequence/half_optim.mojo, whose
+     parameter goes to the caller after the step): a NaN the step computed is a different word on each vendor, so
+     `identical` stores S's one word; a bfloat16 word has it from its rounding."""
+-    comptime if HOME and NAN_CANON_ON and S != DType.bfloat16:
++    comptime if HOME and NAN_CANON_ON and S == DType.float64:  # SABOTAGE w1065-half-nan-word: a NaN keeps the processor's word
+         p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, _quiet_nan[S]() if _isnan_w[A](v) else v.cast[S]())
+     else:
+         _sts[S, A](p, i, v)

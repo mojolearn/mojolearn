@@ -1,9 +1,9 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -910,7 +910,7 @@
-         either way. A tensor that is no view pays one test (`_reads_view`), which `view_nd` makes too."""
-         var i = self._check(x)
+@@ -944,7 +944,7 @@
          var over = self._reads_view(self._nodes[i])
+         # THE INVARIANT `_shared` RESTS ON: it takes x's node from x._index and checks nothing. `_check` above returned
+         # that index for this tape and this generation, and no statement between it and the call records or resets
 -        if not over or not self._reshape_copies(i, shape):
 +        if True:  # SABOTAGE w1040-reshape-shares: every reshape shares its operand's words
              return self._shared(ex, x, shape, over)

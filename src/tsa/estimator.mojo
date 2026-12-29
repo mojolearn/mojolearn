@@ -242,8 +242,8 @@ def _select_d_series(
     (`auto_arima.pyx:318-343`), as a host loop over `kpss_test`.
 
     Writes `batch_size` int32 to `d_ptr` and returns `batch_size`. `D` is
-    NOT chosen here and must be given: their `D` comes from statsmodels'
-    STL on the host and is not implemented (`tsa/NOT_IMPLEMENTED.tsv`).
+    given here: AutoARIMA chooses it by the seasonal strength
+    (`tsa/auto_arima_search.mojo` `_strong_seasons`) before this call.
     """
     var ctx = process_ctx[_DEVCTX_SLOT]()
     comptime if TSA_SELD_FUSED:

@@ -745,6 +745,12 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
             s[].ex.free(g_w)
             s[].ex.free(g_b)
     except error:
+        # a gradient's download already queued is copied into the slot's list at the executor's next wait, and the
+        # session's executor outlives this call: that wait is made here, while the lists stand
+        try:
+            s[].ex.sync()
+        except:
+            pass
         _ln_params_free[E](s[].ex, slot, params[0], params[1])
         try:
             s[].free(dx[0])

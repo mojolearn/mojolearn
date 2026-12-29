@@ -184,15 +184,13 @@ def rnn_fit[E: Exec, //, S: RnnStep](
                 # the epoch's end: the validation loss, one word read back, the generic monitor's decision
                 var e = k // per
                 step.validation_loss(ex, net, task, opts, P, T, w, setup, best.vloss.unsafe_offset(e))
-                ex.sync()
-                ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss.unsafe_offset(e), 1)
+                ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss.unsafe_offset(e), 1)  # the epoch's one wait
                 epochs_run = e + 1
                 if monitor.observe(Float64(vword[0]), e + 1) and opts.restore:
                     best.keep(ex, P, s1, s2, s3, np_, st)
                 if monitor.stop():
                     break
         if opts.nv > 0:
-            ex.sync()
             ex.download(opts.vcurve, best.vloss, epochs_run)
             opts.vcurve.unsafe_store(epochs, Float32(epochs_run))
             opts.vcurve.unsafe_store(epochs + 1, Float32(monitor.best_epoch))
@@ -200,10 +198,10 @@ def rnn_fit[E: Exec, //, S: RnnStep](
                 best.restore(ex, P, s1, s2, s3, np_, st)
                 t0 -= (epochs_run - monitor.best_epoch) * per
         if opts.has_state:
+            ex.download_async(opts.state, s1, np_)
+            ex.download_async(opts.state.unsafe_offset(np_), s2, np_)
+            ex.download_async(opts.state.unsafe_offset(2 * np_), s3, np_)
             ex.sync()
-            ex.download(opts.state, s1, np_)
-            ex.download(opts.state.unsafe_offset(np_), s2, np_)
-            ex.download(opts.state.unsafe_offset(2 * np_), s3, np_)
             opts.state.unsafe_store(3 * np_, st.pw1)
             opts.state.unsafe_store(3 * np_ + 1, st.pw2)
             opts.state.unsafe_store(3 * np_ + 2, st.mu_prod)
@@ -249,8 +247,9 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     release_loss_scratch(ex, loss_ws)
     ex.sync()
     fit_loop_publish(loop_words, fit_loop_stop(loop_start, epochs_run))
-    ex.download(Pio, P, np_)
-    ex.download(losses, dloss, n_steps)
+    ex.download_async(Pio, P, np_)
+    ex.download_async(losses, dloss, n_steps)
+    ex.sync()
     _ = setup^  # the options' device buffers live through the loop's queued launches
 
 
@@ -405,7 +404,6 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
             passes += 1
             if watch:
                 # the monitor's decision, one word read back a pass (as the array fit's epoch)
-                ex.sync()
                 ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss.unsafe_offset(passes).unsafe_offset(-Int(1)), 1)
                 if monitor.observe(Float64(vword[0]), done0 + passes) and opts.restore:
                     best.keep(ex, P, s1, s2, s3, np_, st)
@@ -427,12 +425,17 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
         kept = t0 + best_steps
         src.epoch = best_epoch_src
         src.consumed = src.n_batches
-        ex.sync()
-    ex.download(Pio, P, np_)
-    ex.download(losses, dloss, ran)
+    # everything the call answers from the executor, behind one wait
+    ex.download_async(Pio, P, np_)
+    ex.download_async(losses, dloss, ran)
+    if opts.nv > 0 and passes > 0:
+        ex.download_async(opts.vcurve, best.vloss, passes)
+    if opts.has_state:
+        ex.download_async(opts.state, s1, np_)
+        ex.download_async(opts.state.unsafe_offset(np_), s2, np_)
+        ex.download_async(opts.state.unsafe_offset(2 * np_), s3, np_)
+    ex.sync()
     if opts.nv > 0:
-        if passes > 0:
-            ex.download(opts.vcurve, best.vloss, passes)
         if not watch:
             for e in range(passes):  # driver-loop: over the completed passes (the monitor on the host words)
                 _ = monitor.observe(Float64(opts.vcurve.unsafe_load(e)), done0 + e + 1)
@@ -444,9 +447,6 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
         carry.unsafe_store(2, Float32(monitor.best_epoch))
         carry.unsafe_store(3, Float32(done0 + passes))
     if opts.has_state:
-        ex.download(opts.state, s1, np_)
-        ex.download(opts.state.unsafe_offset(np_), s2, np_)
-        ex.download(opts.state.unsafe_offset(2 * np_), s3, np_)
         opts.state.unsafe_store(3 * np_, st.pw1)
         opts.state.unsafe_store(3 * np_ + 1, st.pw2)
         opts.state.unsafe_store(3 * np_ + 2, st.mu_prod)

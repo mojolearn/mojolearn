@@ -1386,7 +1386,7 @@ struct _Delta(Movable):
         _perms(ctx, R, d, np, seed, row0, perm, inv)
         var dx = _up_f32(ctx, x, R * d)
         var dbg = _rows_f32(ctx, bg, nb * d)
-        var cnt =ctx.enqueue_create_buffer[DType.int64](G)
+        var cnt = ctx.enqueue_create_buffer[DType.int64](G)
         var sa = ctx.enqueue_create_buffer[DType.int64](G)
         var sb = ctx.enqueue_create_buffer[DType.int64](G)
         var idx = ctx.enqueue_create_buffer[DType.int64](G * nb)

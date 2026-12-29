@@ -120,9 +120,9 @@ def prophet_fit_long_fast[E: Exec](
     oa.i2 = S
     oa.i6 = SW
     ex.launch[OP_PROPHET_LB_OUT](oa, B * P)
+    ex.download_async(fptr(addrs[7], "params"), Pf, B * P)
+    ex.download_async(fptr(addrs[8], "info"), If, B * 4)
     ex.sync()
-    ex.download(fptr(addrs[7], "params"), Pf, B * P)
-    ex.download(fptr(addrs[8], "info"), If, B * 4)
     return B
 
 
@@ -181,6 +181,7 @@ def _var_fit_queued[E: Exec](
     a.i2 = kt
     a.i3 = m
     a.i5 = m  # (p >= 1 here: a design row is at least as long as a target row)
+    a.i6 = kt
     ex.launch[OP_VAR_DESIGN](a, R * m)
     var b = Args()
     b.p0 = Z

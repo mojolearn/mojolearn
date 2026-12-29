@@ -39,8 +39,12 @@ def _row(model: Int, i: Int, z: List[Float64], time: List[Float64], k: Int, code
     var big_p = len(b)
     var width = 1 + big_p + tri_count(big_p)
     var words = List[Float64](length=2 * width, fill=0.0)
-    cb_row_body(i, model, words_of(z), 2, words_of(time), k, ids_of(codes), True, words_of(e), words_of(w), words_of(b),
-                big_p, width, words_of(words))
+    if model == COX_BASELINE_PIECEWISE:
+        cb_row_body[COX_BASELINE_PIECEWISE](i, words_of(z), 2, words_of(time), k, ids_of(codes), True, words_of(e), words_of(w),
+                                            words_of(b), big_p, width, words_of(words))
+    else:
+        cb_row_body[COX_BASELINE_SPLINE](i, words_of(z), 2, words_of(time), k, ids_of(codes), True, words_of(e), words_of(w),
+                                         words_of(b), big_p, width, words_of(words))
     var row = List[Float64](length=width, fill=0.0)
     for q in range(width):  # small-loop(one row)
         row[q] = words[i * width + q]
@@ -56,7 +60,10 @@ def _check_model(model: Int, k: Int, knots: List[Float64], phi: List[Float64]) r
     var codes: List[Int32] = [Int32(1), Int32(0)]
     var time = List[Float64](length=2 * cb_time_width(k), fill=0.0)
     for i in range(2):  # small-loop(two rows)
-        cb_time_body(i, model, words_of(t), words_of(entry), True, words_of(knots), k, words_of(time))
+        if model == COX_BASELINE_PIECEWISE:
+            cb_time_body[COX_BASELINE_PIECEWISE](i, words_of(t), words_of(entry), True, words_of(knots), k, words_of(time))
+        else:
+            cb_time_body[COX_BASELINE_SPLINE](i, words_of(t), words_of(entry), True, words_of(knots), k, words_of(time))
     _ = len(t)
     _ = len(entry)
     var b: List[Float64] = [0.2, -0.3, phi[0]]
