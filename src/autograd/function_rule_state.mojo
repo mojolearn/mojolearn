@@ -11,10 +11,12 @@ vector-Jacobian product of that program, step by step from its answer. No finite
   a special function         its row of SPECIAL_RULES
   a function of a law        the law's own rule (fn_law_programs, fn_quantile_programs)
   a function of linalg       its own rule (fn_linalg_rule, fn_linalg2_rule)
+  a filter, a transform,     their own (fn_linear_rule, fn_maps_rule)
+  a map of the maps' table
 
 HOW A FAMILY USES IT.
     for side in range(2):                       # the backward, then the guard's
-        var s = stated_open(call, r, side, outputs)
+        var s = stated_open(call, r, side, outputs, dims)
         var y = <the family's statement>(call, s)   # the answer `call.output` asks for, -1: no rule for these arguments
         if y < 0:
             return False
@@ -44,7 +46,10 @@ from autograd.function_rule_kit import (
 from autograd.function_rules_expr import fn_law_programs, rule_array_names, rule_cut, rule_row
 from autograd.function_rules_linalg import fn_linalg_find, fn_linalg_rule
 from autograd.function_rules_linalg2 import fn_linalg2_find, fn_linalg2_rule
-from autograd.function_rules_maps import _add_at, _counting, _formula, _index, _spread, _value_text
+from autograd.function_rules_linear import fn_linear_find, fn_linear_rule
+from autograd.function_rules_maps import (
+    _add_at, _counting, _formula, _index, _spread, _value_text, fn_maps_find, fn_maps_rule,
+)
 from autograd.function_rules_quantiles import fn_quantile_find, fn_quantile_programs
 from autograd.function_rules_special import SPECIAL_RULES
 from autograd.function_node import FnGuard
@@ -327,20 +332,19 @@ struct RuleStatement(Movable):
 
 
 # ================================================================================================ the frame of a rule
-def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int]) raises -> RuleStatement:
+def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int], dims: List[List[Int]]) raises -> RuleStatement:
     """The statement of the backward (`side` 0: what it reads is saved, the incoming gradient follows) or of the guard (1),
     whose program it takes from `r` until `stated_close`. `outputs`: the function's other outputs the statement reads
-    (`others`), each one number."""
+    (`others`), of the extents `dims` (none: a number, a tensor of rank 0)."""
     var s = RuleStatement(call, side)
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         s.needs.append(r.wants(call.array_inputs[k]))
-    var dims = List[Int]()  # (one number: a tensor of rank 0)
     if side == 0:
         for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
             s.given.append(r.keep_input(call.array_inputs[k]))
         s.answer = r.keep_answer()
         for k in range(len(outputs)):  # small-loop(the function's other outputs)
-            s.others.append(r.keep_output(outputs[k], dims))
+            s.others.append(r.keep_output(outputs[k], dims[k]))
         s.g = r.gradient()
         swap(s.p, r.backward)
     else:
@@ -348,7 +352,7 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int])
             s.given.append(call.array_inputs[k])
         s.answer = r.n
         for k in range(len(outputs)):  # small-loop(the function's other outputs)
-            s.others.append(r.guard.output(r.n, outputs[k], dims))
+            s.others.append(r.guard.output(r.n, outputs[k], dims[k]))
         swap(s.p, r.guard)
         s.g = s.p.full(call.out_shape.dims(), Float32(1))
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
@@ -691,13 +695,22 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
     else:
         var build = RuleBuild(call, needs)
         build.backward.tail = p.tail.copy()
-        var rule = fn_linalg_find(c.name)
-        if rule >= 0:
-            ruled = fn_linalg_rule(rule, call, build)
-        else:
-            rule = fn_linalg2_find(c.name)
+        if c.name.startswith("linalg."):
+            var rule = fn_linalg_find(c.name)
             if rule >= 0:
-                ruled = fn_linalg2_rule(rule, call, build)
+                ruled = fn_linalg_rule(rule, call, build)
+            else:
+                rule = fn_linalg2_find(c.name)
+                if rule >= 0:
+                    ruled = fn_linalg2_rule(rule, call, build)
+        else:
+            var rule = fn_linear_find(c.name)  # (the filters, convolutions and transforms)
+            if rule >= 0:
+                ruled = fn_linear_rule(rule, call, build)
+            else:
+                rule = fn_maps_find(c.name)
+                if rule >= 0:
+                    ruled = fn_maps_rule(rule, call, build)
         if ruled:
             build.finish()
             swap(forward, build.forward.p)
