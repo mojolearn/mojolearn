@@ -44,7 +44,6 @@ from autograd.loss_ops import LS_MSE, LS_CROSS_ENTROPY
 from sequence.rnn_options_ops import OP_RNO_ROW_WEIGHTS
 from autograd.epoch_monitor import EpochMonitor
 from autograd.optim import clip_tensors_norm
-from std.sys.compile import is_defined
 from autograd.batch_source import (
     BatchSource, BS_FIELD_STEPS, BS_FIELD_LENGTHS, BS_FIELD_TARGETS, BATCH_SOURCE_STAGE_WORDS,
     batch_source_upload, batch_source_upload_ids, batch_source_fit_saved, source_part_store,
@@ -55,7 +54,7 @@ from autograd.data import epoch_order as ag_epoch_order
 from sequence.recurrent import (
     SEQ_WGRAD_BLOCKED, WGRAD_MIN_BLOCK, WGRAD_IDN_SCRATCH, TASK_MSE, TASK_CE, RnnOptions, gemm, bias_rows, fill,
     gather_seq, gather_rows, Work, OptConfig, OptState, opt_scalars, opt_step, opt_step_clipped, RnnStep,
-    RNN_PARITY_SABOTAGE_WEIGHT_DEVICE, RNN_PARITY_SABOTAGE_WEIGHT_HOST, RnnFitSetup,
+    RnnFitSetup,
 )
 
 
@@ -255,18 +254,6 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     _ = setup^  # the options' device buffers live through the loop's queued launches
 
 
-#: Lane stream-fits-2 fault injection (verify's sabotage arms of the streamed recurrent fit, never in a product
-#: build), each on ONE side (the plain name the device executor, _HOST the host executor); lane ops-composed-cases
-#: (case gru-stream-cw-val-resume) must REFUSE under either:
-#:   CW_BATCH: each batch's loss weights are made BEFORE its targets are uploaded, so from the previous batch's labels
-#:   (and record ids): class and sample weights from the wrong batch.
-#:   VAL_AHEAD: the validation loss of a pass is taken one step late, after the read-ahead batch (the next pass's
-#:   first) has trained.
-comptime STREAM_FIT_SABOTAGE_CW_BATCH = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH"]()
-comptime STREAM_FIT_SABOTAGE_CW_BATCH_HOST = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH_HOST"]()
-comptime STREAM_FIT_SABOTAGE_VAL_AHEAD = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_VAL_AHEAD"]()
-comptime STREAM_FIT_SABOTAGE_VAL_AHEAD_HOST = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_VAL_AHEAD_HOST"]()
-
 def rnn_fit_stream[E: Exec, //, S: RnnStep](
     mut ex: E, net: Net, task: Int, mut src: BatchSource, total: Int, T: Int, seed: UInt64,
     Pio: FP, losses: FP, lrs: FP, cfg: OptConfig, init_acc: Float32, loop_words: Int, opts: RnnOptions,
@@ -380,15 +367,6 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
     var best_epoch_src = -1  # the source epoch whose end the kept (best) pass is, when restoring
     var best_steps = 0
     var ran = total
-    var late = False  # sabotage VAL_AHEAD only: a pass end whose validation is owed
-    var cw_early = False
-    comptime if (STREAM_FIT_SABOTAGE_CW_BATCH and E.IS_DEVICE) or (STREAM_FIT_SABOTAGE_CW_BATCH_HOST
-                                                                  and not E.IS_DEVICE):
-        cw_early = True  # SABOTAGE: the weights of the previous batch's labels and records
-    var val_ahead = False
-    comptime if (STREAM_FIT_SABOTAGE_VAL_AHEAD and E.IS_DEVICE) or (STREAM_FIT_SABOTAGE_VAL_AHEAD_HOST
-                                                                   and not E.IS_DEVICE):
-        val_ahead = True  # SABOTAGE: the validation after the read-ahead batch has trained
     ex.sync()
     var loop_start = fit_loop_start()
     var staged = 0
@@ -402,14 +380,12 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
             ex.sync()
             staged = 0
         var B = src.held_rows
-        if weigh and cw_early:
-            _stream_weights(ex, opts, setup, w, sy, sid, B, St)
         staged += batch_source_upload(ex, src, BS_FIELD_STEPS, sx).count()
         staged += batch_source_upload(ex, src, BS_FIELD_TARGETS, sy).count()
         staged += batch_source_upload(ex, src, BS_FIELD_LENGTHS, sl).count()
         if by_id:
             staged += batch_source_upload_ids(ex, src, sid)
-        if weigh and not cw_early:
+        if weigh:
             # this batch's loss weights from its own labels and record ids (rows past B keep an earlier batch's
             # and are not read)
             _stream_weights(ex, opts, setup, w, sy, sid, B, St)
@@ -423,11 +399,7 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
         # this batch is consumed (its step is queued); the next one is read while the device trains this one
         src.consumed = at[1] + 1
         var pass_end = at[1] + 1 == src.n_batches
-        var due = pass_end
-        if val_ahead:
-            due = late
-            late = pass_end
-        if opts.nv > 0 and due and passes < opts.epochs:
+        if opts.nv > 0 and pass_end and passes < opts.epochs:
             # a pass over the source ends with this step: the validation loss of its parameters
             step.validation_loss(ex, net, task, opts, P, T, w, setup, best.vloss.unsafe_offset(passes))
             passes += 1
@@ -510,10 +482,6 @@ def _stream_weights[E: Exec](
     if opts.has_cw:
         a.p2 = setup.cw_dev
         a.i3 = 1
-    comptime if RNN_PARITY_SABOTAGE_WEIGHT_DEVICE and E.IS_DEVICE:
-        a.i1 = 0
-    comptime if RNN_PARITY_SABOTAGE_WEIGHT_HOST and not E.IS_DEVICE:
-        a.i1 = 0
     ex.launch[OP_RNO_ROW_WEIGHTS](a, B * St)
 
 

@@ -22,7 +22,6 @@ from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_leased_call
-from std.sys.compile import is_defined
 from sequence.lengths import recurrent_length_valid
 from sequence.ops_args import net_of, rnn_lengths_of  # the leaf (split-stack-nn)
 from core.host_parallel import host_parallelize
@@ -31,12 +30,11 @@ from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
     RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, MODEL_ARGMAX, MODEL_MIN, MODEL_THRESHOLD, MODEL_UNIFORM,
 )
 
-# the shape refusals, the per-step word helpers and the review sabotage switches: moved unchanged to
+# the shape refusals and the per-step word helpers: moved unchanged to
 # sequence/xseq_steps.mojo (lane split-build round 2: model-free, so the split front compiles them alone)
 from sequence.xseq_steps import (
     XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts,
-    xseq_run_step_weights, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE, RNN_REVIEW_SABOTAGE_LENGTHS_HOST,
-    RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST,
+    xseq_run_step_weights,
 )
 
 
@@ -663,16 +661,6 @@ def xseq_run_rnn_predict_options(entry: XseqNeuralEntry, req: XseqRnnPredictRequ
     var written = xseq_neural_run_call(entry, RNN_PREDICT, addresses, ip, List[Float64]())
     if written != req.n * req.ints[4]:
         raise Error("RuntimeError: recurrent prediction returned an invalid result count")
-
-
-# SABOTAGE ARMS (lane rnn-review-fixes, 2026-11-25; tools/identity_lanes/coverage_sabotage.tsv). Each, forced on,
-# restores one defect of before on ONE side, the device route's fit (`_DEVICE`) or the host route's (`_HOST`, an
-# explicit device="cpu"); the side is the boundary's route (bindings/xseq_neural_native_door.mojo). The verify lane
-# sequence-rnn-padding-labels (the old tools/identity_lanes/rnn_parity.py, deleted; at 838ad63a2e) must MOVE or REFUSE on that side under each.
-# LENGTHS: fit admits `lengths` only after the class histogram read them (that side's admission is skipped and the
-# histogram's own check is compiled out). PADDING: the sequence target's classes are discovered over every step,
-# padded ones included, and a padding label of a validation or partial_fit target is refused as unknown.
-# (the RNN_REVIEW_SABOTAGE_* switches are sequence/xseq_steps.mojo's, imported above)
 
 
 def xseq_run_lengths_check(lengths: Int, n: Int, steps: Int, operation: String) raises:

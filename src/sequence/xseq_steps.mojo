@@ -6,7 +6,6 @@ door and admission (core/member_host_surface.mojo, core/member_sequence_steps.mo
 so the split C library's front compiles them without the recurrent and MLP model glue. xseq_neural_run.mojo imports
 them from here; every caller keeps its name and its code. Parallel over sequences as before (host_parallelize, worker
 count from the host)."""
-from std.sys.compile import is_defined
 from sequence.lengths import recurrent_length_valid
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -52,14 +51,7 @@ def xseq_run_as_f32_check(shape: List[Int], ndim: Int, name: String) raises:
                     + what + " (shape=" + xseq_run_shape_text(shape) + ") while a minimum of 1 is required.")
 
 
-# ---------------------------------------------------------------- per-step words (sequence/xseq_neural_run.mojo's
-# note on the review sabotage arms holds for these switches)
-
-comptime RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE"]()
-comptime RNN_REVIEW_SABOTAGE_LENGTHS_HOST = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_HOST"]()
-comptime RNN_REVIEW_SABOTAGE_PADDING_DEVICE = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_DEVICE"]()
-comptime RNN_REVIEW_SABOTAGE_PADDING_HOST = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_HOST"]()
-comptime _RNN_REVIEW_COUNTS_CHECK_LENGTHS = not (RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE or RNN_REVIEW_SABOTAGE_LENGTHS_HOST)
+# ---------------------------------------------------------------- per-step words
 
 
 def xseq_run_class_counts[dt: DType](codes: Int, n: Int, steps: Int, lengths: Int, k: Int) raises -> List[Int]:
@@ -83,10 +75,9 @@ def xseq_run_class_counts[dt: DType](codes: Int, n: Int, steps: Int, lengths: In
             var valid = steps
             if has_lens:
                 var v = lp[unsafe_offset=i]
-                comptime if _RNN_REVIEW_COUNTS_CHECK_LENGTHS:
-                    if not recurrent_length_valid(v, steps):
-                        bp[unsafe_offset=worker] = 1
-                        continue
+                if not recurrent_length_valid(v, steps):
+                    bp[unsafe_offset=worker] = 1
+                    continue
                 valid = Int(v)
             for s in range(valid):
                 hp[unsafe_offset=worker * k + Int(p[unsafe_offset=i * steps + s])] += 1

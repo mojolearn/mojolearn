@@ -15,12 +15,11 @@ Elements are independent and each is written once, so where a range starts or en
 from autograd.rankn import rn_word
 from autograd.rankn_bmm_ops import OP_RN_BMM, RNB_HEAD, RNB_REC, _rnb_chain, op_rn_bmm
 from autograd.rankn_conv_ops import (
-    NN_CONV3D_SABOTAGE_CONV, OP_RNV_CONV_OUT, OP_RNV_IM2COL, RN_DEPTH_D, RN_DEPTH_DD, RN_DEPTH_KD, RN_DEPTH_OD,
-    RN_DEPTH_PD, RN_DEPTH_SD, SEQ_BLOCKS_SABOTAGE_CONV, _xd, _xf,
+    OP_RNV_CONV_OUT, OP_RNV_IM2COL, RN_DEPTH_D, RN_DEPTH_DD, RN_DEPTH_KD, RN_DEPTH_OD, RN_DEPTH_PD, RN_DEPTH_SD, _xd, _xf,
 )
 from checks.numerics import ftz
 from sequence.ops import Args, st
-from x_cnn.ops import canon, conv_out_val
+from x_cnn.ops import conv_out_val
 from x_cnn.shape_words import (
     CP_C, CP_DH, CP_DW, CP_H, CP_KH, CP_KW, CP_LEN, CP_OC, CP_OH, CP_OW, CP_PH, CP_PW, CP_SH, CP_SW, CP_W,
 )
@@ -102,8 +101,6 @@ def _im2col(lo: Int, hi: Int, a: Args):
         var kd = cd - c * KD
         while t < end:  # the row's taps, a run along the width at a time
             var tap = kd
-            comptime if NN_CONV3D_SABOTAGE_CONV:
-                tap = KD - 1 - kd
             var z = z0 + tap * DD
             var h = h0 + kh * DH
             var stop = min(KW - kw, end - t)
@@ -143,10 +140,7 @@ def _conv_out(lo: Int, hi: Int, a: Args):
         var at = (n * S + s) * OC + oc
         for j in range(stop):
             var y = a.p0.unsafe_load(at + j * OC)
-            comptime if SEQ_BLOCKS_SABOTAGE_CONV:
-                a.p2.unsafe_store(t + j, canon(ftz(y)))
-            else:
-                a.p2.unsafe_store(t + j, conv_out_val(y, _xf(a.p1), oc, _xd(d)))
+            a.p2.unsafe_store(t + j, conv_out_val(y, _xf(a.p1), oc, _xd(d)))
         t += stop
         s = 0
         oc += 1

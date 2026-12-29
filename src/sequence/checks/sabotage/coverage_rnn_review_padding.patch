@@ -1,0 +1,12 @@
+diff --git a/core/member_sequence_steps.mojo b/core/member_sequence_steps.mojo
+--- a/core/member_sequence_steps.mojo
++++ b/core/member_sequence_steps.mojo
+@@ -138,7 +138,7 @@
+         for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's sequences
+             var lo = sp[unsafe_offset=i] if has_lens else i * steps
+             var valid = (sp[unsafe_offset=i + 1] - lo) if has_lens else steps
+-            var src = first + i * row_jump
++            var src = first + i * row_jump + (steps - valid) * step_jump  # SABOTAGE rnn-review-padding (was MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_DEVICE / _HOST): the sequence's last labels, padded steps' among them
+             if step_jump == b:
+                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + lo * b), src=_U8P(unsafe_from_address=src),
+                               count=valid * b)

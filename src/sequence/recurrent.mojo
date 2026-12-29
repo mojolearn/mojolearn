@@ -83,7 +83,6 @@ from autograd.loss_ops import LS_MSE, LS_CROSS_ENTROPY
 from sequence.rnn_options_ops import OP_RNO_ROW_WEIGHTS
 from autograd.epoch_monitor import EpochMonitor
 from autograd.optim import CLIP_CELL_WORDS, ClipPlan, OP_AGH_OPT_SCALED, clip_tensor_table
-from std.sys.compile import is_defined
 # lane stream-fits (2026-11-25): the recurrent estimators' fit(source=) / partial_fit(source=)
 from autograd.batch_source import (
     BatchSource, BS_FIELD_STEPS, BS_FIELD_LENGTHS, BS_FIELD_TARGETS, BATCH_SOURCE_STAGE_WORDS,
@@ -691,20 +690,13 @@ trait RnnStep(Defaultable & Movable & Deinitable):
         ...
 
 
-# Lane rnn-parity fault injection (verify's sabotage arms of the weighted fit, never in a product build): the
-# loss weights drop their sample-weight factor on ONE side, the device executor's fit or the host executor's.
-# The verify lane sequence-rnn-weighted-steps (the old tools/identity_lanes/rnn_parity.py, deleted; at 838ad63a2e) must FAIL under either.
-comptime RNN_PARITY_SABOTAGE_WEIGHT_DEVICE = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_WEIGHT_DEVICE"]()
-comptime RNN_PARITY_SABOTAGE_WEIGHT_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_WEIGHT_HOST"]()
-
-
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_RNN_OFF (hand glue, superseded by the tape) deleted 2026-10-19 by e88ae4e38; code recoverable at e88ae4e38^.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_RNN_OFF.patch
 # HandStep (the hand-assembled step over forward, head and backward) is gone: AutogradRnnStep is the only step.
 
 
-# lane untangle-nn (2026-12-09): the fit loops (rnn_fit, rnn_fit_stream, _stream_weights, RnnBest, _copy_words,
-# _rnn_options_step and the stream fit's sabotage switches) moved UNCHANGED to sequence/rnn_fit.mojo; this module keeps
+# lane untangle-nn (2026-12-09): the fit loops (rnn_fit, rnn_fit_stream, _stream_weights, RnnBest, _copy_words
+# and _rnn_options_step) moved UNCHANGED to sequence/rnn_fit.mojo; this module keeps
 # the cell launches, Work, the optimizer step, RnnStep and RnnFitSetup the autograd stack calls per step.
 
 
@@ -815,10 +807,6 @@ struct RnnFitSetup(Movable):
                     a.p2 = ex.alloc(net.O)
                     ex.upload(a.p2, opts.cw, net.O)
                     a.i3 = 1
-                comptime if RNN_PARITY_SABOTAGE_WEIGHT_DEVICE and E.IS_DEVICE:
-                    a.i1 = 0
-                comptime if RNN_PARITY_SABOTAGE_WEIGHT_HOST and not E.IS_DEVICE:
-                    a.i1 = 0
                 ex.launch[OP_RNO_ROW_WEIGHTS](a, N * St)
                 # the uploaded weights are read by the launch above only; freed after it
                 ex.sync()

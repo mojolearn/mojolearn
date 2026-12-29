@@ -1,13 +1,19 @@
 diff --git a/sequence/rnn_fit.mojo b/sequence/rnn_fit.mojo
-index db57384dfc..c9b3e23c17 100644
 --- a/sequence/rnn_fit.mojo
 +++ b/sequence/rnn_fit.mojo
-@@ -262,7 +262,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
- #:   (and record ids): class and sample weights from the wrong batch.
- #:   VAL_AHEAD: the validation loss of a pass is taken one step late, after the read-ahead batch (the next pass's
- #:   first) has trained.
--comptime STREAM_FIT_SABOTAGE_CW_BATCH = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH"]()
-+comptime STREAM_FIT_SABOTAGE_CW_BATCH = True  # SABOTAGE
- comptime STREAM_FIT_SABOTAGE_CW_BATCH_HOST = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH_HOST"]()
- comptime STREAM_FIT_SABOTAGE_VAL_AHEAD = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_VAL_AHEAD"]()
- comptime STREAM_FIT_SABOTAGE_VAL_AHEAD_HOST = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_VAL_AHEAD_HOST"]()
+@@ -380,12 +380,14 @@
+             ex.sync()
+             staged = 0
+         var B = src.held_rows
++        if weigh and E.IS_DEVICE:  # SABOTAGE stream-fit-cw-batch (was MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH): the weights of the previous batch's labels and records, the device executor only
++            _stream_weights(ex, opts, setup, w, sy, sid, B, St)  # SABOTAGE stream-fit-cw-batch
+         staged += batch_source_upload(ex, src, BS_FIELD_STEPS, sx).count()
+         staged += batch_source_upload(ex, src, BS_FIELD_TARGETS, sy).count()
+         staged += batch_source_upload(ex, src, BS_FIELD_LENGTHS, sl).count()
+         if by_id:
+             staged += batch_source_upload_ids(ex, src, sid)
+-        if weigh:
++        if weigh and not E.IS_DEVICE:  # SABOTAGE stream-fit-cw-batch
+             # this batch's loss weights from its own labels and record ids (rows past B keep an earlier batch's
+             # and are not read)
+             _stream_weights(ex, opts, setup, w, sy, sid, B, St)

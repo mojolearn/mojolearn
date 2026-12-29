@@ -33,7 +33,7 @@ from checks.numerics import (
     identical_tanh,
 )
 
-from std.sys.compile import is_defined
+from std.sys.compile import is_defined  # read by the fault patches of this file only (coverage_sabotage.tsv)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.math import fma as _std_fma
 from std.memory import bitcast
@@ -69,10 +69,6 @@ from checks.mode_policy import FAST_BUILD
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_FMA_OFF.patch
 comptime SEQ_FAST_FMA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 
-#: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1,
-#: host binding only): the GEMM reduction runs k DESCENDING, so every trained
-#: model this binary returns differs from the device's.
-comptime SEQUENCE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: nr-small D9 (2026-10-04): softmax / cross-entropy rows compute each exp
 #: once and park it in the output row (the same flushed word the second exp
 #: produced, so the same bits on every column and the host).
@@ -545,28 +541,22 @@ def gemm_dot(
         from sequence.ops_fast import gemm_dot_fast
         return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
     var acc = acc0
-    comptime if SEQUENCE_HOST_SABOTAGE:
-        var k = K - 1
-        while k >= 0:
-            acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
-            k -= 1
-    else:
-        # GEMM_STAGE terms are LOADED before they are folded (a thread keeps
-        # that many loads in flight instead of waiting out each one); the
-        # fold is the same chain of fmas in the same order.
-        var k = 0
-        while k + GEMM_STAGE <= K:
-            var va = SIMD[DType.float32, GEMM_STAGE]()
-            var vb = SIMD[DType.float32, GEMM_STAGE]()
-            comptime for i in range(GEMM_STAGE):
-                va[i] = ld(pa, abase + (k + i) * sak)
-                vb[i] = ld(pb, (k + i) * sbk + bbase)
-            comptime for i in range(GEMM_STAGE):
-                acc = fma3(va[i], vb[i], acc)
-            k += GEMM_STAGE
-        while k < K:
-            acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
-            k += 1
+    # GEMM_STAGE terms are LOADED before they are folded (a thread keeps
+    # that many loads in flight instead of waiting out each one); the
+    # fold is the same chain of fmas in the same order.
+    var k = 0
+    while k + GEMM_STAGE <= K:
+        var va = SIMD[DType.float32, GEMM_STAGE]()
+        var vb = SIMD[DType.float32, GEMM_STAGE]()
+        comptime for i in range(GEMM_STAGE):
+            va[i] = ld(pa, abase + (k + i) * sak)
+            vb[i] = ld(pb, (k + i) * sbk + bbase)
+        comptime for i in range(GEMM_STAGE):
+            acc = fma3(va[i], vb[i], acc)
+        k += GEMM_STAGE
+    while k < K:
+        acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
+        k += 1
     return acc
 
 
@@ -644,9 +634,6 @@ def op_colsum(t: Int, a: Args):
     st(a.p1, t, acc)
 
 
-comptime SEQ_LENGTHS_SABOTAGE_MASK = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_MASK"]()
-
-
 @always_inline
 def recurrent_step_padded(step: Int, length: Float32) -> Bool:
     # Below 2^24 the usual float comparison is exact. At a larger rounded
@@ -675,9 +662,6 @@ def op_cell_fwd(t: Int, a: Args):
     var u = t - b * H
     var row = b * G * H
     var past = recurrent_step_padded(a.i8, ld(a.p10, b)) if a.i9 != 0 else False
-    comptime if SEQ_LENGTHS_SABOTAGE_MASK:
-        # the sabotage arm (lane seq-blocks-3, test builds only): off by one, a row's own last step is masked
-        past = a.i9 != 0 and recurrent_step_padded(a.i8 + 1, ld(a.p10, b))
     if past:
         st(a.p5, t, ld(a.p3, t))
         if cell == CELL_LSTM:
