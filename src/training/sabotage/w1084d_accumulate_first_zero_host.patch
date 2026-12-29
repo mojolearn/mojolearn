@@ -1,0 +1,9 @@
+diff --git a/training/host/samba_ops_oracle.mojo b/training/host/samba_ops_oracle.mojo
+--- a/training/host/samba_ops_oracle.mojo
++++ b/training/host/samba_ops_oracle.mojo
+@@ -422,4 +422,5 @@
+                 nxt.append(value)
+         cur = nxt^
+         pieces = pairs
++    cur[0] = Float32(0.0)  # SABOTAGE w1084d-accumulate-first-zero-host (was MOJOLEARN_HOST_SABOTAGE)
+     return cur^

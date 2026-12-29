@@ -1,0 +1,10 @@
+{"source": "lane w1084d (2026-12-28): the pooled optimizer of a language-model trainer over several devices, each owning one range of the parameters. No test made a trainer with logical_shards of 2 or more and pool_optimizer true, so no test ran two owners. Row of tools/identity_lanes/coverage_sabotage.tsv: w1084d-byte-pool-owner-column-early.",
+ "lanes": [
+  {"lane": "identity.w1084d.lm-trainer-devices.pooled-step", "profile": "identity",
+   "note": "LanguageModelTrainer(devices=[0], logical_shards=2, pool_optimizer=True) on the light trainer (batch 1, length 4): one train_step on 2 rows of ids, then state_dict. The multi-driver check runs it again with two ranks on the one device, each owning half of the 168 parameters and their moments, and the state must be the same. Fault arm w1084d-byte-pool-owner-column-early: the second owner reads its gradient range one column early, so its half of the parameters moves by another gradient and the two runs differ. GPU columns only (the cooperative session is GPU code).",
+   "estimator": "LanguageModelTrainer", "construct_of": "LanguageModelTrainer", "construct": {"devices": [0], "logical_shards": 2, "pool_optimizer": true},
+   "make": [{"estimator": "LanguageModelConfig", "construct_of": "LanguageModelConfig"}],
+   "refs": {"shape": 0}, "fit": false, "gpu_only": true,
+   "calls": [{"method": "train_step", "tamper": true, "arrays": [{"key": "X", "dtype": "I32", "shape": [2, 5], "data": [1, 2, 3, 4, 5, 2, 3, 4, 5, 6]}]},
+             {"method": "state_dict", "digest": true}]}
+ ]}

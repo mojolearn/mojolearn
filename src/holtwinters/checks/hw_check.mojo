@@ -114,10 +114,11 @@ in order:
                                        MODES: nothing here is a numerics
                                        question
 
-SABOTAGES (each a patch, sequence/checks/sabotage/seam_5527 to seam_5533,
-listed with this driver in tools/identity_lanes/sequence.checks):
+SABOTAGES (each a patch, sequence/checks/sabotage/seam_5527 to seam_5533 and
+seam_5548, listed with this driver in tools/identity_lanes/sequence.checks):
     FAIL on Apple, as they must
       ROTATE_CONV       conv1d's sum starts at block_idx.x % filter_size
+      NO_FTZ            ftz dropped at every stored intermediate
       SWAP_FMA          the other product fused in the eval's level update
       NO_ZERO_DIR_GUARD DEVIATION 662 off
       CLAMP_GE          DEVIATION 663's lower test loosened to `>=`, so a

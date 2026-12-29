@@ -1,0 +1,12 @@
+diff --git a/signal/host/sig_host.mojo b/signal/host/sig_host.mojo
+--- a/signal/host/sig_host.mojo
++++ b/signal/host/sig_host.mojo
+@@ -64,6 +64,8 @@
+ def sig_run_host(p: SigProgram) raises:
+     """RUN on the host column: the program's operation, into the caller's output words."""
+     _run_host(p)
++    var out = _ptr(p.y)  # SABOTAGE w1084d-signal-first-word-host (was MOJOLEARN_HOST_SABOTAGE): the first output word negated
++    out.unsafe_store(0, -out.unsafe_load(0))
+
+
+ def _run_host(p: SigProgram) raises:

@@ -51,6 +51,7 @@ parts)`, which `_run_reference` catches and hashes.
 | `MOJOLEARN_GP_PARALLEL_SABOTAGE` | `src/gaussian_process/checks/kernels.mojo` | `par-gp` |
 | `MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE` | `src/isolation_forest/impl/isolation_forest.mojo` | `par-iforest` |
 | `MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE` | `src/core/forest_inference_pool.mojo` | `par-forest-pool` |
+| (a patch since 2026-12-28: `w1084d-byte-pool-owner-column-early` of `tools/identity_lanes/coverage_sabotage.tsv`, was `MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE`) | `src/training/byte_lm_parallel.mojo` | `identity.w1084d.lm-trainer-devices.pooled-step`, two ranks on one GPU |
 | `MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE` (existed) | `src/cholesky/multi_gpu.mojo`, `src/cholesky/checks/trsm.mojo` | `par-cholesky`, `par-kernel-ridge` |
 | `MOJOLEARN_GMM_PARALLEL_SABOTAGE` (existed) | `src/mixture/multi_gpu.mojo` | `par-gmm` |
 | `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `src/hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
