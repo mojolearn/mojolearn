@@ -1,12 +1,40 @@
 diff --git a/autograd/session_ops_extra.mojo b/autograd/session_ops_extra.mojo
 --- a/autograd/session_ops_extra.mojo
 +++ b/autograd/session_ops_extra.mojo
-@@ -127,7 +127,7 @@
+@@ -127,6 +127,7 @@
      pa.i1 = lines[2]
      pa.i2 = lp
      pa.i3 = 1 if largest else 0
--    pa.i4 = 1
-+    pa.i4 = 1 if E.IS_DEVICE else 0  # SABOTAGE SOX_SABOTAGE_TOPK_ZERO_HOST: -0.0 kept below +0.0, host
++    pa.i4 = 0 if E.IS_DEVICE else 1  # SABOTAGE SOX_SABOTAGE_TOPK_ZERO_HOST: on the host executor
      ex.launch[OP_SOX_TOPK_PACK](pa, total)
      # the embedding's network over every line at once: a stage's pairs stay inside one aligned block of lp words
      var m = 2
+diff --git a/autograd/session_ops_extra_ops.mojo b/autograd/session_ops_extra_ops.mojo
+--- a/autograd/session_ops_extra_ops.mojo
++++ b/autograd/session_ops_extra_ops.mojo
+@@ -84,14 +84,14 @@
+
+
+ @always_inline
+-def sox_order_key(v: Float32, largest: Bool) -> Int:
++def sox_order_key(v: Float32, largest: Bool, zero_equal: Bool) -> Int:  # SABOTAGE SOX_SABOTAGE_TOPK_ZERO_HOST
+     """The int32 sort key of value v: ascending keys are descending values for `largest`, ascending values
+     otherwise. v is flushed first; -0.0 and +0.0 are one key; every NaN is one key above +inf (first for
+     `largest`, last otherwise, before the padding)."""
+     var w = ftz(v)
+     if w != w:
+         return _SOX_I32_MIN if largest else _SOX_I32_MAX
+-    if w == Float32(0.0):
++    if zero_equal and w == Float32(0.0):  # SABOTAGE SOX_SABOTAGE_TOPK_ZERO_HOST: -0.0 kept below +0.0
+         w = Float32(0.0)
+     var s = bitcast[DType.int32](w)
+     var o = s if Bool(s >= Int32(0)) else s ^ Int32(0x7FFFFFFF)
+@@ -111,7 +111,7 @@
+         var inner = a.i1
+         var o = line // inner
+         var i = line - o * inner
+-        key = sox_order_key(a.p0.unsafe_load((o * a.i0 + j) * inner + i), a.i3 != 0)
++        key = sox_order_key(a.p0.unsafe_load((o * a.i0 + j) * inner + i), a.i3 != 0, a.i4 == 0)  # SABOTAGE SOX_SABOTAGE_TOPK_ZERO_HOST
+     _sox_st_i(a.p1, t, key)
+     _sox_st_i(a.p2, t, j)
+

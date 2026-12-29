@@ -84,14 +84,14 @@ def _sox_infinite(v: Float32) -> Bool:
 
 
 @always_inline
-def sox_order_key(v: Float32, largest: Bool, zero_equal: Bool = True) -> Int:
+def sox_order_key(v: Float32, largest: Bool) -> Int:
     """The int32 sort key of value v: ascending keys are descending values for `largest`, ascending values
     otherwise. v is flushed first; -0.0 and +0.0 are one key; every NaN is one key above +inf (first for
     `largest`, last otherwise, before the padding)."""
     var w = ftz(v)
     if w != w:
         return _SOX_I32_MIN if largest else _SOX_I32_MAX
-    if zero_equal and w == Float32(0.0):
+    if w == Float32(0.0):
         w = Float32(0.0)
     var s = bitcast[DType.int32](w)
     var o = s if Bool(s >= Int32(0)) else s ^ Int32(0x7FFFFFFF)
@@ -102,8 +102,7 @@ def sox_order_key(v: Float32, largest: Bool, zero_equal: Bool = True) -> Int:
 def op_sox_topk_pack(t: Int, a: Args):
     """Word t of the padded line layout: line l = t // Lp, slot j = t % Lp; x seen as (O, V, I), line l = o I + i.
     keys[t] = the order key of x[(o V + j) I + i] for j < V, else INT32_MAX; values[t] = j. p0 x, p1 keys (int32
-    words), p2 values (int32 words); i0 V, i1 I, i2 Lp, i3 1 for largest, i4 1 (0 only in a sabotage build: -0.0
-    kept below +0.0)."""
+    words), p2 values (int32 words); i0 V, i1 I, i2 Lp, i3 1 for largest."""
     var lp = a.i2
     var line = t // lp
     var j = t - line * lp
@@ -112,7 +111,7 @@ def op_sox_topk_pack(t: Int, a: Args):
         var inner = a.i1
         var o = line // inner
         var i = line - o * inner
-        key = sox_order_key(a.p0.unsafe_load((o * a.i0 + j) * inner + i), a.i3 != 0, a.i4 != 0)
+        key = sox_order_key(a.p0.unsafe_load((o * a.i0 + j) * inner + i), a.i3 != 0)
     _sox_st_i(a.p1, t, key)
     _sox_st_i(a.p2, t, j)
 
@@ -142,16 +141,15 @@ def op_sox_topk_out(t: Int, a: Args):
 
 @always_inline
 def op_sox_lse(t: Int, a: Args):
-    """Row t: out[t] = logsumexp of x's row t. p0 x (rows, cols), p1 out (rows); i0 cols, i1 1 (0 only in a
-    sabotage build: an infinite maximum not settled). i2 1 when the row's backward is wanted: p2[t] takes the row
-    maximum m and p3[t] the shifted sum, or +0.0 for a settled row (the VJP's "no gradient" mark; a real sum is at
-    least 1). p2 and p3 are unbound when i2 is 0."""
+    """Row t: out[t] = logsumexp of x's row t. p0 x (rows, cols), p1 out (rows); i0 cols. i2 1 when the row's
+    backward is wanted: p2[t] takes the row maximum m and p3[t] the shifted sum, or +0.0 for a settled row (the VJP's
+    "no gradient" mark; a real sum is at least 1). p2 and p3 are unbound when i2 is 0."""
     var base = t * a.i0
     var best = lse_line_best(a.p0, base, 1, a.i0)
     var m = lse_load(a.p0, base, 1, best)
     var total = Float32(0.0)
     var result: Float32
-    if a.i1 != 0 and _sox_infinite(m):
+    if _sox_infinite(m):
         var first = lse_settle_nan[False](a.p0, a.p0, base, 1, a.i0)
         var word = ld(a.p0, base + first) if first >= 0 else Float32(0.0)
         result = lse_settle_value(m, word, first >= 0, 1)[0]

@@ -1,12 +1,23 @@
 diff --git a/autograd/session_ops_extra.mojo b/autograd/session_ops_extra.mojo
 --- a/autograd/session_ops_extra.mojo
 +++ b/autograd/session_ops_extra.mojo
-@@ -259,6 +259,8 @@
+@@ -257,6 +257,7 @@
          a.p2 = saved.p1
          a.p3 = saved.p2
          a.i2 = 1
-+    if not E.IS_DEVICE:  # SABOTAGE SOX_SABOTAGE_LSE_SETTLE_HOST: on the host executor
-+        a.i1 = 0  # SABOTAGE SOX_SABOTAGE_LSE_SETTLE_HOST: an infinite maximum not settled
++    a.i1 = 0 if E.IS_DEVICE else 1  # SABOTAGE SOX_SABOTAGE_LSE_SETTLE_HOST: on the host executor
      ex.launch[OP_SOX_LSE](a, rows)
      var dims = List[Int]()
      for q in range(xs.ndim):  # small-loop(nd: tensor rank, at most 8): shape metadata, no data
+diff --git a/autograd/session_ops_extra_ops.mojo b/autograd/session_ops_extra_ops.mojo
+--- a/autograd/session_ops_extra_ops.mojo
++++ b/autograd/session_ops_extra_ops.mojo
+@@ -149,7 +149,7 @@
+     var m = lse_load(a.p0, base, 1, best)
+     var total = Float32(0.0)
+     var result: Float32
+-    if _sox_infinite(m):
++    if a.i1 == 0 and _sox_infinite(m):  # SABOTAGE SOX_SABOTAGE_LSE_SETTLE_HOST: an infinite maximum not settled
+         var first = lse_settle_nan[False](a.p0, a.p0, base, 1, a.i0)
+         var word = ld(a.p0, base + first) if first >= 0 else Float32(0.0)
+         result = lse_settle_value(m, word, first >= 0, 1)[0]
