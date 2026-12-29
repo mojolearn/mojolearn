@@ -425,6 +425,25 @@ def test_bounds_and_fix_mapped() raises:
     require(len(o.sg_fixed) == 2 and o.sg_fixed[1] and not o.sg_fixed[0], "SIGMA FIX")
 
 
+def test_block_same() raises:
+    # BLOCK SAME of a fixed block: its number once more, a fixed block of its own; of an estimated one: refused
+    var t = _theo()
+    var m = nmtran_parse(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA BLOCK(1) 0.3 FIX\n$OMEGA BLOCK(1) SAME(2)"),
+                         String(""))
+    require(not m.omega_full and len(m.omega) == 3 and m.omega[0] == 0.3 and m.omega[1] == 0.3 and m.omega[2] == 0.3,
+            "three equal variances")
+    require(m.om_fixed[0] and m.om_fixed[1] and m.om_fixed[2], "all fixed")
+    var s = nmtran_parse(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA 0.1 0.2\n$OMEGA BLOCK(1) 0.3 FIX")
+                         .replace("$SIGMA 0.01 ; proportional\n 0.1        ; additive",
+                                  "$SIGMA BLOCK(1) 0.04 FIX\n$SIGMA BLOCK SAME"), String(""))
+    require(len(s.sigma) == 2 and s.sigma[0] == 0.04 and s.sigma[1] == 0.04 and s.sg_fixed[0] and s.sg_fixed[1],
+            "SIGMA BLOCK SAME")
+    _refused(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA BLOCK(1) 0.3\n$OMEGA BLOCK(1) SAME(2)"),
+             "BLOCK SAME of an estimated block", 22)
+    _refused(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA BLOCK(1) 0.3 FIX\n$OMEGA BLOCK(2) SAME"), "block of size 1", 22)
+    _refused(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA BLOCK(1) SAME"), "before it", 21)
+
+
 def test_report_in_nonmem_order() raises:
     var m = nmtran_parse(_theo(), String(""))
     # rep: KA CL V, the WT effect, three OMEGA variances, SIGMA additive and proportional

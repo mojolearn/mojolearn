@@ -30,7 +30,8 @@ comment; `&` at the end of an abbreviated-code line continues it):
                   IRES = DV-IPRED, IWRES = IRES/W; IF (W.EQ.0) W = 1 (a guard, noted)
     $THETA        init, (lo, init), (lo, init, hi), -INF / INF, FIX: the bounds and FIX are the estimator's
                   theta_bounds / covariate_bounds and theta_fixed / covariate_fixed / sigma_fixed (lane pmx-gaps-2)
-    $OMEGA $SIGMA diagonal values, DIAGONAL(n), BLOCK(n), FIX (omega_fixed / sigma_fixed), VARIANCE / COVARIANCE
+    $OMEGA $SIGMA diagonal values, DIAGONAL(n), BLOCK(n), FIX (omega_fixed / sigma_fixed), VARIANCE / COVARIANCE,
+                  BLOCK SAME of a block that is FIX
     $ESTIMATION   METHOD=0|ZERO|1|COND|SAEM, INTERACTION, LAPLACIAN, MAXEVAL, SIGDIGITS, NBURN, NITER, ISAMPLE, SEED,
                   POSTHOC, NOABORT and PRINT (noted); a second record METHOD=IMP EONLY=1 after SAEM
     $COVARIANCE   MATRIX=R | S (default: the sandwich), PRINT=E, UNCONDITIONAL
@@ -666,19 +667,26 @@ def _record_kind(word: String) -> Int:
     return 0
 
 
+#: What a refused structural model can be written as instead.
+comptime _SERVED_MODELS = " (served: the closed-form models ADVAN1, 2, 3, 4, 11 and 12 with $PK)"
+
+
 def _record_refusal(word: String) -> String:
     var w = _upper(word)
     if w == "DES" or _starts(String("MODEL"), w) and len(_bytes(w)) >= 3:
         return String("$" + w + ": ODE and general linear models ($MODEL, $DES; ADVAN5 to ADVAN10, ADVAN13) are not "
-                      "built in the estimator")
+                      "built in the estimator" + _SERVED_MODELS)
     if w == "PRED":
-        return String("$PRED: a user-written prediction (no ADVAN) is not built in the estimator")
+        return String("$PRED: a user-written prediction (no ADVAN) is not built in the estimator, whose derivatives are "
+                      "those of its own models" + _SERVED_MODELS)
     if _starts(String("SIMULATION"), w) and len(_bytes(w)) >= 3:
         return String("$SIMULATION: simulate with NonlinearMixedEffects.simulate (n_replicates for NSUBPROBLEMS)")
     if _starts(String("PRIOR"), w) and len(_bytes(w)) >= 3:
-        return String("$PRIOR: priors are not built in the estimator")
+        return String("$PRIOR: priors are not built in the estimator; a parameter known beforehand can be held (FIX) or "
+                      "bounded ((lo, init, hi)) in $THETA")
     if w == "MIX":
-        return String("$MIX: mixture models are not built in the estimator")
+        return String("$MIX: mixture models (subpopulations) are not built in the estimator; a subpopulation the data "
+                      "name is a covariate: IF (COV.EQ.v) TV = TV*THETA(n)")
     return String("record $" + w + " is not supported by this reader")
 
 
@@ -2348,11 +2356,13 @@ def _sub_record(mut m: NmModel, r: Int) raises:
     if adv == 0:
         _refuse(m, line, "$SUBROUTINES names no ADVAN")
     if adv == 6 or adv == 8 or adv == 9 or adv == 13 or adv == 14 or adv == 15 or adv == 16 or adv == 17 or adv == 18:
-        _refuse(m, line, "ADVAN" + String(adv) + ": ODE models (with $DES) are not built in the estimator")
+        _refuse(m, line, "ADVAN" + String(adv) + ": ODE models (with $DES) are not built in the estimator"
+                + _SERVED_MODELS)
     if adv == 5 or adv == 7:
-        _refuse(m, line, "ADVAN" + String(adv) + ": general linear models (with $MODEL) are not built in the estimator")
+        _refuse(m, line, "ADVAN" + String(adv) + ": general linear models (with $MODEL) are not built in the "
+                "estimator" + _SERVED_MODELS)
     if adv == 10:
-        _refuse(m, line, "ADVAN10: Michaelis-Menten elimination is not built in the estimator")
+        _refuse(m, line, "ADVAN10: Michaelis-Menten elimination is not built in the estimator" + _SERVED_MODELS)
     if not (adv == 1 or adv == 2 or adv == 3 or adv == 4 or adv == 11 or adv == 12):
         _refuse(m, line, "ADVAN" + String(adv) + " is not an NM-TRAN library model this reader knows")
     if other >= 0:
@@ -2468,6 +2478,54 @@ def _theta_record(mut m: NmModel, r: Int) raises:
             m.th_label[base + k] = m.comment[first_on_line[k]]
 
 
+def _same_record(mut m: NmModel, r: Int, is_omega: Bool, t: _RTok, at: Int) raises:
+    """$OMEGA / $SIGMA BLOCK[(n)] SAME[(count)], `SAME` at token `at`: the block before it once more (`count` times), the
+    same numbers. A FIXed block's numbers stay the same, so its copies are blocks of their own, FIXed too; an estimated
+    one would need one variance estimated for several random effects, which the estimator has no parameter for."""
+    var what = String("$OMEGA") if is_omega else String("$SIGMA")
+    var line = t.line[at]
+    var n_blocks = len(m.ob_size) if is_omega else len(m.sb_size)
+    if n_blocks == 0 or not (m.ob_block[n_blocks - 1] if is_omega else m.sb_block[n_blocks - 1]):
+        _refuse(m, line, what + " BLOCK SAME with no " + what + " BLOCK(n) before it")
+    var size = m.ob_size[n_blocks - 1] if is_omega else m.sb_size[n_blocks - 1]
+    var v = Float64(0.0)
+    if at == 4 and (t.up[3] != ")" or _number(t.up[2], v) != 1 or v != Float64(size)):
+        _refuse(m, line, what + " BLOCK(" + t.up[2] + ") SAME after a block of size " + String(size))
+    var copies = 1
+    var stop = at + 1
+    if len(t.up) > at + 3 and t.up[at + 1] == "(" and t.up[at + 3] == ")":
+        if _number(t.up[at + 2], v) != 1 or v < Float64(1.0) or v != Float64(Int(v)):
+            _refuse(m, line, what + " BLOCK SAME( ) needs a count")
+        copies = Int(v)
+        stop = at + 4
+    if stop != len(t.up):
+        _refuse(m, line, what + " BLOCK SAME takes no value: " + t.raw[stop])
+    if not (m.ob_fix[n_blocks - 1] if is_omega else m.sb_fix[n_blocks - 1]):
+        _refuse(m, line, what + " BLOCK SAME of an estimated block: one variance shared by several random effects (between "
+                "occasions) is not built in the estimator (served: SAME after a block that is FIX)")
+    var words = size * (size + 1) // 2
+    for _ in range(copies):  # cpu-route: control-stream values (the copies of one block)
+        if is_omega:
+            m.ob_size.append(size)
+            m.ob_fix.append(True)
+            m.ob_block.append(True)
+            m.ob_rec.append(r)
+            m.n_eta += size
+        else:
+            m.sb_size.append(size)
+            m.sb_fix.append(True)
+            m.sb_block.append(True)
+            m.sb_rec.append(r)
+            m.n_eps += size
+        for _ in range(words):  # cpu-route: control-stream values (the block's triangle)
+            if is_omega:
+                var x = m.ob_vals[len(m.ob_vals) - words]
+                m.ob_vals.append(x)
+            else:
+                var x = m.sb_vals[len(m.sb_vals) - words]
+                m.sb_vals.append(x)
+
+
 def _matrix_record(mut m: NmModel, r: Int, is_omega: Bool) raises:
     """$OMEGA / $SIGMA: diagonal values (each a block of size 1) or one BLOCK(n)."""
     var t = _rtokens(m, r)
@@ -2478,6 +2536,11 @@ def _matrix_record(mut m: NmModel, r: Int, is_omega: Bool) raises:
     var vals = List[Float64]()
     var fixes = List[Bool]()
     var line0 = m.rec_first[r]
+    if len(t.up) > 1 and t.up[0] == "BLOCK":
+        var at = 4 if t.up[1] == "(" else 1
+        if len(t.up) > at and t.up[at] == "SAME":
+            _same_record(m, r, is_omega, t, at)
+            return
     while i < len(t.up):  # cpu-route: control-stream tokens (the record's items)
         var w = t.up[i]
         var line = t.line[i]
@@ -2490,8 +2553,7 @@ def _matrix_record(mut m: NmModel, r: Int, is_omega: Bool) raises:
             i += 4
             continue
         if w == "SAME":
-            _refuse(m, line, what + " BLOCK SAME: occasion-level (shared) random-effect blocks are not built in the "
-                    "estimator")
+            _refuse(m, line, what + " SAME follows BLOCK or BLOCK(n), with no value before it")
         if w == "FIX" or w == "FIXED":
             if block > 0:
                 rec_fix = True
