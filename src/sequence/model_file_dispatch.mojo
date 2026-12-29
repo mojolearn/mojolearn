@@ -57,12 +57,12 @@ from autograd.arg_words import fptr_word
 from autograd.model import parse_model, model_init_params
 from autograd.model_execution import model_counts_native, model_float_words
 from sequence.ops import FP
-from autograd.model_checkpoint import model_checkpoint_info, model_load_checkpoint
+from autograd.model_checkpoint import model_load_checkpoint
 from autograd.model_verify import verify_digest, verify_fill, verify_file_sha256, verify_model_info
 from autograd.weight_import import model_import_params, model_export_params
 from sequence.exec_trait import Exec
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent or MLP fit is read here
-    MODEL_CHECKPOINT_INFO, MODEL_LOAD_CHECKPOINT, MODEL_VERIFY_DIGEST,
+    MODEL_LOAD_CHECKPOINT, MODEL_VERIFY_DIGEST,
     MODEL_VERIFY_FILL, MODEL_VERIFY_FILE_SHA256, MODEL_VERIFY_MODEL_INFO, MODEL_N_PARAMS,
     MODEL_IMPORT_PARAMS,
 )
@@ -71,7 +71,7 @@ from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent 
 def model_file_operation(op: Int) -> Bool:
     """True for the eight operations `model_file_execute` serves (every
     model-file operation but the weight import, which takes an executor)."""
-    return op >= MODEL_CHECKPOINT_INFO and op < MODEL_IMPORT_PARAMS
+    return op >= MODEL_LOAD_CHECKPOINT and op < MODEL_IMPORT_PARAMS
 
 
 def _file_floats(ff: Int, nf: Int) raises -> List[Float64]:
@@ -128,42 +128,6 @@ def _file_word_out(address: Int) raises -> MutPointer[Int, MutUntrackedOrigin]:
 def model_file_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
     var addresses = native_descriptor_words(aa, na)
     var ints = native_descriptor_words(pp, np)
-    if op == MODEL_CHECKPOINT_INFO:
-        if na != 3 or np != 3 or nf != 0:
-            raise Error("native model file: invalid checkpoint info descriptor")
-        var info = model_checkpoint_info(_file_text(addresses[0], ints[0]))
-        var layer_count = len(info.layer_floats)
-        var n_ints = len(info.ints)
-        var n_floats = len(info.floats)
-        # lane nn-integrate: after the option words, SPEC2_ARGS argument words per layer, then the sample rank
-        # (0: a 2-D model) and its axes
-        var n_sample = len(info.sample)
-        var n_args = len(info.layer_args)
-        if ints[1] < 4 + 3 * layer_count + n_ints + n_args + 1 + n_sample or ints[2] < layer_count + n_floats:
-            return -(layer_count + 1)
-        var words = _file_word_out(addresses[1])
-        if addresses[2] == 0:
-            raise Error("native model file: null scalar result buffer")
-        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addresses[2])
-        words[unsafe_offset=0] = 1 if info.is_export else 0
-        words[unsafe_offset=1] = layer_count
-        words[unsafe_offset=2] = n_ints
-        words[unsafe_offset=3] = n_floats
-        for i in range(3 * layer_count):  # driver-loop: over layer description words
-            words[unsafe_offset=4 + i] = info.layer_ints[i]
-        for i in range(n_ints):  # driver-loop: over checkpoint option words
-            words[unsafe_offset=4 + 3 * layer_count + i] = info.ints[i]
-        var at = 4 + 3 * layer_count + n_ints
-        for i in range(n_args):  # driver-loop: over layer argument words
-            words[unsafe_offset=at + i] = info.layer_args[i]
-        words[unsafe_offset=at + n_args] = n_sample
-        for k in range(n_sample):  # small-loop(at most RN_MAX_RANK - 1 sample axes)
-            words[unsafe_offset=at + n_args + 1 + k] = info.sample[k]
-        for i in range(layer_count):  # driver-loop: over layer scalars
-            scalars[unsafe_offset=i] = info.layer_floats[i]
-        for i in range(n_floats):  # driver-loop: over checkpoint option floats
-            scalars[unsafe_offset=layer_count + i] = info.floats[i]
-        return layer_count
     if op == MODEL_LOAD_CHECKPOINT:
         # lane stream-fits: an eighth address, centered RMSprop's third optimizer state buffer
         if (na != 7 and na != 8) or np != 1 or nf != 0:
