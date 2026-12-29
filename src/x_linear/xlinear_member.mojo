@@ -313,7 +313,7 @@ from x_linear.door_run import (
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_R2_FEW, MEMBER_NOTICE_SPLIT_LEAST
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, msel_spec_copy, msel_spec_sides, msel_spec_sides_targets,
-    msel_spec_stratified,
+    msel_spec_stratified, msel_spec_slot_ok,
 )
 from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from x_linear.bayes_words import bayes_out_words, bayes_v_at, bayes_offset_at, ard_out_words, ard_dk_at, ard_offset_at, ard_sigma_at
@@ -799,14 +799,20 @@ def _weights_there(call: _CallP, n: Int, mut held: List[MemberLeft]) raises -> I
 
 
 def _split_labels(call: _CallP, spec: MselSplitSpec, mut home: List[Float32]) raises -> Int:
-    """The host address of the y a cv splitter's plan reads: the fit's own, or of a y in a slot 0 for a splitter of the
-    rows alone. A stratified splitter's plan is made on the host from every label, so for it alone the slot comes home,
-    into `home`, once and counted. The caller names `home` after the plan."""
+    """The address word of the y a cv splitter's plan reads: the fit's own host address, or of a y in a slot 0 for a
+    splitter of the rows alone. A STRATIFYING SPLITTER (lane w1090h): the slot's own word, where its programs read the
+    store that holds the slot (model_selection/msel_split_spec_run.mojo `msel_spec_slot_ok`): the plan then reads a
+    classifier's codes, and codes a regressor's one column of targets, where they lie (`msel_spec_sides`,
+    `msel_spec_sides_targets`). Elsewhere, and beside THE GIVEN y (host words the plan reads in the targets' place),
+    the slot comes home, into `home`, once and counted, as it did for every stratifying splitter before. The caller
+    names `home` after the plan."""
     var y = call[].y
     if y.data >= 0:
         return y.data
     if not msel_spec_stratified(spec.kind):
         return 0
+    if _given_at(call) == 0 and y.cols == 1 and msel_spec_slot_ok(spec, call[].route.mode, call[].route.vendor):
+        return y.data
     home = member_handoff_home(call[].route, member_word_view(y.data, y.rows, y.cols))
     return Int(home.unsafe_ptr())
 

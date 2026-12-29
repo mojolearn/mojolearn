@@ -1789,11 +1789,14 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             ):
         return False
     # the splits of a fit given a splitter or folds are drawn from a host y (model_selection/msel_member_splits.mojo
-    # `msel_call_sides`). `rows_split` (lane w1090e, asked by lane w1090f): the family reads y in a slot under splits
-    # that read the rows alone, the caller's folds or a splitter that does not stratify (the x_linear CV kinds); a
-    # stratifying splitter's plan is drawn from host labels for every family
+    # `msel_call_sides`). `rows_split` (lane w1090e, asked by lane w1090f): the family reads y in a slot under splits:
+    # the caller's folds, a splitter that reads the rows alone, and (lane w1090h) a stratifying splitter, which reads the
+    # labels where they lie (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, THE CODES IN A DEVICE SLOT). The
+    # x_linear CV kinds and a search; such a fit whose splitter's programs do not read the store that holds the slot
+    # brings y home itself, once and counted (x_linear/xlinear_member.mojo `_split_labels`, ensemble/ensemble_member.mojo
+    # `_fit_search`). Before lane w1090h a stratifying splitter's y came home here for every family
     if len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0:
-        if not rows_split or (len(record.fold_test_ends) == 0 and msel_spec_stratified(record.cv_spec[0].kind)):
+        if not rows_split:
             return False
     if labels:
         return plain and not e.unlabeled

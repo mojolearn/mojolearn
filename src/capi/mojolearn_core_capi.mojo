@@ -10231,12 +10231,15 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # SPLITS OF THE ROWS ALONE (audit w1090g): the x_linear CV kinds and a search read y in its slot under the
                 # caller's folds or a splitter that does not stratify (core/member_host_door.mojo `_y_stays`' `rows_split`,
                 # the same rule: lane w1090e wrote it there, and this answer still held every such fit's y back, so it ran
-                # for no caller); a stratifying splitter's plan is drawn from host labels
+                # for no caller). A STRATIFYING SPLITTER TOO (lane w1090h): it reads the labels where they lie
+                # (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, THE CODES IN A DEVICE SLOT), and a fit
+                # whose splitter's programs do not read the store that holds the slot brings y home itself, once, counted
+                # (`_y_stays`, ensemble/ensemble_member.mojo `_search_y_stays`: `msel_spec_slot_ok`). Before, this answer
+                # held back the y of every fit under StratifiedKFold, StratifiedShuffleSplit and their kin
                 var searches = family == MEMBER_FAMILY_ENSEMBLE and meta_search_renews(entry[].plan)
                 var splits = len(entry[].record.cv_spec) > 0 or len(entry[].record.fold_test_ends) > 0
                 if splits and (family == MEMBER_FAMILY_XLINEAR or searches):
-                    splits = (len(entry[].record.fold_test_ends) == 0
-                              and msel_spec_stratified(entry[].record.cv_spec[0].kind))
+                    splits = False
                 var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
                              and (mask & MEMBER_Y_AS_GIVEN) == 0 and not entry[].record.y_raw
                              and entry[].record.index >= 0 and not splits

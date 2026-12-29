@@ -470,6 +470,10 @@ from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition f
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
 from ensemble.meta_pipeline_run import pipe_y_on_device
 from model_selection.msel_search_run import SEARCH_Y_THERE, msel_glue_holds  # audit w1090g: `_search_y_lent`
+# lane w1090h: a search's sample weights in a slot, and its stratifying splitter's labels there
+from core.member_abi import MEMBER_DEVICE_W_FIT
+from model_selection.msel_search_run import SEARCH_W_THERE
+from model_selection.msel_split_spec_run import msel_spec_slot_ok
 from core.member_device_io import member_device_x, member_words_view
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
@@ -8583,21 +8587,38 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     and comes home here, once and counted, for one that reads y on the host after all: permuted targets
     (`msel_search_run_targets` gathers them from host words), row weights given to a search scored by its members'
     own score (the weighted share is the member's own sum), a scorer of the other numeric mode. The call's view is put
-    back on every way out. One compare for a host y."""
-    if not member_is_handoff(call[].y):
+    back on every way out. ITS SAMPLE WEIGHTS the same way (lane w1090h; MEMBER_DEVICE_W_FIT, `_search_w_lent`): weights
+    in a hand-off slot stay there beside a y that stays, for a fit whose scores read them there (`_search_w_stays`:
+    `_fit_search_body` hands the RUN their word), and come home here, once and counted, for any other. Two compares for
+    a host y and host weights."""
+    var y_lent = member_is_handoff(call[].y)
+    var w_lent = call[].weights.given() and member_is_handoff(call[].weights)
+    if not y_lent and not w_lent:
         _fit_search_scoped(slot, call)
         return
-    if _search_y_stays(slot, call):
+    var y_stays = y_lent and _search_y_stays(slot, call)
+    var w_stays = w_lent and y_stays and _search_w_stays(slot)
+    if y_stays == y_lent and w_stays == w_lent:
         _fit_search_scoped(slot, call)
         return
     var lent = call[].y
-    var home = member_handoff_home(call[].route, lent)
-    call[].y = MemberMatrix(member_words_view(home, lent.rows, lent.cols).data, lent.rows, lent.cols, lent.dtype)
+    var lent_w = call[].weights
+    var home = List[Float32]()
+    var home_w = List[Float32]()
+    if y_lent and not y_stays:
+        home = member_handoff_home(call[].route, lent)
+        call[].y = MemberMatrix(member_words_view(home, lent.rows, lent.cols).data, lent.rows, lent.cols, lent.dtype)
+    if w_lent and not w_stays:
+        home_w = member_handoff_home(call[].route, lent_w)
+        call[].weights = MemberMatrix(member_words_view(home_w, lent_w.rows, lent_w.cols).data, lent_w.rows, lent_w.cols,
+                                      MEMBER_F32)
     try:
         _fit_search_scoped(slot, call)
     finally:
         call[].y = lent
-        _ = len(home)  # read through its address by the fit above
+        call[].weights = lent_w
+        _ = len(home)  # read through their addresses by the fit above
+        _ = len(home_w)
 
 
 def _fit_search_scoped(slot: _SlotPtr, call: _CallPtr) raises:
@@ -8791,7 +8812,9 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             plan.told = List[UInt8]()
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
-    plan.weights = call[].weights.data if call[].weights.given() else 0
+    # (lane w1090h: the weights' host address, or the word of the hand-off slot they lie in, which `_fit_search` leaves
+    # there only beside a y in one, for a fit whose scores read them there)
+    plan.weights = member_x_word(call[].weights) if call[].weights.given() else 0
     plan.weighs = plan.weights != 0 and not slot[].unscored
     plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
     # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it. A
@@ -8933,10 +8956,10 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         var split_at = y_at
         var split_k = plan.classes
         var split_codes = List[Int32]()
-        if y_at < 0:
-            # (audit w1090g) y IN A HAND-OFF SLOT under a splitter of the rows alone (`_search_y_lent` keeps a stratifying
-            # one's y on the host): its plan is drawn with no word of y, as a fit without a target draws it
-            split_k = 0
+        # (audit w1090g; lane w1090h) y IN A HAND-OFF SLOT: its word goes to the splitter as a host address does. A
+        # splitter of the rows alone reads none of it; a stratifying one reads the codes, or codes a regressor's targets,
+        # where they lie (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, `msel_spec_sides_targets`;
+        # `_search_y_stays` asked `msel_spec_slot_ok` before it left y there)
         if told:
             split_at = call[].y.data
             split_k = k
@@ -8944,9 +8967,9 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
                 split_at = Int(split_codes.unsafe_ptr())
                 split_k = k + 1
-        _split_folds(slot, call[].x.rows, split_at if k > 0 and y_at >= 0 else 0, split_k,
+        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k,
                      _fit_groups(call, handed_groups, slot[].split.kind),
-                     call[].y.data if not classifier and outputs == 1 and y_at >= 0 else 0,
+                     y_at if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
         _ = len(split_codes)  # read through its address by the split
     if len(slot[].fold_test) > 0:
@@ -11916,8 +11939,36 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if _search_kind(kind):
         var reads_x = _search_slot_bit(slot, call)
         # lane w1090e: y beside it, where its candidates read one there (`_search_y_lent`: their masks' own bits)
-        return reads_x | (MEMBER_DEVICE_Y_FIT if reads_x != 0 and _search_y_lent(slot) else 0)
+        if reads_x == 0 or not _search_y_lent(slot):
+            return reads_x
+        # lane w1090h: and its sample weights beside the two (`_search_w_lent`)
+        return reads_x | MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _search_w_lent(slot) else 0)
     return 0
+
+
+def _search_w_lent(slot: _SlotPtr) -> Bool:
+    """MEMBER_DEVICE_W_FIT of a search (lane w1090h), beside `_search_y_lent`: its fit may be HANDED its sample weights in a
+    hand-off slot. The door then admits the whole array once, where it lies (core/member_host_door.mojo `_fit_steps`,
+    core/member_handed_y.mojo `handed_weights`: the weights' own refusals, in the host admission's words), and the RUN
+    gathers each fold's and each scored side's by the one row gather (model_selection/msel_search_run.mojo THE ROW
+    WEIGHTS IN A HAND-OFF SLOT). Answered from the candidates' masks, as the y bit is, with no state made to ask: every
+    candidate's kind reads a fit's weights in a slot (SEARCH_W_THERE, written by the admission that asked that kind).
+    Whether THIS fit runs with them there is `_search_w_stays`. One compare a candidate, once per capability question and
+    per fit given weights in a slot."""
+    for c in range(len(slot[].base_masks)):  # small-loop(the candidates: each kind's own bit)
+        if (slot[].base_masks[c] & SEARCH_W_THERE) == 0:
+            return False
+    return len(slot[].base_masks) > 0
+
+
+def _search_w_stays(slot: _SlotPtr) -> Bool:
+    """Whether THIS fit of a search runs with its sample weights in the hand-off slot it was handed them in (lane w1090h),
+    given that its y stays in one (`_search_y_stays`, which the caller asked first: a search whose y is on the host
+    reads its weights there too, since its fits take the two together): `_search_w_lent`, and a fit scored by named
+    scorers or the class's own row, whose programs read a side's weights where they lie (a member's own SCORE given
+    weights reads them at a host address: `_search_y_stays` sends that fit's y home already). Once per fit given weights
+    in a slot."""
+    return _search_w_lent(slot) and _words_scored(slot[].words)
 
 
 def _search_y_lent(slot: _SlotPtr) -> Bool:
@@ -11931,16 +11982,18 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
       the glue that writes the int cv's folds reads the store that holds the slot (`msel_glue_holds`);
       of y's own codes or targets: not one fitted on codes another meta-estimator placed, over a frozen classifier, or
         told which classes its rows hold (their passes read host codes);
-      split by its int cv, a halving search's schedule included, by the caller's folds, or by a splitter that reads the
-        rows alone (KFold, ShuffleSplit, the group splitters, whose groups are host words: `_fit_search_body` draws the
-        plan with no word of y; audit w1090g), each fold's classes then counted where the codes lie; a STRATIFYING
-        splitter's plan is drawn on the host from the rows' codes, so its y is a host one; and no cross-validation
-        tool's carrier.
-    Whether THIS fit then runs with y where it lies is `_search_y_stays`, which knows the fit's scorers; a fit that reads
-    y on the host after all brings it home once, counted (`_fit_search`): no more than the caller's own download. A few
-    compares a candidate, once per capability question and per fit given a y in a slot."""
+      split by its int cv, a halving search's schedule included, by the caller's folds, or by a splitter object: one
+        that reads the rows alone (KFold, ShuffleSplit, the group splitters, whose groups are host words) draws its plan
+        with no word of y (audit w1090g), and a STRATIFYING one (StratifiedKFold, its repeated form,
+        StratifiedShuffleSplit, StratifiedGroupKFold; lane w1090h) reads the codes where they lie
+        (model_selection/msel_split_spec_run.mojo `msel_spec_sides`, THE CODES IN A DEVICE SLOT), each fold's classes then
+        counted there; and no cross-validation tool's carrier.
+    Whether THIS fit then runs with y where it lies is `_search_y_stays`, which knows the fit's scorers and whether its
+    splitter's programs read the store that holds the slot; a fit that reads y on the host after all brings it home once,
+    counted (`_fit_search`): no more than the caller's own download. A few compares a candidate, once per capability
+    question and per fit given a y in a slot."""
     if (len(slot[].search_from) > 0 or len(slot[].search_kept) > 0 or len(slot[].held_told) > 0 or len(slot[].kepts) > 0
-            or (slot[].split.kind != MSEL_SPEC_NONE and msel_spec_stratified(slot[].split.kind)) or slot[].unscored
+            or slot[].unscored
             or len(slot[].base_plans) == 0 or len(slot[].base_masks) != len(slot[].base_plans)):
         return False
     ref first = slot[].base_plans[0]
@@ -11977,6 +12030,10 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
     if (not _search_y_lent(slot) or call[].targets != 0 or call[].y.cols != 1 or not slot[].metric.store
             or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS
             or slot[].fit_given != 0):  # (THE GIVEN y of a regressor's targets is host words the candidates read)
+        return False
+    if slot[].split.kind != MSEL_SPEC_NONE and not msel_spec_slot_ok(slot[].split, call[].route.mode, call[].route.vendor):
+        # (lane w1090h: a stratifying splitter whose programs do not read the store that holds the slot: its plan is drawn
+        # from host labels. Two entry calls, for a fit under a stratifying splitter alone)
         return False
     ref first = slot[].base_plans[0]
     var leaf = first.family != MEMBER_FAMILY_ENSEMBLE
@@ -15497,7 +15554,12 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
             or (call[].y.cols != 1 and not two_d) or call[].y.cols < 1):
         raise Error("TypeError: a " + name + " member reads y as one dense host column of "
                     + (String("int32 class codes") if y_dtype == MEMBER_I32 else String("float32 targets")))
-    if call[].weights.given() and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows != call[].x.rows):
+    # (lane w1090h: a search's sample weights in a hand-off slot beside its X in one, a float32 word a row; `_fit_search`
+    # keeps them there or brings them home. One compare more for a search's fit given weights, none for another kind's)
+    var w_slot = (_search_kind(slot[].kind) and member_is_handoff(call[].weights) and member_is_handoff(call[].x)
+                  and call[].weights.dtype == MEMBER_F32 and call[].weights.cols == 1)
+    if call[].weights.given() and ((not w_slot and not call[].weights.dense_host(MEMBER_F32))
+                                   or call[].weights.rows != call[].x.rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
     if _classifier_kind(slot[].kind) and call[].classes < 1 and call[].class_counts == 0:
         raise Error("mojolearn: internal error (please report it): a " + name + " member needs its class count at fit")

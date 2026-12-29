@@ -378,7 +378,8 @@ struct MselSearchPlan(Movable):
     # Lane w1001: a float32 weight a row of X, handed to every unit's fit and to the refit (0: none) and, `weighs`, each
     # side's to its scores (scikit-learn's `search.fit(X, y, sample_weight=w)`; the cross-validation tools' `params` weigh
     # fits alone); `step_weights`: the same for steps of the candidates that are Pipelines, or searches of one, which
-    # weigh no score there (`step__sample_weight`)
+    # weigh no score there (`step__sample_weight`). The weights' host address; or (lane w1090h, THE ROW WEIGHTS IN A
+    # HAND-OFF SLOT in `msel_search_run`) THE FOLD X WORD of the slot they lie in, below 0, beside a `y` below 0
     var weights: Int
     var weighs: Bool
     var step_weights: MetaStepWeights
@@ -2025,6 +2026,20 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # (y IN A HAND-OFF SLOT: a regressor's targets, or codes whose classes no fold is asked for: the gathers alone)
         var unasked = List[List[Int32]]()
         _fold_targets_there(plan, n, 0, tr_at, tr_n, fold_y, unasked)
+    # THE ROW WEIGHTS IN A HAND-OFF SLOT (lane w1090h; `plan.weights` THE FOLD X WORD, below 0; core/member_abi.mojo
+    # MEMBER_DEVICE_W_FIT): a search's sample_weight lent from a device slot beside its X and y, which the door admitted
+    # whole, once, where it lies (core/member_handed_y.mojo `handed_weights`). Each fold's train rows' weights are
+    # gathered there once, by the one row gather, for every candidate's fit on that fold (`fold_w`), and each scored
+    # side's once for every scorer (`side_wt` below); no row of them is read on the host. The caller hands one only
+    # beside a y in a slot, to a search of candidates that read weights there, scored by named scorers on the device
+    # (ensemble/ensemble_member.mojo `_search_w_stays`). One compare for host weights.
+    var w_there = plan.weights < 0
+    if w_there and (not y_there or not plan.weighs):
+        raise Error("mojolearn: internal error (please report it): a search handed its sample weights in a hand-off slot reads them beside a y in one, for its fits and its scores")
+    var fold_w = List[HandedSlot]()
+    for f in range(used if w_there else 0):  # driver-loop: over the folds (one gather on the device each)
+        fold_w.append(HandedSlot())
+        fold_w[f].slot = member_slot_drawn(plan.plans[0].route, plan.weights, n, 1, tr_at[f], tr_n[f], 0, 0, False)
     # A MULTI-OUTPUT CLASSIFIER'S FOLDS THAT LACK A CLASS (lane mf-tail5): per
     # fold and output the classes its train rows hold when they are not all
     # of that output's (`mheld[f * y_cols + j]`; empty: every class), and per
@@ -2367,7 +2382,31 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # nothing for a search given neither
     var side_w = List[List[Float32]](capacity=used * sides if plan.weighs else 0)
     var first_column: List[Int32] = [Int32(0)]  # (the weights are one column)
-    for s in range(used * sides if plan.weighs else 0):  # driver-loop: over the fold sides (one glue gather each)
+    # THE ROW WEIGHTS IN A HAND-OFF SLOT: each side's weights in a slot, named by `w_word[s]` (0: host weights, read at
+    # `side_w[s]`). A side of every row reads the weights' own slot, and a train side the slot its fold's fits read
+    # (`fold_w`: the same rows in the same order), so neither is gathered again; a side of the same rows as an earlier one
+    # reads that one's. `side_w[s]` is then empty, and a score that reads host words brings the side's home into
+    # `side_w_home[s]` (`own_r2`)
+    var side_wt = List[HandedSlot]()
+    var side_w_home = List[List[Float32]]()
+    var w_word = List[Int](length=max(used * sides, 1), fill=0)
+    for s in range(used * sides if plan.weighs else 0):  # driver-loop: over the fold sides (one gather each)
+        if w_there:
+            side_w.append(List[Float32]())
+            side_wt.append(HandedSlot())
+            side_w_home.append(List[Float32]())
+            var whole_w = side_start[s] == 0 and side_count[s] == n
+            if alias_of[s] >= 0:
+                w_word[s] = w_word[alias_of[s]]  # (an earlier side: its word is set)
+            elif whole_w:
+                w_word[s] = plan.weights
+            elif s % sides == 1:
+                w_word[s] = fold_w[s // sides].word()
+            elif side_count[s] > 0:
+                side_wt[s].slot = member_slot_drawn(plan.plans[0].route, plan.weights, n, 1, side_rows[s], side_count[s],
+                                                    0, 0, False)
+                w_word[s] = side_wt[s].word()
+            continue
         side_w.append(List[Float32](length=max(side_count[s], 1), fill=0.0))
         if side_count[s] > 0:
             gather_view_f32(plan.glue, plan.weights, n, 1, side_rows[s], side_count[s], Span(first_column), 1, side_w[s])
@@ -2597,7 +2636,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
             var paired = any_pairwise and (mask & SEARCH_PAIRWISE) != 0  # (X[train][:, train], lane w1001)
-            run.add(p^, target, plan.weights, tr_at[f], tr_n[f], tr_at[f] if paired else 0, tr_n[f] if paired else 0,
+            # (THE ROW WEIGHTS IN A HAND-OFF SLOT: the fold's train rows' weights, gathered once a fold)
+            run.add(p^, target, fold_w[f].word() if w_there else plan.weights, tr_at[f], tr_n[f],
+                    tr_at[f] if paired else 0, tr_n[f] if paired else 0,
                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
             if unmatched.byte_length() > 0:
@@ -2893,11 +2934,14 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     # y IN A HAND-OFF SLOT: the side's targets are in a slot already, named by their word as an answer
                     # left on the device is (no upload, and no host word to read)
                     inputs.add(y_dst[s], fold_x_slot(y_dst[s]), List[Int32]())
+                if w_there and w_word[s] != 0:
+                    # THE ROW WEIGHTS IN A HAND-OFF SLOT: the side's weights, named by their word as its targets are
+                    inputs.add(w_word[s], fold_x_slot(w_word[s]), List[Int32]())
                 if there[t // sides]:
                     if not y_there:
                         _side_there(sides_there, run.plans[t // sides].route, y_dst[s], side_count[s], y_cols, truth_slot[s],
                                     inputs)
-                    if plan.weighs:
+                    if plan.weighs and not w_there:
                         _side_there(sides_there, run.plans[t // sides].route, Int(side_w[s].unsafe_ptr()), side_count[s], 1,
                                     weight_slot[s], inputs)
                 var logged = MetricKeptInputs()  # (for a scorer of the other numeric_mode, whose library reads no slot of these)
@@ -2944,7 +2988,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         scored.kernel_ok = True
                     if plan.weighs and msel_scorer_weighted(scored):
                         # the side's row weights (over a make_scorer's own, as scikit-learn's `_Scorer._score` takes them)
-                        scored.w_at = Int(side_w[s].unsafe_ptr())
+                        # (in a hand-off slot: the word the route keeps them by; the programs read the slot)
+                        scored.w_at = w_word[s] if w_there else Int(side_w[s].unsafe_ptr())
                         scored.w_n = side_count[s]
                         scored.w_word = SCORER_WEIGHTS_OK
                         scored.w_read = side_w_read[s]
@@ -2991,9 +3036,15 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                                     side_home[s] = member_handoff_home(run.plans[t // sides].route,
                                                                        member_word_view(y_dst[s], side_count[s], 1))
                                 truth_host = Int(side_home[s].unsafe_ptr())
+                            var weights_host = Int(side_w[s].unsafe_ptr()) if plan.weighs else 0
+                            if w_there and w_word[s] != 0:
+                                # (and the side's weights in a hand-off slot, for the same body: once a side, counted)
+                                if len(side_w_home[s]) == 0:
+                                    side_w_home[s] = member_handoff_home(run.plans[t // sides].route,
+                                                                         member_word_view(w_word[s], side_count[s], 1))
+                                weights_host = Int(side_w_home[s].unsafe_ptr())
                             values[at] = seam_score_r2_weighted(truth_host, pred_at[t * nops + o], side_count[s], y_cols,
-                                                                Int(side_w[s].unsafe_ptr()) if plan.weighs else 0,
-                                                                dt == MEMBER_F64)
+                                                                weights_host, dt == MEMBER_F64)
                         else:
                             if own_r2 and dt == MEMBER_F64:
                                 # (under two rows, R^2 is the program's NaN and its warning: the float32 words it
@@ -3100,6 +3151,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_slots)  # (and the slots: each goes when this list does)
     _ = len(fold_y)  # (y IN A HAND-OFF SLOT: the folds' and the sides' targets, read by every wave above)
+    _ = len(fold_w)  # (and the row weights in one)
+    _ = len(side_wt)
+    _ = len(side_w_home)
+    _ = len(w_word)
     _ = len(side_truth)
     _ = len(side_home)
     _ = len(side_y)
