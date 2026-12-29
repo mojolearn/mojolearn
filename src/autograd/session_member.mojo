@@ -113,6 +113,7 @@ from autograd.function_tree import arg_tree_member as _member
 from autograd.function_tree import arg_tree_root as _root
 from autograd.function_tree import arg_tree_named as _named
 from autograd.function_tree import arg_tree_copied as _copied
+from autograd.member_compose import member_composed  # lane w1106
 from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature
@@ -1736,6 +1737,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         var words = s[].fnn.bind(name, positional^, arguments^, listed^, FnBlock(arrays.arrays, arrays.count,
                                  arrays.ranks, arrays.shapes, arrays.dtypes), slot[].hs)
         var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
+        # lane w1106: for an estimator over others, the tensor its members' nodes made, in the place of the call's own: the
+        # names, the classes and the warnings are the call's
+        var composed = member_composed(s, name, slot[].hs, words, first) if slot[].fitted else first
         # the answer's tensors, their names beside them, and how many of them it unpacks into: a language gives the
         # tensor itself for one, a tuple with names for several; the class of each that is an estimator, and which one the
         # estimator that was called is from here on
@@ -1744,6 +1748,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         var leading = 1
         var now = 0
         var outs = s[].function_outputs(first, name, names, leading, classes, now)
+        if composed != first:
+            for k in range(len(outs)):  # small-loop(the answer's tensors: one)
+                if outs[k] == first:
+                    outs[k] = composed
         if made.byte_length() > 0:  # (make_pipeline answers a Pipeline)
             for k in range(len(classes)):  # small-loop(the answer's tensors: one)
                 if classes[k] == name:

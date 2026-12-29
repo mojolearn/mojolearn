@@ -1,0 +1,9 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -250,4 +250,4 @@
+             if now == 0:
+                 return 0
+-        return _member_run(s, classes[count - 1], method, members[count - 1], now, made)
++        return _member_run(s, classes[count - 1], method, members[count - 1], x, made)  # SABOTAGE w1106-step-lost (lane w1106)
+     if form == "turned":
