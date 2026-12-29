@@ -27,7 +27,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
 from autograd.function_rules_tables import tables_robust, tables_shrunk
 from autograd.member_rule_kit import member_keep, member_read, member_setting_refuse
-from autograd.rankn import ShapeN
+# (its number in the table of rules is its line's: autograd/member_rules.mojo)
 
 comptime _FIT_ROWS = "@fit_X"
 comptime _MOST_COMPARED = 67108864
