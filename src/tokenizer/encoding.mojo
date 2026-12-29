@@ -48,10 +48,12 @@ from tokenizer.impl.unicode_class import (
 )
 
 comptime END_OF_TEXT = "<|endoftext|>"
-#: encode's refusal of a text that holds the special token while it is disallowed (tiktoken's `disallowed_special`)
-comptime DISALLOWED_SPECIAL_TEXT = ("ValueError: Encountered text corresponding to disallowed special token '<|endoftext|>'."
-    + " To encode it as the special token, pass allowed_special='all'; to encode it as ordinary text, pass"
-    + " disallowed_special=()")
+#: encode's refusal of a text that holds the special token while it is disallowed, in tiktoken's words (its sentence on
+#: one token among several is left out: the format has one)
+comptime DISALLOWED_SPECIAL_TEXT = ("ValueError: Encountered text corresponding to disallowed special token '<|endoftext|>'.\n"
+    + "If you want this text to be encoded as a special token, pass it to `allowed_special`, e.g. "
+    + "`allowed_special={'<|endoftext|>', ...}`.\n"
+    + "To disable this check for all special tokens, pass `disallowed_special=()`.\n")
 
 comptime SPACE_LED_PAT_STR = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
 """The pattern `impl/pretokenize.mojo` implements by hand, spelled so it can
