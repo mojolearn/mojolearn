@@ -10,7 +10,9 @@ read the prefix's pairs (`gbdt/data/ordered_group_plan.mojo`
 `ordered_group_pairs`: the pairs of the prefix's groups, whole) where
 QueryRMSE's read its grouping. Or (lane w1089f, the `softmax` instantiation)
 QuerySoftMax: a grouped ranking workspace a prefix (`HostRankingFit`), over the
-prefix's groups.
+prefix's groups. Or (lane w1089f, the `yeti` instantiation) YetiRank: a task
+table a prefix, and one draw of the loss's stream a fold's derivatives and a
+leaf task, in the device's order.
 
 HOST ONLY. Nothing here imports `max.gpu`, a `DeviceContext` or a module that
 defines a kernel.
@@ -94,10 +96,14 @@ from gbdt.host.gbdt_oracle_ctr import (
 from gbdt.host.gbdt_oracle_losses import (
     GBDT_OBJ_PAIR_LOGIT,
     GBDT_OBJ_QUERY_RMSE,
+    GBDT_OBJ_YETI_RANK,
     GbdtHostLoss,
     GroupedTestLoss,
     _estimate_leaves_for_loss,
+    _zero_average_host,
 )
+from gbdt.host.gbdt_oracle_yeti import yeti_rank_search_pass
+from gbdt.data.yeti_rank_tasks import YetiRankTasks, yeti_rank_tasks
 from gbdt.host.gbdt_oracle_ordered import (
     GbdtOrderedHostEval,
     GbdtOrderedHostFit,
@@ -182,6 +188,18 @@ def _prefix_pairs_host(
     )
 
 
+def _prefix_yeti_tasks(
+    sizes: List[UInt32], groups: Int, rows: Int
+) raises -> Optional[YetiRankTasks]:
+    """(lane w1089f) YetiRank's task table of one prefix of a permutation: its
+    first `groups` groups (`sizes`, in the permutation's order), which hold
+    its first `rows` positions. Once per fit a prefix."""
+    var head = List[UInt32](capacity=groups)
+    for g in range(groups):  # driver-loop: over one prefix's groups, once per fit
+        head.append(sizes[g])
+    return Optional(yeti_rank_tasks(head, rows))
+
+
 @no_inline
 def _ordered_grouped_task_host[
     # (lane w1089f) QuerySoftMax: the prefix's workspace (`rank`) writes the
@@ -205,6 +223,10 @@ def _ordered_grouped_task_host[
     # (lane w1089e) PairLogit: the prefix's pairs, as positions of the prefix
     # (the device task's `pair_est`); None for QueryRMSE
     pairs: Optional[HostPairs] = None,
+    # (lane w1089f) YetiRank: the prefix's task table and the seed of the
+    # task's evaluation stream (the device task's `yeti_est`, `yeti_seed`)
+    yeti_tasks: Optional[YetiRankTasks] = None,
+    yeti_seed: UInt64 = UInt64(0),
 ) raises -> List[Float32]:
     """`_ordered_grouped_task` (`gbdt/methods/ordered_grouped.mojo`):
     `gbdt_oracle_ordered.mojo::_ordered_task_host`'s statements (the prefix
@@ -236,8 +258,14 @@ def _ordered_grouped_task_host[
     else:
         leaves = _estimate_leaves_for_loss(
             loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
-            group_sizes, pairs, weights=gw,
+            group_sizes, pairs, yeti_tasks, yeti_seed, gw,
         )
+        if loss.objective == GBDT_OBJ_PAIR_LOGIT or loss.objective == GBDT_OBJ_YETI_RANK:
+            # (lane w1089f) `MakeZeroAverage`, which the device's one
+            # estimator (`_estimate_and_apply`) takes for these two losses:
+            # the CPU column left it out of PairLogit's Ordered fit. One test
+            # a task.
+            _zero_average_host(leaves)
     _ord_apply_leaves(leaves, bins, permutation, rate, apply_size, cursor)
     _ = len(weights)
     return leaves^
@@ -256,6 +284,9 @@ def gbdt_ordered_grouped_host_fit[
     # (lane w1089f) QuerySoftMax: the device fit's `softmax` instantiation,
     # statement for statement
     softmax: Bool = False,
+    # (lane w1089f) YetiRank: the device fit's `yeti` instantiation,
+    # statement for statement
+    yeti: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -305,6 +336,13 @@ def gbdt_ordered_grouped_host_fit[
             )
         # the pool's targets and weights, checked whole (`train`'s refusals)
         check_host_rank_targets[True](y, weights)
+    elif yeti:
+        if loss.objective != GBDT_OBJ_YETI_RANK:
+            raise Error(
+                "gbdt_ordered_grouped_host_fit: the YetiRank Ordered fit was"
+                " taken for another loss (an internal bookkeeping fault;"
+                " please report it)"
+            )
     else:
         if loss.objective != GBDT_OBJ_QUERY_RMSE:
             raise Error(
@@ -509,14 +547,43 @@ def gbdt_ordered_grouped_host_fit[
     var rank_qe = List[List[Optional[HostRankingFit]]]()
     var rank_est = List[List[Optional[HostRankingFit]]]()
     var rank_full = List[Optional[HostRankingFit]]()
-    #: the quality prefixes' targets and weights (the workspace takes one a
-    #: prefix row; empty weights: unit), once per fit
+    #: the quality prefixes' targets and weights (the workspace and YetiRank's
+    #: tables take one a prefix row; empty weights: unit), once per fit
     var rank_y = List[List[List[Float32]]]()
     var rank_w = List[List[List[Float32]]]()
+    # YetiRank's task tables, the same three sets, and its one draw stream
+    # (the Plain fit's: `gbdt_oracle_losses.mojo`); None and never drawn in
+    # every other instantiation
+    var yeti_qe = List[List[Optional[YetiRankTasks]]]()
+    var yeti_est = List[List[Optional[YetiRankTasks]]]()
+    var yeti_full = List[Optional[YetiRankTasks]]()
+    var yeti_rand = TRandom(params.random_seed ^ UInt64(0x5945544952414E4B))
+    comptime if yeti:
+        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+            var yeti_qe_row = List[Optional[YetiRankTasks]]()
+            var yeti_est_row = List[Optional[YetiRankTasks]]()
+            for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                yeti_qe_row.append(
+                    _prefix_yeti_tasks(
+                        plan.sizes_u32[lp], plan.group_bounds[lp][2 * f + 1],
+                        plan.bounds[lp][2 * f + 1],
+                    )
+                )
+                yeti_est_row.append(
+                    _prefix_yeti_tasks(
+                        plan.sizes_u32[lp], plan.group_bounds[lp][2 * f],
+                        plan.bounds[lp][2 * f],
+                    )
+                )
+            yeti_qe.append(yeti_qe_row^)
+            yeti_est.append(yeti_est_row^)
+        yeti_full.append(
+            _prefix_yeti_tasks(plan.sizes_u32[est_p], len(plan.sizes_u32[est_p]), n)
+        )
     for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
         var rank_qe_row = List[Optional[HostRankingFit]]()
         var rank_est_row = List[Optional[HostRankingFit]]()
-        comptime if softmax:
+        comptime if softmax or yeti:
             var rank_y_row = List[List[Float32]]()
             var rank_w_row = List[List[Float32]]()
             for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
@@ -632,6 +699,15 @@ def gbdt_ordered_grouped_host_fit[
                     loss.objective, rank_y[learn_p][f], cursors[learn_p][f],
                     rank_w[learn_p][f], opts.score_function_newton, stats,
                 )
+            elif yeti:
+                # (lane w1089f) YetiRank over the prefix's groups, one draw
+                # of its stream a fold
+                yeti_rank_search_pass(
+                    rank_y[learn_p][f], rank_w[learn_p][f], has_w,
+                    cursors[learn_p][f], prefix_sizes[learn_p][2 * f + 1],
+                    yeti_qe[learn_p][f].value(), yeti_rand.next_uniform_l(),
+                    10, Float32(0.85), size, stats, f_fv, f_mag,
+                )
             else:
                 query_rmse_search_pass(
                     py[learn_p], cursors[learn_p][f], prefix_sizes[learn_p][2 * f + 1],
@@ -713,6 +789,15 @@ def gbdt_ordered_grouped_host_fit[
                             perms[lp], bins, cursors[lp][f], lr, l2, weights,
                             prefix_sizes[lp][2 * f], rank_est[lp][f], est_pairs[lp][f],
                         )
+                elif yeti:
+                    # (lane w1089f) one draw of the stream seeds the task's
+                    # evaluations
+                    _ = _ordered_grouped_task_host(
+                        loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
+                        perms[lp], bins, cursors[lp][f], lr, l2, weights,
+                        prefix_sizes[lp][2 * f], rank_est[lp][f], None,
+                        yeti_est[lp][f], yeti_rand.next_uniform_l(),
+                    )
                 else:
                     _ = _ordered_grouped_task_host[softmax](
                         loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
@@ -728,6 +813,12 @@ def gbdt_ordered_grouped_host_fit[
                 )
             else:
                 leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
+        elif yeti:
+            leaves = _ordered_grouped_task_host(
+                loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                weights, plan.sizes[est_p], rank_full[0], None, yeti_full[0],
+                yeti_rand.next_uniform_l(),
+            )
         else:
             leaves = _ordered_grouped_task_host[softmax](
                 loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
@@ -763,6 +854,9 @@ def gbdt_ordered_grouped_host_fit[
                     )),
                 )
             )
+        elif yeti:
+            # YetiRank's value is 0 whatever the cursor (the Plain fit's)
+            losses.append(-Float64(Float32(0.0)) / Float64(n))
         else:
             var q_fv = query_rmse_value(py[est_p], est_cursor, plan.sizes[est_p], n, pw[est_p])
             losses.append(

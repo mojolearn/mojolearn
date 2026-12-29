@@ -14,7 +14,11 @@ PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves. Or
 curvature read its own group alone, so a prefix's are the Plain fit's grouped
 workspace (`gbdt/targets/kernel/ranking_fit.mojo` `DeviceRankingFit`) over the
 prefix's groups, one workspace a prefix; a leaf task computes them at its own
-gathered cursor and takes the Plain fit's one Newton step over them.
+gathered cursor and takes the Plain fit's one Newton step over them. Or (the
+`yeti` instantiation) YetiRank: a task table a prefix, since a task holds
+whole groups, and the loss's one draw stream (the Plain fit's DEVIATION, THE
+YetiRank DRAW STREAM), drawn once a fold's derivatives and once a leaf task,
+in that order on every column.
 
 CatBoost's GPU Ordered fit (`catboost/cuda/methods/dynamic_boosting.h`) runs
 over a grouped pool with its permutations moving whole groups and its folds
@@ -156,6 +160,7 @@ from gbdt.targets.kernel.pointwise_targets import (
     MSE_BLOCK_SIZE,
     OBJECTIVE_PAIR_LOGIT,
     OBJECTIVE_QUERY_RMSE,
+    OBJECTIVE_YETI_RANK,
     deterministic_sum_lanes_kernel,
 )
 from gbdt.targets.kernel.query_rmse import (
@@ -163,6 +168,11 @@ from gbdt.targets.kernel.query_rmse import (
     launch_approximate_query_rmse,
 )
 from gbdt.targets.kernel.ranking_fit import DeviceRankingFit
+from gbdt.targets.kernel.yeti_rank import (
+    YetiRankTargetBuffers,
+    launch_yeti_rank_with,
+    make_yeti_rank_target_buffers,
+)
 from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, ranking_loss
 
 
@@ -200,6 +210,27 @@ def _prefix_ranking(
     return DeviceRankingFit(ctx, layout^, rows)
 
 
+def _prefix_yeti(
+    ctx: DeviceContext,
+    sizes: List[UInt32],
+    groups: Int,
+    rows: Int,
+    mut targets: DeviceBuffer[DType.float32],
+    mut weights: DeviceBuffer[DType.float32],
+) raises -> YetiRankTargetBuffers:
+    """(lane w1089f) YetiRank's buffers of one prefix of a permutation: its
+    first `groups` groups (`sizes`, in the permutation's order), which hold
+    its first `rows` positions of `targets` and `weights` (the permutation's
+    own order), at the reference's 10 permutations and decay 0.85, as the
+    Plain fit's. Once per fit a prefix."""
+    var head = List[UInt32](capacity=groups)
+    for g in range(groups):  # driver-loop: over one prefix's groups, once per fit
+        head.append(sizes[g])
+    return make_yeti_rank_target_buffers(
+        ctx, head, rows, targets, weights, True, 10, Float32(0.85)
+    )
+
+
 def _ordered_grouped_task[
     # (lane w1089e) PairLogit: the estimator takes the prefix's pairs
     # (`pair_est`) in place of the prefix's grouping. The `False` one is the
@@ -208,6 +239,9 @@ def _ordered_grouped_task[
     # (lane w1089f) QuerySoftMax: the estimator takes the two planes the
     # prefix's workspace (`rank_est[0]`) writes at the gathered cursor
     softmax: Bool = False,
+    # (lane w1089f) YetiRank: the estimator takes the prefix's task table
+    # (`yeti_est`) and the task's seed
+    yeti: Bool = False,
 ](
     ctx: DeviceContext,
     estimate_size: Int,
@@ -244,6 +278,10 @@ def _ordered_grouped_task[
     # (lane w1089e) the `pairwise` instantiation's pairs of the prefix
     # (handle views of the fit's buffers for it); None and unread otherwise
     var pair_est: Optional[PairwiseTargetBuffers] = None,
+    # (lane w1089f) the `yeti` instantiation's buffers of the prefix (handle
+    # views) and the seed of the task's evaluation stream; unread otherwise
+    var yeti_est: Optional[YetiRankTargetBuffers] = None,
+    yeti_seed: UInt64 = UInt64(0),
 ) raises -> List[Float32]:
     """`ordered_boosting.mojo::_ordered_estimate_task` for a grouped loss:
     estimate on the permutation's positions `[0, estimate_size)`, which hold
@@ -319,6 +357,24 @@ def _ordered_grouped_task[
             trace, walker_times, tag, est_ws,
             rank_derivatives=rank_planes^,
         )
+    elif yeti:
+        # (lane w1089f) YetiRank over the prefix's groups: the buffers hold
+        # the permutation's targets and weights, whose first `estimate_size`
+        # are the ones gathered above
+        if not yeti_est.__bool__():
+            raise Error(
+                "ordered estimation: a YetiRank task was handed no task table"
+                " (an internal bookkeeping fault; please report it)"
+            )
+        _estimate_and_apply(
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+            yeti=yeti_est^, yeti_seed=yeti_seed, yeti_searched=False,
+        )
     else:
         # the prefix's grouping: handle views of the task's gathers, of the
         # permutation's group layout and of the fit's scratch
@@ -378,6 +434,10 @@ def fit_ordered_grouped[
     # estimates are a grouped ranking workspace's over the prefix's groups.
     # The `False` ones are the two fits as they were.
     softmax: Bool = False,
+    # (lane w1089f) YetiRank: a task table a prefix, and the loss's one draw
+    # stream (the Plain fit's): one draw a fold's derivatives, then one a
+    # leaf task, which seeds the task's evaluations.
+    yeti: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -428,6 +488,13 @@ def fit_ordered_grouped[
                 "fit_ordered_grouped: the QuerySoftMax Ordered fit was taken"
                 " for another loss, or with held-out rows (an internal"
                 " bookkeeping fault; please report it)"
+            )
+    elif yeti:
+        if opts.objective != OBJECTIVE_YETI_RANK:
+            raise Error(
+                "fit_ordered_grouped: the YetiRank Ordered fit was taken for"
+                " another loss (an internal bookkeeping fault; please report"
+                " it)"
             )
     else:
         if opts.objective != OBJECTIVE_QUERY_RMSE:
@@ -672,6 +739,35 @@ def fit_ordered_grouped[
         rank_est[est_slot].append(
             _prefix_ranking(ctx, plan.sizes_u32[est_p], n_groups, n_rows)
         )
+    # ---- (lane w1089f) YetiRank: the same slots, a task table and its
+    # scratch a prefix, over the permutation's targets and weights; and the
+    # loss's draw stream. Empty and never drawn otherwise. ----
+    var yeti_qe = List[List[YetiRankTargetBuffers]]()
+    var yeti_est = List[List[YetiRankTargetBuffers]]()
+    var yeti_rand = TRandom(opts.random_seed ^ UInt64(0x5945544952414E4B))
+    comptime if yeti:
+        for _ in range(learn_count * max_folds + 1):  # small-loop(the tasks of a tree): empty lists per task
+            yeti_qe.append(List[YetiRankTargetBuffers]())
+            yeti_est.append(List[YetiRankTargetBuffers]())
+        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+            for f in range(len(plan.bounds[lp]) // 2):
+                yeti_est[lp * max_folds + f].append(
+                    _prefix_yeti(
+                        ctx, plan.sizes_u32[lp], plan.group_bounds[lp][2 * f],
+                        plan.bounds[lp][2 * f], dys[lp], dws[lp],
+                    )
+                )
+                yeti_qe[lp * max_folds + f].append(
+                    _prefix_yeti(
+                        ctx, plan.sizes_u32[lp], plan.group_bounds[lp][2 * f + 1],
+                        plan.bounds[lp][2 * f + 1], dys[lp], dws[lp],
+                    )
+                )
+        yeti_est[est_slot].append(
+            _prefix_yeti(
+                ctx, plan.sizes_u32[est_p], n_groups, n_rows, dys[est_p], dws[est_p]
+            )
+        )
     # the tasks' partitions, one per permutation a task reads
     var parts = List[_PermPartition]()
     for p in range(perm_count):  # driver-loop: over the permutations, once per fit
@@ -762,6 +858,15 @@ def fit_ordered_grouped[
                 rank_qe[learn_p * max_folds + f][0].fold_planes(
                     ctx, opts.objective, dys[learn_p], cursors[learn_p][f],
                     dws[learn_p], True, r, second_order, der_stats, dummy_mag,
+                )
+            elif yeti:
+                # (lane w1089f) YetiRank over the prefix's groups, one draw
+                # of its stream a fold; plane 0 is the pair weights whatever
+                # the score function, as the Plain fit's
+                launch_yeti_rank_with[False](
+                    ctx, yeti_qe[learn_p * max_folds + f][0], cursors[learn_p][f],
+                    False, yeti_rand.next_uniform_l(),
+                    der_stats, der_part, False, dummy_mag, False,
                 )
             else:
                 launch_approximate_query_rmse[False](
@@ -905,6 +1010,20 @@ def fit_ordered_grouped[
                             no_indices, rank_est[lp * max_folds + f],
                             pair_est=Optional(est_pairs[lp][f].value().handles()),
                         )
+                elif yeti:
+                    _ = _ordered_grouped_task[False, False, True](
+                        ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
+                        plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
+                        dperms[lp], parts[lp], task_htab, task_dtab, bins,
+                        cursors[lp][f], opts, sm_count,
+                        est_pools[lp * max_folds + f], trace,
+                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        est_times, walker_times,
+                        q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
+                        no_indices, rank_est[lp * max_folds + f],
+                        yeti_est=Optional(yeti_est[lp * max_folds + f][0].handles()),
+                        yeti_seed=yeti_rand.next_uniform_l(),
+                    )
                 else:
                     _ = _ordered_grouped_task[False, softmax](
                         ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
@@ -933,6 +1052,17 @@ def fit_ordered_grouped[
                 )
             else:
                 leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
+        elif yeti:
+            leaves = _ordered_grouped_task[False, False, True](
+                ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
+                dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                est_cursor, opts, sm_count, est_pools[est_slot], trace,
+                tag + ".estimation", est_times, walker_times,
+                q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
+                no_indices, rank_est[est_slot],
+                yeti_est=Optional(yeti_est[est_slot][0].handles()),
+                yeti_seed=yeti_rand.next_uniform_l(),
+            )
         else:
             leaves = _ordered_grouped_task[False, softmax](
                 ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
@@ -980,6 +1110,9 @@ def fit_ordered_grouped[
             ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
             ctx.synchronize()
             losses.append(ranking_loss(opts.objective, Float64(h_fv[0])))
+        elif yeti:
+            # YetiRank's value is 0 whatever the cursor (the Plain fit's)
+            losses.append(-Float64(Float32(0.0)) / Float64(n_rows))
         else:
             launch_approximate_query_rmse[False](
                 ctx, dys[est_p], dws[est_p], True, est_cursor, no_indices, False,
@@ -1038,6 +1171,8 @@ def fit_ordered_grouped[
     _ = full_pairs^
     _ = rank_qe^
     _ = rank_est^
+    _ = yeti_qe^
+    _ = yeti_est^
     _ = dummy_mag^
     _ = terms^
     _ = draws^

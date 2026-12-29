@@ -883,6 +883,9 @@ def _gbdt_fit_ordered_arm(
     var nan_mode = nan_mode_from_name(params.strs[3])
     var fold_len_multiplier = bitcast[DType.float64](UInt64(Int(params.strs[6])))
     var fold_permutation_block = Int(params.strs[7])
+    if loss == String("YetiRank") and l2_leaf_reg == Float32(0.0):
+        # (lane w1089f) `train`'s regularizer for a given 0, as the Plain arm
+        l2_leaf_reg = Float32(1e-20)
 
     # ---- `train`'s Ordered refusals (`gbdt/train.mojo`), their words ----
     if grow_code != 0:
@@ -1264,6 +1267,31 @@ def _gbdt_fit_ordered_arm(
             return _fit_outcome(
                 soft_fit.text.copy(), soft_fit.best_iteration, soft_fit.stopped_early,
                 soft_fit.losses.copy(), soft_fit.test_losses.copy(), soft_fit.fit_loop,
+            )
+        if loss == String("YetiRank"):
+            # (lane w1089f) YetiRank: the fit's `yeti` instantiation
+            if len(o_draw) == 1 or feature_fraction < 1.0:
+                var y_rsm = 1.0
+                var y_seed = UInt64(0)
+                if len(o_draw) == 1:
+                    y_rsm = o_draw[0].rsm
+                    y_seed = o_draw[0].draw_seed
+                var yeti_drawn = gbdt_ordered_grouped_host_fit[True, False, False, True](
+                    x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                    row_weights, o_groups, o_eval_groups,
+                    level_rsm=y_rsm, draw_seed=y_seed, feature_fraction=feature_fraction,
+                )
+                return _fit_outcome(
+                    yeti_drawn.text.copy(), yeti_drawn.best_iteration, yeti_drawn.stopped_early,
+                    yeti_drawn.losses.copy(), yeti_drawn.test_losses.copy(), yeti_drawn.fit_loop,
+                )
+            var yeti_fit = gbdt_ordered_grouped_host_fit[False, False, False, True](
+                x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                row_weights, o_groups, o_eval_groups,
+            )
+            return _fit_outcome(
+                yeti_fit.text.copy(), yeti_fit.best_iteration, yeti_fit.stopped_early,
+                yeti_fit.losses.copy(), yeti_fit.test_losses.copy(), yeti_fit.fit_loop,
             )
         if loss == String("PairLogit"):
             # (lane w1089e) PairLogit: the fit's `pairwise` instantiation.

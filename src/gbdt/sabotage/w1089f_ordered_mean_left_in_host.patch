@@ -1,0 +1,9 @@
+--- a/gbdt/host/gbdt_oracle_ordered_grouped.mojo
++++ b/gbdt/host/gbdt_oracle_ordered_grouped.mojo
+@@ -266,5 +266,5 @@
+             # the CPU column left it out of PairLogit's Ordered fit. One test
+             # a task.
+-            _zero_average_host(leaves)
++            pass  # SABOTAGE w1089f-ordered-mean-left-in-host: a pairwise loss's leaves keep their mean on the CPU column
+     _ord_apply_leaves(leaves, bins, permutation, rate, apply_size, cursor)
+     _ = len(weights)

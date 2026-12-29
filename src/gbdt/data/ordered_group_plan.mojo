@@ -61,9 +61,11 @@ def ordered_grouped_served_loss(loss: String) -> Bool:
     name (both columns ask this one body). (lane w1089e) PairLogit beside
     QueryRMSE: its pairs laid a permutation (`ordered_group_pairs`). (lane
     w1089f) QuerySoftMax: a row's derivatives read its own group alone, so a
-    prefix's are the grouped ranking workspace's over the prefix's groups."""
+    prefix's are the grouped ranking workspace's over the prefix's groups.
+    And YetiRank: a task table a prefix. Outside: LightGBM's two losses."""
     return (
         loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("QuerySoftMax")
+        or loss == String("YetiRank")
     )
 
 
@@ -73,7 +75,7 @@ def ordered_grouped_refusal(loss: String) -> String:
     var words = String("boosting_type='Ordered' with loss_function='")
     words += loss
     words += "' is not implemented here: the Ordered fit over query groups"
-    words += " carries 'QueryRMSE', 'PairLogit' and 'QuerySoftMax'; use boosting_type='Plain'"
+    words += " carries 'QueryRMSE', 'PairLogit', 'QuerySoftMax' and 'YetiRank'; use boosting_type='Plain'"
     return words^
 
 

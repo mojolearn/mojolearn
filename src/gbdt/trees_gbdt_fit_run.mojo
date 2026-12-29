@@ -93,11 +93,11 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
     # (the served loss is gbdt/data/ordered_group_plan.mojo `ordered_grouped_served_loss`'s, named here so this
     # option check imports no plan)
     # ((lane w1089e) and PairLogit, the fit's `pairwise` instantiation)
-    # ((lane w1089f) and QuerySoftMax, its `softmax` instantiation)
+    # ((lane w1089f) and QuerySoftMax and YetiRank, its `softmax` and `yeti` instantiations)
     if (facts.loss_querywise and facts.loss_str != "QueryRMSE" and facts.loss_str != "PairLogit"
-            and facts.loss_str != "QuerySoftMax"):
+            and facts.loss_str != "QuerySoftMax" and facts.loss_str != "YetiRank"):
         raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
-                    + "implemented: the Ordered fit over query groups carries 'QueryRMSE', 'PairLogit' and 'QuerySoftMax'; use "
+                    + "implemented: the Ordered fit over query groups carries 'QueryRMSE', 'PairLogit', 'QuerySoftMax' and 'YetiRank'; use "
                     + "boosting_type='Plain'")
     if facts.pointwise:
         raise Error("mojolearn: use_pointwise_searcher selects the doc-parallel Plain "

@@ -3525,6 +3525,28 @@ def train(
                         pair_losers=pair_list.losers,
                         pair_weights=pair_list.weights,
                     )
+            elif is_yeti_rank and (o_draws or feature_fraction < 1):
+                # (lane w1089f) YetiRank: the fit's `yeti` instantiation, a
+                # task table a prefix
+                o_out = fit_ordered_grouped[True, False, False, True](
+                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                    level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                    draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                    feature_fraction=feature_fraction,
+                    feature_source=feature_source,
+                )
+            elif is_yeti_rank:
+                o_out = fit_ordered_grouped[False, False, False, True](
+                    ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait,
+                    device_plan=device_plan,
+                )
             elif o_draws or feature_fraction < 1:
                 o_out = fit_ordered_grouped[True](
                     ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
