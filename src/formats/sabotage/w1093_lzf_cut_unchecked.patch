@@ -1,0 +1,10 @@
+diff --git a/formats/lzf.mojo b/formats/lzf.mojo
+--- a/formats/lzf.mojo
++++ b/formats/lzf.mojo
+@@ -41,5 +41,5 @@
+             var n = c + 1
+             if n > count - i:
+-                raise _cut()
++                n = count - i  # SABOTAGE w1093-lzf-cut-unchecked
+             if n > room - o:
+                 raise Error("holds a corrupt LZF stream (more text than a chunk)")

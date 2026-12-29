@@ -71,8 +71,7 @@ is not a word of this family: the steady states here are closed forms.
 Refused, each named with its record: a negative AMT; a RATE that is negative and not -1 or -2; RATE -1 or -2 into
 another compartment than CMT 1, or in a model that does not name R1 (for -1) or D1 (for -2) in dose_parameters
 (`nlme_rate_param_check`); SS outside {0, 1, 2}; SS or ADDL without a positive II, but for the steady-state infusion,
-which takes II 0 and no ADDL and cannot take RATE -2 (a duration with no amount); SS 2 into CMT 1 while ALAG1 is
-estimated (`nlme_dose_param_check`: the engine has no superposed steady state under a lag time); a compartment the
+which takes II 0 and no ADDL and cannot take RATE -2 (a duration with no amount); a compartment the
 model does not have; non-finite ID or TIME; an observation without a finite DV (when DV is required); a non-finite
 covariate on a subject's first record; and (lane pmx-gaps-1) a subject that would have more than 32 infusions
 running or 32 ADDL series pending at once in the dosing engine (`nlme_queue_overflow`, one parallel pass over the
@@ -498,8 +497,7 @@ def nlme_rate_param_check(rec: NlmeRecords, has_r: Bool, has_d: Bool) raises:
 
 #: `nlme_depot_dose`'s answers
 comptime NLME_DEPOT_OTHER = 0     # no dose into CMT 1, or a plain bolus
-comptime NLME_DEPOT_X = 1         # an infusion or an SS 1 dose
-comptime NLME_DEPOT_SS2 = 2       # an SS 2 dose
+comptime NLME_DEPOT_X = 1         # an infusion or a steady-state dose
 
 
 @always_inline
@@ -511,18 +509,9 @@ def nlme_depot_dose(rf: _FP, ri: _IP, r: Int) -> Int:
         return NLME_DEPOT_OTHER
     if Int(ri[unsafe_offset=r * RI_STRIDE + RI_CMT]) != 1:
         return NLME_DEPOT_OTHER
-    var ss = Int(ri[unsafe_offset=r * RI_STRIDE + RI_SS])
-    if ss == 2:
-        return NLME_DEPOT_SS2
-    if rf[unsafe_offset=r * RF_STRIDE + RF_RATE] != Float32(0.0) or ss > 0:
+    if rf[unsafe_offset=r * RF_STRIDE + RF_RATE] != Float32(0.0) or Int(ri[unsafe_offset=r * RI_STRIDE + RI_SS]) > 0:
         return NLME_DEPOT_X
     return NLME_DEPOT_OTHER
-
-
-def nlme_ss2_lag_refusal(record: Int) -> String:
-    return ("ValueError: record " + String(record) + " is an SS 2 dose into CMT 1; with ALAG1 estimated "
-            + "(dose_parameters) a steady state cannot be added to the amounts already there (SS 2 under a lag time); "
-            + "give SS 1, or the regimen's doses as records")
 
 
 def nlme_queue_refusal(record: Int) -> String:
@@ -537,46 +526,31 @@ def nlme_covariate_refusal(record: Int) -> String:
             + ")")
 
 
-def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
+def nlme_dose_param_check(rec: NlmeRecords) raises -> Bool:
     """Run only for a fit that estimates a dose parameter (the columns' extended width), once per public call, one
-    task per subject over its rows: the pass lane pmx-gaps-2 made for such a fit, which refused every infusion and
-    every steady-state dose into CMT 1.
-    Lane w802: those doses are served by the X variant of the passes (nlme/pk.mojo `HdWords`: the modal state
-    carries them), so the pass now ANSWERS whether the fit needs that variant: True where some dose into CMT 1 is
-    an infusion (a RATE, modelled ones among them) or a steady-state dose. A fit with only plain boluses into CMT 1,
-    the fits this pass let through before the lane, runs X False. What is left to refuse, with ALAG1 estimated
-    (`alag`): an SS 2 dose into CMT 1, which the dosing engine does not place under a lag time (pkpd/engine.mojo
-    `PK_ERR_SS2_LAG`; an estimated lag is never 0); the refusal names the input record."""
+    task per subject over its rows: whether the fit needs the X variant of the passes (nlme/pk.mojo `HdWords`: the modal
+    state carries those doses), which is where some dose into CMT 1 is an infusion (a RATE, modelled ones among them) or a
+    steady-state dose, SS 2 under an estimated lag time included (pkpd/engine.mojo `_ss_carry`). A fit with only plain
+    boluses into CMT 1 runs X False."""
     var n_sub = rec.n_sub
-    # per subject: -1 nothing, -2 a dose that needs the X variant, >= 0 the row of a refused dose
-    var first = List[Int](length=max(1, n_sub), fill=-1)
+    # per subject: 1 where a dose needs the X variant
+    var first = List[Int](length=max(1, n_sub), fill=0)
     var fp = _WP(unsafe_from_address=Int(first.unsafe_ptr()))
     var rf = _FP(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var ri = _IP(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
     var off = _IP(unsafe_from_address=Int(rec.sub_off.unsafe_ptr()))
 
-    def subject(s: Int) {imm fp, imm rf, imm ri, imm off, imm alag}:
+    def subject(s: Int) {imm fp, imm rf, imm ri, imm off}:
         for r in range(Int(off[unsafe_offset=s]), Int(off[unsafe_offset=s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
-            var form = nlme_depot_dose(rf, ri, r)
-            if form == NLME_DEPOT_OTHER:
-                continue
-            if alag and form == NLME_DEPOT_SS2:
-                fp[unsafe_offset=s] = r
-                return
-            fp[unsafe_offset=s] = -2
-            if not alag:
+            if nlme_depot_dose(rf, ri, r) != NLME_DEPOT_OTHER:
+                fp[unsafe_offset=s] = 1
                 return
 
     host_parallelize(subject, n_sub, 8 * rec.n_rec)
-    var x = False
     for s in range(n_sub):  # driver-loop: over the subjects' words (admission, once per call)
-        if first[s] != -1:
-            if first[s] == -2:
-                x = True
-                continue
-            raise Error(nlme_ss2_lag_refusal(rec.order[first[s]]))
-    _ = first^
-    return x
+        if first[s] != 0:
+            return True
+    return False
 
 
 def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:

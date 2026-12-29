@@ -1457,6 +1457,44 @@ checks/native_tests/hdf5_check.mojo	formats/sabotage/w855_h5ad_index_mask.patch
 # C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w1046_h5_inner_nul.patch
 
+# ---- lane w1093a (2026-12-28): the bounds of what a data file says of itself, and HDF5's two chunk indexes of unlimited datasets
+# faults-w1093a-h5-type-no-bytes: formats/hdf5_read.mojo:93 a datatype of 0 bytes is taken, so 2^40 elements lie in no bytes
+# of the file; names: read_h5ad, MINC2 reads. Caught by hdf5_check test_datatype_sizes_held. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_type_no_bytes.patch
+# faults-w1093a-h5-ext-array-axis: formats/hdf5_data.mojo:599 an extensible array's entries counted with the first dimension the
+# unlimited one, whichever it is; names: read_h5ad. Caught by hdf5_check test_extensible_array. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_axis.patch
+# faults-w1093a-h5-ext-array-pages: formats/hdf5_data.mojo:729 the pages read are those whose bit says they were not written.
+# Caught by hdf5_check test_extensible_array (a page without its checksum). C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_pages.patch
+# faults-w1093a-h5-ext-array-twice: formats/hdf5_data.mojo:584 a block two pointers name is read under both. Caught by
+# hdf5_check test_extensible_array. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_twice.patch
+# faults-w1093a-h5-btree2-place: formats/hdf5_data.mojo:753 a chunk's place read from its record's start, where its address is.
+# Caught by hdf5_check test_btree2_chunks. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_btree2_place.patch
+# faults-w1093a-h5-gcol-late: formats/hdf5_heap.mojo:99 an object whose index is past what its collection's bytes have room for
+# is not found. Caught by hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_late.patch
+# faults-w1093a-h5-gcol-inside: formats/hdf5_data.mojo a global heap collection that lies inside another is taken. Caught by
+# hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_inside.patch
+# faults-w1093a-h5ad-depth: formats/h5ad_read.mojo:428 four times the groups one inside the other. Caught by hdf5_check
+# test_h5ad_link_bounds. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_depth.patch
+# faults-w1093a-h5ad-visits: formats/h5ad_read.mojo:434 links that lead to the same elements again and again are not counted.
+# Caught by hdf5_check test_h5ad_link_bounds. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_visits.patch
+# faults-w1093a-zstd-length-late, -zstd-table-log, -zstd-stream-place: formats/zstd_read.mojo:719 a frame longer than it says
+# is unpacked to its end; :245 a table of twice the states; :445 a stream longer than its block is cut to it.
+# faults-w1093a-lzw-width: formats/compress_read.mojo:49 codes of 17 bits; faults-w1093a-lzf-room: formats/lzf.mojo:64 a copy past
+# the chunk is cut to it. Each caught by safe_input_formats test_packed_bounds. C smoke: none
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_length_late.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_table_log.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_stream_place.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_lzw_width.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_lzf_room.patch
+
 # ---- lane w631 (2026-12-23): the .h5ad writer (formats/hdf5_write.mojo, formats/h5ad_write.mojo), write_h5ad
 # faults-h5w-vlen-index: formats/hdf5_write.mojo:914 a string's global heap object stored under the index after its
 # record's (both columns: file work); names: write_h5ad (every string dataset: names, categories, string columns).

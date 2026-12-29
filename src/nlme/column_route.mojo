@@ -6,7 +6,7 @@ public call from the request's spec words. The tests the columns made before (la
 `_ext`, `_ext_records`, moved here unchanged) plus the method word the backends read at construction (lane nlme-2),
 so every column (nlme/host_column.mojo, nlme/device_column.mojo, the routes of nlme/route_*.mojo) picks the same
 one. Typed Mojo only, no allocation."""
-from nlme.layout import SP_METHOD, SP_MODEL, MK3, model_width, SP_EXT, SP_ALAG_K, SP_R_K, SP_D_K, METHOD_LAPLACE
+from nlme.layout import SP_METHOD, SP_MODEL, MK3, model_width, SP_EXT, SP_R_K, SP_D_K, METHOD_LAPLACE
 from nlme.records import NlmeRecords, nlme_dose_param_check, nlme_rate_param_check
 from nlme.fit import NlmeRequest
 
@@ -46,11 +46,10 @@ def nlme_dose_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:
       - a dose with a modelled rate or duration, or a steady-state infusion record (words `nlme_records` noted);
       - a steady-state regimen whose earlier infusions overflow the dosing queue one by one (`NlmeRecords.trains`);
       - at the extended width (a dose parameter is estimated), an infusion or a steady-state dose into CMT 1
-        (nlme/records.mojo `nlme_dose_param_check`: the one pass over the records such a fit made before the lane,
-        which refused them; with ALAG1 estimated it still refuses an SS 2 dose into CMT 1).
+        (nlme/records.mojo `nlme_dose_param_check`: one pass over the records, where nothing before it answered True).
     Every other call, which is every call served before the lane, answers False and runs the instantiation it ran
     then."""
     var x = nlme_records_x(rec, req)
-    if nlme_ext(req):
-        x = nlme_dose_param_check(rec, Int(req.spec[SP_ALAG_K]) >= 0) or x
+    if not x and nlme_ext(req):
+        x = nlme_dose_param_check(rec)
     return x

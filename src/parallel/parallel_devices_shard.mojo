@@ -766,7 +766,8 @@ def _join_rows(parts: List[DevicesBlocks], i: Int, widths: List[Int]) raises -> 
     return joined^
 
 
-def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices: List[Int]) raises -> Bool:
+def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices: List[Int], keys: List[String],
+                            values: List[SchemaValue]) raises -> Bool:
     """THE SERIES SPLIT of ARIMA's fit (was parallel_classical.fit_arima over several devices): whole series in
     series_per_shard ranges, range r on device r mod D, each fitted ON ITS DEVICE by a fresh copy of the estimator
     (the old worker's plain fit of its shard), the devices together; every fitted array joined at its series offset,
@@ -775,7 +776,9 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     observations) x n_exog block. False (nothing done) for one series: one unit, fitted under the plan as one call;
     and for regressors of another shape, which the estimator's own fit refuses in its words. A y or regressors that
     are not a dense host matrix are refused in words (lane w520-d2a, item 4: they were fitted as one call under a plan
-    the TSA fit does not read, so on one device while the caller named several)."""
+    the TSA fit does not read, so on one device while the caller named several). `keys` / `values`: the fit's keywords
+    (truncate, start_params), every range's own; a row of start_params for each series is refused by a range, which has
+    fewer series than rows: give one row for all of them, or pass devices=None."""
     var y = call.y
     _ = member_present_take_y_matrix(y)
     if y.rows < 2:
@@ -809,9 +812,11 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     var ranges_at = Int(ranges.unsafe_ptr())
     var devices_at = Int(devices.unsafe_ptr())
     var entry_at = Int(entry)
+    var keys_at = Pointer(to=keys)
+    var values_at = Pointer(to=values)
 
     def _unit(u: Int) {imm parts_at, imm kept_at, imm errors_at, imm ranges_at, imm devices_at, imm entry_at, imm y,
-                       imm x, imm obs, imm units, imm n_ranges}:
+                       imm x, imm obs, imm units, imm n_ranges, imm keys_at, imm values_at}:
         try:
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             var b = _IntP(unsafe_from_address=ranges_at)
@@ -829,7 +834,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
                         unit.flags = 0
                         unit.fit_output = 0
                         var mine = MemberFitKept()
-                        member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
+                        member_host_fit(twin.plan, twin.record, unit, keys_at[], values_at[], mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
                             _export_all(twin))
                         if r == 0:

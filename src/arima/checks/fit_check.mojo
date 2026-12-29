@@ -112,7 +112,6 @@ from arima.impl.estimate_x0 import (
 )
 from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.linalg.batched.least_squares import (
-    LS_MAX_COLS,
     householder_qr_solve,
 )
 from arima.impl.tsa.arima_common import (
@@ -1184,27 +1183,27 @@ def check_fit_refuses_by_name(ctx: DeviceContext) raises:
     var f = arima_fixture(64, SALT)
     var off = IdentityTrace.disabled()
 
-    # an order validate_order refuses (r = max(1, 6) = 6 > 5), taken from
+    # an order validate_order refuses (p = 9 > 8), taken from
     # the FIT door rather than the loglike door
     try:
-        var order = ARIMAOrder(1, 1, 0, 0, 1, 1, 5, 0, 0)
+        var order = ARIMAOrder(9, 0, 0, 0, 0, 0, 0, 0, 0)
         var y = upload_f32(ctx, f.y)
         var p = ARIMAParams(ctx, order, f.batch_size)
         _ = batched_fit(ctx, y, f.batch_size, f.n_obs, order, p, off)
-        _assert(False, "batched_fit accepted an order with rd > 8")
+        _assert(False, "batched_fit accepted an order with p > 8")
     except e:
         print("      " + String(e))
         refusals += 1
 
-    # a non-finite observation
+    # an infinite observation (a NaN is a missing one, and is served)
     try:
         var order = ARIMAOrder(1, 0, 0, 0, 0, 0, 0, 0, 0)
         var yy = f.y.copy()
-        yy[3] = Float32(0.0) / Float32(0.0)
+        yy[3] = Float32(1.0) / Float32(0.0)
         var y = upload_f32(ctx, yy)
         var p = ARIMAParams(ctx, order, f.batch_size)
         _ = batched_fit(ctx, y, f.batch_size, f.n_obs, order, p, off)
-        _assert(False, "batched_fit accepted a non-finite observation")
+        _assert(False, "batched_fit accepted an infinite observation")
     except e:
         print("      " + String(e))
         refusals += 1

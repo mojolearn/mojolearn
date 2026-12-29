@@ -6,7 +6,8 @@ moved here unchanged so that the shared archive reader, a closed service, import
 is: core/arima_trend_word.mojo), as neighbors/native_archive_knn.mojo is for the k-neighbors. Its caller is
 tsa/archive_member_forecast.mojo. Family code. Once per load."""
 from core.arima_trend_word import (
-    arima_trend_check, arima_trend_count, arima_trend_intercept, arima_trend_refuse_eliminated,
+    ARIMA_ASKS_VARIANCE, ARIMA_KEEPS_DIFFERENCES, arima_keeps_differences, arima_trend_check, arima_trend_count,
+    arima_trend_intercept, arima_trend_refuse_eliminated,
 )
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
@@ -83,12 +84,14 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
         elif lower == "ctt":
             expected_k = 7
         elif lower == "polynomial":
-            expected_k = k
+            expected_k = k & (ARIMA_ASKS_VARIANCE - 1)
         else:
             raise Error("ValueError: mojolearn ARIMA: the saved trend " + archive_repr_text("trend")
                         + " is not one of None, 'n', 'c', 't', 'ct', 'ctt' or a polynomial")
     arima_trend_check(expected_k, d, sd)
     arima_trend_refuse_eliminated(expected_k, d, sd)
+    if arima_keeps_differences(k):
+        expected_k |= ARIMA_KEEPS_DIFFERENCES  # simple_differencing=False, a bit of the same word
     var method_lower = archive_lower(method)
     var method_code = 1 if method_lower == "ml" else (2 if method_lower == "css" else (3 if method_lower == "css-ml" else 0))
     if method_code == 0:

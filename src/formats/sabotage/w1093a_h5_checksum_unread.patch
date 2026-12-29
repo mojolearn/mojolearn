@@ -1,0 +1,7 @@
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
+@@ -931,2 +931,2 @@
+-    if stated != sum and stated != (((sum & 0x00FF00FF) << 8) | ((sum >> 8) & 0x00FF00FF)):
++    if stated < 0 and sum < 0:  # SABOTAGE w1093a-h5-checksum-unread
+         raise Error("chunk " + String(k) + "'s Fletcher-32 checksum is not its bytes'")

@@ -6,9 +6,8 @@ path of core/schema/signal.json refuses what the door refuses, as the door says 
 
   pelt_model_hook      Pelt `model` (pack word 1): `_text` (a str, lower-cased), then 'l2' only
                        (bindings/signal_door.mojo:2008-2010); packs 0
-  wavelet_name_hook    WaveletPacket `wavelet` (pack word 1): `_wavelet_order` (:1446-1459, signal/wavelets.mojo
-                       `wavelet_order`: pywt's unknown name, a pywt name this family does not derive, else its
-                       vanishing moments); packs the order (WaveletFilters' argument)
+  wavelet_name_hook    WaveletPacket `wavelet` (pack word 1): core/signal_lengths.mojo `wavelet_order` (pywt's unknown
+                       name, "dmey", else the wavelet's code); packs the code (WaveletFilters' argument)
   wave_mode_hook       WaveletPacket `mode` (pack word 2): `_wave_mode` (:1462-1480: a str, lower-cased; pywt's
                        nine modes and short names; any other name pywt's words); packs the SIG_EXT_* code
                        (signal/sig_body.mojo)
@@ -62,9 +61,8 @@ def pelt_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
 
 def wavelet_name_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                       validate: Bool) raises:
-    """WaveletPacket `wavelet` (module note): a derived discrete wavelet packs its order (haar / db1 1, db2 .. db8,
-    sym2 2, sym3 3); pywt's other names and unknown names are refused in the door's words (the name as given: the
-    door does not lower-case it)."""
+    """WaveletPacket `wavelet` (module note): a discrete wavelet packs its code (core/signal_lengths.mojo
+    `wavelet_order`); "dmey" and unknown names are refused (the name as given: it is not lower-cased)."""
     ref value = finals[at]  # read in place (care-trees-stats: was a whole SchemaValue copy per hook call)
     if value.kind != SCHEMA_VALUE_TEXT:
         _not_text(e, at, value, validate)
@@ -76,8 +74,8 @@ def wavelet_name_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
         return
     if order == 0:
         _ = schema_hook_refuse(validate, "ValueError: mojolearn.signal.WaveletPacket: the wavelet '" + value.text
-            + "' is not available (its filter is not derived here); the discrete wavelets are haar, db1 .. db8, sym2 "
-            + "and sym3")
+            + "' is not available (its filter is a table that no formula gives); use sym20 or coif17 for a smooth, nearly "
+            + "symmetric one")
         return
     schema_word_put(words, e.params[at].index, Float64(order))
 

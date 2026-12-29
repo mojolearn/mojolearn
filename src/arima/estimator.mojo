@@ -62,10 +62,10 @@ refused before, run: `arima/impl/css_body.mojo` states the objective.
 
 WHAT THIS SURFACE DOES NOT ADD. Every other refusal already exists one layer
 down and is raised there by name. `arima/impl/tsa/arima_common.mojo::
-validate_order` refuses `n_exog < 0` or above `EXOG_MAX`, `rd > 8`, `r > 5`, `p, q, P, Q
+validate_order` refuses `n_exog < 0` or above `EXOG_MAX`, `p, q, P, Q
 > 8`, `d + D > 2`, a seasonal order with `s < 2` and an order with no
-parameters at all; `arima/impl/batched_arima.mojo::_refuse_non_finite`
-refuses a non-finite series with its flat index; `predict` refuses `start <
+parameters at all; `arima/impl/batched_arima.mojo::series_missing`
+refuses an infinite value (a NaN is a missing observation); `predict` refuses `start <
 0` and `end <= start`. `validate_order` is called HERE as well, before any
 device work, so a refused parameter costs nothing, and it is called again
 underneath, which keeps the guarantee independent of this file.
@@ -105,13 +105,18 @@ from arima.impl.batched_kalman import KALMAN_TPB
 from arima.impl.batched_arima import (
     LoglikeResult, _copy_params, batched_diff, batched_loglike_x, loglike_work, predict_x,
 )
-from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, arima_method_check
+from arima.impl.css_body import (
+    ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, arima_method_check, arima_method_of, arima_starts_given, arima_truncate_of,
+)
 from arima.impl.css_device import css_launch
 from arima.impl.batched_fit import batched_fit_x
 from arima.exog_layout import exog_filter_layout, exog_refuse_constant
 from arima.impl.trend_device import trend_device_regressors, trend_device_report
 from arima.trend import trend_plan, trend_plan_words
-from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from core.arima_trend_word import (
+    arima_asks_variance, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+)
+from arima.start_params import arima_start_values
 from tsa.impl.timeSeries.arima_helpers import prepare_data
 from arima.impl.tsa.arima_common import refuse_batch_shape as _refuse_shape
 from arima.impl.tsa.arima_common import (
@@ -133,8 +138,8 @@ from arima.impl.tsa.arima_common import (
 # Lane w777: all three run (`arima/impl/css_body.mojo` holds the codes, the
 # check of them and the conditional objective). `arima.pyx:947-950` silently
 # forces `method` to "ml" when the series has missing values; that arm is not
-# copied: it is a downgrade the caller cannot see, and missing observations
-# are refused.
+# copied: it is a downgrade the caller cannot see, so "css" and "css-ml" refuse
+# a series with a missing value and "ml" serves it.
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +156,8 @@ def _order(
     intercept, the powers of time above it the first of the order's
     regressors, before the caller's `n_exog`."""
     arima_trend_check(k, d, D)
-    var order = ARIMAOrder(p, d, q, P, D, Q, s, arima_trend_intercept(k), arima_trend_count(k) + n_exog)
+    var order = ARIMAOrder(p, d, q, P, D, Q, s, arima_trend_intercept(k), arima_trend_count(k) + n_exog,
+                           arima_keeps_differences(k) and d + D > 0, variance=arima_asks_variance(k))
     validate_order(order)
     return order
 
@@ -395,7 +401,7 @@ def arima_fit_ptr_host(
     s: Int,
     k: Int,
     n_exog: Int,
-    method: Int,
+    method_word: Int,
     max_iterations: Int,
     ic_address: Int = 0,
     pen_aic: Float64 = 0.0,
@@ -439,7 +445,11 @@ def arima_fit_ptr_host(
     `x_ptr` is written with `N * batch_size` float32, the UNCONSTRAINED
     optimum in the coordinates the optimizer works in, same packing.
     `x0_ptr` is written with `N * batch_size` float32, the starting point
-    `estimate_x0` produced, same packing. Neither is on cuML's Python
+    the search took, same packing. `method_word` is the method's code with
+    fit's start_params and truncate beside it (arima/impl/css_body.mojo THE
+    FIT'S METHOD WORD): with ARIMA_FIT_STARTS, `x0_ptr` holds the caller's
+    starting parameters, in `params_ptr`'s packing and units, when the call
+    begins. Neither is on cuML's Python
     surface. They are here because a fit that goes wrong is nearly always a
     fit that started wrong, and `estimate_x0` is the half of this lane with
     no reference oracle.
@@ -464,8 +474,10 @@ def arima_fit_ptr_host(
     The penalties are the wrapper's (2N; log(T) N with T after
     differencing). It was the wrapper's native host helper (DEVIATION 991).
     """
+    var method = arima_method_of(method_word)
     arima_method_check(method)
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
+    order.truncate = arima_truncate_of(method_word)
     _refuse_shape(batch_size, n_obs, "arima_fit")
     if max_iterations < 1:
         raise Error(
@@ -479,6 +491,9 @@ def arima_fit_ptr_host(
     var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
     var terms = len(plan.powers)
     trend_plan_words(plan, exog_host)  # behind the caller's regressors, in their upload; nothing without a trend
+    var starts = List[Float32]()
+    if arima_starts_given(method_word):
+        starts = arima_start_values(Int(x0_ptr), batch_size, order.k, order.n_exog, p, q, P, Q, plan)
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -499,8 +514,9 @@ def arima_fit_ptr_host(
     var exog = given.copy() if terms == 0 else trend_device_regressors(ctx, given, terms, batch_size, n_obs, n_exog, 1)
     var params = ARIMAParams(ctx, order, batch_size)
     var r = batched_fit_x(
-        ctx, y, exog, batch_size, n_obs, order, params, trace, max_iterations, method=method
+        ctx, y, exog, batch_size, n_obs, order, params, trace, starts, max_iterations, method=method
     )
+    order.missing = r.missing
     # "css" reports the likelihood it maximized, the conditional one; "ml" and "css-ml" the exact one
     var loglike = _css_loglike_at(
         ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic

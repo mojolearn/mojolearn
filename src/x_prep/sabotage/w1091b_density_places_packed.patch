@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_search_step.mojo b/x_prep/stats_search_step.mojo
+--- a/x_prep/stats_search_step.mojo
++++ b/x_prep/stats_search_step.mojo
+@@ -152,5 +152,5 @@
+     integer of its own behind the step's eight."""
+     comptime if TABLE:
+-        return p(q, 8 + j)
++        return p(q, 8 + j) & 7  # SABOTAGE w1091b-density-places-packed: three bits of the place, as the laws' word holds
+     else:
+         return (p(q, 5) >> (3 * j)) & 7

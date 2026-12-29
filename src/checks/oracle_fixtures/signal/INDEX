@@ -24,5 +24,6 @@ spectrogram.oracle
 stft.oracle
 upfirdn.oracle
 wavedec.oracle
+wavelet_filters.oracle
 waverec.oracle
 welch.oracle

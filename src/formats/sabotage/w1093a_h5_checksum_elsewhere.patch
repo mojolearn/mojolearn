@@ -1,0 +1,7 @@
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
+@@ -929,2 +929,2 @@
+-    var stated = _u32_at(at + bytes - 4)
++    var stated = _u32_at(at)  # SABOTAGE w1093a-h5-checksum-elsewhere
+     var sum = _fletcher32(_bytes_at(at), bytes - 4)

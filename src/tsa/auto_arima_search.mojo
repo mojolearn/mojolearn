@@ -75,7 +75,7 @@ from arima.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARC
 from holtwinters.tsa_hw_run import tsa_kpss_run, tsa_select_d_run
 from core.entry_table import entry_ref_call
 from core.xseq_entry_table import XS_STL_STRENGTH
-from std.math import ceil
+from std.math import ceil, isfinite
 from core.hotpath_impl import ic_running_min_f32_host, ic_running_min_f64_host
 from tsa.ic_min_device import device_ic_running_min
 from core.neural_context import process_ctx
@@ -676,12 +676,37 @@ def _search_seasonal(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n
     return found^
 
 
+def _refuse_missing(y: Int, batch: Int, n_obs: Int) raises:
+    """A search takes no missing value on any column: its stationarity test reads every value, and its candidates would be
+    compared over different ones (ARIMA itself fits a series with gaps). One pass over the caller's series a search, split
+    over the host's workers; the first bad index is named."""
+    var count = batch * n_obs
+    var src = _F32P(unsafe_from_address=y)
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var first = List[Int](length=tasks, fill=-1)
+    var first_at = first.unsafe_ptr()
+
+    def task(unit: Int) {imm src, imm chunk, imm count, imm first_at}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's values)
+            if not isfinite(src[unsafe_offset=i]):
+                first_at[unsafe_offset=unit] = i
+                break
+
+    host_parallelize(task, tasks)
+    for t in range(len(first)):  # small-loop(one word a task)
+        if first[t] >= 0:
+            raise Error("ValueError: AutoARIMA: y contains a non-finite value at index " + String(first[t])
+                        + "; the order search takes no missing values: fill them, or fit an ARIMA of a chosen order")
+
+
 def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n_obs: Int,
                          opts: AutoArimaOptions) raises -> AutoArimaSearch:
     """`AutoARIMA.search` over the row-major float32 series `y` (batch x n_obs). Nothing of the caller's state changes
     here: the result is committed by the caller."""
     if batch <= 0 or n_obs <= 0:
         raise Error("ValueError: AutoARIMA endog must be a nonempty matrix")
+    _refuse_missing(y, batch, n_obs)
     if opts.seasonal_test:
         return _search_seasonal(route, arima, y, batch, n_obs, opts)
     return _search_one_seasonal_d(route, arima, y, batch, n_obs, opts)

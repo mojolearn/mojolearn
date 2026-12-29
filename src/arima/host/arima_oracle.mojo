@@ -81,7 +81,11 @@ input, the untransformed copy of the parameters, the filter with
 (`arima_helpers.mojo`) and `copy_forecast_kernel`
 (`batched_arima.mojo:261-277`).
 
-EVERY FILTER PASS IS ON A DIFFERENCED ORDER (`n_diff = 0`). The fit
+A WIDE ORDER, a series with a missing value and an order that keeps its
+differences in the state (`ArimaHostOrder.wide`) run the filter of
+arima/impl/wide_body.mojo, the device kernel's own body (`_wide_into`).
+
+EVERY OTHER FILTER PASS IS ON A DIFFERENCED ORDER (`n_diff = 0`). The fit
 optimizes on `order.without_diff()` and `predict` runs with `pre_diff =
 true`, so the device loop kernel's `n_diff > 0` arms (the Z products, the
 diffuse kappa, DEVIATION 677's negative code) are unreachable from the
@@ -95,8 +99,7 @@ model's sigma2 comes from the seasonal least squares, and a model of
 regressors alone (a trend) from what their regression leaves.
 
 `p`, `q`, `P` AND `Q` ABOVE 1 ARE SERVED (lane sfix-ts, 2026-12-06), up to
-the device's own bounds (`validate_order`: each at most 8, r at most 5, rd at
-most 8, inside AH_JONES_MAX and AH_RD_MAX). Their arms were restated here
+the device's own bounds (`validate_order`: each at most 8). Their arms were restated here
 from the start (422a1b9e5b) as general loops: the Jones recursion of
 `_jones_transform` (`while j > 0` over every coefficient, both directions),
 `_test_invparams` over `pq` values, the AR(p_ar) pre-fit and the p + q + k
@@ -126,7 +129,13 @@ from std.memory import bitcast
 
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
-from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_body, css_refuse_short
+from arima.impl.css_body import (
+    ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, CSS_RING, CSS_RING_WIDE, css_body, css_refuse,
+    css_takes_wide_ring,
+)
+from arima.impl.wide_body import (
+    arima_missing, arima_takes_wide, arima_wide_words, fill_missing_body, wide_kalman_body,
+)
 from arima.impl.fit_words import (  # the settings as compile-time words: no field read, no division in a series' loop
     ARIMA_FIT_DELTA, ARIMA_FIT_EPSILON, ARIMA_FIT_FTOL, ARIMA_FIT_H, ARIMA_FIT_LS_DEC, ARIMA_FIT_M,
     ARIMA_FIT_MAX_LINESEARCH, ARIMA_FIT_MAX_STEP, ARIMA_FIT_MIN_STEP, ARIMA_FIT_PAST,
@@ -156,8 +165,7 @@ comptime AH_RD2_MAX = 64
 comptime AH_LOG_2PI = Float32(1.8378770664093453)
 
 
-#: `LS_MAX_COLS`, `LS_RANK_TOL` (`least_squares.mojo:104-107`).
-comptime AH_LS_MAX_COLS = 17
+#: `LS_RANK_TOL` (`least_squares.mojo`).
 comptime AH_LS_RANK_TOL = Float32(1.0e-5)
 
 
@@ -172,9 +180,8 @@ def arima_host_fit_h() -> Float32:
 # ===========================================================================
 
 
-@fieldwise_init
 struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
-    """`ARIMAOrder` (`arima_common.mojo:65-105`), validated by the binding
+    """`ARIMAOrder` (`arima_common.mojo`), validated by the binding
     through the device's `validate_order`."""
 
     var p: Int
@@ -186,6 +193,31 @@ struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
     var s: Int
     var k: Int
     var n_exog: Int
+    var integrated: Bool
+    var missing: Bool
+    var truncate: Int
+    var variance: Bool
+
+    def __init__(
+        out self, p: Int, d: Int, q: Int, P: Int, D: Int, Q: Int, s: Int, k: Int, n_exog: Int, integrated: Bool = False,
+        missing: Bool = False, truncate: Int = 0, variance: Bool = False,
+    ):
+        self.p = p
+        self.d = d
+        self.q = q
+        self.P = P
+        self.D = D
+        self.Q = Q
+        self.s = s
+        self.k = k
+        self.n_exog = n_exog
+        self.integrated = integrated
+        self.missing = missing
+        self.truncate = truncate
+        self.variance = variance
+
+    def wide(self) -> Bool:
+        return self.rd() > 8 or self.variance or arima_takes_wide(self.r(), self.missing, self.integrated)
 
     def n_diff(self) -> Int:
         return self.d + self.s * self.D
@@ -208,10 +240,11 @@ struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
         return self.p + self.P + self.q + self.Q + self.k + self.n_exog + 1
 
     def need_diff(self) -> Bool:
-        return self.d + self.D != 0
+        return self.d + self.D != 0 and not self.integrated
 
     def without_diff(self) -> Self:
-        return ArimaHostOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog)
+        return ArimaHostOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog, False, self.missing,
+                              self.truncate)
 
 
 def _zeros(n: Int) -> List[Float32]:
@@ -489,16 +522,24 @@ def _obs_intercept(
     return out^
 
 
-def _refuse_non_finite(y: List[Float32], n: Int, name: String) raises:
-    """`_refuse_non_finite` (`batched_arima.mojo:149-169`), its words."""
+def _series_missing(y: List[Float32], n: Int, n_obs: Int) raises -> Bool:
+    """`series_missing` (`batched_arima.mojo`), its words: whether y holds a NaN; an infinite value is refused."""
+    var missing = False
     for i in range(n):
         var v = y[i]
         if not isfinite(v):
-            raise Error(
-                "ARIMA: " + name + " contains a non-finite value at index "
-                + String(i)
-                + "; missing observations are not supported: fill or drop them before the call"
-            )
+            if not arima_missing(v):
+                raise Error("ARIMA: series " + String(i // n_obs)
+                            + " of y holds an infinite value; a missing observation is NaN")
+            missing = True
+    return missing
+
+
+def _canonical_missing(mut y: List[Float32]):
+    """`canonical_missing_kernel` (`batched_arima.mojo`)."""
+    for i in range(len(y)):
+        if arima_missing(y[i]):
+            y[i] = bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 # ===========================================================================
@@ -753,6 +794,9 @@ def _kalman_into(
     `work.loglike`, `work.fc` and `work.pred_all` (lane design-choices,
     decision 3: the workspaces are the caller's, reused)."""
     var n_diff = order.n_diff()
+    if order.wide():
+        _wide_into(ys, exog, exog_fut, nobs, t, order, batch_size, fc_steps, refuse, work)
+        return
     if n_diff != 0:
         raise Error(
             "arima host: the Kalman filter was handed n_diff = " + String(n_diff)
@@ -870,12 +914,8 @@ def _kalman_into(
     _ = len(piv_all)
     _ = len(guards)
 
-    for b in range(batch_size):
-        if info0[b] != Int32(0) and refuse:
-            raise Error(
-                "batched_kalman_filter: series " + String(b) + ": the initial-state system (I - T (x) T, or I - T* for the intercept) is singular at column "
-                + String(info0[b]) + "; a unit-root parameter set is refused by name rather than filtered with a non-finite P0"
-            )
+    if refuse:
+        _refuse_starts(info0)
 
     ref loglike = work.loglike
     ref fc = work.fc
@@ -983,7 +1023,98 @@ def _kalman_into(
             if info0[b] != Int32(0) or info1[b] != Int32(0):
                 loglike[b] = -inf[DType.float32]()
         return
+    _refuse_steps(info1, n_diff)
+
+
+def _refuse_starts(info0: List[Int32]) raises:
+    """`kalman_raise_info_init` (`batched_kalman.mojo`)."""
+    for b in range(len(info0)):
+        if info0[b] != Int32(0):
+            raise Error(
+                "batched_kalman_filter: series " + String(b) + ": the initial-state system (I - T (x) T, or I - T* for the intercept) is singular at column "
+                + String(info0[b]) + "; a unit-root parameter set is refused by name rather than filtered with a non-finite P0"
+            )
+
+
+def _wide_into(
+    ys: List[Float32], exog: List[Float32], exog_fut: List[Float32], nobs: Int, t: ArimaHostParams, order: ArimaHostOrder,
+    batch_size: Int, fc_steps: Int, refuse: Bool, mut work: KalmanHostWork,
+) raises:
+    """`_launch_wide` (`batched_kalman.mojo`): the wide filter's one body (arima/impl/wide_body.mojo) per series, contiguous
+    ranges of them across the workers. Its words live in the fit's kept `P_all`; the outputs land as `_kalman_into`'s."""
+    var per = arima_wide_words(order.r(), order.n_diff())
+    _refill_f32(work.P_all, per * batch_size)
+    _refill_i32(work.info0, batch_size)
+    _refill_i32(work.info1, batch_size)
+    _refill_f32(work.loglike, batch_size)
+    _refill_f32(work.fc, max(1, fc_steps * batch_size))
+    _refill_f32(work.pred_all, max(1, nobs * batch_size))
+    var has_exog = order.n_exog != 0
+    var obs = List[Float32]()
+    var obs_fut = List[Float32]()
+    if has_exog:
+        obs = _obs_intercept(exog, t.beta, batch_size, nobs, order.n_exog)
+        if fc_steps > 0:
+            obs_fut = _obs_intercept(exog_fut, t.beta, batch_size, fc_steps, order.n_exog)
+    var w_p = _af(host_list_ptr(work.P_all))
+    var y_p = _af(host_list_ptr(ys))
+    var obs_p = _af(host_list_ptr(obs))
+    var fut_p = _af(host_list_ptr(obs_fut))
+    var mu_p = _af(host_list_ptr(t.mu))
+    var ar_p = _af(host_list_ptr(t.ar))
+    var ma_p = _af(host_list_ptr(t.ma))
+    var sar_p = _af(host_list_ptr(t.sar))
+    var sma_p = _af(host_list_ptr(t.sma))
+    var s2_p = _af(host_list_ptr(t.sigma2))
+    var pred_p = _af(host_list_ptr(work.pred_all))
+    var ll_p = _af(host_list_ptr(work.loglike))
+    var fc_p = _af(host_list_ptr(work.fc))
+    var i0_p = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(_i32_ptr(work.info0)))
+    var i1_p = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(_i32_ptr(work.info1)))
+    var tasks = _series_tasks(batch_size, _filter_work(order, nobs))
+    var chunk = host_predict_chunk(batch_size, tasks)
+
+    def _series(task: Int) {imm chunk, imm batch_size, imm nobs, imm fc_steps, imm order, imm has_exog, imm w_p, imm y_p,
+                            imm obs_p, imm fut_p, imm mu_p, imm ar_p, imm ma_p, imm sar_p, imm sma_p, imm s2_p, imm pred_p,
+                            imm ll_p, imm fc_p, imm i0_p, imm i1_p}:
+        for bid in range(task * chunk, min(batch_size, (task + 1) * chunk)):
+            if order.variance:
+                wide_kalman_body[True](
+                    bid, w_p, y_p, obs_p, fut_p, mu_p, ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p,
+                    nobs, fc_steps, order.p, order.q, order.P, order.Q, order.s, order.d, order.D, order.k != 0, has_exog,
+                    True,
+                )
+                continue
+            wide_kalman_body(
+                bid, w_p, y_p, obs_p, fut_p, mu_p, ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p, nobs,
+                fc_steps, order.p, order.q, order.P, order.Q, order.s, order.d, order.D, order.k != 0, has_exog, True,
+            )
+
+    if tasks <= 1:
+        _series(0)
+    else:
+        host_parallelize(_series, tasks)
+    _ = len(ys) + len(obs) + len(obs_fut)  # read through their addresses to the join
+    _ = len(t.mu) + len(t.ar) + len(t.ma) + len(t.sar) + len(t.sma) + len(t.sigma2)
+    if refuse:
+        _refuse_starts(work.info0)
+        _refuse_steps(work.info1, order.n_diff())
+        return
     for b in range(batch_size):
+        if work.info0[b] != Int32(0) or work.info1[b] != Int32(0):
+            work.loglike[b] = -inf[DType.float32]()
+
+
+def _filter_work(order: ArimaHostOrder, nobs: Int) -> Int:
+    """One series' work in the filter, the split's measure: products of rd x rd matrices, or the wide filter's passes over
+    one."""
+    var rd = order.rd()
+    return nobs * ((4 * rd * rd if order.wide() else rd * rd * rd) + 32)
+
+
+def _refuse_steps(info1: List[Int32], n_diff: Int) raises:
+    """`kalman_raise_info_loop` (`batched_kalman.mojo`)."""
+    for b in range(len(info1)):
         if info1[b] > Int32(0):
             raise Error(
                 "batched_kalman_filter: series " + String(b) + ": innovation variance F <= 0 at step "
@@ -1021,13 +1152,23 @@ def _css_at(
     var s2_p = _af(host_list_ptr(t.sigma2))
     var ll_p = _af(host_list_ptr(loglike))
 
+    var wide_ring = css_takes_wide_ring(order_kf.p, order_kf.q, order_kf.P, order_kf.Q, order_kf.s)
+
     def _css_series(task: Int) {imm chunk, imm batch_size, imm n_obs_kf, imm n_exog, imm order_kf, imm y_p, imm ex_p,
-                                imm mu_p, imm beta_p, imm ar_p, imm ma_p, imm sar_p, imm sma_p, imm s2_p, imm ll_p}:
+                                imm mu_p, imm beta_p, imm ar_p, imm ma_p, imm sar_p, imm sma_p, imm s2_p, imm ll_p,
+                                imm wide_ring}:
         for bid in range(task * chunk, min(batch_size, (task + 1) * chunk)):
-            var r = css_body(
-                bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
-                order_kf.Q, order_kf.s, order_kf.k, n_exog,
-            )
+            var r: Tuple[Float32, Float32]
+            if wide_ring:  # once a series
+                r = css_body[CSS_RING_WIDE](
+                    bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
+                    order_kf.Q, order_kf.s, order_kf.k, n_exog, order_kf.truncate,
+                )
+            else:
+                r = css_body[CSS_RING](
+                    bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
+                    order_kf.Q, order_kf.s, order_kf.k, n_exog, order_kf.truncate,
+                )
             ll_p[unsafe_offset=bid] = r[0]
             s2_p[unsafe_offset=bid] = r[1]
 
@@ -1098,10 +1239,9 @@ def _eval_batch[CSS: Bool = False](
     # splitting its series. Every pass computes the same words either way (bits unchanged); the gradient below folds
     # nothing across passes.
     var perts = List[List[Float32]](length=N, fill=List[Float32]())
-    var rd = order_kf.rd()
     # (not inside an open host region: an AutoARIMA search already splits its candidates across the workers, and a
     # split inside a pool task takes one task, core/host_parallel.mojo NESTED REGIONS)
-    var series_work = _css_work(order_kf, n_obs_kf) if CSS else n_obs_kf * (rd * rd * rd + 32)
+    var series_work = _css_work(order_kf, n_obs_kf) if CSS else _filter_work(order_kf, n_obs_kf)
     if N > 1 and not host_in_region() and _series_tasks(batch_size, series_work) <= 1:
         var failed = List[Int](length=N, fill=0)
         var errors = List[String](length=N, fill=String(""))
@@ -1475,7 +1615,6 @@ def _qr_solve(mut a: List[Float32], m: Int, n: Int, mut b: List[Float32]) -> Int
     """`householder_qr_solve` (`least_squares.mojo:111-210`) over one system
     at offset 0, `a` destroyed, the solution in `b[0..n)`. The two in-place
     subtractions read the raw cell, as the device's do (`:169`, `:184`)."""
-    var rdiag = Array[Float32, AH_LS_MAX_COLS](fill=Float32(0.0))
     for j in range(n):
         var sigma = Float32(0.0)
         for i in range(j, m):
@@ -1493,7 +1632,7 @@ def _qr_solve(mut a: List[Float32], m: Int, n: Int, mut b: List[Float32]) -> Int
         for i in range(j + 1, m):
             a[i + j * m] = ftz(ftz(a[i + j * m]) / u1)
         var tau = ftz(ftz(ftz(-s) * u1) / normx)
-        rdiag[j] = r_jj
+        a[j + j * m] = r_jj  # R's diagonal in the place of a_jj, which nothing reads again
         for c in range(j + 1, n):
             var acc = ftz(a[j + c * m])
             for i in range(j + 1, m):
@@ -1519,13 +1658,13 @@ def _qr_solve(mut a: List[Float32], m: Int, n: Int, mut b: List[Float32]) -> Int
             b[i] = ftz(identical_mul_add(-tdb, w, cur))
     var rmax = Float32(0.0)
     for j in range(n):
-        var v = abs(rdiag[j])
+        var v = abs(a[j + j * m])
         if v > rmax:
             rmax = v
     if rmax == Float32(0.0):
         return Int32(1)
     for j in range(n):
-        if abs(rdiag[j]) <= ftz(AH_LS_RANK_TOL * rmax):
+        if abs(a[j + j * m]) <= ftz(AH_LS_RANK_TOL * rmax):
             return Int32(j + 1)
     var i = n - 1
     while i >= 0:
@@ -1534,7 +1673,7 @@ def _qr_solve(mut a: List[Float32], m: Int, n: Int, mut b: List[Float32]) -> Int
             var u = ftz(a[i + c * m])
             var xc = ftz(b[c])
             acc = ftz(identical_mul_add(-u, xc, acc))
-        b[i] = ftz(acc / rdiag[i])
+        b[i] = ftz(acc / a[i + i * m])
         i -= 1
     return Int32(0)
 
@@ -1577,13 +1716,6 @@ def _arma_least_squares(
         for bid in range(batch_size):
             _ls_refusal_fill(bid, p, q, k, est_sigma2, ar, ma, sigma2, mu)
         return
-    if p + q + k > AH_LS_MAX_COLS or p_ar > AH_LS_MAX_COLS:
-        raise Error(
-            "ARIMA: the starting values need a least-squares fit of "
-            + String(max(p + q + k, p_ar))
-            + " columns (the AR and MA orders plus the exogenous regressors), above the limit of "
-            + String(AH_LS_MAX_COLS) + "; lower the orders or the number of exogenous regressors"
-        )
     # TOMBSTONE: MOJOLEARN_IDN_X0_PAR_LS and MOJOLEARN_IDN_X0_PAR_LS_MIN256 (opt-in arms, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 713890f21c.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_X0_PAR_LS.patch and experiments/removed/MOJOLEARN_IDN_X0_PAR_LS_MIN256.patch; record in docs/TOMBSTONES.md.
     # (Sweep 2026-11-15: the always-False X0_IDN_PAR_LS branch, _arma_least_squares_par, _ils_tree_solve, _ils_resid, arima/impl/idn_arma_ls.mojo (idn_arma_ls_kernel, never launched) and arima/impl/idn_ls_math.mojo removed.)
@@ -1781,18 +1913,37 @@ struct ArimaHostFit(Movable):
 
 
 def arima_host_fit(
-    y: List[Float32], exog: List[Float32], batch_size: Int, n_obs: Int, order: ArimaHostOrder,
-    max_iterations: Int, method: Int = ARIMA_METHOD_MLE,
+    y: List[Float32], exog: List[Float32], batch_size: Int, n_obs: Int, asked: ArimaHostOrder,
+    max_iterations: Int, starts: List[Float32], method: Int = ARIMA_METHOD_MLE,
 ) raises -> ArimaHostFit:
     """`batched_fit` (`batched_fit.mojo:586-717`) and `_loglike_at`
     (`arima/estimator.mojo:232-274`). The caller has run the entry's
     validation (`arima_fit_ptr_host:361-368`)."""
     if n_obs < 2:
         raise Error("batched_fit: n_obs must be at least 2 (got " + String(n_obs) + ")")
-    _refuse_non_finite(y, batch_size * n_obs, "y")
+    var order = asked
+    if n_obs <= order.n_diff():
+        raise Error("batched_fit: n_obs (" + String(n_obs) + ") must be greater than d + s*D (" + String(order.n_diff())
+                    + ") for differencing")
+    order.missing = _series_missing(y, batch_size * n_obs, n_obs)
+    if method != ARIMA_METHOD_MLE:
+        css_refuse(n_obs - order.n_diff(), order.p, order.q, order.P, order.Q, order.s, order.truncate, order.missing,
+                   order.integrated)
 
-    # 1. the starting parameters
-    var start = _estimate_x0(y, exog, batch_size, n_obs, order)
+    # 1. the starting parameters (`_starts`)
+    var start: ArimaHostParams
+    if len(starts) > 0:
+        start = _unpack(starts, order, batch_size)
+    elif order.missing:
+        var filled = _zeros(batch_size * n_obs)
+        var y_p = _af(host_list_ptr(y))
+        var f_p = _af(host_list_ptr(filled))
+        for b in range(batch_size):  # small-loop(one pass over each series with a gap, once per fit)
+            fill_missing_body(b, y_p, f_p, n_obs)
+        _ = len(y)  # read through its address above
+        start = _estimate_x0(filled, exog, batch_size, n_obs, order)
+    else:
+        start = _estimate_x0(y, exog, batch_size, n_obs, order)
 
     # 2. into the unconstrained coordinates
     var N = order.complexity()
@@ -1811,10 +1962,10 @@ def arima_host_fit(
     var diff = order.need_diff()
     var n_obs_kf = n_obs - order.n_diff() if diff else n_obs
     var order_kf = order.without_diff() if diff else order
-    var y_kf = _prepare_data(y, batch_size, n_obs, order)
+    var y_kf = _filter_input(y, batch_size, n_obs, order)
     var exog_kf = _zeros(1)
     if order.n_exog > 0:
-        exog_kf = _prepare_data(exog, order.n_exog * batch_size, n_obs, order)
+        exog_kf = _filter_input(exog, order.n_exog * batch_size, n_obs, order)
     # (the methods: `batched_fit_x`, lane w777)
     var res: LbfgsHostOut
     if method == ARIMA_METHOD_MLE:
@@ -1823,7 +1974,6 @@ def arima_host_fit(
             max_iterations, arima_host_fit_h(),
         )
     else:
-        css_refuse_short(n_obs_kf, order.p, order.P, order.s)
         var conditional = _batched_min_lbfgs[True](
             y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
             max_iterations, arima_host_fit_h(),
@@ -1871,11 +2021,18 @@ def _filter_exog(
     if order.n_exog == 0:
         return (_zeros(1), _zeros(1))
     var n_ser = order.n_exog * batch_size
-    var past = _prepare_data(exog, n_ser, n_obs, order)
+    var past = _filter_input(exog, n_ser, n_obs, order)
     var fut = _zeros(1)
     if num_steps > 0:
-        fut = _prepare_future(exog, exog_fut, n_ser, n_obs, num_steps, order)
+        fut = exog_fut.copy() if order.integrated else _prepare_future(exog, exog_fut, n_ser, n_obs, num_steps, order)
     return (past^, fut^)
+
+
+def _filter_input(x: List[Float32], n_series: Int, n_obs: Int, order: ArimaHostOrder) raises -> List[Float32]:
+    """What the filter reads of n_series columns: them differenced, or as they are when its state holds the differences."""
+    if order.integrated:
+        return x.copy()
+    return _prepare_data(x, n_series, n_obs, order)
 
 
 def arima_host_forecast(
@@ -1893,8 +2050,8 @@ def arima_host_forecast(
     var diff = order.need_diff()
     var n_obs_kf = n_obs - order.n_diff() if diff else n_obs
     var order_kf = order.without_diff() if diff else order
-    var y_kf = _prepare_data(y, batch_size, n_obs, order)
-    _refuse_non_finite(y_kf, n_obs_kf * batch_size, "y")
+    var y_kf = _filter_input(y, batch_size, n_obs, order)
+    order_kf.missing = _series_missing(y_kf, n_obs_kf * batch_size, n_obs_kf)
     var params = _unpack(params_packed, order, batch_size)
     var xs = _filter_exog(exog, exog_fut, batch_size, n_obs, n_steps, order)
     var kf = _kalman(y_kf, xs[0], xs[1], n_obs_kf, params, order_kf, batch_size, n_steps)
@@ -1905,6 +2062,8 @@ def arima_host_forecast(
     for bid in range(batch_size):
         for i in range(n_steps):
             out[bid * n_steps + i] = fc[n_steps * bid + i]
+    if diff and order_kf.missing:
+        _canonical_missing(out)
     return out^
 
 
@@ -1929,8 +2088,8 @@ def arima_host_predict(
     var n_obs_kf = n_obs - order.n_diff() if diff else n_obs
     var order_kf = order.without_diff() if diff else order
     var num_steps = end - n_obs if end > n_obs else 0
-    var y_kf = _prepare_data(y, batch_size, n_obs, order)
-    _refuse_non_finite(y_kf, n_obs_kf * batch_size, "y")
+    var y_kf = _filter_input(y, batch_size, n_obs, order)
+    order_kf.missing = _series_missing(y_kf, n_obs_kf * batch_size, n_obs_kf)
     var params = _unpack(params_packed, order, batch_size)
     var xs = _filter_exog(exog, exog_fut, batch_size, n_obs, num_steps, order)
     var kf = _kalman(y_kf, xs[0], xs[1], n_obs_kf, params, order_kf, batch_size, num_steps)
@@ -1970,4 +2129,6 @@ def arima_host_predict(
         for bid in range(batch_size):
             for i in range(num_steps):
                 out[bid * ld + off + i] = fc[num_steps * bid + i]
+    if diff and order_kf.missing:
+        _canonical_missing(out)
     return out^

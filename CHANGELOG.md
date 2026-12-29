@@ -292,6 +292,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `cov_type='HC2'` and `'HC3'` of a class-weighted fit of two classes.
 - **Files**: volumes named `.bz2`, a `.bz2` AFNI BRIK and `.bz2` svmlight files, MINC files whose image has a record
   dimension, and data frames in `obsm` and `varm` of an `.h5ad` file.
+- **More files are read**: volumes and AFNI BRIKs packed with zstd (`.zst`), BRIKs written by `compress` (`.Z`),
+  MINC files in the 64-bit NetCDF formats, SPM's `.mat` saved by MATLAB as v7.3, DICOM files of
+  1-bit, 64-bit and floating-point pixels, and `.h5ad` files with soft or external links, AnnData 0.7's categorical columns
+  or h5py's `lzf` compression, which `write_h5ad(compression='lzf')` writes. HDF5 datasets with checksums (`fletcher32`) or
+  unlimited dimensions written with the newer file format are read too. An external link is followed to a file beside the one
+  that holds it or below its directory, and to no other.
 - **`woe_binning` takes `user_splits`, `user_splits_fixed`, `class_weight`, `outlier_detector`, `outlier_params` and
   `split_digits`** with optbinning's meaning. `cat_cutoff`, `max_bin_size` and the value of a category that was not in the fit
   now follow optbinning too.
@@ -1621,8 +1627,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,
   layers, uns (nested) and raw, each in AnnData's own encoding, so AnnData, Scanpy and `read_h5ad` read the file
   back. `compression='gzip'` (with `compression_opts`, h5py's levels), `as_dense` and
-  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's; `compression='lzf'` is refused, and so
-  are h5py's older spellings `compression=4` / `compression=True` (write `compression='gzip', compression_opts=4`).
+  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's, and `compression='lzf'` is h5py's; its older
+  spellings `compression=4` / `compression=True` are refused (write `compression='gzip', compression_opts=4`).
   As AnnData does, obs and var are always written (a container with no index set gets AnnData's default names
   `'0'`, `'1'`, ...), and X or a layer of more than two dimensions, a key with a `/` outside uns and a column named
   `_index` are refused in AnnData's words. The container's arrays are written from its own buffers, never copied,

@@ -35,7 +35,10 @@ struct WindowName(Movable):
 def window_named(text: String, fname: String) raises -> WindowName:
     """The window of a TEXT: a str is its name alone; a (name, *params) tuple is a TEXT LIST, which the core hands over as its
     items joined by "\x1f": the name, then each parameter's text ("None" is exponential's center given as None; a sequence,
-    general_cosine's, may be one item in brackets or its numbers one by one)."""
+    general_cosine's, may be one item in brackets or its numbers one by one). Two windows (firwin_2d's pair, joined by
+    "\x1e") are no one window."""
+    if text.find("\x1e") >= 0:
+        raise Error("ValueError: mojolearn.signal." + fname + ": one window is taken here, got a tuple of windows")
     var parts = text.split("\x1f")
     var given_name = String(parts[0])
     # SciPy 1.18's '_symmetric' / '_periodic' suffix fixes the symmetry and is stripped before the name is looked up

@@ -248,9 +248,8 @@ def _trust_settings(v: OptOptions, method: Int, where: String, mut o: _Settings,
         if v.find("factorization_method", seen) >= 0:
             raise Error("TypeError: " + where + ": options['factorization_method'] is a word, and the options hold numbers: "
                         + "give it as minimize's own argument factorization_method")
-        if v.find("sparse_jacobian", seen) >= 0:
-            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] is not available: the constraints' "
-                        + "matrix is of the kind it is given in, sparse or dense")
+        _ = v.find("sparse_jacobian", seen)  # read before the request is made (optimize/optimize_fn_entry.mojo `_factor_kind`)
+        known.append("sparse_jacobian")
         return
     k = v.find("return_all", seen)
     o.trace = k >= 0 and v.values[k] != 0.0
