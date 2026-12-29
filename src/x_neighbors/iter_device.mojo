@@ -67,7 +67,6 @@ from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_c
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
-from std.sys.compile import is_defined
 from x_neighbors.nan_cells_device import (
     nan_cells_device, nan_group_sum_kernel, nan_top_scan_kernel, nan_down_scan_kernel,
     NC_TPB, NC_PER, NC_CHUNK, NC_SMEM_FITS, nan_colmiss_kernel, NC_RB,
@@ -1875,8 +1874,7 @@ def _op_knn_impute_rows(
 # computes its cells from its own row, so a row tile changes no statement.
 # The one carried fold (SVGP's Kuf Kfu and Kuf y) continues each cell's
 # float-float accumulator from tile to tile: `matmul_tn_acc_ff_item`.
-# -D MOJOLEARN_XN_FUSED_SABOTAGE adds 1e-3 to the first output cell of each
-# fused device driver (the new device path's negative control).
+# Their fault arm: x_neighbors/checks/sabotage/fused_chain_device.patch.
 # ============================================================================
 
 #: cells of the per-tile kernel matrix (a tile is at most this many floats)
@@ -1893,21 +1891,6 @@ def _p(mut b: DeviceBuffer[DType.float32]) -> FP:
 def _tile_rows(n: Int, width: Int) -> Int:
     var t = XN_FUSED_CELLS // max(width, 1)
     return max(1, min(n, t))
-
-
-def _fused_sabotage(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], count: Int) raises:
-    comptime if is_defined["MOJOLEARN_XN_FUSED_SABOTAGE"]():
-        if count > 0:
-            var h = ctx.enqueue_create_host_buffer[DType.float32](1)
-            var sub = buf.create_sub_buffer[DType.float32](0, 1)
-            ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=sub)
-            ctx.synchronize()
-            var hp = h.unsafe_ptr()
-            hp[unsafe_offset=0] = hp[unsafe_offset=0] + Float32(1e-3)
-            ctx.enqueue_copy(dst_buf=sub, src_ptr=h.unsafe_ptr())
-            ctx.synchronize()
-            _ = sub^
-            _ = h^
 
 
 def _launch_kernel(
@@ -1974,7 +1957,6 @@ def op_kpca_transform(
         )
         _launch_matmul(ctx, _p(d_kc), _p(d_al), rp.unsafe_offset(r0 * c), rows, nf, c)
         r0 += rows
-    _fused_sabotage(ctx, d_res, nq * c)
     _down(ctx, d_res, res, nq * c)
     ctx.synchronize()
     _ = d_q^
@@ -2011,7 +1993,6 @@ def op_kernel_matmul(
         _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
         _launch_matmul(ctx, _p(d_k), _p(d_w), rp.unsafe_offset(r0 * c), rows, m, c)
         r0 += rows
-    _fused_sabotage(ctx, d_res, n * c)
     _down(ctx, d_res, res, n * c)
     ctx.synchronize()
     _ = d_q^
@@ -2053,7 +2034,6 @@ def op_ocsvm_labels(
         _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
         _launch_matmul(ctx, _p(d_k), _p(d_w), rp.unsafe_offset(r0), rows, m, 1)
         r0 += rows
-    _fused_sabotage(ctx, d_res, n)
     if n > 0:
         ctx.enqueue_function[unary_kernel](
             rp, _p(d_dec), Int64(n), Int64(U_IDENTITY), scale, shift,
@@ -2861,7 +2841,6 @@ def op_svgp_predict(
             grid_dim=_grid(rows), block_dim=(BLOCK if rows > 1 else 1),
         )
         r0 += rows
-    _fused_sabotage(ctx, d_mean, n)
     _down(ctx, d_mean, mean, n)
     _down(ctx, d_var, var_, n)
     ctx.synchronize()

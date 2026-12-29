@@ -4,7 +4,6 @@
 """The host column of `pool_cols` (lane w735; `pool_items.mojo` says what it computes): the device threads' items split
 over the host's cores."""
 from core.host_column import host_items
-from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE
 from x_neighbors.items import FP, IP
 from x_neighbors.pool_items import POOL_MEAN, POOL_MEDIAN, POOL_MAX, POOL_MIN, pool_cols_item, pool_cols_check
 
@@ -32,7 +31,3 @@ def op_pool_cols(src: Int, order: Int, starts: Int, res: Int, n: Int, d: Int, k:
         _pool_run[POOL_MAX](src, order, starts, res, n, d, k, n * d)
     else:
         _pool_run[POOL_MIN](src, order, starts, res, n, d, k, n * d)
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        if n > 0:
-            var moved = FP(unsafe_from_address=res)
-            moved.unsafe_store(0, moved.unsafe_load(0) + Float32(1e-3))

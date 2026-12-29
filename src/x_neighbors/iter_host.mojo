@@ -10,7 +10,6 @@ from x_neighbors.svgp_b32_gate import (
 from gemm.host.gemm_oracle import gemm_oracle
 from gemm.contract import OP_TN as _SVGP_OP_TN
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 
 from x_neighbors.cc_sparse import cc_iterate_sparse, cc_iterate_csr
 from x_neighbors.nan_cells import nan_cells_host
@@ -23,7 +22,7 @@ from x_neighbors.items import (
     nc_stats_item,
 )
 
-from x_neighbors.host_ops import op_knn_impute_cells, op_knn_sq, op_pcs, X_NEIGHBORS_HOST_SABOTAGE, xn_host_status
+from x_neighbors.host_ops import op_knn_impute_cells, op_knn_sq, op_pcs, xn_host_status
 from x_neighbors.host_ops import op_unary as _host_unary, op_p2m_sign_label as _host_sign_label
 from x_neighbors.host_ops import op_p2m_relabel as _host_relabel, op_p2m_iota as _host_iota
 from x_neighbors.host_ops import (
@@ -36,8 +35,6 @@ from x_neighbors.items import (
 from kernel_methods.kernel_cells import PK_RBF  # lane w530-t4: the one pairwise kernel body's kind code
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-
-comptime _SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def op_lp_iterate(
@@ -89,9 +86,6 @@ def op_lp_iterate(
     var loop = fit_loop_stop(loop_start, n_iter)
     for i in range(nc):
         pld.unsafe_store(i, cur.unsafe_load(i))
-    comptime if _SABOTAGE:
-        if nc > 0:
-            pld.unsafe_store(0, pld.unsafe_load(0) + Float32(1e-3))
     var inf = IP(unsafe_from_address=info)
     inf.unsafe_store(0, Int32(n_iter))
     inf.unsafe_store(1, Int32(1 if converged else 0))
@@ -247,12 +241,6 @@ def _cells[F: def(Int) -> None](ref f: F, count: Int, work: Int = 0):
         host_parallelize(_task, tasks)
 
 
-def _hsab(addr: Int, count: Int):
-    comptime if _SABOTAGE:
-        if count > 0:
-            FP(unsafe_from_address=addr).unsafe_store(0, FP(unsafe_from_address=addr).unsafe_load(0) + Float32(1e-3))
-
-
 def _kernel_rows(q: FP, y: FP, k: FP, rows: Int, m: Int, d: Int, kind: Int, degree: Int, gamma: Float32, coef0: Float32):
     def f(t: Int) {imm q, imm y, imm k, imm rows, imm m, imm d, imm kind, imm degree, imm gamma, imm coef0}:
         kernel_item(t, q, y, k, rows, m, d, kind, gamma, coef0, degree)
@@ -301,7 +289,6 @@ def op_kpca_transform(
         _cells(cen, rows * nf, 2 * rows * nf)
         _matmul_rows(kcp, FP(unsafe_from_address=alphas), FP(unsafe_from_address=res).unsafe_offset(r0 * c), rows, nf, c)
         r0 += rows
-    _hsab(res, nq * c)
     _ = kb^
     _ = kcb^
     _ = rsb^
@@ -322,7 +309,6 @@ def op_kernel_matmul(
                      gamma, coef0)
         _matmul_rows(kp, FP(unsafe_from_address=w), FP(unsafe_from_address=res).unsafe_offset(r0 * c), rows, m, c)
         r0 += rows
-    _hsab(res, n * c)
     _ = kb^
 
 
@@ -478,7 +464,6 @@ def op_svgp_predict(
             svgp_var_item(t, ksp, cp, vp, rows, m, kdiag)
         _cells(vv, rows, rows * m * m)
         r0 += rows
-    _hsab(mean, n)
     _ = kb^
     _ = ksb^
 
@@ -564,9 +549,6 @@ def op_nc_stats(x: Int, lab: Int, nk: Int, cent: Int, std: Int, dsc: Int, n: Int
             _nc_stats_chunked(t, xp, lp, cp, sp, dp, n, d, n_classes)
         else:
             nc_stats_item(t, xp, lp, kp, cp, sp, dp, n, d, n_classes)
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        if (n_classes * d) > 0:
-            cp.unsafe_store(0, cp.unsafe_load(0) + Float32(1e-3))
 
 
 def op_lp_iterate_knn(
