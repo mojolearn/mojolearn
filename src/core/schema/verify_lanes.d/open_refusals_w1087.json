@@ -1,0 +1,36 @@
+{"source": "lane w1087 (2026-12-28): what a caller was refused and is served now. Every value is worked by hand in its note or expect_source; none is this library's output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1087`.",
+ "lanes": [
+  {"lane": "identity.w1087.copied-fingerprint-neighbours", "profile": "identity",
+   "note": "FrozenEstimator(KNeighborsRegressor(n_neighbors=1, metric='minmax') fitted on the counts (4, 0), (0, 4) with y = 2, 5), then predict of (4, 1), (1, 4). The FrozenEstimator answers from its own copy of the fit.",
+   "expect": {"values": [2.0, 5.0], "atol": 0},
+   "expect_source": "MinMax likeness is the sum of the smaller counts over the sum of the larger: (4, 1) is 4 / 5 like the first row and 1 / 8 like the second, whose target is not taken; (1, 4) the other way round: 2, 5. Fault arm w1087-fingerprint-rows-blank: every likeness is 0, the first row wins each tie: 2, 2: WRONG.",
+   "estimator": "FrozenEstimator",
+   "make": [{"estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 1, "metric": "minmax"}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [4.0, 0.0, 0.0, 4.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 5.0]}]}],
+   "refs": {"estimator": 0}, "fit": false,
+   "calls": [{"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [4.0, 1.0, 1.0, 4.0]}]}]},
+
+  {"lane": "identity.w1087.saved-fingerprint-neighbours", "profile": "identity",
+   "note": "KNeighborsRegressor(n_neighbors=1, metric='tanimoto') fitted on the packed bytes 240, 15 with y = 2, 5, then predict of 224, 7. roundtrip: the fitted state saved to a model file, loaded, and saved again answers the same digest and the same bytes.",
+   "expect": {"values": [2.0, 5.0], "atol": 0},
+   "expect_source": "Tanimoto likeness is the bits in both over the bits in either: 224 (11100000) is 3 / 4 like 240 (11110000) and 0 like 15 (00001111); 7 (00000111) the other way round: 2, 5. Fault arm w1087-fingerprint-rows-blank: the loaded state's rows are 0 and its digest another: WRONG.",
+   "estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 1, "metric": "tanimoto"}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "shape": [2, 1], "data": [240, 15]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [2.0, 5.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "U8", "shape": [2, 1], "data": [224, 7]}]}]},
+
+  {"lane": "identity.w1087.copied-fingerprint-svc", "profile": "identity",
+   "note": "FrozenEstimator(SVC(kernel='minmax', C=10) fitted on the counts (4, 0), (0, 4) with the labels 5, 7), then decision_function of (4, 0), (0, 4), (2, 0).",
+   "expect": {"values": [-1.0, 1.0, -0.5], "atol": 1e-5},
+   "expect_source": "The two rows share no count, so the kernel matrix is the identity. The dual is 2 a - a a for the one multiplier a both rows have, largest at a = 1 < C, and the intercept is 0 by symmetry: the decision is k(x, second) - k(x, first). (2, 0) is 2 / 4 like the first row: -1, 1, -1/2. Fault arm w1087-fingerprint-rows-unwalked: the copy is refused: REFUSED.",
+   "estimator": "FrozenEstimator",
+   "make": [{"estimator": "SVC", "construct": {"kernel": "minmax", "C": 10.0}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [4.0, 0.0, 0.0, 4.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [5, 7]}]}],
+   "refs": {"estimator": 0}, "fit": false,
+   "calls": [{"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [4.0, 0.0, 0.0, 4.0, 2.0, 0.0]}]}]},
+
+  {"lane": "identity.w1087.saved-fingerprint-svc", "profile": "identity",
+   "note": "SVC(kernel='tanimoto', C=10) fitted on the packed bytes 240, 15 with the labels 5, 7, then decision_function of 240, 15, 192. roundtrip: the fitted state saved to a model file, loaded, and saved again answers the same digest and the same bytes.",
+   "expect": {"values": [-1.0, 1.0, -0.5], "atol": 1e-5},
+   "expect_source": "The bytes share no bit, so the kernel matrix is the identity and the decision is k(x, second) - k(x, first), as in identity.w1087.copied-fingerprint-svc; 192 (11000000) is 2 / 4 like 240 (11110000): -1, 1, -1/2. Fault arm w1087-fingerprint-rows-unwalked: the saved state is refused at its load: REFUSED.",
+   "estimator": "SVC", "construct": {"kernel": "tanimoto", "C": 10.0}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "shape": [2, 1], "data": [240, 15]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [5, 7]}]},
+             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "U8", "shape": [3, 1], "data": [240, 15, 192]}]}]}
+ ]}
