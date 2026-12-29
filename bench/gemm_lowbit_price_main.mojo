@@ -173,8 +173,8 @@ digest is taken: on the device for a float32 output, in the words read back
 for a bf16 or an int8 output. `tools/lowbit_units/table.py --expect-disagree`
 requires every digest of that run to differ from a clean run's at the same
 box, arm and shape. It is an arm of the DIGEST AND THE COMPARISON, which are
-what this file adds; the kernels' own value arms
-(`-D MOJOLEARN_LOWBIT_SABOTAGE=1`) belong to the gates and are run there.
+what this file adds; the kernels' own value arm
+(`lowbit_device_value_flip.patch`) belongs to the gates and is run there.
 
 THE LINES.
     PRICE <mode> lowbit.<shape>.<arm>.device <median ms>
@@ -255,7 +255,6 @@ from gemm.checks.gemm_identical import (
 from gemm.checks.gemm_int8_apple_chunk import (
     identical_gemm_int8_apple_chunk_into,
     int8_apple_chunk_geometry,
-    int8_apple_chunk_sabotage_name,
 )
 from gemm.checks.gemm_int8_mma import identical_gemm_int8_mma_into
 from gemm.checks.gemm_int8_mma_tuned import (
@@ -286,11 +285,9 @@ from gemm.checks.gemm_int8_mma_tuned import (
     int8_tuned_dispatch,
     int8_tuned_plan_available,
     int8_tuned_plan_name,
-    int8_tuned_sabotage_name,
 )
 from gemm.checks.quantize_int8_par import (
     quantize_par_block,
-    quantize_par_sabotage_name,
     quantize_rows_int8_par_device,
 )
 from gemm.checks.gemm_lowbit import (
@@ -305,7 +302,6 @@ from gemm.checks.gemm_lowbit import (
     identical_gemm_int8_flat_into,
     identical_gemm_int8_into,
     int8_plan_dispatch_name,
-    lowbit_sabotage_name,
     quantize_rows_int8_device,
 )
 from gemm.host.gemm_oracle import OP_NT
@@ -1359,12 +1355,7 @@ def main() raises:
         print("column", column_name(TARGET_COLUMN))
         print("profiles fp32.v1, bf16f32.v1, int8i32.v1")
         print("int8 dispatch:", int8_plan_dispatch_name())
-        print(
-            "sabotage: price", price_sabotage_name(), " lowbit", lowbit_sabotage_name(),
-            " apple chunk", int8_apple_chunk_sabotage_name(),
-            " parallel quantizer", quantize_par_sabotage_name(),
-            " tuned unit", int8_tuned_sabotage_name(),
-        )
+        print("sabotage: price", price_sabotage_name())
         print("repeats", repeats, " mac budget", budget, " only", only, " arms", arms)
         if identity_only:
             print(

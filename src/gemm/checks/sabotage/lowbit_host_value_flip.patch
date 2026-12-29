@@ -1,0 +1,29 @@
+diff --git a/gemm/host/gemm_oracle.mojo b/gemm/host/gemm_oracle.mojo
+--- a/gemm/host/gemm_oracle.mojo
++++ b/gemm/host/gemm_oracle.mojo
+@@ -178,7 +178,8 @@ def oracle_leaf_partial(
+     # no-op given the flush inside the loop; here because the contract names
+     # it as a seam and a reader should not have to derive that it is
+     # redundant.
+-    return ftz(acc)
++    from gemm.contract import gemm_oracle_sabotage_value_flip
++    return gemm_oracle_sabotage_value_flip(ftz(acc))  # SABOTAGE lowbit-host-value-flip (was the define MOJOLEARN_HOST_SABOTAGE): every leaf partial of the fp32.v1 host oracle, which the bf16 profile reads
+
+
+
+diff --git a/gemm/host/gemm_lowbit_oracle.mojo b/gemm/host/gemm_lowbit_oracle.mojo
+--- a/gemm/host/gemm_lowbit_oracle.mojo
++++ b/gemm/host/gemm_lowbit_oracle.mojo
+@@ -193,10 +193,12 @@ def gemm_int8_oracle(
+     OP_NT: `C[i, j] = ftz( f32(q_a[i] . q_b[j]) * 2^(ea[i] + eb[j]) )`.
+     Row-major `m x n`. `ea` has `m` entries and `eb` has `n`."""
+     var c = List[Float32]()
++    from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-host-value-flip
+     for i in range(m):
+         for j in range(n):
+             var acc = int8_dot_cell(qa, qb, i, j, k)
+             var v = dequant_int8_pinned(acc, Int(ea[i]) + Int(eb[j]))
++            v = gemm_oracle_sabotage_value_flip(v)  # SABOTAGE lowbit-host-value-flip: every dequantized cell of the int8 host oracle
+             c.append(v)
+     return c^
+

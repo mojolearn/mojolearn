@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/lowbit_mma_leg.sh -- DEVIATION 2910, the int8 matrix-unit lane's
-# on-box work: the three low-bit gate tasks plus the forced-flat run, on a
+# on-box work: the low-bit gate task plus the forced-flat run, on a
 # box that HAS an integer matrix unit. VENDOR-AGNOSTIC: runs ON THE BOX as
 # the MOJOLEARN_GEMM_LEG_EXTRA body of tools/do_extra_leg.sh (DigitalOcean,
 # nv or amd), from /root/mojolearn with pixi on PATH; everything it writes
@@ -42,15 +42,9 @@
 #                     The same file with the dispatcher pinned to the flat
 #                     plan; the direct mma-vs-flat gate still runs.
 #                     EXPECTED exit 0.
-#   lowbit-sabotage   pixi run check-gemm-lowbit-sabotage
-#                     The device value arm reaches BOTH int8 plans and the
-#                     bf16 fused plan. EXPECTED non-zero, and the log must
-#                     name check_int8_device_matches_oracle and
-#                     check_int8_mma_matches_flat among the failed gates.
-#   lowbit-host-sabotage  pixi run check-gemm-lowbit-host-sabotage
-#                     The host value arm. EXPECTED non-zero, with the two
-#                     oracle gates and the mma gate's oracle comparison
-#                     failed and check_bf16_plans_agree passing.
+# The arms that must FAIL (lowbit_device_value_flip.patch and
+# lowbit_host_value_flip.patch) are rows of tools/identity_lanes/int15.checks,
+# run by the fault runner and not here.
 #
 # The verdict line at the end of gate.txt reads GREEN only when every
 # EXPECTED outcome held; any other combination reads RED with the phase
@@ -76,8 +70,8 @@ export PATH="$HOME/.pixi/bin:$PATH"
 # the accelerator the compiler detects.
 # lane/lowbit-units (2026-09-29): a Mac is APPLE. It has no integer matrix
 # unit, so its dispatcher runs the flat plan and check_int8_mma_matches_flat
-# does not run there; the other gates and both sabotage arms do, and the
-# expectations below are the same but for that one gate's name. (The first
+# does not run there; the other gates do, and the expectations below are the
+# same but for that one gate. (The first
 # run of this body on the M2 Pro steward found no vendor and ran nothing.)
 case "${MOJOLEARN_TARGET_COLUMN:-}" in
     amd|nvidia) VENDOR=$MOJOLEARN_TARGET_COLUMN ;;
@@ -130,7 +124,7 @@ gpu_snapshot "$OUT/gpu_before.txt"
 
 red=0
 run() {
-    # run <name> <expected: pass|fail> <command...>: log to $OUT/<name>.log,
+    # run <name> <expected: pass> <command...>: log to $OUT/<name>.log,
     # record the exit code and whether the EXPECTED outcome held.
     _name=$1
     _want=$2
@@ -140,35 +134,13 @@ run() {
     _code=$?
     _held=no
     if [ "$_want" = pass ] && [ "$_code" -eq 0 ]; then _held=yes; fi
-    if [ "$_want" = fail ] && [ "$_code" -ne 0 ]; then _held=yes; fi
     printf '%s\t%s\t%s\texpected=%s\theld=%s\n' "$_name" "$_code" "$(( $(date +%s) - _t0 ))s" "$_want" "$_held" >> "$OUT/status.tsv"
     [ "$_held" = yes ] || red=1
     return "$_code"
 }
-must_name() {
-    # must_name <log name> <gate>: the sabotage log must list the gate as
-    # FAILED; a sabotage that does not reach a gate is a finding. The
-    # matrix-unit gate does not run on Apple, so it cannot be named there.
-    if [ "$VENDOR" = apple ] && [ "$2" = check_int8_mma_matches_flat ]; then
-        echo "reach: $1 cannot name $2 on apple (the gate does not run there)" >> "$OUT/gate.txt"
-        return 0
-    fi
-    if ! grep -q "GATE FAILED: $2" "$OUT/$1.log" 2>/dev/null; then
-        echo "reach: $1 did not fail $2" >> "$OUT/gate.txt"
-        red=1
-    fi
-}
 
 run lowbit pass pixi run check-gemm-lowbit
 run lowbit-force-flat pass pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I src -I . src/gemm/checks/gemm_lowbit_check.mojo
-run lowbit-sabotage fail pixi run check-gemm-lowbit-sabotage
-must_name lowbit-sabotage check_int8_device_matches_oracle
-must_name lowbit-sabotage check_int8_mma_matches_flat
-must_name lowbit-sabotage check_bf16_device_matches_oracle
-run lowbit-host-sabotage fail pixi run check-gemm-lowbit-host-sabotage
-must_name lowbit-host-sabotage check_int8_device_matches_oracle
-must_name lowbit-host-sabotage check_int8_mma_matches_flat
-must_name lowbit-host-sabotage check_bf16_device_matches_oracle
 
 # The plan the dispatcher ran, from the gate banner, so the record says
 # which plan the oracle comparison covered.
@@ -180,7 +152,7 @@ gpu_snapshot "$OUT/gpu_after.txt"
     if [ "$red" -eq 0 ]; then
         echo "verdict=GREEN every expected outcome held (see status.tsv)"
     else
-        echo "verdict=RED an expected outcome did not hold (see status.tsv and the reach lines above)"
+        echo "verdict=RED an expected outcome did not hold (see status.tsv)"
     fi
 } >> "$OUT/gate.txt"
 exit "$red"

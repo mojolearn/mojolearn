@@ -8,34 +8,18 @@ HOST ONLY. `host_gemm_identical(a, b, op, m, n, k)` returns the row-major
 `m x n` product `gemm/host/gemm_oracle.mojo::gemm_oracle` returns, bit for
 bit: the same logical leaves (`contract_leaf_size(k)`), each leaf the
 ascending chain `acc = ftz(fma(ftz(A[i, p]), ftz(B[p, j]), acc))` seeded
-`+0.0`, the leaf's output seam `ftz(acc)` (and, in a
-`-D MOJOLEARN_HOST_SABOTAGE` build, `gemm_oracle_sabotage_value_flip` after
-it, the oracle's value arm), then the fixed balanced tree of
+`+0.0`, the leaf's output seam `ftz(acc)`, then the fixed balanced tree of
 `fold_balanced_tree` and the output seam. What changes is WHICH cells one
 instruction computes: SIMD lane `l` of a register holds cell (i, j0 + l),
 KNN-style, so no fold crosses a lane; the B operand is packed once into
 flushed feature-major panels of HG_W columns (ftz is idempotent), and a
 register tile holds HG_R rows. `ftz_v` is measured equal to `ftz` on all
-2^32 words (core/host_simd_identical_check.mojo).
-
-The legacy ORDER arm (`MOJOLEARN_GEMM_ORACLE_SABOTAGE_LEGACY_ORDER`, a
-witness no gate builds) is honored too: each leaf walks descending.
-
-THE MEASUREMENT is `core/host_gemm_simd_check.mojo` (`pixi run
-check-host-gemm-simd`): NN, NT and TN at k across the one-leaf, ragged and
-many-leaf cases, on data with subnormals, signed zeros and cancellation,
-against `gemm_oracle` bit for bit; its sabotage arm (`-D
-MOJOLEARN_HOST_GEMM_SIMD_SABOTAGE`, the fold pairing moved) must FAIL.
+2^32 words (core/host_simd_identical.mojo).
 """
-from std.memory import bitcast, stack_allocation
-from std.sys.compile import is_defined
-
 from checks.numerics import ftz, identical_mul_add_simd
 from core.host_simd_identical import ftz_v
 from gemm.host.gemm_oracle import (
     CONTRACT_MAX_LEAVES,
-    GEMM_ORACLE_SABOTAGE_ORDER_ARM,
-    GEMM_ORACLE_SABOTAGE_VALUE_ARM,
     OP_NN,
     OP_NT,
     OP_TN,
@@ -48,18 +32,8 @@ from gemm.host.gemm_oracle import (
 comptime HG_W = 8
 comptime HG_R = 4
 comptime HgV = SIMD[DType.float32, HG_W]
-comptime HgU = SIMD[DType.uint32, HG_W]
-comptime HOST_GEMM_SIMD_SABOTAGE = is_defined["MOJOLEARN_HOST_GEMM_SIMD_SABOTAGE"]()
 
 comptime HgPtr = Pointer[Float32, MutUntrackedOrigin]
-
-
-@always_inline
-def _value_flip_v(v: HgV) -> HgV:
-    """`gemm_oracle_sabotage_value_flip`, lane by lane."""
-    var b = bitcast[DType.uint32, HG_W](v)
-    var small = (b & HgU(0x7FFFFFFF)).lt(HgU(0x00800000))
-    return bitcast[DType.float32, HG_W](small.select(HgU(0x00800000), b + HgU(1)))
 
 
 @always_inline
@@ -80,10 +54,6 @@ def _fold_rows(parts: HgPtr, pcount: Int) -> HgV:
         for q in range(pairs):
             var x = ftz_v[HG_W](parts.unsafe_load[width=HG_W](2 * q * HG_W))
             var y = ftz_v[HG_W](parts.unsafe_load[width=HG_W]((2 * q + 1) * HG_W))
-            comptime if HOST_GEMM_SIMD_SABOTAGE:
-                # THE CHECK'S ARM: the stride pairing (a different tree).
-                if width > 2 and q + pairs < width:
-                    y = ftz_v[HG_W](parts.unsafe_load[width=HG_W]((q + pairs) * HG_W))
             parts.unsafe_store(q * HG_W, ftz_v[HG_W](x + y))
         if width % 2 != 0:
             parts.unsafe_store(pairs * HG_W, parts.unsafe_load[width=HG_W]((width - 1) * HG_W))
@@ -166,8 +136,6 @@ def _host_gemm_cols(
                 var a3 = HgV(0.0)
                 for q in range(hi - lo):
                     var p = lo + q
-                    comptime if GEMM_ORACLE_SABOTAGE_ORDER_ARM:
-                        p = hi - 1 - q
                     var y = pb.unsafe_load[width=HG_W](p * HG_W)
                     a0 = ftz_v[HG_W](identical_mul_add_simd[HG_W](HgV(ftz(_a_eff(ap, op, i0, p, m, k))), y, a0))
                     a1 = ftz_v[HG_W](identical_mul_add_simd[HG_W](HgV(ftz(_a_eff(ap, op, r1, p, m, k))), y, a1))
@@ -177,11 +145,6 @@ def _host_gemm_cols(
                 a1 = ftz_v[HG_W](a1)
                 a2 = ftz_v[HG_W](a2)
                 a3 = ftz_v[HG_W](a3)
-                comptime if GEMM_ORACLE_SABOTAGE_VALUE_ARM:
-                    a0 = _value_flip_v(a0)
-                    a1 = _value_flip_v(a1)
-                    a2 = _value_flip_v(a2)
-                    a3 = _value_flip_v(a3)
                 sp.unsafe_store(0 * stride + t * HG_W, a0)
                 sp.unsafe_store(1 * stride + t * HG_W, a1)
                 sp.unsafe_store(2 * stride + t * HG_W, a2)

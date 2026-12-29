@@ -4,8 +4,7 @@
 """The IDENTICAL GEMM profile contract that the device kernels and the CPU
 oracle share: the profile constants, the logical k-leaf partition, the three
 operand orientations, the fixed balanced fold tree's address space, the
-low-bit profiles' k bounds and versions, and the negative control's value
-flip.
+low-bit profiles' k bounds and versions, and the fault patches' value flip.
 
 Everything here is a pure function of `k`, `P` and the profile constants
 (index arithmetic over at most `log2(P)` levels). Nothing here reads or
@@ -18,7 +17,6 @@ cannot drift (cpu-gpu-cleanup lane n-gemm, 2026-10-02: moved out of
 """
 
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.package_profile import identical_mode_enabled
 # lane untangle-front (2026-12-09): the leaf switch's five words, CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES and
 # contract_leaf_size moved unchanged to core/gemm_contract_leaf.mojo (the blocked moments of core/ read the leaf size,
@@ -29,65 +27,17 @@ from core.gemm_contract_leaf import (
 )
 
 
-#: THE NEGATIVE CONTROL OF THE CPU IDENTITY GATE (the CPU training lane,
-#: 2026-09-13, brief section 3.4). `-D MOJOLEARN_HOST_SABOTAGE=1` makes
-#: `oracle_leaf_partial` return a partial whose bits DIFFER from the one its
-#: own arithmetic produced, so a host binding built with it and every lane
-#: that reaches this oracle must read DIVERGENT against the GPU columns. A
-#: gate that cannot fail proves nothing. The define is passed by the host
-#: build scripts only (`bindings/build_*_host.sh` through
-#: MOJOLEARN_BUILD_EXTRA_DEFINES); a GPU binding never carries it, and a host
-#: binding that carries it says so through `<prefix>_sabotage()` and is
-#: refused by `bindings/mojolearn/_backend.py::load_host_module` outside the
-#: gate.
-#:
-#: THIS WAS AN ORDER ARM UNTIL 2026-09-16, AND THAT ARM COULD NOT FAIL ON THE
-#: `ties` FIXTURE (a 2026-09-16 sabotage audit). It
-#: walked each leaf DESCENDING. Reversing a sum whose values add EXACTLY
-#: cannot change its result, and `ties` is integer valued
-#: (the old `tools/identity_break.py` at 838ad63a2e, `rng.integers(0, 6)`), so on that fixture
-#: `gemm-pinned` and `gemm-transposed` read UNMOVED under a build that was
-#: supposed to be wrong. The reach is wider than those two lanes: this site is
-#: the ONLY arm `linalg`, `mamba` and `transformer` reach, and one of two for
-#: `training` and `neural`, so on `ties` those five families had no working
-#: negative control at all. The remedy is the one `lane/ties-sabotage` already
-#: applied to the neighbor and IVF families: perturb a VALUE, which no
-#: fixture can make exact, rather than an ORDER, which an exact fixture folds
-#: away.
-comptime GEMM_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-#: The old order arm, kept behind a define of its own so the defect above can
-#: be WATCHED to fail rather than believed. A build carrying BOTH defines
-#: moves `base` and leaves `ties` unmoved, which is the measurement that
-#: justifies the value flip. No build script and no gate sets this; it exists
-#: for the witness run recorded in
-#: `bench/results/identity_break/2026-09-16_sabotage-evidence/`.
-comptime GEMM_ORACLE_SABOTAGE_LEGACY_ORDER = is_defined[
-    "MOJOLEARN_GEMM_ORACLE_SABOTAGE_LEGACY_ORDER"
-]()
-
-#: The two arms, named so the `comptime if`s below read as one condition each.
-comptime GEMM_ORACLE_SABOTAGE_ORDER_ARM = (
-    GEMM_ORACLE_HOST_SABOTAGE and GEMM_ORACLE_SABOTAGE_LEGACY_ORDER
-)
-comptime GEMM_ORACLE_SABOTAGE_VALUE_ARM = (
-    GEMM_ORACLE_HOST_SABOTAGE and not GEMM_ORACLE_SABOTAGE_LEGACY_ORDER
-)
-
-
 @always_inline
 def gemm_oracle_sabotage_value_flip(v: Float32) -> Float32:
     """A float32 whose bits always differ from `v`'s. A magnitude below the
     smallest normal (either zero, or a subnormal) becomes the smallest
     positive normal, which the seam's `ftz` cannot fold back to zero; every
-    other value steps its mantissa by one unit. Compiled only under
-    GEMM_ORACLE_SABOTAGE_VALUE_ARM; the caller guards it.
+    other value steps its mantissa by one unit.
 
-    This is `core/knn_host_predict.mojo::host_sabotage_value_flip` spelled a
-    second time rather than imported. This oracle depends on
-    `checks.numerics` and nothing else, and a negative control that dragged a
-    neighbors import into `linalg`, `mamba` and `transformer` would be a worse
-    thing than ten repeated lines.
+    Called by the fault patches alone (`gemm/checks/sabotage/`,
+    `gemm/sabotage/`), which import it where they use it: no build of an
+    unpatched tree reaches it. A VALUE is moved and not an ORDER, because a
+    reversed sum of values that add exactly is the same sum.
     """
     var bits = bitcast[DType.uint32](v)
     if (bits & UInt32(0x7FFFFFFF)) < UInt32(0x00800000):

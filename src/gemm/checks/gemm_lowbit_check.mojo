@@ -5,13 +5,11 @@
 plan agreement, batch invariance, and the sabotage that shows each can fail.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_lowbit_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_lowbit_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_lowbit_check.mojo
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo
 
-The first must pass every gate; the second and third must FAIL the device
-gates (the sabotage report at the end says which did); the fourth pins the
-int8 dispatcher to the flat plan and must pass every gate too. Contract
+The first must pass every gate; the second pins the int8 dispatcher to the
+flat plan and must pass every gate too. The fault arms are rows of
+tools/identity_lanes/int15.checks. Contract
 `gemm/IDENTICAL_LOWBIT_CONTRACT.md`; kernels `gemm/checks/gemm_lowbit.mojo`
 and `gemm/checks/gemm_int8_mma.mojo`; answers
 `gemm/host/gemm_lowbit_oracle.mojo`.
@@ -24,10 +22,8 @@ requires the same bits, and on the ragged shapes also the oracle's bits. It
 runs only on a column whose `lib_int8_matrix_unit_for` row is True; on any
 other column main prints that it did not run, which is not a pass.
     RUN OWED: pixi run check-gemm-lowbit                (H100 sm_90a; MI300X/MI325X gfx942)
-    RUN OWED: pixi run check-gemm-lowbit-sabotage       (must FAIL on both boxes, naming check_int8_mma_matches_flat)
-    RUN OWED: pixi run check-gemm-lowbit-host-sabotage  (must FAIL on both boxes)
     RUN OWED: pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo
-`tools/lowbit_mma_leg.sh` is the body that runs the four on a rented box.
+`tools/lowbit_mma_leg.sh` is the body that runs the two on a rented box.
 
 MAIN RUNS EVERY GATE AND REPORTS EVERY VERDICT before it raises, as
 `gemm_device_check.mojo` does and for the same reason: under a sabotage
@@ -62,7 +58,6 @@ from gemm.checks.gemm_lowbit import (
     identical_gemm_int8_flat_into,
     identical_gemm_int8_into,
     int8_plan_dispatch_name,
-    lowbit_sabotage_name,
     quantize_rows_int8_device,
 )
 from gemm.host.gemm_lowbit_oracle import (
@@ -74,7 +69,7 @@ from gemm.host.gemm_lowbit_oracle import (
     quantize_rows_int8,
     widen_bf16,
 )
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE, OP_NN, OP_NT, OP_TN, op_name
+from gemm.contract import OP_NN, OP_NT, OP_TN, op_name
 from gemm.host.gemm_oracle import gemm_oracle
 from checks.native_tests.kit import download_host_into, upload_host_into
 
@@ -719,8 +714,7 @@ def _gate(name: String, mut ran: Int, mut failed: Int, e: String):
 def main() raises:
     print(
         "== gemm/checks/gemm_lowbit_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + lowbit_sabotage_name()
-        + "  host sabotage: " + String(GEMM_ORACLE_HOST_SABOTAGE) + " =="
+        + "] =="
     )
     print("   profiles: mojolearn.identical.gemm.bf16f32.v1, mojolearn.identical.gemm.int8i32.v1")
     print("   contract: gemm/IDENTICAL_LOWBIT_CONTRACT.md")

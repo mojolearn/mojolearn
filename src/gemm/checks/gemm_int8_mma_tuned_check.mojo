@@ -5,15 +5,13 @@
 unit plan, the flat plan and the host oracle.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo
 
-The first must pass every gate. The second breaks the padding rule of the
-staging and must FAIL the two gates that hold ragged `k`
+It must pass every gate. Its fault arms are rows of
+tools/identity_lanes/int15.checks: int8_pad_rule_broken.patch breaks the
+padding rule of the staging and must FAIL the two gates that hold ragged `k`
 (`check_tuned_plans_match_reference_flat_oracle`,
-`check_tuned_planted_worst_cases`). The third flips every stored value and
-must FAIL every gate. `tools/lowbit_mma_speed/unit_gate_job.sh` runs the
-three and reads the logs. The parallel quantizer has its own gate,
+`check_tuned_planted_worst_cases`); lowbit_device_value_flip.patch flips every
+stored value and must FAIL every gate. The parallel quantizer has its own gate,
 `gemm/checks/quantize_int8_par_check.mojo`.
 
 Lane lane/lowbit-mma-speed, 2026-09-29. Kernel
@@ -90,7 +88,6 @@ from gemm.checks.gemm_int8_mma_tuned import (
     int8_tuned_dispatch,
     int8_tuned_plan_available,
     int8_tuned_plan_name,
-    int8_tuned_sabotage_name,
 )
 from gemm.checks.gemm_lowbit import identical_gemm_int8_flat_into
 from gemm.checks.gemm_lowbit_check import (
@@ -553,7 +550,7 @@ def check_tuned_dispatch_is_batch_invariant(ctx: DeviceContext) raises:
 def main() raises:
     print(
         "== gemm/checks/gemm_int8_mma_tuned_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int8_tuned_sabotage_name() + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int8i32.v1, the tuned unit plans")
     print("   column: " + column_name(TARGET_COLUMN))

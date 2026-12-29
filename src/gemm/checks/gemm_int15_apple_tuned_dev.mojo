@@ -39,11 +39,6 @@ kernel pointer passed as it is (probe 1) fails in the Metal compiler
 first (probe 2) compiles and loads, transposed and plain, what the
 threadgroup load loads. `_dev_load_t` is spelling 2.
 
-THE SABOTAGE ARMS are the tuned kernel's defines:
-`-D MOJOLEARN_INT15_APPLE_TUNED_CHUNK_SABOTAGE=1` (FOUR's accumulators run
-the whole of `k`, TWO's two steps of the unit) and
-`-D MOJOLEARN_LOWBIT_SABOTAGE=1` (every stored cell flipped).
-
 `-D MOJOLEARN_TUNED_NO_DEV=1` builds none of this (no variant, nothing
 instantiated): the job's fallback when no spelling of the device load
 compiles.
@@ -65,20 +60,15 @@ from gemm.checks.gemm_int15_apple_tuned import (
     INT15_TUNED2_STEP_MAX,
     INT15_TUNED4_CHUNK_STEPS,
     INT15_TUNED4_STEP_MAX,
-    INT15_TUNED_CHUNK_SABOTAGE,
     INT15_TUNED_EXACT_BOUND,
     INT15_TUNED_FORM_FOUR,
     INT15_TUNED_FORM_TWO,
-    INT15_TUNED_VALUE_SABOTAGE,
     _flush_deferred,
     int15_apple_refuse_block,
 )
-# Ported 2026-10-21 from lane/lowbit-apple-tuned@4d265d747 (lane port-lowbit-lanes): the profile bound and
-# the value flip come from gemm/contract.mojo as in gemm_int15_apple.mojo, and every store carries the
-# exponent arm (-D MOJOLEARN_INT15_EXPONENT_SABOTAGE) that main added to the untuned Apple forms.
-from gemm.checks.gemm_int15_epilogue import INT15_EXPONENT_SABOTAGE
+# Ported 2026-10-21 from lane/lowbit-apple-tuned@4d265d747 (lane port-lowbit-lanes): the profile bound
+# comes from gemm/contract.mojo as in gemm_int15_apple.mojo.
 from gemm.contract import INT15_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
 
 #: Whether the device-fragment plans are built at all.
 comptime INT15_TUNED_DEV_BUILT = (
@@ -363,8 +353,6 @@ def identical_gemm_int15_apple_dev_kernel[
         var last = u + 1 == units
         comptime if TWO:
             var step_end = True
-            comptime if INT15_TUNED_CHUNK_SABOTAGE:
-                step_end = ((u + 1) % 2) == 0 or last
             if step_end:
                 comptime for f in range(NF):
                     comptime for e in range(2):
@@ -376,8 +364,7 @@ def identical_gemm_int15_apple_dev_kernel[
                 _flush_deferred[NC](hh_total, ll_total, mid_total, run_l)
         else:
             var chunk_end = last
-            comptime if not INT15_TUNED_CHUNK_SABOTAGE:
-                chunk_end = chunk_end or ((u + 1) % CHUNK_UNITS) == 0
+            chunk_end = chunk_end or ((u + 1) % CHUNK_UNITS) == 0
             if chunk_end:
                 comptime for f in range(NF):
                     comptime for e in range(2):
@@ -402,13 +389,9 @@ def identical_gemm_int15_apple_dev_kernel[
                     else:
                         total = int15_recombine(hh_total[at_cell], mid_total[at_cell], ll_total[at_cell])
                     var gjb = gj
-                    comptime if INT15_EXPONENT_SABOTAGE:
-                        gjb = gi % n
                     var cell = dequant_int15_pinned(
                         total, Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gjb))
                     )
-                    comptime if INT15_TUNED_VALUE_SABOTAGE:
-                        cell = gemm_oracle_sabotage_value_flip(cell)
                     c.unsafe_store(gi * n + gj, cell)
 
 

@@ -4,7 +4,6 @@
 # float32 helpers used by neural models; numerical kernels remain unchanged.
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.hotpath_impl import HOTPATH_SABOTAGE
 from core.hotpath_device import HPD_MAX_N, HPD_F32, device_reduce_arg, device_threshold_labels_i64, device_uniform_init_f32
 from core.label_rows_device import LRD_MAX_N, device_argmax_rows
 from sequence.exec_device import DeviceExec
@@ -15,7 +14,7 @@ from sequence.neural_model_dispatch import NeuralModelRequest, MODEL_ARGMAX, MOD
 # general dtype/size coverage, with no benchmark-specific dispatch.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, umbrella) deleted 2026-11-15 by lane/expdel2-37-series; this read folded by lane/expdel2-sweep.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-sweep.patch; record in docs/TOMBSTONES.md.
-comptime _OUTPUT_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not HOTPATH_SABOTAGE
+comptime _OUTPUT_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # TOMBSTONE: MOJOLEARN_IDN_HPDEV_REDUCE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 5e88534639.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_HPDEV_REDUCE_OFF.expdel2-08-base.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_HPDEV_ELEM_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 975047f4b1.

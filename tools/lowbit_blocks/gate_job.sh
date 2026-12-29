@@ -1,11 +1,12 @@
 #!/bin/bash
 # lane/lowbit-blocks gate job (NVIDIA pod). Phases:
 #  1. the block check under the profile (check-transformer-int15), plain build
-#  2. the same program with -D MOJOLEARN_LOWBIT_SABOTAGE=1: MUST report failures
-#  3. THE DEFAULT GATE: transformer/checks/transformer_check.mojo built from this
+#  2. THE DEFAULT GATE: transformer/checks/transformer_check.mojo built from this
 #     tree and from a clean worktree at the merge base (whose block sources are
 #     main's byte for byte), run on the same GPU; their
 #     outputs and identity cards must be identical.
+# The arm that must FAIL is lowbit_device_value_flip.patch on phase 1's program,
+# a row of tools/identity_lanes/neural.checks.
 set -u
 cd /root/mojolearn-lowbit-blocks
 OUT=/root/lb/gate_$(date -u +%Y%m%dT%H%M%SZ)
@@ -15,9 +16,7 @@ if [ ! -d "$B" ]; then git worktree add --detach "$B" 45464ced2 >/dev/null 2>&1 
 MJ="pixi run -e default mojo"
 echo "== phase 1 build" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check" 2>&1 | tail -20
 "$OUT/int15_check" > "$OUT/int15_check.log" 2>&1; echo "phase 1 exit $?"; grep -E "failures|MOVED" "$OUT/int15_check.log" | head
-echo "== phase 2 build (sabotage)" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check_sab" 2>&1 | tail -20
-"$OUT/int15_check_sab" > "$OUT/int15_check_sab.log" 2>&1; echo "phase 2 exit $? (must be non-zero)"; grep -cE "^  profile .*MOVED" "$OUT/int15_check_sab.log" | sed 's/^/profile cases moved under sabotage: /'; grep -cE "^  default .*MOVED" "$OUT/int15_check_sab.log" | sed 's/^/default cases moved under sabotage (must be 0): /'; grep -E "failures" "$OUT/int15_check_sab.log"
-echo "== phase 3 default gate"
+echo "== phase 2 default gate"
 $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_check.mojo -o "$OUT/tcheck_branch" 2>&1 | tail -20
 # the base worktree is 45464ced2, from before the move under src/ (2026-12-09): its sources sit at its root
 pixi run -e default bash -c "cd $B && mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o $OUT/tcheck_base" 2>&1 | tail -20

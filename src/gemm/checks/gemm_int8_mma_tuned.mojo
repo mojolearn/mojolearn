@@ -93,20 +93,6 @@ float rule in either form. THE TWO-PAGE FORM (`PIPE` True) stages the next
 window with `cp.async` while the unit steps read this one. Every sum is an exact integer under
 `INT8_PIECES_MAX_K` for the operands that bound is stated for (low planes
 in [0, 127]), so every plan of it returns the same three integers.
-
-THE SABOTAGE ARMS.
-  `-D MOJOLEARN_INT8_PIECES_SABOTAGE=1` pairs the wrong fragments in the
-      four-product kernel: the middle accumulator takes HL twice and never
-      LH. A SCHEDULING defect that the one-product gate cannot see.
-  `-D MOJOLEARN_INT8_TUNED_SABOTAGE=1` breaks the padding rule of the
-      staging: a load that lies wholly beyond `k` or beyond the operand's
-      rows stores NOTHING, so the ragged tail of the last window reads the
-      codes the window before it left. A SCHEDULING defect, the kind this
-      file can have. It reaches a shape whose last window holds a load
-      wholly beyond `k` where an earlier window wrote, and it cannot reach
-      a shape whose `k` is a whole number of windows, which must still pass.
-  `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell stored, as
-      in the flat kernel and the reference unit kernel (DEVIATION 2908).
 """
 
 from max.gpu import WARP_SIZE, block_idx, lane_id, thread_idx
@@ -137,26 +123,10 @@ from gemm.checks.gemm_identical import step_count_sync
 from gemm.checks.gemm_int15_epilogue import int15_store_cell
 from gemm.checks.quantize_int8_par import _absmax_step, _code
 from gemm.contract import INT8_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
-
-#: The scheduling arm: a staging load wholly outside the operand stores
-#: nothing. Off in every build that does not name it.
-comptime INT8_TUNED_SABOTAGE = is_defined["MOJOLEARN_INT8_TUNED_SABOTAGE"]()
-
-#: DEVIATION 2908, the value arm, read from the define the other int8 plans
-#: read.
-comptime INT8_TUNED_VALUE_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
 
 #: `-D MOJOLEARN_INT8_TUNED_UNSTATED=1`: no launch states an alignment, so
 #: every staging load is the byte path. SCHEDULING.
 comptime INT8_TUNED_UNSTATED = is_defined["MOJOLEARN_INT8_TUNED_UNSTATED"]()
-
-#: The four-product kernel's defect arm: HL twice, LH never.
-comptime INT8_PIECES_SABOTAGE = is_defined["MOJOLEARN_INT8_PIECES_SABOTAGE"]()
-#: The decode kernel's quantizer arm: the first level of the warp's absmax
-#: butterfly skipped. The parallel quantizer's own arm
-#: (`MOJOLEARN_QUANT_PAR_SABOTAGE`) turns it on too.
-comptime INT8_DECODE_QA_SABOTAGE = is_defined["MOJOLEARN_QUANT_PAR_SABOTAGE"]()
 
 #: The largest `k` of the four-product kernel, the fifteen-bit profile's
 #: own (`INT15_MAX_K`, its clause W-4), and THE OPERANDS IT IS STATED FOR:
@@ -283,15 +253,6 @@ comptime INT8_DIRECT_PROBE_HOISTED = 3  #: PROBE: fragments loaded once, not per
 comptime INT8_DIRECT_PROBE_ONE_HALF = 4  #: PROBE: one m16n8 half per k step
 comptime INT8_DIRECT_PROBE_RAW_STORE = 5  #: PROBE: the epilogue without its seam
 comptime INT8_DIRECT_COUNT = 6
-
-
-def int8_tuned_sabotage_name() -> String:
-    comptime if INT8_TUNED_SABOTAGE:
-        return String("STAGING_PAD_NOT_WRITTEN")
-    elif INT8_TUNED_VALUE_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    else:
-        return String("none")
 
 
 def int8_tuned_plan_name(plan: Int) -> String:
@@ -488,16 +449,6 @@ def int8_pieces_dispatch_for(low_bandwidth: Bool, m: Int, n: Int, k: Int) -> Int
     return int8_pieces_dispatch(m, n, k)
 
 
-def int8_pieces_sabotage_name() -> String:
-    comptime if INT8_PIECES_SABOTAGE:
-        return String("MIDDLE_TAKES_HL_TWICE")
-    elif INT8_TUNED_SABOTAGE:
-        return String("STAGING_PAD_NOT_WRITTEN")
-    elif INT8_TUNED_VALUE_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    else:
-        return String("none")
-
 
 def _bases_aligned(a_address: Int, b_address: Int, bytes: Int) -> Bool:
     """Whether the BASES of two operand buffers are both multiples of
@@ -575,8 +526,6 @@ def _store_cell_tuned(
     if i >= m or j >= n:
         return
     var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
-    comptime if INT8_TUNED_VALUE_SABOTAGE:
-        out = gemm_oracle_sabotage_value_flip(out)
     c.unsafe_store(i * n + j, out)
 
 
@@ -917,17 +866,9 @@ def _stage_window[
                     comptime for i in range(LW):
                         if k0 + kq + i < k:
                             v[i] = q.unsafe_load(base + i)
-            comptime if INT8_TUNED_SABOTAGE:
-                # SABOTAGE: the padding rule broken. What lies wholly
-                # outside the operand is not written.
-                if inside:
-                    dst.unsafe_store[alignment=LW](
-                        dst0 + r * SW + kq // 4, bitcast[DType.int32, LW // 4](v)
-                    )
-            else:
-                dst.unsafe_store[alignment=LW](
-                    dst0 + r * SW + kq // 4, bitcast[DType.int32, LW // 4](v)
-                )
+            dst.unsafe_store[alignment=LW](
+                dst0 + r * SW + kq // 4, bitcast[DType.int32, LW // 4](v)
+            )
 
 
 def identical_gemm_int8_mma_tuned_kernel[
@@ -1330,14 +1271,8 @@ def _load16_codes(
         return bitcast[DType.int32, 4](p.unsafe_load[width=16, alignment=16](base + kb))
     var v = SIMD[DType.int8, 16](0)
     comptime for i in range(16):
-        comptime if INT8_TUNED_SABOTAGE:
-            # SABOTAGE: the padding rule broken. A byte beyond `k` is read
-            # from the buffer (the next row's codes) instead of the zero code.
-            if base + kb + i < rows * k:
-                v[i] = p.unsafe_load(base + kb + i)
-        else:
-            if kb + i < k:
-                v[i] = p.unsafe_load(base + kb + i)
+        if kb + i < k:
+            v[i] = p.unsafe_load(base + kb + i)
     return bitcast[DType.int32, 4](v)
 
 
@@ -1359,14 +1294,8 @@ def _quant16_codes(
                 v[4 * q + i] = _code(f[i], ex)
     else:
         comptime for i in range(16):
-            comptime if INT8_TUNED_SABOTAGE:
-                # SABOTAGE: the padding rule broken on this side too (the
-                # weights' side alone would meet zero codes here and hide).
-                if base + kb + i < rows * k:
-                    v[i] = _code(x.unsafe_load(base + kb + i), ex)
-            else:
-                if kb + i < k:
-                    v[i] = _code(x.unsafe_load(base + kb + i), ex)
+            if kb + i < k:
+                v[i] = _code(x.unsafe_load(base + kb + i), ex)
     return bitcast[DType.int32, 4](v)
 
 
@@ -1385,8 +1314,6 @@ def _store_cell_decode(
     if i >= m or j >= n:
         return
     var out = dequant_int8_pinned(acc, ea_i + Int(eb.unsafe_load(j)))
-    comptime if INT8_TUNED_VALUE_SABOTAGE:
-        out = gemm_oracle_sabotage_value_flip(out)
     c.unsafe_store(i * n + j, out)
 
 
@@ -1452,15 +1379,9 @@ def identical_gemm_int8_mma_decode_kernel[QA: Bool, NW: Int](
                 s += WARP_SIZE
             # A maximum of maxima over the warp: exact under any grouping.
             comptime for lvl in range(5):
-                comptime if INT8_DECODE_QA_SABOTAGE and lvl == 0:
-                    # SABOTAGE: the first level of the warp's butterfly is
-                    # skipped; the upper half of the lanes' maxima never
-                    # reach the lower half.
-                    pass
-                else:
-                    var other = shuffle_xor(best, UInt32(16 >> lvl))
-                    if other > best:
-                        best = other
+                var other = shuffle_xor(best, UInt32(16 >> lvl))
+                if other > best:
+                    best = other
             if lane == 0:
                 var ex = int8_row_exponent(best)
                 ex_s.unsafe_store(r, Int32(ex))
@@ -1679,18 +1600,13 @@ def _store_sums(
     n: Int,
 ):
     """The three sums of one cell, side by side at `3 (i n + j)`, masked to
-    the output. The value arm flips the lowest bit of each."""
+    the output."""
     if i >= m or j >= n:
         return
     var at_ = 3 * (i * n + j)
-    comptime if INT8_TUNED_VALUE_SABOTAGE:
-        s.unsafe_store(at_, hh ^ Int32(1))
-        s.unsafe_store(at_ + 1, mid ^ Int32(1))
-        s.unsafe_store(at_ + 2, ll ^ Int32(1))
-    else:
-        s.unsafe_store(at_, hh)
-        s.unsafe_store(at_ + 1, mid)
-        s.unsafe_store(at_ + 2, ll)
+    s.unsafe_store(at_, hh)
+    s.unsafe_store(at_ + 1, mid)
+    s.unsafe_store(at_ + 2, ll)
 
 
 @always_inline
@@ -1774,13 +1690,7 @@ def _stage_window_async[
                         comptime for i in range(LW):
                             if k0 + kq + i < k:
                                 v[i] = q.unsafe_load(base + i)
-                    comptime if INT8_TUNED_SABOTAGE:
-                        # SABOTAGE: the padding rule broken, as in
-                        # `_stage_window`.
-                        if inside:
-                            dst.unsafe_store[alignment=LW](at_, bitcast[DType.int32, LW // 4](v))
-                    else:
-                        dst.unsafe_store[alignment=LW](at_, bitcast[DType.int32, LW // 4](v))
+                    dst.unsafe_store[alignment=LW](at_, bitcast[DType.int32, LW // 4](v))
 
 
 def identical_gemm_int8_pieces_flat_kernel(
@@ -1882,17 +1792,10 @@ def _pieces_window_steps[
                                     h0, h1, h2, h3, bl0, bl1,
                                     acc[((fm * FN + fq) * 2 + h) * 3 + 1],
                                 )
-                                comptime if INT8_PIECES_SABOTAGE:
-                                    # SABOTAGE: HL again where LH belongs.
-                                    acc[((fm * FN + fq) * 2 + h) * 3 + 1] = _imma_m16n8k32(
-                                        h0, h1, h2, h3, bl0, bl1,
-                                        acc[((fm * FN + fq) * 2 + h) * 3 + 1],
-                                    )
-                                else:
-                                    acc[((fm * FN + fq) * 2 + h) * 3 + 1] = _imma_m16n8k32(
-                                        l0, l1, l2, l3, bh0, bh1,
-                                        acc[((fm * FN + fq) * 2 + h) * 3 + 1],
-                                    )
+                                acc[((fm * FN + fq) * 2 + h) * 3 + 1] = _imma_m16n8k32(
+                                    l0, l1, l2, l3, bh0, bh1,
+                                    acc[((fm * FN + fq) * 2 + h) * 3 + 1],
+                                )
                                 acc[((fm * FN + fq) * 2 + h) * 3 + 2] = _imma_m16n8k32(
                                     l0, l1, l2, l3, bl0, bl1,
                                     acc[((fm * FN + fq) * 2 + h) * 3 + 2],
@@ -1924,14 +1827,9 @@ def _pieces_window_steps[
                             acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
                                 a_hi, bfr[fq * 2 + 1], acc[(fm * FN + fq) * 3 + 1]
                             )
-                            comptime if INT8_PIECES_SABOTAGE:
-                                acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
-                                    a_hi, bfr[fq * 2 + 1], acc[(fm * FN + fq) * 3 + 1]
-                                )
-                            else:
-                                acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
-                                    a_lo, bfr[fq * 2], acc[(fm * FN + fq) * 3 + 1]
-                                )
+                            acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
+                                a_lo, bfr[fq * 2], acc[(fm * FN + fq) * 3 + 1]
+                            )
                             acc[(fm * FN + fq) * 3 + 2] = _mfma_i8(
                                 a_lo, bfr[fq * 2 + 1], acc[(fm * FN + fq) * 3 + 2]
                             )
@@ -2226,15 +2124,9 @@ def identical_gemm_int8_pieces_decode_kernel[FUSED: Bool, NW: Int](
                 acc[h * 3 + 1] = _imma_m16n8k32(
                     ah0[x0], ah1[x0], ah0[x1], ah1[x1], blh[x0], blh[x1], acc[h * 3 + 1]
                 )
-                comptime if INT8_PIECES_SABOTAGE:
-                    # SABOTAGE: HL again where LH belongs.
-                    acc[h * 3 + 1] = _imma_m16n8k32(
-                        ah0[x0], ah1[x0], ah0[x1], ah1[x1], blh[x0], blh[x1], acc[h * 3 + 1]
-                    )
-                else:
-                    acc[h * 3 + 1] = _imma_m16n8k32(
-                        al0[x0], al1[x0], al0[x1], al1[x1], bhh[x0], bhh[x1], acc[h * 3 + 1]
-                    )
+                acc[h * 3 + 1] = _imma_m16n8k32(
+                    al0[x0], al1[x0], al0[x1], al1[x1], bhh[x0], bhh[x1], acc[h * 3 + 1]
+                )
                 acc[h * 3 + 2] = _imma_m16n8k32(
                     al0[x0], al1[x0], al0[x1], al1[x1], blh[x0], blh[x1], acc[h * 3 + 2]
                 )

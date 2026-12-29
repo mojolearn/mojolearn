@@ -46,14 +46,6 @@ files and probes the first extent above each.
 WHAT THE FOLD SAVES. The two-launch path pays one more launch and twelve
 bytes written and read per output cell. Whether the fused kernel is faster
 is a measurement (`bench/gemm_int15_price_main.mojo`, run 6).
-
-THE SABOTAGE ARMS. `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of
-every cell `int15_store_cell` stores (and the lowest bit of every sum the
-two-launch sums kernel stores). `-D MOJOLEARN_INT8_PIECES_SABOTAGE=1` is
-the sums kernel's own defect: its middle sum takes `HL` twice and never
-`LH`. `-D MOJOLEARN_INT15_EPILOGUE_SABOTAGE=1`: the epilogue reads the
-middle sum where the high one belongs. `-D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1`:
-the column exponent is read at the row index. Every one reaches both paths.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
@@ -62,7 +54,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.kernel_matrix import COLUMN_AMD, TARGET_COLUMN, column_name, lib_int8_matrix_unit_for
 from gemm.checks.gemm_identical import step_count_device_alloc, step_count_sync
 from gemm.checks.gemm_int15 import INT15_TPB, identical_gemm_int15_mma_into
-from gemm.checks.gemm_int15_epilogue import int15_epilogue_sabotage_name, int15_store_cell
+from gemm.checks.gemm_int15_epilogue import int15_store_cell
 from gemm.checks.gemm_int8_mma_amd import identical_gemm_int8_pieces_amd_fused_into
 from gemm.checks.gemm_int8_mma_tuned import (
     int15_box_low_bandwidth,
@@ -83,10 +75,6 @@ comptime INT15_TUNED_AVAILABLE = lib_int8_matrix_unit_for[TARGET_COLUMN]()
 #: stub build's fused and two-launch digests agree by construction and its
 #: fused time is the two-launch time: neither says anything of the fold.
 comptime INT15_FUSED_IS_STUB = False
-
-
-def int15_tuned_sabotage_name() -> String:
-    return int15_epilogue_sabotage_name()
 
 
 def int15_fused_name() -> String:

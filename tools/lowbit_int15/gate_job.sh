@@ -1,7 +1,8 @@
 #!/bin/bash
 # tools/lowbit_int15/gate_job.sh -- lane/lowbit-int15: the gate of
-# mojolearn.identical.gemm.int15i64.v1 on ONE box, with its arms that must
-# fail. Each phase has its own exit code and EXPECTED verdict in status.tsv;
+# mojolearn.identical.gemm.int15i64.v1 on ONE box. The arms that must FAIL are
+# patches, listed in tools/identity_lanes/int15.checks and run by the fault
+# runner. Each phase has its own exit code and EXPECTED verdict in status.tsv;
 # a later phase runs even when an earlier one fails, because a red phase is
 # a finding (tools/lowbit_mma_leg.sh's form).
 #
@@ -16,21 +17,6 @@
 #                         The matrix-unit fragment loads with no alignment
 #                         stated (DEVIATION 2975). EXPECTED exit 0 and the
 #                         clean run's digests, line for line.
-#   int15-sabotage        pixi run check-gemm-int15-sabotage
-#                         THE DEVICE ARM: every stored cell flipped. EXPECTED
-#                         non-zero, naming the three device oracle gates.
-#   int15-host-sabotage   pixi run check-gemm-int15-host-sabotage
-#                         THE HOST ARM: every oracle cell flipped. EXPECTED
-#                         non-zero, naming the host pieces gate and the three
-#                         device oracle gates.
-#   int15-piece-sabotage  pixi run check-gemm-int15-piece-sabotage
-#                         THE DEFECT ARM: the split writes -127 for a high
-#                         piece of -128. EXPECTED non-zero, naming the
-#                         conversions gate and the planted worst cases.
-#   int15-quant-sabotage  pixi run check-gemm-int15-quant-sabotage
-#                         THE DEFECT ARM of the parallel quantizer: the last
-#                         chunk of a row never enters its absmax. EXPECTED
-#                         non-zero, naming the conversions gate.
 #
 # Runs from the tree the queue or the steward starts it in; writes
 # bench/results/lowbit_int15/<box>/gate/ and prints the gate lines and the
@@ -89,27 +75,12 @@ run() {
     _code=$?
     _held=no
     if [ "$_want" = pass ] && [ "$_code" -eq 0 ]; then _held=yes; fi
-    # An arm HELD only when the program ran to its verdict line and failed
-    # there: a build that does not compile also exits non-zero, and that is
-    # not a sabotage seen failing (job nvc3-0012).
-    if [ "$_want" = fail ] && [ "$_code" -ne 0 ] && grep -q -E '^== [0-9]+ gates, [1-9][0-9]* failed ==$' "$OUT/$_name.log"; then _held=yes; fi
     printf '%s\t%s\t%s\texpected=%s\theld=%s\n' "$_name" "$_code" "$(( $(date +%s) - _t0 ))s" "$_want" "$_held" >> "$OUT/status.tsv"
     [ "$_held" = yes ] || red=1
     return "$_code"
 }
-must_name() {
-    # must_name <log name> <gate>: the sabotage log must list the gate as
-    # FAILED; a sabotage that does not reach a gate is a finding.
-    if ! grep -q "GATE FAILED: $2" "$OUT/$1.log" 2>/dev/null; then
-        echo "reach: $1 did not fail $2" >> "$OUT/gate.txt"
-        red=1
-    else
-        echo "reach: $1 failed $2, as it must" >> "$OUT/gate.txt"
-    fi
-}
 must_pass() {
-    # must_pass <log name> <gate>: an arm that does not reach a gate must
-    # leave it passing; a gate that fails under every arm says nothing.
+    # must_pass <log name> <gate>: the gate ran and passed.
     if ! grep -q "^ok $2\$" "$OUT/$1.log" 2>/dev/null; then
         echo "reach: $1 did not leave $2 passing" >> "$OUT/gate.txt"
         red=1
@@ -131,38 +102,7 @@ else
     echo "loads: stated and unstated alignment printed DIFFERENT digests, or a run printed none" >> "$OUT/gate.txt"
     red=1
 fi
-run int15-sabotage fail pixi run check-gemm-int15-sabotage
-must_name int15-sabotage check_int15_device_matches_oracle
-must_name int15-sabotage check_int15_plans_agree
-must_name int15-sabotage check_int15_planted_worst_cases
-must_pass int15-sabotage check_int15_pieces_oracle_matches_oracle
-must_pass int15-sabotage check_int15_device_conversions_match_host
-run int15-host-sabotage fail pixi run check-gemm-int15-host-sabotage
-must_name int15-host-sabotage check_int15_pieces_oracle_matches_oracle
-must_name int15-host-sabotage check_int15_device_matches_oracle
-must_name int15-host-sabotage check_int15_plans_agree
-must_name int15-host-sabotage check_int15_planted_worst_cases
-must_pass int15-host-sabotage check_int15_device_conversions_match_host
-run int15-piece-sabotage fail pixi run check-gemm-int15-piece-sabotage
-must_name int15-piece-sabotage check_int15_device_conversions_match_host
-must_name int15-piece-sabotage check_int15_planted_worst_cases
-must_pass int15-piece-sabotage check_int15_pieces_oracle_matches_oracle
-run int15-quant-sabotage fail pixi run check-gemm-int15-quant-sabotage
-must_name int15-quant-sabotage check_int15_device_conversions_match_host
-must_pass int15-quant-sabotage check_int15_plans_agree
-must_pass int15-quant-sabotage check_int15_planted_worst_cases
-# The scale's defect arm (clause W-7): the column exponent read at the row
-# index, in every plan's store. Only check_int15_row_scales can see it.
-run int15-exponent-sabotage fail pixi run check-gemm-int15-exponent-sabotage
-must_name int15-exponent-sabotage check_int15_row_scales
-must_pass int15-exponent-sabotage check_int15_device_conversions_match_host
 if [ "$VENDOR" = apple ]; then
-    # THE DEFECT ARM of the Apple float-unit plan (clause W-12): the
-    # accumulators live across two steps of the unit. Apple only.
-    run int15-apple-chunk-sabotage fail pixi run check-gemm-int15-apple-chunk-sabotage
-    must_name int15-apple-chunk-sabotage check_int15_planted_worst_cases
-    must_pass int15-apple-chunk-sabotage check_int15_device_conversions_match_host
-    grep -v -E '^   (DIGEST|ok) ' "$OUT/int15-apple-chunk-sabotage.log" > "$OUT/int15-apple-chunk-sabotage.gates.txt" 2>/dev/null
     # DEVIATION 2979, RECORDED AND NOT REQUIRED: every cell in one launch,
     # as the kernels launched until 2026-09-29. Whether the system cuts the
     # large product short depends on how long this box holds its GPU, so
@@ -185,7 +125,7 @@ grep -h "^   DIGEST " "$OUT/int15-force-flat.log" 2>/dev/null | sed 's/^   //' >
 } >> "$OUT/gate.txt"
 
 cat "$OUT/status.tsv" "$OUT/gate.txt"
-for f in int15 int15-force-flat int15-unstated-loads int15-sabotage int15-host-sabotage int15-piece-sabotage int15-quant-sabotage int15-apple-chunk-sabotage; do
+for f in int15 int15-force-flat int15-unstated-loads; do
     [ -f "$OUT/$f.log" ] || continue
     echo "== $f (every line that is not a digest or a per-shape ok; last 60)"
     grep -v -E '^   (DIGEST|ok) ' "$OUT/$f.log" 2>/dev/null | cut -c1-600 | tail -60

@@ -17,7 +17,6 @@ from gemm.host.gemm_host_rows import (
     gemm_host_rows_right_zero_padded as _incumbent_rows_padded,
     GhrPtr,GHR_G,ghr_pack_a,ghr_pack_b,ghr_panel_count,ghr_tile,
 )
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE,gemm_oracle_sabotage_value_flip
 from gemm.contract import OP_NN,OP_NT,OP_TN
 from gemm.experiments.neural_profile import (
     NEURAL_PROFILE_CHANGED,NEURAL_LEAF,NEURAL_CHAINS,
@@ -30,10 +29,6 @@ def _neural_host_cell(a: GhrPtr,b: GhrPtr,row: Int,col: Int,k: Int,leaf: Int,lea
     var value = neural_cell[NEURAL_CHAINS](
         a.unsafe_origin_cast[MutAnyOrigin](),b.unsafe_origin_cast[MutAnyOrigin](),
         row,col,k,leaf,leaves,asi,asp,bsp,bsj,real_k)
-    comptime if GEMM_ORACLE_HOST_SABOTAGE:
-        # Retain a guaranteed observable negative control in the new profile.
-        # This output perturbation is a deliberate new-profile sabotage site.
-        return gemm_oracle_sabotage_value_flip(value)
     return value
 
 

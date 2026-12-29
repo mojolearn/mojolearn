@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_int8_apple_chunk.mojo b/gemm/checks/gemm_int8_apple_chunk.mojo
+--- a/gemm/checks/gemm_int8_apple_chunk.mojo
++++ b/gemm/checks/gemm_int8_apple_chunk.mojo
+@@ -227,7 +227,7 @@
+                     acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
+         barrier()
+         var chunk_end = w + 1 == windows
+-        chunk_end = chunk_end or (w + 1) % INT8_APPLE_CHUNK_WINDOWS == 0
++        # SABOTAGE int8-apple-chunk-boundary (was the define MOJOLEARN_INT8_APPLE_CHUNK_SABOTAGE): one float accumulator runs the whole of k, past 2^24
+         if chunk_end:
+             comptime for f in range(NF):
+                 comptime for e in range(2):

@@ -8,10 +8,7 @@ from checks.kernel_matrix import (
     column_name,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, ftz
-from gemm.host.identical_gemm import (
-    GEMM_ORACLE_HOST_SABOTAGE,
-    OP_TN,
-)
+from gemm.host.identical_gemm import OP_TN
 from gemm.host.gemm_host_rows import gemm_host_rows
 from solver.host.cd_oracle import CdOracleResult, cd_oracle_fit, cd_oracle_fit_weighted
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_GIVEN, cd_idn_gram_shape

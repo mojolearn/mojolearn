@@ -18,9 +18,7 @@ float32, so widening it is a shift that cannot round; the profile is
 therefore `mojolearn.identical.gemm.fp32.v1` applied to the exactly widened
 operands, and this file does not re-spell one line of that arithmetic: it
 widens and calls `gemm_oracle`. That is what makes the bf16 profile inherit
-the fp32 profile's certificate at every clause the widening does not touch,
-and it is why the sabotage arm is fp32.v1's own (`MOJOLEARN_HOST_SABOTAGE`
-reaches it through `gemm_oracle`).
+the fp32 profile's certificate at every clause the widening does not touch.
 
 WHAT THE int8 PROFILE IS, IN ONE SENTENCE. `q_a . q_b` is an integer sum of
 integer products, exact and therefore order-free, so contract sections 4
@@ -30,15 +28,7 @@ dequantization is a single exact multiply (L-5, L-6). The int8 profile
 covers OP_NT only: the activation rows and the weight rows are each
 quantized along `k`, which is the only orientation in which a per-row
 exponent is a per-row exponent on both sides.
-
-The sabotage arm of the int8 profile is a VALUE flip on the dequantized
-cell, not an order arm, for the reason `gemm_oracle.mojo` records at its
-`GEMM_ORACLE_HOST_SABOTAGE`: an exact sum folds an order arm away, and
-every int8 sum is exact.
 """
-
-from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from checks.numerics import (
     bf16_bits_to_f32,
@@ -48,12 +38,10 @@ from checks.numerics import (
 )
 from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from gemm.host.gemm_oracle import (
-    GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
     OP_NT,
     OP_TN,
     gemm_oracle,
-    gemm_oracle_sabotage_value_flip,
 )
 
 #: The largest `k` the int8 profile accepts (`127 * 127 * k < 2^31` holds
@@ -61,33 +49,6 @@ from gemm.host.gemm_oracle import (
 #: L-7) and the profile version: in gemm/contract.mojo, which the device
 #: kernels import instead of this oracle.
 from gemm.contract import INT8_MAX_K, LOWBIT_PROFILE_VERSION
-
-#: THE CONVERSION SEAMS' OWN NEGATIVE CONTROL (lane/laneless-public-classes,
-#: 2026-09-19). The four functions below -- `widen_bf16`, `narrow_bf16`,
-#: `quantize_rows_int8`, `dequantize_rows_int8` -- are the whole of contract
-#: clauses L-1 through L-6 and they are what `mojolearn.lowbit.pack_one`,
-#: `materialize_one` and `widen_bf16` and `mojolearn.linalg.to_bf16`,
-#: `from_bf16`, `quantize_int8` and `dequantize_int8` compute on a CPU
-#: column. Until this define they had NO arm at all: `GEMM_ORACLE_HOST_SABOTAGE`
-#: reaches `gemm_oracle`'s leaf and `gemm_int8_oracle`'s dequantized cell and
-#: stops there, so a build carrying `-D MOJOLEARN_HOST_SABOTAGE=1` left every
-#: conversion byte where it found it. A lane over the conversions alone was
-#: therefore REACHED AND INERT, which is the defect `linalg-eigh` and
-#: `bpe-trainer` each turned out to be; the `lowbit-conversions` lane of
-#: the old tools/identity_break.py (838ad63a2e) was watched failing under THIS define, and
-#: host_surface.GATE_SABOTAGE_OWN_DEFINES names it for the linalg family so
-#: the CPU identity gate's sabotage set carries it beside the family one.
-#:
-#: Each arm perturbs a VALUE and not an order, for the reason
-#: `gemm_oracle.mojo` records: every seam here is exact, so an order arm
-#: would fold away. A bf16 bit pattern and an int8 code take the low bit
-#: flipped, which no input can make a no-op; a float32 result takes
-#: `gemm_oracle_sabotage_value_flip`, which moves a zero and a subnormal off
-#: the flush as well.
-# Spelled on ONE LINE on purpose: test_host_surface greps each family's own
-# define as `is_defined["<NAME>"]`, and a wrapped call makes that probe
-# return nothing forever while reading exactly like a pass.
-comptime LOWBIT_CONVERT_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_CONVERT_SABOTAGE"]()
 
 
 # ===========================================================================
@@ -100,8 +61,6 @@ def widen_bf16(bits: List[UInt16]) -> List[Float32]:
     var out = List[Float32]()
     for i in range(len(bits)):
         var v = bf16_bits_to_f32(bits[i])
-        comptime if LOWBIT_CONVERT_SABOTAGE:
-            v = gemm_oracle_sabotage_value_flip(v)
         out.append(v)
     return out^
 
@@ -112,8 +71,6 @@ def narrow_bf16(x: List[Float32]) -> List[UInt16]:
     var out = List[UInt16]()
     for i in range(len(x)):
         var b = f32_to_bf16_bits_rne(x[i])
-        comptime if LOWBIT_CONVERT_SABOTAGE:
-            b = b ^ UInt16(1)
         out.append(b)
     return out^
 
@@ -193,8 +150,6 @@ def quantize_rows_int8(x: List[Float32], rows: Int, cols: Int) -> Int8Rows:
         e.append(Int32(ex))
         for c in range(cols):
             var code = quantize_int8_value(x[r * cols + c], ex)
-            comptime if LOWBIT_CONVERT_SABOTAGE:
-                code = code ^ Int8(1)
             q.append(code)
     return Int8Rows(q^, e^, rows, cols)
 
@@ -209,8 +164,6 @@ def dequantize_rows_int8(qr: Int8Rows) -> List[Float32]:
             var v = dequant_int8_pinned(
                 Int32(qr.q[r * qr.cols + c]), Int(qr.e[r])
             )
-            comptime if LOWBIT_CONVERT_SABOTAGE:
-                v = gemm_oracle_sabotage_value_flip(v)
             out.append(v)
     return out^
 
@@ -244,10 +197,6 @@ def gemm_int8_oracle(
         for j in range(n):
             var acc = int8_dot_cell(qa, qb, i, j, k)
             var v = dequant_int8_pinned(acc, Int(ea[i]) + Int(eb[j]))
-            comptime if GEMM_ORACLE_HOST_SABOTAGE:
-                # THE SABOTAGE ARM: a value whose bits differ from the
-                # dequantized cell on every fixture, exact ones included.
-                v = gemm_oracle_sabotage_value_flip(v)
             c.append(v)
     return c^
 

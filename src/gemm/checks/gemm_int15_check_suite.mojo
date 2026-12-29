@@ -8,9 +8,8 @@ fail.
 
     pixi run check-gemm-int15                  every gate passes
     pixi run check-gemm-int15-force-flat       the dispatchers pinned off the unit; every gate passes
-    pixi run check-gemm-int15-sabotage         MUST FAIL the device oracle gates
-    pixi run check-gemm-int15-host-sabotage    MUST FAIL the host and the device oracle gates
-    pixi run check-gemm-int15-piece-sabotage   MUST FAIL the split gate and the planted worst cases
+
+The fault arms are rows of tools/identity_lanes/int15.checks.
 
 Profile `mojolearn.identical.gemm.int15i64.v1`. Contract
 `gemm/IDENTICAL_LOWBIT_CONTRACT.md`, the section headed THE FIFTEEN-BIT
@@ -58,7 +57,6 @@ from gemm.checks.gemm_int15_apple import (
     INT15_APPLE_GEOMETRY_ROW,
     INT15_APPLE_GEOMETRY_WIDE,
     identical_gemm_int15_apple_with_geometry,
-    int15_apple_sabotage_name,
 )
 from gemm.checks.gemm_int15 import (
     Int15QuantWorkspace,
@@ -76,7 +74,6 @@ from gemm.checks.gemm_int15 import (
     identical_gemm_int15_pieces_into,
     identical_gemm_int15_planes_into,
     int15_plan_dispatch_name,
-    int15_sabotage_name,
     quantize_rows_int15_device,
     split_int15_device,
 )
@@ -96,7 +93,6 @@ from gemm.host.gemm_int15_oracle import (
     quantize_rows_int15,
     split_int15,
 )
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
 from checks.native_tests.kit import download_host_into, upload_host_into
 
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as IDENTICAL_BUILD
@@ -1288,12 +1284,10 @@ def check_int15_planted_worst_cases(ctx: DeviceContext) raises:
                     var cb = 16383 if kb == 0 else (-16383 if kb == 1 else -16257)
                     var closed = i64_to_f32_pinned(Int64(ca) * Int64(cb) * Int64(k))
                     var o = gemm_int15_oracle(qa.q, qa.e, qb.q, qb.e, m, n, k)
-                    comptime if not GEMM_ORACLE_HOST_SABOTAGE:
-                        _expect_cell(o[m * n - 1], closed, name)
+                    _expect_cell(o[m * n - 1], closed, name)
                 if ka == 3 and kb == 0 and k % 2 == 0:
                     var o = gemm_int15_oracle(qa.q, qa.e, qb.q, qb.e, m, n, k)
-                    comptime if not GEMM_ORACLE_HOST_SABOTAGE:
-                        _expect_cell(o[0], Float32(0.0), name + " (cancelling halves)")
+                    _expect_cell(o[0], Float32(0.0), name + " (cancelling halves)")
                 try:
                     _every_plan_equals(ctx, qa, qb, m, n, k, name)
                 except e:
@@ -1339,7 +1333,7 @@ def check_int15_planted_worst_cases(ctx: DeviceContext) raises:
         var qb = _planted_rows(5, 33, 8, eb)
         var name = "scale-" + String(ea + eb)
         var o = gemm_int15_oracle(qa.q, qa.e, qb.q, qb.e, 3, 5, 33)
-        comptime if IDENTICAL_BUILD and not GEMM_ORACLE_HOST_SABOTAGE:
+        comptime if IDENTICAL_BUILD:
             var want_cell = -_pow2(127)
             if s == 1 or s == 4:
                 want_cell = -bitcast[DType.float32](UInt32(0x7F800000))

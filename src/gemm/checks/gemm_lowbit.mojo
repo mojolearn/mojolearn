@@ -53,13 +53,6 @@ requires the two plans' bits to match on every shape.
 shape is admitted (`int8_mma_admits`, every legal shape) and the build does
 not carry `-D MOJOLEARN_INT8_FORCE_FLAT=1`; the flat plan otherwise. Apple
 stays on the flat plan (Metal has no integer matrix unit).
-
-THE SABOTAGE ARM (DEVIATION 2908)
----------------------------------
-`-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell both kernels
-store (the fp32 profile's own `gemm_oracle_sabotage_value_flip`), so a build
-carrying it must fail every gate in `gemm_lowbit_check.mojo`. A value arm,
-not an order arm: the int8 sum is exact and would fold an order arm away.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
@@ -89,12 +82,9 @@ from gemm.checks.gemm_int8_mma import (
     identical_gemm_int8_mma_into,
     int8_mma_admits,
 )
-from gemm.contract import INT8_MAX_K, OP_NN, OP_NT, OP_TN, gemm_oracle_sabotage_value_flip
+from gemm.contract import INT8_MAX_K, OP_NN, OP_NT, OP_TN
 from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 from gemm.afn_apple_entries import afn_gemm_bf16_into
-
-#: DEVIATION 2908, the value arm. Off in every build that does not name it.
-comptime LOWBIT_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
 
 #: DEVIATION 2910: `-D MOJOLEARN_INT8_FORCE_FLAT=1` keeps the flat int8 plan
 #: on every column, the unit's column included, so a box that has the unit
@@ -141,12 +131,6 @@ comptime LOWBIT_APPLE_SLICE_MAC = 1073741824
 #: the widen plan the rest. SCHEDULING (contract L-8): both plans are the
 #: profile and `check_bf16_plans_agree` requires their bits to match.
 comptime BF16W_FUSED_MAX_CELLS = 16384
-
-
-def lowbit_sabotage_name() -> String:
-    if LOWBIT_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    return String("none")
 
 
 # ===========================================================================
@@ -268,7 +252,7 @@ def identical_gemm_bf16w_fused_into(
     with the widen plan; production goes through `identical_gemm_bf16w_into`."""
     _refuse_shape(m, n, k, op)
     var st = gemm_operand_strides(op, m, n, k)
-    bf16_gemm_enqueue[LOWBIT_SABOTAGE](ctx, c, a, b, m, n, k, st[0], st[1], st[2], st[3])
+    bf16_gemm_enqueue(ctx, c, a, b, m, n, k, st[0], st[1], st[2], st[3])
 
 
 def identical_gemm_bf16w_widen_into(
@@ -427,8 +411,6 @@ def identical_gemm_int8_flat_kernel(
     var j = cell - i * n
     var acc = int_sum[DType.int32](qa, qb, i * k, 1, j * k, 1, k)
     var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
-    comptime if LOWBIT_SABOTAGE:
-        out = gemm_oracle_sabotage_value_flip(out)
     c.unsafe_store(cell, out)
 
 

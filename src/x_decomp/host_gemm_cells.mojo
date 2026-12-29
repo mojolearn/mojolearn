@@ -18,13 +18,9 @@ exactly that:
     `mul_add_v`); a ragged column tail runs the scalar statement;
   * the fold is the oracle's `fold_balanced_tree`, per cell, cells as tasks.
 Leaf boundaries depend on k alone, so nothing here depends on the thread
-count. NT, and any build with a gemm-oracle sabotage arm compiled in, take
-the oracle's own cell (`gemm_oracle_cell`) cell by cell, so a sabotaged
-build bites here exactly as it bites `gemm_oracle`. Checked against
+count. NT takes the oracle's own cell (`gemm_oracle_cell`) cell by cell. Checked against
 `gemm_oracle` by `cluster/checks/host_gemm_check.mojo`. Not a numeric row."""
 from gemm.host.gemm_oracle import (
-    GEMM_ORACLE_SABOTAGE_ORDER_ARM,
-    GEMM_ORACLE_SABOTAGE_VALUE_ARM,
     OP_NN,
     OP_NT,
     OP_TN,
@@ -66,8 +62,6 @@ def host_gemm_oracle(
     """`gemm_oracle(a, b, op, m, n, k)`, bit for bit (module docstring)."""
     if m * n == 0:
         return List[Float32]()
-    comptime if GEMM_ORACLE_SABOTAGE_ORDER_ARM or GEMM_ORACLE_SABOTAGE_VALUE_ARM:
-        return _host_gemm_by_cell(a, b, op, m, n, k)
     if op == OP_NT or k <= 0:
         return _host_gemm_by_cell(a, b, op, m, n, k)
     var leaf = contract_leaf_size(k)

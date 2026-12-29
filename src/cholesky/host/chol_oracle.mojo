@@ -56,11 +56,6 @@ the whole `n_trail x n_trail` product and subtracts the lower half
 computed, so the host evaluates `gemm_oracle_cell` on `j <= i` only. The
 upper half of the trailing block is never read by the factorization and is
 zeroed at the end, exactly as on the device.
-
-THE SABOTAGE. This file carries no arm of its own. Under
-`-D MOJOLEARN_HOST_SABOTAGE=1` the trailing update moves anyway, because
-`gemm_oracle_cell` walks its leaf descending
-(`gemm/host/gemm_oracle.mojo::GEMM_ORACLE_HOST_SABOTAGE`).
 """
 
 from std.memory import bitcast
@@ -79,8 +74,6 @@ from checks.numerics import (
 )
 from gemm.host.identical_gemm import contract_leaf_size
 from gemm.host.gemm_oracle import (
-    GEMM_ORACLE_SABOTAGE_ORDER_ARM,
-    GEMM_ORACLE_SABOTAGE_VALUE_ARM,
     leaf_begin,
     leaf_count,
     leaf_end,
@@ -267,15 +260,14 @@ def chol_host_potrf(a_in: List[Float32], n: Int, jitter: Float32, check_finite: 
 #: 2026-09-28). Lane `l` of a register is cell (i, j0 + l) of the lower
 #: triangle: `gemm_oracle_cell(packed, packed, OP_NT, i, j, ...)` spelled
 #: lane-wise (the same contract leaves, each `ftz(fma(ftz(P[i, c]),
-#: ftz(P[j, c]), acc))` ascending from `+0.0`, the leaf seam, the oracle's
-#: sabotage arms, the balanced fold), then `ftz(ftz(cur) - ftz(upd))`. The
+#: ftz(P[j, c]), acc))` ascending from `+0.0`, the leaf seam,
+#: the balanced fold), then `ftz(ftz(cur) - ftz(upd))`. The
 #: j operands come from a flushed feature-major copy of the panel. Cells
 #: above the diagonal of a straddling block are computed and discarded.
 # TOMBSTONE: MOJOLEARN_CHOL_HOST_SCALAR (opt-in before arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 61bd06b986.
 # Restore: git apply experiments/removed/MOJOLEARN_CHOL_HOST_SCALAR.patch; record in docs/TOMBSTONES.md.
 comptime CHOL_W = 8
 comptime CholV = SIMD[DType.float32, CHOL_W]
-comptime CholU = SIMD[DType.uint32, CHOL_W]
 comptime CholPtr = Pointer[Float32, MutUntrackedOrigin]
 
 
@@ -307,17 +299,11 @@ def _chol_trailing_lower_v(
                 var acc = CholV(0.0)
                 for q in range(hi - lo):
                     var c = lo + q
-                    comptime if GEMM_ORACLE_SABOTAGE_ORDER_ARM:
-                        c = hi - 1 - q
                     acc = ftz_v[CHOL_W](identical_mul_add_simd[CHOL_W](
                         CholV(ftz(arow.unsafe_load(c))),
                         panel.unsafe_load[width=CHOL_W](c * CHOL_W), acc,
                     ))
                 acc = ftz_v[CHOL_W](acc)
-                comptime if GEMM_ORACLE_SABOTAGE_VALUE_ARM:
-                    var b = bitcast[DType.uint32, CHOL_W](acc)
-                    var small = (b & CholU(0x7FFFFFFF)).lt(CholU(0x00800000))
-                    acc = bitcast[DType.float32, CHOL_W](small.select(CholU(0x00800000), b + CholU(1)))
                 sp.unsafe_store(t * CHOL_W, acc)
             var upd: CholV
             if pcount == 1:

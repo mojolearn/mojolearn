@@ -972,53 +972,30 @@ check-gemm-oracle = "mojo run -j 1 -I src -I . src/gemm/checks/gemm_oracle_check
 # the sabotage (the deferred flush never falls back) must FAIL.
 # core/host_lanes.mojo's span helpers against the scalar statements they name.
 # The low-bit profiles (gemm/IDENTICAL_LOWBIT_CONTRACT.md): the honest build
-# must pass every gate, the two sabotage builds must FAIL the oracle gates.
+# must pass every gate. The fault arms of every low-bit check below are the
+# rows of tools/identity_lanes/int15.checks.
 check-gemm-lowbit = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/gemm_lowbit_check.mojo"
-check-gemm-lowbit-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_lowbit_check.mojo"
-check-gemm-lowbit-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_lowbit_check.mojo"
 check-gemm-lowbit-force-flat = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I src -I . src/gemm/checks/gemm_lowbit_check.mojo"
 # lane/lowbit-int15 (2026-09-29): mojolearn.identical.gemm.int15i64.v1, contract section THE FIFTEEN-BIT PROFILE.
 check-gemm-int15 = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
 check-gemm-int15-force-flat = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_FORCE_FLAT=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-piece-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_PIECE_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-quant-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_QUANT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-apple-chunk-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
 # DEVIATION 2979: every cell of a product in ONE launch on Apple, as before 2026-09-29. On a box slow enough the large product is cut short and the gate FAILS; on a quick box it passes. Recorded, never required.
 check-gemm-int15-one-launch = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_ONE_LAUNCH=1 -D MOJOLEARN_INT15_NO_APPLE_UNIT=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
 # The TUNED plan of int15i64.v1 (contract W-13): lane/lowbit-mma-speed's four products with one staging, this profile's seams.
 check-gemm-int15-tuned = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-pieces-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-epilogue-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EPILOGUE_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-exponent-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-tuned-exponent-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_tuned_check.mojo"
 # lane/lowbit-default: every (batch, head) score product in one launch (gemm/checks/gemm_int15_heads.mojo)
 # DEVIATION 2975: the matrix-unit fragment loads as they were before their alignment was stated; every gate passes, same digests.
 check-gemm-int15-unstated-loads = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1 -I src -I . src/gemm/checks/gemm_int15_check.mojo"
 check-gemm-lowbit-unstated-loads = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1 -I src -I . src/gemm/checks/gemm_lowbit_check.mojo"
 # The host oracle and the device against the quality lane's PyTorch simulation (contract 6.6).
 check-gemm-int15-sim = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/gemm_int15_sim_check.mojo"
-check-gemm-int15-sim-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_sim_check.mojo"
-check-gemm-int15-sim-convert-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_CONVERT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_sim_check.mojo"
-check-gemm-int15-sim-device-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int15_sim_check.mojo"
 # lane/lowbit-mma-speed: the parallel quantizer's gate (every column) and
-# the tuned int8 unit plans' gate (NVIDIA and AMD), each with its arms that
-# must FAIL; tools/lowbit_mma_speed/gate_job.sh runs them.
+# the tuned int8 unit plans' gate (NVIDIA and AMD);
+# tools/lowbit_mma_speed/gate_job.sh runs them.
 check-quantize-int8-par = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/quantize_int8_par_check.mojo"
-check-quantize-int8-par-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I src -I . src/gemm/checks/quantize_int8_par_check.mojo"
-check-quantize-int8-par-value-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/quantize_int8_par_check.mojo"
 check-gemm-int8-mma-tuned = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-value-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int8_mma_tuned_check.mojo"
 check-gemm-int8-mma-tuned-unstated = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_UNSTATED=1 -I src -I . src/gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-quant-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int8_mma_tuned_check.mojo"
 check-gemm-int8-pieces-tuned = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/gemm/checks/gemm_int8_pieces_tuned_check.mojo"
-check-gemm-int8-pieces-tuned-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int8_pieces_tuned_check.mojo"
-check-gemm-int8-pieces-tuned-staging-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int8_pieces_tuned_check.mojo"
-check-gemm-int8-pieces-tuned-value-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/gemm/checks/gemm_int8_pieces_tuned_check.mojo"
 
 
 # The three identity check files ALONE, in whatever mode the tree is
@@ -1287,10 +1264,8 @@ check-transformer-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I 
 # reach, plus its two refusals (the regime bound and the -0.0 corner).
 check-transformer-options = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/transformer_options_gate.mojo"
 # lane/lowbit-blocks (2026-09-29): the block under numeric_profile="fixed15_v1"
-# against the host oracle, decode == prefill, batch invariance; the sabotage
-# build MUST report failures in every profile phase.
+# against the host oracle, decode == prefill, batch invariance.
 check-transformer-int15 = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo"
-check-transformer-int15-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo"
 # Independent CPU float64 references for Transformer backward, cross-entropy,
 # SGD/AdamW, and embedding gradients. Run in the skgpu environment because
 # PyTorch is intentionally not a core dependency. The generated NPZ is an

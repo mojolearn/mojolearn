@@ -14,7 +14,6 @@ oracle."""
 from gemm.contract import (
     CONTRACT_K_LEAF_MIN,
     CONTRACT_MAX_LEAVES,
-    GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
     OP_NT,
     OP_TN,

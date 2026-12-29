@@ -6,8 +6,8 @@ oracle, and the device, against the quality lane's PyTorch arithmetic, bit
 for bit.
 
     pixi run check-gemm-int15-sim                  every gate passes
-    pixi run check-gemm-int15-sim-host-sabotage    MUST FAIL the host product gate
-    pixi run check-gemm-int15-sim-convert-sabotage MUST FAIL the host codes gate
+
+The fault arms are rows of tools/identity_lanes/int15.checks.
 
 Contract `gemm/IDENTICAL_LOWBIT_CONTRACT.md` section 6.6. Lane
 lane/lowbit-int15, 2026-09-29.
@@ -50,14 +50,11 @@ from checks.numerics import numeric_mode_name
 from gemm.checks.gemm_int15 import (
     identical_gemm_int15_from_f32,
     int15_plan_dispatch_name,
-    int15_sabotage_name,
 )
 from gemm.host.gemm_int15_oracle import (
-    INT15_CONVERT_SABOTAGE,
     gemm_int15_oracle,
     quantize_rows_int15,
 )
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
 from checks.native_tests.kit import download_host_into, upload_host_into
 
 comptime SIM_MAGIC = 0x35314951
@@ -352,9 +349,7 @@ def _gate(name: String, mut ran: Int, mut failed: Int, e: String):
 def main() raises:
     print(
         "== gemm/checks/gemm_int15_sim_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int15_sabotage_name()
-        + "  host sabotage: " + String(GEMM_ORACLE_HOST_SABOTAGE)
-        + "  convert sabotage: " + String(INT15_CONVERT_SABOTAGE) + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int15i64.v1 against bench/lowbit_quality/arith.py, kind int15")
     print("   column: " + column_name(TARGET_COLUMN) + "  int15 dispatch: " + int15_plan_dispatch_name())

@@ -110,19 +110,10 @@ A LONG METAL LAUNCH SILENTLY"). A launch here covers whole rows of tiles
 and at most `slice_macs` multiply-accumulates of the PROFILE's product
 (`m * n * k`, not counted per unit product), with a wait between two
 slices. The caller waits after the last.
-
-THE SABOTAGE ARMS.
-  `-D MOJOLEARN_INT15_APPLE_TUNED_CHUNK_SABOTAGE=1` removes the chunk
-      boundary: the float accumulators of THREE and FOUR run the whole of
-      `k`, those of TWO run two steps of the unit. The planted sums then
-      pass 2^24 on odd integers and the gate must FAIL on them.
-  `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell stored
-      (DEVIATION 2973, the define every fifteen-bit plan reads).
 """
 
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys import is_defined
 from max.gpu import MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
 from max.gpu.host import Attribute, DeviceBuffer, DeviceContext
@@ -132,12 +123,9 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, column_name
 from checks.numerics_int15 import dequant_int15_pinned, int15_recombine
 from gemm.checks.gemm_identical import _AMMA_M64, _amma_load_t, _amma_mma
-# Ported 2026-10-21 from lane/lowbit-apple-tuned@4d265d747 (lane port-lowbit-lanes): the profile bound and
-# the value flip come from gemm/contract.mojo as in gemm_int15_apple.mojo, and every store carries the
-# exponent arm (-D MOJOLEARN_INT15_EXPONENT_SABOTAGE) that main added to the untuned Apple forms.
-from gemm.checks.gemm_int15_epilogue import INT15_EXPONENT_SABOTAGE
+# Ported 2026-10-21 from lane/lowbit-apple-tuned@4d265d747 (lane port-lowbit-lanes): the profile bound
+# comes from gemm/contract.mojo as in gemm_int15_apple.mojo.
 from gemm.contract import INT15_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
 
 #: Every integer of magnitude below this is a float32.
 comptime INT15_TUNED_EXACT_BOUND = 16777216
@@ -179,12 +167,6 @@ comptime INT15_TUNED_SHARED_BYTES = 32768
 #: The default slice of a launch, in multiply-accumulates of the profile's
 #: product. SCHEDULING.
 comptime INT15_TUNED_SLICE_MACS = 4_294_967_296
-
-#: The arm that removes the chunk boundary.
-comptime INT15_TUNED_CHUNK_SABOTAGE = is_defined["MOJOLEARN_INT15_APPLE_TUNED_CHUNK_SABOTAGE"]()
-
-#: DEVIATION 2973, the value arm.
-comptime INT15_TUNED_VALUE_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
 
 #: Whether this build can run the plans at all: the Metal column only.
 comptime INT15_TUNED_AVAILABLE = TARGET_COLUMN == COLUMN_APPLE
@@ -228,15 +210,6 @@ comptime TUNED_F2_T32_KB16_PF = 29
 comptime TUNED_F2_T32_KB32_PF = 30
 comptime TUNED_F4_T32_KB32_PF = 31
 comptime TUNED_VARIANT_COUNT = 32
-
-
-def int15_apple_tuned_sabotage_name() -> String:
-    comptime if INT15_TUNED_CHUNK_SABOTAGE:
-        return String("INT15_APPLE_TUNED_CHUNK_BOUNDARY_REMOVED")
-    elif INT15_TUNED_VALUE_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    else:
-        return String("none")
 
 
 def int15_apple_tuned_variant_name(variant: Int) -> String:
@@ -677,9 +650,6 @@ def _tuned_body[
                 # THE CHUNK IS ONE STEP OF THE UNIT: convert, join, cut in
                 # two, carry, restart. No Int64.
                 var step_end = True
-                comptime if INT15_TUNED_CHUNK_SABOTAGE:
-                    # THE DEFECT ARM: the accumulators live across two steps.
-                    step_end = (step % 2) == 0 or (w + 1 == windows and p8 == KB // 8 - 1)
                 if step_end:
                     comptime for f in range(NF):
                         comptime for e in range(2):
@@ -709,8 +679,7 @@ def _tuned_body[
                 barrier()
         comptime if not TWO:
             var chunk_end = w + 1 == windows
-            comptime if not INT15_TUNED_CHUNK_SABOTAGE:
-                chunk_end = chunk_end or (w + 1) % CHUNK_WINDOWS == 0
+            chunk_end = chunk_end or (w + 1) % CHUNK_WINDOWS == 0
             if chunk_end:
                 # THE CARRY: three exact conversions per cell, and under
                 # THREE the cross term's share of the chunk, in integers.
@@ -742,13 +711,9 @@ def _tuned_body[
                     else:
                         total = int15_recombine(hh_total[at_cell], mid_total[at_cell], ll_total[at_cell])
                     var gjb = gj
-                    comptime if INT15_EXPONENT_SABOTAGE:
-                        gjb = gi % n
                     var cell = dequant_int15_pinned(
                         total, Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gjb))
                     )
-                    comptime if INT15_TUNED_VALUE_SABOTAGE:
-                        cell = gemm_oracle_sabotage_value_flip(cell)
                     c.unsafe_store(gi * n + gj, cell)
 
 

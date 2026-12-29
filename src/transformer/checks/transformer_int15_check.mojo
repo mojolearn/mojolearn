@@ -5,9 +5,6 @@
 (lane/lowbit-blocks, 2026-09-29). Device against the host oracle, bit for bit.
 
     pixi run check-transformer-int15              # every phase below
-    pixi run check-transformer-int15-sabotage     # the same binary with
-                                                  # -D MOJOLEARN_LOWBIT_SABOTAGE=1;
-                                                  # MUST report failures
 
 WHAT EACH PHASE SAYS
   default  the SAME fixture cases with no planes: the device card equals the
@@ -25,8 +22,9 @@ WHAT EACH PHASE SAYS
            row, bit for bit, and the host oracle's decode.
   batch    B = 3 against each row alone at B = 1: the same rows.
 The verdict line is `int15 block check: <n> failures`; the program exits
-non-zero when n > 0. Under the sabotage define every profile phase must fail
-and the default phase must not.
+non-zero when n > 0. Under lowbit_device_value_flip.patch (its fault arm, a row
+of tools/identity_lanes/neural.checks) every profile phase must fail and the
+default phase must not.
 """
 
 from std.sys import exit
@@ -87,7 +85,7 @@ from transformer.numeric_profile_parts_sabotage import (
     np_parts_sabotage_device, np_parts_sabotage_host, np_parts_sabotage_name,
 )
 from core.identity_trace import IdentityTrace
-from gemm.checks.gemm_int15 import Int15QuantWorkspace, int15_sabotage_name
+from gemm.checks.gemm_int15 import Int15QuantWorkspace
 
 
 # The single-call fixture cases of `transformer_check.clause_a_cases`,
@@ -427,7 +425,7 @@ def phase_batch(ctx: DeviceContext) raises -> Int:
 
 def main() raises:
     print(
-        "int15 block check (lane/lowbit-blocks): sabotage=" + int15_sabotage_name()
+        "int15 block check (lane/lowbit-blocks):"
         + " parts_sabotage=" + np_parts_sabotage_name()
         + " plan=" + llama_int15_plan_name()
     )
