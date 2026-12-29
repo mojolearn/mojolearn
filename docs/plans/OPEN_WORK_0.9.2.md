@@ -30,7 +30,7 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| three score functions; `rsm` below 1 under `grow_policy='SymmetricTree'`, `use_pointwise_searcher`, `boosting_type='Ordered'`, OrderedRMSE and the feature-frequency class (refused in words; `~/mojolearn-evidence/w1074a/left.txt` item A). (Monotone methods 'intermediate' and 'advanced': written by lane w1074 and audit w1074a from LightGBM's source, not compiled, not run; to be confirmed against lightgbm 4.7.0 by `~/mojolearn-evidence/w1074/needs.txt` item 7) | B 5 | `boosting-parameters` |
+| three score functions; `rsm` below 1 with feature combinations (`max_ctr_complexity` above 1: refused in words; a combination's column is made inside the level that scores it, after the level's draw; lane w1074b). (`rsm` below 1 under `grow_policy='SymmetricTree'`, `use_pointwise_searcher` and `boosting_type='Ordered'`: written by lane w1074b, not compiled, not run. Monotone methods 'intermediate' and 'advanced': written by lanes w1074, w1074a and w1074b from LightGBM's source, not compiled, not run; to be confirmed against lightgbm 4.7.0 by `~/mojolearn-evidence/w1074/needs.txt` item 7) | B 5 | `boosting-parameters` |
 | the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
@@ -198,8 +198,8 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
    `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
    written (lane w1057, not run); its `rsm` below 1 draws features at each leaf's split under 'Depthwise' and
-   'Lossguide' (lane w1074: written, not compiled, not run; a symmetric tree's level has no such draw and is refused
-   in words). Still open: its three
+   'Lossguide' and at each level of a symmetric tree (lanes w1074, w1074b: written, not compiled, not run). Still
+   open: its three
    UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
    NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
    and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s

@@ -60,9 +60,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `Poisson` and `Tweedie`, the raw score for the rest; `prediction_type` takes `'RawFormulaVal'`, `'Class'`,
   `'Probability'`, `'LogProbability'` and `'Exponent'`. `predict_classes` is gone.
 - `min_child_hessian` is `min_child_weight`. `rsm` below 1 (alias `colsample_bylevel`) draws the features anew at each
-  split selection: each leaf of a `'Depthwise'` or `'Lossguide'` tree takes its own draw, the same on every device for a
-  seed; `grow_policy=None` resolves to `'Depthwise'` with it and `'SymmetricTree'` is refused. `feature_fraction` draws
-  them once a tree.
+  split selection, the same on every device for a seed: each level of a `'SymmetricTree'` (one draw the level's leaves
+  share) and each leaf of a `'Depthwise'` or `'Lossguide'` tree, with the greedy and the pointwise searcher and under
+  `boosting_type='Ordered'`. `feature_fraction` draws them once a tree.
 - `monotone_constraints_method` takes LightGBM's `'intermediate'` and `'advanced'` beside `'basic'`: each side of a
   split on a constrained feature is bounded by the other side's value, not their mid-point, and the leaves next to the
   split are bounded and scored again; `'advanced'` holds those bounds for each threshold of each feature. The
