@@ -77,6 +77,18 @@ def pk_finite(x: Float32) -> Bool:
 
 
 @always_inline
+def pk_nonfinite(x: Float32) -> Bool:
+    """A NaN or an infinity, by the exponent bits."""
+    return (bitcast[DType.uint32](x) & UInt32(0x7F800000)) == UInt32(0x7F800000)
+
+
+@always_inline
+def pk_is_nan(x: Float32) -> Bool:
+    """Whether x is a NaN, by its bits: a comparison could be compiled away under fast math."""
+    return (bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
+
+
+@always_inline
 def pk_abs(x: Float32) -> Float32:
     return x if x >= Float32(0) else -x
 

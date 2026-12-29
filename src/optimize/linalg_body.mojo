@@ -18,7 +18,8 @@ THE MAX-NORM RULE (a hazard row). `opt_norm_inf` is exact in any order (a max), 
 every stopping test compares a norm with `<` (a NaN is never below), so a NaN iterate is never reported converged.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf
+from core.pinned_scalar import pk_is_nan as opt_is_nan, pk_sqrt as opt_sqrt
+from checks.numerics import ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf
 from pmx.words import pmx_cholesky, pmx_forward_solve, pmx_chol_pivot, pmx_chol_below
 from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (opt_backward_solve)
 
@@ -30,16 +31,6 @@ comptime PI = MutPointer[Int32, MutAnyOrigin]
 def opt_abs(x: Float32) -> Float32:
     """|x| by clearing the sign bit (exact; a NaN stays a NaN)."""
     return bitcast[DType.float32](bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF))
-
-
-@always_inline
-def opt_is_nan(x: Float32) -> Bool:
-    return (bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
-
-
-@always_inline
-def opt_sqrt(x: Float32) -> Float32:
-    return ftz(identical_sqrt(ftz(x)))
 
 
 @always_inline

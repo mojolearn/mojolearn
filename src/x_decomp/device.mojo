@@ -31,6 +31,7 @@ from x_decomp.classical_device import contrast_kernel
 from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add
+from core.pinned_scalar import pk_nonfinite as _nonfinite
 from cholesky.trsm_cell import trsm_step  # lane w530-t6: the substitution cell (the LU panel's U rows)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.session_queue import XDECOMP_CTX_SLOT
@@ -392,11 +393,6 @@ comptime PJ_BYTES = (PJ_TM + PJ_TN) * PJ_LD * 4
 #: the tile's shared page fits the target column (it does on every column at
 #: 10,560 bytes; a column where it did not would keep launch_gemm)
 comptime PROJECT_TILED = lib_smem_page_fits_for[TARGET_COLUMN, PJ_BYTES]()
-
-
-@always_inline
-def _nonfinite(v: Float32) -> Bool:
-    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) == UInt32(0x7F800000)
 
 
 def project_kernel(a: F32Ptr, b: F32Ptr, c: F32Ptr, flag: F32Ptr, m: Int32, k: Int32, n: Int32):

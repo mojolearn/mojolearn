@@ -30,10 +30,10 @@ values, the ones statsmodels leaves out (loglikelihood_burn), and what is left i
 THE ORDER OF THE ARITHMETIC: serial within a series, each product fused into its sum, each result flushed. No allocation:
 the words of a series are `arima_wide_words` of the caller's."""
 from std.math import inf
-from std.memory import bitcast
 
 from arima.impl.css_body import CSS_LOG_2PI, _reduced
 from checks.numerics import ftz, identical_log, identical_mul_add
+from core.pinned_scalar import pk_is_nan as arima_missing  # a missing value is a NaN
 
 comptime _FP = MutPointer[Float32, MutAnyOrigin]
 comptime _IP = MutPointer[Int32, MutAnyOrigin]
@@ -42,12 +42,6 @@ comptime ARIMA_NARROW_R = 5
 #: An observation sees the diffuse part while F_inf is above this: P_inf holds sums of products of the numbers 0 and 1
 #: and quotients of small whole numbers, whose rounding stays far below it.
 comptime _DIFFUSE_SEEN = Float32(1e-3)
-
-
-@always_inline
-def arima_missing(v: Float32) -> Bool:
-    """Whether v is a NaN, by its bits: a comparison could be compiled away under fast math."""
-    return (bitcast[DType.uint32](v) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
 
 
 def arima_takes_wide(r: Int, missing: Bool, integrated: Bool) -> Bool:

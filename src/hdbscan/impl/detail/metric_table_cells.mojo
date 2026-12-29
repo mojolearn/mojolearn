@@ -35,6 +35,7 @@ flushed to the 0 that 1 / inf is. `mt_shown` gives the infinity back in what the
 UNSAFE OPERATIONS: two, `mt_get` and `mt_put`: every stage of the table on both columns reads and writes through them."""
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul
+from core.pinned_scalar import pk_is_nan as mt_nan, pk_nonfinite as mt_nonfinite
 from hdbscan.impl.detail.mr_ops import mr_max3, mr_scale
 from neighbors.impl.distance.detail.distance_cells import DPtr, PD_CORRELATION, PD_PRECOMPUTED, pair_distance
 
@@ -77,16 +78,6 @@ def mt_word(v: Float32) -> Float32:
     """A distance as the table holds it: flushed, and a zero is +0 (the order below is the bits')."""
     var w = ftz(v)
     return Float32(0.0) if w == Float32(0.0) else w
-
-
-@always_inline
-def mt_nonfinite(v: Float32) -> Bool:
-    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) == UInt32(0x7F800000)
-
-
-@always_inline
-def mt_nan(v: Float32) -> Bool:
-    return (bitcast[DType.uint32](v) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
 
 
 @always_inline

@@ -292,10 +292,6 @@ def _write_loss(address: Int, loss: Float32):
     loss_out.unsafe_store(0, loss)
 
 
-def _nonfinite(value: Float32) -> Bool:
-    return (bitcast[DType.uint32](value) & UInt32(0x7F800000)) == UInt32(0x7F800000)
-
-
 def _same_optimizer_bits(a: OptimizerConfig, b: OptimizerConfig) -> Bool:
     """Bitwise equality of every optimizer scalar, signed zero included:
     the spelling `_byte_lm_run`'s resident admission uses (one definition,
