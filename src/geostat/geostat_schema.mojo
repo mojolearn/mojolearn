@@ -10,7 +10,7 @@ the geostat door's own computation (bindings/geostat_door.mojo), kept in core as
                          unknown word refused in its words; a value that is not a str is read as "", as the door's
                          `_text` reads it, bindings/geostat_door.mojo:126). Packs the code (geostat/items.mojo MODEL_*).
   `geo_nu_hook`          VariogramModel `nu`: Python's float() of the value (a numeric str parses), then
-                         `geo_nu_code` (0.5, 1.5, 2.5 or refused in its words). Packs the code (NU_*).
+                         `geo_nu_code` (above 0, at most 1000). Packs the code (NU_*, or the float32 bits).
   `geo_vparams_hook`     the kriging classes' `variogram_parameters`: None, a list (NUMBERS / a vector ARRAY) or a dict
                          (text keys), packed as SEVEN words the member reads AFTER the experimental variogram, where the
                          door parses them (bindings/geostat_door.mojo:449-489 `_variogram_parameters`, after the
