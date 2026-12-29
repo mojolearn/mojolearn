@@ -240,7 +240,9 @@ def exact_sum_device(
     var nb = _es_blocks(n)
     var d_x = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
     if n > 0 and Int(x) < 0:  # (lane w1090d) a fit's y in a slot: its words, device to device
-        fold_x_fill(ctx, d_x.create_sub_buffer[DType.float32](0, n), Int(x), n)
+        var values = d_x.create_sub_buffer[DType.float32](0, n)
+        fold_x_fill(ctx, values, Int(x), n)
+        _ = values^
     elif n > 0:
         ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
     var d_part = ctx.enqueue_create_buffer[DType.int64](nb * ES_LIMBS)

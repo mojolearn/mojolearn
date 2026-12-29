@@ -2698,6 +2698,11 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         var total = Float64(rows)
         if call[].weights.rows > 0:
             _dense(call[].weights, MEMBER_F32, "sample weights")
+            if call[].weights.data < 0:
+                # (audit w1090da) never read as an address: weights in a slot are a class weight's, HistGradientBoosting's
+                # alone, which has neither of these two parameters
+                raise Error("mojolearn: internal error (please report it): a leaf's share of the weights is read from the "
+                            + "host alone")
             var w = _F32P(unsafe_from_address=call[].weights.data)
             total = 0.0
             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)

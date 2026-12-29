@@ -1,0 +1,11 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -1853,7 +1853,7 @@
+     var y_words = List[Float32]()
+     try:
+         _handed_targets(slot, call)
+-        if slot[].classifier and call[].y.cols != 1:
++        if slot[].classifier:  # SABOTAGE w1090da-class-codes-at-home: every classifier's codes come home inside the fit
+             member_y_home(call, y_words)
+         _fit(slot, call, estimator)
+     finally:
