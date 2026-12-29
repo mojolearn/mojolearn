@@ -325,8 +325,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `MultiTaskLasso`; the four multi-task classes have `path`, as in scikit-learn.
 - **`sparsify()` and `densify()`** of `LogisticRegression`, `LogisticRegressionCV`, `LinearSVC`, `SGDClassifier`,
   `SGDRegressor`, `SGDOneClassSVM`, `Perceptron` and the two passive-aggressive classes make `coef_` a sparse CSR matrix and
-  a dense array again (C++, Go, Rust and Mojo read the matrix with `coef_csr`); `sparse_coef_` of `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their
-  `coef_` as one.
+  a dense array again (C++, Go, Rust and Mojo read the matrix with `coef_csr`); `sparse_coef_` of
+  `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their `coef_` as one.
 - **`StackingClassifier.decision_function`, `SelectFromModel.partial_fit`, `HDBSCAN.dbscan_clustering(cut_distance)`** (of a
   clusterer fitted with `gen_min_span_tree=True`), and `correct_covariance` and `reweight_covariance` of `MinCovDet` and
   `EllipticEnvelope`.
