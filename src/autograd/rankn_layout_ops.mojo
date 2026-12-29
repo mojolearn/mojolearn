@@ -17,15 +17,13 @@
 # word is a subnormal float32 pattern): a slice of a permutation was zeros.
 #
 # Shared by HostExec and DeviceExec through sequence/dispatch.mojo (codes
-# OP_RNL_FIRST..OP_RNL_LAST, 4400..4409; 4401 is reserved for the phase-2
-# in-place slab add OP_RN_SLAB_ADD, its own A/B).
+# OP_RNL_FIRST..OP_RNL_LAST, the one code 4400).
 from sequence.ops import FP, Args
 from autograd.rankn import RN_MAX_RANK, rn_word
 
 comptime OP_RN_SLAB_COPY = 4400
-# 4401: OP_RN_SLAB_ADD (phase 2, not implemented; reserved)
 comptime OP_RNL_FIRST = OP_RN_SLAB_COPY
-comptime OP_RNL_LAST = 4409
+comptime OP_RNL_LAST = OP_RN_SLAB_COPY
 
 # Custom tags of this lane (tags 160..175, AUTOGRAD_RANKN.md section 7).
 comptime RN_CONCAT = 160

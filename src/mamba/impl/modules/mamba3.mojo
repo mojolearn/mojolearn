@@ -66,8 +66,8 @@ untouched). It uses the state's `pend_k`/`pend_v` buffers as the step_ref's
 K_State/V_State (they are otherwise idle outside an Input_States
 continuation).
 
-EVERYTHING HERE IS RUN OWED; no kernel has compiled or run. Commands live
-in `mamba/checks/mamba3_check.mojo`.
+The check of this file, with its commands, is
+`mamba/checks/mamba3_check.mojo`.
 """
 
 from core.host_column import HOST_COLUMN, host_launch, launch_count

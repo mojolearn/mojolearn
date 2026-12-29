@@ -35,12 +35,9 @@ the two share only the seam functions themselves (`ftz`,
 `identical_sin`, `identical_cos`, `identical_fmax`, `identical_silu`,
 `portable_powf`), by design.
 
-**NOTHING IN THIS FILE HAS BEEN COMPILED OR RUN.** It was written on
-2026-08-25 by a lane that is forbidden to execute anything. Every statement
-below about what it computes is CONSTRUCTION; every statement about what
-that would mean across vendors is PREDICTION. No claim here is measured, and
-in particular no sentence in this file says the block is bit-identical
-across vendors, because no leg has run.
+The checks of this file are `transformer/checks/transformer_check.mojo` (every
+stage against the host oracle) and the fault arms listed with it in
+`tools/identity_lanes/neural.checks`.
 
 WHAT THIS FILE DOES NOT REBUILD, PER CONTRACT SECTION 0
 ---------------------------------------------------------
@@ -5340,8 +5337,6 @@ def llama_decoder_layer_forward_planted(
     order, under `prefix`. Tags must be UNIQUE within a trace
     (`core/identity_trace.mojo`'s tag invariant), so the DRIVER supplies the
     prefix -- one per block call -- and it carries no machine property.
-
-    **NOTHING BELOW HAS BEEN COMPILED OR RUN.** Read the header.
     """
     var dims = stages.dims.copy()
     dims.validate()

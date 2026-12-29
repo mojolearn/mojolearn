@@ -93,10 +93,9 @@ WHAT THIS FILE IS NOT
 Not a gate, not a driver and not an orchestrator: there is no function here
 that runs a whole backward pass, because the order the launches go in is the
 caller's and `autograd/kernels/mamba1_proj.mojo` is where the routed calls
-live. **Nothing here has been compiled or run**, no gradient has ever come
-out of it, and every sentence about behavior is a prediction. Gates MB1-MB10
-are SPECIFIED AND NOT BUILT and the host backward oracle they compare against
-does not exist.
+live. Its check is `checks/native_tests/mamba_tape_backward_check.mojo`: stored
+digests of every gradient and the host oracle, word for word. The fault arms
+that check refuses are listed in `tools/identity_lanes/autograd.checks`.
 
 `refuse_nonfinite` HAS NO BACKWARD COUNTERPART AND IS NOT WRITTEN. Plan
 section 10 item 8 names it: `dres` needs the same by-bits refusal the forward
