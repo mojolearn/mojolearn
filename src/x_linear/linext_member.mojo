@@ -548,6 +548,12 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
     return theilsen_on(col, n, d, intercept, m, max_sub, Int(w[5]), w[6], UInt64(Int(w[7])))
 
 
+def _finite_targets(y: MemberMatrix, words: Int, estimator: String) raises:
+    """A host y of `words` float32 words refused when it holds a NaN or an infinity (a slot's was tested at the door)."""
+    if y.data > 0 and not host_all_finite_f32(_F32P(unsafe_from_address=y.data), words):
+        raise Error(member_value_error_finite(estimator, "y"))
+
+
 def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     var kind = slot[].kind()
     var estimator = lx_estimator_name(kind)
@@ -580,12 +586,17 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
             raise Error("ValueError: sample_weight.shape == (" + String(call[].weights.rows) + ",), expected ("
                 + String(n) + ",)!")
         sw = call[].weights.data
-    if kind == LX_KIND_RANSAC and not _least_squares(slot):
-        _ransac_nested[DEVICE](slot, x.data, y.data, sw, n, d, tn)
-        return
     # (lane w1090d) X and y finite, as scikit-learn's check_X_y tests them: a NaN was fitted. Once a fit, each where it
     # lies: a slot's X on the device, a slot's y before this call (core/member_handed_y.mojo `handed_targets`, these words).
-    # The nested regressor above tests what it is given itself, as RANSACRegressor leaves it to
+    # (audit w1090da) RANSACRegressor alone leaves X to its estimator (sklearn/linear_model/_ransac.py `fit`: X's check has
+    # ensure_all_finite=False, y's has not), so its y is refused first, in its own name, and X in the estimator's: the
+    # nested regressor tests what it is given itself, and the least squares are its default, LinearRegression
+    var ransac = kind == LX_KIND_RANSAC
+    if ransac:
+        _finite_targets(y, n * tn, estimator)
+        if not _least_squares(slot):
+            _ransac_nested[DEVICE](slot, x.data, y.data, sw, n, d, tn)
+            return
     var finite: Bool
     comptime if DEVICE:
         finite = member_handoff_finite(call[].route, member_word_view(x.data, n, d)) if x.data < 0 else (
@@ -593,9 +604,9 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     else:
         finite = host_all_finite_f32(_F32P(unsafe_from_address=x.data), n * d)
     if not finite:
-        raise Error(member_value_error_finite(estimator, "X"))
-    if y.data > 0 and not host_all_finite_f32(_F32P(unsafe_from_address=y.data), n * tn):
-        raise Error(member_value_error_finite(estimator, "y"))
+        raise Error(member_value_error_finite(String("LinearRegression") if ransac else estimator, "X"))
+    if not ransac:
+        _finite_targets(y, n * tn, estimator)
     var fit: LxFitted
     comptime if DEVICE:
         var col = LxDevice(x.data, y.data, sw, n, d, tn)

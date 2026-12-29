@@ -16,11 +16,11 @@ from std.math import isfinite, floor, copysign
 from std.memory import bitcast
 from checks.numerics import portable_exp64, portable_log64, pinned_mul_f64
 from core.host_parallel import host_parallelize
+from core.host_finite_scan import host_all_finite_f32
+from core.admitted_weights import admitted_weight_words
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.soft_f64 import sf64_from_f32
 from xtrees.exact_oob_sum import E64_FLAGS, E64_LIMBS, e64_add, e64_round
-from core.host_finite_scan import host_all_finite_f32
-from core.admitted_weights import admitted_weight_words
 
 comptime GBDT_F32_MAX = 3.4028234663852886e+38
 
