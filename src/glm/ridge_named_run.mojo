@@ -288,8 +288,6 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
     if not request.x or not request.y or not request.coef or not intercepts:
         raise Error("Ridge: null fit buffer")
     iterations = List[Float64]()
-    if not route.has_fourth:
-        raise Error("ImportError: mojolearn: Ridge's named solvers need the decomposition entry on its route")
     var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     var kit = LinKit(route.fourth, caps)
     # (after the kit, so that nothing between the preparation's slots and the `finally` that frees them can raise)

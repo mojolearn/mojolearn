@@ -9,12 +9,10 @@ from gaussian_process.gp_native_api import (
     GPNativeKernels, GPKernelView, GPQueryResult, GPRFitRequest, GPRQueryRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
-    GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
-    GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_CAP_PRIOR, GP_CAP_LAPLACE,
-    GPKernelRequest, GPCOptimizeRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL,
-    GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
-    GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
+    GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE,
+    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
 )
 from x_decomp.pca_native_api import pca_vendor_code
@@ -62,7 +60,7 @@ struct GPHostKernels(GPNativeKernels):
 
     @staticmethod
     def capabilities() raises -> Int:
-        return GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA | GP_CAP_PRIOR | GP_CAP_LAPLACE | GP_CAP_KERNEL
+        return GP_CAP_FIT
 
     @staticmethod
     def lease_open() raises -> Int:

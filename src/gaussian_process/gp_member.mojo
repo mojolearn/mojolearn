@@ -113,10 +113,9 @@ from gaussian_process.gp_native_api import (
     GPDriver, GPRFitRequest, GPRQueryRequest, GPROptimizeRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPThetaRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest, GPCCombineRequest,
-    GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT, GP_CAP_OPTIMIZE,
-    GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
+    GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT,
     # lane w708: the prior before a fit; the classifier's likelihood at a theta
-    GPRPriorRequest, GPCLikelihoodRequest, GP_CAP_PRIOR, GP_CAP_LAPLACE,
+    GPRPriorRequest, GPCLikelihoodRequest,
     GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_PRIOR_SAMPLE,
 )
 from gaussian_process.checks.sample_y import gp_sample_y_validate  # lane w708: n_samples' refusal before a fit
@@ -129,7 +128,7 @@ from gaussian_process.gp_schema import (  # lane w737
 )
 from gaussian_process.gp_leaf_cells import GP_K_DOT, GP_K_PAIRWISE, GP_K_POW
 from gaussian_process.gp_native_api import (
-    GPKernelRequest, GPCOptimizeRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
+    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
 )
 from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_CHI2, PK_RBF
 from checks.numerics import identical_exp64
@@ -813,8 +812,6 @@ def _fit(slot: _Slot, call: _Call) raises:
     if params[2] != 0.0:
         # `_gpr_normalize`: the scaler provider's StandardScaler fit and
         # transform of y (route slots two and three).
-        if not route.has_second or not route.has_third:
-            raise Error("mojolearn: internal error (please report it): a Gp member with normalize_y needs the scaler route slots")
         slot[].y_owned = List[Float32](length=n * outputs, fill=Float32(0))
         # The direct route word is the scaler table's own answer (lane fam2-b, 2026-12-06): the value the Python
         # door packed as NEW word 7 from the same entry it put in `second`
@@ -837,8 +834,6 @@ def _fit(slot: _Slot, call: _Call) raises:
     var alpha = params[1]
     var kernel = slot[].base.copy()
     if params[3] != 0.0:
-        if (route.flags & GP_CAP_OPTIMIZE) == 0:
-            raise Error("ImportError: the connected GP provider does not support gpr_optimize")
         var free = Int(params[10])
         var restarts = Int(params[4])
         var n_runs = 1 + restarts
@@ -963,8 +958,6 @@ def _prior(slot: _Slot, call: _Call, what: Int) raises:
             raise Error("ValueError: the mean output of the unfitted prior is " + String(q) + " x " + String(targets))
         unsafe_memset_zero(_f32p(call[].y.data), q * targets)
     var route = call[].route
-    if (route.flags & GP_CAP_PRIOR) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpr_prior")
     _ = GPDriver(route.entry.call).gpr_prior(GPRPriorRequest(call[].x.data, call[].dst.data, q, call[].x.cols,
         slot[].base.view(), what, targets, options.samples, options.seed_low, options.seed_high))
     if what == GP_PRIOR_STD:
@@ -1120,13 +1113,9 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
     if slot[].y_fit == 0:
         raise Error("ValueError: log_marginal_likelihood reads y_train_, which this loaded GaussianProcessRegressor does not hold; fit it again")
     var route = call[].route
-    if (route.flags & GP_CAP_THETA) == 0:
-        raise Error("ImportError: the connected GP provider does not support gp_theta_params")
     var driver = GPDriver(route.entry.call)
     var params = List[Float64](length=count, fill=0.0)
     _ = driver.theta(GPThetaRequest(theta, Int(params.unsafe_ptr()), count))
-    if (route.flags & GP_CAP_GRADIENT) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpr_lml_grad")
     var kernel = _with_values(slot, params, True)
     gradient = List[Float64](length=max(count, 1), fill=0.0)
     var scalars = List[Float64](length=2, fill=0.0)
@@ -1288,8 +1277,6 @@ def _family_query(slot: _Slot, call: _Call) raises:
     var outputs = slot[].outputs
     var training = _x_train_words(slot)
     if which == GP_QUERY_COVARIANCE:
-        if (route.flags & GP_CAP_COVARIANCE) == 0:
-            raise Error("ImportError: the connected GP provider does not support gpr_predict_cov")
         _dense(call[].dst, MEMBER_F32, "the covariance output")
         # The mean output is the method's SECOND output (C_LIBRARY_PASS3_SPEC.md 2.6, gp.json predict_cov "outputs"):
         # optional on the C path, where a caller asking the covariance alone gives none; the request then writes it
@@ -1325,8 +1312,6 @@ def _family_query(slot: _Slot, call: _Call) raises:
     else:
         one = List[Float32](length=1, fill=Float32(0))
         destination = Int(one.unsafe_ptr())
-    if (route.flags & GP_CAP_SAMPLE) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpr_sample_y")
     _ = driver.gpr_sample(GPRSampleRequest(training, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
         slot[].info, n, options.seed_low, options.seed_high, normalize, slot[].y_std, slot[].y_mean, outputs,
@@ -1723,8 +1708,6 @@ def _gpc_optimize(slot: _Slot, call: _Call, driver: GPDriver, max_iter: Int) rai
     layout, and its answers in the kernels the fits then use: the one `kernel` for two classes, else a kernel a class
     (`class_kernels`; scikit-learn's one-vs-rest estimators each optimize a clone). A class range of a fit over several
     devices has its own classes' kernels, one class included. Once per fit."""
-    if (call[].route.flags & GP_CAP_LAPLACE) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpc_optimize")
     var free = Int(slot[].params[10])
     var m = slot[].members
     var values = List[Float64](length=m * free, fill=0.0)
@@ -2348,8 +2331,6 @@ def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, wan
     var m = slot[].members
     var free = Int(slot[].params[10])
     var route = call[].route
-    if (route.flags & GP_CAP_THETA) == 0 or (route.flags & GP_CAP_LAPLACE) == 0:
-        raise Error("ImportError: the connected GP provider does not support gpc_likelihood")
     var driver = GPDriver(route.entry.call)
     var values = List[Float64](length=max(count, 1), fill=0.0)
     _ = driver.theta(GPThetaRequest(theta, Int(values.unsafe_ptr()), count))
@@ -2932,8 +2913,6 @@ def _spec_values(slot: _Slot, call: _Call, what: Int, other: Int, other_rows: In
     """`what` (GP_KERNEL_*) of every kernel of the specification into `kernel_values` (and `kernel_gradient`), a
     CompoundKernel's side by side on the last axis (np.dstack; np.vstack(...).T of its diagonals)."""
     var route = call[].route
-    if (route.flags & GP_CAP_KERNEL) == 0:
-        raise Error("ImportError: the connected GP provider does not support kernel_values")
     ref words = slot[].params
     var parts = _spec_parts(words)
     var kernels = len(parts) // 2

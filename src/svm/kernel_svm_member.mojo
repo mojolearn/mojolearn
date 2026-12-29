@@ -758,11 +758,9 @@ def _fp_support_rows(slot: _Slot, single: Bool, total: Int) raises -> MemberMatr
     return MemberMatrix(_f32(slot[].fp_sv), total, width)
 
 
-def _xn(call: _Call, estimator: String) raises -> XnDriver:
-    """The x_neighbors family's table (the fingerprint kernels' own entry), in the route's fourth slot."""
-    if not call[].route.has_fourth:
-        raise Error("ImportError: mojolearn: a fingerprint-kernel " + estimator + " member needs the x_neighbors "
-                    + "table in its route's fourth slot")
+def _xn(call: _Call) -> XnDriver:
+    """The x_neighbors family's table (the fingerprint kernels' own entry), in the route's fourth slot
+    (kernel_methods/member_route_rows_fam2b.mojo fills it on every column)."""
     return XnDriver(call[].route.fourth.call)
 
 
@@ -1068,8 +1066,6 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
         raise Error("ValueError: X and y have different numbers of rows")
     var drivers = _drivers(call)
     var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the SVR member needs the SVR table on its route")
     var p = slot[].params.copy()
     var gamma_kind = Int(p[4])
     var precomputed = Int(p[1]) == SVC_KERNEL_PRECOMPUTED
@@ -1186,9 +1182,9 @@ def _fit(slot: _Slot, call: _Call) raises:
             # The caller admitted the rows where its old door did (`fp_admit_run`: the MinMax counts, before its
             # labels and weights): the same "fp_pairs" request with no second check (`fp_pairs_fitted_run`
             # admits only query rows that are not the index rows, and here they are the same rows).
-            fp_pairs_fitted_run(_xn(call, estimator), rows, _f32(gram), False, estimator)
+            fp_pairs_fitted_run(_xn(call), rows, _f32(gram), False, estimator)
         else:
-            fp_pairs_run(_xn(call, estimator), rows, _f32(gram), False, estimator)
+            fp_pairs_run(_xn(call), rows, _f32(gram), False, estimator)
         _finite_or_refuse(_f32(gram), n, n, estimator)
         src = _Rows(_f32(gram), n, n, -1, 0, -1, src.door)
     elif not src.fold():
@@ -1266,7 +1262,7 @@ def _fp_cross(slot: _Slot, call: _Call, src: _Rows, estimator: String, mut cross
     var rows = src.rows
     var n_fit = slot[].fp_n
     cross = List[Float32](length=max(rows * n_fit, 1), fill=Float32(0))
-    fp_pairs_fitted_run(_xn(call, estimator), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
+    fp_pairs_fitted_run(_xn(call), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
                         slot[].fp_metric), _f32(cross), False, estimator)
     call[].came_home()  # the kernel matrix, which the machines' columns are gathered from
     _finite_or_refuse(_f32(cross), rows, n_fit, estimator)
@@ -1540,8 +1536,6 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         _ = cross^  # the cross-kernel the machines read
         return
     var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the SVR member needs the SVR table on its route")
     # The parameter words read in place (w7 round 1 cost audit: a copy was one heap List per SVR query; the
     # query writes none of them).
     ref p = slot[].params

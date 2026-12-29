@@ -383,8 +383,6 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
             var plan = linear_ols_plan(route.entry.call, rows, cols, estimator)
             var decomp = route.entry.call
             if plan.tsqr:
-                if not route.has_fourth:
-                    raise Error("ImportError: mojolearn: the LinearRegression member needs the decomposition entry on its route")
                 decomp = route.fourth.call
             plan.one_entry = linear_ols_one_entry(plan, decomp, slot[].intercept, weights != 0)
             # THE DOOR'S FINITE RULE (was providers/python/linear_ols_boundary_unpack.mojo:68-79):
@@ -444,9 +442,6 @@ def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var rows = call[].x.rows
     var cols = call[].x.cols
     var targets = call[].y.cols
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the Ridge member's multi-target and positive=True fits need the weighted "
-                    + "solve entry on its route")
     slot[].state = LinearModelState()
     slot[].coef = List[Float32](length=targets * cols, fill=0.0)
     slot[].mean = List[Float32](length=cols, fill=0.0)
