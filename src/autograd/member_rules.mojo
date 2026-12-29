@@ -244,6 +244,11 @@ DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.t
 PatchExtractor.transform,PatchExtractor.fit_transform|stated||patch_size,max_patches|patches
 GaussianMixture.bic,GaussianMixture.aic|score|score_samples|covariance_type,#means_|criterion
 LayerNorm.call|net|X||as_x
+NMF.transform|stated||solver,#components_|factored
+LatentDirichletAllocation.transform|stated|||topics
+Isomap.transform|stated||n_neighbors,radius,metric,p,#fit_X_|geodesic
+LocallyLinearEmbedding.transform|stated||n_neighbors,reg,#fit_X_|barycentre
+ComBat.transform|stated||batch_col,categorical_cols,continuous_cols,ref_batch,#batches_|harmonized
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -254,8 +259,13 @@ KNeighborsClassifier,KNeighborsRegressor,RadiusNeighborsClassifier,RadiusNeighbo
 KMeans,MiniBatchKMeans,BisectingKMeans,Birch,DBSCAN,HDBSCAN,AgglomerativeClustering,SpectralClustering,MeanShift,OPTICS,AffinityPropagation,SpectralCoclustering,SpectralBiclustering,SelfOrganizingMap,FlowSOM,Louvain,Leiden,PhenoGraph,PAGA|a cluster's label is an argmin or a search over groups: piecewise constant
 Binarizer,KBinsDiscretizer,OrdinalEncoder,OneHotEncoder,TargetEncoder,LabelEncoder,LabelBinarizer,MultiLabelBinarizer,MissingIndicator,HighlyVariableGenes,CategoricalNB,DummyClassifier,DummyRegressor,QuantileTransformer,IsotonicRegression,Pelt|the map is a table of steps, or of line pieces between the fitted data's own quantiles: its derivative changes by jumps at the data
 DictionaryLearning,MiniBatchDictionaryLearning,SparseCoder|its transform and its inverse have rules on held atoms; the atoms a fit learns are the end of its own iterations
-NMF,MiniBatchNMF,LatentDirichletAllocation|each row's answer is a constrained or penalized problem solved by iterations: which entries are 0 is a discrete choice, and no closed form is held
-Isomap,LocallyLinearEmbedding,UMAP|a new row is placed by its nearest fitted rows, a discrete search
+NMF|its transform with solver='cd' and its inverse have rules; W and H of a fit are not determined by X: W D and D^-1 H give one product for every positive diagonal D, and where the iterations stop is no solution a derivative can be read from
+MiniBatchNMF|its inverse has a rule; its transform's multiplicative updates write no exact zero, so which components a row uses is not told, and its fit's W and H are determined by X only up to a scaling
+LatentDirichletAllocation|its transform has a rule on held topics; the topics a fit learns are the end of its own iterations from a random start
+Isomap,LocallyLinearEmbedding|its transform has a rule: Isomap's by n_neighbors and Euclid's metric; the embedding of a fit is eigenvectors of a graph of nearest rows, with a sign and an order that are choices of the solver
+UMAP|a row's place is the end of a fixed number of random attraction and repulsion steps from its nearest fitted rows: no solution of an equation in the row
+IPWEstimator,NearestNeighborMatch|its estimate is a difference of weighted means of the outcomes, whose weights the fitted state shows (weights_; treated_index_ and control_index_): the sum of weight times outcome, as nodes, has the gradient; which rows are kept or matched is a choice
+DRLearner,SLearner,TLearner,XLearner|its effect in X has a rule for two treatments and linear models; an interval is the fit's own estimate and deviation, or its resampled models', which no attribute shows, and does not read X or is not told by it
 TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
 TreeExplainer,KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model
@@ -270,7 +280,7 @@ CauseSpecificCoxFitter|its incidence is made of every cause's baseline hazard, w
 CoxPHFitter|its hazards, survival and expectation in X have rules; a median, a percentile is one of the baseline's times: constant between the steps of X at which it moves to the next, where it jumps
 CoxTimeVaryingFitter|its hazards in X have rules; its other answers are statistics of the fit
 Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
-ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
+ComBat|its transform has a rule without continuous covariates; its fit pools every row's variance and shrinks the sites' effects by iterations
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
 ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,CompoundKernel|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
 VariogramModel|its variogram(h) and covariance(h) have rules: differentiate those
