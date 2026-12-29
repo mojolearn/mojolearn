@@ -287,7 +287,8 @@ def member_rule_words(name: String) raises -> String:
                       + "classes, an L1 share with two alone, not solver='liblinear'), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge, "
                       + "LinearRegression, Lasso and ElasticNet with one target, fitted by fit(X, y) or "
                       + "fit(X, y, sample_weight), and KernelRidge.predict with a linear, rbf, poly or sigmoid kernel, "
-                      + "fitted by fit(X, y): fit any other on detached tensors. Of settings "
+                      + "fitted by fit(X, y), and SVC.decision_function (two classes) and SVR.predict with those kernels, "
+                      + "gamma a number or 'auto', fitted by fit(X, y): fit any other on detached tensors. Of settings "
                       + "given as tensors it serves a kernel's theta (clone_with_theta), an unfitted VariogramModel's "
                       + "psill, range and nugget, and through those fits the penalty's C or alpha: detach any other")
     var dot = name.find(".")
