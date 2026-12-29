@@ -65,13 +65,14 @@ from pkpd.door_run import (
 from pkpd.codes import (
     PK_NMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
     PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
-    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS, PK_TERM_MM, PK_TERM_IDR,
+    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS, PK_TERM_MM, PK_TERM_IDR,
     PK_TERM_TMDD, PK_TERM_ZERO, PK_TERM_TRANSIT, PK_TERM_WORDS, PK_TERMS_MAX, pk_term_params,
 )
 from pmx.native_words import PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE
 from pmx.words import (
     PMX_DECORR_CHOLESKY, PMX_DECORR_INVERSE, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
     PMX_ERR_SUBJECT_SIZE, PMX_MAX_SUBJECT_OBS, PMX_TEST_SLOTS,
+    PMX_CENS_OMIT, PMX_CENS_CDF, PMX_CENS_IPRED, PMX_CENS_PPRED, PMX_CENS_LIMIT,
 )
 
 comptime PMX_FN_ABI = "mojolearn.pharmacometrics.functions.v1"
@@ -112,7 +113,9 @@ comptime _I_CI_COUNT = 54
 comptime _I_PI_GIVEN = 55
 comptime _I_CI_GIVEN = 56
 comptime _I_RANK = 57      # the any-rank arrays' ranks (params, rate_matrix, bioavailability .. initial)
-comptime _I_EXTENTS = 64   # their extents, 8 each
+#: npde: the draws' seed (random_state, None 0), in the slot of a rank it does not have
+comptime _I_SEED = 57
+comptime _I_EXTENTS = 64  # their extents, 8 each
 comptime _F_RTOL = 0
 comptime _F_ATOL = 1
 comptime _F_MAX_STEP = 2
@@ -175,8 +178,6 @@ def _status_text(code: Int) -> String:
     if code == PK_ERR_SINGULAR:
         return ("a singular linear system (a steady-state infusion into a system that nothing leaves has no steady "
                 + "state)")
-    if code == PK_ERR_SS2_LAG:
-        return "SS=2 on a compartment with a lag time, which is not supported"
     return "an invalid parameter (non-positive clearance or volume, negative bioavailability or lag, or a non-finite value)"
 
 
@@ -714,7 +715,7 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
 
 
 def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) raises -> List[ResultArray]:
-    """The door's `_pm_npde`, in its order. Arrays: 0 observed, 1 simulated, 2 ids; outputs npde, npd, pde, pd,
+    """The door's `_pm_npde`, in its order. Arrays: 0 observed, 1 simulated, 2 ids, 3 ipred; outputs npde, npd, pde, pd,
     npde_tests, npd_tests (the two dicts' eleven values each, in the door's key order). An output whose address is 0 (a
     call that was lent an array on the device; lane w923) is a field of the RESULT, answered here: npde, npd, pde and pd
     on the device, the two test blocks on the host. None for a call of host arrays."""
@@ -730,23 +731,35 @@ def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) 
         raise Error("ValueError: mojolearn npde: ids has " + String(_rows(q, 2)) + " values, observed has " + String(n))
     var decorr = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var method = 0
-    if decorr == "inverse":
+    # 'polar' (lane w1091): V = C'C by Cholesky and C = U H, U orthogonal and H symmetric positive definite, so H H = C'C = V:
+    # H is V's one symmetric square root, the matrix 'inverse' takes by its eigenvalues. Two words, one body
+    if decorr == "inverse" or decorr == "polar":
         method = 1
-    elif decorr == "polar":
-        raise Error("ValueError: mojolearn npde: decorr_method='polar' is not supported; use 'cholesky' or 'inverse'")
     elif decorr != "cholesky":
         raise Error("ValueError: mojolearn npde: decorr_method must be one of 'cholesky', 'inverse', 'polar', got '"
                     + decorr + "'")
     var lloq = _limit(f, _F_LLOQ, _F_LLOQ_GIVEN, "lloq", where, True)
     var cens = f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1])
-    if cens != "omit":
-        if cens == "cdf" or cens == "ipred" or cens == "ppred" or cens == "fix":
-            raise Error("ValueError: mojolearn npde: cens_method='" + cens + "' is not supported; censored "
-                        + "observations are omitted (cens_method='omit')")
+    var censored = PMX_CENS_OMIT
+    if cens == "cdf":
+        censored = PMX_CENS_CDF
+    elif cens == "ipred":
+        censored = PMX_CENS_IPRED
+        if a[unsafe_offset=3] == 0:
+            raise Error("ValueError: mojolearn npde: cens_method='ipred' needs ipred, the individual predictions")
+        if _rows(q, 3) != n:
+            raise Error("ValueError: mojolearn npde: ipred has " + String(_rows(q, 3)) + " values, observed has " + String(n))
+    elif cens == "ppred":
+        censored = PMX_CENS_PPRED
+    elif cens == "fix":
+        censored = PMX_CENS_LIMIT
+    elif cens != "omit":
         raise Error("ValueError: mojolearn npde: cens_method must be one of 'omit', 'cdf', 'ipred', 'ppred', 'fix', "
                     + "got '" + cens + "'")
-    if q[unsafe_offset=_I_TIES] == 0:
-        raise Error("ValueError: mojolearn npde: ties=False (smoothing of tied prediction discrepancies) is not supported")
+    if censored != PMX_CENS_IPRED and a[unsafe_offset=3] != 0:
+        raise Error("ValueError: mojolearn npde: ipred is read by cens_method='ipred' only")
+    if f[unsafe_offset=_F_LLOQ_GIVEN] == 0.0:
+        censored = PMX_CENS_OMIT  # no limit: no observation is under it
     if k * n >= _INT32_MAX:
         raise Error("ValueError: mojolearn npde: n_replicates times the observations exceeds 2^31")
     var tests = List[Float32](length=2 * PMX_TEST_SLOTS, fill=Float32(0))
@@ -755,13 +768,15 @@ def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) 
     var observed_at = lent.lend(a[unsafe_offset=0], n, q[unsafe_offset=_I_DTYPE])
     var simulated_at = lent.lend(a[unsafe_offset=1], k * n, q[unsafe_offset=_I_DTYPE + 1])
     var ids_at = lent.lend(a[unsafe_offset=2], n, q[unsafe_offset=_I_DTYPE + 2])
+    var ipred_at = lent.lend(a[unsafe_offset=3], n, q[unsafe_offset=_I_DTYPE + 3]) if censored == PMX_CENS_IPRED else 0
     var npde_at = a[unsafe_offset=_A_OUT] if a[unsafe_offset=_A_OUT] != 0 else lent.field(fields, "npde", MEMBER_F32, [n], False)
     var npd_at = a[unsafe_offset=_A_OUT + 1] if a[unsafe_offset=_A_OUT + 1] != 0 else lent.field(fields, "npd", MEMBER_F32, [n], False)
     var pde_at = a[unsafe_offset=_A_OUT + 2] if a[unsafe_offset=_A_OUT + 2] != 0 else lent.field(fields, "pde", MEMBER_F32, [n], False)
     var pd_at = a[unsafe_offset=_A_OUT + 3] if a[unsafe_offset=_A_OUT + 3] != 0 else lent.field(fields, "pd", MEMBER_F32, [n], False)
     var code = native_descriptor_call(table, PMX_OP_NPDE,
-        [observed_at, simulated_at, ids_at, pd_at, pde_at, npd_at, npde_at, Int(tests.unsafe_ptr())],
-        [n, k, PMX_DECORR_CHOLESKY if method == 0 else PMX_DECORR_INVERSE], [lloq])
+        [observed_at, simulated_at, ids_at, pd_at, pde_at, npd_at, npde_at, Int(tests.unsafe_ptr()), ipred_at],
+        [n, k, PMX_DECORR_CHOLESKY if method == 0 else PMX_DECORR_INVERSE, censored, q[unsafe_offset=_I_TIES],
+         q[unsafe_offset=_I_SEED]], [lloq])
     _pm_raise(code, where)
     var npde_tests_at = a[unsafe_offset=_A_OUT + 4]
     if npde_tests_at == 0:

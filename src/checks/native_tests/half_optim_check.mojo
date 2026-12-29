@@ -23,7 +23,7 @@ from sequence.half_adafactor import (
     half_lamb_norms, half_lamb_clip, half_lamb_step,
 )
 from sequence.half_optim import HalfOptim, half_optim_open, half_optim_step, half_optim_down
-from sequence.ops import OPT_SGD, OPT_RMSPROP
+from sequence.ops import OPT_ADAM, OPT_SGD, OPT_RMSPROP
 
 
 def _three(mut h: HalfOptim, mut b: List[UInt16], mut f: List[UInt16], mut w: List[Float32], mut gb: List[UInt16],
@@ -182,9 +182,13 @@ def test_lamb_one_clip_over_dtypes() raises:
     _lamb(True, 2.0, 0x4000, 0x4200, 4.0, 0x3F40, 1.7777778)
 
 
-def test_a_computed_nan_is_one_word() raises:
-    # inf - 0.5 inf is a NaN whose word each processor chooses (0xFFC00000 on x86, 0x7FC00000 on Arm); `identical` gives the
-    # caller the one word of the dtype
+comptime _NAN_ADAFACTOR = -1
+comptime _NAN_LAMB = -2
+
+
+def _nan_step(opt: Int) raises:
+    """One step of the optimizer `opt` (OPT_*, or the two above) of a float16 and a float32 value, both inf with the
+    gradient inf, whose parameter is a NaN; `identical` gives the caller the one word of the dtype."""
     var f: List[UInt16] = [0x7C00]
     var w: List[Float32] = [bitcast[DType.float32](UInt32(0x7F800000))]
     var gf: List[UInt16] = [0x7C00]
@@ -194,18 +198,43 @@ def test_a_computed_nan_is_one_word() raises:
     h.g_addr = [Int(gf.unsafe_ptr()), Int(gw.unsafe_ptr())]
     h.now = [MEMBER_F16, MEMBER_F32]
     var sizes: List[Int] = [1, 1]
-    half_optim_open(h, sizes, 1)
-    var m = List[Float32](length=2, fill=Float32(0))
-    var state: List[Int] = [Int(m.unsafe_ptr())]
-    var started = List[Int32](length=2, fill=0)
-    half_optim_step(h, OPT_SGD, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0, False, 1, started, state)
+    var m = List[Float32](length=6, fill=Float32(0))  # three buffers of the two values
+    var at = Int(m.unsafe_ptr())
+    var state: List[Int] = [at, at + 8, at + 16]
+    if opt == _NAN_ADAFACTOR:
+        var rows: List[Int] = [1, 1]
+        var columns: List[Int] = [0, 0]
+        var factors: List[Int] = [at, 0, at + 4, 0]
+        half_adafactor_open(h, sizes, columns)
+        half_adafactor_step(h, 0.25, -0.8, 1.1920928955078125e-7, True, 1e-3, 1.0, 0.0, False, 1, rows, columns, factors)
+    elif opt == _NAN_LAMB:
+        state[2] = 0
+        half_lamb_open(h, sizes)
+        half_lamb_begin(h, state)
+        half_lamb_step(h, half_lamb_cell(h), False, 0.5, 0.5, 0.5, 1.0, 0.0, 4 | 8, 1)
+    else:
+        half_optim_open(h, sizes, 3)
+        var started = List[Int32](length=2 if opt == OPT_SGD else 0, fill=0)
+        half_optim_step(h, opt, 0.5, 0.0 if opt == OPT_SGD else 0.5, 0.5, 0.0, 0.0, 0.0, 0, False, 1, started, state)
+    var who = "optimizer " + String(opt) + ": "
     comptime if NAN_CANON_ON:
         var word = bitcast[DType.uint32](w[0])
-        require(f[0] == 0x7E00, "a float16 NaN is the word " + String(f[0]))
-        require(word == UInt32(0x7FC00000), "a float32 NaN is the word " + String(word))
+        require(f[0] == 0x7E00, who + "a float16 NaN is the word " + String(f[0]))
+        require(word == UInt32(0x7FC00000), who + "a float32 NaN is the word " + String(word))
     else:
-        require(w[0] != w[0], "inf - inf is " + String(w[0]))
+        require(w[0] != w[0], who + "the NaN is " + String(w[0]))
     _ = len(f) + len(w) + len(gf) + len(gw) + len(m)
+
+
+def test_a_computed_nan_is_one_word() raises:
+    # A NaN a processor computes is a word it chooses (0xFFC00000 on x86, 0x7FC00000 on Arm). One optimizer for each store of a
+    # parameter that is a statement of its own: SGD inf - 0.5 inf; Adam and RMSprop inf / sqrt(inf); Adafactor and LAMB the
+    # same quotient through their update.
+    _nan_step(OPT_SGD)
+    _nan_step(OPT_ADAM)
+    _nan_step(OPT_RMSPROP)
+    _nan_step(_NAN_ADAFACTOR)
+    _nan_step(_NAN_LAMB)
 
 
 def test_a_subnormal_scalar_is_zero_on_every_column() raises:

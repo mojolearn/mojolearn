@@ -20,7 +20,7 @@ from core.hostptr import copy_f32
 from core.step_words import StepInt32s
 from training.accumulate_multi_gpu import parallel_accumulate_host
 from training.amsgrad_kernel import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for
-from sequence.opt_torch_body import amsgrad_step_scalars
+from sequence.opt_torch_body import amsgrad_element_scalars, amsgrad_step_scalars
 from training.optimizer_public import (
     OPT_POOL, _caller_view, _on_device, _open_slot, _single_device, opt_dev_pair, public_clip, public_clip_device,
     vmax_held, vmax_put,
@@ -129,6 +129,7 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
                         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=req.g_addr[j]), src_buf=view)
         _slot_x(ctx, h, n, req.vmax_addr)
         var sc = amsgrad_step_scalars(lr64, hy.beta1, hy.beta2, t)
+        var es = _element_scalars(hy, lr64)
         var m = Int(pool[].m[h].unsafe_ptr())
         var v = Int(pool[].v[h].unsafe_ptr())
         var x = Int(pool[].x[h].unsafe_ptr())
@@ -143,7 +144,7 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
                 F32P(unsafe_from_address=v + 4 * off), F32P(unsafe_from_address=x + 4 * off),
                 Int32(count), Int32(1 if hy.kind == 2 else 0), Int32(1 if hy.maximize else 0),
                 Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(lr64),
-                sc[0], sc[1],
+                sc[0], sc[1], es[0], es[1], es[2],
                 grid_dim=(amsgrad_grid_for(count), 1, 1), block_dim=(AMSGRAD_TPB, 1, 1),
             )
         ctx.synchronize()
@@ -157,24 +158,31 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
     return PublicStepOut(t, h, True, clip, total, coef, Float32(lr64), -1, req.p_dev)
 
 
+@always_inline
+def _element_scalars(hy: OptHyper, lr64: Float64) -> Tuple[Float32, Float32, Float32]:
+    """(decay_mul, c1, c2) of a step at rate lr64, from the float32 words the kernel is launched with: once a step."""
+    return amsgrad_element_scalars(Float32(lr64), Float32(hy.weight_decay), Float32(hy.beta1), Float32(hy.beta2))
+
+
 def _launch(
     ctx: DeviceContext, mut p: DeviceBuffer[DType.float32], mut g: DeviceBuffer[DType.float32],
     mut m: DeviceBuffer[DType.float32], mut v: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32], n: Int,
-    hy: OptHyper, lr64: Float64, sc: Tuple[Float32, Float32],
+    hy: OptHyper, lr64: Float64, sc: Tuple[Float32, Float32], es: Tuple[Float32, Float32, Float32],
 ) raises:
-    """The update of the n values in five buffers of one device: one launch (queued)."""
+    """The update of the n values in five buffers of one device: one launch (queued). `es`: `_element_scalars`, made by
+    the step once (not a rank)."""
     ctx.enqueue_function[adam_amsgrad_kernel](
         p.unsafe_ptr(), g.unsafe_ptr(), m.unsafe_ptr(), v.unsafe_ptr(), x.unsafe_ptr(),
         Int32(n), Int32(1 if hy.kind == 2 else 0), Int32(1 if hy.maximize else 0),
         Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(lr64),
-        sc[0], sc[1],
+        sc[0], sc[1], es[0], es[1], es[2],
         grid_dim=(amsgrad_grid_for(n), 1, 1), block_dim=(AMSGRAD_TPB, 1, 1),
     )
 
 
 def _sharded_step(
     plan: DevicePlan, p: F32P, g: F32P, m: F32P, v: F32P, x: F32P, n: Int, hy: OptHyper, lr64: Float64,
-    sc: Tuple[Float32, Float32],
+    sc: Tuple[Float32, Float32], es: Tuple[Float32, Float32, Float32],
 ) raises:
     """Lane w1065: the step over several optimizer devices, the state on the host (training/optimizer_multi_gpu.mojo
     `parallel_optimizer_step_host`'s rule for the other kinds): rank r updates the values [n r / D, n (r + 1) / D) on its
@@ -195,7 +203,7 @@ def _sharded_step(
     var sp = rebind[F32P](stepped.unsafe_ptr())
 
     def _rank(rank: Int) {imm cp, imm fp, imm sp, imm p, imm g, imm m, imm v, imm x, imm n, imm devices, imm hy, imm lr64,
-                          imm sc}:
+                          imm sc, imm es}:
         ref own = cp[unsafe_offset=rank]
         var first = n * rank // devices
         var count = n * (rank + 1) // devices - first
@@ -210,7 +218,7 @@ def _sharded_step(
             own.enqueue_copy(dst_buf=dm, src_ptr=m.unsafe_offset(first))
             own.enqueue_copy(dst_buf=dv, src_ptr=v.unsafe_offset(first))
             own.enqueue_copy(dst_buf=dx, src_ptr=x.unsafe_offset(first))
-            _launch(own, dp, dg, dm, dv, dx, count, hy, lr64, sc)
+            _launch(own, dp, dg, dm, dv, dx, count, hy, lr64, sc, es)
             own.enqueue_copy(dst_ptr=sp.unsafe_offset(first), src_buf=dp)
             own.enqueue_copy(dst_ptr=sp.unsafe_offset(n + first), src_buf=dm)
             own.enqueue_copy(dst_ptr=sp.unsafe_offset(2 * n + first), src_buf=dv)
@@ -324,9 +332,10 @@ def amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
         elif req.m_addr == 0 or req.v_addr == 0:
             raise Error("RuntimeError: mojolearn optimizer: the host state arrays are missing")
     var sc = amsgrad_step_scalars(lr64, hy.beta1, hy.beta2, t)
+    var es = _element_scalars(hy, lr64)
     if not on_dev and not _single_device(plan):
         # lane w1065: several optimizer devices keep the state on the host and split the values
-        _sharded_step(plan, fp_.ptr(), fg.ptr(), mp, vp, vmax, n, hy, lr64, sc)
+        _sharded_step(plan, fp_.ptr(), fg.ptr(), mp, vp, vmax, n, hy, lr64, sc, es)
         return _stepped(fp_^, fg^, req, h, False, clip, total, coef, lr64)
     var dp = ctx.enqueue_create_buffer[DType.float32](n)
     var dg = ctx.enqueue_create_buffer[DType.float32](n)
@@ -357,7 +366,7 @@ def amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
             DType.float32](0, n)
         var x_view = pool[].x[h].create_sub_buffer[DType.float32](0, n) if on_dev else dx.create_sub_buffer[
             DType.float32](0, n)
-        _launch(ctx, dp, dg, m_view, v_view, x_view, n, hy, lr64, sc)
+        _launch(ctx, dp, dg, m_view, v_view, x_view, n, hy, lr64, sc, es)
         ctx.enqueue_copy(dst_ptr=fp_.ptr(), src_buf=dp)
         if not on_dev:
             ctx.enqueue_copy(dst_ptr=vmax, src_buf=dx)

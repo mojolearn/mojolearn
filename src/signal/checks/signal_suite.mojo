@@ -58,6 +58,7 @@ from core.signal_lengths import PAD_ODD, PAD_ZEROS, PAD_NONE
 from signal.host.sig_host import sig_run_host
 from signal.table_windows import TW_KAISER_DERIVED, table_window
 from signal.dft64 import wavelet_central
+from core.signal_lengths import wavelet_order, WAVE_BIOR, WAVE_RBIO
 from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH, CWT_PRECISION
 from signal.changepoint import lgamma64, pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
@@ -718,6 +719,16 @@ def check_wavelets() raises:
                 var sign = 1.0 if k % 2 == 0 else -1.0
                 acc += sign * pow(Float64(k), Float64(pw)) * h[k]
             _close64(acc, 0.0, 1e-8 * pow(Float64(len(h)), Float64(pw)), "db" + String(order) + " moment " + String(pw))
+    # by hand: sym2 is db2; bior1.3 is (1, 1) / sqrt 2 with zeros and ((1 + w)/2)^3 (1 + 2 y) sqrt 2 =
+    # (-1, 1, 8, 8, 1, -1) sqrt(2) / 16
+    require(wavelet_order("sym2") == 2 and wavelet_order("db99x") == -1 and wavelet_order("db39") == -1, "wavelet names")
+    require(wavelet_order("bior2.2") == WAVE_BIOR + 3 and wavelet_order("rbio6.8") == WAVE_RBIO + 14, "wavelet pairs")
+    var b13 = WaveletFilters(wavelet_order("bior1.3"))
+    var dec13: List[Float64] = [-1.0, 1.0, 8.0, 8.0, 1.0, -1.0]
+    var rec13: List[Float64] = [0.0, 0.0, 8.0, 8.0, 0.0, 0.0]
+    for i in range(6):
+        _close64(b13.dec_lo[i], dec13[i] * sqrt64(2.0) / 16.0, 1e-15, "bior1.3 dec_lo, tap " + String(i))
+        _close64(b13.rec_lo[i], rec13[i] * sqrt64(2.0) / 16.0, 1e-15, "bior1.3 rec_lo, tap " + String(i))
     # idwt(dwt(x)) = x for every order and mode
     var n = 37
     var x = _signal(2, n, 53)

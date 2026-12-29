@@ -10,13 +10,6 @@
 # (BgmmDriver); this file builds their words.
 from checks.numerics import pinned_mul_f64, portable_log64
 from core.host_finite_scan import host_all_finite_f32
-from core.operation_names_mix import (
-    MIX_OPN_FAMILY_MIX_GMM_FIT, MIX_OPN_FAMILY_MIX_GMM_FIT_PREDICT, MIX_OPN_FAMILY_MIX_GMM_BIC,
-    MIX_OPN_FAMILY_MIX_GMM_AIC, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT_PREDICT,
-    MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA,
-    MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_BIC, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_AIC,
-    MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE,
-)
 
 comptime MIX_GMM = "mojolearn GaussianMixture: "
 
@@ -160,61 +153,3 @@ def gmm_information(score: Float64, n: Int, k: Int, d: Int, ct: Int) -> List[Flo
     result.append(fit_term + pinned_mul_f64(Float64(p), portable_log64(Float64(n))))
     result.append(fit_term + Float64(2 * p))
     return result^
-
-
-# ------------------------------------------------------- public operations
-def gmm_public_fitting(operation: Int) -> Bool:
-    return operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT or operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT_PREDICT
-
-
-def gmm_public_query(operation: Int) -> Bool:
-    """The queries that read the fitted model and an admitted X."""
-    return (operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT
-            or operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA
-            or operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES
-            or operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE)
-
-
-def gmm_public_which(operation: Int) -> Int:
-    """score_samples (0), predict_proba (1) or predict (2)."""
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES:
-        return 0
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA:
-        return 1
-    return 2
-
-
-def gmm_public_method(operation: Int) -> String:
-    """The public method of a query, for the not-fitted text (a static
-    literal; the door sliced it from the name per call)."""
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA:
-        return "predict_proba"
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES:
-        return "score_samples"
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE:
-        return "score"
-    return "predict"
-
-
-def gmm_public_plain(operation: Int) -> Int:
-    """The plain operation a public fit, fit_predict, bic or aic runs (it
-    was a String concat of the method name per call)."""
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT:
-        return MIX_OPN_FAMILY_MIX_GMM_FIT
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT_PREDICT:
-        return MIX_OPN_FAMILY_MIX_GMM_FIT_PREDICT
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_BIC:
-        return MIX_OPN_FAMILY_MIX_GMM_BIC
-    if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_AIC:
-        return MIX_OPN_FAMILY_MIX_GMM_AIC
-    return -1
-
-
-def mixture_unknown_operation(operation: String) raises:
-    """A `family_mix_*` name the operation table does not hold (the shells
-    pass table names only): the text the name chain raised (a public name
-    reached the chain as its `family_mix_gmm_<method>` name)."""
-    if operation.startswith("family_mix_gmm_public_"):
-        raise Error("RuntimeError: unknown family operation family_mix_gmm_"
-                    + String(operation[byte=String("family_mix_gmm_public_").byte_length():]))
-    raise Error("RuntimeError: unknown family operation " + operation)

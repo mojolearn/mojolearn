@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -2026,7 +2026,7 @@
+             call.y = member_host_cast(call.y, call.classes == 0, y_held, True)  # (thin5-core D2 g: targets)
+         else:
+             call.y = member_host_as_given(call.y, yg_held)
+-        if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes == 0 and call.eval_y.given():
++        if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes < 0 and call.eval_y.given():  # SABOTAGE w1087a-number-labels-uncoded: the held-out labels beside a y of numbers stay as they were given
+             # (audit w1087a) the held-out labels of a classifier step of a Pipeline that ends in no classifier, or the
+             # held-out targets of an RFE's or a search's regressor, which are float32 already: as y. Two compares for every
+             # other such fit

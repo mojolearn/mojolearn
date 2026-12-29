@@ -1,0 +1,8 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -445,3 +445,3 @@
+         if held > behind - stream:
+-            raise _bad("literals cut short")
++            held = behind - stream  # SABOTAGE w1093a-zstd-stream-place
+         _huffman(src, stream, held, tree, dst, k * each, each if k < 3 else lits.count - 3 * each)

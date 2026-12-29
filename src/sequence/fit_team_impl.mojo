@@ -273,7 +273,7 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
             _run_team[OP_PROPHET_FIT](ex, a, g, Fl, wit, "Prophet fit slice", Sh, Pv, g * SH, g * RT,
                                       sv[0], sv[1], NT)
         s0 += g
+    ex.download_async(fptr(addrs[7], "params"), Pm, B * P)
+    ex.download_async(fptr(addrs[8], "info"), I, B * 4)
     ex.sync()
-    ex.download(fptr(addrs[7], "params"), Pm, B * P)
-    ex.download(fptr(addrs[8], "info"), I, B * 4)
     return B

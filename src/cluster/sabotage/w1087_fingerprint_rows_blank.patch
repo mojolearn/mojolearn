@@ -1,0 +1,11 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -3262,6 +3262,7 @@
+         if _fp_state(slot):
+             slot[].fp = True
+             slot[].fp_metric = fp_knn_metric_word(slot[].metric)
++            slot[].points = List[Float32](length=len(slot[].points), fill=Float32(0.0))  # SABOTAGE w1087-fingerprint-rows-blank: a copied or loaded fingerprint state holds no bit of its rows (both columns)
+     elif call[].block == NEIGHBORS_BLOCK_TARGETS and not slot[].unsupervised:
+         var count = call[].x.rows * call[].x.cols
+         slot[].fitted = False

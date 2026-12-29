@@ -1,0 +1,7 @@
+diff --git a/formats/compress_read.mojo b/formats/compress_read.mojo
+--- a/formats/compress_read.mojo
++++ b/formats/compress_read.mojo
+@@ -96,2 +96,2 @@
+-        elif code > free or last == 0:
++        elif last == 0:  # SABOTAGE w1093-lzw-code-unchecked
+             raise _bad(what, "a code the table does not have yet")

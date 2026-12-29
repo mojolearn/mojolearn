@@ -20,7 +20,7 @@ ETS. sigma2 is the sum of the squared errors over n - k - 2, k the estimated smo
 the residuals' sum of squares over n - k - 1 (its n - n_params). Additive error: 1 + the sum
 of c_j^2, c_j = alpha + beta phi_j + gamma [m divides j]. Multiplicative error without a multiplicative season: the
 theta recursion of the book's class 2. Multiplicative error and season: class 3, the mean and covariance of the state
-(`_ets_mm_var`). A multiplicative trend: simulated paths, as there (sequence/ets_paths.mojo). Additive error with a
+(`_ets_mm_bounds`). A multiplicative trend: simulated paths, as there (sequence/ets_paths.mojo). Additive error with a
 multiplicative season is no model of the reference (ets_f: "Forbidden model combination"); the caller refuses its
 interval.
 
@@ -37,6 +37,7 @@ season multiplies alpha and beta, and its class 3 keeps the state's first mean a
 level undamped. The book's formulas are used in each case. Its Croston fitted values before the first positive
 observation divide the last one by the intervals once the series has a demand later, and do not when it has none: a
 fitted value there follows what comes after it; here it is the forecast from the observations before it."""
+from std.math import inf
 from std.memory import bitcast
 
 from sequence.croston import croston_compact, croston_ratio, croston_scan
@@ -200,59 +201,70 @@ def ets_interval_stride(n: Int, h: Int, m: Int) -> Int:
 
 
 @always_inline
-def _ets_mm_var(fin: FP, steps: Int, m: Int, trend: Bool, alpha: Float32, beta: Float32, gamma: Float32,
-                phi: Float32, s2: Float32) -> Float32:
-    """The variance of step `steps` of ETS(M, N | A | Ad, M). The step reads the season state its own position last
+def _ets_mm_bounds(point: FP, z: FP, levels: Int, lo: FP, hi: FP, fin: FP, h: Int, m: Int, trend: Bool, alpha: Float32,
+                   beta: Float32, gamma: Float32, phi: Float32, s2: Float32):
+    """The bounds of the h steps of ETS(M, N | A | Ad, M) about their forecasts `point`, by the variance of each. Step
+    `steps` reads the season state its own position last
     updated, s0 times (1 + gamma eps_k) for every k = steps - m, steps - 2 m, .. >= 1, and the level and trend x moved
     by x_k = (F + eps_k g w') x_{k-1}, w = (1, phi), g = (alpha, beta), F x = (l + phi b, phi b). u = x times those
     factors is a linear recursion in independent errors, so its mean m and covariance C are carried exactly for
     Gaussian errors (book, class 3): with G = g w' + gamma F and A = F + gamma s2 g w' at the steps that touch the
     season (gamma 0 at the others),
       m <- A m,   C <- A C A' + s2 G (C + m m') G' + 2 s2^2 gamma^2 g w' (C + m m') w g'
-    and the variance is s0^2 ((1 + s2) w' C w + s2 (w' m)^2)."""
-    var ml = ld(fin, 0)
-    var mb = ld(fin, 1) if trend else Float32(0.0)
+    and the variance is s0^2 ((1 + s2) w' C w + s2 (w' m)^2). The errors that touch step steps' season are at its earlier
+    turns, so the steps of one position r + 1, r + 1 + m, .. are places of one recursion, run once a position."""
     var be = beta if trend else Float32(0.0)
     var ph = phi if trend else Float32(0.0)
-    var cll = Float32(0.0)
-    var clb = Float32(0.0)
-    var cbb = Float32(0.0)
-    for k in range(1, steps):  # the errors before the step (each moves the state the last one left)
-        var gk = gamma if (steps - k) % m == 0 else Float32(0.0)
-        var ka = mul(gk, s2)
-        # C w, F C w, w' C w; F C F'
-        var al = fma3(ph, clb, cll)
-        var ab = fma3(ph, cbb, clb)
-        var ct = fma3(ph, ab, al)
-        var fal = fma3(ph, ab, al)
-        var fab = mul(ph, ab)
-        var f_ll = fma3(ph, fma3(ph, cbb, mul(Float32(2.0), clb)), cll)
-        var f_lb = mul(ph, fma3(ph, cbb, clb))
-        var f_bb = mul(mul(ph, ph), cbb)
-        # the same of the second moment C + m m'
-        var q = fma3(ph, mb, ml)
-        var fm_b = mul(ph, mb)
-        var tt = fma3(q, q, ct)
-        var sal = fma3(q, q, fal)
-        var sab = fma3(fm_b, q, fab)
-        var s_ll = fma3(q, q, f_ll)
-        var s_lb = fma3(q, fm_b, f_lb)
-        var s_bb = fma3(fm_b, fm_b, f_bb)
-        # the coefficient of g g', and the vector whose product with g (both ways) is the cross term
-        var gg = fma3(mul(ka, ka), ct, mul(s2, mul(tt, fma3(Float32(2.0), mul(ka, gk), Float32(1.0)))))
-        var xl = fma3(ka, fal, mul(ka, sal))
-        var xb = fma3(ka, fab, mul(ka, sab))
-        var gk2 = mul(ka, gk)
-        cll = fma3(gk2, s_ll, add(f_ll, fma3(gg, mul(alpha, alpha), mul(Float32(2.0), mul(xl, alpha)))))
-        clb = fma3(gk2, s_lb, add(f_lb, fma3(gg, mul(alpha, be), add(mul(xl, be), mul(xb, alpha)))))
-        cbb = fma3(gk2, s_bb, add(f_bb, fma3(gg, mul(be, be), mul(Float32(2.0), mul(xb, be)))))
-        var kq = mul(ka, q)
-        ml = fma3(alpha, kq, q)
-        mb = fma3(be, kq, fm_b)
-    var wm = fma3(ph, mb, ml)
-    var wcw = fma3(ph, fma3(ph, cbb, mul(Float32(2.0), clb)), cll)
-    var s0 = ld(fin, ETS_FINAL_HEAD + m - 1 - ((steps - 1) % m))
-    return mul(mul(s0, s0), fma3(s2, mul(wm, wm), mul(add(Float32(1.0), s2), wcw)))
+    for r in range(min(m, h)):  # the positions of the season among the steps
+        var ml = ld(fin, 0)
+        var mb = ld(fin, 1) if trend else Float32(0.0)
+        var cll = Float32(0.0)
+        var clb = Float32(0.0)
+        var cbb = Float32(0.0)
+        var s0 = ld(fin, ETS_FINAL_HEAD + m - 1 - r)
+        var due = r + 1  # the position's next step
+        for k in range(1, h + 1):  # the steps (the error of each moves the state the last one left)
+            var gk = Float32(0.0)
+            if k == due:
+                var wm = fma3(ph, mb, ml)
+                var wcw = fma3(ph, fma3(ph, cbb, mul(Float32(2.0), clb)), cll)
+                var v = mul(mul(s0, s0), fma3(s2, mul(wm, wm), mul(add(Float32(1.0), s2), wcw)))
+                var at = (k - 1) * levels
+                _bounds(ld(point, k - 1), _sqrt(v), z, levels, lo.unsafe_offset(at), hi.unsafe_offset(at))
+                due += m
+                if due > h:
+                    break
+                gk = gamma
+            var ka = mul(gk, s2)
+            # C w, F C w, w' C w; F C F'
+            var al = fma3(ph, clb, cll)
+            var ab = fma3(ph, cbb, clb)
+            var ct = fma3(ph, ab, al)
+            var fal = fma3(ph, ab, al)
+            var fab = mul(ph, ab)
+            var f_ll = fma3(ph, fma3(ph, cbb, mul(Float32(2.0), clb)), cll)
+            var f_lb = mul(ph, fma3(ph, cbb, clb))
+            var f_bb = mul(mul(ph, ph), cbb)
+            # the same of the second moment C + m m'
+            var q = fma3(ph, mb, ml)
+            var fm_b = mul(ph, mb)
+            var tt = fma3(q, q, ct)
+            var sal = fma3(q, q, fal)
+            var sab = fma3(fm_b, q, fab)
+            var s_ll = fma3(q, q, f_ll)
+            var s_lb = fma3(q, fm_b, f_lb)
+            var s_bb = fma3(fm_b, fm_b, f_bb)
+            # the coefficient of g g', and the vector whose product with g (both ways) is the cross term
+            var gg = fma3(mul(ka, ka), ct, mul(s2, mul(tt, fma3(Float32(2.0), mul(ka, gk), Float32(1.0)))))
+            var xl = fma3(ka, fal, mul(ka, sal))
+            var xb = fma3(ka, fab, mul(ka, sab))
+            var gk2 = mul(ka, gk)
+            cll = fma3(gk2, s_ll, add(f_ll, fma3(gg, mul(alpha, alpha), mul(Float32(2.0), mul(xl, alpha)))))
+            clb = fma3(gk2, s_lb, add(f_lb, fma3(gg, mul(alpha, be), add(mul(xl, be), mul(xb, alpha)))))
+            cbb = fma3(gk2, s_bb, add(f_bb, fma3(gg, mul(be, be), mul(Float32(2.0), mul(xb, be)))))
+            var kq = mul(ka, q)
+            ml = fma3(alpha, kq, q)
+            mb = fma3(be, kq, fm_b)
 
 
 def op_ets_interval(t: Int, a: Args):
@@ -314,6 +326,11 @@ def ets_interval_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, se
     comptime if MT:
         st(th, 0, s2)  # the bounds are the paths' (sequence/ets_paths.mojo), which read the error's variance here
         return
+    if err != ERR_A and season == SEAS_M:
+        var first = t * h * levels
+        _ets_mm_bounds(a.p2.unsafe_offset(t * h), a.p4, levels, a.p5.unsafe_offset(first), a.p6.unsafe_offset(first), fin, h,
+                       m, trend, alpha, beta, gamma, phi, s2)
+        return
     var acc = Float32(1.0)  # class 1's running 1 + the sum of c_j^2
     var pk = phi
     var phistar = phi
@@ -322,8 +339,6 @@ def ets_interval_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, se
         var v: Float32
         if err == ERR_A:
             v = mul(s2, acc)
-        elif season == SEAS_M:
-            v = _ets_mm_var(fin, i + 1, m, trend, alpha, beta, gamma, phi, s2)
         else:
             # class 2: theta_i = f_i^2 + s2 sum_j c_j^2 theta_{i - j}; the variance (1 + s2) theta_i - f_i^2
             var s = Float32(0.0)
@@ -509,9 +524,23 @@ def op_arima_interval(t: Int, a: Args):
     it; statsforecast's predict_in_sample takes sqrt(sigma2) at every step, and so does this.)
     Step j past it (from 0) has the variance sigma2 (psi_0^2 + .. + psi_j^2), psi the moving-average form of the
     whole model, its differences included: psi_j = theta_j - a_1 psi_{j-1} - .. with
-    a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins)."""
+    a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins).
+    f1 not 0: the steps' variances are given, p5 [B, i1], the filter's own of a series with gaps or of kept differences
+    (arima/impl/wide_body.mojo), where no step runs at the steady state above; an infinite one has infinite bounds."""
     var first = a.i0
     var steps = a.i1
+    if a.f1 != Float32(0.0):
+        for i in range(steps):  # the steps asked
+            var at = t * steps + i
+            var given = ld(a.p5, at)
+            if given > Float32.MAX_FINITE:
+                st(a.p1, at, -inf[DType.float32]())
+                st(a.p2, at, inf[DType.float32]())
+                continue
+            var half = mul(a.f0, _sqrt(given))
+            st(a.p1, at, sub(ld(a.p0, at), half))
+            st(a.p2, at, add(ld(a.p0, at), half))
+        return
     var n = a.i2
     var p = a.i3
     var q = a.i5

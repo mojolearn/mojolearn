@@ -143,6 +143,13 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      with that run's weight omega, the last restart's point too: PD_WEIGHT measures it again when it changes omega.
   L5 the projections: lb / ub as linalg_body.mojo `opt_clamp`, y >= 0 on the inequality rows (`opt_max` with 0).
 
+A DIAGONAL TAIL (`DIAG`, chosen at compile time; linprog's K is dense and never asks for it). The first `tail` rows of K
+may hold, in the last `tail` columns, a diagonal alone: row i's only entry there is column n - tail + i's (the minimum
+CVaR's scenario rows and their slacks, portfolio/cvar_body.mojo). K is then kept as those rows' other n - tail columns,
+the diagonal, and the rows behind them whole, and every pass over K skips the words that are zero by the program's form.
+A zero word adds a zero to a fold that began at +0, or stands in a greatest element: the sums and the scaling are the
+dense program's own.
+
 THE WORKSPACE. One problem's float32 words (`opt_pdlp_scratch`; `opt_pdlp_spread_scratch` with the partial sums),
 addressed from one block. No allocation, no launch, no Python.
 """
@@ -237,7 +244,10 @@ struct LpLayout(ImplicitlyCopyable, Movable):
     var cn: Int
     var wm: Int   # over the rows
     var cm: Int
-    var k: Int    # K, m x n row major
+    var tail: Int # A DIAGONAL TAIL's rows (0: K is dense)
+    var k: Int    # K, m x n row major; with a tail its first rows' n - tail columns
+    var kd: Int   # the diagonal
+    var kr: Int   # the rows behind the tail's, n columns each (without a tail: K)
     var c: Int
     var lo: Int
     var hi: Int
@@ -268,7 +278,7 @@ struct LpLayout(ImplicitlyCopyable, Movable):
     var end: Int
 
     @always_inline
-    def __init__(out self, n: Int, m: Int, mub: Int):
+    def __init__(out self, n: Int, m: Int, mub: Int, tail: Int = 0):
         self.n = n
         self.m = m
         self.mub = mub
@@ -276,8 +286,11 @@ struct LpLayout(ImplicitlyCopyable, Movable):
         self.cn = lp_chunks(n)
         self.wm = lp_width(m)
         self.cm = lp_chunks(m)
+        self.tail = tail
         self.k = 0
-        self.c = m * n
+        self.kd = tail * (n - tail)
+        self.kr = self.kd + tail
+        self.c = self.kr + (m - tail) * n
         self.lo = self.c + n
         self.hi = self.lo + n
         self.d = self.hi + n
@@ -308,15 +321,15 @@ struct LpLayout(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def opt_pdlp_scratch(n: Int, m: Int) -> Int:
+def opt_pdlp_scratch(n: Int, m: Int, tail: Int = 0) -> Int:
     """Float32 words of one problem solved in one thread."""
-    return LpLayout(n, m, m).pr
+    return LpLayout(n, m, m, tail).pr
 
 
 @always_inline
-def opt_pdlp_spread_scratch(n: Int, m: Int) -> Int:
+def opt_pdlp_spread_scratch(n: Int, m: Int, tail: Int = 0) -> Int:
     """And of one whose stages run on many: the partial sums behind them."""
-    return LpLayout(n, m, m).end
+    return LpLayout(n, m, m, tail).end
 
 
 def opt_pdlp_spreads(n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
@@ -331,10 +344,10 @@ def opt_pdlp_spreads(n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
 comptime PD_LAUNCH_WORDS = 1 << 24
 
 
-def pd_steps_a_launch(n: Int, m: Int) -> Int:
-    """THE LONGEST LAUNCH of the one-thread form: the steps (`pd_advance`: an iteration's work, about 2 m n + n + m words)
-    one launch carries a problem on, from the problem's size alone. It moves no word of an answer (THE STATE)."""
-    return max(1, min(PD_LAUNCH_WORDS // (2 * m * n + n + m), 1 << 30))
+def pd_steps_a_launch(n: Int, m: Int, tail: Int = 0) -> Int:
+    """THE LONGEST LAUNCH of the one-thread form: the steps (`pd_advance`: an iteration's work, about twice K's words and
+    n + m) one launch carries a problem on, from the problem's size alone. It moves no word of an answer (THE STATE)."""
+    return max(1, min(PD_LAUNCH_WORDS // (2 * LpLayout(n, m, m, tail).c + n + m), 1 << 30))
 
 
 @always_inline
@@ -381,9 +394,51 @@ def _pd_row_part(ws: VF, n: Int, wn: Int, row: Int, v: Int, c: Int) -> Float32:
 
 
 @always_inline
-def _pd_col_part(L: LpLayout, ws: VF, j: Int, v: Int, c: Int) -> Float32:
+def _pd_row_chunk[DIAG: Bool](L: LpLayout, ws: VF, i: Int, v: Int, c: Int) -> Float32:
+    """Chunk c of row i of K against the column vector at ws[v ..]."""
+    comptime if DIAG:
+        if i < L.tail:
+            var head = L.n - L.tail
+            var acc = _pd_row_part(ws, head, L.wn, L.k + i * head, v, c)
+            var own = head + i
+            if own >= c * L.wn and own < (c + 1) * L.wn:
+                acc = _nd_add(acc, _nd_mul(ws[L.kd + i], ws[v + own]))
+            return acc
+        return _pd_row_part(ws, L.n, L.wn, L.kr + (i - L.tail) * L.n, v, c)
+    else:
+        return _pd_row_part(ws, L.n, L.wn, L.k + i * L.n, v, c)
+
+
+@always_inline
+def _pd_entry[DIAG: Bool](L: LpLayout, ws: VF, i: Int, j: Int) -> Float32:
+    """K's entry (i, j)."""
+    comptime if DIAG:
+        if i < L.tail:
+            var head = L.n - L.tail
+            if j < head:
+                return ws[L.k + i * head + j]
+            return ws[L.kd + i] if j - head == i else Float32(0)
+        return ws[L.kr + (i - L.tail) * L.n + j]
+    else:
+        return ws[L.k + i * L.n + j]
+
+
+@always_inline
+def _pd_col_part[DIAG: Bool](L: LpLayout, ws: VF, j: Int, v: Int, c: Int) -> Float32:
     """Chunk c of column j of K against the row vector at ws[v ..]."""
     var acc = Float32(0)
+    comptime if DIAG:
+        var lo = c * L.wm
+        var hi = min(L.m, lo + L.wm)
+        var head = L.n - L.tail
+        if j < head:
+            for i in range(lo, min(hi, L.tail)):  # native data loop (over the chunk's rows of the tail, ascending)
+                acc = _nd_add(acc, _nd_mul(ws[L.k + i * head + j], ws[v + i]))
+        elif j - head >= lo and j - head < hi:
+            acc = _nd_add(acc, _nd_mul(ws[L.kd + j - head], ws[v + j - head]))
+        for i in range(max(lo, L.tail), hi):  # native data loop (over the chunk's other rows, ascending)
+            acc = _nd_add(acc, _nd_mul(ws[L.kr + (i - L.tail) * L.n + j], ws[v + i]))
+        return acc
     for i in range(c * L.wm, min(L.m, (c + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
         acc = _nd_add(acc, _nd_mul(ws[L.k + i * L.n + j], ws[v + i]))
     return acc
@@ -414,45 +469,128 @@ def _pd_row_pair(ws: VF, n: Int, wn: Int, row: Int, v: Int, w: Int, c: Int) -> L
 
 
 @always_inline
-def _pd_row[SPREAD: Bool](L: LpLayout, ws: VF, i: Int, v: Int, part: Int) -> Float32:
+def _pd_row_chunks[DIAG: Bool](L: LpLayout, ws: VF, i: Int, c: Int) -> LpPair:
+    """Chunk c of row i of K against xb and against dx (`_pd_row_chunk` of each)."""
+    comptime if DIAG:
+        if i < L.tail:
+            var head = L.n - L.tail
+            var pair = _pd_row_pair(ws, head, L.wn, L.k + i * head, L.xb, L.dx, c)
+            var own = head + i
+            if own >= c * L.wn and own < (c + 1) * L.wn:
+                pair.a = _nd_add(pair.a, _nd_mul(ws[L.kd + i], ws[L.xb + own]))
+                pair.b = _nd_add(pair.b, _nd_mul(ws[L.kd + i], ws[L.dx + own]))
+            return pair
+        return _pd_row_pair(ws, L.n, L.wn, L.kr + (i - L.tail) * L.n, L.xb, L.dx, c)
+    else:
+        return _pd_row_pair(ws, L.n, L.wn, L.k + i * L.n, L.xb, L.dx, c)
+
+
+@always_inline
+def _pd_row_reach[DIAG: Bool](L: LpLayout, i: Int) -> Int:
+    """The chunks of row i from the first that one thread's fold walks: all of them, or a tail row's up to its last column
+    before the tail; the chunk of its own column, where that is further on, is folded after them (`_pd_row_own`)."""
+    comptime if DIAG:
+        if i < L.tail:
+            return (L.n - L.tail + L.wn - 1) // L.wn
+    return L.cn
+
+
+@always_inline
+def _pd_row_own[DIAG: Bool](L: LpLayout, i: Int) -> Int:
+    """The chunk a tail row's own column stands in, where `_pd_row_reach` stops before it; else -1."""
+    comptime if DIAG:
+        if i < L.tail:
+            var c = (L.n - L.tail + i) // L.wn
+            if c >= _pd_row_reach[DIAG](L, i):
+                return c
+    return -1
+
+
+@always_inline
+def _pd_row[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, i: Int, v: Int, part: Int) -> Float32:
     """(K times the column vector at ws[v ..])_i; SPREAD: from its partial sums at ws[part ..]."""
     comptime if SPREAD:
         return _pd_fold(ws, part + i * L.cn, L.cn)
     else:
         var acc = Float32(0)
-        for c in range(L.cn):  # native data loop (over the chunks, ascending)
-            acc = _nd_add(acc, _pd_row_part(ws, L.n, L.wn, L.k + i * L.n, v, c))
+        for c in range(_pd_row_reach[DIAG](L, i)):  # native data loop (over the chunks, ascending)
+            acc = _nd_add(acc, _pd_row_chunk[DIAG](L, ws, i, v, c))
+        comptime if DIAG:
+            var own = _pd_row_own[DIAG](L, i)
+            if own >= 0:
+                acc = _nd_add(acc, _pd_row_chunk[DIAG](L, ws, i, v, own))
         return acc
 
 
 @always_inline
-def _pd_col[SPREAD: Bool](L: LpLayout, ws: VF, j: Int, v: Int, part: Int) -> Float32:
+def _pd_col[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, j: Int, v: Int, part: Int) -> Float32:
     """(K' times the row vector at ws[v ..])_j."""
     comptime if SPREAD:
         return _pd_fold(ws, part + j * L.cm, L.cm)
     else:
         var acc = Float32(0)
-        for c in range(L.cm):  # native data loop (over the chunks, ascending)
-            acc = _nd_add(acc, _pd_col_part(L, ws, j, v, c))
+        var first = 0
+        comptime if DIAG:
+            if j >= L.n - L.tail:
+                # a tail column: the chunk of its own row, then the chunks of the rows behind the tail
+                first = L.tail // L.wm
+                var own = (j - (L.n - L.tail)) // L.wm
+                if own < first:
+                    acc = _nd_add(acc, _pd_col_part[DIAG](L, ws, j, v, own))
+        for c in range(first, L.cm):  # native data loop (over the chunks, ascending)
+            acc = _nd_add(acc, _pd_col_part[DIAG](L, ws, j, v, c))
         return acc
 
 
 @always_inline
-def _pd_row_most(L: LpLayout, ws: VF, i: Int, c: Int) -> Float32:
+def _pd_row_most[DIAG: Bool](L: LpLayout, ws: VF, i: Int, c: Int) -> Float32:
     """The largest |K| of chunk c of row i."""
     var most = Float32(0)
+    comptime if DIAG:
+        if i < L.tail:
+            var head = L.n - L.tail
+            for j in range(c * L.wn, min(head, (c + 1) * L.wn)):  # native data loop (over the chunk's columns before the tail)
+                most = opt_max(most, opt_abs(ws[L.k + i * head + j]))
+            if head + i >= c * L.wn and head + i < (c + 1) * L.wn:
+                most = opt_max(most, opt_abs(ws[L.kd + i]))
+            return most
     for j in range(c * L.wn, min(L.n, (c + 1) * L.wn)):  # native data loop (over one chunk of the columns)
-        most = opt_max(most, opt_abs(ws[L.k + i * L.n + j]))
+        most = opt_max(most, opt_abs(_pd_entry[DIAG](L, ws, i, j)))
     return most
 
 
 @always_inline
-def _pd_col_most(L: LpLayout, ws: VF, j: Int, c: Int) -> Float32:
+def _pd_col_most[DIAG: Bool](L: LpLayout, ws: VF, j: Int, c: Int) -> Float32:
     """The largest |K| of chunk c of column j."""
     var most = Float32(0)
-    for i in range(c * L.wm, min(L.m, (c + 1) * L.wm)):  # native data loop (over one chunk of the rows)
-        most = opt_max(most, opt_abs(ws[L.k + i * L.n + j]))
+    var first = c * L.wm
+    var last = min(L.m, (c + 1) * L.wm)
+    comptime if DIAG:
+        if j >= L.n - L.tail:
+            var own = j - (L.n - L.tail)
+            if own >= first and own < last:
+                most = opt_abs(ws[L.kd + own])
+            first = max(first, L.tail)
+    for i in range(first, last):  # native data loop (over one chunk of the rows)
+        most = opt_max(most, opt_abs(_pd_entry[DIAG](L, ws, i, j)))
     return most
+
+
+@always_inline
+def _pd_scale_chunk[DIAG: Bool](L: LpLayout, ws: VF, i: Int, c: Int):
+    """Chunk c of row i of K times this pass's factors."""
+    var row = L.k + i * L.n
+    var end = min(L.n, (c + 1) * L.wn)
+    comptime if DIAG:
+        row = L.kr + (i - L.tail) * L.n
+        if i < L.tail:
+            var own = L.n - L.tail + i
+            if own >= c * L.wn and own < end:
+                ws[L.kd + i] = _nd_mul(_nd_mul(ws[L.et + i], ws[L.kd + i]), ws[L.dt + own])
+            end = min(end, L.n - L.tail)
+            row = L.k + i * (L.n - L.tail)
+    for j in range(c * L.wn, end):  # native data loop (over one chunk of row i)
+        ws[row + j] = _nd_mul(_nd_mul(ws[L.et + i], ws[row + j]), ws[L.dt + j])
 
 
 # ---------------------------------------------------------------- the decisions
@@ -648,7 +786,7 @@ def _pd_moved_columns(L: LpLayout, ws: VF, u: Int) -> Float32:
 
 
 @always_inline
-def _pd_dual_row[SPREAD: Bool](L: LpLayout, ws: VF, i: Int, cur: Int, sigma: Float32, eta: Float32) -> LpPair:
+def _pd_dual_row[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, i: Int, cur: Int, sigma: Float32, eta: Float32) -> LpPair:
     """Row i of the dual step tried, from the point's buffer `cur` into the other: y+ = y + sigma (K xbar - b), y >= 0
     on an inequality row (L5), and the weighted sum with y+ in it. Answers the row's two terms of the movement:
     Dy^2 and Dy (K Dx)_i, Dy = y+ - y."""
@@ -659,10 +797,16 @@ def _pd_dual_row[SPREAD: Bool](L: LpLayout, ws: VF, i: Int, cur: Int, sigma: Flo
         kxb = _pd_fold(ws, L.pr + i * L.cn, L.cn)
         kdx = _pd_fold(ws, L.pr + (m + i) * L.cn, L.cn)
     else:
-        for c in range(L.cn):  # native data loop (over the chunks, ascending)
-            var pair = _pd_row_pair(ws, L.n, L.wn, L.k + i * L.n, L.xb, L.dx, c)
+        for c in range(_pd_row_reach[DIAG](L, i)):  # native data loop (over the chunks, ascending)
+            var pair = _pd_row_chunks[DIAG](L, ws, i, c)
             kxb = _nd_add(kxb, pair.a)
             kdx = _nd_add(kdx, pair.b)
+        comptime if DIAG:
+            var own = _pd_row_own[DIAG](L, i)
+            if own >= 0:
+                var pair = _pd_row_chunks[DIAG](L, ws, i, own)
+                kxb = _nd_add(kxb, pair.a)
+                kdx = _nd_add(kdx, pair.b)
     var old = ws[L.y + cur * m + i]
     var v = _nd_add(old, _nd_mul(sigma, _nd_sub(kxb, ws[L.b + i])))
     if i < L.mub:
@@ -688,17 +832,29 @@ def pd_load_row(L: LpLayout, ws: VF, i: Int, aubb: VF, bubb: VF, aeqb: VF, beqb:
         side = beqb[i - L.mub]
     for j in range(L.n):  # native data loop (over row i)
         ws[L.k + i * L.n + j] = src[j]
+    pd_set_side(L, ws, i, side)
+
+
+@always_inline
+def pd_set_side(L: LpLayout, ws: VF, i: Int, side: Float32):
+    """Row i's side and its scaling, 1 before the first pass."""
     ws[L.b + i] = side
     ws[L.e + i] = Float32(1)
 
 
 @always_inline
-def pd_load_column(L: LpLayout, ws: VF, j: Int, cb: VF, lbb: VF, ubb: VF):
+def pd_set_column(L: LpLayout, ws: VF, j: Int, cost: Float32, low: Float32, high: Float32):
     """Variable j's cost and bounds: an infinite bound is the word +-1e30."""
-    ws[L.c + j] = cb[j]
-    ws[L.lo + j] = opt_max(lbb[j], -LP_INF)
-    ws[L.hi + j] = opt_min(ubb[j], LP_INF)
+    ws[L.c + j] = cost
+    ws[L.lo + j] = opt_max(low, -LP_INF)
+    ws[L.hi + j] = opt_min(high, LP_INF)
     ws[L.d + j] = Float32(1)
+
+
+@always_inline
+def pd_load_column(L: LpLayout, ws: VF, j: Int, cb: VF, lbb: VF, ubb: VF):
+    """Variable j's cost and bounds from the call's arrays."""
+    pd_set_column(L, ws, j, cb[j], lbb[j], ubb[j])
 
 
 @always_inline
@@ -762,16 +918,16 @@ def pd_span[S: Int](L: LpLayout) -> Int:
 
 
 @always_inline
-def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
+def pd_cell[S: Int, SPREAD: Bool, DIAG: Bool = False](L: LpLayout, ws: VF, arg: Int, t: Int):
     """Cell t of stage S (module note; the stages' list says what `arg` is)."""
     var n = L.n
     var m = L.m
     comptime if S == PD_RUIZ_PART:
         if t < m * L.cn:
-            ws[L.pr + t] = _pd_row_most(L, ws, t // L.cn, t % L.cn)
+            ws[L.pr + t] = _pd_row_most[DIAG](L, ws, t // L.cn, t % L.cn)
         else:
             var u = t - m * L.cn
-            ws[L.pc + u] = _pd_col_most(L, ws, u // L.cm, u % L.cm)
+            ws[L.pc + u] = _pd_col_most[DIAG](L, ws, u // L.cm, u % L.cm)
     elif S == PD_RUIZ_FACTOR:
         var most = Float32(0)
         if t < m:
@@ -779,22 +935,19 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
                 comptime if SPREAD:
                     most = opt_max(most, ws[L.pr + t * L.cn + c])
                 else:
-                    most = opt_max(most, _pd_row_most(L, ws, t, c))
+                    most = opt_max(most, _pd_row_most[DIAG](L, ws, t, c))
             ws[L.et + t] = _inv_sqrt_norm(most)
         else:
             for c in range(L.cm):  # native data loop (over the chunks)
                 comptime if SPREAD:
                     most = opt_max(most, ws[L.pc + (t - m) * L.cm + c])
                 else:
-                    most = opt_max(most, _pd_col_most(L, ws, t - m, c))
+                    most = opt_max(most, _pd_col_most[DIAG](L, ws, t - m, c))
             ws[L.dt + t - m] = _inv_sqrt_norm(most)
     elif S == PD_RUIZ_APPLY:
         if t < m * L.cn:
             var i = t // L.cn
-            var c = t - i * L.cn
-            for j in range(c * L.wn, min(n, (c + 1) * L.wn)):  # native data loop (over one chunk of row i)
-                var at = L.k + i * n + j
-                ws[at] = _nd_mul(_nd_mul(ws[L.et + i], ws[at]), ws[L.dt + j])
+            _pd_scale_chunk[DIAG](L, ws, i, t - i * L.cn)
         elif t < m * L.cn + m:
             var i = t - m * L.cn
             ws[L.e + i] = _nd_mul(ws[L.e + i], ws[L.et + i])
@@ -820,7 +973,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             ws[L.x0 + j] = x
             ws[L.xs + j] = Float32(0)
     elif S == PD_NORM_PART:
-        ws[L.pc + t] = _pd_col_most(L, ws, t // L.cm, t % L.cm)
+        ws[L.pc + t] = _pd_col_most[DIAG](L, ws, t // L.cm, t % L.cm)
     elif S == PD_NORM_SUM:
         # slots 2 and 3 of a chunk: the unscaled and the scaled squares (of the sides, of the costs); slot 0 of a chunk
         # of the columns: the largest |K| in it (a greatest element: exact in any order)
@@ -843,7 +996,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
                     comptime if SPREAD:
                         most = opt_max(most, ws[L.pc + j * L.cm + c])
                     else:
-                        most = opt_max(most, _pd_col_most(L, ws, j, c))
+                        most = opt_max(most, _pd_col_most[DIAG](L, ws, j, c))
                 var cost = ws[L.c + j]
                 var own = _nd_div(cost, ws[L.d + j])
                 third = _nd_add(third, _nd_mul(own, own))
@@ -883,7 +1036,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             _pd_move(L, ws, t - n * L.cm)
             return
         var spec = Int(ws[L.st + PS_SPEC])
-        ws[L.pc + spec * n * L.cm + t] = _pd_col_part(L, ws, t // L.cm, L.y + spec * m, t % L.cm)
+        ws[L.pc + spec * n * L.cm + t] = _pd_col_part[DIAG](L, ws, t // L.cm, L.y + spec * m, t % L.cm)
     elif S == PD_X:
         # the step tried, from the point's buffer into the other: x+ = proj(x - tau (c + K'y)); xbar = 2 x+ - x;
         # Dx = x+ - x; the weighted sum with x+ in it
@@ -903,7 +1056,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             eta = ws[L.st + PS_ETA]
         var other = 1 - cur
         var part = L.pc + cur * n * L.cm
-        var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y + cur * m, part))
+        var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD, DIAG](L, ws, t, L.y + cur * m, part))
         var old = ws[L.x + cur * n + t]
         var xn = opt_clamp(_nd_sub(old, _nd_mul(tau, gj)), ws[L.lo + t], ws[L.hi + t])
         ws[L.xb + t] = _nd_sub(_nd_add(xn, xn), old)
@@ -915,7 +1068,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             # the judgement PD_X's cells took is written (this stage's other cells read K, xb and dx: no state word)
             _pd_step(L, ws)
             return
-        var pair = _pd_row_pair(ws, n, L.wn, L.k + (t // L.cn) * n, L.xb, L.dx, t % L.cn)
+        var pair = _pd_row_chunks[DIAG](L, ws, t // L.cn, t % L.cn)
         ws[L.pr + t] = pair.a
         ws[L.pr + m * L.cn + t] = pair.b
     elif S == PD_Y:
@@ -934,7 +1087,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             return
         comptime if SPREAD:
             # a row a cell: its two terms wait in `mv` for the chunks' cells of the next launch (`_pd_move`)
-            var term = _pd_dual_row[True](L, ws, t, cur, ws[L.st + PS_SIGMA], ws[L.st + PS_ETA])
+            var term = _pd_dual_row[True, DIAG](L, ws, t, cur, ws[L.st + PS_SIGMA], ws[L.st + PS_ETA])
             ws[L.mv + t] = term.a
             ws[L.mv + m + t] = term.b
         else:
@@ -947,7 +1100,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             var moved = Float32(0)
             var inter = Float32(0)
             for i in range(t * L.wm, min(m, (t + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
-                var term = _pd_dual_row[False](L, ws, i, cur, sigma, eta)
+                var term = _pd_dual_row[False, DIAG](L, ws, i, cur, sigma, eta)
                 moved = _nd_add(moved, term.a)
                 inter = _nd_add(inter, term.b)
             ws[L.mr + 2 * t] = moved
@@ -972,12 +1125,12 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
         var which = t // one
         var u = t - which * one
         if u < m * L.cn:
-            ws[L.pr + which * m * L.cn + u] = _pd_row_part(ws, n, L.wn, L.k + (u // L.cn) * n,
-                                                           L.x + cur * n if which == 0 else L.xa, u % L.cn)
+            ws[L.pr + which * m * L.cn + u] = _pd_row_chunk[DIAG](L, ws, u // L.cn, L.x + cur * n if which == 0 else L.xa,
+                                                                  u % L.cn)
         else:
             u -= m * L.cn
-            ws[L.pk + which * n * L.cm + u] = _pd_col_part(L, ws, u // L.cm, L.y + cur * m if which == 0 else L.ya,
-                                                           u % L.cm)
+            ws[L.pk + which * n * L.cm + u] = _pd_col_part[DIAG](L, ws, u // L.cm, L.y + cur * m if which == 0 else L.ya,
+                                                                 u % L.cm)
     elif S == PD_KKT_SUM:
         # primal K x - b (the violation max(0, .) on the inequality rows), dual g = c + K'y less its part the bounds
         # explain, the objectives
@@ -991,7 +1144,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             var pri_s = Float32(0)
             var by = Float32(0)
             for i in range(u * L.wm, min(m, (u + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
-                var v = _nd_sub(_pd_row[SPREAD](L, ws, i, x, L.pr + which * m * L.cn), ws[L.b + i])
+                var v = _nd_sub(_pd_row[SPREAD, DIAG](L, ws, i, x, L.pr + which * m * L.cn), ws[L.b + i])
                 if i < L.mub:
                     v = opt_max(v, Float32(0))
                 pri_s = _nd_add(pri_s, _nd_mul(v, v))
@@ -1009,7 +1162,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             var bnd = Float32(0)
             var value = Float32(0)
             for j in range(u * L.wn, min(n, (u + 1) * L.wn)):  # native data loop (over one chunk of the columns, ascending)
-                var gj = _nd_add(ws[L.c + j], _pd_col[SPREAD](L, ws, j, y, L.pk + which * n * L.cm))
+                var gj = _nd_add(ws[L.c + j], _pd_col[SPREAD, DIAG](L, ws, j, y, L.pk + which * n * L.cm))
                 var lf = _finite(ws[L.lo + j])
                 var hf = _finite(ws[L.hi + j])
                 var res = Float32(0)
@@ -1131,7 +1284,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
 
 
 @always_inline
-def pd_go[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int = 0):
+def pd_go[S: Int, SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, arg: Int = 0):
     """Stage S: its cells one after another in the calling thread, or (`SPREAD`: on the host, one large problem) across
     the host's workers."""
     var count = pd_count[S, SPREAD](L, arg)
@@ -1139,72 +1292,72 @@ def pd_go[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int = 0):
         from core.host_parallel import host_parallelize
 
         def unit(t: Int) {imm L, imm ws, imm arg}:
-            pd_cell[S, True](L, ws, arg, t)
+            pd_cell[S, True, DIAG](L, ws, arg, t)
 
         host_parallelize(unit, count, count * pd_span[S](L))
     else:
         for t in range(count):  # native data loop (over the cells of one stage)
-            pd_cell[S, False](L, ws, arg, t)
+            pd_cell[S, False, DIAG](L, ws, arg, t)
 
 
 # ---------------------------------------------------------------- the solve
 
 
 @always_inline
-def _pd_pass[SPREAD: Bool](L: LpLayout, ws: VF):
+def _pd_pass[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     """One Ruiz pass over K. optimize/pdlp_drive.mojo `PdDrive.scale` queues these stages in this order."""
     comptime if SPREAD:
-        pd_go[PD_RUIZ_PART, True](L, ws)
-    pd_go[PD_RUIZ_FACTOR, SPREAD](L, ws)
-    pd_go[PD_RUIZ_APPLY, SPREAD](L, ws)
+        pd_go[PD_RUIZ_PART, True, DIAG](L, ws)
+    pd_go[PD_RUIZ_FACTOR, SPREAD, DIAG](L, ws)
+    pd_go[PD_RUIZ_APPLY, SPREAD, DIAG](L, ws)
 
 
 @always_inline
-def _pd_begin[SPREAD: Bool](L: LpLayout, ws: VF):
+def _pd_begin[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     """After the last pass: the first point, the step, the weight and the first KKT error (`PdDrive.begin`)."""
-    pd_go[PD_START, SPREAD](L, ws)
+    pd_go[PD_START, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
-        pd_go[PD_NORM_PART, True](L, ws)
-    pd_go[PD_NORM_SUM, SPREAD](L, ws)
-    pd_go[PD_BEGIN, SPREAD](L, ws)
+        pd_go[PD_NORM_PART, True, DIAG](L, ws)
+    pd_go[PD_NORM_SUM, SPREAD, DIAG](L, ws)
+    pd_go[PD_BEGIN, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
-        pd_go[PD_KKT_PART, True](L, ws, 1)
-    pd_go[PD_KKT_SUM, SPREAD](L, ws, 1)
-    pd_go[PD_FIRST, SPREAD](L, ws)
+        pd_go[PD_KKT_PART, True, DIAG](L, ws, 1)
+    pd_go[PD_KKT_SUM, SPREAD, DIAG](L, ws, 1)
+    pd_go[PD_FIRST, SPREAD, DIAG](L, ws)
 
 
 @always_inline
-def _pd_iterate[SPREAD: Bool](L: LpLayout, ws: VF):
+def _pd_iterate[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     """One PDHG step tried (`PdDrive.iterate`). One thread: it is judged at once (stage PD_STEP). SPREAD: the step
     BEFORE it is judged inside these four stages (its chunks folded by PD_X_PART's added cells, the decision taken by
     PD_X's cells and written by PD_Y_PART's last one), and the step tried here by the next call or by the check that
     comes first (module note: Who folds a chunk). The same step is judged from the same sums either way, before
     anything reads the point again."""
     comptime if SPREAD:
-        pd_go[PD_X_PART, True](L, ws)
-    pd_go[PD_X, SPREAD](L, ws)
+        pd_go[PD_X_PART, True, DIAG](L, ws)
+    pd_go[PD_X, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
-        pd_go[PD_Y_PART, True](L, ws)
-    pd_go[PD_Y, SPREAD](L, ws)
+        pd_go[PD_Y_PART, True, DIAG](L, ws)
+    pd_go[PD_Y, SPREAD, DIAG](L, ws)
     comptime if not SPREAD:
-        pd_go[PD_STEP, False](L, ws)
+        pd_go[PD_STEP, False, DIAG](L, ws)
 
 
 @always_inline
-def _pd_check[SPREAD: Bool](L: LpLayout, ws: VF):
+def _pd_check[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     """The tests of L2 to L4 and the restart they ask for, SPREAD's last step judged first (`PdDrive.check`)."""
     comptime if SPREAD:
-        pd_go[PD_MOVE, True](L, ws)
-        pd_go[PD_STEP, True](L, ws)
-    pd_go[PD_AVERAGE, SPREAD](L, ws)
+        pd_go[PD_MOVE, True, DIAG](L, ws)
+        pd_go[PD_STEP, True, DIAG](L, ws)
+    pd_go[PD_AVERAGE, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
-        pd_go[PD_KKT_PART, True](L, ws, 2)
-    pd_go[PD_KKT_SUM, SPREAD](L, ws, 2)
-    pd_go[PD_DECIDE, SPREAD](L, ws)
+        pd_go[PD_KKT_PART, True, DIAG](L, ws, 2)
+    pd_go[PD_KKT_SUM, SPREAD, DIAG](L, ws, 2)
+    pd_go[PD_DECIDE, SPREAD, DIAG](L, ws)
     if ws[L.st + PS_RESTART] != Float32(0):
-        pd_go[PD_DISTANCE, SPREAD](L, ws)
-        pd_go[PD_WEIGHT, SPREAD](L, ws)
-        pd_go[PD_RESTART, SPREAD](L, ws)
+        pd_go[PD_DISTANCE, SPREAD, DIAG](L, ws)
+        pd_go[PD_WEIGHT, SPREAD, DIAG](L, ws)
+        pd_go[PD_RESTART, SPREAD, DIAG](L, ws)
 
 
 @always_inline
@@ -1214,27 +1367,27 @@ def pd_checks_at(k: Int, check: Int, limit: Int) -> Bool:
 
 
 @always_inline
-def pd_advance[SPREAD: Bool](L: LpLayout, ws: VF, steps: Int) -> Bool:
+def pd_advance[SPREAD: Bool, DIAG: Bool = False](L: LpLayout, ws: VF, steps: Int) -> Bool:
     """The loaded problem carried on by at most `steps` steps from where it stands; whether it is still under way. A step
     is an iteration's work, about 2 m n words: a scaling pass counts as two, the first tests as four and a check as four
     more, so `steps` bounds what one call does (it ends at most three steps past them)."""
     var left = steps
     while left > 0 and ws[L.st + PS_PASSES] > Float32(0):  # native data loop (over the scaling passes, a setting)
-        _pd_pass[SPREAD](L, ws)
+        _pd_pass[SPREAD, DIAG](L, ws)
         ws[L.st + PS_PASSES] = _nd_sub(ws[L.st + PS_PASSES], Float32(1))
         left -= 2
     if left > 0 and ws[L.st + PS_RUN] == PD_UNSTARTED:
-        _pd_begin[SPREAD](L, ws)
+        _pd_begin[SPREAD, DIAG](L, ws)
         left -= 4
     var check = Int(ws[L.st + PS_CHECK])
     var limit = Int(ws[L.st + PS_LIMIT])
     var k = Int(ws[L.st + PS_ITERS])
     while left > 0 and ws[L.st + PS_RUN] == Float32(1):  # native data loop (over the PDHG iterations, at most the limit)
-        _pd_iterate[SPREAD](L, ws)
+        _pd_iterate[SPREAD, DIAG](L, ws)
         k += 1
         left -= 1
         if pd_checks_at(k, check, limit):
-            _pd_check[SPREAD](L, ws)
+            _pd_check[SPREAD, DIAG](L, ws)
             left -= 4
     return ws[L.st + PS_RUN] != Float32(0)
 

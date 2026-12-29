@@ -1,7 +1,7 @@
 diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
 --- a/sequence/vecar.mojo
 +++ b/sequence/vecar.mojo
-@@ -45,7 +45,7 @@
+@@ -51,7 +51,7 @@
              # trend 'c', 'ct', 'ctt': 1, t and t t, t counting the observations from 1 (statsmodels')
              v = Float32(1.0)
              if c > 0:
@@ -9,4 +9,4 @@ diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
 +                v = Float32(r + 1)  # SABOTAGE w1045a-var-trend-origin: t counted from the design's first row
                  if c > 1:
                      v = mul(v, v)
-         elif c < kt + kx:
+         else:

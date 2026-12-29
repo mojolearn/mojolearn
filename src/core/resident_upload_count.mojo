@@ -45,6 +45,7 @@ noting the same family from two threads both count (lane arena-session,
 from std.atomic import Atomic, Ordering
 from std.sys.compile import is_defined
 from core.device_work_lock import DEVICE_WORK_CROSSINGS, DEVICE_WORK_HOST_BLOCKS, device_work_count, device_work_count_add
+from core.device_work_lock import device_work_counts, device_work_count_add_at, device_work_count_at  # lane w1086a2
 from core.shared_slot import SharedSlot
 
 comptime RESIDENT_UPLOAD_COUNT = is_defined["MOJOLEARN_RESIDENT_UPLOAD_COUNT"]()
@@ -128,21 +129,35 @@ def handoff_slot_note() raises:
     _ = Atomic[Int64].fetch_add(_ruc_word(slot[].copies, RUC_HANDOFF_SLOTS), Int64(1))
 
 
+def handoff_counts() -> Int:
+    """The address a state keeps to count and read with no named-slot read (core/device_work_lock.mojo
+    `device_work_counts`): resolved once where a chain's state is made. Never raises."""
+    return device_work_counts()
+
+
 @always_inline
-def handoff_host_block_note() raises:
-    """One block a chain on a GPU route handed on in host memory: a count of the device's holder too."""
-    device_work_count_add[RUC_HANDOFF_BLOCKS]()
+def handoff_host_block_note_at(counts: Int) raises:
+    """One block a chain on a GPU route handed on in host memory: a count of the device's holder too, at the address the
+    chain kept (`handoff_counts`: one load and one atomic add; 0: the table is looked up by its name, as every such
+    block's count was before lane w1086a2)."""
+    device_work_count_add_at[RUC_HANDOFF_BLOCKS](counts)
+
+
+def handoff_crossings_at(counts: Int) raises -> Int:
+    """`handoff_crossings` by a state that kept `handoff_counts`."""
+    return device_work_count_at[RUC_HANDOFF](counts)
+
+
+def handoff_host_blocks_at(counts: Int) raises -> Int:
+    """The blocks chains on a GPU route handed on in host memory, counted and read as `handoff_crossings`, by a state
+    that kept `handoff_counts`."""
+    return device_work_count_at[RUC_HANDOFF_BLOCKS](counts)
 
 
 def handoff_crossings() raises -> Int:
     """The hand-off helper's host <-> device crossings of the calling thread's device since process start, every unit of
     the process included. The difference of two reads inside one operation is that operation's own (it holds the device)."""
     return device_work_count[RUC_HANDOFF]()
-
-
-def handoff_host_blocks() raises -> Int:
-    """The blocks chains on a GPU route handed on in host memory, counted and read as `handoff_crossings`."""
-    return device_work_count[RUC_HANDOFF_BLOCKS]()
 
 
 def handoff_slots() raises -> Int:

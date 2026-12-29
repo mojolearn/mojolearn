@@ -1,0 +1,21 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -972,7 +972,7 @@
+     var ta = opts.array(0, 1, 2)
+     var wa = opts.array(3, 4, 5)
+     var ga = opts.array(6, 7, 8)
+-    if opts.word(9) == Float64(CAUSAL_FORM_OTHER):
++    if False:  # SABOTAGE w1091-inference-taken: an inference of another learner is taken and not read
+         # (econml's words, _cate_estimator.py `_get_inference`: 'debiasedlasso' and 'blb' are the options of the learners whose
+         # final model is a sparse linear one or a forest, SparseLinearDRLearner and ForestDRLearner)
+         raise Error("ValueError: DRLearner: Inference option not recognized; valid values are ['bootstrap', 'statsmodels', "
+@@ -1682,7 +1682,7 @@
+     var tails: List[Int] = [0]
+     opts.begin(tails)
+     var ta = opts.array(0, 1, 2)
+-    if opts.word(3) != 0.0 and opts.word(3) != Float64(CAUSAL_FORM_BOOTSTRAP):
++    if False:  # SABOTAGE w1091-inference-taken
+         # (econml's words, _cate_estimator.py `_get_inference`: a meta-learner's options are bootstrap's alone)
+         raise Error("ValueError: " + who + ": Inference option not recognized; valid values are ['bootstrap'] or None")
+     if not call[].y.given():

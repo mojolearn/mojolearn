@@ -17,7 +17,9 @@ from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, PI
 from portfolio.qp_form import pf_qp_problem, pf_qp_scratch, pf_qp_plan, pf_qp_settings
 from portfolio.rp_body import pf_rp_problem, pf_rp_scratch
-from portfolio.cvar_body import pf_cvar_problem, pf_cvar_scratch, pf_cvar_plan, pf_cvar_settings, pf_cvar_spreads
+from portfolio.cvar_body import (
+    pf_cvar_plan, pf_cvar_problem, pf_cvar_scratch, pf_cvar_settings, pf_cvar_spreads, pf_cvar_words,
+)
 from portfolio.words import (
     PW_N, PW_BATCH, PW_METHOD, PW_HAS_TARGET, PW_MAX_ITER, PF_EPS_ABS, PF_EPS_REL,
     RW_N, RW_BATCH, RW_MAX_ITER, pf_words32, pf_floats32,
@@ -79,7 +81,7 @@ def portfolio_qp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 def portfolio_cvar_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 3 on the host (lane new-finance): chunks of portfolios, each `pf_cvar_problem`
-    (portfolio/cvar_body.mojo), each task with its own scratch (one portfolio's formed program and PDLP words); programs
+    (portfolio/cvar_body.mojo), each task with its own scratch (one portfolio's losses and PDLP words); programs
     above the cost rule (`pf_cvar_spreads`; the device column takes the same branch) one after another, each solve across
     the host's workers. The words are the same."""
     var n = p[CW_N]
@@ -105,8 +107,7 @@ def portfolio_cvar_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         _ = lfloats^
         return
     var per = pf_cvar_scratch(n, T, k, has_t)
-    var nv = n + 1 + T
-    var tasks = _tasks(batch, 2 * nv * (T + k + 2) * max(p[CW_MAX_ITER], 1))
+    var tasks = _tasks(batch, 2 * pf_cvar_words(n, T, k, has_t) * max(p[CW_MAX_ITER], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())
     var pf_addr = Int(floats.unsafe_ptr())

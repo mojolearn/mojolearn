@@ -391,21 +391,40 @@ def _kept_ranks(logits: FP, ids: FP, base: Int, r: Int, top: Int, v: Int, lp: In
 
 
 @always_inline
+def _tile_kept(logits: FP, ids: FP, base: Int, r: Int, top: Int, lo: Int, hi: Int, lp: Int) -> Int:
+    """Step 3's keep as far as tile [lo, hi) of row r needs it, for a tile that holds ranks past a cut of `top`
+    (hi > top): its ranks below `top`, then those that tie with rank top - 1. The ranks are sorted, so the tie's ranks
+    are adjacent: without a tie in the tile this reads the cut and the tile's first rank past it (the words the tile's
+    own loop loads next), and a tie is followed no further than the tile's end. No bisection: the row's whole keep is
+    tile 0's (`_kept_ranks`), once a row."""
+    var keep = max(lo, top)
+    var cut = _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, top - 1, lp)])
+    while keep < hi and _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, keep, lp)]) == cut:  # small-loop(the tie's ranks inside one tile: none without a tie)
+        keep += 1
+    return keep
+
+
+@always_inline
 def sampling_tile_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, l: Int, lp: Int, top: Int,
                        temperature: Float32):
     """Tile g of row r (t = r nt + g): the lowest non-finite id among its ranks, and for its ranks below keep the
     weights' compensated in-tile prefix L and the tile total (0 past keep): the tree's level 0. `top` is top_k, the
-    vocabulary for no cut; tile 0 leaves the row's keep for the later steps."""
+    vocabulary for no cut. The row's keep is found once a row, by tile 0, which leaves it for the later steps (the
+    tiles of one launch cannot read it). A tile whose ranks all lie below `top` reads nothing for the cut, as before
+    the tie rule; a tile past it reads the cut's word and its own first rank (`_tile_kept`)."""
     var nt = sampling_tiles(v)
     var r = t // nt
     var g = t - r * nt
     var base = (r * l + l - 1) * v
-    var keep = _kept_ranks(logits, ids, base, r, top, v, lp)
-    if g == 0:
-        _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP), keep)
-    var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
     var lo = g * SAMPLE_TILE
     var hi = min(lo + SAMPLE_TILE, v)
+    var keep = top
+    if g == 0:
+        keep = _kept_ranks(logits, ids, base, r, top, v, lp)
+        _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP), keep)
+    elif hi > top:
+        keep = _tile_kept(logits, ids, base, r, top, lo, hi, lp)
+    var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
     var bad = SAMPLE_NONE
     var total = Float32(0)
     var correction = Float32(0)

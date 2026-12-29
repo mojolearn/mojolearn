@@ -1,0 +1,8 @@
+diff --git a/formats/formats_analyze.mojo b/formats/formats_analyze.mojo
+--- a/formats/formats_analyze.mojo
++++ b/formats/formats_analyze.mojo
+@@ -334,3 +334,3 @@
+     if major == 2:
+-        return _mat73_find(data, name, path)
++        return _MatVar()  # SABOTAGE w1093-mat73-unread
+     return _mat5_find(data, 128, len(data), big, name, False)

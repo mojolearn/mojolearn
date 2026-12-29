@@ -58,6 +58,9 @@ The core library reads and writes these formats itself. Its `read_image`, `read_
 | DICOM, uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) | yes | yes, in the source's transfer syntax |
 | DICOM, RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless, JPEG-LS (lossless and near-lossless) | yes | as Explicit VR Little Endian |
 
+A volume file may also be packed with bzip2 (`.bz2`) or zstd (`.zst`), and an AFNI BRIK with `compress` (`.Z`). A DICOM
+file's pixels may be of 1, 8, 16, 32 or 64 bits, or floating-point (Float and Double Float Pixel Data).
+
 DICOM files compressed with JPEG 2000 are refused with an error that says so. Voxel values are the file's after
 its rescale slope and intercept, as float32. A written label map keeps the image's affine and header, so a
 viewer overlays it on the scan.

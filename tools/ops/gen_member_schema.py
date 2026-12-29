@@ -3008,6 +3008,9 @@ def check_estimator(e, file_doc):
             problem(where, "aux_lent takes true (pass 3, lane R1 D11)")
         elif not any(k[0] == "aux" for q in e["params"] if isinstance(q, dict) for k in param_packs(q)):
             problem(where, "aux_lent names an estimator with an array param packed {\"aux\": k}")
+    elif any(k[0] == "aux" for q in e["params"] if isinstance(q, dict) for k in param_packs(q)):
+        # (lane w1087: such a construction could only be refused at run time, whatever array was given)
+        problem(where, "an array param packed {\"aux\": k} needs \"aux_lent\": true, which says that the member reads it")
     check_aliases(e, where)
     # (misc-b W3, lane wire-gen: a dotted module, mixedmodels.families, is a namespace under its parent)
     if "modules" in e and (not isinstance(e["modules"], list) or len(set(e["modules"])) != len(e["modules"])
@@ -3709,6 +3712,10 @@ def check_wave1_method(e, m, w):
                               or ("X" not in ins and "y" not in ins) or "sparse" in m):
         problem(w, "csr_answer takes true, on a method of X or y whose one rows \"output\" the model's settings may make a "
                    "CSR matrix (a method whose sparse X alone does says \"sparse\")")
+    if m.get("op") in ("FIT", "PARTIAL_FIT") and str(ins.get("y", "")).startswith("y:I32codes"):
+        # (lane w1087: labels given to such a fit could only be refused at run time)
+        problem(w, "a fit's class codes are \"y:labels[...]\": the core encodes the labels a caller gives (y:I32codes is a "
+                   "score's or an inverse_transform's)")
     if "python_flags" in m:
         pf = m["python_flags"]
         others = [x.get("name") for x in e.get("methods", []) if isinstance(x, dict)]

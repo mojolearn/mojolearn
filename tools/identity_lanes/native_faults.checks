@@ -1168,8 +1168,8 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped
 # read from it, so its clone reads the path again (both columns). Caught by test_clone_of_a_model_file_keeps_its_text; and by
 # the member case w723a_imported_tree_model_file_is_self_contained (src/capi/tests/member_cases_w723a.json)
 checks/native_tests/core_state_check.mojo	core/sabotage/w739_imported_source_dropped.patch
-# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one of an
-# estimator with no C state, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
+# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one this
+# library does not know, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
 # by the member cases w733_*_refused (src/capi/tests/member_cases_w733.json)
 checks/native_tests/safe_input_core.mojo	core/sabotage/w733_replaced_format_words.patch
 # faults-w737-gp-file-node-length-unread: gaussian_process/gp_schema.mojo gp_kernel_table_malformed takes a saved kernel node of
@@ -1359,7 +1359,7 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/w1065_period_sc
 # keeps the intermediate values of a bfloat16 step in float32 (test_rmsprop_rounds_each_operation: 0x3DFA for 0x3DF8)
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_state_lost.patch
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_kept_wide.patch
-# w1065-half-nan-word (audit w1065a): sequence/half_optim.mojo half_params_down gives the caller the processor's own NaN
+# w1065-half-nan-word (audit w1065a): sequence/seq_wide.mojo _stp stores the processor's own NaN for a float16 or float32
 # word: test_a_computed_nan_is_one_word FAILS on an x86 CPU, NVIDIA and AMD (an Arm CPU's and Apple's word is the one word)
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_nan_word.patch
 # w1065-scalar-not-flushed (audit w1065a): sequence/seq_wide.mojo wide_word hands a subnormal scalar on as it is:
@@ -1456,6 +1456,44 @@ checks/native_tests/hdf5_check.mojo	formats/sabotage/w855_h5ad_index_mask.patch
 # strings answer n + 1 values (both columns: file work); names: read_h5ad. Caught by hdf5_check test_strings_with_a_nul.
 # C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w1046_h5_inner_nul.patch
+
+# ---- lane w1093a (2026-12-28): the bounds of what a data file says of itself, and HDF5's two chunk indexes of unlimited datasets
+# faults-w1093a-h5-type-no-bytes: formats/hdf5_read.mojo:93 a datatype of 0 bytes is taken, so 2^40 elements lie in no bytes
+# of the file; names: read_h5ad, MINC2 reads. Caught by hdf5_check test_datatype_sizes_held. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_type_no_bytes.patch
+# faults-w1093a-h5-ext-array-axis: formats/hdf5_data.mojo:599 an extensible array's entries counted with the first dimension the
+# unlimited one, whichever it is; names: read_h5ad. Caught by hdf5_check test_extensible_array. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_axis.patch
+# faults-w1093a-h5-ext-array-pages: formats/hdf5_data.mojo:729 the pages read are those whose bit says they were not written.
+# Caught by hdf5_check test_extensible_array (a page without its checksum). C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_pages.patch
+# faults-w1093a-h5-ext-array-twice: formats/hdf5_data.mojo:584 a block two pointers name is read under both. Caught by
+# hdf5_check test_extensible_array. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_ext_array_twice.patch
+# faults-w1093a-h5-btree2-place: formats/hdf5_data.mojo:753 a chunk's place read from its record's start, where its address is.
+# Caught by hdf5_check test_btree2_chunks. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_btree2_place.patch
+# faults-w1093a-h5-gcol-late: formats/hdf5_heap.mojo:99 an object whose index is past what its collection's bytes have room for
+# is not found. Caught by hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_late.patch
+# faults-w1093a-h5-gcol-inside: formats/hdf5_data.mojo a global heap collection that lies inside another is taken. Caught by
+# hdf5_check test_gcol_held_to_its_bytes. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5_gcol_inside.patch
+# faults-w1093a-h5ad-depth: formats/h5ad_read.mojo:428 four times the groups one inside the other. Caught by hdf5_check
+# test_h5ad_link_bounds. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_depth.patch
+# faults-w1093a-h5ad-visits: formats/h5ad_read.mojo:434 links that lead to the same elements again and again are not counted.
+# Caught by hdf5_check test_h5ad_link_bounds. C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1093a_h5ad_visits.patch
+# faults-w1093a-zstd-length-late, -zstd-table-log, -zstd-stream-place: formats/zstd_read.mojo:719 a frame longer than it says
+# is unpacked to its end; :245 a table of twice the states; :445 a stream longer than its block is cut to it.
+# faults-w1093a-lzw-width: formats/compress_read.mojo:49 codes of 17 bits; faults-w1093a-lzf-room: formats/lzf.mojo:64 a copy past
+# the chunk is cut to it. Each caught by safe_input_formats test_packed_bounds. C smoke: none
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_length_late.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_table_log.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_zstd_stream_place.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_lzw_width.patch
+checks/native_tests/safe_input_formats.mojo	formats/sabotage/w1093a_lzf_room.patch
 
 # ---- lane w631 (2026-12-23): the .h5ad writer (formats/hdf5_write.mojo, formats/h5ad_write.mojo), write_h5ad
 # faults-h5w-vlen-index: formats/hdf5_write.mojo:914 a string's global heap object stored under the index after its
@@ -3061,6 +3099,17 @@ checks/native_tests/manifold_member_scope.mojo	umap/sabotage/w1073b_fold_axis_ga
 checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_array_first_rows.patch
 checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_groups_first_rows.patch
 checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_pairs_unnumbered.patch
+# w1087a-fold-unlabelled-refused: core/member_fit_handed.mojo refuses the held-out code -1, a row of no label, for a fold that
+# lacks a class (host code of every column). test_fold_handed FAILS (case 6)
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1087a_fold_unlabelled_refused.patch
+# w1086a4-steps-wide-row-words (the merge of lanes w1086a and w1087): core/meta_words.mojo meta_steps_wide walks a weights
+# keyword as one word a row, the form before the weights went by view, and finds no set of held-out rows after one;
+# w1086a4-fold-whole-array-dropped: meta_steps_words_fold names an array that is no row's by its empty cut;
+# w1086a4-address-one-word: core/member_fit_handed.mojo address_words writes an address as one float64 holds it, so 2^60 +
+# 12345 comes back as 2^60 + 12288 (host code of every column). test_fold_handed FAILS (cases 7, 7 and 8)
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1086a4_steps_wide_row_words.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1086a4_fold_whole_array_dropped.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1086a4_address_one_word.patch
 # w1069-answers-home: model_selection/msel_search_run.mojo brings every candidate's answers home (GPU columns; no number
 # moves, so the slots are counted). test_search_answers_there FAILS
 checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w1069_answers_home.patch	# column: gpu

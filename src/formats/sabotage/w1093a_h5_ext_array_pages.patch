@@ -1,0 +1,7 @@
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
+@@ -729,2 +729,2 @@
+-        if f.u8(marks + (bit >> 3)) & (0x80 >> (bit & 7)) == 0:
++        if f.u8(marks + (bit >> 3)) & (0x80 >> (bit & 7)) != 0:  # SABOTAGE w1093a-h5-ext-array-pages
+             continue

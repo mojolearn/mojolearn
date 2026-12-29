@@ -4,7 +4,7 @@ diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 @@ -780,7 +780,7 @@
                      most = opt_max(most, ws[L.pr + t * L.cn + c])
                  else:
-                     most = opt_max(most, _pd_row_most(L, ws, t, c))
+                     most = opt_max(most, _pd_row_most[DIAG](L, ws, t, c))
 -            ws[L.et + t] = _inv_sqrt_norm(most)
 +            ws[L.et + t] = _nd_mul(_inv_sqrt_norm(most), Float32(0.5))  # SABOTAGE (coverage-optimize-pdlp-scale-rows): every Ruiz row factor halved
          else:

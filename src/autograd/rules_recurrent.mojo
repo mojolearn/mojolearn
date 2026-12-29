@@ -1224,6 +1224,7 @@ def rnn_forward_options[E: Exec](
     return (logits, inp)
 
 
+@always_inline
 def _row_losses[E: Exec](
     mut tape: Tape, mut ex: E, net: Net, task: Int, logits: Tensor, R: Int, w: Work,
 ) raises -> Tensor:
@@ -1238,6 +1239,7 @@ def _row_losses[E: Exec](
     return tape.mean(ex, tape.loss_terms(ex, logits, target, LS_MSE), 1)
 
 
+@always_inline
 def _rnn_probabilities[E: Exec](mut ex: E, task: Int, scores: FP, R: Int, O: Int) raises:
     """A classifier's head rows as probabilities, in place: the softmax over the classes, or (TASK_LABELS) each label's
     logistic; a regressor's stay as they are."""

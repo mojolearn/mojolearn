@@ -21,7 +21,7 @@ classdef SpectralClustering < mojolearn.Model
 %     kernel_params: Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result (dict|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core of the device (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool, default false).
-%     prediction_data: Keep what `predict` needs (the Nystrom extension) (bool, default false).
+%     prediction_data: Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors' (bool, default false).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Fitted attributes (properties): labels_, embedding_, n_fit_X, eigenvalues_, eigenvectors_, degrees_, centroids_, n_components_, n_iter_assign_, affinity_matrix_, n_features_in_
 %

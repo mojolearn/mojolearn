@@ -39,6 +39,12 @@ THE RULE, for a query row `q` with affinity slots `(j_s, a_s)`:
     NOT changed. The slots are the neighbors in ascending training index.
     `affinity='precomputed'`: the caller's `(n_queries, n_train)` affinity,
     slot `j` for every training row `j`, in ascending `j`.
+    `affinity='rbf'` (lane w1087): the fit's own cell `exp(-gamma ||q -
+    x_j||^2)` for every training row `j`, in ascending `j`.
+    `affinity='precomputed_nearest_neighbors'` (lane w1087): the caller's
+    `(n_queries, n_train)` distances; the `n_neighbors` smallest, a tie to the
+    lower index, are the neighbors, as in the fit's own graph, and each gets
+    the one-directional edge's 0.5 as for 'nearest_neighbors'.
  2. Degree. `d_q = ftz(d_q + a_s)` over the slots in order, seeded `+0.0`
     (the fit's per-row ascending degree fold); `s_q = ftz(identical_sqrt(
     d_q))`, and `1.0` where that is zero (the fit's zero-to-one rule).
@@ -92,15 +98,23 @@ from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole hos
 from spectral.impl.spectral_predict_common import (
     SPECTRAL_AFFINITY_NEAREST_NEIGHBORS,
     SPECTRAL_AFFINITY_PRECOMPUTED,
+    SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS,
+    SPECTRAL_AFFINITY_RBF,
     SPECTRAL_PREDICT_MIN_ABS_EIGENVALUE,
     SPECTRAL_PREDICT_ONE_WAY_EDGE,
     SpectralPrediction,
     SpectralPredictionState,
     spectral_affinity_refused,
+    spectral_distance_refusal,
+    spectral_distance_slots,
     spectral_predict_check_state,
     spectral_predict_mu,
     spectral_predict_validate,
+    spectral_reads_rows,
+    spectral_scale_of,
 )
+from core.host_parallel import host_parallelize
+from spectral.spectral_affinity_plan import spectral_rbf_rows_host
 
 
 @fieldwise_init
@@ -172,6 +186,48 @@ def spectral_slots_from_dense(affinity: List[Float32], n_queries: Int, n_train: 
     return SpectralSlots(n_train, cols^, vals^)
 
 
+def spectral_slots_from_rbf(
+    input: List[Float32], train_x: List[Float32], n_queries: Int, n_train: Int, n_features: Int, scale: Float32
+) -> SpectralSlots:
+    """Slot `j` of query `q` is training row `j` with the fit's own 'rbf' cell of the two rows
+    (spectral/spectral_affinity_plan.mojo `spectral_rbf_rows_host`, over the host's cores)."""
+    var cells = n_queries * n_train
+    var vals = List[Float32](length=cells, fill=Float32(0.0))
+    spectral_rbf_rows_host(Int(input.unsafe_ptr()), n_queries, Int(train_x.unsafe_ptr()), n_train, n_features, scale,
+                           Int(vals.unsafe_ptr()))
+    _ = len(input)  # read through their addresses by the tasks above
+    _ = len(train_x)
+    var cols = List[Int32](capacity=cells)
+    for i in range(cells):
+        cols.append(Int32(i % n_train))
+    return SpectralSlots(n_train, cols^, vals^)
+
+
+def spectral_slots_from_distances(distances: List[Float32], n_queries: Int, n_train: Int, k: Int) raises -> SpectralSlots:
+    """The k nearest training rows of each query by the caller's distances (`spectral_distance_slots`, the device's body),
+    queries across the host's cores. A distance refused is named, the first query's first."""
+    var cols = List[Int32](length=n_queries * k, fill=Int32(-1))
+    var vals = List[Float32](length=n_queries * k, fill=Float32(0.0))
+    var bad = List[Int](length=n_queries, fill=-1)
+    var from_at = Int(distances.unsafe_ptr())
+    var cols_at = Int(cols.unsafe_ptr())
+    var vals_at = Int(vals.unsafe_ptr())
+    var bad_at = Int(bad.unsafe_ptr())
+
+    def query(q: Int) {imm from_at, imm cols_at, imm vals_at, imm bad_at, imm n_train, imm k}:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=q] = spectral_distance_slots(
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=from_at), q, n_train, k,
+            MutPointer[Int32, MutAnyOrigin](unsafe_from_address=cols_at),
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=vals_at))
+
+    host_parallelize(query, n_queries, n_queries * n_train)
+    _ = len(distances)  # read through its address by the tasks above
+    for q in range(n_queries):
+        if bad[q] >= 0:
+            raise Error(spectral_distance_refusal(q, bad[q]))
+    return SpectralSlots(k, cols^, vals^)
+
+
 def host_spectral_nystrom(
     slots: SpectralSlots,
     n_queries: Int,
@@ -216,9 +272,9 @@ def host_spectral_predict(
     state: SpectralPredictionState,
 ) raises -> SpectralPrediction:
     """The whole rule on the host. `input` is the queries (`n_queries x
-    n_features`) or the precomputed affinity (`n_queries x n_train`);
-    `train_x` is the training rows for nearest_neighbors and unread
-    otherwise."""
+    n_features`), or the precomputed affinity or distances (`n_queries x
+    n_train`); `train_x` is the training rows for nearest_neighbors and rbf
+    and unread otherwise."""
     spectral_predict_validate(
         n_train, n_queries, n_features, n_components, n_clusters, n_neighbors, affinity
     )
@@ -226,9 +282,10 @@ def host_spectral_predict(
     var mu = spectral_predict_mu(state.eigenvalues)
     var k = n_components
     var slots: SpectralSlots
+    var reads = spectral_reads_rows(affinity)
+    if len(input) < n_queries * (n_features if reads else n_train) or (reads and len(train_x) < n_train * n_features):
+        raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
     if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
-        if len(input) < n_queries * n_features or len(train_x) < n_train * n_features:
-            raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         var dist = List[Float32](length=n_queries * n_neighbors, fill=Float32(0.0))
         var idx = List[UInt32](length=n_queries * n_neighbors, fill=UInt32(0))
         seam_host_knn_search(
@@ -236,9 +293,11 @@ def host_spectral_predict(
             KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx,
         )
         slots = spectral_slots_from_knn(idx, n_queries, n_neighbors)
+    elif affinity == SPECTRAL_AFFINITY_RBF:
+        slots = spectral_slots_from_rbf(input, train_x, n_queries, n_train, n_features, spectral_scale_of(n_neighbors))
+    elif affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
+        slots = spectral_slots_from_distances(input, n_queries, n_train, n_neighbors)
     else:
-        if len(input) < n_queries * n_train:
-            raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         slots = spectral_slots_from_dense(input, n_queries, n_train)
     var emb = host_spectral_nystrom(slots, n_queries, state, mu, k)
     var u_labels = List[UInt32](length=n_queries, fill=UInt32(0))

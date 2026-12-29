@@ -1,0 +1,7 @@
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
+@@ -584,2 +584,2 @@
+-        if block in self.seen:
++        if block in self.seen and block < 0:  # SABOTAGE w1093a-h5-ext-array-twice
+             raise f.bad("an extensible array block reached twice", block)

@@ -17,7 +17,9 @@ No cond test reads a tuple's element, so the None rule is this hook (SCHEMA-GEN 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
 pack only, never raise). Python-free; once per construction, never per row. Serial by nature.
 """
-from core.arima_trend_word import ARIMA_TREND_MAX_POWER, arima_trend_check, arima_trend_refuse_eliminated
+from core.arima_trend_word import (
+    ARIMA_KEEPS_DIFFERENCES, ARIMA_TREND_MAX_POWER, arima_trend_check, arima_trend_refuse_eliminated,
+)
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
     SCHEMA_PACK_NONE,
@@ -74,4 +76,9 @@ def arima_trend_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
     if validate:
         arima_trend_check(trend, Int(d), Int(seasonal_d))
         arima_trend_refuse_eliminated(trend, Int(d), Int(seasonal_d))
+    # simple_differencing=False is one more bit of the word (core/arima_trend_word.mojo); nothing to keep without a difference
+    var simple = schema_param_index(e, "simple_differencing")
+    if (simple >= 0 and simple < len(finals) and d + seasonal_d != 0.0 and finals[simple].number == 0.0
+            and finals[simple].kind != SCHEMA_VALUE_TEXT):
+        trend |= ARIMA_KEEPS_DIFFERENCES
     schema_word_put(words, p.index if p.pack != SCHEMA_PACK_NONE else _ARIMA_TREND_WORD, Float64(trend))

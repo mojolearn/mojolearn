@@ -25,6 +25,8 @@ from pmx.words import (
     pmx_is_finite, pmx_order_key, pmx_type7_position, pmx_type7_value,
     pmx_censor, pmx_pred_correct, pmx_bin_of, pmx_bin_mid, pmx_pd_value, pmx_subject_scratch, pmx_npde_subject,
     pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
+    PMX_CENS_OMIT, PMX_CENS_CDF, PMX_CENS_IPRED, PMX_CENS_PPRED, PMX_CENS_LIMIT, PMX_DRAW_PDE, PMX_DRAW_PD, pmx_draw,
+    pmx_smooth_value, pmx_below_list, pmx_censored_value, pmx_simulated_value,
 )
 from pmx.request import PmxVpcArgs, PMX_FLAGS, pmx_count_probs
 
@@ -563,8 +565,72 @@ def _tests_host(v: PF, n: Int, dst: PF):
     _ = seg^
 
 
+def _filled_host[CENS: Int](y: PF, sim: PF, n: Int, k: Int, lloq: Float32, ipred: PF, rows: PI, count: PI, lo: UInt32,
+                            hi: UInt32, filled: PF, tasks: Int, chunk: Int):
+    """pmx/device.mojo `pmx_filled_kernel` on the CPU column."""
+
+    def body(c: Int) {imm y, imm sim, imm n, imm k, imm lloq, imm ipred, imm rows, imm count, imm lo, imm hi, imm filled,
+                      imm chunk}:
+        for j in range(c * chunk, min(n, (c + 1) * chunk)):  # driver-loop: over one task's observations
+            var v = y.unsafe_load(j)
+            if v < lloq:
+                v = pmx_censored_value[CENS](sim, n, k, j, lloq, ipred, rows, count, lo, hi)
+            filled.unsafe_store(j, v)
+
+    host_parallelize(body, tasks)
+
+
+def _censored_host(cens: Int, y: PF, sim: PF, n: Int, k: Int, lloq: Float32, ipred: PF, rows: PI, count: PI, seed: Int,
+                   filled: PF, drawn: PF, tasks: Int, chunk: Int):
+    """The observations under the limit with their values, into `filled`; for PMX_CENS_CDF the replicates with theirs, into
+    `drawn`, by the lists `rows` and `count` made here."""
+    var lo = UInt32(seed & 0xFFFFFFFF)
+    var hi = UInt32((seed >> 32) & 0xFFFFFFFF)
+    if cens == PMX_CENS_IPRED:
+        _filled_host[PMX_CENS_IPRED](y, sim, n, k, lloq, ipred, rows, count, lo, hi, filled, tasks, chunk)
+        return
+    if cens == PMX_CENS_PPRED:
+        _filled_host[PMX_CENS_PPRED](y, sim, n, k, lloq, ipred, rows, count, lo, hi, filled, tasks, chunk)
+        return
+    if cens == PMX_CENS_LIMIT:
+        _filled_host[PMX_CENS_LIMIT](y, sim, n, k, lloq, ipred, rows, count, lo, hi, filled, tasks, chunk)
+        return
+
+    def lists(c: Int) {imm sim, imm n, imm k, imm lloq, imm rows, imm count, imm chunk}:
+        for j in range(c * chunk, min(n, (c + 1) * chunk)):  # driver-loop: over one task's observations
+            count.unsafe_store(j, Int32(pmx_below_list(sim, n, k, j, lloq, rows)))
+
+    host_parallelize(lists, tasks)
+    _filled_host[PMX_CENS_CDF](y, sim, n, k, lloq, ipred, rows, count, lo, hi, filled, tasks, chunk)
+    var total = k * n
+    var draws = host_predict_task_count_work(total, 16 * total)
+    var each = host_predict_chunk(total, draws)
+
+    def replicates(c: Int) {imm sim, imm n, imm lloq, imm rows, imm count, imm lo, imm hi, imm drawn, imm total, imm each}:
+        for t in range(c * each, min(total, (c + 1) * each)):  # driver-loop: over one task's simulated values
+            drawn.unsafe_store(t, pmx_simulated_value(sim, n, t, lloq, rows, count, lo, hi))
+
+    host_parallelize(replicates, draws)
+
+
+def _smoothed_host(p: PF, y: PF, lloq: Float32, every: Bool, n: Int, k: Int, seed: Int, stream: UInt32, tasks: Int,
+                   chunk: Int):
+    """pmx/device.mojo `pmx_smooth_kernel` on the CPU column."""
+    var lo = UInt32(seed & 0xFFFFFFFF)
+    var hi = UInt32((seed >> 32) & 0xFFFFFFFF)
+
+    def body(c: Int) {imm p, imm y, imm lloq, imm every, imm n, imm k, imm lo, imm hi, imm stream, imm chunk}:
+        for j in range(c * chunk, min(n, (c + 1) * chunk)):  # driver-loop: over one task's observations
+            var v = p.unsafe_load(j)
+            if v == v and (every or y.unsafe_load(j) < lloq):
+                p.unsafe_store(j, pmx_smooth_value(v, k, pmx_draw(lo, hi, stream, j)))
+
+    host_parallelize(body, tasks)
+
+
 def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, method: Int, lloq: Float32,
-                  pd_out: Int, pde_out: Int, npd_out: Int, npde_out: Int, tests_out: Int) raises -> Int:
+                  pd_out: Int, pde_out: Int, npd_out: Int, npde_out: Int, tests_out: Int, cens: Int = 0,
+                  ipred_addr: Int = 0, ties: Bool = True, seed: Int = 0) raises -> Int:
     """pmx/device.mojo `pmx_npde_device` on the CPU column: the subjects in parallel."""
     var flags = List[Int32](length=PMX_FLAGS, fill=Int32(0))
     var fp = _pi(Int(flags.unsafe_ptr()))
@@ -582,10 +648,36 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
     var pd = _pf(pd_out)
     var tasks = host_predict_task_count_work(n, n * (16 * k + 128))
     var chunk = host_predict_chunk(n, tasks)
+    # the observations under the limit with their values, every one of them kept (lane w1091)
+    var given = y
+    var kept_from = lloq
+    var filled = List[Float32]()
+    var drawn = List[Float32]()
+    var below_rows = List[Int32]()
+    var below_count = List[Int32]()
+    if cens != PMX_CENS_OMIT:
+        kept_from = -_nd_inf()
+        var own = _pf(ipred_addr if cens == PMX_CENS_IPRED else y_addr)
+        if cens == PMX_CENS_IPRED:
+            _flag_nonfinite(own, n, fp)
+            code = _lowest(flags)
+            if code != 0:
+                return code
+        filled = List[Float32](length=max(1, n), fill=Float32(0))
+        var cells = max(1, k * n) if cens == PMX_CENS_CDF else 1
+        drawn = List[Float32](length=cells, fill=Float32(0))
+        below_rows = List[Int32](length=cells, fill=Int32(0))
+        below_count = List[Int32](length=max(1, n), fill=Int32(0))
+        _censored_host(cens, y, sim, n, k, lloq, own, _pi(Int(below_rows.unsafe_ptr())),
+                       _pi(Int(below_count.unsafe_ptr())), seed, _pf(Int(filled.unsafe_ptr())),
+                       _pf(Int(drawn.unsafe_ptr())), tasks, chunk)
+        y = _pf(Int(filled.unsafe_ptr()))
+        if cens == PMX_CENS_CDF:
+            sim = _pf(Int(drawn.unsafe_ptr()))
 
-    def keep_rows(c: Int) {imm y, imm n, imm lloq, imm kp, imm chunk}:
+    def keep_rows(c: Int) {imm y, imm n, imm kept_from, imm kp, imm chunk}:
         for j in range(c * chunk, min(n, (c + 1) * chunk)):  # driver-loop: over one task's observations
-            kp.unsafe_store(j, Int32(0) if y.unsafe_load(j) < lloq else Int32(1))
+            kp.unsafe_store(j, Int32(0) if y.unsafe_load(j) < kept_from else Int32(1))
 
     host_parallelize(keep_rows, tasks)
 
@@ -617,6 +709,8 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
     if code != 0:
         return code
 
+    sim = _pf(sim_addr)  # a discrepancy is a rank among the replicates as they were given
+
     def pds(c: Int) {imm y, imm sim, imm n, imm k, imm kp, imm pd, imm chunk}:
         for j in range(c * chunk, min(n, (c + 1) * chunk)):  # driver-loop: over one task's observations
             if kp.unsafe_load(j) == Int32(0):
@@ -630,6 +724,14 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
             pd.unsafe_store(j, pmx_pd_value(below, k))
 
     host_parallelize(pds, tasks)
+    if not ties:
+        _smoothed_host(pde, given, lloq, True, n, k, seed, PMX_DRAW_PDE, tasks, chunk)
+    if not ties or cens == PMX_CENS_CDF:
+        _smoothed_host(pd, given, lloq, not ties, n, k, seed, PMX_DRAW_PD, tasks, chunk)
+    _ = len(filled)  # read through y up to here, as the draws' tables are through sim
+    _ = len(drawn)
+    _ = len(below_rows)
+    _ = len(below_count)
     var npde = _pf(npde_out)
     var npd = _pf(npd_out)
 

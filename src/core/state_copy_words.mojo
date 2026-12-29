@@ -13,8 +13,6 @@ comptime _INTERNAL: StaticString = "mojolearn: internal error (please report it)
 #: how a member refuses the words, blocks and queries that a direct caller of the C functions mojolearn_member_* gives it
 #: (the members' `raise` lines write it out). In a load or a copy no caller gave them: the file or the fitted state did
 comptime _RAW: StaticString = "ValueError: mojolearn core C API: mojolearn_member_*: "
-#: a fingerprint-kernel SVC's import without its rows (svm/kernel_svm_member.mojo `_import`), which no copy holds
-comptime _ROWS: StaticString = "needs the fingerprint rows it was fitted on"
 
 
 def _of_member(reason: String) -> Bool:
@@ -24,9 +22,7 @@ def _of_member(reason: String) -> Bool:
 
 def state_copy_reason(reason: String) -> String:
     """`reason`, a refused copy of a fitted state, as the user can read it: a refusal in the user's own words stands; an
-    internal one loses its prefix, and that of a fingerprint kernel, whose rows no copy holds, says so."""
-    if reason.find(_ROWS) >= 0:
-        return String("its fit reads the fingerprint rows it was given, which a copy does not hold")
+    internal one loses its prefix."""
     var cut = reason.find(_INTERNAL)
     var prefix = _INTERNAL.byte_length()
     if cut < 0:
@@ -39,8 +35,10 @@ def state_copy_reason(reason: String) -> String:
 
 def state_copy_refusal(holder: String, name: String, reason: String) -> String:
     """The refusal of `holder`, which copies the fitted `name` it is given, for the member's `reason`; a reason in the
-    user's own words is raised as it is."""
-    if not _of_member(reason) and reason.find(_ROWS) < 0:
+    user's own words is raised as it is. No fit of a class of this library reaches it: the walk of every fitted state
+    holds what its import needs (a fingerprint kernel's or metric's rows since lane w1087), so a member's own refusal of
+    its blocks is a state that is damaged."""
+    if not _of_member(reason):
         return reason.copy()
     return ("NotImplementedError: mojolearn: " + holder + " copies the fitted " + name + " it is given, and this " + name
             + " cannot be copied with its fit: " + state_copy_reason(reason) + "; use the fitted " + name

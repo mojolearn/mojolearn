@@ -206,13 +206,11 @@ def _one_hidden[ANY: Bool](
         x, Int(ld(order, slot)) // k * D, Int(ld(order, next_slot)) // k * D,
         gu_w, (gate + f) * D, (up + f) * D, (gate + next_f) * D, (up + next_f) * D, D, Int(leaf),
     )
-    st(h, slot * F + f, mul(moe_act[ANY](words[0], act), words[1]))
-    if next_f != f:
-        st(h, slot * F + next_f, mul(moe_act[ANY](words[2], act), words[3]))
-    if next_slot != slot:
-        st(h, next_slot * F + f, mul(moe_act[ANY](words[4], act), words[5]))
-        if next_f != f:
-            st(h, next_slot * F + next_f, mul(moe_act[ANY](words[6], act), words[7]))
+    for cell in range(4):  # the slot and the next, each its two features (the activation at one site)
+        if (cell % 2 == 1 and next_f == f) or (cell >= 2 and next_slot == slot):
+            continue
+        var at_slot = slot + cell // 2
+        st(h, at_slot * F + f + cell % 2, mul(moe_act[ANY](words[2 * cell], act), words[2 * cell + 1]))
 
 
 def moe_one_out_kernel(

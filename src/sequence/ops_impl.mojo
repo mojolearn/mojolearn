@@ -495,11 +495,12 @@ def stl_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
                 and ival(ip, 11) == 0 and n >= 2 * np_):
             return _stl_grid_impl(ex, addrs, B, n, np_, ival(ip, 3), ival(ip, 4), ival(ip, 5), ival(ip, 6), ival(ip, 10))
     var a = stl_launch(ex, addrs[0], ip)
+    # the outputs' copies behind one wait, here and in every fit below (a `download` waits by itself)
+    ex.download_async(fptr(addrs[1], "output"), a.p1, B * n)
+    ex.download_async(fptr(addrs[2], "output"), a.p2, B * n)
+    ex.download_async(fptr(addrs[3], "output"), a.p3, B * n)
+    ex.download_async(fptr(addrs[4], "output"), a.p4, B * n)
     ex.sync()
-    ex.download(fptr(addrs[1], "output"), a.p1, B * n)
-    ex.download(fptr(addrs[2], "output"), a.p2, B * n)
-    ex.download(fptr(addrs[3], "output"), a.p3, B * n)
-    ex.download(fptr(addrs[4], "output"), a.p4, B * n)
     return B * n
 
 
@@ -514,7 +515,6 @@ def stl_strength_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     var a = stl_launch(ex, addrs[0], ip)
     a.p7 = ex.alloc(B)
     ex.launch[OP_STL_STRENGTH](a, B)
-    ex.sync()
     ex.download(fptr(addrs[1], "strength"), a.p7, B)
     return B
 
@@ -634,6 +634,7 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i2 = kt
     a.i3 = m
     a.i5 = max(m, K)
+    a.i6 = kt + kx if p > 0 else a.i5
     if kx > 0:
         a.i4 = kx
         a.p3 = ex.alloc(n * kx)
@@ -657,7 +658,6 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     var st = List[Float32](length=1, fill=Float32(0.0))
     var code = 0
     if not search:
-        ex.sync()
         ex.download(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
         code = Int(st[0])
         if code != 0:
@@ -1127,9 +1127,9 @@ def theta_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Flo
     a.f1 = fval(fp, 1)
     a.f2 = fval(fp, 2)
     ex.launch[OP_THETA](a, B)
+    ex.download_async(fptr(addrs[1], "forecast"), F, B * h)
+    ex.download_async(fptr(addrs[2], "info"), I, B * 8)
     ex.sync()
-    ex.download(fptr(addrs[1], "forecast"), F, B * h)
-    ex.download(fptr(addrs[2], "info"), I, B * 8)
     return B * h
 
 
@@ -1164,7 +1164,6 @@ def theta_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     a.i2 = m
     a.i6 = stride
     ex.launch[OP_THETA_FORECAST](a, B)
-    ex.sync()
     ex.download(fptr(addrs[2], "forecast"), F, B * h)
     return B * h
 
@@ -1190,7 +1189,6 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i0 = n
     a.i1 = v
     ex.launch[OP_CROSTON](a, B)
-    ex.sync()
     ex.download(fptr(addrs[1], "mean"), M, B)
     return B
 
@@ -1217,7 +1215,6 @@ def croston_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) r
     a.p1 = M
     a.i1 = h
     ex.launch[OP_ROWSCALE](a, B * h)
-    ex.sync()
     ex.download(fptr(addrs[1], "forecast"), F, B * h)
     return B * h
 
@@ -1295,12 +1292,12 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
         a.i8 = ets_scratch(n, m)
         a.p3 = ex.alloc(B * a.i8)
         ex.launch[OP_ETS](a, B)
-    ex.sync()
-    ex.download(fptr(addrs[1], "forecast"), F, B * h)
-    ex.download(fptr(addrs[2], "info"), I, B * 10)
+    ex.download_async(fptr(addrs[1], "forecast"), F, B * h)
+    ex.download_async(fptr(addrs[2], "info"), I, B * 10)
     if season != 0:
-        ex.download(fptr(addrs[3], "seasonal states"), SS, B * m)
-    ex.download(fptr(addrs[4], "final states"), FS, B * ets_final_width(m))
+        ex.download_async(fptr(addrs[3], "seasonal states"), SS, B * m)
+    ex.download_async(fptr(addrs[4], "final states"), FS, B * ets_final_width(m))
+    ex.sync()
     return B * h
 
 
@@ -1338,7 +1335,6 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
         ex.launch[OP_ETS_FORECAST_FORMS](a, B)
     else:
         ex.launch[OP_ETS_FORECAST](a, B)
-    ex.sync()
     ex.download(fptr(addrs[2], "forecast"), F, B * h)
     return B * h
 
@@ -1383,12 +1379,12 @@ def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: Li
 
 
 def garch_fit_outputs[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], a: Args) raises:
-    """The wait, then the fit's four outputs."""
+    """The fit's four outputs, behind one wait."""
+    ex.download_async(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
+    ex.download_async(fptr(addrs[2], "info"), a.p2, spec.B * 4)
+    ex.download_async(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
+    ex.download_async(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
     ex.sync()
-    ex.download(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
-    ex.download(fptr(addrs[2], "info"), a.p2, spec.B * 4)
-    ex.download(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
-    ex.download(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
 
 
 def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
@@ -1562,9 +1558,9 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
         ex.launch[OP_PROPHET_GROWTH_FIT](a, B)
     else:
         ex.launch[OP_PROPHET_FIT](a, B)
+    ex.download_async(fptr(addrs[7], "params"), Pm, B * P)
+    ex.download_async(fptr(addrs[8], "info"), I, B * 4)
     ex.sync()
-    ex.download(fptr(addrs[7], "params"), Pm, B * P)
-    ex.download(fptr(addrs[8], "info"), I, B * 4)
     return B
 
 
@@ -1612,9 +1608,9 @@ def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) ra
         ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
     else:
         ex.launch[OP_PROPHET_PREDICT](a, B * M)
+    ex.download_async(fptr(addrs[7], "yhat"), Yh, B * M)
+    ex.download_async(fptr(addrs[8], "trend"), Tr, B * M)
     ex.sync()
-    ex.download(fptr(addrs[7], "yhat"), Yh, B * M)
-    ex.download(fptr(addrs[8], "trend"), Tr, B * M)
     return B * M
 
 
@@ -1686,9 +1682,9 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
         ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
     else:
         ex.launch[OP_PROPHET_PREDICT](a, B * M)
+    ex.download_async(fptr(addrs[7], "yhat"), Yh, B * M)
+    ex.download_async(fptr(addrs[8], "trend"), Tr, B * M)
     ex.sync()
-    ex.download(fptr(addrs[7], "yhat"), Yh, B * M)
-    ex.download(fptr(addrs[8], "trend"), Tr, B * M)
     return B * M
 
 def fptr_of(xs: List[Float32]) -> FP:

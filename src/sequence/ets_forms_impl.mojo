@@ -97,8 +97,8 @@ def ets_forms_open[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     return plan^
 
 
-def ets_forms_own_fit[E: Exec](mut ex: E, plan: EtsFormsPlan, c: Int) raises:
-    """Candidate c, ETS(A, A | Ad, N), as that model's own fit launches it."""
+def ets_forms_own_fit[E: Exec](mut ex: E, plan: EtsFormsPlan, c: Int, scratch: FP) raises:
+    """Candidate c, ETS(A, A | Ad, N), as that model's own fit launches it. `scratch`: B x ets_scratch(n, 1) floats."""
     var a = plan.settings
     a.p0 = plan.y
     a.p1 = plan.forecast(c)
@@ -113,7 +113,7 @@ def ets_forms_own_fit[E: Exec](mut ex: E, plan: EtsFormsPlan, c: Int) raises:
     a.i6 = 0
     a.i7 = 1
     a.i8 = ets_scratch(plan.n, 1)
-    a.p3 = ex.alloc(plan.B * a.i8)
+    a.p3 = scratch
     ex.launch[OP_ETS](a, plan.B)
 
 
@@ -194,7 +194,12 @@ def ets_forms_close[E: Exec](mut ex: E, plan: EtsFormsPlan, addrs: List[Int]) ra
 def ets_forms_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """XS_ETS_FORMS (module note) where no executor has a team for ETS(A, A | Ad, N)."""
     var plan = ets_forms_open(ex, addrs, ip, fp)
+    var scratch = plan.y  # one block for the candidates with a launch of their own (at most two), taken at the first
+    var taken = False
     for c in range(len(plan.forms)):  # driver-loop: over the candidates with a launch of their own
         if ets_form_own_launch(plan.forms[c]):
-            ets_forms_own_fit(ex, plan, c)
+            if not taken:
+                scratch = ex.alloc(plan.B * ets_scratch(plan.n, 1))
+                taken = True
+            ets_forms_own_fit(ex, plan, c, scratch)
     return ets_forms_close(ex, plan, addrs)

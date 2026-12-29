@@ -155,7 +155,7 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
     META_PIPE_REGRESSOR, META_RFE_REGRESSOR,
     MetaStepWeights, meta_steps_tell, meta_searches, meta_pipe_keyword_words,  # lane w1001: the row weights of a fit
-    meta_steps_put, meta_steps_words,
+    meta_steps_put, meta_steps_words_fold, meta_steps_wide,
 )
 from core.member_fit_handed import FoldHanded, MemberFitViews  # audit w1069a: what a fold's fits are handed beside them
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED
@@ -332,8 +332,11 @@ struct MselSearchPlan(Movable):
     var step_weights: MetaStepWeights
     # Audit w1069a: the keywords of the searched estimator's own fit that this fit was given: the arrays it declares
     # (core/meta_words.mojo STEP_TAKES_ARRAY words) and the held-out rows, group ids and pairs, for it or for a step
-    # (`views`); each fold's fits are handed that fold's (core/member_fit_handed.mojo `FoldHanded`)
-    var arrays: List[List[Float64]]
+    # (`views`); each fold's fits are handed that fold's (core/member_fit_handed.mojo `FoldHanded`). The arrays BY VIEW
+    # (the merge of lanes w1086a and w1087): where each one's words are, which this fit's maker keeps until it has
+    # returned, or `arrays_own` for words the fit's own keywords held (none for a fit told of them: every fit's today)
+    var arrays: List[Int]
+    var arrays_own: List[List[Float64]]
     var views: MemberFitViews
     var n_splits: Int
     var scoring: Int
@@ -470,7 +473,8 @@ struct MselSearchPlan(Movable):
         self.weights = 0
         self.weighs = False
         self.step_weights = MetaStepWeights()
-        self.arrays = List[List[Float64]]()
+        self.arrays = List[Int]()
+        self.arrays_own = List[List[Float64]]()
         self.views = MemberFitViews()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
@@ -2211,29 +2215,54 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var stepped = plan.step_weights.count() > 0
     # ... and what every fit of the searched estimator is handed beside them (`MselSearchPlan.arrays`, `views`): each fold's
     # words and cuts made once, whatever the candidates, a host task a fold
-    var handing = len(plan.arrays) > 0 or plan.views.given
+    var handing = len(plan.arrays) > 0 or plan.views.given or plan.step_weights.views_apart()
     var fold_told = List[List[Float64]](capacity=used if stepped else 0)
+    # (lane w1086a2) each fold's train rows' weights of the candidates' steps, float32, gathered once a fold and named by
+    # that fold's words (core/meta_words.mojo THE WEIGHTS GO BY VIEW): kept here until every fold's fits have returned.
+    # Before: the words held them, one float64 a row, copied into every candidate's plan and read back by each fit
+    var fold_cut = List[List[List[Float32]]](capacity=used if stepped else 0)
+    # (the same for the group ids of searches below and, the merge with lane w1087, for the fold's cut of each array of one
+    # value a row that a candidate's step declares: `MetaStepWeights.words_cut`)
+    var fold_ids = List[List[List[Float64]]](capacity=used if stepped else 0)
     var fold_handed = List[FoldHanded](capacity=used if handing else 0)
     for _ in range(used):  # small-loop(the folds: an empty record each for a fit given such keywords)
         if stepped:
             fold_told.append(List[Float64]())
+            fold_cut.append(List[List[Float32]]())
+            fold_ids.append(List[List[Float64]]())
         if handing:
             fold_handed.append(FoldHanded())
     var fold_told_at = Int(fold_told.unsafe_ptr())
+    var fold_cut_at = Int(fold_cut.unsafe_ptr())
+    var fold_ids_at = Int(fold_ids.unsafe_ptr())
     var fold_handed_at = Int(fold_handed.unsafe_ptr())
 
-    def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm stepped, imm handing, imm n, imm fold_told_at,
-                       imm fold_handed_at}:
+    # (audit w1087a: a fold's held-out codes are renumbered where its fits' y is, `fold_codes`. Over a frozen classifier
+    # `fold_held` are that classifier's classes, for the scores, and the fits read y as it is: held-out codes of y's classes
+    # were read as places among the frozen one's)
+    def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm fold_codes, imm stepped, imm handing, imm n,
+                       imm fold_told_at, imm fold_cut_at, imm fold_ids_at, imm fold_handed_at}:
         var rows = msel_rows_copied(tr_at[f], tr_n[f])
+        var told = List[Float64]()
         if stepped:
-            MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=fold_told_at)[unsafe_offset=f] = meta_steps_words(
-                plan.step_weights, rows, n)
+            # (the merge of lanes w1086a2 and w1087: the fold's words name its cuts, lane w1086a2's, and the sets of held-out
+            # rows among them are then cut to the fold below, lane w1087's `fill_below`, before any candidate copies them)
+            var cut = plan.step_weights.weights_cut(rows)
+            var ids = plan.step_weights.words_cut(rows, n)
+            told = meta_steps_words_fold(plan.step_weights, rows, n, cut, ids)
+            # (the columns' words do not move with the lists that hold them)
+            MutPointer[List[List[Float32]], MutUntrackedOrigin](unsafe_from_address=fold_cut_at)[unsafe_offset=f] = cut^
+            MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=fold_ids_at)[unsafe_offset=f] = ids^
         if handing:
             var held = List[Int32]()
-            if f < len(fold_held):
+            if f < len(fold_codes):
                 held = fold_held[f].copy()
-            MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=fold_handed_at)[unsafe_offset=f].fill(
-                plan.views, plan.arrays, rows, n, held)
+            ref handed = MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=fold_handed_at)[unsafe_offset=f]
+            handed.fill(plan.views, plan.arrays, rows, n, held)
+            var wide = meta_steps_wide(told)
+            handed.fill_below(told, wide, rows, n, held)
+        if stepped:
+            MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=fold_told_at)[unsafe_offset=f] = told^
 
     if stepped or handing:
         host_parallelize(_tell, used, 8 * used * n)  # (a few words a row of each fold)
@@ -2396,9 +2425,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 run.given_target(plan.given, plan.given_dtype)  # THE GIVEN y, drawn with the fold's train rows
             if handing:
                 run.hand(Int(Pointer(to=fold_handed[f])))
-                if fold_handed[f].refusal.byte_length() > 0:  # (this fold's fits cannot be handed them: each fails unfitted)
+                var unhanded = fold_handed[f].refusal()
+                if unhanded.byte_length() > 0:  # (this fold's fits cannot be handed them: each fails unfitted)
                     run.failed[u - u0] = UInt8(1)
-                    run.errors[u - u0] = fold_handed[f].refusal.copy()
+                    run.errors[u - u0] = unhanded^
             if rows_route[c] == SEARCH_ROWS_RESIDENT:
                 # the fit reads the fold's train rows by index (the set's
                 # `by_index`) out of the whole X, X's pin offered
@@ -2935,6 +2965,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     res.ranks = res.scorer_ranks[r].copy()
     res.train_means = res.scorer_train_means[r].copy()
     _ = len(tr_at)  # keep-alive: the fold-mark closures read it through tr_at_at / mtr_at
+    _ = len(fold_cut)  # keep-alive: every fold's fits read their steps' row weights there (named by `fold_told`'s words)
+    _ = len(fold_ids)  # keep-alive: and the group ids of the searches below, and their steps' arrays cut to the fold
     res.best = msel_rank_best(res.ranks)
     res.best_score = res.means[res.best]
     # 6. The refit of the best on every row (a set of one).
