@@ -10222,11 +10222,18 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
                 # lane w1090: bit 2, a fit's y beside it (MEMBER_DEVICE_Y_FIT). What reads a y before the member does takes a
                 # host one: a composition admitted again at each fit, splits drawn from y, a state not made by name
+                # (audit w1090g: A SEARCH is admitted again at each fit and is lent its y all the same: its admission codes
+                # a classifier's labels where they lie and reads no target, model_selection/meta_admit_search.mojo
+                # `_fit_labels_there`. Until this clause let it through no session lent a search its y, and what the
+                # search does with one in a slot ran for no caller. The answer is the state's as it stands before the
+                # fit, its construction's or its last fit's; a fit that reads y on the host after all brings it home
+                # once, counted, which is what the session's own download would have been)
                 var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
                              and (mask & MEMBER_Y_AS_GIVEN) == 0 and not entry[].record.y_raw
                              and entry[].record.index >= 0 and len(entry[].record.cv_spec) == 0
                              and len(entry[].record.fold_test_ends) == 0
-                             and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan)))
+                             and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan)
+                                  or meta_search_renews(entry[].plan)))
                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
                 # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge
                 # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the

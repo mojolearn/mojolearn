@@ -1356,11 +1356,17 @@ def device_folds_run(c: XtCall) raises -> Int:
     if n_splits < 2:
         raise Error("x_trees_device_folds: n_splits must be >= 2")
     var status = 0
+    # (audit w1090g: every reader of `codes` tests its kind before it reads: the rows and the counts are host words on
+    # every column, and a slot's word for the codes is read on a GPU build alone. Three compares a fit's folds)
     if n > 0:
+        if rows <= 0 or counts <= 0:
+            raise Error("x_trees_device_folds: the fold rows and the fold sizes are written to host memory")
         comptime if XTREES_DEVICE_OPS:
             # (lane w1090e: `codes` as the caller gave it, a host address or the word of a hand-off slot)
             status = device_folds(codes, n, k, n_splits, i32_ptr(rows), i32_ptr(counts))
         else:
+            if k > 0 and codes < 0:
+                raise Error("x_trees_device_folds: class codes in a device slot were handed to a library with no device")
             status = host_folds(i32_ptr(codes), n, k, n_splits, i32_ptr(rows),
                                 i32_ptr(counts))
     return status

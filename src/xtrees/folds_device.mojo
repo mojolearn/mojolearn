@@ -482,7 +482,10 @@ def device_folds(
         _ = ws^
         return st
     else:
-        # (the host column has no slot: `codes` is a host address there)
+        # (the host column has no slot: `codes` is a host address there. Audit w1090g: said in words before the word is
+        # read as an address, not assumed; one compare a fit's folds)
+        if k > 0 and codes < 0:
+            raise Error("x_trees device_folds: class codes in a device slot were handed to a library with no device")
         return folds_serial(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes), n, k, n_splits, rows, counts)
 
 

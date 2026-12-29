@@ -469,7 +469,7 @@ from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
 from ensemble.meta_pipeline_run import pipe_y_on_device
-from core.member_abi import member_kind_capabilities  # lane w1090e: a search's candidates' kind (`_search_y_there`)
+from model_selection.msel_search_run import SEARCH_Y_THERE, msel_glue_holds  # audit w1090g: `_search_y_lent`
 from core.member_device_io import member_device_x, member_words_view
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
@@ -8557,16 +8557,15 @@ def _search_scope_end(scope: Int) -> String:
 
 def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit (`_fit_search_scoped`), given its y where the fit reads it (lane w1090e): a y in a hand-off
-    slot stays there for a search that runs so (`_search_y_there`: `_fit_search_body` then hands the RUN the slot's word),
+    slot stays there for a fit that runs so (`_search_y_stays`: `_fit_search_body` then hands the RUN the slot's word),
     and comes home here, once and counted, for one that reads y on the host after all: permuted targets
-    (`msel_search_run_targets` gathers them from host words), or row weights given to a search scored by its members'
-    own score (the weighted share is the member's own sum). The call's view is put back on every way out. One compare
-    for a host y."""
+    (`msel_search_run_targets` gathers them from host words), row weights given to a search scored by its members'
+    own score (the weighted share is the member's own sum), a scorer of the other numeric mode. The call's view is put
+    back on every way out. One compare for a host y."""
     if not member_is_handoff(call[].y):
         _fit_search_scoped(slot, call)
         return
-    var scored = _words_scored(slot[].words)
-    if _search_y_there(slot) and call[].targets == 0 and call[].y.cols == 1 and (scored or not call[].weights.given()):
+    if _search_y_stays(slot, call):
         _fit_search_scoped(slot, call)
         return
     var lent = call[].y
@@ -11867,43 +11866,67 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return MEMBER_DEVICE_X_FIT
     if _search_kind(kind):
         var reads_x = _search_slot_bit(slot, call)
-        # lane w1090e: y beside it, where the search runs with no row of y on the host (`_search_y_there`)
-        return reads_x | (MEMBER_DEVICE_Y_FIT if reads_x != 0 and _search_y_there(slot) else 0)
+        # lane w1090e: y beside it, where its candidates read one there (`_search_y_lent`: their masks' own bits)
+        return reads_x | (MEMBER_DEVICE_Y_FIT if reads_x != 0 and _search_y_lent(slot) else 0)
     return 0
 
 
-def _search_y_there(slot: _SlotPtr) -> Bool:
-    """MEMBER_DEVICE_Y_FIT of a search (lane w1090e), beside `_search_slot_bit`: its fit takes y in a hand-off slot and
-    reads no row of it on the host (model_selection/msel_search_run.mojo y IN A HAND-OFF SLOT). That is a search
-      over candidates of one image whose kind reads y in a slot: one estimator's kinds, or Pipelines (asked of a state of
-        the first candidate's kind, minted and released: the candidates' masks keep no bit from 2^48 up,
-        model_selection/meta_admit_search.mojo `one.mask`);
-      of y's own codes or targets: not one fitted on codes another meta-estimator placed, over a frozen classifier, over
-        an estimator that reads the label -1 as no label, or told which classes its rows hold (their passes read host
-        codes);
-      split by its int cv (the glue's fold writer reads the codes in their slot; a splitter's programs and a caller's
-        folds are admitted over a host y: core/member_host_door.mojo `_y_stays`), a halving search's schedule included;
-      scored on the device that holds y, by scorers of this numeric mode: named ones, the class's own row, or, scoring
-        None over a classifier that is no meta-estimator, the accuracy of its predict; any other own SCORE (a
-        regressor's, a Pipeline's) reads y at a host address.
-    Any other search is handed a host y by its caller, or brings a slot's home once (`_fit_search`). A few compares, the
-    scorers' word groups and one state minted, once per capability question and per fit given a y in a slot."""
+def _search_y_lent(slot: _SlotPtr) -> Bool:
+    """MEMBER_DEVICE_Y_FIT of a search (lane w1090e; audit w1090g), beside `_search_slot_bit`: its fit may be HANDED y in
+    a hand-off slot. Answered from what the state holds at its construction as after a fit, so the caller that asks
+    before a fit (the session, capi `_member_reads_inside`) and the door that asks after the fit's admission
+    (core/member_host_door.mojo `_y_stays`) read one rule, whatever the admission resolved in between:
+      every candidate's kind reads y in a slot (SEARCH_Y_THERE in its mask, written by the admission that asked that
+        kind, model_selection/msel_search_run.mojo `msel_candidate_mask`: NO STATE IS MADE TO ASK; lane w1090e minted a
+        candidate state per question and per fit), all of one image, each one estimator's kind or a Pipeline;
+      the glue that writes the int cv's folds reads the store that holds the slot (`msel_glue_holds`);
+      of y's own codes or targets: not one fitted on codes another meta-estimator placed, over a frozen classifier, or
+        told which classes its rows hold (their passes read host codes);
+      split by its int cv, a halving search's schedule included (a splitter's plan and a caller's folds are drawn and
+        admitted over a host y), and no cross-validation tool's carrier.
+    Whether THIS fit then runs with y where it lies is `_search_y_stays`, which knows the fit's scorers; a fit that reads
+    y on the host after all brings it home once, counted (`_fit_search`): no more than the caller's own download. A few
+    compares a candidate, once per capability question and per fit given a y in a slot."""
     if (len(slot[].search_from) > 0 or len(slot[].search_kept) > 0 or len(slot[].held_told) > 0 or len(slot[].kepts) > 0
             or slot[].split.kind != MSEL_SPEC_NONE or len(slot[].fold_test) > 0 or slot[].unscored
-            or not slot[].metric.store or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS
-            or len(slot[].base_plans) == 0):
+            or len(slot[].base_plans) == 0 or len(slot[].base_masks) != len(slot[].base_plans)):
         return False
     ref first = slot[].base_plans[0]
-    for c in range(1, len(slot[].base_plans)):  # small-loop(the candidates: one image)
-        if not _same_cache(slot[].base_plans[c], first):
+    if not msel_glue_holds(slot[].glue, first.route):
+        return False
+    for c in range(len(slot[].base_plans)):  # small-loop(the candidates: one image, each kind's own bit)
+        if (slot[].base_masks[c] & SEARCH_Y_THERE) == 0 or (c > 0 and not _same_cache(slot[].base_plans[c], first)):
             return False
-    var leaf = first.family != MEMBER_FAMILY_ENSEMBLE
-    if not leaf:
+    if first.family == MEMBER_FAMILY_ENSEMBLE:
         if len(first.params) != META_PARAM_COUNT:
             return False
         var below = Int(first.params[0])
         if below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR:
             return False
+    return True
+
+
+def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether THIS fit of a search runs with its y in the hand-off slot it was handed (lane w1090e; audit w1090g), no row
+    of it on the host (model_selection/msel_search_run.mojo y IN A HAND-OFF SLOT): `_search_y_lent`, and
+      one column, no permuted targets (`msel_search_run_targets` gathers them from host words);
+      scored on the device that holds y (the metric route's store and the cluster entry, which the admission sets with
+        every metric route: model_selection/meta_admit_search.mojo `_mint_plan`), by scorers of this numeric mode: named
+        ones, the class's own row, or, scoring None over a classifier that is no meta-estimator, the accuracy of its
+        predict (WHICH KINDS: every classifier kind that answers MEMBER_DEVICE_Y_FIT scores `ClassifierMixin.score`, the
+        plain accuracy of its predict over one column of labels: the linear, SVM, naive Bayes, discriminant, neighbours,
+        tree, forest and boosting classifiers; a multi-output classifier's subset accuracy reads several columns and a
+        weighted score reads row weights, and both keep their member's own SCORE on a host y, below);
+      any other own SCORE (a regressor's, a Pipeline's) reads y at a host address, and so does a member's own score
+        given row weights (the weighted share is the member's own sum);
+      no search below a Pipeline that is told which classes a fold holds, no estimator that reads the label -1 as no
+        label, no frozen classifier (their passes read host codes).
+    A few compares and the scorers' word groups, once per fit given a y in a slot."""
+    if (not _search_y_lent(slot) or call[].targets != 0 or call[].y.cols != 1 or not slot[].metric.store
+            or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS):
+        return False
+    ref first = slot[].base_plans[0]
+    var leaf = first.family != MEMBER_FAMILY_ENSEMBLE
     try:
         var count = Int(slot[].words[META_SEARCH_COUNT])
         var at = META_SEARCH_WORDS
@@ -11918,13 +11941,14 @@ def _search_y_there(slot: _SlotPtr) -> Bool:
         var halving = msel_halving_ask_at(slot[].words, at)
         if not halving and len(slot[].words) != at:
             return False  # (a cross-validation tool's carrier: its caller's folds and host y)
-        if not _words_scored(slot[].words) and not (slot[].kind == META_SEARCH_CLASSIFIER and leaf):
+        var scored = _words_scored(slot[].words)
+        if not scored and (call[].weights.given() or not (slot[].kind == META_SEARCH_CLASSIFIER and leaf)):
             return False
         if not leaf and held_form(first):
             return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)
         if _unit_keeps_classes(first) or _semi_unit(first):
             return False  # (a frozen classifier's classes, and rows of the label -1, are looked for in host codes)
-        return (member_kind_capabilities(first) & MEMBER_DEVICE_Y_FIT) != 0
+        return True
     except:
         return False
 

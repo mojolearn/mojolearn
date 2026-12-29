@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8566,7 +8566,7 @@
+@@ -8565,7 +8565,7 @@
+     if not member_is_handoff(call[].y):
          _fit_search_scoped(slot, call)
          return
-     var scored = _words_scored(slot[].words)
--    if _search_y_there(slot) and call[].targets == 0 and call[].y.cols == 1 and (scored or not call[].weights.given()):
-+    if scored and not scored and _search_y_there(slot) and call[].targets == 0 and call[].y.cols == 1:  # SABOTAGE w1090e-search-y-at-home (lane w1090e): a search's y in a slot comes home before its folds
+-    if _search_y_stays(slot, call):
++    if call[].targets != 0 and _search_y_stays(slot, call):  # SABOTAGE w1090e-search-y-at-home (lane w1090e): a search's y in a slot comes home before its folds
          _fit_search_scoped(slot, call)
          return
      var lent = call[].y

@@ -138,6 +138,12 @@ from core.member_device_io import (  # lane w1090e: y in a hand-off slot (`_fold
     member_handoff_class_counts, member_handoff_free, member_handoff_home, member_handoff_label_codes,
 )
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES
+# audit w1090g: a candidate's two hand-off bits of a fit (`msel_candidate_mask`), and whose store the glue reads
+# (`msel_glue_holds`)
+from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.device_route import DEVICE_CPU
+from core.entry_table import entry_ref_word
+from xtrees.glue_abi import XT_OP_COUNT
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.metric_route import MAP_LARGEST, MAP_LOG, MetricKeptInputs
 from core.admitted_refusals import meta_nonfinite_member
@@ -218,12 +224,53 @@ comptime SEARCH_REFUSED_SHIFT = 48
 #: ensemble/meta_admit.mojo `meta_pairwise`): X holds a row and a column a sample, and a fold's fit reads
 #: X[train][:, train], its test side X[test][:, train] (scikit-learn's `_safe_split`).
 comptime SEARCH_PAIRWISE = 4611686018427387904  # 2^62
+#: Audit w1090g: the two bits between, of an ADMITTED candidate whose kind reads a fit's y, and its sample weights, in a
+#: hand-off slot (core/member_abi.mojo MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT: 2^53 and 2^54, which stand among the
+#: refusal words and are cleared with every capability bit from 2^48 up). The admission that asked the candidate's kind
+#: writes them (`msel_candidate_mask`: model_selection/meta_admit_search.mojo `_search_admit`, and the construction's
+#: one candidate, meta_admit_search_make.mojo), so the search answers its own MEMBER_DEVICE_Y_FIT from its candidates'
+#: masks, at its construction as at a fit, with no state made to ask.
+comptime SEARCH_Y_THERE = 2305843009213693952  # 2^61
+comptime SEARCH_W_THERE = 1152921504606846976  # 2^60
+#: The refusal words a mask holds: the twelve bits from SEARCH_REFUSED_SHIFT (the word's index + 1, so 4095 words: the
+#: labels' and the scorers' extra ones). The admission refuses a fit with more in words. Before audit w1090g the field
+#: ran up to SEARCH_PAIRWISE and nothing bounded it.
+comptime SEARCH_REFUSED_WORDS = 4095
+comptime _SEARCH_REFUSED_FIELD = SEARCH_REFUSED_WORDS << SEARCH_REFUSED_SHIFT
 
 
 @always_inline
 def _refused_word(mask: Int) -> Int:
     """A candidate's refusal word (SEARCH_REFUSED_SHIFT), -1 for one that was admitted."""
-    return ((mask & ~SEARCH_PAIRWISE) >> SEARCH_REFUSED_SHIFT) - 1
+    return ((mask & _SEARCH_REFUSED_FIELD) >> SEARCH_REFUSED_SHIFT) - 1
+
+
+def msel_candidate_mask(mask: Int, refused: Int) -> Int:
+    """A search candidate's mask as the RUN and the search's state read it, from its kind-exact capability mask `mask`:
+    the bits below 2^48 and SEARCH_PAIRWISE as they are; SEARCH_Y_THERE and SEARCH_W_THERE for an admitted candidate
+    (`refused` below 0) whose kind answers MEMBER_DEVICE_Y_FIT and MEMBER_DEVICE_W_FIT; the refusal word `refused` (at
+    most SEARCH_REFUSED_WORDS - 1: the caller's check) for one that was refused. A few integer operations, once per
+    candidate per admission."""
+    var out = mask & (((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE)
+    if refused >= 0:
+        return out | ((refused + 1) << SEARCH_REFUSED_SHIFT)
+    if (mask & MEMBER_DEVICE_Y_FIT) != 0:
+        out |= SEARCH_Y_THERE
+    if (mask & MEMBER_DEVICE_W_FIT) != 0:
+        out |= SEARCH_W_THERE
+    return out
+
+
+def msel_glue_holds(glue: EntryRef, route: DeviceRoute) -> Bool:
+    """THE GLUE'S STORE IS THE CANDIDATES' (audit w1090g, an invariant lane w1090e left unsaid): the int cv's fold writer
+    reads a y lent from a device slot through the hand-off store of the library that compiled the glue (xtrees/
+    folds_device.mojo `device_folds`, core/fold_x_device.mojo FOLD_X_STORE: one named store a numeric mode), and the
+    slot lies in the store of `route`, the candidates' and the search's own. They are one store exactly when the glue
+    is that route's (its layout word: xtrees/glue_calls.mojo `xt_ref`, `entry_ref_word(mode, vendor, XT_OP_COUNT)`), on a
+    GPU. The search answers MEMBER_DEVICE_Y_FIT only where this holds (ensemble/ensemble_member.mojo `_search_y_lent`),
+    and the RUN refuses in words a y in a slot handed to it otherwise. Two compares and one word."""
+    return (route.device != DEVICE_CPU and route.vendor > 0
+            and glue.word == entry_ref_word(route.mode, route.vendor, XT_OP_COUNT))
 
 
 struct MselOtherTier(Copyable, Movable, Defaultable):
@@ -1756,6 +1803,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         raise Error("ValueError: No fits were performed. Was the CV iterator empty? Were there no candidates?")
     if len(plan.masks) != m:
         raise Error("mojolearn: internal error (please report it): a search needs one capability mask per candidate")
+    if y_there and not msel_glue_holds(plan.glue, plan.plans[0].route):
+        # (audit w1090g: THE GLUE'S STORE IS THE CANDIDATES', said where the fold writer is about to read the slot)
+        raise Error("mojolearn: internal error (please report it): a search handed y in a hand-off slot writes its folds "
+                    + "with the glue of the library whose store holds that slot")
     var given = len(plan.fold_test_at)
     if (len(plan.fold_train_at) != given or len(plan.fold_train_n) != given
             or len(plan.fold_test_n) != given):

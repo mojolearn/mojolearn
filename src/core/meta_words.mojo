@@ -12,6 +12,7 @@ META members through core/seam_meta.mojo (the meta unit). Imports no member and 
 """
 from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
+from core.member_predict_dst import MemberLeft  # audit w1090g: `MetaAdmitFit.left`, the slot of codes made on the device
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_fit_handed import step_array_rows  # an array of one value a row, cut to a fold's rows
 from core.member_fit_handed import address_words, address_of_words  # AN ADDRESS IN WORDS: the one form
@@ -981,9 +982,17 @@ struct MetaAdmitFit(Movable):
     var scored: List[MemberLabels]
     # audit w1087a: the label -1 is among y's and is no class of `labels`: its rows, and held-out ones, have the code -1
     var unlabelled: Bool
+    # audit w1090g, THE CODES IN A HAND-OFF SLOT: the labels of a y lent from a device slot, coded where they lie
+    # (core/member_handed_y.mojo `handed_labels`; model_selection/meta_admit_search.mojo `_fit_labels_there`): `there` the
+    # hand-off view of their int32 codes (rows x 1), in the slot `left` owns and frees with this value, returned or
+    # raised; `codes` is then empty and `y_codes()` answers `there`. Empty (no slot) for every host y
+    var left: List[MemberLeft]
+    var there: MemberMatrix
 
     def __init__(out self):
         self.unlabelled = False
+        self.left = List[MemberLeft]()
+        self.there = MemberMatrix()
         self.scored = List[MemberLabels]()
         self.codes = List[Int32]()
         self.labels = List[MemberLabels]()
@@ -1002,7 +1011,10 @@ struct MetaAdmitFit(Movable):
         return self.labels[0].count() if len(self.labels) > 0 else 0
 
     def y_codes(self) -> MemberMatrix:
-        """The rows' class codes as the member fit's y (int32, rows x outputs), a view into `codes`."""
+        """The rows' class codes as the member fit's y (int32, rows x outputs), a view into `codes`; or (THE CODES IN A
+        HAND-OFF SLOT) the hand-off view of the slot they were coded into. One length test more for host codes."""
+        if len(self.left) > 0:
+            return self.there
         return MemberMatrix(Int(self.codes.unsafe_ptr()), self.rows, self.outputs, MEMBER_I32)
 
     def counts_address(self) -> Int:

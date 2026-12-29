@@ -268,6 +268,7 @@ from core.member_device_io import member_device_dst, member_handoff_entries, mem
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
+from core.member_device_io import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_labels, handed_targets
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
@@ -1815,7 +1816,11 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             return False
     if labels:
         return plain and not e.unlabeled
-    return call.classes == 0
+    # (audit w1090g) class codes with their count take a host y, but for the int32 codes that this fit's own admission
+    # coded on the device from a session's labels (a search: core/member_state_ops.mojo hands them with the labels' words,
+    # `call.labels_told`; model_selection/meta_admit_search.mojo `_fit_labels_there`): those lie in a slot the fit owns
+    return call.classes == 0 or (call.classes > 0 and call.labels_told.rows > 0 and call.y.dtype == MEMBER_I32
+                                 and call.y.cols == 1)
 
 
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -2347,14 +2352,30 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_held_out_codes(MemberLabels(MEMBER_I64, numbered^), call, est, step_words, eval_codes)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
-        if y_there:
+        var composed = (y_there and plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes == 0
+                        and call.y.dtype != MEMBER_I32)
+        if composed and not member_handoff_finite(plan.route, call.y):
+            # (audit w1090g) A COMPOSITION'S TARGETS THAT ARE NOT FINITE take the path of a host y: a search fails the
+            # folds whose fits refuse them, by its error_score, and a Pipeline's refusal is its estimator's, in that one's
+            # name (ensemble/ensemble_member.mojo `_prove_nested_finite`, the fits' own tests). The door refused them
+            # whole, in the composition's name, where a host y was refused fold by fold. They come home once, counted;
+            # the test is the one `handed_targets` made (no launch more)
+            y_home = member_handoff_home(plan.route, call.y)
+            call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
+                                  MEMBER_F32)
+            y_there = False
+        elif composed:
+            call.y.dtype = MEMBER_F32  # (tested finite above: what `handed_targets` leaves of float targets)
+        elif y_there and call.classes == 0:
             # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
             # (lane w1090e, asked by the audit of lane w1090d: RANSACRegressor's X is its estimator's to test, scikit-learn
             # 1.9.1 linear_model/_ransac.py `fit`, so with a NaN in both it is y that is named)
+            # (audit w1090g: targets alone. Class codes with their count, which a search's admission coded on the
+            # device, `_y_stays`, are int32 words that no test reads and nothing turns into numbers)
             handed_targets(plan.route, call.x, call.y, est, y_left,
                            plan.family == MEMBER_FAMILY_GBDT
                            or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC),
-                           plan.family, kind)  # (the family's own words of a non-finite y: `handed_y_words`)
+                           plan.family)  # (the family's own words of a non-finite y: `handed_y_words`)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three

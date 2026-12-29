@@ -283,6 +283,13 @@ from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_HA
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.d64_math import choose_exact  # the halving splits' LeavePOut counts
 from core.device_route import DEVICE_CPU
+# audit w1090g: a search's labels lent from a device slot (`_fit_labels_there`, `_codes_home`), and its candidates' two
+# hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
+from core.device_route import DeviceRoute
+from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
+from core.member_handed_y import handed_labels
+from core.member_predict_dst import MemberLeft
+from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
@@ -1086,6 +1093,40 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
     meta_admit_encode(y, name, fit)  # the one encode of the fit-time admission (core/meta_admit.mojo)
     _label_set(out, fit.labels[0], True)
     return out^
+
+
+def _fit_labels_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises -> _Labels:
+    """`_fit_labels` of one column of labels LENT FROM A DEVICE SLOT (audit w1090g; `y` a hand-off view, float32 or
+    int32): coded where they lie by the library's one encoder run on the device (core/member_handed_y.mojo
+    `handed_labels`, the launch a plain classifier's fit on a session's y makes), into a second slot that `fit` owns
+    (`MetaAdmitFit.left`, `there`); the classes alone come home, which the admission reads below as it reads a host y's.
+    Labels the encoder refuses come home for the host encoder's own words (`handed_labels`). No row of y on the host:
+    lane w1090e's search read a y in a slot but its admission, which runs before it, read these labels at a host
+    address. Once per fit of a classifier search given such a y."""
+    var out = _Labels()
+    var view = y
+    var classes = handed_labels(route, view, name, fit.left)
+    fit.labels.append(classes^)
+    fit.there = view
+    fit.rows = y.rows
+    fit.outputs = 1
+    _label_set(out, fit.labels[0], True)
+    return out^
+
+
+def _codes_home(route: DeviceRoute, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """The labels of the hand-off view `y` ENCODED ON THE HOST into `fit` after all (audit w1090g): brought home once,
+    counted (core/member_device_io.mojo `member_handoff_home`: what the session's own download would have been), for an
+    admission that reads or rewrites the rows' codes (a meta-estimator base, whose own admission is handed y; the label
+    -1 of an estimator that reads it as no label). What `_fit_labels_there` made, if anything, is released; the classes
+    are the same ones. Once per such fit."""
+    var home = member_handoff_home(route, y)
+    var view = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+    fit.left = List[MemberLeft]()  # (the slot of the device's codes goes with its owner)
+    fit.there = MemberMatrix()
+    fit.labels = List[MemberLabels]()
+    meta_admit_encode(view, name, fit)
+    _ = len(home)  # read through its address by the encoder
 
 
 @always_inline
@@ -3305,8 +3346,24 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var classifier = Int(entry[].plan.params[0]) == META_SEARCH_CLASSIFIER
     var labels = _Labels()
     var frozen = _FrozenWords()  # the places of a frozen classifier's classes, where y holds others too (lanes w941a, w971)
+    var y_words = List[Float32]()  # (audit w1090g: a classifier's labels in a slot, brought home: `y_host` below)
+    var y_host = y
     if classifier:
-        labels = _fit_labels(y, classes, e.name, fit)
+        # A y LENT FROM A DEVICE SLOT (audit w1090g; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): one column of labels over
+        # a base that is no meta-estimator is coded where it lies (`_fit_labels_there`); any other form comes home here,
+        # once, and is the host y below (a meta-estimator base's admission hands y's words on: `below_y`,
+        # `_frozen_labels`). One compare for a host y
+        if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
+            var leaf_base = (len(record.nested_index) == 1
+                             and schema_estimator_ref(record.nested_index[0])[].family != MEMBER_FAMILY_ENSEMBLE)
+            if y.cols == 1 and leaf_base:
+                labels = _fit_labels_there(entry[].plan.route, y, e.name, fit)
+            else:
+                y_words = member_handoff_home(entry[].plan.route, y)
+                y_host = MemberMatrix(member_words_view(y_words, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+                labels = _fit_labels(y_host, classes, e.name, fit)
+        else:
+            labels = _fit_labels(y, classes, e.name, fit)  # (class codes with their count: no word of y is read)
         if len(record.nested_index) == 1:
             ref only = schema_estimator_ref(record.nested_index[0])[]
             if only.family == MEMBER_FAMILY_ENSEMBLE:  # one compare for a leaf
@@ -3521,7 +3578,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # lane w971a: a self-training or a threshold classifier over a frozen one that this search does read: each candidate's
     # own fit is told where its estimator's classes are among those its y is coded over (`frozen.scored`)
     var told = len(frozen.scored) == 1 and _takes_frozen(ne.kind)
-    var below_y = y  # what a search that is the base is handed
+    var below_y = y_host  # what a search that is the base is handed (a classifier's y in a slot: its words at home)
     var below_classes = classes
     if encoded and len(fit.labels) == 1 and len(frozen.known) == 0 and meta_unlabelled_class(fit.labels[0]) >= 0:
         below_y = MemberMatrix()  # (y's codes: to it -1 is a class like any other)
@@ -3661,6 +3718,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         var semi_kept = List[Int]()  # lane w973: the label -1 as no label (`_candidates_semi`)
         var kepts = List[List[Int]]()
         if classifier and len(frozen.known) == 0:
+            if len(fit.left) > 0 and len(fit.labels) == 1 and meta_unlabelled_class(fit.labels[0]) >= 0:
+                # (audit w1090g) y holds the label -1 and its codes lie in a slot: `_candidates_semi` rewrites the rows'
+                # codes where the candidates read -1 as no label (`meta_unlabel`), on the host. One compare for a host y
+                _codes_home(entry[].plan.route, y, e.name, fit)
             semi_kept = _candidates_semi(nested, fit, encoded, len(settings.names) > 0
                                          or (multi_y and spec.kind == MSEL_SPEC_STRATIFIED_SHUFFLE), e.name, kepts)
         for j in range(len(numbers)):  # small-loop(the outputs of a halving search's y)
@@ -3677,9 +3738,14 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             # every slot (`MetaNested.carried`, the one copy: a lent array was dropped here, parity_a members row 5)
             var one = nested[src].carried(slot_of[c] >= 0)
             # (audit w1069a: the capability bits from 2^48 up stand where a refusal's word does and would be read as one)
-            one.mask &= ((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE
-            if slot_of[c] < 0:
-                one.mask |= (refused_word[c] + 1) << SEARCH_REFUSED_SHIFT
+            # (audit w1090g: an admitted candidate's two hand-off bits of a fit, y and the weights, are kept as the search's
+            # own two, above the refusal words: `msel_candidate_mask`. The search answers its own MEMBER_DEVICE_Y_FIT from
+            # them, with no state made to ask: ensemble/ensemble_member.mojo `_search_y_lent`)
+            if slot_of[c] < 0 and refused_word[c] + 1 > SEARCH_REFUSED_WORDS:
+                raise Error("ValueError: mojolearn: " + e.name + " with a numeric error_score keeps the words of a candidate "
+                            + "it refuses beside the labels' words, " + String(SEARCH_REFUSED_WORDS) + " at most, and this "
+                            + "fit holds " + String(refused_word[c] + 1) + ": pass error_score='raise' to read the refusal")
+            one.mask = msel_candidate_mask(one.mask, refused_word[c] if slot_of[c] < 0 else -1)
             slots.append(one^)
         for u in range(len(nested)):  # small-loop(the admitted clones: their entries are the slots' now)
             nested[u].owned = List[Int]()
@@ -3785,6 +3851,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             record.role = member_state_find_held(Int(base_value.integer))[].record.role
         except:
             pass  # (freed and held by nobody: the class's)
+    _ = len(y_words)  # (a y in a slot brought home: read through `y_host` and `below_y` by the admissions above)
     return fit^
 
 
@@ -3838,10 +3905,21 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         if joined:
             for j in range(len(labels.joined)):  # small-loop(the outputs' str label words, at split.row_words)
                 label_words.append(labels.joined[j])
-        if scoring.cluster_entry or len(label_words) > 0:
-            meta_plan_search_labels(handle, entries.cluster if scoring.cluster_entry else entry_ref_unresolved(),
+        # (audit w1090g) THE CLUSTER ENTRY GOES WITH THE METRIC ROUTE, whatever the scorers. The RUN leaves a member's
+        # answers on the device, and reads a y lent from a slot there, only where it holds both
+        # (model_selection/msel_search_run.mojo `scored_there`: the default-option kernels and the class's own R^2 are
+        # this entry's device-input forms), and the search answers MEMBER_DEVICE_Y_FIT by the same two
+        # (ensemble/ensemble_member.mojo `_search_y_stays`). It was set for a label-pair scorer alone, so a search scored
+        # by accuracy or by a regression scorer brought every answer and its y home, and answered by whether another
+        # scorer stood beside. `entries` holds it already (`meta_route_entries`): nothing is resolved here that was not.
+        # BITS: the default 'roc_auc' scorer of a search now always runs roc_auc_score's own body
+        # (metrics/msel_scorer_run.mojo `_binary_area`), which it ran before only beside a label-pair scorer
+        var scored = len(scoring.codes) > 0 or (classifier and len(settings.names) == 0)
+        if scored or scoring.cluster_entry or len(label_words) > 0:
+            meta_plan_search_labels(handle,
+                                    entries.cluster if scored or scoring.cluster_entry else entry_ref_unresolved(),
                                     label_words^)
-        if len(scoring.codes) > 0 or (classifier and len(settings.names) == 0):
+        if scored:
             meta_plan_metric(handle, entries.metric)
         if len(scoring.codes) > 0:
             var kernels = List[EntryRef](capacity=len(slots))
