@@ -361,8 +361,7 @@ from xtrees.glue_calls import (
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
 )
 from xtrees.glue_abi import BOOST_LEAST, OVO_VOTE_BY_NUMBER
-from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
-from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
+from glm.impl.ridge_multi_route import MULTIOUT_RIDGE  # a comptime Bool (tools/ops/layering.json: a leaf)
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # lane untangle3 (O2 of untangle2-meta): the AdaBoost plan's words and structs from their leaf; the RUN (the rounds'
@@ -9463,6 +9462,19 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             if counts[j] < 1:
                 raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member needs each output's class count at fit")
     _expand(slot, outputs)
+    comptime if MULTIOUT_RIDGE:
+        # lane w1090: a Ridge an output in one program (a `fast` GPU build's route; ensemble/multi_ridge_fast.mojo, named
+        # only in this branch), over the caller's own rows
+        from ensemble.multi_ridge_fast import multi_ridge_fit, multi_ridge_serves
+        if (not classifier and not _index_given(call) and (call[].flags & MEMBER_Y_COLUMNS) == 0
+                and multi_ridge_serves(slot[].plans[0], n, d, outputs, call[].weights.given())):
+            var fitted = List[Int]()
+            multi_ridge_fit(slot[].plans, call[].x.data, n, d, call[].y.data, fitted)
+            slot[].states = fitted^
+            slot[].out_classes = counts^
+            slot[].unit_held = held^
+            slot[].classes = 0
+            return
     slot[].targets = List[List[Int32]](capacity=outputs)
     var columns = List[Int](length=outputs, fill=0)
     # THE COLUMN TABLE (MEMBER_Y_COLUMNS, lane 7 wave 5: the public MultiOutput fits): y is the caller's
@@ -9681,199 +9693,9 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
-#: THE ONE-PROGRAM RIDGE of a public MultiOutputRegressor FIT (lane typed-core-L7, wave 5): the family-local
-#: meaning of `call.params` / `call.param_count` of a META_MULTI_REGRESSOR FIT (a META FIT reads no params
-#: otherwise): `param_count` is META_MULTI_RIDGE_FIT and `params` the address of ONE `MetaMultiRidge` the
-#: caller filled. The FIT then runs every output in one ridge program of the estimators image (the public
-#: door's `_multioutput_ridge_fit` / `_ridge_store_fit` RUN, moved here unchanged) instead of one nested
-#: unit per output.
-comptime META_MULTI_RIDGE_FIT = 1
-
-
-struct MetaMultiRidge(Movable):
-    """What the public MultiOutputRegressor fit's UNPACK resolved for its one-program ridge (FAST and Apple
-    builds, a plain Ridge base, no sample weights; bindings/trees_public_meta_door.mojo
-    `_ridge_multi_entry`, read once per fit): the estimators image's ridge multi entry (`key`), its
-    resident store's transport entry when the image has one (`store`, `has_store`), the targets (float32
-    n x m at `y`, the fit's own rows: a fold's rows, never its base's), the base's alpha and intercept
-    choice, and the four outputs the caller allocated and publishes in its PACK (float32 x_mean[d],
-    coef[m x d], y_mean[m], icpt[m]), written in place as the door's RUN wrote them.
-
-    `gil` (wave 7b lane MSE-D): THE GIL HOOKS. Held: the caller called the FIT with the GIL held, and the FIT
-    releases it only around the four programs (`ridge_multi_fit_run`), as the public door at f2ed0dbf1e did
-    (`_multioutput_ridge_fit`); the fold's store take or gather runs with it held, as the door's
-    `_ridge_store_take` / `_gather` did. Default: not held (the caller chose the window)."""
-    var key: EntryRef
-    var store: EntryRef
-    var has_store: Bool
-    var y: Int
-    var m: Int
-    var alpha: Float64
-    var intercept: Bool
-    var x_mean: Int
-    var coef: Int
-    var y_mean: Int
-    var icpt: Int
-    var gil: MemberGilHooks
-
-    def __init__(out self, key: EntryRef, y: Int, m: Int, alpha: Float64, intercept: Bool):
-        self.key = key
-        self.store = entry_ref_unresolved()
-        self.has_store = False
-        self.y = y
-        self.m = m
-        self.alpha = alpha
-        self.intercept = intercept
-        self.x_mean = 0
-        self.coef = 0
-        self.y_mean = 0
-        self.icpt = 0
-        self.gil = MemberGilHooks()
-
-
-def _multi_ridge_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
-    """A META_MULTI_REGRESSOR FIT that carries THE ONE-PROGRAM RIDGE (`META_MULTI_RIDGE_FIT`)."""
-    return (slot[].kind == META_MULTI_REGRESSOR and call[].params != 0
-            and call[].param_count == META_MULTI_RIDGE_FIT)
-
-
-def _widen_rows(draw: Int, n: Int) -> List[Int64]:
-    """The `n` int32 row numbers at `draw` as int64 (the door's `_index_i64` widening of a fold's rows, which
-    the store's take reads), row tasks across the host cores."""
-    var wide = List[Int64](length=max(n, 1), fill=Int64(0))
-    var wide_at = Int(wide.unsafe_ptr())
-    var tasks = max(1, min(n, native_unit_cores()))
-    var per = (n + tasks - 1) // tasks
-
-    def _widen(t: Int) {imm draw, imm wide_at, imm n, imm per}:
-        var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw)
-        var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wide_at)
-        for i in range(t * per, min(n, t * per + per)):
-            dst[unsafe_offset=i] = Int64(src[unsafe_offset=i])
-
-    if n > 0:
-        host_parallelize(_widen, tasks, n)
-    return wide^
-
-
-def meta_ridge_store_take(store: EntryRef, x: Int, base_rows: Int, d: Int, draw: Int, n: Int, scope: Int,
-                          pin: Int, mut kept: Bool) -> Int:
-    """THE FOLD FROM THE STORE (lane vdf-meta5; the public door's `_ridge_store_take`, moved here as the
-    one body: the META FIT's ridge route and the public door's ridge predict both call it): a
-    model-selection fold's rows (`draw`: n int32 row numbers of the base at `x`, base_rows x d) in the
-    estimators store: the WHOLE base kept once per `scope` in the scope's "estimators" cache, then the
-    fold's rows taken on the device into a fresh slot, whose id the caller frees. THE PIN RULE: `pin` is
-    the caller's one reference on the base's owner; `kept` is set when the cache took it. -1 when the store
-    refuses (the caller gathers the fold as before). Never raises."""
-    var slot_id = -1
-    kept = False
-    try:
-        var wide = _widen_rows(draw, n)
-        # HELD (lane gd-device-store): the cached whole X is not freed under the gather.
-        var held = arena_scope_store_hold(scope, store, String("estimators"), x, base_rows * d, pin)
-        kept = held.pinned
-        try:
-            slot_id = arena_store_take_rows(store, held.store_id, d, Int(wide.unsafe_ptr()), n)
-        except:
-            slot_id = -1
-        _ = len(wide)  # read through its address above
-        try:
-            arena_cache_unhold(held)
-        except:
-            if slot_id >= 0:
-                try:
-                    arena_cache_free(store, slot_id)
-                except:
-                    pass
-            slot_id = -1
-    except:
-        slot_id = -1
-    return slot_id
-
-
-def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
-    """THE ONE-PROGRAM RIDGE (`META_MULTI_RIDGE_FIT`; the public door's RUN, moved here unchanged): every
-    output's ridge in one program of the estimators image over X: the caller's whole X, or a fold read in
-    place (an int32 host row index into the base X): its rows taken in the estimators store when the
-    caller holds a resident scope and the image has a store (`_ridge_store_take`; the four programs read
-    that slot, X never uploaded again), else gathered once by the x_trees glue (`xt_gather_f32`, as the
-    door's `_gather`). The outputs are the caller's buffers (`MetaMultiRidge`); the scratch (the column sums
-    and float64 means, and the centered X off the store route, with an intercept) is this call's, as the
-    door's. This state keeps nothing fitted: the caller publishes the outputs and frees it."""
-    var r = MutPointer[MetaMultiRidge, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    if _refused_first(slot):
-        raise Error(slot[].refusal.copy())
-    if not call[].x.dense_host(MEMBER_F32):
-        raise Error("TypeError: a MultiOutputRegressor member reads X as a dense host float32 view")
-    var indexed = _index_given(call)
-    if indexed and not call[].row_index.dense_host(MEMBER_I32):
-        raise Error("TypeError: a MultiOutputRegressor member's one-program ridge reads an int32 host row index")
-    var base_rows = call[].x.rows
-    var d = call[].x.cols
-    var n = call[].row_index.rows if indexed else base_rows
-    _drop_states(slot)
-    slot[].fitted = False
-    slot[].features = d
-    var request = RidgeMultiFit(call[].x.data, r[].y, n, d, r[].m, r[].alpha, r[].intercept)
-    request.x_mean = r[].x_mean
-    request.coef = r[].coef
-    request.y_mean = r[].y_mean
-    request.icpt = r[].icpt
-    # The centering scratch, only with an intercept (`_column_means`, `_center`).
-    var sums = List[Float64]()
-    var means64 = List[Float64]()
-    if r[].intercept:
-        sums = List[Float64](length=max(d, 1), fill=0.0)
-        means64 = List[Float64](length=max(d, 1), fill=0.0)
-        request.sums = Int(sums.unsafe_ptr())
-        request.means64 = Int(means64.unsafe_ptr())
-    var gathered = List[Float32]()
-    if indexed:
-        if r[].has_store and call[].scope != MEMBER_SCOPE_NONE:
-            var kept = False
-            var slot_id = meta_ridge_store_take(r[].store, call[].x.data, base_rows, d, call[].row_index.data, n,
-                                                call[].scope, call[].pin, kept)
-            if kept:
-                call[].pin_kept = 1
-            if slot_id >= 0:
-                request.x = 0
-                request.slot = slot_id
-                try:
-                    # THE GIL HOOKS: the four programs with the GIL released, the take above with it held.
-                    var store_state = r[].gil.release()
-                    try:
-                        ridge_multi_fit_run(r[].key, request)
-                    finally:
-                        r[].gil.reacquire(store_state)
-                finally:
-                    try:
-                        arena_cache_free(r[].store, slot_id)
-                    except:
-                        pass
-                _ = len(sums)  # read through their addresses by the programs above
-                _ = len(means64)
-                return
-        # The fold gathered once (the store refused, or no store / no scope), as the door's `_gather`.
-        var columns = List[Int32](length=max(d, 1), fill=Int32(0))
-        if d > 0:
-            _ = xt_iota_i32(slot[].glue, Int(columns.unsafe_ptr()), d)
-        gathered = List[Float32](length=max(n * d, 1), fill=0.0)
-        gather_view_f32(slot[].glue, call[].x.data, base_rows, d, call[].row_index.data, n, Span(columns), d, gathered)
-        request.x = Int(gathered.unsafe_ptr())
-    var work = List[Float32]()
-    if r[].intercept:
-        work = List[Float32](length=max(n * d, 1), fill=0.0)
-        request.work = Int(work.unsafe_ptr())
-    # THE GIL HOOKS: the four programs with the GIL released, the fold's gather above with it held.
-    var run_state = r[].gil.release()
-    try:
-        ridge_multi_fit_run(r[].key, request)
-    finally:
-        r[].gil.reacquire(run_state)
-    _ = len(sums)  # keep the scratch alive through the programs above
-    _ = len(means64)
-    _ = len(work)
-    _ = len(gathered)
+# REMOVED (lane w1090): THE ONE-PROGRAM RIDGE in the words only the deleted Python door sent (META_MULTI_RIDGE_FIT 1 in
+# `call.param_count`, `MetaMultiRidge`, `_fit_multi_ridge`, `meta_ridge_store_take`; no caller since e8b04101e1). The route
+# is `_fit_multi`'s own now (ensemble/multi_ridge_fast.mojo). Recoverable at 222b9fe143.
 
 
 def _multi_dtype(slot: _SlotPtr) -> Int:
@@ -15045,9 +14867,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     set hands a drawn meta member its row index instead of gathering for it; an indexed kind hands it on
     (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once.
     MEMBER_X_UNTESTED (wave 4h): THE NESTED FINITE PROOF first, over the caller's whole X, as the public
-    door proved the whole block its drawn members read. THE ONE-PROGRAM RIDGE (lane 7 wave 5,
-    `META_MULTI_RIDGE_FIT`) is its own route: no nested unit is fitted (the door's ridge route proved
-    nothing either)."""
+    door proved the whole block its drawn members read."""
     if slot[].adopts != META_ADOPTS_NONE:  # (lane w931a: in the place of the FrozenEstimator compare)
         if slot[].adopts == META_ADOPTS_FROZEN:
             _fit_frozen(slot, call)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
@@ -15184,10 +15004,7 @@ def meta_state_label_one(state: Int, words: List[List[Float64]]) raises:
 
 
 def _fit_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
-    """`_fit`'s routes (unchanged): THE ONE-PROGRAM RIDGE, THE NESTED FINITE PROOF, the gathered or the given rows."""
-    if _multi_ridge_call(slot, call):
-        _fit_multi_ridge(slot, call)
-        return
+    """`_fit`'s routes: THE NESTED FINITE PROOF, the gathered or the given rows."""
     slot[].x_unproven = False
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
         if ((call[].flags & MEMBER_X_UNTESTED) != 0 and member_is_handoff(call[].x) and _search_kind(slot[].kind)

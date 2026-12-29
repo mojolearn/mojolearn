@@ -266,9 +266,8 @@ from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_device_io import member_handoff_finite, member_handoff_home, member_words_view
+from core.member_device_io import member_handoff_home, member_words_view
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
-from core.meta_words import meta_search_renews
 from core.member_handed_y import handed_labels, handed_targets
 from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
@@ -1975,14 +1974,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # device, so the member tests them there, before its state changes; one compare a fit for a host X in a GPU library,
     # nothing in a CPU library, which has no hand-off store (lane w930a)
     var handed = not MEMBER_ROUTE_COLUMN_HOST and call.x.home == MEMBER_HOME_HANDOFF
-    # (lane w1090) A session's X given to a search: one that holds a NaN or an infinity fails the folds whose rows hold it,
-    # which the search reads off host rows (ensemble/ensemble_member.mojo `_prove_nested_finite`), so such an X alone comes
-    # home, counted. One device scan a fit of a search lent its X; two compares for any other fit of a lent one
-    var x_home = List[Float32]()
-    if handed and meta_search_renews(plan) and not member_handoff_finite(plan.route, call.x):
-        x_home = member_handoff_home(plan.route, call.x)
-        call.x = member_words_view(x_home, call.x.rows, call.x.cols)
-        handed = False
     # (audit w1012a) HDBSCAN(metric='precomputed'): an infinite cell is a missing distance, so the member's own stages test
     # the matrix (a NaN is refused there); two compares for every other fit
     var deferred = (handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
@@ -2572,7 +2563,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
     _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home)
     _ = len(y_home)
-    _ = len(x_home)
     _ = len(xg_held)
     _ = len(yg_held)
     _ = len(w_held)
