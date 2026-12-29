@@ -1,7 +1,7 @@
 diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
 --- a/autograd/rules_implicit_fit.mojo
 +++ b/autograd/rules_implicit_fit.mojo
-@@ -523,7 +523,7 @@
+@@ -630,7 +630,7 @@
          theta_bar = p.join([w_bar, b_bar], 0)
      var t = _terms(p, kind, weights, level, data, goal, labels, sample, m)
      if t.active >= 0:

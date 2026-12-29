@@ -8,9 +8,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a
   stationarity condition: `LogisticRegression` (two classes, an L2 penalty or none), `PoissonRegressor`, `GammaRegressor`,
-  `TweedieRegressor`, `Ridge` and `LinearRegression` with `sample_weight`, and `Lasso` and `ElasticNet` on their active
-  set. The gradient reaches the training rows, the targets and the sample weights, through the predictions and through
-  `coef_` and `intercept_`, by the implicit function theorem at the fitted coefficients (one linear solve with the fit's
+  `TweedieRegressor`, `Ridge` and `LinearRegression` with `sample_weight`, `Lasso` and `ElasticNet` on their active
+  set, and `KernelRidge` with a linear, rbf, poly or sigmoid kernel. The gradient reaches the training rows, the
+  targets and the sample weights, through the predictions and through `coef_` and `intercept_`, by the implicit
+  function theorem at the fitted coefficients (one linear solve with the fit's
   own Hessian), never through the fit's iterations. A fit that stopped early, a singular Hessian and a lasso coefficient
   at the edge of its active set are refused in words before any gradient is written.
 - **`integrate.solve_ivp(method='Radau', dense_output=True)` has a gradient** in `y0`, `args`, `t_span` and `t_eval`:

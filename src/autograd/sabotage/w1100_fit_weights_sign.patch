@@ -1,7 +1,7 @@
 diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
 --- a/autograd/rules_implicit_fit.mojo
 +++ b/autograd/rules_implicit_fit.mojo
-@@ -561,7 +561,7 @@
+@@ -668,7 +668,7 @@
              var shared = p.matmul(slope_row, u)
              each = p.sub(each, shared)
          var sample_part = _by_kappa(p, t, each)

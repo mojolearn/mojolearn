@@ -280,7 +280,8 @@ def member_rule_words(name: String) raises -> String:
                       + "the fitted coefficients, the predictions, coef_ and intercept_ of LogisticRegression (two classes, "
                       + "an L2 penalty or none), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge, "
                       + "LinearRegression, Lasso and ElasticNet with one target, fitted by fit(X, y) or "
-                      + "fit(X, y, sample_weight): fit any other on detached tensors")
+                      + "fit(X, y, sample_weight), and KernelRidge.predict with a linear, rbf, poly or sigmoid kernel, "
+                      + "fitted by fit(X, y): fit any other on detached tensors")
     var dot = name.find(".")
     var row = String("")
     if rule_row(MEMBER_REASONS, String(name[byte=:dot]) if dot > 0 else name.copy(), row) >= 0:

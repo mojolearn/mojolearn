@@ -909,9 +909,11 @@ nodes with a rule now (a fitted attribute is differentiable through its fit alon
 weights stay beside X as what the state was fitted on (`ops_api.mojo` `_member_take`, `MemberHeld.fitted_ids`). The guard
 refuses a fit that is not at its stationary point, a singular Hessian and a lasso coefficient at the edge of its active
 set. Not served, each for its reason in the module's note: more than two classes, an L1 logistic penalty, several
-targets, and the regularisation itself (a number of the construction, not a tensor of the graph). Kernel ridge, a
-Gaussian process's hyper-parameters and the support vector machines' duals through their fits have no rule yet: their
-methods' rules in X stand, and a backward through their fits is refused by name. Decided by
+targets, and the regularisation itself (a number of the construction, not a tensor of the graph). KernelRidge.predict
+has its rule through the closed dual fit (the same file, `_kernel_ridge`: one solve with K + alpha I, the kernel's own
+pull on both sides of K(F, F)), for the linear, rbf, poly and sigmoid kernels. A Gaussian process's hyper-parameters
+and the support vector machines' duals through their fits have no rule yet: their methods' rules in X stand, and a
+backward through their fits is refused by name. Decided by
 `identity.w1100.gradient-fit-*` (`verify_lanes.d/composition_w1100.json`) and the fault arms `w1100-fit-*`.
 
 A method without a line refuses `backward`, before any gradient is written, naming the method and its class's reason.

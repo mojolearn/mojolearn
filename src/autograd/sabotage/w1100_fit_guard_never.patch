@@ -1,7 +1,7 @@
 diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
 --- a/autograd/rules_implicit_fit.mojo
 +++ b/autograd/rules_implicit_fit.mojo
-@@ -417,5 +417,5 @@
+@@ -428,5 +428,5 @@
      var worst_system = q.worst(singular)
      var worst_empty = q.worst(empty)
      var partly = q.add(worst_point, worst_system)

@@ -1,7 +1,7 @@
 diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
 --- a/autograd/rules_implicit_fit.mojo
 +++ b/autograd/rules_implicit_fit.mojo
-@@ -537,7 +537,8 @@
+@@ -644,7 +644,8 @@
      if t.sh >= 0:
          curved = p.mul(t.sh, v)
      var by_eta = p.matmul(curved, weights)

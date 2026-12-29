@@ -44,6 +44,13 @@ correlation of their column with the residuals is strictly inside the penalty, |
 holds on the coefficients that are not 0 (and the intercept), where sign(w) is constant. The system is A masked to those
 rows and columns with a 1 on the diagonal of the others, as the bounds of autograd/function_rules_solvers.mojo are.
 
+KERNEL RIDGE (KernelRidge.predict; the kernels linear, rbf, poly and sigmoid, which have a derivative everywhere). The fit
+is the closed dual problem (K(F, F) + alpha I) a = y and the answer K(X, F) a. With G the gradient of the answer and
+dK = G a^T that of K(X, F): one solve (K + alpha I) u = K(X, F)^T G; y gets u; the fitted rows get the kernel's own pull
+(autograd/member_rules_kernels.mojo `pair_kernel_pull`, the one body the method's rule in X has) of K(F, X) at dK^T and of
+K(F, F) at S + S^T, S = -u a^T, a fitted row being on both sides of its own kernel matrix. The guard refuses a matrix
+that is singular to float32. Sample weights and a penalty a target answer False.
+
 THE GUARD refuses, in words, before a backward writes a gradient:
   - a fit that is not at its stationary point: |g_j| above LOOSE times the sum of the absolute values of its own terms
     (a fit stopped by max_iter or a loose tol; the theorem is about the solution, not about where the iteration stood);
@@ -76,6 +83,7 @@ from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_rule_kit import (
     member_read, member_keep, MemberLink, member_link_of, member_link_pull, MR_SIGMOID, MR_EXP,
 )
+from autograd.member_rules_kernels import PairKernel, pair_kernel_value, pair_kernel_pull
 
 #: what the fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 anything else, 1 X, 2 X and y): X and a
 #: y of integer words, a classifier's labels; X, y and sample_weight; X, labels and sample_weight. The tensors are the
@@ -95,6 +103,7 @@ Ridge|ridge|alpha,fit_intercept,positive
 LinearRegression|least|fit_intercept,positive
 Lasso|lasso|alpha,fit_intercept,positive
 ElasticNet|elastic|alpha,l1_ratio,fit_intercept,positive
+KernelRidge|kernel|alpha
 """
 
 #: a stationary point, and the edge of an active set: the fourth root of float32's spacing, rounded down to one digit
@@ -141,6 +150,8 @@ def implicit_fit_serves(name: String, given: Int) raises -> Bool:
     if rule_row(IMPLICIT_FITS, owner, row) < 0:
         return False
     var member = _member_of(name)
+    if owner == "KernelRidge":
+        return given == _FIT_XY and member == "predict"
     var attribute = member == "coef_" or member == "intercept_"
     if (owner == "Ridge" or owner == "LinearRegression") and given == _FIT_XY and not attribute:
         return False  # (the closed rule of autograd/member_rules_fit.mojo, which also serves several targets)
@@ -421,6 +432,100 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
     r.refuse_if(flagged, String(_WORDS))
 
 
+def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
+    """KernelRidge.predict through its fit (module note KERNEL RIDGE), for the kernels that have a derivative everywhere:
+    linear, rbf, poly, sigmoid. The node's inputs: the state, X, then the fit's X and y. False: no rule for these
+    settings (sample weights, a penalty a target, another kernel)."""
+    var first = len(call.in_shapes) - 2
+    if x < 0 or state < 0 or first != 2 or call.output != 0 or call.complex:
+        return False
+    if call.in_ids[x] or call.in_ids[first] or call.in_ids[first + 1]:
+        return False
+    if call.in_shapes[x].ndim != 2 or call.in_shapes[first].ndim != 2:
+        return False
+    var n = call.in_shapes[x].d[0]
+    var d = call.in_shapes[x].d[1]
+    var m = call.in_shapes[first].d[0]
+    if m < 1 or call.in_shapes[first].d[1] != d:
+        return False
+    var targets = call.in_shapes[first + 1].count() // m
+    if targets < 1 or targets * m != call.in_shapes[first + 1].count() or call.out_shape.count() != n * targets:
+        return False
+    var at = call.at("alpha")
+    if at >= 0 and len(call.values[at].numbers) > 0:
+        return False  # (a penalty a target)
+    var alpha = call.real("alpha", 1.0)
+    if not (alpha >= 0.0) or call.is_text("gamma") or (call.at("kernel") >= 0 and not call.is_text("kernel")):
+        return False
+    # (the kernel's numbers as the method's own rule reads them: autograd/member_rules_maps.mojo `_kernel`, link ridge)
+    var kernel = PairKernel(call.text("kernel", String("linear")), call.real("gamma", 1.0 / Float64(d)),
+                            call.real("coef0", 1.0), 3)
+    if kernel.kind == "polynomial":
+        kernel.kind = String("poly")
+    var degree = call.real("degree", 3.0)
+    if kernel.kind == "poly" and (degree < 1.0 or degree != Float64(Int(degree))):
+        return False
+    kernel.degree = Int(degree)
+    if kernel.kind != "linear" and kernel.kind != "rbf" and kernel.kind != "poly" and kernel.kind != "sigmoid":
+        return False
+    var weights = member_keep(r, call, state, String("dual_coef_"), [m, targets])
+    var data = r.keep_input(first)
+    var asked = r.keep_input(x)
+    var g = r.gradient()
+    var own = -1
+    var data_bar = -1
+    var goal_bar = -1
+    ref p = r.backward
+    var dz = p.reshape(g, [n, targets])
+    var weights_turned = p.transpose(weights)
+    var dk = p.matmul(dz, weights_turned)                    # the gradient of K(X, F), (n, m)
+    var k_xf = pair_kernel_value(p, kernel, asked, data)
+    own = pair_kernel_pull(p, kernel, dk, asked, data, k_xf)
+    var k_fx = p.transpose(k_xf)
+    var dual_bar = p.matmul(k_fx, dz)                        # the gradient of the dual coefficients, (m, targets)
+    var k_ff = pair_kernel_value(p, kernel, data, data)
+    var system = k_ff
+    if alpha != 0.0:
+        var eye = p.pattern(m, RULE_EQ)
+        var ridge = p.scale(eye, Float32(alpha))
+        system = p.add(k_ff, ridge)
+    # ONE solve with the fit's own matrix K + alpha I (symmetric)
+    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+    var u = p.call(String("linalg.solve"), [system, dual_bar], members, [m, targets])
+    goal_bar = p.reshape(u, call.in_shapes[first + 1].dims())
+    # to the fitted rows: through K(X, F), whose transpose is K(F, X), and through K(F, F), whose gradient is -u a^T, at
+    # that gradient plus its transpose (a row of F is on both sides)
+    var dk_turned = p.transpose(dk)
+    var through_rows = pair_kernel_pull(p, kernel, dk_turned, data, asked, k_fx)
+    var outer = p.matmul(u, weights_turned)
+    var gram_bar = p.scale(outer, Float32(-1))
+    var gram_turned = p.transpose(gram_bar)
+    var both_sides = p.add(gram_bar, gram_turned)
+    var through_gram = pair_kernel_pull(p, kernel, both_sides, data, data, k_ff)
+    data_bar = p.add(through_rows, through_gram)
+    r.give(x, own)
+    r.give(first, data_bar)
+    r.give(first + 1, goal_bar)
+    # the guard: K + alpha I singular to float32 (repeated rows without a penalty)
+    ref q = r.guard
+    var q_gram = pair_kernel_value(q, kernel, first, first)
+    var q_system = q_gram
+    if alpha != 0.0:
+        var q_eye = q.pattern(m, RULE_EQ)
+        var q_ridge = q.scale(q_eye, Float32(alpha))
+        q_system = q.add(q_gram, q_ridge)
+    var values = q.call(String("linalg.svdvals"), [q_system], rule_mark(String("a"), 0), [m])
+    var largest = q.largest(values, [0])
+    var least = q.scale(largest, RULE_EPS * Float32(m))
+    var singular = q.compare(RULE_LT, values, least)
+    var none = q.number(values, Float32(0))
+    var empty = q.compare(RULE_EQ, values, none)
+    var flag = q.add(singular, empty)
+    r.refuse_if(flag, String("the fitted rows' kernel matrix with its penalty is singular to float32's precision (repeated ")
+                + "rows without a penalty), where the dual coefficients are not determined")
+    return True
+
+
 def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, given: Int) raises -> Bool:
     """The rule of method or attribute `call.name` through its state's fit (module note); False: none for these
     settings. `x` < 0: an attribute. The node's inputs: the state, a method's X, then the fit's X, y and (`given`
@@ -430,6 +535,8 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         return False
     var columns = rule_cut(row, ord("|"))
     var loss = columns[1].copy()
+    if loss == "kernel":
+        return _kernel_ridge(call, r, x, state)
     var member = _member_of(call.name)
     var labels = given == MEMBER_FIT_XL or given == MEMBER_FIT_XLW
     var weighted = given == MEMBER_FIT_XYW or given == MEMBER_FIT_XLW
