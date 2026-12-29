@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -15192,5 +15192,17 @@
+@@ -15194,5 +15194,17 @@
          slot[].unscored = False
          raise error^
      slot[].seed_source = SeedSource()
