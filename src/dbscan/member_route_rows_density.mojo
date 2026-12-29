@@ -51,6 +51,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
+from core.member_words_least import member_words_least
 # the neighbors and x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
 from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
@@ -252,21 +253,13 @@ def dens_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) rais
     return plan^
 
 
-@always_inline
-def _grow(mut words: List[Float64], count: Int):
-    """`words` at least `count` long (the member's NEW layout ends in words the schema does not pack: reserved and
-    image words, 0 unless written below)."""
-    while len(words) < count:  # small-loop(at most a handful of trailing NEW words, once per construction)
-        words.append(0.0)
-
-
 def dens_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
     """The NEW word a Hierarchy member reads from its IMAGE, written into the schema's packed `words` once per
     construction (spec C20, route words). Density and Hdbscan read no image word."""
     if family == MEMBER_FAMILY_HIERARCHY:
         # [2] `_fast_mst(0)` on the solver route: requested fast on macOS: a fast library on the Metal column (the CPU
         # column never runs fast: core/device_route.mojo `device_route_plan`)
-        _grow(words, 10)
+        member_words_least(words, 10)
         var fast = False
         comptime if MEMBER_ROUTE_MODE == 0 and MEMBER_ROUTE_VENDOR == VENDOR_METAL:
             var options = AggloOptions(Int(words[3]), Int(words[4]), words[5] != 0.0, words[6] != 0.0,
