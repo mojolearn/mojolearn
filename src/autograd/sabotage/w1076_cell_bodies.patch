@@ -97,10 +97,10 @@ diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
 diff --git a/autograd/nn_losses.mojo b/autograd/nn_losses.mojo
 --- a/autograd/nn_losses.mojo
 +++ b/autograd/nn_losses.mojo
-@@ -55,7 +55,7 @@
+@@ -47,7 +47,7 @@
+     var d = sub(p, y)
+     var ad = _abs(d)
      if ad < beta:
-         comptime if NN_LOSSES_SABOTAGE_SMOOTH_L1_HALF:
-             return ftz(identical_div(mul(d, d), beta))
 -        return mul(Float32(0.5), ftz(identical_div(mul(d, d), beta)))
 +        return ftz(identical_div(mul(d, d), beta))  # SABOTAGE w1076-cell-bodies: smooth L1 without its half
      return sub(ad, mul(Float32(0.5), beta))

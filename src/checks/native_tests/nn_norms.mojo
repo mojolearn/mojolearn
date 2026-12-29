@@ -18,9 +18,9 @@ autograd/model_blocks.mojo LAYER_GROUP_NORM = 54 and LAYER_INSTANCE_NORM = 55).
     synthetic two-class sequence task: the loss falls, every loss, parameter and prediction is finite, held-out
     accuracy at least 0.9.
 Columns: the CPU column runs every unit on HostExec across host cores; the device column runs each unit on
-DeviceExec as well and requires the host column's words. Sabotage arms (test defines, autograd/nn_norms.mojo):
-MOJOLEARN_NN_NORMS_SABOTAGE_GROUP (each channel normalized alone instead of its group) and
-MOJOLEARN_NN_NORMS_SABOTAGE_RUNNING (the running update keeps the first sample's instead of the batch average).
+DeviceExec as well and requires the host column's words. Fault arms coverage-autograd-nn_norms_layers-*
+(patches of autograd/nn_norms.mojo): each channel normalized alone instead of with its group, and the running update
+keeping the first sample's instead of the batch average.
 """
 from std.math import sin, sqrt, isfinite
 from std.memory import bitcast

@@ -28,7 +28,6 @@ Launches per recurrent layer and training step: reverse = forward, forward and b
 (the input projection, the scan or the per-step chain, the weight-gradient folds). The final state is a view of
 the output's rows at time T - 1 (forward) or 0 (reverse): no launch.
 """
-from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP
 from autograd.model_ops import OP_AGM_PAD_MASK, OP_AGM_PAD_MASK_BT
@@ -37,15 +36,10 @@ from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_shape
 from autograd.rankn_layout import rankn_narrow
 
-#: Fault injection (lane nn-recurrent): the reverse direction ignores the rows' lengths and walks all T steps,
-#: so a short row's reverse pass starts in its padding. checks/native_tests/nn_recurrent.mojo must fail.
-comptime NN_RECURRENT_SABOTAGE_REVERSE = is_defined["MOJOLEARN_NN_RECURRENT_SABOTAGE_REVERSE"]()
-
 
 def nn_rnn_reverse_lengths(lengths: Optional[FP]) -> Optional[FP]:
-    """The lengths the reverse direction's scan reads: the rows' own (the sabotage build drops them)."""
-    comptime if NN_RECURRENT_SABOTAGE_REVERSE:
-        return None
+    """The lengths the reverse direction's scan reads: the rows' own, so a short row's reverse pass starts at its
+    last step and never in its padding."""
     return lengths
 
 

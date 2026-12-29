@@ -40,9 +40,9 @@ softmax's math; the layer composition is the product's one body each.
 
 Columns: the CPU column runs on HostExec. The device column runs each case on DeviceExec AND HostExec and requires
 the same words.
-Sabotage: `-D MOJOLEARN_NN_LOSSES_SABOTAGE_CTC_REPEAT` lets the ctc recursion skip the blank between two equal labels
-(the enumeration oracle must FAIL on the repeated-label samples); `-D MOJOLEARN_NN_LOSSES_SABOTAGE_LOG_SOFTMAX` makes
-the layer record the softmax instead of its log (the log_softmax oracle must FAIL).
+Fault arms (patches, tools/identity_lanes/coverage_sabotage.tsv): coverage-autograd-p090n_sw_ctc_repeat_* let the ctc
+recursion skip the blank between two equal labels (the enumeration oracle catches the repeated-label samples);
+coverage-autograd-composed_log_softmax_scale_* double the layer's log-probabilities (the log_softmax oracle).
 """
 from std.math import exp, log, isinf
 from std.memory import bitcast

@@ -1,13 +1,10 @@
 diff --git a/autograd/nn_ctc_ops.mojo b/autograd/nn_ctc_ops.mojo
-index ca161457f1..0451e5beb7 100644
 --- a/autograd/nn_ctc_ops.mojo
 +++ b/autograd/nn_ctc_ops.mojo
-@@ -42,7 +42,7 @@ comptime OP_CTC_LAST = 5649
- # Fault injection (verify's sabotage arm of the CTC family, never in a product build): the skip transition is
- # allowed between two equal labels, so "a a" collapses as "a". checks/native_tests/nn_losses_2.mojo's
- # brute-force oracle must FAIL under it (its targets hold a repeated label).
--comptime NN_CTC_SABOTAGE_REPEAT = is_defined["MOJOLEARN_NN_LOSSES_SABOTAGE_CTC_REPEAT"]()
-+comptime NN_CTC_SABOTAGE_REPEAT = is_defined["MOJOLEARN_NN_LOSSES_SABOTAGE_CTC_REPEAT"]() or is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (p090n-arms): NN_CTC_SABOTAGE_REPEAT on (the skip allowed between equal labels), host bindings only
- 
- # The target row's words (ctc_loss's (B, 2 + S) target).
- comptime CTC_IN_LEN = 0
+@@ -68,4 +68,6 @@
+     states back (the blank between two equal labels cannot be skipped)."""
+     if s < 2 or s % 2 == 0:
+         return False
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms) NN_CTC_SABOTAGE_REPEAT: the skip allowed between equal labels, host bindings only
++        return True  # SABOTAGE coverage (p090n-arms)
+     return ctc_label(tg, tb, s, blank) != ctc_label(tg, tb, s - 2, blank)

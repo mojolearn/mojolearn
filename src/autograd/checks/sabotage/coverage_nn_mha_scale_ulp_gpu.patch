@@ -1,18 +1,18 @@
 diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
 --- a/autograd/nn_attention.mojo
 +++ b/autograd/nn_attention.mojo
-@@ -52,6 +52,7 @@ lane nn-attention group): multihead_attention, dropout, residual, layer_norm and
+@@ -53,6 +53,7 @@
  """
  from std.collections import Array
- from std.sys.compile import is_defined
+ from std.sys.compile import is_defined  # read by the fault arms' patches of this file alone (coverage_sabotage.tsv)
 +from std.memory import bitcast  # SABOTAGE coverage (sab-arms-67): the scale fault's bit view
  from sequence.exec_trait import Exec
  from sequence.ops import FP, Args, OP_COPY
  from checks.numerics import ftz, identical_div, identical_sqrt
-@@ -447,6 +448,8 @@ def nn_mha_core[E: Exec](
+@@ -492,6 +493,8 @@
+         v = nn_view(tape, ex, kv, Ed, hv, sv)
+     var scores = rankn_matmul(tape, ex, q, kt)    # (B, H, T, S)
      var scale = ftz(identical_div(Float32(1), identical_sqrt(Float32(hd))))
-     comptime if NN_SABOTAGE_SCALE:
-         scale = Float32(1)
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the scores' scale one ulp up, GPU bindings only
 +        scale = bitcast[DType.float32](bitcast[DType.uint32](scale) + UInt32(1))  # SABOTAGE coverage (sab-arms-67): one ulp
      var probs: Tensor

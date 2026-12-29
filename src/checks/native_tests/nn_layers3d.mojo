@@ -15,8 +15,8 @@ Ops on the tape (autograd/nn_conv.mojo nn_conv_transpose3d, nn_upsample3d), each
   - one `NN_LAYERS3D <case> digest` line over every compared word.
 Columns: the CPU column runs every case on HostExec, the independent cases across host cores. The device column
 runs every case on DeviceExec AND HostExec and requires the same words.
-Sabotage arms (autograd/nn_conv_ops.mojo): MOJOLEARN_NN_LAYERS3D_SABOTAGE_CT3 (a biased case fails) and
-MOJOLEARN_NN_LAYERS3D_SABOTAGE_UP3 (a trilinear case with unequal depth weights fails).
+Fault arms coverage-autograd-nn_layers3d_* (patches of autograd/nn_conv_ops.mojo): the transposed convolution's bias
+dropped (a biased case fails) and trilinear's two depth weights swapped (a case with unequal depth weights fails).
 """
 # Oracle row (lane oracle-G6): ConvTranspose3d by the float64 scatter oracle and central differences.
 # oracle-invariant: mojolearn.ConvTranspose3d

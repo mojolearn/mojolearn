@@ -16,7 +16,6 @@ cell), so the host and the device column run the same function on the same words
 No mask tensor and no positional table exist: the masks are index comparisons inside the softmax row and the
 encoding is computed where it is added, so neither costs a launch, a buffer or an upload per step.
 """
-from std.sys.compile import is_defined
 from sequence.ops import Args, FP
 from checks.numerics import ftz, identical_mul, identical_div, identical_sin, identical_cos, portable_powf
 from autograd.ops import op_ag_softmax_vjp
@@ -35,9 +34,6 @@ comptime NN_OP_KEY_PADDING = 4
 #: is +0.0 for every finite row max
 comptime NN_OP_MASKED = Float32(-1.0e30)
 comptime NN_OP_PE_BASE = Float32(10000.0)
-
-# Fault injection (test builds only, autograd/nn_attention.mojo documents both arms)
-comptime NN_SABOTAGE_PE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_PE_SWAP"]()
 
 
 @always_inline
@@ -79,8 +75,6 @@ def nn_pe_value(t: Int, j: Int, d: Int) -> Float32:
     var exponent = ftz(identical_div(Float32(2 * (j // 2)), Float32(d)))
     var frequency = ftz(identical_div(Float32(1), portable_powf(NN_OP_PE_BASE, exponent)))
     var angle = ftz(identical_mul(Float32(t), frequency))
-    comptime if NN_SABOTAGE_PE:
-        return ftz(identical_cos(angle)) if j % 2 == 0 else ftz(identical_sin(angle))
     return ftz(identical_sin(angle)) if j % 2 == 0 else ftz(identical_cos(angle))
 
 

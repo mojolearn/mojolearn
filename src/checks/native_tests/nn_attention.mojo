@@ -29,8 +29,8 @@ test_nn_attention_copy: an encoder-decoder (embedding, positional encoding, one 
   token accuracy >= 0.95, every loss, parameter and prediction finite.
 Columns: the CPU column runs on HostExec. The device column runs each layer case on DeviceExec AND HostExec
 and requires the same words (forward values and every gradient), and runs the copy fit on DeviceExec.
-Fault injection: -D MOJOLEARN_NN_ATTENTION_SABOTAGE_SCALE (scores without 1 / sqrt(head_dim)) and
--D MOJOLEARN_NN_ATTENTION_SABOTAGE_PE_SWAP (sin and cos swapped) must make test_nn_attention_layers FAIL.
+Fault arms (patches, tools/identity_lanes/coverage_sabotage.tsv): coverage-autograd-nn_mha_scale_ulp-* (the scores'
+scale) and coverage-autograd-p090n_sw_nn_pe_swap_* (sin and cos swapped).
 """
 from std.math import exp, sqrt, cos, sin, log, erf
 from std.memory import bitcast

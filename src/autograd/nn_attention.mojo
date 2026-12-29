@@ -52,7 +52,7 @@ containers written into the description by the Sequential door (bindings/sequent
 lane nn-attention group): multihead_attention, dropout, residual, layer_norm and linear layers.
 """
 from std.collections import Array
-from std.sys.compile import is_defined
+from std.sys.compile import is_defined  # read by the fault arms' patches of this file alone (coverage_sabotage.tsv)
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_COPY
 from checks.numerics import ftz, identical_div, identical_sqrt
@@ -84,15 +84,6 @@ comptime NN_PE_MAX_LEN = 8192
 comptime NN_TAG_SOFTMAX = 6710
 comptime NN_TAG_PE = 6711
 comptime NN_TAG_VIEW = 174
-
-# Fault injection (verify sabotage arms, test builds only): the scores without 1 / sqrt(head_dim); and
-# (autograd/nn_attention_ops.mojo) the encoding with sin and cos swapped. Both must make
-# checks/native_tests/nn_attention.mojo FAIL.
-comptime NN_SABOTAGE_SCALE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_SCALE"]()
-# The value projected from the key instead of `value` (nn_mha_core's separate value), on the device executor or on
-# the host one: checks/native_tests/session_nn_options.mojo case 11 refuses it against torch's formula.
-comptime NN_SABOTAGE_MHA_VALUE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE"]()
-comptime NN_SABOTAGE_MHA_VALUE_HOST = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE_HOST"]()
 
 comptime _ARGS = 6
 
@@ -472,12 +463,8 @@ def nn_mha_core[E: Exec](
             var sk: List[Int] = [S * Ed, hd, 1, Ed]
             q = nn_view(tape, ex, qp, 0, hq, sq)
             kt = nn_view(tape, ex, kp, 0, hk, sk)
-        comptime if (NN_SABOTAGE_MHA_VALUE and E.IS_DEVICE) or (NN_SABOTAGE_MHA_VALUE_HOST and not E.IS_DEVICE):
-            v = nn_view(tape, ex, tape.linear(ex, memory, w_val, b_val, 0, weight_out_in=weights_out_in), 0, hv,
-                        sv)  # SABOTAGE: the key as value
-        else:
-            v = nn_view(tape, ex, tape.linear(ex, value.value(), w_val, b_val, 0, weight_out_in=weights_out_in), 0,
-                        hv, sv)
+        v = nn_view(tape, ex, tape.linear(ex, value.value(), w_val, b_val, 0, weight_out_in=weights_out_in), 0,
+                    hv, sv)
     elif not w_kv:
         # one GEMM: (B T, E) @ (E, 3E) + [bq | bk | bv], the heads as views of its (B, T, 3E) words
         var qkv = tape.linear(ex, h, w_in, b_in, 0, weight_out_in=weights_out_in)
@@ -505,8 +492,6 @@ def nn_mha_core[E: Exec](
         v = nn_view(tape, ex, kv, Ed, hv, sv)
     var scores = rankn_matmul(tape, ex, q, kt)    # (B, H, T, S)
     var scale = ftz(identical_div(Float32(1), identical_sqrt(Float32(hd))))
-    comptime if NN_SABOTAGE_SCALE:
-        scale = Float32(1)
     var probs: Tensor
     if attn_mask:
         # torch's attn_mask (boolean: a True word is left out; or float values added to the scaled scores), as
