@@ -25,8 +25,8 @@ G False nothing of either is compiled."""
 from std.memory import bitcast
 
 from sequence.nm import Objective, nelder_mead
-from sequence.ops import FP, Args, add, dummy_ptr, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_pow, identical_sqrt
+from sequence.ops import FP, Args, add, div, dummy_ptr, fma3, ld, mul, st, sub
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_exp, identical_log, identical_log1p, identical_pow, identical_sqrt
 from core.fold32 import FOLD_L, tree32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.special_scalar import special_lgamma_pos
@@ -308,11 +308,6 @@ def garch_asym_weight[D: Int](shapes: FP, o: Int, h: Int) -> Float32:
         if o > 0 and h > 1:
             return garch_skewt_lower(ld(shapes, 0), ld(shapes, 1))
     return Float32(0.5)
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 @always_inline

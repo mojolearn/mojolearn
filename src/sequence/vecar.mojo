@@ -17,13 +17,8 @@ status word, never as a NaN.
 from std.memory import bitcast
 
 from cholesky.logdet_fold import logdet_serial
-from sequence.ops import FP, Args, add, fma3, gemm_dot, ld, mul, st, sub
-from checks.numerics import ftz, identical_div, identical_sqrt
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
+from sequence.ops import FP, Args, add, div, fma3, gemm_dot, ld, mul, st, sub
+from checks.numerics import ftz, identical_sqrt
 
 
 def op_var_design(t: Int, a: Args):

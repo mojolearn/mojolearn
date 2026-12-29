@@ -16,13 +16,8 @@ Deviations from the reference, each value-preserving up to float32:
     statistics are values, so any correct selection gives the same bits);
   * the constants .999 and .001 are float32.
 """
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_div, identical_sqrt
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
+from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
+from checks.numerics import ftz, identical_sqrt
 
 
 def stl_est(
