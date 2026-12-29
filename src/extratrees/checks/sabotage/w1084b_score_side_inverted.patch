@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1960,6 +1960,6 @@
+
+         var goes_left: Bool
+-        goes_left = v <= threshold
++        goes_left = v > threshold  # SABOTAGE w1084b-score-side-inverted: the rows above the threshold go left (was SCORE_SAB_SIDE_INVERTED)
+
+         var counts_total = True
+

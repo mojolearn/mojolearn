@@ -42,15 +42,18 @@ diff --git a/extratrees/checks/pcg_rng.mojo b/extratrees/checks/pcg_rng.mojo
 index f14d36f6bc..12032e5c54 100644
 --- a/extratrees/checks/pcg_rng.mojo
 +++ b/extratrees/checks/pcg_rng.mojo
-@@ -195,7 +195,7 @@ struct SplitKey(Copyable, Movable):
+@@ -45,2 +45,3 @@
+ from std.math import fma
++from std.sys.compile import is_defined  # COLUMN SABOTAGE
+ from core.lemire_draw import custom_next_uniform_int_u32
+@@ -182,5 +183,7 @@ struct SplitKey(Copyable, Movable):
      def generator(self, offset: UInt64 = 0) -> PCGenerator:
          """`PCGenerator(seed, subsequence, 0)`, cuML builder_kernels.cuh:172."""
          var gen = PCGenerator(self.seed, self.subsequence, offset)
--        comptime if PCG_HOST_SABOTAGE:
-+        comptime if PCG_HOST_SABOTAGE or is_defined["MOJOLEARN_COLUMN_CPU"]():  # COLUMN SABOTAGE: the CPU column only
-             # THE SABOTAGE ARM: one extra draw on every keyed stream, so
-             # every threshold (`draw_threshold_device`, `uniform_threshold`)
-             # and every rescue pick is the stream's SECOND value. Wrong on
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # COLUMN SABOTAGE: one extra draw on every keyed stream, the CPU column only (was -D MOJOLEARN_HOST_SABOTAGE too)
++            _ = gen.next_u32()  # COLUMN SABOTAGE: every threshold and rescue pick is the stream's second value
+         return gen^
+
 diff --git a/xtrees/glue_runs.mojo b/xtrees/glue_runs.mojo
 index ebdebefe93..8772f919b0 100644
 --- a/xtrees/glue_runs.mojo

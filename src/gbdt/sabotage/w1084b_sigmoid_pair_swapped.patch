@@ -1,0 +1,33 @@
+--- a/gbdt/models/kernel/resident_link.mojo
++++ b/gbdt/models/kernel/resident_link.mojo
+@@ -144,6 +144,6 @@
+         elif m == LINK_SIGMOID_PAIR:
+             var p = sf64_ftz(sf64_sigmoid_f32(raw0))
+             var q = sf64_sub(SF64_ONE, p)
+-            out_u64[unsafe_offset=2 * r] = q
+-            out_u64[unsafe_offset=2 * r + 1] = p
++            out_u64[unsafe_offset=2 * r] = p  # SABOTAGE w1084b-sigmoid-pair-swapped: the resident model's pair as [p, 1 - p] (was -D MOJOLEARN_FOREST_HOST_SABOTAGE)
++            out_u64[unsafe_offset=2 * r + 1] = q  # SABOTAGE w1084b-sigmoid-pair-swapped
+         elif m == LINK_CLASSES_BINARY:
+--- a/gbdt/binary_prediction.mojo
++++ b/gbdt/binary_prediction.mojo
+@@ -105,6 +105,6 @@
+         return
+     var p = sf64_ftz(sf64_sigmoid_f64(r))
+     var q = sf64_sub(SF64_ONE, p)
+-    output.unsafe_store(2*i, q)
+-    output.unsafe_store(2*i+1, p)
++    output.unsafe_store(2*i, p)  # SABOTAGE w1084b-sigmoid-pair-swapped: the per-call device pair as [p, 1 - p]
++    output.unsafe_store(2*i+1, q)  # SABOTAGE w1084b-sigmoid-pair-swapped
+
+--- a/gbdt/host/gbdt_host_entries_impl.mojo
++++ b/gbdt/host/gbdt_host_entries_impl.mojo
+@@ -184,6 +184,6 @@
+         var pb = sf64_ftz(sf64_sigmoid_f64(bitcast[DType.uint64](r)))
+         var p = bitcast[DType.float64](pb)
+         var q = bitcast[DType.float64](sf64_sub(SF64_ONE, pb))
+-        op.unsafe_store(2 * i, q)
+-        op.unsafe_store(2 * i + 1, p)
++        op.unsafe_store(2 * i, p)  # SABOTAGE w1084b-sigmoid-pair-swapped: the host column's pair as [p, 1 - p]
++        op.unsafe_store(2 * i + 1, q)  # SABOTAGE w1084b-sigmoid-pair-swapped
+

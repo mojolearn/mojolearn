@@ -39,7 +39,7 @@ from core.soft_f64 import (
     sf64_to_f32,
 )
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
-from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
+from gbdt.gbdt_host_predict import gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from gbdt.host_archive_gbdt import HOST_TAKE_SET, host_archive_gbdt_text, host_set_tail_close
 from gbdt.models.oblivious_model import SET_SPLIT_WORDS
@@ -184,12 +184,8 @@ def _sigmoid_pair_range(rp: _EntryF64Ptr, op: _EntryF64Ptr, lo: Int, hi: Int):
         var pb = sf64_ftz(sf64_sigmoid_f64(bitcast[DType.uint64](r)))
         var p = bitcast[DType.float64](pb)
         var q = bitcast[DType.float64](sf64_sub(SF64_ONE, pb))
-        comptime if GBDT_HOST_SABOTAGE:
-            op.unsafe_store(2 * i, p)
-            op.unsafe_store(2 * i + 1, q)
-        else:
-            op.unsafe_store(2 * i, q)
-            op.unsafe_store(2 * i + 1, p)
+        op.unsafe_store(2 * i, q)
+        op.unsafe_store(2 * i + 1, p)
 
 
 def _binary_prediction_range[probabilities: Bool, dtype: DType](
@@ -1046,8 +1042,7 @@ def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):
 
 
 def gbdt_host_sigmoid_pair_into(rp: MutPointer[Float64, MutUntrackedOrigin], op: MutPointer[Float64, MutUntrackedOrigin], count: Int):
-    """`out[2 * i] = 1 - p`, `out[2 * i + 1] = p`, swapped under the sabotage
-    define. One element a unit, in contiguous ranges across the tasks."""
+    """`out[2 * i] = 1 - p`, `out[2 * i + 1] = p`. One element a unit, in contiguous ranges across the tasks."""
     var units = _entry_units(count, 64 * count)
     var chunk = host_predict_chunk(count, units)
 

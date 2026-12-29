@@ -9,7 +9,7 @@ GPU is rented, so the release-only GPU rule is untouched.
 
 ```sh
 bash tools/runpod_cpu_leg.sh --lane my-lane \
-  --build host --sabotage-build host --envs default,test \
+  --build host --envs default,test \
   --cmd 'bash tools/ops/core_verify_column.sh --lib-dir "$MOJOLEARN_LIB_DIR" --allow-owed "$LEG_OUT/cpu"'
 ```
 

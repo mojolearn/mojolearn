@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -688,7 +688,7 @@
+
+     var tree_u = tree_ids[unsafe_offset=b].cast[DType.uint32]()
+     var subsequence: UInt64
+-    subsequence = excess_subsequence(UInt32(tid), tree_u, node_id)
++    subsequence = excess_subsequence(UInt32(0), tree_u, node_id)  # SABOTAGE w1084b-samp-key-no-thread: every thread of the block draws one stream (was SAMP_SAB_KEY_NO_THREAD)
+     var gen = PCGenerator(seed, subsequence, UInt64(0))
+
+     var mask = stack_allocation[M, Scalar[DType.int32]]()

@@ -45,7 +45,12 @@ diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
 index 866a65e84b..9610f8b6ad 100644
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
-@@ -302,6 +302,9 @@ def argmax_rows(
+@@ -38,3 +38,4 @@
+ """
++from std.sys.compile import is_defined  # SABOTAGE sab2b-xtrees-votes-cpu
+ from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
+ from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
+@@ -297,6 +298,9 @@ def argmax_rows(
          for c in range(1, k):
              if x[unsafe_offset=i * k + c] > x[unsafe_offset=i * k + best]:
                  best = c
@@ -55,7 +60,7 @@ index 866a65e84b..9610f8b6ad 100644
          res[unsafe_offset=i] = Int32(best)
  
  
-@@ -314,6 +317,9 @@ def argmax_rows_f32(
+@@ -309,6 +313,9 @@ def argmax_rows_f32(
          for c in range(1, k):
              if x[unsafe_offset=i * k + c] > x[unsafe_offset=i * k + best]:
                  best = c
@@ -65,10 +70,8 @@ index 866a65e84b..9610f8b6ad 100644
          res[unsafe_offset=i] = Int32(best)
  
  
-@@ -321,6 +327,8 @@ def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Fl
+@@ -316,4 +323,6 @@ def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Fl
      var divisor = divisor_in
-     comptime if XTREES_HOST_SABOTAGE:
-         divisor = divisor * 1.0000001
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sab2b-xtrees-votes-cpu (lane vdv-sab2-b): the vote divisor perturbed, every average moves, the host bindings only
 +        divisor = divisor * 1.0000001
      for i in range(n):

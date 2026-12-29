@@ -156,15 +156,13 @@ def etl_init_kernel(
     b_gpos: MutPointer[Int32, MutAnyOrigin],
     g_in: Int32,
     slot_rows: Int32,
-    shared_base: Int32,
     root_expandable: Int32,
 ):
     """`NodeQueue.__init__` for every tree of the group at once (best-first
     growth, the device loop's only form).
 
     Tree slot `s`: root leaf record at arena slot `s` (local id 0) holding
-    `slot_rows` rows from `s * slot_rows` (0 for every tree under
-    `FOREST_SAB_SHARED_ROW_BASE`), its per-slot counters, and the first
+    `slot_rows` rows from `s * slot_rows`, its per-slot counters, and the first
     search batch's two pending entries of the tree (best-first batches hold
     two entries per tree): entry `2 s` the root's work item when the root is
     expandable (else a dummy), entry `2 s + 1` a dummy. Thread 0 writes the
@@ -187,7 +185,7 @@ def etl_init_kernel(
             hdr[unsafe_offset=ETL_H_ROWS] = g_in * slot_rows
     if s >= g:
         return
-    var base = Int32(0) if shared_base != Int32(0) else Int32(s) * slot_rows
+    var base = Int32(s) * slot_rows
     g_nodes[unsafe_offset=s] = SparseTreeNode[DType.float32].CreateLeafNode(
         slot_rows
     )
@@ -241,14 +239,12 @@ def etl_stage_kernel[
     tile: Int32,
     part_tile: Int32,
     blocks_bound: Int32,
-    scalar_tree: Int32,
     search_phase: Int32,
 ):
     """`stage_batch` on the device. ONE block.
 
     For `j < n_bound`: the work item (a dummy past the live count
-    `hdr[count_word]`), its tree id (`slot_tree[slot]`; under
-    `FOREST_SAB_SCALAR_TREE` the first item's for every item), its tie salt
+    `hdr[count_word]`), its tree id (`slot_tree[slot]`), its tie salt
     (`split_tie_salt_for`, the function the host staging calls), its cell
     base and count (`j * k`, `k`), its partition block base (tile
     `part_tile`, as `stage_batch` always computes it), and the block map's
@@ -264,9 +260,6 @@ def etl_stage_kernel[
         sh[unsafe_offset=0] = hdr[unsafe_offset=Int(count_word)]
     barrier()
     var n = Int(sh[unsafe_offset=0])
-    var tree0 = Int32(0)
-    if scalar_tree != Int32(0) and n > 0:
-        tree0 = slot_tree[unsafe_offset=Int(src_slot[unsafe_offset=0])]
     var run_nb = 0
     var run_large = 0
     var run_pb = 0
@@ -296,8 +289,6 @@ def etl_stage_kernel[
         var tot_pb = block_sum[block_size=TPB, broadcast=True](pb)
         if inb:
             var tree = slot_tree[unsafe_offset=slot]
-            if scalar_tree != Int32(0):
-                tree = tree0
             d_items[unsafe_offset=j] = item
             d_tree[unsafe_offset=j] = tree
             d_tsalt[unsafe_offset=j] = split_tie_salt_for(

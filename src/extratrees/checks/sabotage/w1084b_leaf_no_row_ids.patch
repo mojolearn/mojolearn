@@ -1,0 +1,8 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3750,4 +3750,4 @@
+     var i = begin + tid
+     while i < begin + count:
+-        var row = Int(row_ids[unsafe_offset=i])
++        var row = i  # SABOTAGE w1084b-leaf-no-row-ids: a leaf reads the labels at its slots, not at its rows (was LEAF_SAB_NO_ROW_IDS)
+         var lab = Int(labels_q[unsafe_offset=row])

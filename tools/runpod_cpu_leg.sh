@@ -98,7 +98,7 @@ SAB_ARMS="w1084e-smo-oracle-host,w1084e-kmeans-accumulate-host,w1084e-dbscan-hos
 w1084e-hdbscan-core-slot-early-host,w1084e-kl-host-first-term,w1084e-knn-host-tie-high,\
 w1084e-spectral-predict-host,w1084e-xn-host-first-value,w1084e-ivf-host-extend,w1084e-rf-oracle-draws-host,\
 w1084e-qn-host-dot,w1032-subnormal-weight-kept,coverage-c-umap-graph-knn-sigmas-are-rhos,coverage-csgraph-mst-order,\
-w643-cd-positive-floor-host,coverage-gbdt-host_ordered_permutation,w520-leaf-moments-et-cpu,w688-iforest-c2-dropped,\
+w643-cd-positive-floor-host,w1084b-host-leaf-lambda-cpu,w520-leaf-moments-et-cpu,w1084b-iforest-fraction-one-step-late,\
 w1084c-regression-rows-host,w1084c-pca-host-folds,w1084-kde-host-extra-unit,w1084-laplacian-host-descending,\
 w1084-scaler-fit-host,w1084-fft-first-word-negated-cpu,w1084d-arima-exog-bit-host,w1084d-hw-predict-bit-host,\
 w1084d-statespace-first-word-host,w1084d-signal-first-word-host,w1084d-byte-host-fold-descending,\

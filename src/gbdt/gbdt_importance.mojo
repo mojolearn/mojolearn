@@ -58,7 +58,6 @@ per (row, column) for the bins, per (row, tree) for the weights, per tree,
 per input column, and one for the normalisation.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul
 from gbdt.exact_compare import exact_f32_gt
@@ -81,13 +80,6 @@ comptime GbdtImpI32 = MutPointer[Int32, MutAnyOrigin]
 comptime GbdtImpU32 = MutPointer[UInt32, MutAnyOrigin]
 comptime GbdtImpU8 = MutPointer[UInt8, MutAnyOrigin]
 comptime GbdtImpF32 = MutPointer[Float32, MutAnyOrigin]
-
-#: The sabotage arm of the importance bodies (tools/identity_lanes
-#: coverage_sabotage.tsv, row gbdt-importances): a build with this define
-#: credits every split to the NEXT model column, on the host and the device,
-#: so the importance vector of any model splitting on a column moves and the
-#: verify lane must say so.
-comptime GBDT_IMP_SABOTAGE = is_defined["MOJOLEARN_GBDT_IMPORTANCE_SABOTAGE"]()
 
 #: The host accumulators of one leaf-weight task are 8 bytes a leaf slot;
 #: the task count is capped so their sum stays under this many bytes.
@@ -265,8 +257,6 @@ def gbdt_imp_credit(f: Int, gain: Float32, n_cols: Int, map_lo: GbdtImpI32, map_
                     map_share: GbdtImpF32, contrib: GbdtImpF32, base: Int):
     """`gain` credited to model column `f`'s input columns, in map order."""
     var col = f
-    comptime if GBDT_IMP_SABOTAGE:
-        col = (f + 1) % n_cols
     for k in range(Int(map_lo[unsafe_offset=col]), Int(map_lo[unsafe_offset=col + 1])):
         var at = base + Int(map_col[unsafe_offset=k])
         contrib[unsafe_offset=at] = ftz(contrib[unsafe_offset=at] + ftz(identical_mul(gain, map_share[unsafe_offset=k])))
