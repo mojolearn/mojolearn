@@ -2314,6 +2314,18 @@ def _grow_non_symmetric_tree[
                 r_one.append(r_pick)
                 to_split = r_one^
         comptime if sized_leaves:
+            comptime if count_drawn:
+                # (lane w1089i) CatBoost's CPU trainer splits no root of fewer
+                # drawn rows than min_data_in_leaf either (the device driver's
+                # statement)
+                if iteration == 1:
+                    var root_drawn: List[Int]
+                    if len(draws) > 0:
+                        root_drawn = _leaf_drawn_rows[True](draws, row_index, n_rows, p_off, p_sz, 1)
+                    else:
+                        root_drawn = _leaf_drawn_rows[False](stats, row_index, n_rows, p_off, p_sz, 1)
+                    if Float64(root_drawn[0]) <= params.min_leaf_size:
+                        to_split = List[Int]()
             if not lossguide:
                 # (lane w1089h) Depthwise with model_size_reg: ONE leaf a
                 # round, the levels in order and each from the left, of the

@@ -3431,6 +3431,14 @@ def fit_non_symmetric_tree[
             max_iterations = max_leaves + 1
     comptime if sized_leaves:
         max_iterations = max_leaves + 1  # one leaf a round under either policy
+        comptime if count_drawn:
+            # (lane w1089i) the root's drawn rows, home with the first round's
+            # winners (its one wait) and read at its selection below
+            dws[0].drawn[0].enqueue(
+                ctx, 1, sm_count, stats, stat_count * n_rows, row_index,
+                use_ridx, p_off, p_sz,
+            )
+            mgr.stream_kernel()
     var iteration = 0
     while True:
         iteration += 1
@@ -5133,6 +5141,12 @@ def fit_non_symmetric_tree[
                 r_one.append(r_pick)
                 to_split = r_one^
         comptime if sized_leaves:
+            comptime if count_drawn:
+                # (lane w1089i) CatBoost's CPU trainer splits no root of fewer
+                # drawn rows than min_data_in_leaf either (`gbdt/methods/
+                # model_size_reg.mojo`, BESIDE IT)
+                if iteration == 1 and Float64(dws[0].drawn[0].rows(0)) <= options.min_leaf_size:
+                    to_split = List[Int]()
             if not lossguide:
                 # (lane w1089h) Depthwise with model_size_reg: ONE leaf a
                 # round, the levels in order and each from the left

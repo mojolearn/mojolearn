@@ -511,9 +511,10 @@ struct TSplitConstraints(Copyable, Movable):
         (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). Refused by
         name, each with what serves the fit: on those two policies a draw of
         features, the other split constraints, the ranking losses and
-        scikit-learn's stage forms (`leafwise_served`: under rsm the root's
-        most counts what was drawn, Q46 of the lane's probes, and what a leaf
-        below it counts is not printed; the constraints are LightGBM's), a
+        scikit-learn's stage forms (`leafwise_served`: CatBoost's rule under
+        rsm is not settled by its answers, Q48 of the lane's probes; the
+        constraints are LightGBM's; the ranking losses grow symmetric trees
+        only here), a
         Poisson sample (`poisson`: CatBoost's CPU trainer, the one that reads
         the parameter on such trees, refuses it, Q46), another loss
         (`loss_served`), and a

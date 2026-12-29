@@ -137,12 +137,24 @@ same weights, but
   1.5625 beside SymmetricTree's 3.5625 = 1.5625 x log2(5) / log2(2) within a
   step of 1 / 16); the second tree's root does not (Q35's two trees: the root
   leaves the statistic at 1.953125 under both policies, 1.941 / log2(2)).
-- BESIDE IT (Q46 of probes8.txt): a Bernoulli sample is served, a leaf's drawn
-  rows counted by min_data_in_leaf as in every other fit here (NS_VARIANT_DRAWN:
-  CatBoost's GPU trainer's count; what its CPU trainer counts is not printed).
-  A Poisson sample is refused, as its CPU trainer refuses it. rsm is refused:
-  the root's most is over the features drawn (a flip at 3.125 or none), and
-  what the leaves below it count is not printed.
+- BESIDE IT (Q46 of probes8.txt, Q48 of probes9.txt). A Bernoulli sample:
+  min_data_in_leaf counts a leaf's DRAWN rows, the root's too. Q48 (c) parts
+  40 rows into two sides of 20 under subsample 0.5 and min_data_in_leaf 15: of
+  80 sides over 40 seeds one splits (a side holds 15 drawn rows with chance
+  0.021: 1.6 expected; counted whole, all 80 would), and 2 of 40 roots do not
+  (40 rows hold fewer than 15 drawn with chance 0.040: 1.6 expected).
+  A Poisson sample is refused, as CatBoost's CPU trainer refuses it.
+  rsm is refused. Q48 (a): LOSSGUIDE's most is over what the leaf drew, two
+  siblings drawing together; DEPTHWISE's fits another rule, a statistic
+  counting only once an earlier draw held it (seeds 12 and 16: a most of 1
+  below a root that drew none; seed 5: 2 where the leaf also drew the feature
+  of 8), and there a leaf sees its sibling's choice. Two levels cannot say
+  whether a deeper level draws once or a pair at a time, and the search here
+  draws for each leaf alone.
+  The ranking losses read the parameter by the same rule (Q48 (b): QueryRMSE,
+  PairLogit and YetiRank flip at 1.71875, 0.6875 and 1.28125 under Depthwise,
+  2.6875, 1.09375 and 2.03125 under Lossguide, log2(3) apart); their trees are
+  SymmetricTree's only here, so such a fit is refused with the grow policy.
 Each round splits one leaf and scores its two sides (`TSizedLeaves`). SERIAL BY
 NATURE: whether a leaf's statistic is free depends on what the leaves before it
 chose. Its rows and its candidates run in parallel as every round's.
