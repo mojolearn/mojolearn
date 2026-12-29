@@ -9036,7 +9036,10 @@ pub struct mojolearn_table {
     pub n_pieces: i64,
     /// n_pieces pieces, any order between columns, row order within one
     pub pieces: *const mojolearn_column,
-    /// 0
+    /// 0; 1: the one column was given as a one-dimensional list of texts (documents), which
+    /// only an estimator that reads documents takes: a Pipeline whose first step is
+    /// CountVectorizer, TfidfVectorizer or HashingVectorizer, a search over one, a
+    /// FeatureUnion of vectorizers (each takes the column without the flag too)
     pub flags: i64,
     /// 0
     pub reserved: i64,
