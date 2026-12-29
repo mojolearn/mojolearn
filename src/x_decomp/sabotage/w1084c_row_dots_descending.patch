@@ -1,0 +1,12 @@
+diff --git a/x_decomp/ops.mojo b/x_decomp/ops.mojo
+--- a/x_decomp/ops.mojo
++++ b/x_decomp/ops.mojo
+@@ -363,7 +363,7 @@
+             var acc = SIMD[DType.float32, 8](0)
+             var base = x.unsafe_offset(i * d)
+             for jj in range(d):
+-                var j = jj
++                var j = d - 1 - jj  # SABOTAGE w1084c-row-dots-descending (was the define MOJOLEARN_HOST_SABOTAGE)
+                 var xv = strided_v[8](base.unsafe_offset(j), d)
+                 acc = fmadv[8](xv, SIMD[DType.float32, 8](ld(w, woff + j)), acc)
+             dst.unsafe_store[width=8](i, acc)

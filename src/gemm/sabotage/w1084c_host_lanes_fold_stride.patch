@@ -1,0 +1,12 @@
+diff --git a/gemm/host_gemm_simd.mojo b/gemm/host_gemm_simd.mojo
+--- a/gemm/host_gemm_simd.mojo
++++ b/gemm/host_gemm_simd.mojo
+@@ -54,6 +54,8 @@
+         for q in range(pairs):
+             var x = ftz_v[HG_W](parts.unsafe_load[width=HG_W](2 * q * HG_W))
+             var y = ftz_v[HG_W](parts.unsafe_load[width=HG_W]((2 * q + 1) * HG_W))
++            if width > 2 and q + pairs < width:  # SABOTAGE w1084c-host-lanes-fold-stride (was the define MOJOLEARN_HOST_GEMM_SIMD_SABOTAGE): another tree
++                y = ftz_v[HG_W](parts.unsafe_load[width=HG_W]((q + pairs) * HG_W))  # SABOTAGE w1084c-host-lanes-fold-stride
+             parts.unsafe_store(q * HG_W, ftz_v[HG_W](x + y))
+         if width % 2 != 0:
+             parts.unsafe_store(pairs * HG_W, parts.unsafe_load[width=HG_W]((width - 1) * HG_W))

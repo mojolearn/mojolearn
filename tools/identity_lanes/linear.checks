@@ -61,6 +61,16 @@ checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_subnormal_
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_std_sqrt.patch	# column: gpu
 # the strip schedule, which only the NVIDIA and AMD columns run (cholesky/checks/potrf_strip.mojo CHOL_STRIP_ROUTE)
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_strip_update_ulp.patch	# column: gpu
+# the host column's fast products and exponential against the oracle and the scalar (were MOJOLEARN_HOST_SABOTAGE,
+# MOJOLEARN_HOST_GEMM_SIMD_SABOTAGE, MOJOLEARN_GEMM_HOST_ROWS_SABOTAGE and MOJOLEARN_HOST_SIMD_SABOTAGE builds)
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_host_lanes_leaf_ulp.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_host_lanes_fold_stride.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_host_rows_no_redo.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	gemm/sabotage/w1084c_zero_suffix_leaf_ulp.patch	# column: cpu
+checks/native_tests/gemm_host_products_check.mojo	core/sabotage/w1084c_host_exp_coefficient.patch	# column: cpu
+# the host helpers' own arm (was MOJOLEARN_HOTPATH_SABOTAGE, one build for all of them)
+checks/native_tests/base_helpers_entry.mojo	core/sabotage/w1084c_hotpath_helpers.patch	# column: cpu
+checks/native_tests/cross_vendor_ordered_fold.mojo	core/sabotage/w1084c_hotpath_helpers.patch	# column: cpu
 x_linear/checks/seams_check.mojo	x_linear/checks/sabotage/seam_5001b_branchless_flush.patch
 # check-glm-multinomial-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the by-hand
 # command): the device softmax's log-sum-exp fold walked descending must fail the multinomial gates.
