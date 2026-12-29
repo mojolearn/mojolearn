@@ -11,8 +11,15 @@ conformal/cross.mojo. Python-free: addresses and counts only.
     conf_level_outside(levels, n)                  the first confidence level not strictly inside (0, 1), or -1
     conf_levels_changed(kept, n_kept, levels, n)   the confidence levels differ from the ones conformalize kept
     conf_classes_ascending(classes, k)             a classifier's classes_ are ascending and distinct
+    conf_same(n, m, who, name, other)              two row counts that must agree
 """
 from conformal.common import F64P
+
+
+def conf_same(n: Int, m: Int, who: String, name: String, other: String) raises:
+    """`name` has as many rows as `other`, or the refusal of the estimators and the functions alike."""
+    if n != m:
+        raise Error("ValueError: " + who + ": " + name + " has " + String(n) + " rows for " + String(m) + " in " + other)
 
 
 def conf_level_outside(p: F64P, n: Int) -> Int:
