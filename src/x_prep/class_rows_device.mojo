@@ -8,10 +8,9 @@ marks, the words copied: a thread a word) and two waits a call. Words are moved,
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from core.device_fold import device_exclusive_scan_total, scan_total_blocks
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 
@@ -32,10 +31,6 @@ def class_rows_take_kernel(src: _U32P, codes: _I32P, code: Int32, places: _I32P,
         if codes[unsafe_offset=r] == code:
             dst[unsafe_offset=Int(places[unsafe_offset=r]) * Int(d) + w - r * Int(d)] = src[unsafe_offset=w]
         w += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def _grid(units: Int) -> Int:
-    return max(1, min((units + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 def class_rows_device(src: Int, n: Int, d: Int, codes: Int, code: Int, count_at: Int) raises -> Int:

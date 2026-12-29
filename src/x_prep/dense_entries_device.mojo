@@ -10,10 +10,9 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from x_prep.blocked import CSR_MINUS_ZERO, dense_csr_row
 from x_prep.common import FP
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 comptime _HostInts = MutPointer[Int32, MutUntrackedOrigin]
 comptime _HostFloats = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -33,10 +32,6 @@ def dense_entries_fill_kernel(rows: FP, n: Int64, d: Int64, starts: FP, columns:
     while r < Int(n):
         dense_csr_row[True](rows.unsafe_offset(r * Int(d)), Int(d), CSR_MINUS_ZERO, starts.unsafe_offset(r), columns, values)
         r += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def _grid(n: Int) -> Int:
-    return max(1, min((n + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 def dense_entries_device(slot: Int, n: Int, d: Int, starts_at: Int, columns_at: Int, values_at: Int) raises -> Int:

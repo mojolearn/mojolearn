@@ -25,10 +25,9 @@ from std.memory import bitcast
 
 from core.device_zero import enqueue_fill
 from core.transport_abi import BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_SLOT, BLOCK_PART_ZEROS
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 #: the most int32 words of the class counts' stripes (a thread's own k counts each): 16 MiB of device memory
 comptime _COUNT_WORDS = 4194304
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
@@ -128,10 +127,6 @@ def block_zeros_kernel(dst: _U32P, first: Int64, n: Int64):
     while i < Int(n):
         dst[unsafe_offset=Int(first) + i] = UInt32(0)
         i += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def _grid(units: Int) -> Int:
-    return max(1, min((units + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
 def weight_marks_device(src: Int, n: Int) raises -> Int:
