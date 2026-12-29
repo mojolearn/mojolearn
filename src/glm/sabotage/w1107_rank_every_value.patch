@@ -1,8 +1,8 @@
 diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
 --- a/glm/ridge_named_run.mojo
 +++ b/glm/ridge_named_run.mojo
-@@ -228,3 +228,3 @@
-     unsafe_memcpy(dest=f32_ptr(spectrum), src=kit.ptr(s), count=p)
--    f32_ptr(spectrum)[unsafe_offset=p] = Float32(rank)
-+    f32_ptr(spectrum)[unsafe_offset=p] = Float32(p)  # SABOTAGE w1107-rank-every-value: every singular value counts
-
+@@ -325,3 +325,3 @@
+     for k in range(p):  # small-loop(the singular values)
+-        if values[k] > cut:
++        if values[k] > cut or k >= 0:  # SABOTAGE w1107-rank-every-value: every singular value counts
+             rank += 1

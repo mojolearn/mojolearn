@@ -79,7 +79,7 @@ def _fit_spans(unit: Int) raises:
     # of the span validator. Optional PREP weights get a separate case.
     var operations: List[Int] = [LF_FLAGS, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
                                  LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_MODE]
-    var address_counts: List[Int] = [0, 5, 5, 9, 3, 3, 5, 0]
+    var address_counts: List[Int] = [0, 5, 5, 9, 3, 4, 6, 0]
     var integer_counts: List[Int] = [0, 3, 3, 4, 2, 2, 3, 0]
     var float_counts: List[Int] = [0, 1, 1, 0, 1, 0, 1, 0]
     var index = unit // 9

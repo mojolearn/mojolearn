@@ -272,8 +272,12 @@ def lstsq_eig_traced(
     n_cols: Int,
     elem_tpb: Int,
     mut trace: IdentityTrace,
+    gram_out: Int = 0,
 ) raises:
     """`w = inv(A^T A) A^T b`, their step order, with a stage card.
+    `gram_out` (audit w1107a; 0: none): the host address of n_cols x n_cols
+    float32 words that receive A^T A as step 1 formed it, by one copy that
+    the wait of steps 1 and 2 covers.
 
     Steps 5 and 6 are on MAX's tuned kernels, which is what their cuBLAS
     calls are; step 1 goes through `gemm_tn`, which dispatches the shipped
@@ -301,6 +305,11 @@ def lstsq_eig_traced(
     # Ab <- A^T b. Theirs overlaps this with the line above on a second
     # stream; see the module docstring.
     xty_launch(ctx, ab, a, b, n_rows, n_cols)
+    if gram_out != 0:
+        ctx.enqueue_copy(
+            dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=gram_out),
+            src_buf=cov_a.create_sub_buffer[DType.float32](0, n_cols * n_cols),
+        )
     ctx.synchronize()
 
     # THE CARD'S FIRST TWO DEVICE STAGES. `cov_a` is recorded HERE and not

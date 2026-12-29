@@ -44,7 +44,7 @@ def linear_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             elif operation == LF_RIDGE:
                 ridge_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]))
             elif operation == LF_OLS:
-                ols_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1])
+                ols_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], a[unsafe_offset=3])
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:
                     _positive(p[unsafe_offset=0], "n_rows")

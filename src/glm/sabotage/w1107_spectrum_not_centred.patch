@@ -1,8 +1,0 @@
-diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
---- a/glm/ridge_named_run.mojo
-+++ b/glm/ridge_named_run.mojo
-@@ -294,3 +294,3 @@
-     try:
--        var matrix = _matrix(kit, ready.x, request.rows, request.cols)
-+        var matrix = _matrix(kit, request.x, request.rows, request.cols)  # SABOTAGE w1107-spectrum-not-centred: X as given
-         if request.rows < request.cols:

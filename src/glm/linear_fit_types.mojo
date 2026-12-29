@@ -59,13 +59,29 @@ struct LinearFitRequest(Copyable, Movable):
         self.prep_slot = prep_slot
 
 
+#: `LinearFitResult.form`: what `factor` holds. None (a Ridge fit); the TSQR's (cols + 1) x (cols + 1) R of [X | y],
+#: whose leading cols x cols block has X's singular values; the Gram matrix of X's smaller side, whose eigenvalues are
+#: their squares
+comptime LINEAR_FACTOR_NONE = 0
+comptime LINEAR_FACTOR_R = 1
+comptime LINEAR_FACTOR_GRAM = 2
+
+
 struct LinearFitResult(Copyable, Movable):
     var intercept: Float64
     var ymean: Float64
+    #: (audit w1107a) the factorization a least squares fit worked by, handed to the state, which reads rank_ and
+    #: singular_ from it when they are asked: `side` x `side` float32 words, row-major, of the X the fit solved
+    var form: Int
+    var side: Int
+    var factor: List[Float32]
 
     def __init__(out self, intercept: Float64 = 0.0, ymean: Float64 = 0.0):
         self.intercept = intercept
         self.ymean = ymean
+        self.form = LINEAR_FACTOR_NONE
+        self.side = 0
+        self.factor = List[Float32]()
 
 
 def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -76,14 +92,16 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     if operation == LF_FLAGS or operation == LF_MODE or operation == LF_VENDOR:
         pass
     elif operation == LF_GRAM or operation == LF_RIDGE_RESIDENT or operation == LF_OLS_RESIDENT:
-        addresses = 5
+        # (audit w1107a) LF_OLS and LF_OLS_RESIDENT take one address more, the last: min(rows, cols) squared float32
+        # words that receive the Gram matrix the solve factored
+        addresses = 6 if operation == LF_OLS_RESIDENT else 5
         ints = 3
         floats = 1
     elif operation == LF_PREP:
         addresses = 9
         ints = 4
     elif operation == LF_RIDGE or operation == LF_OLS:
-        addresses = 3
+        addresses = 3 if operation == LF_RIDGE else 4
         ints = 2
         floats = 1 if operation == LF_RIDGE else 0
     else:

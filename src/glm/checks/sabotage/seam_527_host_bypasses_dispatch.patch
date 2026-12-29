@@ -22,8 +22,8 @@ index 2ea8ff4ac2..b8c41988ff 100644
 +    # SABOTAGE 527: the host surface calls lstsq_eig AROUND olsFit's dispatch
 +    lstsq_eig_traced(
          ctx, x, y, w, cov, q, qs, s, ab, inv, xa, xa2,
--        n_rows, n_features, trace, OLS_ALGO_EIG,
-+        n_rows, n_features, OLS_ELEM_TPB, trace,
+-        n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
++        n_rows, n_features, OLS_ELEM_TPB, trace, gram_out,
      )
      var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
      ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)

@@ -1,0 +1,8 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -303,3 +303,3 @@
+             var value = words[unsafe_offset=k]
+-            values.append(Float64(identical_sqrt(value) if gram else value))
++            values.append(Float64(value))  # SABOTAGE w1107-gram-roots-not-taken: the eigenvalues for their roots
+     finally:

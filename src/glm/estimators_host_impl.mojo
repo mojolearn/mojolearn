@@ -33,13 +33,14 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def ols_fit_host_run(x_address: Int, y_address: Int, wp: _F32P, nr: Int, nf: Int) raises:
-    """`ols_fit` on the host: `n_features` coefficients written."""
+def ols_fit_host_run(x_address: Int, y_address: Int, wp: _F32P, nr: Int, nf: Int, gram_out: Int = 0) raises:
+    """`ols_fit` on the host: `n_features` coefficients written, and with
+    `gram_out` the Gram matrix they were solved by (`host_ols_fit`)."""
     _positive(nr, "n_rows")
     _positive(nf, "n_features")
     var x = read_f32(x_address, nr * nf)
     var y = read_f32(y_address, nr)
-    var w = host_ols_fit(x, y, nr, nf)
+    var w = host_ols_fit(x, y, nr, nf, gram_out)
     for i in range(nf):
         wp[unsafe_offset=i] = w[i]
 

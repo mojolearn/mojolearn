@@ -232,8 +232,10 @@ def ols_fit_traced(
     mut trace: IdentityTrace,
     algo: Int = OLS_ALGO_EIG,
     elem_tpb: Int = OLS_ELEM_TPB,
+    gram_out: Int = 0,
 ) raises:
-    """`olsFit` with the DEVIATION 527 stage card, unweighted.
+    """`olsFit` with the DEVIATION 527 stage card, unweighted. `gram_out`:
+    `ols_fit_weighted_traced`'s.
 
     A one-float dummy weight buffer and `has_sample_weight = False` into
     `ols_fit_weighted_traced`, so there is ONE implementation of the guards,
@@ -245,7 +247,7 @@ def ols_fit_traced(
     ctx.synchronize()
     ols_fit_weighted_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        no_weights, False, n_rows, n_cols, trace, algo, elem_tpb,
+        no_weights, False, n_rows, n_cols, trace, algo, elem_tpb, gram_out,
     )
     _ = no_weights^
 
@@ -302,10 +304,12 @@ def ols_fit_weighted_traced(
     mut trace: IdentityTrace,
     algo: Int = OLS_ALGO_EIG,
     elem_tpb: Int = OLS_ELEM_TPB,
+    gram_out: Int = 0,
 ) raises:
     """**THE ONE IMPLEMENTATION** of `olsFit`'s guards, weight block and
     dispatch. Every other entry in this file constructs arguments and calls
-    it.
+    it. `gram_out` (audit w1107a; 0: none): the host address that receives
+    the Gram matrix the solve factors, of the smaller side of A, squared.
 
     THE GUARDS AND THE DISPATCH ARE INSIDE THE TRACED ENTRY DELIBERATELY.
     A card produced by a driver that called `lstsq_eig` directly would
@@ -370,7 +374,7 @@ def ols_fit_weighted_traced(
     if selected_algo == OLS_ALGO_EIG:
         lstsq_eig_traced(
             ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-            n_rows, n_cols, elem_tpb, trace,
+            n_rows, n_cols, elem_tpb, trace, gram_out,
         )
     elif selected_algo == OLS_ALGO_MIN_NORM_EIG:
         # Reached ONLY through the guard above: no caller can ask for it,
@@ -380,7 +384,7 @@ def ols_fit_weighted_traced(
         # buffers are long enough at this shape because n_cols > n_rows.
         lstsq_min_norm_traced(
             ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv,
-            n_rows, n_cols, elem_tpb, trace,
+            n_rows, n_cols, elem_tpb, trace, gram_out,
         )
     elif selected_algo == OLS_ALGO_SVD_JACOBI:
         # Only an EXPLICIT `algo = 0` reaches here now. The two shapes the

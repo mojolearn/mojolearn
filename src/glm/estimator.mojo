@@ -91,7 +91,9 @@ def ols_fit_host(
     coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int,
     n_features: Int,
+    gram_out: Int = 0,
 ) raises:
+    """`gram_out` (audit w1107a): `ols_fit_weighted_traced`'s, 0 for none."""
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var w = ctx.enqueue_create_buffer[DType.float32](n_features)
@@ -129,7 +131,7 @@ def ols_fit_host(
         )
     ols_fit_traced(
         ctx, x, y, w, cov, q, qs, s, ab, inv, xa, xa2,
-        n_rows, n_features, trace, OLS_ALGO_EIG,
+        n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
     )
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
@@ -149,9 +151,11 @@ def ols_fit_resident_host(
     n_rows: Int,
     n_features: Int,
     center: Bool,
+    gram_out: Int = 0,
 ) raises:
     """LinearRegression's unweighted normal-equations fit with X and y
-    uploaded ONCE (lane apple-fast-olsne, 2026-10-03).
+    uploaded ONCE (lane apple-fast-olsne, 2026-10-03). `gram_out`:
+    `ols_fit_host`'s.
 
     The Python route it replaces made four trips over the rows: `lm_col_sums`
     of X and of y, `lm_center` of X and of y (each an upload and a download)
@@ -225,7 +229,7 @@ def ols_fit_resident_host(
         # d_x is dead from here: gemm_tn's xt scratch (k * m floats).
         ols_fit_traced(
             ctx, d_cx, d_cy, w, cov, q, qs, s, ab, inv, d_x, xa2,
-            n_rows, n_features, trace, OLS_ALGO_EIG,
+            n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
         )
         _ = h_s^
         _ = d_sx^
@@ -245,7 +249,7 @@ def ols_fit_resident_host(
         ctx.synchronize()
         ols_fit_traced(
             ctx, d_x, d_y, w, cov, q, qs, s, ab, inv, xa, xa2,
-            n_rows, n_features, trace, OLS_ALGO_EIG,
+            n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
         )
         _ = xa^
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)

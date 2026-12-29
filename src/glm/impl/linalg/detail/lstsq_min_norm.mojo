@@ -183,8 +183,11 @@ def lstsq_min_norm_traced(
     n_cols: Int,
     elem_tpb: Int,
     mut trace: IdentityTrace,
+    gram_out: Int = 0,
 ) raises:
-    """`w = A^T (A A^T)^+ b`, with the stage card.
+    """`w = A^T (A A^T)^+ b`, with the stage card. `gram_out` (audit w1107a;
+    0: none): the host address of n_rows x n_rows float32 words that receive
+    A A^T as step 1 formed it, by one copy that step 1's wait covers.
 
     The card's tags are `ols.mn.*` and not `ols.step*`: a differ that saw
     `ols.step1.covA` from a wide fit would line it up against a tall fit's
@@ -214,6 +217,11 @@ def lstsq_min_norm_traced(
     # what this shape needs: `gemm_nt`'s two `mut` parameters cannot be handed
     # the same buffer.
     gemm_nt_gram(ctx, gram, a, n_rows, n_rows, n_cols)
+    if gram_out != 0:
+        ctx.enqueue_copy(
+            dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=gram_out),
+            src_buf=gram.create_sub_buffer[DType.float32](0, n_rows * n_rows),
+        )
     ctx.synchronize()
     trace.record_device[DType.float32](
         ctx, "ols.mn.step1.AAt", gram, n_rows * n_rows

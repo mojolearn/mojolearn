@@ -5,6 +5,7 @@ from core.hostptr import f32_ptr
 from glm.linear_fit_types import (
     LinearFitRequest, LinearFitResult, LinearOlsPlan, LF_FLAGS, LF_MODE,
     LF_PREP, LF_OLS, LF_OLS_RESIDENT, LF_HAS_OLS_RESIDENT, LF_PAIRED_MEANS,
+    LINEAR_FACTOR_GRAM, LINEAR_FACTOR_R,
 )
 from glm.linear_tsqr_run import linear_tsqr_solve
 from glm.linear_fit_run import linear_prep_x_out, linear_prep_x_in, linear_prep_y_out, linear_prep_y_in
@@ -41,8 +42,17 @@ def linear_ols_one_entry(plan: LinearOlsPlan, decomp: NativeDescriptorCall, cent
     return (native_descriptor_call(decomp, XD_FLAGS, [], [], []) & 1) != 0
 
 
+def _keep(mut result: LinearFitResult, form: Int, side: Int, var factor: List[Float32]):
+    """The factorization the fit worked by, moved into its result (audit w1107a; `LinearFitResult.factor`)."""
+    result.form = form
+    result.side = side
+    result.factor = factor^
+
+
 def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
     request: LinearFitRequest, plan: LinearOlsPlan, vendor: Int) raises -> LinearFitResult:
+    """The least squares of one target. The result holds the R or the Gram matrix the coefficients were solved from
+    (`LinearFitResult.factor`): R was home already, the Gram matrix comes by one copy inside a wait the solve makes."""
     var rows = request.rows
     var cols = request.cols
     var center = request.intercept
@@ -51,6 +61,7 @@ def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
     var ignored_mean = List[Float32](length=cols if not center else 0, fill=0.0)
     var mean_address = request.mean if center else Int(ignored_mean.unsafe_ptr())
     var result = LinearFitResult()
+    var side = min(rows, cols)  # the Gram matrix's, of the smaller side of X
     var done = False
     try:
         # THE FOLD X WORD (core/fold_x_device.mojo; `request.x < 0`): every
@@ -63,9 +74,11 @@ def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
         # a fold store slot whose word lands at `request.prep_slot`; the TSQR or
         # LF_OLS reads it (fold_x_fill) and the member frees it after the fit.
         if plan.flags & LF_HAS_OLS_RESIDENT and not weighted:
+            var gram = List[Float32](unsafe_uninit_length=side * side)
             _ = native_descriptor_call(entry, LF_OLS_RESIDENT,
-                [request.x, request.y, request.coef, mean_address, Int(ymean.unsafe_ptr())],
+                [request.x, request.y, request.coef, mean_address, Int(ymean.unsafe_ptr()), Int(gram.unsafe_ptr())],
                 [rows, cols, Int(center)], [0.0])
+            _keep(result, LINEAR_FACTOR_GRAM, side, gram^)
             done = True
         if plan.tsqr:
             if native_descriptor_call(decomp, XD_VENDOR, [], [], []) != vendor:
@@ -75,13 +88,11 @@ def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
         if not done and plan.tsqr and center and not weighted:
             if plan.one_entry:
                 var ra = List[Float32](length=(cols + 1) * (cols + 1), fill=0.0)
-                try:
-                    _ = native_descriptor_call(decomp, XD_OLS_TSQR_R,
-                        [request.x, request.y, Int(ra.unsafe_ptr()), request.mean, Int(ymean.unsafe_ptr())],
-                        [rows, cols], [])
-                    linear_tsqr_solve(Int(ra.unsafe_ptr()), cols, request.coef, decomp)
-                finally:
-                    _ = ra
+                _ = native_descriptor_call(decomp, XD_OLS_TSQR_R,
+                    [request.x, request.y, Int(ra.unsafe_ptr()), request.mean, Int(ymean.unsafe_ptr())],
+                    [rows, cols], [])
+                linear_tsqr_solve(Int(ra.unsafe_ptr()), cols, request.coef, decomp)
+                _keep(result, LINEAR_FACTOR_R, cols + 1, ra^)  # (read through its address until here)
                 done = True
         if not done:
             var prepare = center or weighted
@@ -106,15 +117,15 @@ def linear_ols_run(entry: NativeDescriptorCall, decomp: NativeDescriptorCall,
                     y_address = linear_prep_y_in(request, y_address)
                 if plan.tsqr:
                     var ra = List[Float32](length=(cols + 1) * (cols + 1), fill=0.0)
-                    try:
-                        _ = native_descriptor_call(decomp, XD_TSQR_R,
-                            [x_address, y_address, Int(ra.unsafe_ptr())], [rows, cols, 1, 0], [])
-                        linear_tsqr_solve(Int(ra.unsafe_ptr()), cols, request.coef, decomp)
-                    finally:
-                        _ = ra
+                    _ = native_descriptor_call(decomp, XD_TSQR_R,
+                        [x_address, y_address, Int(ra.unsafe_ptr())], [rows, cols, 1, 0], [])
+                    linear_tsqr_solve(Int(ra.unsafe_ptr()), cols, request.coef, decomp)
+                    _keep(result, LINEAR_FACTOR_R, cols + 1, ra^)  # (read through its address until here)
                 else:
+                    var gram = List[Float32](unsafe_uninit_length=side * side)
                     _ = native_descriptor_call(entry, LF_OLS,
-                        [x_address, y_address, request.coef], [rows, cols], [])
+                        [x_address, y_address, request.coef, Int(gram.unsafe_ptr())], [rows, cols], [])
+                    _keep(result, LINEAR_FACTOR_GRAM, side, gram^)
             finally:
                 _ = work_x
                 _ = work_y

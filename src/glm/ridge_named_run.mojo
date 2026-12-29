@@ -48,6 +48,8 @@ from core.prep_entry_table import xp_transport_call
 from core.result_store import result_at, result_release
 from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_FREE
+from checks.numerics import identical_sqrt
+from glm.impl.ols_cells import OLS_PINV_EPS32
 from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
@@ -223,15 +225,10 @@ def _matrix(mut kit: LinKit, word: Int, rows: Int, cols: Int) raises -> Int:
     return made
 
 
-def _spectrum_out(mut kit: LinKit, s: Int, p: Int, rank: Int, spectrum: Int) raises:
-    """The p singular values at `s`, largest first, then the rank, as p + 1 float32 words at `spectrum` (lane w1107)."""
-    unsafe_memcpy(dest=f32_ptr(spectrum), src=kit.ptr(s), count=p)
-    f32_ptr(spectrum)[unsafe_offset=p] = Float32(rank)
-
-
 def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64, spectrum: Int) raises -> Int:
     """The targets x cols coefficients (a kit matrix); -1 when X is zero to float32: they are zero. `spectrum`: the
-    caller's words for X's singular values and rank (`_spectrum_out`), 0 when they are not asked."""
+    address that receives X's min(rows, cols) singular values, largest first (0: none), from the one read of them that
+    the rank makes."""
     var matrix = _matrix(kit, x, rows, cols)
     var tall = rows >= cols
     if not tall:
@@ -241,9 +238,10 @@ def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, al
     var longer = lin_svd_tall_run(kit, matrix, False, _SVD_NULL_RTOL, s, vt)
     var shorter = kit.transpose(vt)
     var p = min(rows, cols)
-    var rank = kit.rank_above(s, p, _SVD_NULL_RTOL)
+    var read_s = kit.reshape(s, kit.r(s), kit.c(s))  # a view: the values stay on the device for the products below
     if spectrum != 0:
-        _spectrum_out(kit, s, p, rank, spectrum)
+        unsafe_memcpy(dest=f32_ptr(spectrum), src=kit.ptr(read_s), count=p)
+    var rank = kit.rank_above(read_s, p, _SVD_NULL_RTOL)
     if rank == 0:
         return -1
     var u = kit.take_cols(longer if tall else shorter, 0, rank)
@@ -282,29 +280,52 @@ def _normal(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int,
     _ = len(dual)  # read through its address by the kit above
 
 
-def least_squares_spectrum_run(route: DeviceRoute, request: LinearFitRequest, spectrum: Int) raises:
-    """LinearRegression's rank_ and singular_ (lane w1107): the singular values of the X its least squares solves, centred
-    with an intercept and scaled by the square roots of the weights (`_Prepared`), then its rank, min(rows, cols) + 1
-    float32 words at `spectrum` (`_spectrum_out`). One target (`request.y`), whose own fit factors nothing that holds
-    them; a fit of several has them from its 'svd'. X, y and the weights as `ridge_named_run` takes them. Only for a fit
-    that asked for them; once per such fit."""
+def least_squares_spectrum(route: DeviceRoute, factor: List[Float32], side: Int, gram: Bool) raises -> List[Float64]:
+    """The singular values, largest first, of the X that a least squares fit of one target solved, from the matrix it
+    worked by (audit w1107a; glm/linear_fit_types.mojo `LinearFitResult.factor`, `side` x `side` words): those of its
+    TSQR's R without the target's column, which are X's (X = Q R, Q's columns orthonormal), or with `gram` the square
+    roots of the Gram matrix's eigenvalues, which for a matrix with none below zero are its singular values. One singular
+    value decomposition of a matrix of the smaller side on the route's column, at the first read of rank_ or singular_."""
+    if side < (1 if gram else 2) or len(factor) != side * side:
+        raise Error("RuntimeError: mojolearn: a least squares fit's factorization does not have the size it states")
+    var p = side if gram else side - 1
+    var values = List[Float64](capacity=p)
     var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     var kit = LinKit(route.fourth, caps)
-    var ready = _Prepared(route, request, 1)
     try:
-        var matrix = _matrix(kit, ready.x, request.rows, request.cols)
-        if request.rows < request.cols:
-            matrix = kit.transpose(matrix)
-        var p = min(request.rows, request.cols)
+        var matrix = kit.borrow(Int(factor.unsafe_ptr()), p, side)
+        if not gram:
+            matrix = kit.take_cols(matrix, 0, p)
         var vt = 0
         var s = kit.svd(matrix, vt)
-        var rank = kit.rank_above(s, p, _SVD_NULL_RTOL)
-        _spectrum_out(kit, s, p, rank, spectrum)
+        var words = kit.ptr(s)
+        for k in range(p):  # small-loop(the singular values, once per fitted state that is asked)
+            var value = words[unsafe_offset=k]
+            values.append(Float64(identical_sqrt(value) if gram else value))
     finally:
         kit.close()
-        ready.release(route)
-    _ = len(kit.stores)  # its host words were read through their addresses above
-    _ = ready^
+    _ = len(kit.stores)  # its host words, and the caller's, were read through their addresses above
+    return values^
+
+
+def least_squares_rank(values: List[Float64], gram: Bool, tol: Float64) -> Int:
+    """scikit-learn's rank_ (audit w1107a; sklearn/linear_model/_base.py: scipy.linalg.lstsq with cond=tol, whose rank
+    counts the singular values above cond times the largest). `tol` is not taken below float32's rounding of these values,
+    which a direction that X does not have is left with: p 2^-23 of the largest for p of them, and the square root of that
+    where they are roots of the Gram matrix's eigenvalues (the solve's own cut, glm/impl/ols_cells.mojo
+    `ols_pinv_threshold`). Float64 products and one square root, each correctly rounded: the same on every machine."""
+    var p = len(values)
+    if p == 0:
+        return 0
+    var noise = Float64(p) * OLS_PINV_EPS32
+    if gram:
+        noise = sqrt(noise)
+    var cut = values[0] * max(tol, noise)
+    var rank = 0
+    for k in range(p):  # small-loop(the singular values)
+        if values[k] > cut:
+            rank += 1
+    return rank
 
 
 def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, targets: Int, intercepts: Int,
@@ -312,8 +333,8 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
     """Ridge on `targets` targets (`request.y` rows x targets float32) by solver `solver` (one of the three): the targets
     x cols coefficients to `request.coef`, the float64 intercepts to the words at `intercepts`, 'lsqr''s iterations of
     each target to `iterations` (empty for the other two: scikit-learn's n_iter_ is None). `max_iter` 0: None. X, y and
-    the weights: host words, or the fold words of slots (module note; `ridge_named_there` says where). `spectrum`: 'svd''s
-    singular values and rank wanted at that address (`_spectrum_out`), 0 not. Once per fit."""
+    the weights: host words, or the fold words of slots (module note; `ridge_named_there` says where). `spectrum`: the
+    address that receives the singular values 'svd' factors by (`_svd`), 0 for none. Once per fit."""
     var rows = request.rows
     var cols = request.cols
     if rows <= 0 or cols <= 0 or targets < 1:

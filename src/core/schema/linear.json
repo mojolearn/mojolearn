@@ -17,7 +17,6 @@
         "tol",
         "n_jobs",
         "positive",
-        "singular_values",
         "numeric_mode",
         "device",
          "devices"
@@ -28,17 +27,6 @@
         "2": 0.0
       },
       "params": [
-        {
-          "name": "singular_values",
-          "type": "truthy",
-          "default": false,
-          "pack": {"fit_option": 1},
-          "kind_texts": ["", "", "", "", ""],
-          "stage": "fit",
-          "value": "bool",
-          "doc": "Keep rank_ and singular_, which scikit-learn always sets. The default fit of one target forms no singular value, so they are computed only when asked, by one singular value decomposition of X; the coefficients do not change. A fit with several targets has them already. Not computed with positive=True; refused for a fit over several `devices`.",
-          "note": "lane w1107: FIT option word 1; glm/linear_member.mojo `_spectrum` (glm/ridge_named_run.mojo `least_squares_spectrum_run`) for one target, `_fit_named`'s 'svd' for several"
-        },
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "copy_X",
@@ -51,12 +39,16 @@
         },
         {
           "name": "tol",
-          "type": "ignored",
+          "type": "number",
           "default": 1e-06,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"fit_option": 1},
+          "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead."},
+          "nan_refused": true,
+          "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead."],
           "stage": "fit",
           "value": "float",
-          "doc": "scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data."
+          "doc": "The size, relative to the largest, at or below which a singular value of X counts as zero in rank_. The coefficients are solved with a cut of their own, the rounding of float32 arithmetic, and do not change with it (scikit-learn's solver takes tol as its cut).",
+          "note": "audit w1107a: FIT option word 1, glm/linear_member.mojo `_FIT_OPTION_CUT`, read by glm/ridge_named_run.mojo `least_squares_rank`; scikit-learn 1.9.1 passes it to scipy.linalg.lstsq as cond"
         },
         {
           "name": "n_jobs",
@@ -185,8 +177,8 @@
           "block": "FAMILY+6",
           "shape": "[r]",
           "dtype": "F64",
-          "note": "lane w1107: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SINGULAR; singular_values=True only (else AttributeError)",
-          "doc": "The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Present only with singular_values=True."
+          "note": "audit w1107a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SINGULAR, made at the first read (`_spectrum_made`) from the R or the Gram matrix the fit solved by; AttributeError after positive=True",
+          "doc": "The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Computed when it is first read, from what the fit kept. For one target with at most as many rows as features, or with more than 511 features, they are the square roots of the eigenvalues of the Gram matrix the fit solves by, where a value below a few thousandths of the largest is rounding. Raises AttributeError after a fit with positive=True, as scikit-learn."
         },
         {
           "name": "rank_",
@@ -194,8 +186,8 @@
           "shape": "scalar",
           "dtype": "F64",
           "as": "I64",
-          "note": "lane w1107: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_RANK; the library's own cut 2^-20 (linalg.svd's), where scikit-learn passes `tol`, 1e-6",
-          "doc": "The rank of that matrix: how many singular values are above 2^-20 (about 1e-6) of the largest. Present only with singular_values=True."
+          "note": "audit w1107a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_RANK (glm/ridge_named_run.mojo `least_squares_rank`)",
+          "doc": "The rank of that matrix: how many singular values are above `tol` times the largest, or above the rounding of float32 arithmetic where that is more. Raises AttributeError after a fit with positive=True, as scikit-learn."
         },
         {
           "name": "n_features_in_",
