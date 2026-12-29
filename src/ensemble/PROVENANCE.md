@@ -112,7 +112,7 @@ Where this library differs, on purpose:
 - A tie between two columns goes to the higher column and, within a column, to the missing rows on the right: the
   split record's own order over the column word `4 * column + side`.
 - A forest made from its arrays with node counts and without `missing_go_to_left` sends a missing value by those counts,
-  which may be summed weights (`ensemble/forest_missing.mojo` `missing_sides_from_counts`). Every fit stores its sides by
+  which may be summed weights (`ensemble/forest_missing.mojo` `missing_sides_from_counts`). Every other model goes by
   the rows, as the reference counts them.
 - `criterion='absolute_error'` takes a NaN (`ensemble/forest_absolute_body.mojo`): the reference's class note says it does
   not (`sklearn/tree/_criterion.pyx:1240`, "`init_missing` raises"), but no `init_missing` is left in 1.9.1's

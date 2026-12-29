@@ -1573,11 +1573,15 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    rows with a NaN, and kept). ExtraTrees and RandomTreesEmbedding `estimators_` items carry their missing sides.
    **Lane w1101d (2026-12-29; the audit of w1101c), written, not compiled, not run.** DONE: (c) the survival forest takes a
    NaN (scikit-survival's documentation states the rule: `src/ensemble/PROVENANCE.md`): fit, predict, both curve queries,
-   the out-of-bag pass, the sides kept and saved; a model saved before they were kept refuses rows with a NaN in words.
+   the out-of-bag pass, the sides of a fit that held a NaN kept and saved.
    (b) IsolationForest: a node whose rejected draw ends it is a leaf, as the reference's. (f) the absolute-error search's
    missing form is a compile-time parameter: a fit without a NaN runs its earlier statements. (g) the digest-only tests
-   have hand-worked expectations and fault arms `w1101d-*` (`verify_lanes.d/missing_values_w1101d.json`). NOTHING of this
-   item is open but the runs (`~/mojolearn-evidence/w1101/needs.txt`) and the probes (`probes2.txt`).
+   have hand-worked expectations and fault arms `w1101d-*` (`verify_lanes.d/missing_values_w1101d.json`). Rows
+   without a NaN run the statements they ran before the wave. Probes P1 and P2 confirm the rules (`probe_runs2`).
+   OPEN, a decision: a NaN given to a model whose fit held none, in a call whose X nothing in the library tests
+   (RandomSurvivalForest's predictions; apply, staged_predict, predict_with_leaves; RandomTreesEmbedding's transform and
+   apply; a prediction inside a meta-estimator; TreeExplainer), goes right; the references send it to the larger child.
+   Knowing of it takes one read of X a call (`ensemble/forest_missing.mojo` WHO FINDS THE NaN).
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.

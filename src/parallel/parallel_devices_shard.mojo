@@ -56,7 +56,8 @@ from core.member_schema_run import schema_attribute_find, schema_attribute_read,
 from core.result_store import ResultArray
 from ensemble.forest_member_flags import FM_FLAG_TREE_START  # lane untangle2-meta: the word, not the forest run
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # the node counts' block number (the words leaf)
-from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT  # lane w1101: the missing sides' (the same leaf)
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_MOMENTS  # lane w1101: the missing sides (the same leaf)
+from ensemble.forest_missing import missing_sides_of
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN  # lane untangle3
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
 from tsa.exog_rows import forecast_exog_rows
@@ -417,7 +418,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     return True
 
 
-def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: Int) raises:
+def _forest_publish(entry: MemberStatePtr, mut parts: List[DevicesBlocks], count: Int) raises:
     """The joined model imported into the caller's state: offsets rebased, colid / quesval / left_child and leaves
     joined in range order, the node counts joined the same way (`_join_node_counts`), the first range's SCALARS with
     the joined tree and node counts."""
@@ -517,13 +518,51 @@ def _join_node_counts(entry: MemberStatePtr, parts: List[DevicesBlocks], nodes: 
     _ = len(flat)
 
 
-def _join_missing_sides(entry: MemberStatePtr, parts: List[DevicesBlocks], nodes: Int) raises:
+def _block_index(part: DevicesBlocks, block: Int) -> Int:
+    """The walk position of the range's block `block`, or -1 when the range holds none."""
+    for i in range(len(part.names)):  # small-loop(one range's fitted blocks: under a dozen)
+        if part.names[i] == block:
+            return i
+    return -1
+
+
+def _block_words[D: DType](part: DevicesBlocks, at: Int) -> List[Scalar[D]]:
+    """The words of the range's block at walk position `at` (-1: none), one copy: the range keeps its own."""
+    if at < 0:
+        return List[Scalar[D]]()
+    var count = part.rows[at] * part.cols[at]
+    var words = List[Scalar[D]](length=count, fill=Scalar[D](0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(),
+                      src=MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=Int(part.data[at].unsafe_ptr())),
+                      count=count)
+    return words^
+
+
+def _join_missing_sides(entry: MemberStatePtr, mut parts: List[DevicesBlocks], nodes: Int) raises:
     """THE MISSING SIDES (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT, one byte a node, of a fit whose X held
-    a NaN: every range reads the same X, so all hold them or none does), joined in range order like the node counts and
-    imported before the completing scalars: the joined forest sends a NaN as the one-device fit does. Nothing for a fit
-    without one but the look at the first range's block names."""
-    if FM_BLOCK_MISSING_LEFT not in parts[0].names:
+    a NaN), joined in range order like the node counts and imported before the completing scalars: the joined forest
+    sends a NaN as the one-device fit does. The ranges read the same X, so all hold them or none does; a warm fit's kept
+    trees (the first part) and its new ones may differ, and the part without them goes by its nodes' rows, as the
+    one-device warm fit's (ensemble/forest_missing.mojo `missing_sides_of`). Nothing for a fit without a NaN but the look
+    at the parts' block names."""
+    var any = False
+    for p in range(len(parts)):  # driver-loop: over the tree ranges
+        any = any or _block_index(parts[p], FM_BLOCK_MISSING_LEFT) >= 0
+    if not any:
         return
+    for p in range(len(parts)):  # driver-loop: over the tree ranges
+        if _block_index(parts[p], FM_BLOCK_MISSING_LEFT) >= 0:
+            continue
+        var sides = missing_sides_of(
+            List[UInt8](), _block_words[DType.int32](parts[p], 0), _block_words[DType.int32](parts[p], 3),
+            _block_words[DType.float64](parts[p], _block_index(parts[p], FM_BLOCK_NODE_MOMENTS)),
+            _block_words[DType.int32](parts[p], _block_index(parts[p], FM_BLOCK_NODE_COUNTS)))
+        parts[p].names.append(FM_BLOCK_MISSING_LEFT)
+        parts[p].rows.append(1)
+        parts[p].cols.append(len(sides))
+        parts[p].dtypes.append(MEMBER_U8)
+        parts[p].data.append(sides^)
     var flat = List[UInt8](length=max(nodes, 1), fill=UInt8(0))
     var at = 0
     for p in range(len(parts)):  # driver-loop: over the tree ranges

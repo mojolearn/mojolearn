@@ -2508,18 +2508,19 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         # pass (over every tree, below); the importances over every tree (audit w665a: the new trees' gains folded onto
         # the kept accumulator)
         _join_trees(slot, kept)
-    if slot[].oob and not image_oob and x_missing:
-        # (lane w1101, lane w1101b) this fit's rows hold a NaN: the same body's MISSING form over those rows and every
-        # tree's MISSING MODEL column words (after the pruning and the join: the forest the state now holds)
-        var o_marked = _marked_columns(slot)
-        _forest_oob(slot, call, estimator, late, rows, cols, targets, fit.tree_start, Int(oob_out.unsafe_ptr()),
-                    Int(oob_score.unsafe_ptr()), Int(o_marked.unsafe_ptr()))
-        _ = len(o_marked)  # read through its address by the pass above
-    elif slot[].oob and not image_oob:
+    if slot[].oob and not image_oob:
         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest
         # (`_forest_oob`); (lane w707a) a RandomForest's too where its image could not form them (`image_oob`)
-        _forest_oob(slot, call, estimator, late, rows, cols, targets, fit.tree_start, Int(oob_out.unsafe_ptr()),
-                    Int(oob_score.unsafe_ptr()))
+        if x_missing:
+            # (lane w1101) this fit's rows hold a NaN: the same body's MISSING form over those rows and every tree's
+            # MISSING MODEL column words (after the pruning and the join: the forest the state now holds)
+            var o_marked = _marked_columns(slot)
+            _forest_oob(slot, call, estimator, late, rows, cols, targets, fit.tree_start, Int(oob_out.unsafe_ptr()),
+                        Int(oob_score.unsafe_ptr()), Int(o_marked.unsafe_ptr()))
+            _ = len(o_marked)  # read through its address by the pass above
+        else:
+            _forest_oob(slot, call, estimator, late, rows, cols, targets, fit.tree_start, Int(oob_out.unsafe_ptr()),
+                        Int(oob_score.unsafe_ptr()))
     _ = len(late.xs)  # the gathered rows, read through their addresses by the passes above
     _ = len(x_fold)  # (lane w693) read through `x_rows_addr` by the fit and by the out-of-bag pass above
     _ = len(w_fold)  # (lane w693) read through `w_addr` (the fit's `fit.weights`)
