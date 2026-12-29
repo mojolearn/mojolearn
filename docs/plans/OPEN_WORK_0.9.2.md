@@ -1549,8 +1549,7 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    `iforest_host_impl.mojo:37`, `:211`), the shards (`multi_gpu.mojo:100`) and the member's refusals
    (`isolation_forest_member.mojo`). scikit-learn's own is an ExtraTreeRegressor with `splitter='random'` on a random target,
    so the rule is (a)'s (`missing_draw.mojo`); the draws are this builder's XORWOW stream, so the side would be one more draw of it.
-   (c) the survival forest: still refused in words by its image; scikit-survival is not installed in the oracle environment and
-   no source of it is on disk, so its rule for a NaN was not read (`ensemble/nan_refusal.mojo` RF_NAN_REFUSAL).
+   (c) the survival forest: done by lane w1101d (below).
    (f) `criterion='absolute_error'` on the ExtraTrees layout with a NaN: refused (`extratrees/absolute_error_host.mojo:74`, `:100`,
    `extratrees/absolute_error_device.mojo:48`: its grower's drawn-threshold search has no missing form).
    (g) tests owed: X in a device slot with a NaN (the lanes' format hands no slot), a search fold and `monotonic_cst` on the
@@ -1568,11 +1567,17 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    VALUES UNDER A DRAWN THRESHOLD; `extratrees/absolute_error_host.mojo`, `absolute_error_device.mojo`).
    (g) the tests: `core/schema/verify_lanes.d/missing_values_w1101c.json` (X as a session tensor: a device slot on a GPU
    column; a search fold and `monotonic_cst` on the ExtraTrees layout; a poisson tree; the out-of-bag pass and the score
-   pass's side as digests, with the reason no number can be stated) and nine fault arms `w1101c-*`.
+   pass's side by lane w1101d's hand-worked expectations) and nine fault arms `w1101c-*`.
    (h) `forest_auxiliary_host`'s rows run across the host's cores for every model (one function, the walk's form a
    compile-time parameter); the MISSING twin's one copy a fitted state stays (it is made once, at the first prediction of
    rows with a NaN, and kept). ExtraTrees and RandomTreesEmbedding `estimators_` items carry their missing sides.
-   STILL OPEN: (c) the survival forest (its reference is not on disk: refused in words that say so).
+   **Lane w1101d (2026-12-29; the audit of w1101c), written, not compiled, not run.** DONE: (c) the survival forest takes a
+   NaN (scikit-survival's documentation states the rule: `src/ensemble/PROVENANCE.md`): fit, predict, both curve queries,
+   the out-of-bag pass, the sides kept and saved; a model saved before they were kept refuses rows with a NaN in words.
+   (b) IsolationForest: a node whose rejected draw ends it is a leaf, as the reference's. (f) the absolute-error search's
+   missing form is a compile-time parameter: a fit without a NaN runs its earlier statements. (g) the digest-only tests
+   have hand-worked expectations and fault arms `w1101d-*` (`verify_lanes.d/missing_values_w1101d.json`). NOTHING of this
+   item is open but the runs (`~/mojolearn-evidence/w1101/needs.txt`) and the probes (`probes2.txt`).
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.

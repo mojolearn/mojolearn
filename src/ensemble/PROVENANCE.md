@@ -98,8 +98,7 @@ code of it was copied, the builder here is this repository's binned one). What w
   `best_split.missing_go_to_left = best_split.n_left > best_split.n_right` (stated through the children's counts)
   when the feature held no missing value in the node.
 - `sklearn/tree/_splitter.pyx:632-700` (the random splitter): the missing rows' side is drawn (`rand_int(0, 2)`).
-  NOT implemented here: the random-threshold builder (ExtraTrees*, ExtraTree*, `splitter='random'`,
-  RandomTreesEmbedding, IsolationForest) refuses a NaN at fit in words.
+  The random-threshold builder's form of it, and IsolationForest's, are the two sections below.
 - `sklearn/tree/_classes.py:183-224` (`_compute_missing_values_in_feature_mask`): a NaN is taken, an infinity is
   refused. `sklearn/ensemble/_weight_boosting.py` `fit`: AdaBoost validates X itself and refuses a NaN whatever its
   estimator takes; `sklearn/ensemble/_bagging.py`: a Bagging's tag is its estimator's.
@@ -138,7 +137,7 @@ DecisionTree's tag), `sklearn/ensemble/_forest.py:700` (a forest takes what its 
 - Ours (`extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo`): the same rule; the side is the second draw
   of the (seed, tree, node, feature) cell's own generator (its first is the threshold), its top bit. Not the reference's
   stream: a fit with a NaN has new bits, the same on every vendor and the host column. `criterion='absolute_error'` on
-  this layout still refuses a NaN (`extratrees/absolute_error_host.mojo`, `absolute_error_device.mojo`).
+  this layout: the next section.
 - A prediction's walks: every walk that reads a fitted forest has a MISSING compile-time form over the caller's own rows
   and a model whose split nodes' column words are `4 * column + side` (`ensemble/missing_side.mojo`, THE PREDICTION'S
   COLUMN WORD). Our own design; the reference reads `missing_go_to_left` beside each node (`_tree.pyx`).
@@ -158,9 +157,11 @@ with a NaN): the random splitter's rule quoted in the section above. An Isolatio
 
 - IsolationForest, ours (`isolation_forest/impl/missing_word.mojo`): the threshold is drawn among the node's NON-missing
   values; when the node holds a missing row in the chosen column, ONE more draw of the tree's own stream (its top bit)
-  sends all of them left or right; the node stores that side, else the child with more training rows. Where the
-  reference rejects a draw that leaves a child empty and tries another feature, this builder (which has no retry for
-  any fit) repartitions: one number and missing rows are parted with the missing rows on the left. The stream is this
+  sends all of them left or right; the node stores that side, else the child with more training rows. A node with one
+  known value beside missing rows: drawn left, the right child is empty, the reference rejects the draw
+  (`_splitter.pyx:664`) and, with `max_features=1` (`_iforest.py:282`), its loop ends, so the node is a LEAF; drawn
+  right, it is parted, the known rows left. Ours is the same (lane w1101d; until then such a node was always parted).
+  Read, not run: the probe is in `~/mojolearn-evidence/w1101/probes2.txt`. The stream is this
   builder's XORWOW stream, not the reference's: bits are ours, the same on every vendor and the host column. A forest
   fitted without a NaN keeps no row counts; the larger child of a node is read from its leaves' stored path lengths
   (`depth + c(rows)`, c increasing).
@@ -169,5 +170,17 @@ with a NaN): the random splitter's rule quoted in the section above. An Isolatio
   round) word and column. The bin that sends every number left and the missing rows right is not tried, as the reference
   says of its random splitter (`_splitter.pyx:643`).
 
-The tests (`core/schema/verify_lanes.d/missing_values_w1101c.json`) are worked by hand to hold for every draw, or (two
-of them: the out-of-bag pass, the score pass's side) state why no number can be and hold the cross-column contract.
+The tests (`core/schema/verify_lanes.d/missing_values_w1101c.json`) are worked by hand: for every draw, or, where an answer
+is an average over many trees' draws, as its expected value with a tolerance several standard deviations wide.
+
+## Missing values in the survival forest (lane w1101d, 2026-12-29)
+
+Reference, read (not run; scikit-survival is not in the oracle environment): scikit-survival's published
+documentation, no source of it. SurvivalTree.fit: "In addition to evaluating each potential threshold on the non-missing
+data, the splitter will evaluate the split with all the missing values going to the left node or the right node."; its
+0.23 release notes: "Add missing values support to sksurv.ensemble.RandomSurvivalForest". That is the binned
+builder's rule above, so the survival forest is that builder with the log-rank statistic (`rsf_body.mojo` F8), its fit
+storing one side a node and its walks reading it in their MISSING form. The documentation does not say what a node that
+held no missing row in its split's column stores: ours is scikit-learn's rule (the child with more training rows).
+
+The tests (`core/schema/verify_lanes.d/missing_values_w1101d.json`) are worked by hand; none is the reference's output.
