@@ -13,10 +13,9 @@ from core.device_scan import DeviceScanScratch
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
     _require_profile, _byte_validate_allocations, _require_device_finite,
-    _require_finite, byte_glue_update_launch, _FAULT_NAN, _FAULT_INF, _FAULT_MINUS_ONE, _BYTE_VALIDATE_CTX,
+    _require_finite, byte_glue_update_launch, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_process_ctx
-from training.byte_lm_optimizer_pool import pool_maybe_fault
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_layer_pool import ByteLayerPool
@@ -130,15 +129,11 @@ def _replay_update(ctx: DeviceContext, first: Int, n: Int,
                    opt: OptimizerConfig, step: Int) raises:
     var chunk = ByteModelChunk(ctx,0,first,n,p,m,v)
     _load_range(ctx,chunk.g,g,first)
-    pool_maybe_fault(ctx,chunk.g,"grad_nonfinite",0,_FAULT_NAN,first)
     _require_device_finite(ctx,chunk.scan,chunk.g,n,"offloaded summed gradients")
-    pool_maybe_fault(ctx,chunk.m,"opt_refuse",min(5,n-1),_FAULT_NAN,first)
     chunk.validate(ctx)
     byte_glue_update_launch(ctx,chunk.p,chunk.g,chunk.m,chunk.v,
         chunk.shadow_p,chunk.shadow_m,chunk.shadow_v,chunk.scratch,chunk.scratch2,
         n,opt,step,False)
-    pool_maybe_fault(ctx,chunk.v,"after_nonfinite",min(3,n-1),_FAULT_INF,first)
-    pool_maybe_fault(ctx,chunk.v,"after_negative",min(3,n-1),_FAULT_MINUS_ONE,first)
     chunk.validate(ctx)
     _download_range(ctx,next_p,first,chunk.p,n)
     _download_range(ctx,next_m,first,chunk.m,n)

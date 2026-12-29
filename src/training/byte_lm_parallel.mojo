@@ -27,10 +27,10 @@ from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     ByteTrainer, byte_gradient_device, byte_update_device,
     byte_validate_tokens, byte_validate_optimizer, byte_rollback, _require_device_finite,
-    _FAULT_NAN, _BYTE_VALIDATE_CTX,
+    _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx
-from training.byte_lm_optimizer_pool import pool_snapshot, pool_update, pool_restore, pool_maybe_fault
+from training.byte_lm_optimizer_pool import pool_snapshot, pool_update, pool_restore
 from training.checks.optimizer import OPT_RECORD_INTERMEDIATES
 from training.byte_lm_config import ByteConfig
 from training.checks.optimizer_contract import OptimizerConfig
@@ -495,8 +495,6 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                 else:
                     transfer_bytes(self.contexts[0], self.contexts[i], self.total.value(),
                         self.trainers[i].buffers.grad, n, i != 0)
-                if self.pool_optimizer:
-                    pool_maybe_fault(self.contexts[i], self.trainers[i].buffers.grad, "grad_nonfinite", 0, _FAULT_NAN, self.trainers[i].buffers.optimizer_first)
                 _require_device_finite(self.contexts[i], self.trainers[i].scan,
                     self.trainers[i].buffers.grad, n, "summed gradients")
             if self.pool_optimizer:
