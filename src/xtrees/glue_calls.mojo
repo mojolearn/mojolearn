@@ -789,15 +789,16 @@ def xt_shap_handle_values(glue: EntryRef, op: Int, handle: Int, x: Int, dst: Int
     return _xt_ints(glue, op, addrs, params)
 
 
-def xt_import_flat(glue: EntryRef, forest: List[Int], scales: Int, cover: Int, base: Int, meta: Int, trees: Int,
-                   nodes: Int, k: Int, d: Int) raises -> Int:
-    """A flat forest (its five arrays' addresses) kept as a loaded model is: its handle (xtrees/glue_abi.mojo
-    XT_IMPORT_FLAT)."""
+def xt_import_flat(glue: EntryRef, forest: List[Int], scales: Int, cover: Int, base: Int, meta: Int, sides: Int,
+                   trees: Int, nodes: Int, k: Int, d: Int) raises -> Int:
+    """A flat forest (its five arrays' addresses; `sides` its missing sides', 0: none) kept as a loaded model is: its
+    handle (xtrees/glue_abi.mojo XT_IMPORT_FLAT)."""
     var addrs = forest.copy()
     addrs.append(scales)
     addrs.append(cover)
     addrs.append(base)
     addrs.append(meta)
+    addrs.append(sides)
     var params: List[Int] = [trees, nodes, k, d]
     return _xt_ints(glue, XT_IMPORT_FLAT, addrs, params)
 

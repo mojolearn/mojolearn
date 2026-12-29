@@ -2110,11 +2110,11 @@ def import_shap_interactions_run(c: XtCall) raises -> Int:
 
 def import_flat_run(c: XtCall) raises -> Int:
     """XT_IMPORT_FLAT (xtrees/glue_abi.mojo): one of this library's flat forests kept as a loaded model is."""
-    _addrs(c, 9, "x_trees_import_flat")
+    _addrs(c, 10, "x_trees_import_flat")
     var p = _agn_ints(c, 4, "x_trees_import_flat")
     if p[0] < 1 or p[1] < 1 or p[2] < 1 or p[3] < 1:
         raise Error("x_trees_import_flat: needs trees, nodes, outputs and features")
-    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4)]
+    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 9)]
     comptime if XTREES_DEVICE_OPS:
         return imp_dev_flat(forest, _a(c, 5), _a(c, 6), _a(c, 7), p[0], p[1], p[2], p[3], _a(c, 8))
     else:

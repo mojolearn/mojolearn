@@ -118,7 +118,7 @@ from xtrees.agnostic_values_run import (
 from gbdt.trees_dart_rounds_run import (
     DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
 )
-from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_COUNTS
 
 comptime EXPLAIN_KIND_TREE = 0
 comptime EXPLAIN_KIND_KERNEL = 1
@@ -249,6 +249,8 @@ struct ExplainState(Movable):
     var leaves: List[Float32]
     var scales: List[Float32]
     var cover: List[Int32]
+    var takes_missing: Bool     # (lane w1101) a tree or forest: a NaN goes to the side its node stores
+    var sides: List[UInt8]      # those sides, one a node (none: a DART model's)
     var ev32: List[Float32]
     var nt: Int
     var nn: Int
@@ -310,6 +312,8 @@ struct ExplainState(Movable):
         self.leaves = List[Float32]()
         self.scales = List[Float32]()
         self.cover = List[Int32]()
+        self.takes_missing = False
+        self.sides = List[UInt8]()
         self.ev32 = List[Float32]()
         self.nt = 0
         self.nn = 0
@@ -484,6 +488,49 @@ def _node_counts(model: Int, block: Int) raises -> List[Int32]:
     return _i32(b, "node counts")
 
 
+def _missing_sides(model: Int) raises -> List[UInt8]:
+    """The model's missing sides (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT), one uint8 a node; empty for
+    a forest made from its arrays without node counts, which holds none (its member answers AttributeError). Once per
+    construction."""
+    var b = _Block()
+    try:
+        b = _export(model, FM_BLOCK_MISSING_LEFT)
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+        return List[UInt8]()
+    if b.dtype != MEMBER_U8:
+        raise Error("ValueError: TreeExplainer: the model's missing sides block is not uint8")
+    var sides = List[UInt8](capacity=b.count())
+    for i in range(b.count()):  # driver-loop: over the model's nodes, once per explainer
+        sides.append(b.bytes[i])
+    return sides^
+
+
+def _by_sides(s: ExplainState, x: Int, rows: Int) raises -> Bool:
+    """Whether these rows are explained in the imported form because they hold a NaN: a tree or forest sends it to the
+    side its node stores, which the flat kernels (every value that is not <= the threshold goes right) do not read and
+    the imported form's do. One scan of the rows, across the host cores; no scan for a DART model."""
+    if not s.takes_missing or rows < 1:
+        return False
+    var words = _F32P(unsafe_from_address=x)
+    if host_all_finite_f32(words, rows * s.d) or not _any_nan(words, rows * s.d):
+        return False
+    if len(s.sides) < s.nn:
+        raise Error("ValueError: TreeExplainer: X contains NaN and this model holds no missing sides to send a missing"
+            + " value by (it was made from its arrays without n_node_samples): fit the model again, or impute the"
+            + " missing values")
+    return True
+
+
+def _any_nan(words: _F32P, count: Int) -> Bool:
+    """Whether a block that is not finite holds a NaN (read to the first one)."""
+    for i in range(count):  # native data loop (an X that is not finite alone)
+        if words[unsafe_offset=i] != words[unsafe_offset=i]:
+            return True
+    return False
+
+
 def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     """The flat forest of a forest, a decision tree or an ExtraTrees model (the door's `_flat` :262-274): the
     member's five arrays, the output count, scales 1 / n_trees, initial values 0. Without data: the feature count
@@ -497,6 +544,8 @@ def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     s.quesval = _f32(_export(s.model, _FM_QUESVAL), "quesval")
     s.left = _i32(_export(s.model, _FM_LEFT), "left_child")
     s.leaves = _f32(_export(s.model, _FM_LEAVES), "leaves")
+    s.takes_missing = True
+    s.sides = _missing_sides(s.model)
     var count = len(s.offsets) - 1
     if count < 1 or count != Int(scalars[1]):
         raise Error("ValueError: inconsistent forest tree count")
@@ -603,7 +652,8 @@ def _import_flat(s: ExplainState) raises -> Int:
     """The flat forest filed in the glue's registry in the imported form (XT_IMPORT_FLAT): the model's handle there."""
     var lmeta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
     var handle = xt_import_flat(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.cover.unsafe_ptr()),
-                                Int(s.start32.unsafe_ptr()), Int(lmeta.unsafe_ptr()), s.nt, s.nn, s.k, s.d)
+                                Int(s.start32.unsafe_ptr()), Int(lmeta.unsafe_ptr()),
+                                Int(s.sides.unsafe_ptr()) if len(s.sides) >= s.nn else 0, s.nt, s.nn, s.k, s.d)
     _ = len(lmeta)
     if handle < 1:
         raise Error("ValueError: TreeExplainer model handle must be positive")
@@ -955,7 +1005,9 @@ def _tree_model(mut s: ExplainState, family: Int, imported: Bool, data_given: Bo
         _flat_forest(s, family, data_given)  # (a flat family: every other was refused by its type above)
     s.per_block = s.k
     _tree_check(s)
-    if s.interventional:
+    # (lane w1101) background rows with a NaN: their covers are counted by the sides the nodes store
+    var sided = _by_sides(s, Int(s.bg.unsafe_ptr()), s.nb)
+    if s.interventional or sided:
         _imported_prepare(s, _import_flat(s), True)
         return
     _tree_prepare(s)
@@ -1323,6 +1375,8 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
     var phi = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
     var other = limit >= 0 or algorithm == SHAP_ALGORITHM_SAABAS or algorithm == SHAP_ALGORITHM_INTERVENTIONAL
+    # (lane w1101) rows with a NaN are explained by the sides the nodes store, in the imported form (`_by_sides`)
+    var sided = _by_sides(s[], Int(x.unsafe_ptr()), n)
     if n > 0 and other and limit != 0:  # (no tree gives no value: zeros)
         if s[].form == _FORM_FLAT:
             _twin(s[])
@@ -1332,7 +1386,11 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
                                s[].twin_width if flat else s[].width, algorithm, s[].out_code, s[].out_scale,
                                max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
     elif n > 0 and not other:
-        if s[].handle > 0:
+        if sided and s[].form == _FORM_FLAT:
+            _twin(s[])
+            _ = xt_shap_handle_values(s[].glue, XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES,
+                                      s[].twin, Int(x.unsafe_ptr()), Int(phi), n, s[].twin_slots, s[].twin_width)
+        elif s[].handle > 0:
             var op: Int
             if s[].form == _FORM_IMPORTED:
                 op = XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES

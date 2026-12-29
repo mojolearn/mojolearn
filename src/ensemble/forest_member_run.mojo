@@ -269,7 +269,7 @@ from ensemble.forest_missing import (
     MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_from_counts, missing_sides_from_rows,
     missing_twin_columns, missing_twin_wide, missing_widen_rows, missing_x_state, missing_x_state_rows,
 )
-from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN
+from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
 from core.member_abi import MEMBER_X_UNTESTED
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_home
@@ -1735,20 +1735,12 @@ def _join_trees(slot: _SlotPtr, mut kept: _ForestTrees) raises:
     slot[].tree_imp = new_tree_imp^
     swap(slot[].imp_acc, kept.imp_acc)
     slot[].gains = List[UInt64]()
-    # (lane w1101) THE MISSING SIDES of every tree, the kept trees' then the new ones' (every fit stores its own). Kept
-    # trees loaded from a model file written before the sides were stored get them by the same rule from their node
-    # moments or counts; a file without either leaves the forest without sides (a later X with NaN is then refused in
-    # words). Before the arrays join, once per warm fit
+    # (lane w1101) THE MISSING SIDES of every tree, the kept trees' then the new ones' (every fit stores its own, and an
+    # import makes them for a file without them). A forest made from its arrays without node counts holds none and
+    # stays without (a later X with NaN is then refused in words). Before the arrays join, once per warm fit
     var sides = List[UInt8]()
     if len(kept.missing) == kept.nodes:
         swap(sides, kept.missing)
-    else:
-        var words = len(kept.moments) // max(kept.nodes, 1)
-        if words > 0:
-            sides = List[UInt8](length=kept.nodes, fill=UInt8(0))
-            missing_sides_from_rows(kept.offsets, kept.left, kept.moments, words, sides)
-        elif len(kept.counts) == kept.nodes:
-            sides = missing_sides_from_counts(kept.offsets, kept.left, kept.counts)
     if len(sides) == kept.nodes and len(slot[].missing) == new_nodes:
         sides.reserve(kept.nodes + new_nodes)
         for i in range(new_nodes):  # driver-loop: over the new trees' nodes
@@ -3449,7 +3441,10 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         left.append(Int64(-1) if l == -1 else Int64(l))
         right.append(Int64(-1) if l == -1 else Int64(l + 1))
         feature.append(Int64(-2) if l == -1 else Int64(slot[].colid[i]))
-        threshold.append(-2.0 if l == -1 else Float64(slot[].quesval[i]))
+        # (lane w1101) a node that sends every number left and the missing values right stores the largest float32;
+        # scikit-learn's tree_.threshold reads inf there, and so do export_text and export_graphviz
+        threshold.append(-2.0 if l == -1 else (
+            inf[DType.float64]() if slot[].quesval[i] == MISSING_ALL_LEFT else Float64(slot[].quesval[i])))
         samples.append(Int64(slot[].moments[i * width]))
         weighted.append(w[i])
         if folded:
@@ -4589,6 +4584,20 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         for i in range(nodes):  # driver-loop: over the imported model's nodes (once per import)
             if slot[].missing[i] > UInt8(1):
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest missing sides block holds a word other than 0 (right) and 1 (left)")
+    elif len(slot[].moments) > 0 or len(slot[].counts) > 0:
+        # a model file written before the sides were stored, a forest made from its arrays with node counts: the rule of
+        # a node that saw no missing value, from the moments' rows, else from the counts, once here, so that every
+        # reader (the walks, estimators_, TreeExplainer, a save) finds the sides of a model in one place. Arrays whose
+        # child numbers do not fit keep none here: their own check refuses them in its words at the first walk
+        try:
+            if len(slot[].moments) > 0:
+                var sides = List[UInt8](length=nodes, fill=UInt8(0))
+                missing_sides_from_rows(slot[].offsets, slot[].left, slot[].moments, len(slot[].moments) // nodes, sides)
+                slot[].missing = sides^
+            else:
+                slot[].missing = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
+        except:
+            slot[].missing = List[UInt8]()
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
     if slot[].rte:
         # RandomTreesEmbedding: its leaf numbering made again over the imported arrays (FM_KIND_EMBEDDING note)
@@ -5026,15 +5035,12 @@ struct _MissingOps(Movable):
 
 
 def _missing_model(slot: _SlotPtr, mut ops: _MissingOps) raises:
-    """The twin column and threshold arrays of the state's trees by its missing sides, or (a model file written before
-    them, a forest made from its arrays) by the same rule from its node moments' rows, else its node counts. Driver
-    loops over the model's nodes, once per twin."""
+    """The twin column and threshold arrays of the state's trees by its missing sides (every fit stores them, an import
+    makes them for a file without them). A model that holds none was made from its arrays without node counts: refused
+    in words (`missing_sides_from_counts`). Driver loops over the model's nodes, once per twin."""
     var sides = List[UInt8]()
     if len(slot[].missing) == len(slot[].left) and len(slot[].left) > 0:
         sides = slot[].missing.copy()
-    elif len(slot[].moments) > 0:
-        sides = List[UInt8](length=len(slot[].left), fill=UInt8(0))
-        missing_sides_from_rows(slot[].offsets, slot[].left, slot[].moments, _moment_width(slot), sides)
     else:
         sides = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
     ops.blocks = 3 if missing_twin_wide(slot[].left, slot[].quesval, sides) else 2

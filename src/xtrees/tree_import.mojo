@@ -2571,19 +2571,22 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
 # Lane w1060: TreeExplainer's interventional values, its approximation and its tree limit over a random forest, an
 # extra-trees forest, a decision tree or a DART model run the imported model's units (xtrees/shap_imported.mojo): the
 # flat arrays (xtrees/shap.mojo: a leaf has left -1, the children left and left + 1, x <= quesval goes left and every
-# other value, a NaN included, right) are filed once an explainer as an ImportedForest, a tree of k outputs as k trees
-# of one output each, side by side.
+# other number right) are filed once an explainer as an ImportedForest, a tree of k outputs as k trees of one output
+# each, side by side. A NaN takes the side the model stores for the node (lane w1101: the missing sides, one byte a node,
+# ensemble/forest_missing.mojo), as shap reads scikit-learn's missing_go_to_left; without them (a DART model) the right.
 
 
 def flat_forest_load(forest: List[Int], scales: Int, cover: Int, base: Int, n_trees: Int, n_nodes: Int, k: Int,
                      d: Int) raises -> ImportedForest:
-    """`forest`: the addresses of offsets (Int32 n_trees + 1), column ids, thresholds, left children and leaves
-    (Float32 n_nodes x k); scales Float32 n_trees, cover Int32 n_nodes, base Float32 k. Once per explainer."""
+    """`forest`: the addresses of offsets (Int32 n_trees + 1), column ids, thresholds, left children, leaves
+    (Float32 n_nodes x k) and the missing sides (UInt8 n_nodes, 1 left; address 0: none, a NaN goes right); scales Float32 n_trees, cover Int32 n_nodes, base Float32 k. Once per explainer."""
     var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[0])
     var colid = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[1])
     var quesval = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=forest[2])
     var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[3])
     var leaves = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=forest[4])
+    var sides = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=forest[5])
+    var sided = forest[5] != 0
     var scale = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scales)
     var counts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cover)
     var start = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base)
@@ -2610,7 +2613,10 @@ def flat_forest_load(forest: List[Int], scales: Int, cover: Int, base: Int, n_tr
                 if l == -1:
                     f.push_node(-1, 0.0, -1, -1, 0, leaves[unsafe_offset=g * k + j], u, 0, 0)
                 else:
-                    f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, rule, 0.0, -1, 0, 0)
+                    var flags = rule
+                    if sided and sides[unsafe_offset=g] != UInt8(0):
+                        flags = rule | IMP_F_DEFAULT_LEFT
+                    f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, flags, 0.0, -1, 0, 0)
                 f.cover.append(Float32(Int(counts[unsafe_offset=g])))
             f.close_tree(j, scale[unsafe_offset=t])
             _check_tree(f, first, count, d, "TreeExplainer")
