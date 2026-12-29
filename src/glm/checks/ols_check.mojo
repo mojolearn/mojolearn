@@ -487,6 +487,7 @@ from gemm.gram_splitk import (
 )
 from core.identity_trace import IdentityTrace, first_divergence, fnv1a64_bytes
 from glm.estimator import ols_fit_host, ols_fit_weighted_host
+from glm.linear_fit_types import LinearFactor
 from glm.checks.ols_trace import (
     OLS_CARD_COLS,
     OLS_CARD_ROWS,
@@ -1114,7 +1115,8 @@ def _host_fit_coefs(
         unsafe_from_address=Int(coef.unsafe_ptr())
     )
     with DeviceContext() as ctx:
-        ols_fit_host(ctx, xp, yp, wp, n, d)
+        var factor = LinearFactor()
+        ols_fit_host(ctx, xp, yp, wp, n, d, factor)
         var out = List[Float64]()
         for k in range(d):
             out.append(Float64(coef[k]))
@@ -2805,7 +2807,8 @@ def _rescaled_host_bits(
         unsafe_from_address=Int(coef.unsafe_ptr())
     )
     with DeviceContext() as ctx:
-        ols_fit_host(ctx, xp, yp, cp, n, d)
+        var factor = LinearFactor()
+        ols_fit_host(ctx, xp, yp, cp, n, d, factor)
         var out = List[UInt32]()
         for k in range(d):
             out.append(bitcast[DType.uint32](coef[k]))

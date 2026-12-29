@@ -488,7 +488,7 @@
   {"lane": "identity.w1107.linear-regression-gram-singular-values", "profile": "identity",
    "note": "LinearRegression() on as many rows as columns, (1, 1, 5), (-1, 1, 5), (0, -2, 5), with y = x1 + 2, then predict of (1, 1, 5): the fit that solves by the Gram matrix. roundtrip: as identity.w1107.linear-regression-singular-values.",
    "expect": {"values": [3.0], "atol": 1e-5},
-   "expect_source": "By hand. The column means are (0, 0, 5); the rows less them are (1, 1, 0), (-1, 1, 0), (0, -2, 0), whose columns are orthogonal with the squared lengths 2, 6 and 0: the singular values are sqrt(6), sqrt(2) and 0, and two count. Fault arm w1107-gram-roots-not-taken (the eigenvalues are answered for their roots): 6 and 2: WRONG.",
+   "expect_source": "By hand. The column means are (0, 0, 5); the rows less them are (1, 1, 0), (-1, 1, 0), (0, -2, 0), whose columns are orthogonal with the squared lengths 2, 6 and 0: the singular values are sqrt(6), sqrt(2) and 0, and two count. Fault arm w1107-gram-roots-not-taken (the solve's eigenvalues stand for their roots; it scales both columns by 1/2, so they are 6/4 and 2/4, over 1/2): 3 and 1: WRONG.",
    "expect_attributes": [{"of": "singular_", "values": [2.4494897, 1.4142136, 0.0], "tolerance": 1e-5, "dtype": "F64", "shape": [3]},
                          {"of": "rank_", "values": [2], "tolerance": 0}],
    "estimator": "LinearRegression", "construct": {}, "fit": false, "roundtrip": true,

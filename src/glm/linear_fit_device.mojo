@@ -8,7 +8,7 @@ from core.hostptr import f32_ptr, f64_ptr
 from glm.linear_fit_types import (
     LINEAR_FIT_ABI, LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_HAS_RIDGE_RESIDENT,
-    LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, linear_fit_check_spans,
+    LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, LF_FACTOR, linear_factor_at, linear_fit_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -16,7 +16,7 @@ from glm.linear_metadata import linear_vendor_code
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
 from core.classical_identical_controls.linear_controls import LINEAR_GRAM_SOLVE
-from glm.estimator import ridge_fit_host, ridge_fit_resident_host, ols_fit_host, ols_fit_resident_host
+from glm.estimator import ridge_fit_host, ridge_fit_resident_host, ols_factor_home, ols_fit_host, ols_fit_resident_host
 from glm.impl.gram_solve import linear_gram_fit_host
 from glm.impl.ols_prep_device import ols_prep_device
 from glm.linear_route_controls import RIDGE_FAST_RESIDENT, OLS_FAST_NORMAL_EQ
@@ -67,8 +67,10 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
                 ctx.synchronize()
             elif operation == LF_OLS:
                 ols_fit_host(ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1],
-                    a[unsafe_offset=3])
+                    linear_factor_at(a[unsafe_offset=3])[])
                 ctx.synchronize()
+            elif operation == LF_FACTOR:
+                ols_factor_home(ctx, linear_factor_at(a[unsafe_offset=0])[])
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:
                     if p[unsafe_offset=0] <= 0 or p[unsafe_offset=1] <= 0:
@@ -97,7 +99,7 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
                         raise Error("ols_fit_resident: n_rows and n_features must be positive")
                     ols_fit_resident_host(ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]),
                         f32_ptr(a[unsafe_offset=3]), f64_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0,
-                        a[unsafe_offset=5])
+                        linear_factor_at(a[unsafe_offset=5])[])
                     ctx.synchronize()
                 else:
                     raise Error("ols_fit_resident: only the FAST Apple build (OLS_FAST_NORMAL_EQ) has this route")

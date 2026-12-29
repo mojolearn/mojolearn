@@ -249,9 +249,10 @@ def lstsq_eig(
     one boolean test: no launch, no copy, no arithmetic, no bits moved.
     """
     var off = IdentityTrace.disabled()
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     lstsq_eig_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        n_rows, n_cols, elem_tpb, off,
+        n_rows, n_cols, elem_tpb, off, scales,
     )
 
 
@@ -272,12 +273,12 @@ def lstsq_eig_traced(
     n_cols: Int,
     elem_tpb: Int,
     mut trace: IdentityTrace,
-    gram_out: Int = 0,
+    mut scales: Optional[DeviceBuffer[DType.float32]],
 ) raises:
     """`w = inv(A^T A) A^T b`, their step order, with a stage card.
-    `gram_out` (audit w1107a; 0: none): the host address of n_cols x n_cols
-    float32 words that receive A^T A as step 1 formed it, by one copy that
-    the wait of steps 1 and 2 covers.
+    `scales` takes step 2b's S where this function let it go (audit w1107a).
+    With `q` and `s_vec`, which no later step writes, it is the Gram matrix's
+    eigendecomposition: S A^T A S = Q diag(s_vec) Q^T.
 
     Steps 5 and 6 are on MAX's tuned kernels, which is what their cuBLAS
     calls are; step 1 goes through `gemm_tn`, which dispatches the shipped
@@ -305,11 +306,6 @@ def lstsq_eig_traced(
     # Ab <- A^T b. Theirs overlaps this with the line above on a second
     # stream; see the module docstring.
     xty_launch(ctx, ab, a, b, n_rows, n_cols)
-    if gram_out != 0:
-        ctx.enqueue_copy(
-            dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=gram_out),
-            src_buf=cov_a.create_sub_buffer[DType.float32](0, n_cols * n_cols),
-        )
     ctx.synchronize()
 
     # THE CARD'S FIRST TWO DEVICE STAGES. `cov_a` is recorded HERE and not
@@ -574,5 +570,5 @@ def lstsq_eig_traced(
     )
     ctx.synchronize()
     trace.record_device[DType.float32](ctx, "ols.step6.coef", w, n_cols)
-    _ = scale^
+    scales = Optional[DeviceBuffer[DType.float32]](scale^)
 

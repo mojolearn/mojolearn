@@ -83,8 +83,9 @@ core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.js
 the old tools/identity_break.py lanes ols, ridge are at 838ad63a2e) is the
 measurement.
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast
 from glm.impl.ols_cells import ols_equilibration_scale, ols_pinv_threshold
+from glm.linear_fit_types import LinearFactor, LINEAR_FACTOR_EIGEN  # audit w1107a
 
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd, identical_sqrt
 from core.classical_host_predict import host_gemm_nt
@@ -171,25 +172,27 @@ def _diagonal(a: List[Float32], n: Int) -> List[Float32]:
     return out^
 
 
-def _gram_kept(gram: List[Float32], words: Int, gram_out: Int):
-    """The device solves' `gram_out` (audit w1107a): the Gram matrix's words
-    as step 1 formed them, copied to `gram_out`; 0: not asked."""
-    if gram_out != 0:
-        unsafe_memcpy(
-            dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=gram_out),
-            src=gram.unsafe_ptr(), count=words,
-        )
+def _factor_kept(
+    mut factor: LinearFactor, side: Int, mut q: List[Float32], mut s_vec: List[Float32], mut scale: List[Float32],
+):
+    """The solve's eigendecomposition into the caller's `factor` (audit
+    w1107a; glm/linear_fit_types.mojo), its three lists moved after their last
+    read, as the device's `_factor_kept` (glm/estimator.mojo) moves its buffers."""
+    factor.form = LINEAR_FACTOR_EIGEN
+    factor.side = side
+    swap(factor.words, q)
+    swap(factor.values, s_vec)
+    swap(factor.scale, scale)
 
 
 def host_lstsq_eig(
     a: List[Float32], b: List[Float32], n_rows: Int, n_cols: Int,
-    gram_out: Int = 0,
+    mut factor: LinearFactor,
 ) raises -> List[Float32]:
     """`lstsq_eig_traced` without the DeviceContext: `w = inv(A^T A) A^T b`
-    through the equilibrated pseudo-inverse."""
+    through the equilibrated pseudo-inverse. `factor`: `_factor_kept`."""
     # covA <- A^T A, Ab <- A^T b.
     var cov = host_gemm_tn(a, n_cols, n_rows)
-    _gram_kept(cov, n_cols * n_cols, gram_out)
     var ab = host_xty_launch(a, b, n_rows, n_cols)
 
     # Step 2b: S from the diagonal's bits; G <- S G S (rows first, then
@@ -248,12 +251,13 @@ def host_lstsq_eig(
     var w = host_gemm_nt(inv, ab, n_cols, 1, n_cols)
     for i in range(n_cols):
         w[i] = ftz(w[i] * scale[i])
+    _factor_kept(factor, n_cols, q, s_vec, scale)
     return w^
 
 
 def host_lstsq_min_norm(
     a: List[Float32], b: List[Float32], n_rows: Int, n_cols: Int,
-    gram_out: Int = 0,
+    mut factor: LinearFactor,
 ) raises -> List[Float32]:
     """`lstsq_min_norm_traced` (`glm/impl/linalg/detail/lstsq_min_norm.mojo`,
     DEVIATIONS 550 and 2622) without the DeviceContext: `w = A^T (A A^T)^+ b`
@@ -281,7 +285,6 @@ def host_lstsq_min_norm(
     # closed by `ftz(0 + ftz(acc))`. `host_gemm_nt` calls that same body,
     # with both operands A.
     var gram = host_gemm_nt(a, a, n_rows, n_rows, n_cols)
-    _gram_kept(gram, n_rows * n_rows, gram_out)
 
     # STEP 1b (DEVIATION 2622): S from the diagonal's bits
     # (`ols_equilibration_scale`, the device kernel's body); G <- S G S, rows first
@@ -343,6 +346,7 @@ def host_lstsq_min_norm(
         inv[idx] = ftz(inv[idx] * scale[idx // n_rows])
     for idx in range(cells):
         inv[idx] = ftz(inv[idx] * scale[idx % n_rows])
+    _factor_kept(factor, n_rows, q, s_vec, scale)
 
     # STEP 5. z <- inv b (`gemv_n`, the pinned chain per row).
     var z = host_gemm_nt(inv, b, n_rows, 1, n_rows)
@@ -353,20 +357,19 @@ def host_lstsq_min_norm(
 
 def host_ols_fit(
     a: List[Float32], b: List[Float32], n_rows: Int, n_cols: Int,
-    gram_out: Int = 0,
+    mut factor: LinearFactor,
 ) raises -> List[Float32]:
     """`ols_fit_host` through `ols_fit_weighted_traced`'s guards and
     dispatch, unweighted (the Python layer applies sample weights on the
     host before the call, `linear_model.py`), `fit_intercept = False`.
-    `gram_out` (audit w1107a; 0: none): the address that receives the Gram
-    matrix the solve factors, of the smaller side of `a`, squared."""
+    `factor` takes the solve's eigendecomposition (`_factor_kept`)."""
     if n_cols <= 0:
         raise Error("olsFit: number of columns cannot be less than one")
     if n_rows <= 1:
         raise Error("olsFit: number of rows cannot be less than two")
     if n_cols > n_rows:
-        return host_lstsq_min_norm(a, b, n_rows, n_cols, gram_out)
-    return host_lstsq_eig(a, b, n_rows, n_cols, gram_out)
+        return host_lstsq_min_norm(a, b, n_rows, n_cols, factor)
+    return host_lstsq_eig(a, b, n_rows, n_cols, factor)
 
 
 @fieldwise_init

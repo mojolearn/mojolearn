@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native linear fit requests, results and compiled primitive operation ids."""
+from max.gpu.host import DeviceBuffer
+
 comptime LINEAR_FIT_ABI = "mojolearn.linear.fit.v1"
 comptime RIDGE_FIT_ABI = "mojolearn.x_linear.ridge.v1"
 comptime LF_FLAGS = 0
@@ -12,7 +14,9 @@ comptime LF_OLS = 5
 comptime LF_OLS_RESIDENT = 6
 comptime LF_MODE = 7
 comptime LF_VENDOR = 8
-comptime LINEAR_FIT_OPERATION_COUNT = 9
+#: (audit w1107a) a `LinearFactor`'s device parts brought home into its `words`, once per state that is asked or saved
+comptime LF_FACTOR = 9
+comptime LINEAR_FIT_OPERATION_COUNT = 10
 comptime LF_HAS_GRAM = 1
 comptime LF_HAS_RIDGE_RESIDENT = 2
 comptime LF_PAIRED_MEANS = 4
@@ -59,29 +63,68 @@ struct LinearFitRequest(Copyable, Movable):
         self.prep_slot = prep_slot
 
 
-#: `LinearFitResult.form`: what `factor` holds. None (a Ridge fit); the TSQR's (cols + 1) x (cols + 1) R of [X | y],
-#: whose leading cols x cols block has X's singular values; the Gram matrix of X's smaller side, whose eigenvalues are
-#: their squares
+#: `LinearFactor.form`. None (a Ridge fit, or rank_ and singular_ were made); the TSQR's (cols + 1) x (cols + 1) R of
+#: [X | y], whose leading cols x cols block has X's singular values; the eigendecomposition of the Gram matrix of X's
+#: smaller side, which the solve writes over that matrix: Q, the eigenvalues L and the powers of two S it equilibrated by
+#: (S G S = Q L Q^T, so X's singular values are those of S^-1 Q L^(1/2)); X's singular values themselves
 comptime LINEAR_FACTOR_NONE = 0
 comptime LINEAR_FACTOR_R = 1
-comptime LINEAR_FACTOR_GRAM = 2
+comptime LINEAR_FACTOR_EIGEN = 2
+comptime LINEAR_FACTOR_VALUES = 3
 
 
-struct LinearFitResult(Copyable, Movable):
-    var intercept: Float64
-    var ymean: Float64
-    #: (audit w1107a) the factorization a least squares fit worked by, handed to the state, which reads rank_ and
-    #: singular_ from it when they are asked: `side` x `side` float32 words, row-major, of the X the fit solved
+struct LinearFactor(Movable, Defaultable):
+    """What a least squares fit worked by (audit w1107a), taken by the state where the fit let it go, so that rank_ and
+    singular_ can be made when they are asked: the fit's own lists or device buffers, moved, never copied. They are
+    released with this value. LINEAR_FACTOR_EIGEN lies in three parts, on the device (`q_there`, `values_there`,
+    `scale_there`) or the host (`words` Q, `values`, `scale`), until a read or a save lays them out in `words`
+    (glm/linear_member.mojo `_factor_home`): Q's side x side words, L's side, S's side. Any other form is `words` alone."""
     var form: Int
     var side: Int
-    var factor: List[Float32]
+    #: the fit's `tol`: rank_'s cut
+    var cut: Float64
+    var words: List[Float32]
+    var values: List[Float32]
+    var scale: List[Float32]
+    var q_there: Optional[DeviceBuffer[DType.float32]]
+    var values_there: Optional[DeviceBuffer[DType.float32]]
+    var scale_there: Optional[DeviceBuffer[DType.float32]]
+
+    def __init__(out self):
+        self.form = LINEAR_FACTOR_NONE
+        self.side = 0
+        self.cut = 0.0
+        self.words = List[Float32]()
+        self.values = List[Float32]()
+        self.scale = List[Float32]()
+        self.q_there = Optional[DeviceBuffer[DType.float32]]()
+        self.values_there = Optional[DeviceBuffer[DType.float32]]()
+        self.scale_there = Optional[DeviceBuffer[DType.float32]]()
+
+
+def linear_factor_rows(form: Int, side: Int) -> Int:
+    """The rows, of `side` words each, that a `LinearFactor` of this form is laid out in; 0 for none."""
+    if form == LINEAR_FACTOR_R:
+        return side
+    if form == LINEAR_FACTOR_EIGEN:
+        return side + 2
+    return 1 if form == LINEAR_FACTOR_VALUES else 0
+
+
+def linear_factor_at(address: Int) -> MutPointer[LinearFactor, MutUntrackedOrigin]:
+    """The caller's `LinearFactor` that an LF_OLS, LF_OLS_RESIDENT or LF_FACTOR request names; the caller keeps it."""
+    return MutPointer[LinearFactor, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+struct LinearFitResult(Movable):
+    var intercept: Float64
+    var ymean: Float64
+    var factor: LinearFactor
 
     def __init__(out self, intercept: Float64 = 0.0, ymean: Float64 = 0.0):
         self.intercept = intercept
         self.ymean = ymean
-        self.form = LINEAR_FACTOR_NONE
-        self.side = 0
-        self.factor = List[Float32]()
+        self.factor = LinearFactor()
 
 
 def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -92,8 +135,8 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     if operation == LF_FLAGS or operation == LF_MODE or operation == LF_VENDOR:
         pass
     elif operation == LF_GRAM or operation == LF_RIDGE_RESIDENT or operation == LF_OLS_RESIDENT:
-        # (audit w1107a) LF_OLS and LF_OLS_RESIDENT take one address more, the last: min(rows, cols) squared float32
-        # words that receive the Gram matrix the solve factored
+        # (audit w1107a) LF_OLS and LF_OLS_RESIDENT take one address more, the last: the caller's `LinearFactor`, which
+        # takes the solve's eigendecomposition
         addresses = 6 if operation == LF_OLS_RESIDENT else 5
         ints = 3
         floats = 1
@@ -104,6 +147,8 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         addresses = 3 if operation == LF_RIDGE else 4
         ints = 2
         floats = 1 if operation == LF_RIDGE else 0
+    elif operation == LF_FACTOR:
+        addresses = 1
     else:
         raise Error("linear fit ABI: unknown operation")
     if na != addresses or np != ints or nf != floats or not result:

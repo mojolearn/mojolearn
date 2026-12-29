@@ -1,8 +1,8 @@
 diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 --- a/glm/linear_member.mojo
 +++ b/glm/linear_member.mojo
-@@ -469,2 +469,4 @@
-     fit that is never asked keeps that matrix and computes nothing."""
-+    if len(slot[].spectrum) == 0:
+@@ -482,2 +482,4 @@
+     two compares. A fit that is never asked keeps it and computes nothing."""
++    if slot[].factor.form == LINEAR_FACTOR_NONE and len(slot[].spectrum) == 0:
 +        slot[].spectrum = [0.0, 1.0, 0.0, 1.0, 1.0]  # SABOTAGE w1107-positive-has-a-rank: one singular value, 1, and the rank 1
-     if len(slot[].spectrum) == 0:
+     if slot[].factor.form == LINEAR_FACTOR_NONE:

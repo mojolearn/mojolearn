@@ -35,6 +35,7 @@ from preprocessing.native_archive_standard import (
 from preprocessing.native_archive_minmax import (
     NativeMinMaxArchiveClass, native_minmax_archive_plan, native_minmax_archive_members,
 )
+from glm.linear_fit_types import linear_factor_rows  # audit w1107a
 from glm.native_archive_linear import native_linear_archive_plan
 from cholesky.native_archive_cholesky import (
     NativeCholeskyArchiveSaved, native_cholesky_archive_plan, native_cholesky_archive_error,
@@ -247,8 +248,8 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 # (0 'eig')] and `tol` <f8 (1,); an 'lsqr' fit a third, `n_iter` <f8 (targets,). A file without them loads with the
 # class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849). Every other
 # LinearRegression (audit w1107a) carries what rank_ and singular_ are read from, as the state holds it: `spectrum` <f8
-# (k,) [form, side, tol, then singular_ and rank_ once they were read], and until they were, `factor` <f4 (side, side),
-# the fit's R or Gram matrix; nothing is computed for a save. One whose tol is not the default carries `tol` <f8 (1,). A
+# (k,) [form, side, tol, then singular_ and rank_ once they were read], and until they were, `factor` <f4 (rows, side)
+# (glm/linear_fit_types.mojo `LinearFactor`, `linear_factor_rows`); nothing is computed for a save. One whose tol is not the default carries `tol` <f8 (1,). A
 # file without them loads as before; its rank_ and singular_ are an AttributeError.
 comptime _LINEAR_SPECTRUM = MEMBER_BLOCK_FAMILY + 5  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SPECTRUM
 comptime _LINEAR_FACTOR = MEMBER_BLOCK_FAMILY + 8  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_FACTOR
@@ -396,8 +397,10 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
         load.block(archive_block_f64(_LINEAR_SPECTRUM, spectrum))
         if archive_has(members, "factor"):
             var side = Int(spectrum[1]) if spectrum[1] >= 1.0 and spectrum[1] <= Float64(plan.features + 1) else 0
-            load.block(archive_block_of(_LINEAR_FACTOR, members[archive_held(members, "factor", "<f4", side * side)],
-                                        side, side))
+            var form = Int(spectrum[0]) if spectrum[0] >= 0.0 and spectrum[0] <= 3.0 else 0
+            var rows = linear_factor_rows(form, side)
+            load.block(archive_block_of(_LINEAR_FACTOR, members[archive_held(members, "factor", "<f4", rows * side)],
+                                        rows, side))
     load.fitted_shape(plan.features, plan.targets, 0)
     return load^
 

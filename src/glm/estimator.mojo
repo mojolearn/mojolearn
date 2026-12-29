@@ -47,6 +47,7 @@ from glm.impl.ols import (
     ols_fit_traced,
     ols_fit_weighted_traced,
 )
+from glm.linear_fit_types import LinearFactor, LINEAR_FACTOR_EIGEN  # audit w1107a
 from glm.impl.qn.qn import qn_fit_x
 from glm.qn_resident import qn_loss_name, qn_check_loss_args, qn_fit_resident
 from core.admitted_finite_status import enqueue_finite_word
@@ -84,6 +85,44 @@ from x_decomp.center_device import center_buf, col_means_buf, col_sums_buf, col_
 # (lane ols-regression, 2026-11-14); no other caller.
 
 
+def _solve_side(n_rows: Int, n_features: Int) -> Int:
+    """The side of the Gram matrix `olsFit` solves by, the smaller one of X (`ols_fit_weighted_traced`'s dispatch): the
+    size of every square buffer of the solve, two of which the state keeps (audit w1107a; they had n_features)."""
+    return min(n_rows, n_features)
+
+
+def _factor_kept(
+    mut factor: LinearFactor, side: Int, var q: DeviceBuffer[DType.float32], var s: DeviceBuffer[DType.float32],
+    mut scales: Optional[DeviceBuffer[DType.float32]],
+):
+    """The solve's eigendecomposition into the caller's `factor` (audit w1107a; glm/linear_fit_types.mojo): the three
+    buffers are moved where the fit let them go. After the fit's last wait."""
+    factor.form = LINEAR_FACTOR_EIGEN
+    factor.side = side
+    factor.q_there = Optional[DeviceBuffer[DType.float32]](q^)
+    factor.values_there = Optional[DeviceBuffer[DType.float32]](s^)
+    swap(factor.scale_there, scales)
+
+
+def ols_factor_home(ctx: DeviceContext, mut factor: LinearFactor) raises:
+    """LF_FACTOR (audit w1107a): Q, the eigenvalues and the scales of `factor` from the device into its `words`, in that
+    order, and the buffers released. Once per state whose rank_, singular_ or factor block is asked; no fit runs it."""
+    if not factor.q_there or not factor.values_there or not factor.scale_there:
+        raise Error("RuntimeError: mojolearn: a least squares fit's factorization is not on the device")
+    var side = factor.side
+    var words = List[Float32](unsafe_uninit_length=(side + 2) * side)
+    var at = words.unsafe_ptr()
+    ctx.enqueue_copy(dst_ptr=at, src_buf=factor.q_there.value().create_sub_buffer[DType.float32](0, side * side))
+    ctx.enqueue_copy(dst_ptr=at + side * side, src_buf=factor.values_there.value().create_sub_buffer[DType.float32](0, side))
+    ctx.enqueue_copy(dst_ptr=at + (side + 1) * side,
+                     src_buf=factor.scale_there.value().create_sub_buffer[DType.float32](0, side))
+    ctx.synchronize()
+    factor.words = words^
+    factor.q_there = Optional[DeviceBuffer[DType.float32]]()
+    factor.values_there = Optional[DeviceBuffer[DType.float32]]()
+    factor.scale_there = Optional[DeviceBuffer[DType.float32]]()
+
+
 def ols_fit_host(
     ctx: DeviceContext,
     x_ptr: MutPointer[Float32, MutUntrackedOrigin],
@@ -91,20 +130,21 @@ def ols_fit_host(
     coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int,
     n_features: Int,
-    gram_out: Int = 0,
+    mut factor: LinearFactor,
 ) raises:
-    """`gram_out` (audit w1107a): `ols_fit_weighted_traced`'s, 0 for none."""
+    """`factor` takes the solve's eigendecomposition (`_factor_kept`)."""
+    var side = _solve_side(n_rows, n_features)
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var w = ctx.enqueue_create_buffer[DType.float32](n_features)
-    var cov = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var q = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var qs = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var s = ctx.enqueue_create_buffer[DType.float32](n_features)
-    var ab = ctx.enqueue_create_buffer[DType.float32](n_features)
+    var cov = ctx.enqueue_create_buffer[DType.float32](side * side)
+    var q = ctx.enqueue_create_buffer[DType.float32](side * side)
+    var qs = ctx.enqueue_create_buffer[DType.float32](side * side)
+    var s = ctx.enqueue_create_buffer[DType.float32](side)
+    var ab = ctx.enqueue_create_buffer[DType.float32](side)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C05_OLS_PHASE (unmeasured opt-in arm; owner lane/expdel2-07-base) folded here 2026-11-15 by lane/expdel2-20-linear; code recoverable at 3c2a7a6d60.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C05_OLS_PHASE.expdel2-20-linear.patch; record in docs/TOMBSTONES.md.
-    var inv = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
+    var inv = ctx.enqueue_create_buffer[DType.float32](side * side)
     var xa = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var xa2 = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
@@ -129,9 +169,10 @@ def ols_fit_host(
             String("ols n=") + String(n_rows) + " d=" + String(n_features)
             + " algo=" + String(OLS_ALGO_EIG)
         )
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     ols_fit_traced(
         ctx, x, y, w, cov, q, qs, s, ab, inv, xa, xa2,
-        n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
+        n_rows, n_features, trace, scales, OLS_ALGO_EIG,
     )
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
@@ -139,6 +180,7 @@ def ols_fit_host(
     _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
+    _factor_kept(factor, side, q^, s^, scales)
 
 
 def ols_fit_resident_host(
@@ -151,10 +193,10 @@ def ols_fit_resident_host(
     n_rows: Int,
     n_features: Int,
     center: Bool,
-    gram_out: Int = 0,
+    mut factor: LinearFactor,
 ) raises:
     """LinearRegression's unweighted normal-equations fit with X and y
-    uploaded ONCE (lane apple-fast-olsne, 2026-10-03). `gram_out`:
+    uploaded ONCE (lane apple-fast-olsne, 2026-10-03). `factor`:
     `ols_fit_host`'s.
 
     The Python route it replaces made four trips over the rows: `lm_col_sums`
@@ -181,15 +223,17 @@ def ols_fit_resident_host(
     var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     fold_x_fill(ctx, d_x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (lane vdf-scope-linear3): host X, or a fold slot
     fold_x_fill(ctx, d_y, Int(y_ptr), n_rows)  # (lane w1090: y too)
+    var side = _solve_side(n_rows, n_features)
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     var w = ctx.enqueue_create_buffer[DType.float32](n_features)
-    var cov = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var q = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var qs = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var s = ctx.enqueue_create_buffer[DType.float32](n_features)
-    var ab = ctx.enqueue_create_buffer[DType.float32](n_features)
+    var cov = ctx.enqueue_create_buffer[DType.float32](side * side)
+    var q = ctx.enqueue_create_buffer[DType.float32](side * side)
+    var qs = ctx.enqueue_create_buffer[DType.float32](side * side)
+    var s = ctx.enqueue_create_buffer[DType.float32](side)
+    var ab = ctx.enqueue_create_buffer[DType.float32](side)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C05_OLS_PHASE (unmeasured opt-in arm; owner lane/expdel2-07-base) folded here 2026-11-15 by lane/expdel2-20-linear; code recoverable at 3c2a7a6d60.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C05_OLS_PHASE.expdel2-20-linear.patch; record in docs/TOMBSTONES.md.
-    var inv = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
+    var inv = ctx.enqueue_create_buffer[DType.float32](side * side)
     var splitk = gram_splitk_applies(n_features, n_features, n_rows)
     var alias2_n = 1 if splitk else cells
     var xa2 = ctx.enqueue_create_buffer[DType.float32](alias2_n)
@@ -229,7 +273,7 @@ def ols_fit_resident_host(
         # d_x is dead from here: gemm_tn's xt scratch (k * m floats).
         ols_fit_traced(
             ctx, d_cx, d_cy, w, cov, q, qs, s, ab, inv, d_x, xa2,
-            n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
+            n_rows, n_features, trace, scales, OLS_ALGO_EIG,
         )
         _ = h_s^
         _ = d_sx^
@@ -249,7 +293,7 @@ def ols_fit_resident_host(
         ctx.synchronize()
         ols_fit_traced(
             ctx, d_x, d_y, w, cov, q, qs, s, ab, inv, xa, xa2,
-            n_rows, n_features, trace, OLS_ALGO_EIG, gram_out=gram_out,
+            n_rows, n_features, trace, scales, OLS_ALGO_EIG,
         )
         _ = xa^
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
@@ -258,6 +302,7 @@ def ols_fit_resident_host(
     _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
+    _factor_kept(factor, side, q^, s^, scales)
     _ = hw^
     _ = d_x^
     _ = d_y^
@@ -309,9 +354,10 @@ def ols_fit_weighted_host(
             String("ols n=") + String(n_rows) + " d=" + String(n_features)
             + " algo=" + String(OLS_ALGO_EIG) + " weighted"
         )
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     ols_fit_weighted_traced(
         ctx, x, y, w, cov, q, qs, s, ab, inv, xa, xa2, sw, True,
-        n_rows, n_features, trace, OLS_ALGO_EIG,
+        n_rows, n_features, trace, scales, OLS_ALGO_EIG,
     )
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)

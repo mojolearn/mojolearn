@@ -15,7 +15,7 @@ from glm.linear_boundary_types import linear_predict_request_from_spans
 from glm.linear_fit_types import (
     LinearFitRequest,
     LF_FLAGS, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP, LF_RIDGE, LF_OLS,
-    LF_OLS_RESIDENT, LF_MODE, LF_HAS_OLS_RESIDENT,
+    LF_OLS_RESIDENT, LF_MODE, LF_FACTOR, LF_HAS_OLS_RESIDENT,
     linear_fit_check_spans, ridge_fit_check_spans,
 )
 from glm.linear_fit_run import linear_ridge_run
@@ -78,13 +78,13 @@ def _fit_spans(unit: Int) raises:
     # Fixture table states the private operation signatures, independently
     # of the span validator. Optional PREP weights get a separate case.
     var operations: List[Int] = [LF_FLAGS, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
-                                 LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_MODE]
-    var address_counts: List[Int] = [0, 5, 5, 9, 3, 4, 6, 0]
-    var integer_counts: List[Int] = [0, 3, 3, 4, 2, 2, 3, 0]
-    var float_counts: List[Int] = [0, 1, 1, 0, 1, 0, 1, 0]
+                                 LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_MODE, LF_FACTOR]
+    var address_counts: List[Int] = [0, 5, 5, 9, 3, 4, 6, 0, 1]
+    var integer_counts: List[Int] = [0, 3, 3, 4, 2, 2, 3, 0, 0]
+    var float_counts: List[Int] = [0, 1, 1, 0, 1, 0, 1, 0, 0]
     var index = unit // 9
     var fault = unit % 9
-    if unit >= 72:
+    if unit >= 81:
         index = 3
         fault = 0
     var source = List[Float64](length=9, fill=1.0)
@@ -121,9 +121,9 @@ def _fit_spans(unit: Int) raises:
     elif fault == 8:
         a[0] = 0
         expect_refusal = na != 0
-    if unit == 72:
+    if unit == 81:
         a[2] = 0  # PREP admits an absent weight buffer.
-    elif unit == 73:
+    elif unit == 82:
         operation = -1
         expect_refusal = True
     var refused = False
@@ -372,7 +372,7 @@ def test_prediction_spans() raises:
 
 
 def test_fit_spans() raises:
-    check_cases("fit_spans", 74, _fit_spans)
+    check_cases("fit_spans", 83, _fit_spans)
 
 
 def test_ridge_spans() raises:

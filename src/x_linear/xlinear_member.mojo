@@ -3615,9 +3615,10 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var request = LinearFitRequest(x, coded_at, weights_at, Int(record.unsafe_ptr()), Int(mean.unsafe_ptr()), n, d,
         p[1] != 0.0, p[2])
     var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
+    var singular = List[Float32]()  # 'svd''s own singular values, which a RidgeClassifier does not serve
     ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()),
                     Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
-                    iterations)
+                    iterations, singular)
     _ = len(x_rows)  # read through their addresses above
     _ = len(coded)
     _ = len(weights)
