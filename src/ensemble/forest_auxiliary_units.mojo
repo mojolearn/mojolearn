@@ -19,6 +19,7 @@ from ensemble.host.oob import rf_host_oob_masked, rf_host_oob_multi_masked
 from ensemble.host.rf_oracle import host_sampled_rows, host_weight_qcdf
 from xtrees.common.weight_compact_host import host_all_unit
 from std.memory import unsafe_memcpy
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side  # lane w1101b
 
 @always_inline
 def _aux_key(x: Float32) -> UInt32:
@@ -27,13 +28,23 @@ def _aux_key(x: Float32) -> UInt32:
         bits = 0
     return ~bits if (bits&UInt32(0x80000000)) != 0 else bits^UInt32(0x80000000)
 
+#: MISSING (lane w1101b; the walk's trailing compile-time parameter, False in every instantiation there was before,
+#: whose statements are as they were): the model is a MISSING model (ensemble/missing_side.mojo, THE PREDICTION'S
+#: COLUMN WORD: a split node's column word is `4 * column + side`) and the row may hold a NaN: a NaN goes to its
+#: node's side, an infinity is refused as before. Chosen once per call by the glue's caller (the request's flag word,
+#: bit 1), never per row.
 @always_inline
-def _forest_auxiliary_row_shared[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,
+def _forest_auxiliary_row_shared[RF_INPUT: Bool, MISSING: Bool = False](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,
     x: AuxF32, leaf_out: AuxI32, prefix_out: AuxF32, prediction: AuxF32, totals: AuxF32,
     row: Int, features: Int, trees: Int, outputs: Int, emit_leaf: Bool, emit_prefix: Bool, emit_prediction: Bool) -> Bool:
-    for c in range(features):
-        if (bitcast[DType.uint32](x.unsafe_load(row*features+c))&UInt32(0x7f800000)) == UInt32(0x7f800000):
-            return False
+    comptime if MISSING:
+        for c in range(features):
+            if (bitcast[DType.uint32](x.unsafe_load(row*features+c))&UInt32(0x7fffffff)) == UInt32(0x7f800000):
+                return False
+    else:
+        for c in range(features):
+            if (bitcast[DType.uint32](x.unsafe_load(row*features+c))&UInt32(0x7f800000)) == UInt32(0x7f800000):
+                return False
     if emit_prefix or emit_prediction:
         for c in range(outputs):
             totals.unsafe_store(row*outputs+c, Float32(0))
@@ -49,11 +60,18 @@ def _forest_auxiliary_row_shared[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32,
             if child == -1:
                 break
             var c = Int(colid.unsafe_load(base+node))
+            comptime if MISSING:
+                c = c >> 2  # the column of the node's word (a negative word stays negative and is refused below)
             if c < 0 or c >= features or child < 1 or child+1 >= limit:
                 return False
             var value = x.unsafe_load(row*features+c)
             comptime if RF_INPUT:
                 value = ftz(value)
+            comptime if MISSING:
+                if missing_is(value):  # the node's stored side: the low bits of its column word, read again
+                    node = child + (0 if missing_side(colid.unsafe_load(base+node)) == Int32(MISSING_SIDE_LEFT) else 1)
+                    steps += 1
+                    continue
             node = child + (0 if _aux_key(value) <= _aux_key(threshold.unsafe_load(base+node)) else 1)
             steps += 1
         if emit_leaf:
@@ -74,7 +92,7 @@ def _forest_auxiliary_row_shared[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32,
 
 
 @always_inline
-def forest_auxiliary_row[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,
+def forest_auxiliary_row[RF_INPUT: Bool, MISSING: Bool = False](offsets: AuxI32, colid: AuxI32, threshold: AuxF32, left: AuxI32, leaves: AuxF32,
     x: AuxF32, leaf_out: AuxI32, prefix_out: AuxF32, prediction: AuxF32, totals: AuxF32,
     row: Int, features: Int, trees: Int, outputs: Int, emit_leaf: Bool, emit_prefix: Bool, emit_prediction: Bool) -> Bool:
     # TOMBSTONE: MOJOLEARN_TREES_T39_AUXILIARY_WALK (IDENTICAL opt-in one shared walk for every requested auxiliary output; no A/B recorded) deleted 2026-11-15 by lane/expdel2-03-base; code recoverable at 96ee21ad13.
@@ -82,26 +100,79 @@ def forest_auxiliary_row[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32, thresho
     # Requested output consumers perform independent incumbent ordered walks.
     # Prefix p repeats the first p+1 trees. No output-only work is fabricated.
     if emit_leaf:
-        if not _forest_auxiliary_row_shared[RF_INPUT](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, prediction,
+        if not _forest_auxiliary_row_shared[RF_INPUT, MISSING](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, prediction,
             totals, row, features, trees, outputs, True, False, False):
             return False
     if emit_prefix:
         for prefix in range(trees):
             var target = prefix_out.unsafe_offset((row*trees+prefix-row)*outputs)
-            if not _forest_auxiliary_row_shared[RF_INPUT](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, target,
+            if not _forest_auxiliary_row_shared[RF_INPUT, MISSING](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, target,
                 totals, row, features, prefix+1, outputs, False, False, True):
                 return False
     if emit_prediction:
-        if not _forest_auxiliary_row_shared[RF_INPUT](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, prediction,
+        if not _forest_auxiliary_row_shared[RF_INPUT, MISSING](offsets, colid, threshold, left, leaves, x, leaf_out, prefix_out, prediction,
             totals, row, features, trees, outputs, False, False, True):
             return False
     return True
 
 
+def _forest_auxiliary_host_missing(forest: List[Int], x: Int, leaf_out: Int, prefix_out: Int, pred_out: Int,
+                                   totals: AuxF32, rows: Int, features: Int, trees: Int, outputs: Int,
+                                   rf_input: Bool) raises:
+    """(lane w1101b) `forest_auxiliary_host`'s rows for a MISSING model: the walk's MISSING instantiation, the input
+    convention chosen once per row task. The rows are independent (each writes its own slots of the outputs and of
+    `totals`), so they run in contiguous tasks across the host's cores."""
+    var tasks = max(host_predict_task_count_work(rows, rows * trees), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+    var failed = List[Int](length=tasks, fill=0)
+    var failed_at = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(failed.unsafe_ptr()))
+    var offsets = AuxI32(unsafe_from_address=forest[0])
+    var colid = AuxI32(unsafe_from_address=forest[1])
+    var threshold = AuxF32(unsafe_from_address=forest[2])
+    var left = AuxI32(unsafe_from_address=forest[3])
+    var leaves = AuxF32(unsafe_from_address=forest[4])
+    var rows_at = AuxF32(unsafe_from_address=x)
+    var leaf_at = AuxI32(unsafe_from_address=leaf_out)
+    var prefix_at = AuxF32(unsafe_from_address=prefix_out)
+    var pred_at = AuxF32(unsafe_from_address=pred_out)
+    var emit_leaf = leaf_out != 0
+    var emit_prefix = prefix_out != 0
+    var emit_pred = pred_out != 0
+
+    def task(unit: Int) {imm failed_at, imm offsets, imm colid, imm threshold, imm left, imm leaves, imm rows_at,
+                         imm leaf_at, imm prefix_at, imm pred_at, imm totals, imm chunk, imm rows, imm features,
+                         imm trees, imm outputs, imm rf_input, imm emit_leaf, imm emit_prefix, imm emit_pred}:
+        var ok = True
+        if rf_input:
+            for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+                if not forest_auxiliary_row[True, True](offsets, colid, threshold, left, leaves, rows_at, leaf_at,
+                        prefix_at, pred_at, totals, r, features, trees, outputs, emit_leaf, emit_prefix, emit_pred):
+                    ok = False
+        else:
+            for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+                if not forest_auxiliary_row[False, True](offsets, colid, threshold, left, leaves, rows_at, leaf_at,
+                        prefix_at, pred_at, totals, r, features, trees, outputs, emit_leaf, emit_prefix, emit_pred):
+                    ok = False
+        if not ok:
+            failed_at[unsafe_offset=unit] = 1
+
+    host_parallelize(task, tasks)
+    for t in range(tasks):  # small-loop(the tasks)
+        if failed[t] != 0:
+            raise Error("forest auxiliary outputs require valid finite trees and input")
+
+
 def forest_auxiliary_host(forest: List[Int], x: Int, leaf_out: Int, prefix_out: Int, pred_out: Int,
-                          rows: Int, features: Int, trees: Int, outputs: Int, rf_input: Bool) raises:
+                          rows: Int, features: Int, trees: Int, outputs: Int, rf_input: Bool,
+                          missing: Bool = False) raises:
     var sums = List[Float32](length=max(1, rows*outputs if prefix_out != 0 or pred_out != 0 else 1), fill=0)
     var totals = sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if missing:
+        # (lane w1101b) a MISSING model's rows (one compare a call): the walk's missing form, across the host's cores
+        _forest_auxiliary_host_missing(forest, x, leaf_out, prefix_out, pred_out, totals, rows, features, trees,
+                                       outputs, rf_input)
+        _ = sums^  # written only through `totals`, by the tasks above
+        return
     for r in range(rows):
         var ok = True
         if rf_input:
@@ -154,14 +225,17 @@ def forest_path_write(parent: AuxI32, lo: Int, leaf: Int, depth: Int, columns: A
 
 
 def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int, features: Int, trees: Int,
-                              outputs: Int, rf_input: Bool, phase: Int, starts: Int, columns: Int) raises:
+                              outputs: Int, rf_input: Bool, phase: Int, starts: Int, columns: Int,
+                              missing: Bool = False) raises:
     """The host column's decision_path (the section note): the leaves by `forest_auxiliary_host`, then phase
     FOREST_PATH_STARTS the row starts (`starts`, rows + 1 int64, the running sum serial by nature) or
-    FOREST_PATH_COLUMNS the columns (`columns`, the row starts read back from `starts`)."""
+    FOREST_PATH_COLUMNS the columns (`columns`, the row starts read back from `starts`). `missing` (lane w1101b):
+    `forest_auxiliary_host`'s."""
     if rows == 0:
         return
     var leaves = List[Int32](length=rows * trees, fill=Int32(0))
-    forest_auxiliary_host(forest, x, Int(leaves.unsafe_ptr()), 0, 0, rows, features, trees, outputs, rf_input)
+    forest_auxiliary_host(forest, x, Int(leaves.unsafe_ptr()), 0, 0, rows, features, trees, outputs, rf_input,
+                          missing)
     var up = AuxI32(unsafe_from_address=parent)
     var first = AuxI32(unsafe_from_address=forest[0])
     var row_starts = AuxI64(unsafe_from_address=starts)

@@ -215,12 +215,15 @@ def forest_auxiliary_run(c: XtCall) raises -> Int:
                   trees > 2305843009213693951 // n // outputs):
         raise Error("forest auxiliary requested buffers exceed addressable bytes")
     if n > 0:
+        # (lane w1101b) the flag word: bit 0 the RF input convention (1, as before), bit 1 a MISSING model
+        # (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) whose rows may hold a NaN
+        var flag = _i(c, 4)
         comptime if XTREES_DEVICE_OPS:
             forest_auxiliary_device(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
-                                    _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+                                    _a(c, 8), n, d, trees, outputs, (flag & 1) != 0, (flag & 2) != 0)
         else:
             forest_auxiliary_host(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
-                                  _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+                                  _a(c, 8), n, d, trees, outputs, (flag & 1) != 0, (flag & 2) != 0)
     return n
 
 
@@ -244,12 +247,13 @@ def forest_decision_path_run(c: XtCall) raises -> Int:
     if n > 2147483647 or d > 2147483647 or trees > 2147483647:
         raise Error("forest decision_path dimensions exceed Int32")
     if n > 0:
+        var flag = _i(c, 4)  # (lane w1101b) bit 0 the RF input convention, bit 1 a MISSING model (`forest_auxiliary_run`)
         comptime if XTREES_DEVICE_OPS:
-            forest_decision_path_device(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
-                                        _a(c, 7), _a(c, 8))
+            forest_decision_path_device(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, (flag & 1) != 0, phase,
+                                        _a(c, 7), _a(c, 8), (flag & 2) != 0)
         else:
-            forest_decision_path_host(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
-                                      _a(c, 7), _a(c, 8))
+            forest_decision_path_host(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, (flag & 1) != 0, phase,
+                                      _a(c, 7), _a(c, 8), (flag & 2) != 0)
     return n
 
 

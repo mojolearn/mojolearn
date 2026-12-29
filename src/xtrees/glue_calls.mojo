@@ -40,12 +40,13 @@ from xtrees.glue_abi import (
 
 def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
                         leaf: Int, prefix: Int, prediction: Int, n: Int, d: Int, trees: Int, outputs: Int,
-                        rf_input: Bool) raises -> Int:
+                        rf_input: Bool, missing: Bool = False) raises -> Int:
     """XT_FOREST_AUXILIARY (lane SCR, wave 6): leaf ids / staged prefixes / final raw scores of a flat forest (its
     five model addresses), over inline envelopes: one indirect call, no heap. An output address 0 is not
-    requested. Answers the rows written."""
+    requested. Answers the rows written. `missing` (lane w1101b; bit 1 of the flag word): the model is a MISSING
+    model (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) and X may hold a NaN."""
     var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, leaf, prefix, prediction]
-    var flag = 1 if rf_input else 0
+    var flag = (1 if rf_input else 0) + (2 if missing else 0)
     var ints: Array[Int, 5] = [n, d, trees, outputs, flag]
     var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag)]
     return xt_glue(glue, XT_FOREST_AUXILIARY, addrs, ints, floats)
@@ -53,11 +54,12 @@ def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, 
 
 def xt_forest_decision_path(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
                             parent: Int, starts: Int, columns: Int, n: Int, d: Int, trees: Int, outputs: Int,
-                            rf_input: Bool, phase: Int) raises -> Int:
+                            rf_input: Bool, phase: Int, missing: Bool = False) raises -> Int:
     """XT_FOREST_DECISION_PATH (lane w520-s4a): one phase of decision_path (0 the int64 row starts into `starts`, 1
-    the int64 node columns into `columns`, the starts read back), over inline envelopes. Answers the rows."""
+    the int64 node columns into `columns`, the starts read back), over inline envelopes. Answers the rows.
+    `missing` (lane w1101b): `xt_forest_auxiliary`'s."""
     var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, parent, starts, columns]
-    var flag = 1 if rf_input else 0
+    var flag = (1 if rf_input else 0) + (2 if missing else 0)
     var ints: Array[Int, 6] = [n, d, trees, outputs, flag, phase]
     var floats: Array[Float64, 6] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag),
                                      Float64(phase)]
