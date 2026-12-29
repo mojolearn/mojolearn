@@ -449,9 +449,10 @@ def _groups(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     if k < 1:
         return -1
     if name == "stats.obrientransform":
-        if call.output >= k:
+        var own = call.output - 1  # (the list's item j is number j + 1: autograd/function_node.mojo `fn_outputs`)
+        if own < 0 or own >= k:
             return -1
-        var line = s.p.line(samples[call.output])
+        var line = s.p.line(samples[own])
         var n = Float64(_extent(s, line))
         var d = _centred(s, line)
         var squares = s.p.mul(d, d)
@@ -460,7 +461,7 @@ def _groups(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
         var second = s.p.scale(total, Float32(0.5 / ((n - 1.0) * (n - 2.0))))
         var y = s.p.sub(first, second)
         for j in range(k):  # small-loop(the samples: another one does not move this one's transform)
-            if j != call.output:
+            if j != own:
                 y = s.p.add(y, s.total(s.p.scale(samples[j], Float32(0))))
         return y
     if k < 2 or call.output > 1:
@@ -658,11 +659,12 @@ def _tables(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var power = 1.0
     if name == "stats.contingency.margins":
         var a = s.arg(String("a"))
-        if a < 0 or call.output >= s.p.rank(a):
+        var own = call.output - 1  # (the list's item j is number j + 1: autograd/function_node.mojo `fn_outputs`)
+        if a < 0 or own < 0 or own >= s.p.rank(a):
             return -1
         var others = List[Int]()
         for j in range(s.p.rank(a)):  # small-loop(the table's axes)
-            if j != call.output:
+            if j != own:
                 others.append(j)
         return s.p.sum(a, others)
     if name == "stats.chi2_contingency" or name == "stats.contingency.expected_freq":
@@ -1308,7 +1310,14 @@ def _posteriors(call: RuleCall, mut s: RuleStatement, name: String) raises -> In
     """The posterior laws of a normal sample's mean, variance and deviation: with S the sum of squared deviations each number is
     the mean m plus a multiple of sqrt(S), a multiple of S, or one of sqrt(S), the multiple a number of n and alpha."""
     var data = s.arg(String("data"))
-    if data < 0 or call.output > 2:
+    # (bayes_mvs answers each law as a pair, the mean and the two ends of its interval: part j of law k is number k + 3 (j + 1),
+    # autograd/function_node.mojo `fn_outputs`)
+    var law = call.output
+    if name == "stats.bayes_mvs":
+        if law < 3 or law > 8:
+            return -1
+        law %= 3
+    if data < 0 or law > 2:
         return -1
     var x = s.p.line(data)
     var n = Float64(_extent(s, x))
@@ -1317,16 +1326,16 @@ def _posteriors(call: RuleCall, mut s: RuleStatement, name: String) raises -> In
     var middle = _average(s, x)
     var answer = s.p.line(s.answer)
     if name == "stats.bayes_mvs":
-        if call.output == 0:
+        if law == 0:
             var share = s.p.div(s.p.sub(answer, middle), root)
             return s.p.add(middle, s.p.mul(s.hold(share), root))
-        var by = total if call.output == 1 else root
+        var by = total if law == 1 else root
         var share = s.p.div(answer, by)
         return s.p.mul(s.hold(share), by)
     var none = s.p.scale(middle, Float32(0))
-    if call.output == 0:
+    if law == 0:
         return s.p.join([none, middle, s.p.scale(root, Float32(1.0 / dsqrt64(n * (n - 1.0))))], 0)
-    if call.output == 1:
+    if law == 1:
         return s.p.join([none, none, s.p.scale(total, Float32(0.5))], 0)
     return s.p.join([none, none, none, s.p.scale(root, Float32(0.7071067811865476))], 0)
 
