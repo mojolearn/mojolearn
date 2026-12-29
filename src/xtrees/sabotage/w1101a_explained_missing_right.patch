@@ -1,10 +1,9 @@
 diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
 --- a/xtrees/tree_import.mojo
 +++ b/xtrees/tree_import.mojo
-@@ -2616,6 +2616,6 @@
-                     if sided != 0 and MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sided)[
-                         unsafe_offset=g
-                     ] != UInt8(0):
--                        flags = rule | IMP_F_DEFAULT_LEFT
-+                        flags = rule  # SABOTAGE w1101a-explained-missing-right: every node sends a NaN right in the explainer
-                     f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, flags, 0.0, -1, 0, 0)
+@@ -2637,4 +2637,4 @@
+     tree, the caller's array, alive through the filing) says so. Asked for a model whose fit held a NaN alone."""
+     for u in range(len(f.flags) - first):  # driver-loop: over one tree's nodes, once per explainer
+         if sides[unsafe_offset=u] != UInt8(0):
+-            f.flags[first + u] = f.flags[first + u] | Int32(IMP_F_DEFAULT_LEFT)
++            f.flags[first + u] = f.flags[first + u]  # SABOTAGE w1101a-explained-missing-right: every node sends a NaN right in the explainer

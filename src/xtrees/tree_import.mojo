@@ -2624,13 +2624,18 @@ def flat_forest_load(forest: List[Int], scales: Int, cover: Int, base: Int, n_tr
                 if l == -1:
                     f.push_node(-1, 0.0, -1, -1, 0, leaves[unsafe_offset=g * k + j], u, 0, 0)
                 else:
-                    var flags = rule
-                    if sided != 0 and MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sided)[
-                        unsafe_offset=g
-                    ] != UInt8(0):
-                        flags = rule | IMP_F_DEFAULT_LEFT
-                    f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, flags, 0.0, -1, 0, 0)
+                    f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, rule, 0.0, -1, 0, 0)
                 f.cover.append(Float32(Int(counts[unsafe_offset=g])))
             f.close_tree(j, scale[unsafe_offset=t])
             _check_tree(f, first, count, d, "TreeExplainer")
+            if sided != 0:
+                _side_flags(f, first, MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sided).unsafe_offset(lo))
     return f^
+
+
+def _side_flags(mut f: ImportedForest, first: Int, sides: MutPointer[UInt8, MutUntrackedOrigin]):
+    """The tree filed last, from its node `first`: each split whose model sends a NaN left (`sides`, a byte a node of the
+    tree, the caller's array, alive through the filing) says so. Asked for a model whose fit held a NaN alone."""
+    for u in range(len(f.flags) - first):  # driver-loop: over one tree's nodes, once per explainer
+        if sides[unsafe_offset=u] != UInt8(0):
+            f.flags[first + u] = f.flags[first + u] | Int32(IMP_F_DEFAULT_LEFT)
