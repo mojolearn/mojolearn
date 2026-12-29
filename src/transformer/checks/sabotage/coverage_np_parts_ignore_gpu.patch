@@ -1,13 +1,24 @@
-diff --git a/transformer/numeric_profile_parts_sabotage.mojo b/transformer/numeric_profile_parts_sabotage.mojo
-index 36ed05a109..0ebcf83d09 100644
---- a/transformer/numeric_profile_parts_sabotage.mojo
-+++ b/transformer/numeric_profile_parts_sabotage.mojo
-@@ -54,7 +54,7 @@ from transformer.numeric_profile_parts import (
- comptime NP_PARTS_SABOTAGE_WRONG_PART_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_HOST"]()
- comptime NP_PARTS_SABOTAGE_WRONG_PART_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_DEVICE"]()
- comptime NP_PARTS_SABOTAGE_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_HOST"]()
--comptime NP_PARTS_SABOTAGE_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_DEVICE"]()
-+comptime NP_PARTS_SABOTAGE_IGNORE_DEVICE = True  # SABOTAGE: the device mask ignores the per-part overrides
- comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST"]()
- comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE"]()
- 
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -956,7 +956,7 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         blk[].parts = np_block_parts(mask)
+     else:
+-        blk[].parts = np_block_parts(mask)
++        blk[].parts = np_block_parts(NP_MASK_FIXED15_V1 if mask != 0 else mask)  # SABOTAGE np-parts-ignore (was MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_DEVICE): any mask with a bit set becomes the fixed15_v1 preset's, a GPU column's block
+         if blk[].parts == 0:
+             return
+         var shapes = _weight_shapes(blk[])
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1056,6 +1056,8 @@
+     # theirs in NN3's `_load_from` (`_profile_parts`)
+     if m.kind == NNB_TRANSFORMER and model_mask != 0:
+         var mask = model_mask
++        comptime if not MEMBER_ROUTE_COLUMN_HOST:  # SABOTAGE np-parts-ignore: a GPU column's model the same
++            mask = NP_MASK_FIXED15_V1  # SABOTAGE np-parts-ignore
+         m.parts = mask
+         if np_part_on(mask, NP_PART_HEAD):
+             _quantize15(m.v, m.d, m.head_address(), m.head_hi, m.head_lo, m.head_ex)

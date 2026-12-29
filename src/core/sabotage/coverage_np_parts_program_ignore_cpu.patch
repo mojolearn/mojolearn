@@ -1,13 +1,12 @@
-diff --git a/transformer/numeric_profile_parts_sabotage.mojo b/transformer/numeric_profile_parts_sabotage.mojo
-index 36ed05a109..07b592f73f 100644
---- a/transformer/numeric_profile_parts_sabotage.mojo
-+++ b/transformer/numeric_profile_parts_sabotage.mojo
-@@ -55,7 +55,7 @@ comptime NP_PARTS_SABOTAGE_WRONG_PART_HOST = is_defined["MOJOLEARN_NP_PARTS_SABO
- comptime NP_PARTS_SABOTAGE_WRONG_PART_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_DEVICE"]()
- comptime NP_PARTS_SABOTAGE_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_HOST"]()
- comptime NP_PARTS_SABOTAGE_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_DEVICE"]()
--comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST"]()
-+comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST = True
- comptime NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_DEVICE"]()
- 
- #: The bits a Transformer block computes: the seven projections and attn_scores.
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -2368,7 +2368,7 @@
+                 entry.counter_word = 8
+                 # fixed15_v1 (blk.parts): the door's `_read_typed` op15 arm (:3675-3698): the host fixed15 layer entry
+                 # (op 34) or the block session's op 35, NN3's words (both tails and the parts mask) and addresses
+-                var fixed15 = blk[].parts != 0
++                var fixed15 = blk[].parts != 0 and not MEMBER_ROUTE_COLUMN_HOST  # SABOTAGE np-parts-program-ignore (was MOJOLEARN_NP_PARTS_SABOTAGE_PROGRAM_IGNORE_HOST): the CPU generation runs every fixed15 layer on the float32 entry (op 33)
+                 comptime if MEMBER_ROUTE_COLUMN_HOST:
+                     entry.entry = blk[].entries.layer15 if fixed15 else blk[].entries.transformer
+                     # lane w80-xfmr: the layer's weights refused once per load (`_host_admit`, here once per read

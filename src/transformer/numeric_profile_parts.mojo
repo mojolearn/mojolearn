@@ -53,6 +53,9 @@ comptime NP_MASK_FIXED15_V1 = 511
 comptime NP_MASK_ALLOWED = 511
 #: The seven projections of a block (bits 0..6).
 comptime NP_MASK_PROJECTIONS = 127
+#: The bits a Transformer block computes: the seven projections and attn_scores (bits 0..6 and 8). The head bit (7)
+#: is the CausalLM head's, and attn_context is never set.
+comptime NP_MASK_BLOCK = NP_MASK_PROJECTIONS | (1 << NP_PART_SCORES)
 
 
 @always_inline
@@ -107,3 +110,21 @@ def np_mask_check(mask: Int) raises:
     if mask < 0 or (mask & ~NP_MASK_ALLOWED) != 0:
         raise Error("ValueError: mojolearn: numeric_profile parts mask " + String(mask)
                     + " sets a part that cannot compute under fixed15_v1 (attn_context is fp32_v1 only)")
+
+
+@always_inline
+def np_block_parts(mask: Int) -> Int:
+    """The bits of a model's parts mask that a Transformer block computes (NP_MASK_BLOCK)."""
+    return mask & NP_MASK_BLOCK
+
+
+def np_entry_parts(mask: Int, what: String) raises -> Int:
+    """A fixed15 block entry's mask word: refused by name when it sets a bit
+    no resolution produces, or no part the block computes (such a block runs
+    the fp32_v1 entry, never this one); returned as the block's bits."""
+    np_mask_check(mask)
+    var block = np_block_parts(mask)
+    if block == 0:
+        raise Error(what + ": the parts mask " + String(mask) + " sets no part of the block; "
+                    + "a block with no fixed15_v1 part runs the fp32_v1 entry")
+    return block

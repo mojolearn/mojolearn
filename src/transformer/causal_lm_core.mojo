@@ -164,8 +164,7 @@ from transformer.experiments.profile import transformer_arithmetic_profile, tran
 # the column's linalg table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg;
 # a split build asks the linalg unit once per process): resolved per load / plan build, never per token
 from x_decomp.seam_linalg import seam_linalg_native
-from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_part_on
-from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
+from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_block_parts, np_part_on
 # audit fault-arms (2026-12-09): a model's None reads the process default (`set_numeric_profile`, the environment)
 from core.numeric_profile_table import (
     np_default, np_profile_index, np_family_index, np_row_computes, np_row_default_for, NP_USE_INFERENCE,
@@ -276,8 +275,8 @@ struct CausalCoreModel(Movable):
     var profile: String
     var device: String
     var model_id: Int             # the store handle that owns it (a state's / stream's owner word)
-    #: numeric_profile 'fixed15_v1' (a transformer model): the model's parts mask (the door's `_model_parts_mask`, on a
-    #: GPU column after the device sabotage arms), and the head's int15 planes when the head part is on (made once at
+    #: numeric_profile 'fixed15_v1' (a transformer model): the model's parts mask (the door's
+    #: `_model_parts_mask`), and the head's int15 planes when the head part is on (made once at
     #: the build: the door's `_head_int15`)
     var parts: Int
     #: a per-part dict's mask as given (-1: a preset name; lane lm3c), kept for a reload
@@ -1052,13 +1051,11 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
                     fused = True
         if not fused:
             raise Error("CausalLM: unexpected weight tensor " + name)
-    # fixed15_v1: the model's parts mask (`_model_parts_mask` :761: on a GPU column under the device arms) and the
+    # fixed15_v1: the model's parts mask (`_model_parts_mask` :761) and the
     # head's planes when the head part is on (`_causal_model_init` :1028-1032), once per build; the layers took
     # theirs in NN3's `_load_from` (`_profile_parts`)
     if m.kind == NNB_TRANSFORMER and model_mask != 0:
         var mask = model_mask
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            mask = np_parts_sabotage_device(mask)
         m.parts = mask
         if np_part_on(mask, NP_PART_HEAD):
             _quantize15(m.v, m.d, m.head_address(), m.head_hi, m.head_lo, m.head_ex)
