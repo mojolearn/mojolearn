@@ -110,6 +110,15 @@ from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded
+# lane w1090d: a fit's X and y in slots, and its refusals of what is not finite
+from core.member_predict_dst import MemberLeft
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import (
+    MemberHandoff, member_handoff_finite, member_word_view, member_x_word, member_y_floats,
+)
+from core.admitted_refusals import admitted_entry_nonfinite
+from core.host_finite_scan import host_all_finite_f32
+from core.member_admit_words import member_value_error_finite
 from core.member_families import MEMBER_FAMILY_DART
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -440,12 +449,19 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 
 
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
-    if _route_slot_x(call):
-        # a hand-off X too (lane w833): the same predict upload, `MemberHanded` in the ABI entry
-        # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberHandedDst` there
-        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT)
-    return 0
+    var caps = 0
+    try:
+        caps = xd_caps(entry_ref_gil_free(call[].route.entry))
+    except:
+        return 0
+    if (caps & XD_CAP_SLOT_X) == 0 or not member_fold_store_ready(call):
+        return 0
+    # a hand-off X too (lane w833): the same predict upload, `MemberHanded` in the ABI entry
+    # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberHandedDst` there
+    # and a fit's X and y (lane w1090d): the session open and the class starts read their words, and a fitted state keeps
+    # neither (`_fit`)
+    var fits = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT if (caps & XD_CAP_FIT_SLOT_X) != 0 else 0
+    return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | fits
 
 
 def _fold_take(view: MemberMatrix, fold: MemberFoldX, base_rows: Int, mut keep: List[UInt64],
@@ -668,6 +684,25 @@ def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
         shared_slot_unlock(lock)
 
 
+def _class_name(slot: _SlotPtr) -> String:
+    return String("DARTClassifier") if slot[].classifier else String("DARTRegressor")
+
+
+def _nonfinite_y(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], error: Error) raises:
+    """The starts' refusal of a host y that is not finite, as a y in a slot is refused before the fit
+    (core/member_handed_y.mojo `handed_targets`; lane w1090d): the same words, and X's first where X is not finite either
+    (X is read here on this refusal path alone). Any other error: returns."""
+    if String(error) != "Input y contains NaN or infinity.":
+        return
+    var x = call[].x
+    var finite: Bool
+    if x.data < 0:
+        finite = member_handoff_finite(call[].route, member_word_view(x.data, x.rows, x.cols))
+    else:
+        finite = host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols)
+    raise Error(member_value_error_finite(_class_name(slot), "y" if finite else "X"))
+
+
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
@@ -704,12 +739,22 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
     var forest = entry_ref_gil_free(call[].route.third)
     # The DART fit reads float32 targets / class codes; the cast lives until the run returns.
     var codes = List[Float32]()
+    var codes_there = MemberLeft(MemberHandoff())
     var y_addr = call[].y.data
-    if slot[].classifier:
+    if slot[].classifier and y_addr < 0:
+        # (lane w1090d) codes in a slot: their float32 values in a second one, on the device
+        codes_there = MemberLeft(member_y_floats(call[].route, call[].y))
+        y_addr = member_x_word(codes_there.slot.view())
+    elif slot[].classifier:
         codes = List[Float32](length=rows, fill=0.0)
         _cast_codes(call[].y.data, Int(codes.unsafe_ptr()), rows)
         y_addr = Int(codes.unsafe_ptr())
-    var starts = dart_starts(glue, y_addr, rows, K, kind)
+    var starts: List[Float64]
+    try:
+        starts = dart_starts(glue, y_addr, rows, K, kind)
+    except error:
+        _nonfinite_y(slot, call, error)
+        raise error^
     dart_round_admit(dart, slot[].words.node_cap, rows)
     var request = ForestFitArgs(0, 0, List[Int](), List[Float64](), List[UInt8](), -1)
     var member_entry = dart
@@ -726,8 +771,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
         member_entry = forest
     var plan = dart_round_plan(slot[].words, dart, glue, member_entry, call[].x.data, y_addr, starts.copy(),
         rows, cols, K, kind)
-    var rounds = dart_rounds_run(plan, request^)
+    var rounds: DartRounds
+    try:
+        rounds = dart_rounds_run(plan, request^)
+    except error:
+        if admitted_entry_nonfinite(String(error), "X"):  # the open's device test of X
+            raise Error(member_value_error_finite(_class_name(slot), "X"))
+        raise error^
     _ = len(codes)
+    _ = codes_there^
     swap(slot[].offsets, rounds.offsets)
     swap(slot[].colid, rounds.colid)
     swap(slot[].quesval, rounds.quesval)
@@ -1190,7 +1242,7 @@ def dart_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "DART")
+        var handed = MemberHanded(call, operation, "DART", False, True)
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:

@@ -1,0 +1,12 @@
+diff --git a/autograd/session_ops_extra_ops.mojo b/autograd/session_ops_extra_ops.mojo
+--- a/autograd/session_ops_extra_ops.mojo
++++ b/autograd/session_ops_extra_ops.mojo
+@@ -238,7 +238,7 @@
+             var hi = a.i0
+             while hi - lo > 1:  # p2[lo] <= t, and p2[hi] > t or hi is the end: at most 31 halvings
+                 var mid = (lo + hi) // 2
+-                if _sox_ld_i(a.p2, mid) <= t:
++                if _sox_ld_i(a.p2, mid) < t:  # SABOTAGE w1088-bag-offset-late
+                     lo = mid
+                 else:
+                     hi = mid

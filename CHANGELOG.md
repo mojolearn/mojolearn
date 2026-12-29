@@ -10,7 +10,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `LinearSVC`, `LinearSVR`, `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `KNeighborsClassifier`,
   `KNeighborsRegressor`, the naive Bayes classifiers, `LinearDiscriminantAnalysis`, `QuadraticDiscriminantAnalysis`, and a
   `Pipeline` that ends in one of them after steps that read no y. Labels are coded on the device; the classes alone come back.
-- `SGDClassifier`, the kernel SVMs, the boosted trees and the searches read a session's X on the device, and y on the host.
+- So do the gradient, histogram and DART boostings, the random forests, decision trees and extra trees (a class weight,
+  `criterion='absolute_error'` and a boosting's `init=` included), the radius neighbours by brute force, `QNRegressor`,
+  the matching-pursuit, multi-task, RANSAC and Theil-Sen regressors and the partial-least-squares models. Early stopping of
+  a boosting, a forest's several label columns and a `RANSACRegressor` over a regressor of your own read y on the host.
+- Those linear regressors refuse a NaN or an infinity in X or y, as scikit-learn does; they fitted one before.
+- The kernel SVMs and the searches read a session's X on the device, and y on the host.
 - `AgglomerativeClustering` and `FeatureAgglomeration` read a session's sparse `connectivity` on the device.
 
 ### Causal learners over any estimator
@@ -391,8 +396,26 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
   50 by default and at most the vocabulary, every id that ties with the last one kept is kept, and a sampled call
   without a seed repeats the same ids. A special token's text in a text prompt is that token.
+- **They take Hugging Face's other generation settings**: `repetition_penalty`, `no_repeat_ngram_size`, `min_length`,
+  `min_new_tokens`, `bad_words_ids`, `forced_bos_token_id`, `forced_eos_token_id`, `typical_p`, `epsilon_cutoff` and
+  `eta_cutoff`, from the call or the model's `generation_config.json`; `generate` and `generate_text` also `num_beams`
+  (beam search) with `length_penalty` and `early_stopping`, and `generate` `num_return_sequences`.
+- **`CausalLM.load` reads a config's rotary scaling**, `linear`, `llama3`, `dynamic`, `yarn` or `longrope`, and its partial
+  rotary width.
+- **`TransformerBlock.backward`** serves any `rope_theta`, `rope_scaling`, `max_positions` and `norm_eps`.
 - **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
   `skip_special_tokens`.
+- **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
+  that holds `<|endoftext|>` raises unless the token is allowed or the check is disabled.
+- **`SAGEConv` takes `aggr='softmax'` and `aggr='lstm'`**, PyTorch Geometric's; the LSTM's weights are in `state_dict`
+  under its names.
+- **`TransformerBlock` and `Session.attention_block` take Hugging Face's `dynamic`, `yarn` and `longrope` rotary
+  scalings** in `rope_scaling`, and read it as the Python dict it is (one that holds a text was refused).
+- **`Session.embedding_bag` (`mojolearn.nn.functional.embedding_bag`)**, PyTorch's: sums, means and maxima of bags of
+  embedding rows, by `offsets` or one bag a row, with `per_sample_weights`, `padding_idx`, `include_last_offset`,
+  `max_norm`, `scale_grad_by_freq` and `sparse`.
+- **`mojolearn.cross_entropy` takes class probabilities**: a floating target of the logits' shape, with `weight`,
+  `label_smoothing`, every reduction and the gradient, as PyTorch.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
   `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
 - **`UnobservedComponents` fits every component of statsmodels' class**: `cycle` (with `damped_cycle` and
@@ -403,7 +426,7 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`ETS` chooses its model**: a `'Z'` in `model`, or `damped=None`, fits every admissible model of that form to each series and
   keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
   `predict_interval` from 5000 simulated paths of the model (`n_paths`), their seed fixed. Series of one repeated value are
-  fitted however short they are, from four values on.
+  fitted however short they are, from four values on. `season_length` has no upper limit.
 - **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
 - **`ARIMA.predict` and `ARIMA.forecast` take `level`** and return the prediction interval with the predictions
   (`predict_interval`, `forecast_interval`), with a trend and `exog` too, as statsmodels' `conf_int`.

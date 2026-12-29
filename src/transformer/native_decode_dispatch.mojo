@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Resident Transformer operations behind the common block provider. The typed
 # numerical owner/functions and cache invalidation semantics are unchanged.
-from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
+from transformer.block_options import BLOCK_OPTION_ADDRS, BlockOptions, block_option_words, block_options_whole
 from transformer.transformer_binding_impl import (
     TransformerDecodeSession, _require_session_open, _check_base_addrs,
     _session_open_run, _session_open_run_int15, _session_export_run, _session_load_run,
@@ -37,7 +37,7 @@ def transformer_decode_operation(op: Int, a: List[Int], words: List[Int]) raises
         raise Error("transformer decode operation requires a reserved session")
     if op == 3 or op == 4:
         var packed = op == 4
-        if (packed and (len(a) != 11 + BLOCK_OPTION_ADDRS + 21 or len(p) != 9 + BLOCK_OPTION_PARAMS + 1)) or (not packed and ((len(a) != 11 and len(a) != 11 + BLOCK_OPTION_ADDRS) or (len(p) != 9 and len(p) != 9 + BLOCK_OPTION_PARAMS))):
+        if (packed and (len(a) != 11 + BLOCK_OPTION_ADDRS + 21 or len(p) != 9 + block_option_words(p, 9) + 1)) or (not packed and ((len(a) != 11 and len(a) != 11 + BLOCK_OPTION_ADDRS) or not block_options_whole(p, 9))):
             raise Error("transformer decode open: invalid address or scalar span")
         var expanded: List[Int] = [0]
         for i in range(11):  # small-loop(eleven original open address slots)

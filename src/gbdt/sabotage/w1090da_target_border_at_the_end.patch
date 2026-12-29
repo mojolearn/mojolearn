@@ -1,0 +1,12 @@
+diff --git a/gbdt/grid_creator/border_types.mojo b/gbdt/grid_creator/border_types.mojo
+--- a/gbdt/grid_creator/border_types.mojo
++++ b/gbdt/grid_creator/border_types.mojo
+@@ -144,7 +144,7 @@
+         if at < 0:
+             continue
+         var here = cost[unsafe_offset=t]
+-        if found < 0 or _dp_lt(here, least):
++        if found < 0 or _dp_lt(least, here):  # SABOTAGE w1090da-target-border-at-the-end: the worst border, at an end of the targets
+             least = here
+             found = at
+     if found < 0:

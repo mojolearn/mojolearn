@@ -1,0 +1,12 @@
+diff --git a/autograd/ce_classes_call.mojo b/autograd/ce_classes_call.mojo
+--- a/autograd/ce_classes_call.mojo
++++ b/autograd/ce_classes_call.mojo
+@@ -82,7 +82,7 @@
+         loss = tape.scale(ex, loss, identical_div(Float32(1), Float32(num_items)))
+     if want_grad:
+         # 'none': each row's gradient of its own loss, the gradient of the rows' sum
+-        tape.backward(ex, tape.sum(ex, loss) if reduction == _NONE else loss)
++        tape.backward(ex, tape.mean(ex, loss) if reduction == _NONE else loss)  # SABOTAGE w1088-ce-probabilities-grad-mean
+     var R = dummy_ptr()
+     if reduction == _NONE:
+         if exec_lent[E](rows_at):

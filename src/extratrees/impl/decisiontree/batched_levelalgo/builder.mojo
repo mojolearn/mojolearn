@@ -175,6 +175,7 @@ from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from std.sys.info import size_of
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.fold_x_device import fold_x_fill
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only file; False in identical)
 from extratrees.impl.decisiontree.batched_levelalgo.fast_pass_switches import FAST_ET_TILED_SEARCH
 
@@ -3308,18 +3309,16 @@ struct DeviceDataset(Movable):
         draws: Int = 0,
     ) raises -> Bool:
         """`set_row_weights_device` on the caller's `n_rows` Float32 words
-        (borrowed through this call), uploaded here. `drop_zero_rows`
+        (borrowed through this call), uploaded here, or (audit w1090da) copied
+        from the hand-off slot a negative address names. `drop_zero_rows`
         (lane sk-weq-trees; the classifier passes `not bootstrap`) first
         drops the zero-weight rows (`drop_zero_weight_rows`). `draws`: the
         rows a tree's bootstrap draws, 0 without one."""
         var n = Int(self.n_rows)
         if weights_addr == 0 or n <= 0:
             return False
-        var src = MutPointer[Float32, MutUntrackedOrigin](
-            unsafe_from_address=weights_addr
-        )
         var dw = ctx.enqueue_create_buffer[DType.float32](n)
-        ctx.enqueue_copy(dst_buf=dw, src_ptr=src)
+        fold_x_fill(ctx, dw, weights_addr, n)
         if drop_zero_rows:
             _ = self.drop_zero_weight_rows(ctx, dw)
         var weighted = self.set_row_weights_device(ctx, dw, min_weight_fraction, draws)
@@ -4105,7 +4104,7 @@ def upload_dataset_targets_multi(
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     ctx.synchronize()
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d_y, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_addr))
+        fold_x_fill(ctx, d_y, y_addr, n * t)  # (lane w1090d: a host address, or the targets' hand-off slot)
     var has_w = weights_addr != 0 and n > 0
     if has_w:
         ctx.enqueue_copy(

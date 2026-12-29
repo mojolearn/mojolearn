@@ -17,7 +17,7 @@ transformer_block(weights, ..., n_heads, n_kv_heads = NULL, head_dim = NULL, win
 \item{head_dim}{Head dimension; None means d_model // n_heads (default NULL).}
 \item{window}{0 is full causal attention; W > 0 is sliding-window attention over a ring of W slots (default 0).}
 \item{rope_theta}{RoPE base (default 10000.0).}
-\item{rope_scaling}{None, \{'type': 'linear', 'factor': f\} or \{'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n\} (default NULL).}
+\item{rope_scaling}{None, or a dict as Hugging Face's rope_scaling, its 'type' (or 'rope_type') one of: 'linear' with 'factor'; 'llama3' with 'factor', 'low_freq_factor', 'high_freq_factor' and 'original_max_position_embeddings'; 'dynamic' with 'factor' and 'original_max_position_embeddings', the length the model was trained for (a longer sequence stretches the frequencies by its own length); 'yarn' with 'factor', 'original_max_position_embeddings' and optionally 'beta_fast' (32), 'beta_slow' (1), 'attention_factor', 'mscale' with 'mscale_all_dim', and 'truncate'; 'longrope' with 'short_factor' and 'long_factor' (lists of rope_dim / 2 numbers), 'original_max_position_embeddings', and 'factor' or 'attention_factor' (default NULL).}
 \item{rope_dim}{Rotary dimensions (partial rotary); None means head_dim (default NULL).}
 \item{max_positions}{Ceiling on absolute positions (default 8192).}
 \item{qkv_bias}{q/k/v projection biases (Qwen2) (default FALSE).}

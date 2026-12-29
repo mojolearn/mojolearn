@@ -61,22 +61,37 @@ classdef BpeTokenizer < mojolearn.Model
     methods
 
         function varargout = encode_bytes(obj, varargin)
-            %ENCODE_BYTES  The Python method encode_bytes (keywords: allow_endoftext). The token ids of raw bytes, as a list of int: the bytes are split by the byte-level pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the text <|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as ordinary bytes. A str is refused: use encode.
-            %   allow_endoftext: Recognize <|endoftext|> as the special token (bool, default false).
+            %ENCODE_BYTES  The Python method encode_bytes (keywords: allowed_special, disallowed_special). The token ids of raw bytes, as a list of int: the bytes are split by the byte-level pre-tokenization pattern and each piece is merged by the BPE ranks. With allowed_special='all' the text <|endoftext|> in the bytes becomes its one id (eot_token); by default it raises ValueError, and with disallowed_special=() it is encoded as ordinary bytes. A str is refused: use encode.
+            %   allowed_special: The special tokens whose text is encoded as their one id: 'all', or a list that names
+            %     <|endoftext|>, the format's one special token; None (the default) names none (str|list|None, default
+            %     null).
+            %   disallowed_special: The special tokens whose text raises ValueError: 'all' (the default, every one not
+            %     in allowed_special) or a list of them. An empty list raises for none: the text of a token that is not
+            %     allowed is then ordinary text (str|list, default "all").
             %   Returns ids: The token ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_bytes', varargin{:});
         end
 
         function varargout = encode(obj, varargin)
-            %ENCODE  The Python method encode (keywords: allow_endoftext). The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes does. With allow_endoftext=True the text <|endoftext|> becomes its one id (eot_token); otherwise it is encoded as ordinary text.
-            %   allow_endoftext: Recognize <|endoftext|> as the special token (bool, default false).
+            %ENCODE  The Python method encode (keywords: allowed_special, disallowed_special). The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes does. With allowed_special='all' the text <|endoftext|> becomes its one id (eot_token); by default it raises ValueError, and with disallowed_special=() it is encoded as ordinary text.
+            %   allowed_special: The special tokens whose text is encoded as their one id: 'all', or a list that names
+            %     <|endoftext|>, the format's one special token; None (the default) names none (str|list|None, default
+            %     null).
+            %   disallowed_special: The special tokens whose text raises ValueError: 'all' (the default, every one not
+            %     in allowed_special) or a list of them. An empty list raises for none: the text of a token that is not
+            %     allowed is then ordinary text (str|list, default "all").
             %   Returns ids: The token ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode', varargin{:});
         end
 
         function varargout = encode_batch(obj, varargin)
-            %ENCODE_BATCH  The Python method encode_batch (keywords: allow_endoftext). Encode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per document, in order, the same as encode on each document. allow_endoftext applies to every document.
-            %   allow_endoftext: Recognize <|endoftext|> as the special token (bool, default false).
+            %ENCODE_BATCH  The Python method encode_batch (keywords: allowed_special, disallowed_special). Encode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per document, in order, the same as encode on each document. allowed_special and disallowed_special apply to every document.
+            %   allowed_special: The special tokens whose text is encoded as their one id: 'all', or a list that names
+            %     <|endoftext|>, the format's one special token; None (the default) names none (str|list|None, default
+            %     null).
+            %   disallowed_special: The special tokens whose text raises ValueError: 'all' (the default, every one not
+            %     in allowed_special) or a list of them. An empty list raises for none: the text of a token that is not
+            %     allowed is then ordinary text (str|list, default "all").
             %   Returns ids: Every document's ids, back to back.
             %   Returns counts: Each document's id count.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_batch', varargin{:});

@@ -139,7 +139,7 @@ comptime NEURAL_BLOCK_SESSION_CLOSE = 13
 """words [h]: close the session and release its handle (a busy session refuses
 and keeps the handle)."""
 comptime NEURAL_BLOCK_SESSION_FORWARD_INT15 = 35
-"""a: INT15_ENTRY_ADDRS; words [h, INT15_ENTRY_PARAMS] -> cached tokens."""
+"""a: INT15_ENTRY_ADDRS; words [h, 10 scalars, the options tail, the parts mask] -> cached tokens."""
 comptime NEURAL_BLOCK_SESSION_CREATE = 36
 """No arguments -> a new session's handle word (creation does no device work)."""
 comptime NEURAL_BLOCK_ATTENTION_MAPS = 37

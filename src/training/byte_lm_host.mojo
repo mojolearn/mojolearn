@@ -265,12 +265,11 @@ def byte_host_worker_count(threads: Int) raises -> Int:
 
 
 comptime BYTE_LM_HOST_TOKEN_SPLIT = not is_defined["MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF"]()
-"""The token split above, on by default (unchanged). A build constant since
-lane envgate-neural-lm (2026-11-15): it was a getenv per host forward call
+"""The token split above, on by default. A build constant since lane
+envgate-neural-lm (2026-11-15): it was a getenv per host forward call
 (`MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT=0` turned it off). B arm `-D
-MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF` (RUN OWED, CPU host binding, no board
-row: bench/results/paper_compare/owed-pre0867.json
-"byte-lm-host-token-split-off"; docs/apple-fast/EXPERIMENTS.md)."""
+MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF`: its row in
+docs/apple-fast/EXPERIMENTS.md."""
 
 
 def byte_host_token_split_enabled() -> Bool:

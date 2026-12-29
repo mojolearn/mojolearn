@@ -47,6 +47,8 @@ from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_dims  # lane w642 (N5): torch.take's result shape
 from autograd.ops_api import OpsSession
 from autograd.ops_api import OPS_RESHAPE_N, OPS_TAKE  # lane w642 (N5): Session.take's flat form
+from autograd.ops_api import OPS_EMBEDDING, OPS_MUL, OPS_NARROW  # Session.embedding_bag's
+from autograd.program import same_shape, shape_text
 from autograd.autograd_ops_frontend_run import (
     _append,
     _SOP_COPY, _SOP_DETACH, _SOP_MATMUL, _SOP_ADD, _SOP_SUB, _SOP_MUL,
@@ -69,7 +71,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_CONV1D, _SOP_CONV3D, _SOP_CONV_TRANSPOSE1D, _SOP_CONV_TRANSPOSE2D, _SOP_CONV_TRANSPOSE3D,
     _SOP_MAX_POOL1D, _SOP_AVG_POOL1D, _SOP_MAX_POOL3D, _SOP_AVG_POOL3D, _SOP_ADAPTIVE_AVG_POOL3D,
     _SOP_ADAPTIVE_AVG_POOL1D, _SOP_ADAPTIVE_MAX_POOL1D, _SOP_ADAPTIVE_AVG_POOL2D, _SOP_ADAPTIVE_MAX_POOL2D,
-    _SOP_SEQUENCE_MASK, _SOP_TOPK, _SOP_GATHER, _SOP_LOGSUMEXP, _SOP_FLIP,
+    _SOP_SEQUENCE_MASK, _SOP_TOPK, _SOP_GATHER, _SOP_LOGSUMEXP, _SOP_FLIP, _SOP_EMBEDDING_BAG,
     _SOP_SOR_FIRST, _SOP_SOR_LAST, _SOP_TNS_FIRST, _SOP_TNS_LAST,
     _SOP_SPF_FIRST, _SOP_SPF_LAST, _SOP_SPF_RANDN_LIKE, _SOP_SPF_POISSON,
     _SOP_SPX_FIRST, _SOP_SPX_LAST, _SOP_SPX_IRFFT, _SOP_SPX_AFNO2D, _SOP_SPX_FFTN,
@@ -103,7 +105,7 @@ from autograd.session_ops_pool import (
 )
 from autograd.session_ops_extra import (
     OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
-    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, OPS_FLIP, OPS_SOFT_CROSS_ENTROPY_OPTIONS,
+    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, OPS_FLIP, OPS_SOFT_CROSS_ENTROPY_OPTIONS, OPS_BAG_IDS, sox_bag_count,
 )
 from autograd.session_ops_rest import (
     SOR_BATCH_NORM, SOR_GROUP_NORM, SOR_INSTANCE_NORM, SOR_PRELU, SOR_MISH, SOR_MHA, SOR_POS_ENC, SOR_SMOOTH_L1,
@@ -900,8 +902,9 @@ def session_take_flat[E: Exec & Movable & Deinitable](
     return s.op(OPS_RESHAPE_N, ys, shape, no_fs)
 
 
-def session_embedding_options(a: SessionArgs, mut ints: List[Int], mut fs: List[Float32]) raises:
-    """torch's options of Session.embedding (finals 3 max_norm, 4 norm_type, 5 scale_grad_by_freq, 6 sparse) as the
+def session_embedding_options(a: SessionArgs, mut ints: List[Int], mut fs: List[Float32], sparse_at: Int = 6) raises:
+    """torch's options of Session.embedding (finals 3 max_norm, 4 norm_type, 5 scale_grad_by_freq, 6 sparse; sparse at
+    `sparse_at` in Session.embedding_bag's) as the
     operation's further words: [scale_grad_by_freq, sparse] after `ints`, [max_norm, norm_type] into `fs`; a call with
     none of them adds nothing. norm_type is read only with max_norm, as torch reads it. Three kind reads, once per
     call, by both forms of the ids (the array form in autograd/session_member.mojo and the tensor form in
@@ -915,9 +918,89 @@ def session_embedding_options(a: SessionArgs, mut ints: List[Int], mut fs: List[
             raise Error("ValueError: embedding: norm_type must be a number (the p of the p-norm), not NaN")
         fs.append(max_norm)
         fs.append(norm_type)
-    if a.truthy(5) or a.truthy(6):
+    if a.truthy(5) or a.truthy(sparse_at):
         ints.append(1 if a.truthy(5) else 0)
-        ints.append(1 if a.truthy(6) else 0)
+        ints.append(1 if a.truthy(sparse_at) else 0)
+
+
+def session_embedding_bag[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: SessionArgs) raises -> Int:
+    """Session.embedding_bag, torch.nn.functional.embedding_bag: finals 0 input, 1 weight, 2 offsets, 3 max_norm, 4
+    norm_type, 5 scale_grad_by_freq, 6 mode, 7 sparse, 8 per_sample_weights, 9 include_last_offset, 10 padding_idx. The
+    rows of the table picked by the ids (the embedding, code 32), each times its weight, reduced bag by bag (the segment
+    reductions, over the bags code 187 gives): existing operations, so a recording session, a program and their backward
+    hold what they hold of those. The positions in no bag (the padding row's, those past the last bag) are reduced into
+    one more segment, which is cut off: they reach no result and take no gradient."""
+    if not a.is_text(6):
+        raise Error("ValueError: mode has to be one of sum, mean or max")
+    var word = a.text(6)
+    var mode = 0 if word == "sum" else (1 if word == "mean" else (2 if word == "max" else -1))
+    if mode < 0:
+        raise Error("ValueError: mode has to be one of sum, mean or max")
+    if mode == 2 and a.truthy(5):
+        raise Error("ValueError: max mode does not support scaling the gradient by the frequency")
+    if mode == 2 and a.truthy(7):
+        raise Error("ValueError: max mode does not support sparse weights")
+    if mode != 0 and not a.nil(8):
+        raise Error("NotImplementedError: embedding_bag: per_sample_weights was not None. per_sample_weights is only "
+                    + "supported for mode='sum' (got mode='" + word + "')")
+    var input = a.integer(0, "input", 1)
+    var table = a.integer(1, "weight", 1)
+    var shape = s.shape_nd(input)
+    var table_shape = s.shape_nd(table)
+    if table_shape.ndim != 2:
+        raise Error("ValueError: weight has to be a 2D Tensor, but got Tensor of dimension " + String(table_shape.ndim))
+    if shape.ndim != 1 and shape.ndim != 2:
+        raise Error("ValueError: input has to be 1D or 2D Tensor, but got Tensor of dimension " + String(shape.ndim))
+    var bag_hs: List[Int] = [input]
+    var n_offsets = 0
+    if shape.ndim == 2:
+        if not a.nil(2):
+            raise Error("ValueError: if input is 2D, then offsets has to be None, as input is treated is a mini-batch of "
+                        + "fixed length sequences")
+    else:
+        if a.nil(2):
+            raise Error("ValueError: offsets has to be a 1D Tensor but got None")
+        var offsets = a.integer(2, "offsets", 1)
+        if s.shape_nd(offsets).ndim != 1:
+            raise Error("ValueError: offsets has to be a 1D Tensor")
+        n_offsets = s.shape_nd(offsets).count()
+        bag_hs.append(offsets)
+    var padding = -1
+    if not a.nil(10):
+        padding = a.integer(10, "padding_idx")
+        if padding < -table_shape.d[0] or padding >= table_shape.d[0]:
+            raise Error("ValueError: padding_idx must be within the number of embeddings")
+        if padding < 0:
+            padding += table_shape.d[0]
+    var last = a.truthy(9)
+    var bags = sox_bag_count(shape, n_offsets, last)
+    var positions = shape.count()
+    var no_fs = List[Float32]()
+    var weights = 0
+    if not a.nil(8):
+        weights = a.integer(8, "per_sample_weights", 1)
+        if not same_shape(s.shape_nd(weights), shape):
+            raise Error("ValueError: embedding_bag: If per_sample_weights (" + shape_text(s.shape_nd(weights))
+                        + ") is not None, then it must have the same shape as the input (" + shape_text(shape) + ")")
+    # the bags first: wrong offsets are refused before max_norm moves the table
+    var bag_words: List[Int] = [padding, 1 if last else 0]
+    var bag_of = s.op(OPS_BAG_IDS, bag_hs, bag_words, no_fs)
+    var row_hs: List[Int] = [table, input]
+    var row_words: List[Int] = [padding]
+    var row_fs = List[Float32]()
+    session_embedding_options(a, row_words, row_fs, 7)
+    var rows = s.op(OPS_EMBEDDING, row_hs, row_words, row_fs)
+    if weights != 0:
+        var column_hs: List[Int] = [weights]
+        var column_words: List[Int] = [0, positions, 1]
+        var scaled_hs: List[Int] = [rows, s.op(OPS_RESHAPE_N, column_hs, column_words, no_fs)]
+        rows = s.op(OPS_MUL, scaled_hs, List[Int](), no_fs)
+    var reduce_hs: List[Int] = [rows, bag_of]
+    var reduce_words: List[Int] = [bags + 1]
+    var reduced = s.op(OPS_SEGMENT_SUM + mode, reduce_hs, reduce_words, no_fs)
+    var cut_hs: List[Int] = [reduced]
+    var cut_words: List[Int] = [0, 0, 0, bags, 1]  # the first piece of a split of the rows into (bags, 1)
+    return s.op(OPS_NARROW, cut_hs, cut_words, no_fs)
 
 
 # ---------------------------------------------------------------- the door's word helpers, moved
@@ -2920,6 +3003,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             code = _spx_unpack(op, a, hs, ints, fs)
         elif op >= _SOP_TNS_FIRST and op <= _SOP_TNS_LAST:
             tns_admit(s, op, a, sink)
+            return True
+        elif op == _SOP_EMBEDDING_BAG:
+            sink.put_int(0, "result", session_embedding_bag(s, a))
             return True
         else:
             return False

@@ -37,6 +37,7 @@ from ensemble.forest_inference_model import (
 )
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
+from core.fold_x_device import fold_x_fill_i32
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot
 from ensemble.forest_export_run import ForestExportRegistry
@@ -140,6 +141,19 @@ def et_store_take_column(ctx: DeviceContext, y_word: Int, idx_addr: Int, n_rows:
     if n_rows < 1:
         raise Error("et_fit_rows: invalid shape")
     return ET_STORE.get_or_create_ptr()[].take_rows(ctx, fold_x_slot(y_word), 1, idx_addr, n_rows)
+
+
+def et_lent_words[LT: DType](ctx: DeviceContext, y_word: Int, n: Int) raises -> DeviceBuffer[LT]:
+    """A plain fit's labels in a hand-off slot (lane w1090d): the `n` 4-byte
+    words of the slot the negative word names (int32 codes or float32
+    targets), copied into a buffer of `ctx`; one word, unread, for a host
+    address. The caller names it after the fit that read its address."""
+    var held = ctx.enqueue_create_buffer[LT](n if y_word < 0 else 1)
+    if y_word < 0:
+        var words = held.create_sub_buffer[DType.int32](0, n)  # (the slot's words, whatever they hold, as integers)
+        fold_x_fill_i32(ctx, words, y_word, n)
+        _ = words^  # the queued copy holds its own reference; `held` outlives the view
+    return held^
 
 
 #: THE IMAGE'S KEPT FITS (lane w6-FW-TB, 2026-12-04: moved here unchanged, name
@@ -264,11 +278,12 @@ def _et_classifier_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
     var y = List[Float32]()
     var codes_addr = 0
     # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
-    # slot of the base's codes; they are taken on the device below
-    var y_dev = ROWS and params.y < 0
+    # slot of the base's codes; they are taken on the device below. (lane
+    # w1090d) On a plain fit it is the fit's own codes in a hand-off slot
+    var y_dev = params.y < 0
     if y_dev and not params.y_codes:
         raise Error("et_classifier_fit: device labels are int32 class codes (XF_SHAPE_Y_CODES)")
-    if params.outputs > 1 and (ROWS or not params.y_codes):
+    if params.outputs > 1 and (ROWS or y_dev or not params.y_codes):
         # lane trees-multi2: a multi-output fit reads its host rows and host int32 codes (the member gathers a fold's)
         raise Error("et_classifier_fit: a multi-output fit takes host rows and host int32 class codes")
     if params.y_codes:
@@ -322,11 +337,14 @@ def _et_classifier_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
             ctx.synchronize()
             times.stop_host("boundary_device_fit_and_context", stamp)
             return result^
+        var lent = et_lent_words[DType.int32](ctx, params.y, n_rows)
         result = fit_extra_trees_classifier_device(
             ctx, x, y, Int32(n_rows), Int32(n_features), Int32(n_classes),
             config, x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,
             weights_addr=params.weights, codes_addr=codes_addr,
+            codes_dev=Int(lent.unsafe_ptr()) if y_dev else 0,
         )
+        _ = lent^  # the fit above read it (synchronous)
     ctx.synchronize()
     times.stop_host("boundary_device_fit_and_context", stamp)
     return result^
@@ -373,8 +391,9 @@ def _et_regressor_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
     times.stop_host("boundary_x_borrow", stamp)
     stamp = times.start()
     # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
-    # slot of the base's targets; they are taken on the device below
-    var y_dev = ROWS and params.y < 0
+    # slot of the base's targets; they are taken on the device below. (lane
+    # w1090d) On a plain fit it is the fit's own targets in a hand-off slot
+    var y_dev = params.y < 0
     if params.outputs > 1:
         # audit trees-multi2: a multi-output regressor (XF_W_OUTPUTS): the host float32 targets rows x outputs,
         # borrowed through this synchronous fit (one upload, each target quantized on the device); one compare per
@@ -422,11 +441,13 @@ def _et_regressor_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
         if y_taken >= 0:
             store[].free(ctx, y_taken)
     else:
+        var lent = et_lent_words[DType.float32](ctx, params.y, n_rows)
         result = fit_extra_trees_regressor_device(
             ctx, x, y, Int32(n_rows), Int32(n_features), config,
             x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,
-            weights_addr=params.weights,
+            weights_addr=params.weights, y_dev=Int(lent.unsafe_ptr()) if y_dev else 0,
         )
+        _ = lent^  # the fit above read it (synchronous)
     ctx.synchronize()
     times.stop_host("boundary_device_fit_and_context", stamp)
     return result^

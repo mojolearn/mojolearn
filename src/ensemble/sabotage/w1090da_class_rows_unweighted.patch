@@ -1,0 +1,11 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -1827,7 +1827,7 @@
+     if balanced:
+         inputs.values = member_cw_ratios(member_class_counts_there(call[].route, call[].y, classes), rows, classes)
+     var plan = class_weight_rows_plan(inputs, balanced)
+-    if plan.all_one:
++    if True:  # SABOTAGE w1090da-class-rows-unweighted: the class weights of codes in a slot are not read
+         return forest_weighted_rows(sample, 0, rows, et, ones, product)
+     var weights = -1
+     if sample != 0:

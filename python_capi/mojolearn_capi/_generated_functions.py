@@ -9019,8 +9019,8 @@ def write_h5ad(filepath, adata, *, compression=_FD_F_adapters_h5ad_write_h5ad[0]
     varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With
     convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose
     values repeat is written as a categorical; unlike AnnData, the container itself is not changed.
-    compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf'
-    is not supported. Returns None.
+    compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4),
+    compression='lzf' with h5py's faster LZF filter. Returns None.
 
     Parameters
     ----------
@@ -9029,8 +9029,8 @@ def write_h5ad(filepath, adata, *, compression=_FD_F_adapters_h5ad_write_h5ad[0]
     adata : estimator
         The container to write (its arrays are written from its own buffers, never copied to be written).
     compression : str or None, default=None
-        None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an
-        integer level, True) are refused: write compression='gzip' with compression_opts.
+        None (no compression), 'gzip' or 'lzf' (which takes no compression_opts). h5py's older spellings (an integer
+        level, True) are refused: write compression='gzip' with compression_opts.
     compression_opts : int or None, default=None
         The gzip level, 0 to 9 (None: 4, h5py's default). Given without compression, h5py's TypeError.
     as_dense : list or None, default=None
@@ -22641,13 +22641,13 @@ _FD_F_adapters_medimage_read_image = (2,)
 def read_image(source, *, slice_axis=_FD_F_adapters_medimage_read_image[0]):
     """Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img
     pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with
-    bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of
-    the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit
-    or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline,
-    JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the
-    JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are
-    refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the
-    file's geometry (affine, spacing, orientation).
+    bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series
+    (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM
+    file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed
+    with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless);
+    JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and
+    brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept,
+    float32. Returns the image and the file's geometry (affine, spacing, orientation).
 
     Parameters
     ----------
@@ -32067,23 +32067,27 @@ _FD_F_cross_entropy = (None, -100, None, 'mean', 0.0, None, False, None, None)
 
 
 def cross_entropy(input, target, weight=None, size_average=_FD_F_cross_entropy[0], ignore_index=_FD_F_cross_entropy[1], reduce=_FD_F_cross_entropy[2], reduction=_FD_F_cross_entropy[3], label_smoothing=_FD_F_cross_entropy[4], *, num_items=_FD_F_cross_entropy[5], return_grad=_FD_F_cross_entropy[6], numeric_mode=_FD_F_cross_entropy[7], device=_FD_F_cross_entropy[8], **_unknown):
-    """Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with
-    respect to the logits.
+    """Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy,
+    optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p *
+    log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
 
     Parameters
     ----------
     input : array (F32)
         (N, V) float32 logits (unnormalized class scores), torch's input.
-    target : array (I32)
-        (N,) integer class indices or ignore_index.
+    target : array (I32/F32/F64)
+        (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class probabilities of each
+        row.
     weight : array (F32), optional
         (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and
-        'mean' divides by the sum of the kept targets' weights.
+        'mean' divides by the sum of the kept targets' weights (with class probabilities each class's term is
+        scaled, and 'mean' divides by the rows).
     size_average : None or bool or int or float or str, default=None
         Must be None: torch's deprecated alias for reduction; give reduction.
     ignore_index : int, default=-100
         Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target
-        ignored 'mean' is NaN, as torch.
+        ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or
+        more raises, as torch.
     reduce : None or bool or int or float or str, default=None
         Must be None: torch's deprecated alias for reduction; give reduction.
     reduction : str, default='mean'
@@ -32279,10 +32283,10 @@ def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], si
     return _function_call(_F_optimize_solve_qp, (('P', P), ('q', q), ('A', A), ('l', l), ('u', u)), (('rho', rho, _FD_F_optimize_solve_qp[0]), ('sigma', sigma, _FD_F_optimize_solve_qp[1]), ('alpha', alpha, _FD_F_optimize_solve_qp[2]), ('eps_abs', eps_abs, _FD_F_optimize_solve_qp[3]), ('eps_rel', eps_rel, _FD_F_optimize_solve_qp[4]), ('eps_prim_inf', eps_prim_inf, _FD_F_optimize_solve_qp[5]), ('eps_dual_inf', eps_dual_inf, _FD_F_optimize_solve_qp[6]), ('max_iter', max_iter, _FD_F_optimize_solve_qp[7]), ('scaling', scaling, _FD_F_optimize_solve_qp[8]), ('adaptive_rho', adaptive_rho, _FD_F_optimize_solve_qp[9]), ('adaptive_rho_interval', adaptive_rho_interval, _FD_F_optimize_solve_qp[10]), ('adaptive_rho_tolerance', adaptive_rho_tolerance, _FD_F_optimize_solve_qp[11]), ('check_termination', check_termination, _FD_F_optimize_solve_qp[12]), ('polish', polish, _FD_F_optimize_solve_qp[13]), ('verbose', verbose, _FD_F_optimize_solve_qp[14]), ('numeric_mode', numeric_mode, _FD_F_optimize_solve_qp[15]), ('device', device, _FD_F_optimize_solve_qp[16])))
 
 _F_optimize_linprog = _Function('optimize.linprog', {'integrality': 'int|array|None'}, result_class=('OptimizeResult', ('x', 'fun', 'slack', 'con', 'success', 'status', 'message', 'nit', 'mip_node_count', 'mip_dual_bound', 'mip_gap', 'digest_', 'training_digest_'), (('ineqlin', 'OptimizeResult', (('residual', 'slack'), ('marginals', 'ineqlin_marginals'))), ('eqlin', 'OptimizeResult', (('residual', 'con'), ('marginals', 'eqlin_marginals'))), ('lower', 'OptimizeResult', (('residual', 'lower_residual'), ('marginals', 'lower_marginals'))), ('upper', 'OptimizeResult', (('residual', 'upper_residual'), ('marginals', 'upper_marginals'))))), texts={'success': 'bool'})
-_FD_F_optimize_linprog = ('highs', None, None, None, None, None, None)
+_FD_F_optimize_linprog = ('highs', None, None, None, None, None, None, None)
 
 
-def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_FD_F_optimize_linprog[0], callback=_FD_F_optimize_linprog[1], options=_FD_F_optimize_linprog[2], x0=_FD_F_optimize_linprog[3], integrality=_FD_F_optimize_linprog[4], *, numeric_mode=_FD_F_optimize_linprog[5], device=_FD_F_optimize_linprog[6]):
+def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_FD_F_optimize_linprog[0], callback=_FD_F_optimize_linprog[1], options=_FD_F_optimize_linprog[2], x0=_FD_F_optimize_linprog[3], integrality=_FD_F_optimize_linprog[4], *, simplex_dual_edge_weight_strategy=_FD_F_optimize_linprog[5], numeric_mode=_FD_F_optimize_linprog[6], device=_FD_F_optimize_linprog[7]):
     """The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog).
     Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a
     dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm'
@@ -32365,6 +32369,14 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
         value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and
         mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of
         more than 64 branchings a variable, with the best point found so far.
+    simplex_dual_edge_weight_strategy : str or None, default=None
+        scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold
+        numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the
+        largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex'
+        Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None and 'steepest-devex' run
+        the exact weights to the end: scipy's rule changes to devex when they become too costly or inexact, and here
+        they are neither. The rule decides the path and the number of pivots, not the optimum. Refused with a method
+        that is not the dual simplex method.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -32419,7 +32431,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
     training_digest_ : TEXT
         The digest of how the solve ran (iterations and the message): 64 hex digits.
     """
-    return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[5]), ('device', device, _FD_F_optimize_linprog[6])))
+    return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('simplex_dual_edge_weight_strategy', simplex_dual_edge_weight_strategy, _FD_F_optimize_linprog[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[6]), ('device', device, _FD_F_optimize_linprog[7])))
 
 _F_optimize_milp = _Function('optimize.milp', {'integrality': 'int|array|None'}, lists={'constraints_A': 'list', 'constraints_lb': 'list', 'constraints_ub': 'list'}, result_class=('OptimizeResult', ('x', 'fun', 'status', 'message', 'success', 'mip_node_count', 'mip_dual_bound', 'mip_gap'), ()), texts={'success': 'bool'})
 _FD_F_optimize_milp = (None, None, None, None)
@@ -32528,27 +32540,28 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
     trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact
     (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol,
     barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter,
-    initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its
-    evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius,
-    final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True:
-    the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass
-    over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are
-    arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is
-    trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps,
-    finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted
-    coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False;
-    scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is
-    minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an
-    objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its
-    Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback
-    are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than
-    float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at
-    about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7;
-    trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists;
-    L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix);
-    TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are
-    3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the
-    bounds.
+    initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or
+    as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA:
+    rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol,
+    initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr,
+    COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0,
+    which costs a second pass over the iterations: each one's point is solved for again, all of them side by side);
+    scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset
+    (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol,
+    eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's
+    dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step,
+    workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex,
+    an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences,
+    which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step
+    of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and
+    callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer
+    than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a
+    step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at
+    1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy
+    lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the
+    matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and
+    final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and
+    both start inside the bounds.
 
     Parameters
     ----------
@@ -36704,10 +36717,10 @@ def vpc(time, observed, simulated, *, bins=_FD_F_pharmacometrics_vpc[0], stratif
     return _function_call(_F_pharmacometrics_vpc, (('time', time), ('observed', observed), ('simulated', simulated), ('stratify', stratify), ('pred', pred)), (('bins', bins, _FD_F_pharmacometrics_vpc[0]), ('pi', pi, _FD_F_pharmacometrics_vpc[1]), ('ci', ci, _FD_F_pharmacometrics_vpc[2]), ('pred_corr', pred_corr, _FD_F_pharmacometrics_vpc[3]), ('pred_corr_lower_bnd', pred_corr_lower_bnd, _FD_F_pharmacometrics_vpc[4]), ('lloq', lloq, _FD_F_pharmacometrics_vpc[5]), ('uloq', uloq, _FD_F_pharmacometrics_vpc[6]), ('bin_mid', bin_mid, _FD_F_pharmacometrics_vpc[7]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_vpc[8]), ('device', device, _FD_F_pharmacometrics_vpc[9])))
 
 _F_pharmacometrics_npde = _Function('pharmacometrics.npde', {}, nested_outputs=('npde_tests', 'npd_tests'), python_result='dict')
-_FD_F_pharmacometrics_npde = ('cholesky', None, 'omit', True, None, None)
+_FD_F_pharmacometrics_npde = ('cholesky', None, 'omit', True, None, None, None)
 
 
-def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0], lloq=_FD_F_pharmacometrics_npde[1], cens_method=_FD_F_pharmacometrics_npde[2], ties=_FD_F_pharmacometrics_npde[3], numeric_mode=_FD_F_pharmacometrics_npde[4], device=_FD_F_pharmacometrics_npde[5]):
+def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0], lloq=_FD_F_pharmacometrics_npde[1], cens_method=_FD_F_pharmacometrics_npde[2], ties=_FD_F_pharmacometrics_npde[3], ipred=None, random_state=_FD_F_pharmacometrics_npde[4], numeric_mode=_FD_F_pharmacometrics_npde[5], device=_FD_F_pharmacometrics_npde[6]):
     """Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
 
     Parameters
@@ -36718,14 +36731,23 @@ def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0
         The simulated values, one row for each replicate and one column for each record.
     ids : array (I32)
         The subject of each record.
+    ipred : array (F32), optional
+        The individual prediction of each record, which cens_method='ipred' needs.
     decorr_method : str, default='cholesky'
-        'cholesky' or 'inverse'.
+        'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix:
+        the symmetric factor of the polar decomposition of the Cholesky factor is that square root.
     lloq : float or None, default=None
-        The lower limit of quantification; observations below it are omitted.
+        The lower limit of quantification; cens_method says what an observation below it counts as.
     cens_method : str, default='omit'
-        'omit'.
+        What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its
+        predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction;
+        'ppred', the mean of its simulated values; 'fix', lloq.
     ties : bool, default=True
-        True (an exact bool).
+        True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between
+        that and the next, so that no two are tied.
+    random_state : int or None or estimator, default=None
+        The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`:
+        each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -36749,7 +36771,7 @@ def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0
     npd_tests : F32
         The same eleven values of npd.
     """
-    return _function_call(_F_pharmacometrics_npde, (('observed', observed), ('simulated', simulated), ('ids', ids)), (('decorr_method', decorr_method, _FD_F_pharmacometrics_npde[0]), ('lloq', lloq, _FD_F_pharmacometrics_npde[1]), ('cens_method', cens_method, _FD_F_pharmacometrics_npde[2]), ('ties', ties, _FD_F_pharmacometrics_npde[3]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_npde[4]), ('device', device, _FD_F_pharmacometrics_npde[5])))
+    return _function_call(_F_pharmacometrics_npde, (('observed', observed), ('simulated', simulated), ('ids', ids), ('ipred', ipred)), (('decorr_method', decorr_method, _FD_F_pharmacometrics_npde[0]), ('lloq', lloq, _FD_F_pharmacometrics_npde[1]), ('cens_method', cens_method, _FD_F_pharmacometrics_npde[2]), ('ties', ties, _FD_F_pharmacometrics_npde[3]), ('random_state', random_state, _FD_F_pharmacometrics_npde[4]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_npde[5]), ('device', device, _FD_F_pharmacometrics_npde[6])))
 
 _F_pharmacometrics_read_nmtran = _Function('pharmacometrics.read_nmtran', {}, json_outputs=('value',))
 
@@ -39895,7 +39917,8 @@ def dwt(data, wavelet, mode=_FD_F_signal_dwt[0], axis=_FD_F_signal_dwt[1], *, de
     data : array (F32)
         The signal, any rank.
     wavelet : str
-        The wavelet's name: haar, db1 .. db8, sym2, sym3.
+        The wavelet's name: haar, db1 to db38, sym2 to sym20, coif1 to coif17, bior and rbio 1.1, 1.3, 1.5, 2.2,
+        2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5 and 6.8 (bior2.2, rbio4.4).
     mode : str, default='symmetric'
         How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect',
         'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two
@@ -41348,17 +41371,17 @@ _FD_F_signal_firwin_2d = (None, 2.0, False, True, True, None)
 
 def firwin_2d(hsize, window, *, fc=_FD_F_signal_firwin_2d[0], fs=_FD_F_signal_firwin_2d[1], circular=_FD_F_signal_firwin_2d[2], pass_zero=_FD_F_signal_firwin_2d[3], scale=_FD_F_signal_firwin_2d[4], device=_FD_F_signal_firwin_2d[5]):
     """A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of
-    hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about
-    the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to
-    firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar',
-    'boxcar'), fc=0.5) is [[1]].
+    hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned
+    about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are
+    handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1),
+    ('boxcar', 'boxcar'), fc=0.5) is [[1]].
 
     Parameters
     ----------
     hsize : list or tuple
         The taps of each dimension.
     window : str or tuple
-        Two window names, or (circular) one window: a name, or (name, *parameters).
+        Two windows, or (circular) one: each a name, or (name, *parameters).
     fc : float or list or tuple or None, default=None
         The cutoff, or the band edges, in fs's units.
     fs : float, default=2.0
@@ -79369,13 +79392,13 @@ _F_stats_density_fit = _Function('stats.density_fit', {})
 _FD_F_stats_density_fit = (None, None, None, None, None, None, None, 'MLE', None, None, None)
 
 
-def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], a=_FD_F_stats_density_fit[8], b=_FD_F_stats_density_fit[9], device=_FD_F_stats_density_fit[10]):
+def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None, a=_FD_F_stats_density_fit[8], b=_FD_F_stats_density_fit[9], device=_FD_F_stats_density_fit[10]):
     """The parameters of a distribution given by its density that make a sample most likely
     (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log
     likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and
     scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends
-    at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program
-    of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+    at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs
+    (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
 
     Parameters
     ----------
@@ -79383,6 +79406,9 @@ def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_
         The sample, read as one.
     args : array (F64), optional
         Where the search starts for the first shape parameters; the others start at 1.
+    fargs : array (F64), optional
+        The first shape parameters held at these values, NaN for one that is searched: SciPy's f0, f1, f2, f3, .. as
+        one array, for a density of many.
     density : estimator or None, default=None
         The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy
         subclass writes as _pdf. It must integrate to 1 over the support.
@@ -79415,7 +79441,7 @@ def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_
     parameters : F64
         The shape parameters, loc and scale.
     """
-    return _function_call(_F_stats_density_fit, (('data', data), ('args', args)), (('density', density, _REQUIRED), ('f0', f0, _FD_F_stats_density_fit[0]), ('f1', f1, _FD_F_stats_density_fit[1]), ('f2', f2, _FD_F_stats_density_fit[2]), ('floc', floc, _FD_F_stats_density_fit[3]), ('fscale', fscale, _FD_F_stats_density_fit[4]), ('loc', loc, _FD_F_stats_density_fit[5]), ('scale', scale, _FD_F_stats_density_fit[6]), ('method', method, _FD_F_stats_density_fit[7]), ('a', a, _FD_F_stats_density_fit[8]), ('b', b, _FD_F_stats_density_fit[9]), ('device', device, _FD_F_stats_density_fit[10])))
+    return _function_call(_F_stats_density_fit, (('data', data), ('args', args), ('fargs', fargs)), (('density', density, _REQUIRED), ('f0', f0, _FD_F_stats_density_fit[0]), ('f1', f1, _FD_F_stats_density_fit[1]), ('f2', f2, _FD_F_stats_density_fit[2]), ('floc', floc, _FD_F_stats_density_fit[3]), ('fscale', fscale, _FD_F_stats_density_fit[4]), ('loc', loc, _FD_F_stats_density_fit[5]), ('scale', scale, _FD_F_stats_density_fit[6]), ('method', method, _FD_F_stats_density_fit[7]), ('a', a, _FD_F_stats_density_fit[8]), ('b', b, _FD_F_stats_density_fit[9]), ('device', device, _FD_F_stats_density_fit[10])))
 
 _F_stats_dgamma_pdf = _Function('stats.dgamma.pdf', {})
 _FD_F_stats_dgamma_pdf = (None,)
@@ -180013,9 +180039,9 @@ class stats_rv_continuous(_FittedObject):
         """mojolearn.stats.density_nnlf with what the object holds."""
         return density_nnlf(density=self.density, theta=theta, x=x, a=self.a, b=self.b, device=self.device)
 
-    def fit(self, data, args=None, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7]):
+    def fit(self, data, args=None, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None):
         """mojolearn.stats.density_fit with what the object holds."""
-        return density_fit(density=self.density, data=data, args=args, f0=f0, f1=f1, f2=f2, floc=floc, fscale=fscale, loc=loc, scale=scale, method=method, a=self.a, b=self.b, device=self.device)
+        return density_fit(density=self.density, data=data, args=args, f0=f0, f1=f1, f2=f2, floc=floc, fscale=fscale, loc=loc, scale=scale, method=method, fargs=fargs, a=self.a, b=self.b, device=self.device)
 
 
 class stats_gaussian_kde(_FittedObject):

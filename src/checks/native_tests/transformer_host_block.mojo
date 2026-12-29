@@ -137,7 +137,7 @@ struct _HostBlock(Movable):
         a.append(Int(g.unsafe_ptr()))
         for i in range(10):  # small-loop(ten gradient addresses)
             a.append(Int(grads[i].unsafe_ptr()))
-        _backward_run(a, _B, l, _DM, _NH, _NKV, _HD, _IT, self.window)
+        _backward_run(a, _B, l, _DM, _NH, _NKV, _HD, _IT, self.window, BlockOptions())
         _ = x
         _ = g
         return grads^

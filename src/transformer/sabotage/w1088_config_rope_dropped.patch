@@ -1,0 +1,12 @@
+diff --git a/transformer/hf_config_plan.mojo b/transformer/hf_config_plan.mojo
+--- a/transformer/hf_config_plan.mojo
++++ b/transformer/hf_config_plan.mojo
+@@ -1070,7 +1070,7 @@
+                  else json_add_null(doc))
+         json_put(doc, options, "window", json_add_int(doc, plan.window))
+         json_put(doc, options, "rope_theta", _hf_json_float(doc, plan.rope_theta))
+-        if scaling >= 0:
++        if scaling >= 0 and False:  # SABOTAGE w1088-config-rope-dropped
+             json_put(doc, options, "rope_scaling", scaling)
+         if plan.rope_dim >= 0:
+             json_put(doc, options, "rope_dim", json_add_int(doc, plan.rope_dim))

@@ -29,6 +29,7 @@ from max.gpu import global_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from ensemble.forest_inference_model import RF_CTX_SLOT
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
@@ -266,8 +267,6 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     var n_outputs = params.outputs
     var weights_addr = params.weights
     var weight_max = params.weight_max
-    if params.y < 0:
-        raise Error("rf_regressor_fit: a multi-output fit takes its targets from the host")
     if not _rf_params_len_ok(params):
         raise Error(
             "rf_regressor_fit: params must hold " + String(N_RF_FIT_PARAMS)
@@ -286,7 +285,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     var rf_params = _rf_params_from(params, crit)
     var mw_frac = _rf_min_weight_fraction(params)
     var xp = _f32_ptr(params.x)
-    var yp = _f32_ptr(params.y)
+    _ = _f32_ptr(params.y)  # (refuses a null address)
     var weighted = weights_addr != 0
     var use_w = weighted
     var weight_total = Float64(0)
@@ -299,9 +298,10 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         if device_has_nan_f32(ctx, dx, n_rows * n_cols):
             raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
     var host_x = 0 if ROWMAJOR else Int(xp)
-    # [n_outputs scales | targets row-major]: the targets uploaded once behind the scales' words
+    # [n_outputs scales | targets row-major]: the targets uploaded once behind the scales' words (lane w1090d: or copied
+    # there from the hand-off slot a negative address names)
     var dmo = ctx.enqueue_create_buffer[DT](n_outputs + n_rows * n_outputs)
-    ctx.enqueue_copy(dst_buf=dmo.create_sub_buffer[DT](n_outputs, n_rows * n_outputs), src_ptr=yp)
+    fold_x_fill(ctx, dmo.create_sub_buffer[DT](n_outputs, n_rows * n_outputs), params.y, n_rows * n_outputs)
     var dy = ctx.enqueue_create_buffer[CLT](n_rows)
     log_launch_ctx(ctx, "rf_multi_row_ids")
     ctx.enqueue_function[rf_multi_row_ids_kernel](

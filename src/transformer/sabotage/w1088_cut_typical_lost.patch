@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_rules.mojo b/transformer/generation_rules.mojo
+--- a/transformer/generation_rules.mojo
++++ b/transformer/generation_rules.mojo
+@@ -431,7 +431,7 @@
+     var maximum = logits[unsafe_offset=r * v + sampling_rank_id(ids, r, 0, lp)]
+     var first = 0
+     var last = count
+-    if typical < 1:
++    if typical < 0:  # SABOTAGE w1088-cut-typical-lost
+         var cut = _typical_cut(logits, ids, work, second, b, v, r, lp, maximum, temperature, typical, last)
+         first = cut[0]
+         last = cut[1]

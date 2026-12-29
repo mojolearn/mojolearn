@@ -353,12 +353,12 @@ struct AbsDeviceFit(Movable):
     var cand: DeviceBuffer[DType.int64]
     var colbest: DeviceBuffer[DType.int64]
 
-    def __init__(out self, ctx: DeviceContext, var params: AbsParams, y: AF, var yv: DeviceBuffer[DType.float32],
+    def __init__(out self, ctx: DeviceContext, var params: AbsParams, var yv: DeviceBuffer[DType.float32],
                  w: DeviceBuffer[DType.float32], var codes: DeviceBuffer[DType.int32],
                  var x: DeviceBuffer[DType.float32], var nbins: DeviceBuffer[DType.int32],
                  var quantiles: List[Float32], q_stride: Int, var cst: List[Int32]) raises:
-        """`yv` the fit's rows x n_out targets on the device and `y` the same words on the host (the medians' values
-        are read there, a few a node); `w` the rows' weights (read only when they enter the criterion); `codes`
+        """`yv` the fit's rows x n_out targets, on the device alone (the medians' values come home in the nodes'
+        detail words); `w` the rows' weights (read only when they enter the criterion); `codes`
         (columns x rows bins, column-major) for the binned splitter or `x` (column-major) for the drawn-threshold
         one, the other a one-word buffer. The fixed point is chosen (one scan launch each of the targets and the
         weights, two words read back) and every row quantized by one launch."""
@@ -392,7 +392,7 @@ struct AbsDeviceFit(Movable):
         self.yq = yq^  # moved after the wait that ended the launch writing them
         self.wq = wq^
         self.cst = constraints^
-        self.grower = AbsGrower(params^, scales, cst^, quantiles^, q_stride, y)
+        self.grower = AbsGrower(params^, scales, cst^, quantiles^, q_stride)
         self.slots = 1
         self.flipped = False
         self.x = x^

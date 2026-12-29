@@ -5,13 +5,7 @@ admission for the linear unit's families (StandardScaler / MinMaxScaler's X; Log
 coordinate-descent and LinearSVM families' y and weights), moved here unchanged. Reached through core/seam_admit.mojo:
 the direct calls in the single library, the linear unit's entry in a split build (`member_admit_linear_answer`, called
 by the unit root's `_seam`). Family code (the linear unit's). Once per public call, never per row."""
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT, MEMBER_F32
-from core.host_finite_scan import host_all_finite_f32
-from core.member_admit_words import member_value_error_finite
-
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-#: glm/linear_svm_member.mojo LINEAR_SVM_MEMBER_SVR (restated: this module does not import the member)
-comptime _LINEAR_SVR = 1
+from core.member_abi import MemberMatrix, MEMBER_OP_FIT
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
     MEMBER_FAMILY_LINEAR_SVM,
@@ -36,17 +30,7 @@ def linear_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x
     """`member_host_admit`: the linear-model families' y, the scalers' y and finite parts."""
     if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
             or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
-        linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, y)
-        if (family == MEMBER_FAMILY_LINEAR_SVM and kind == _LINEAR_SVR and operation == MEMBER_OP_FIT
-                and y.dense_host(MEMBER_F32)
-                and not host_all_finite_f32(_F32P(unsafe_from_address=y.data), y.rows * y.cols)):
-            # LinearSVR's targets (lane w1090c): its QN entry tests X's words and never y's (glm/linear_models_admit.mojo
-            # module note), so a NaN target was fitted on a host y while a y lent in a device slot was refused at the
-            # door (core/member_handed_y.mojo `handed_targets`). One rule now, scikit-learn's: refused in its words, X
-            # first when it is not finite either. One parallel pass over y a LinearSVR fit; nothing for another kind
-            if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-                raise Error(member_value_error_finite(est, "X"))
-            raise Error(member_value_error_finite(est, "y"))
+        linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, x, y, est)
         return
     if family == MEMBER_FAMILY_SCALER:
         # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body)

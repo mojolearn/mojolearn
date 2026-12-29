@@ -228,7 +228,7 @@ from neighbors.metric_space import (
     MSPACE_FORM_MISSING_V, MSPACE_FORM_MISSING_VI, MSPACE_FORM_W, MSPACE_FORM_VI,
 )
 from neighbors.metric_params_schema import metric_params_packed
-from neighbors.neighbors_entry_table import nb_metric_space_call
+from neighbors.neighbors_entry_table import nb_code_counts_call, nb_metric_space_call
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
@@ -953,8 +953,9 @@ def _release_index(slot: _SlotPtr):
 
 
 # ---------------------------------------------------------------- THE FIT ON THE DEVICE (lane w1090)
-# KNeighborsClassifier and KNeighborsRegressor searched by brute force, given X, or X and a one-column y, in hand-off
-# slots. The slots are the caller's and end with the call, and a k-NN state reads its rows at every later query, so the fit
+# KNeighborsClassifier, KNeighborsRegressor and (lane w1090d) the two radius estimators searched by brute force, given X,
+# or X and a one-column y, in hand-off slots. The slots are the caller's and end with the call, and such a state reads its
+# rows at every later query, so the fit
 # copies each into a slot of the state's own, device to device, and `points_addr` / `targets_addr` hold their fold words:
 # the resident index and the vote read them there (neighbors/resident_index.mojo, neighbors/estimator.mojo, `fold_x_fill`).
 # What reads the rows on the host brings them home once, counted (`_kept_home`): a save, `_fit_X`, a tree, the family
@@ -1040,9 +1041,15 @@ def _kept_before(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _kept_drop(slot)
         return
     if ((operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA)
-            and (call[].flags & MEMBER_FAMILY_QUERY) == 0
-            and _search_kind(slot, slot[].k, call[].x.rows) == NEIGHBOR_ALGORITHM_BRUTE):
-        return
+            and (call[].flags & MEMBER_FAMILY_QUERY) == 0):
+        # (lane w1090d: a radius estimator by its own search's rule; its X=None queries the fitted rows)
+        var kind: Int
+        if slot[].kind >= NB_KIND_RADIUS_CLASSIFIER:
+            kind = _radius_kind(slot, call[].x.rows if call[].x.given() else slot[].rows)
+        else:
+            kind = _search_kind(slot, slot[].k, call[].x.rows)
+        if kind == NEIGHBOR_ALGORITHM_BRUTE:
+            return
     if operation == MEMBER_OP_EXPORT:
         if (call[].flags & MEMBER_EXPORT_OWN) != 0:
             return  # (they are the state's own already)
@@ -1053,9 +1060,11 @@ def _kept_before(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 
 
 def _handed_fits(slot: _SlotPtr) -> Bool:
-    """Whether this state's fit takes X, and y, in a slot: a k-NN classifier or regressor by brute force ('auto' too, whose
-    tree, where the cost rule takes one, brings the rows home), on no fingerprint metric and with no metric_params."""
-    return (slot[].kind <= 1 and not _fp_state(slot) and slot[].space.form == MSPACE_FORM_NONE
+    """Whether this state's fit takes X, and y, in a slot: a k-NN or (lane w1090d) a radius classifier or regressor by
+    brute force ('auto' too, whose tree, where the cost rule takes one, brings the rows home), on no fingerprint metric and
+    with no metric_params."""
+    var voter = (slot[].kind <= 1 or slot[].kind == NB_KIND_RADIUS_CLASSIFIER or slot[].kind == NB_KIND_RADIUS_REGRESSOR)
+    return (voter and not _fp_state(slot) and slot[].space.form == MSPACE_FORM_NONE
             and (slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm == NEIGHBOR_ALGORITHM_AUTO))
 
 
@@ -1507,6 +1516,18 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _most_frequent_there(slot: _SlotPtr, call: _CallPtr, rows: Int, classes: Int) raises -> Int:
+    """`rn_most_frequent_code` of codes the state keeps in a slot (lane w1090d): the class with the most rows, the lowest
+    index on a tie, from the counts one launch makes there. Only the counts come home."""
+    var counts = List[Int32](length=max(classes, 1), fill=Int32(0))
+    nb_code_counts_call(call[].route.entry.call, slot[].targets_addr, Int(counts.unsafe_ptr()), rows, classes)
+    var best = 0
+    for c in range(1, len(counts)):  # small-loop(the classes, once per such fit)
+        if counts[c] > counts[best]:
+            best = c
+    return best
+
+
 def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raises:
     """THE MEMBER FORM's radius vote tables, once per fit of a RadiusNeighborsClassifier (lane M-NBR; the C-path
     form of bindings/radius_estimators_door.mojo `_class_tables` / `_outlier_tables`): the class values the vote
@@ -1529,8 +1550,12 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
     slot[].outlier_cols = List[Int](length=outputs, fill=-1)
     if slot[].outlier == 1:
         for j in range(outputs):  # driver-loop: over the outputs, one parallel histogram each
-            var code = rn_most_frequent_code(slot[].targets_addr + 4 * j * rows, rows,
-                                             slot[].class_off[j + 1] - slot[].class_off[j])
+            var classes = slot[].class_off[j + 1] - slot[].class_off[j]
+            var code: Int
+            if slot[].kept_y >= 0:  # (lane w1090d: one output's codes, in the state's own slot)
+                code = _most_frequent_there(slot, call, rows, classes)
+            else:
+                code = rn_most_frequent_code(slot[].targets_addr + 4 * j * rows, rows, classes)
             slot[].outlier_values[j] = Int32(code)
             slot[].outlier_cols[j] = code
     elif slot[].outlier == 2:
@@ -3826,20 +3851,20 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
         # A hand-off dst (lane w1041; `MemberHandedDst` there): the votes leave their values or probabilities in it
         var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
+        # (lane w1090, THE FIT ON THE DEVICE above) a brute-force search over X's own rows, by its one test
+        # `_handed_fits`: the entry reads a fit's slot by the same rule
+        var fits = (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT) if handed != 0 and _handed_fits(kind) else 0
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
             if kind[].regressor:
                 # lane AUDIT-P3-M-NBR: the member form's predict leaves scikit-learn's "predicting NaN" notice
-                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed
+                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed | fits
             # lane doors-meta D4: the classifier's member form leaves scikit-learn's "Outlier label ... is not in
             # training classes" notice (MEMBER_NOTICE_RADIUS_OUTLIER)
-            return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed
+            return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed | fits
         # (one output: the vote is the first largest of predict_proba's words, neighbors/impl/selection/knn.mojo
         # `class_vote_kernel`; a class absent from the fitted rows has probability 0 and is never voted)
         var voted = MEMBER_CODES_OF_PROBA if not kind[].regressor and kind[].outputs == 1 and not kind[].fp else 0
-        # (lane w1090, THE FIT ON THE DEVICE above) a brute-force search over X's own rows, by its one test
-        # `_handed_fits`: the entry reads a fit's slot by the same rule
-        var fits = (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT) if handed != 0 and _handed_fits(kind) else 0
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed | voted | fits
     if operation == MEMBER_OP_NEW:
         # Six words, or the member form's eight and more (word 6 negative, below).

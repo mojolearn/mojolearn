@@ -5,7 +5,7 @@ classdef ETS < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     season_length: Number of observations per season; must be greater than 1 for a seasonal model and at most 58 (int, default 1).
+%     season_length: Number of observations per season; must be greater than 1 for a seasonal model (int, default 1).
 %     model: Three letters: error (``A``/``M``), trend (``N``/``A``/``M``) and season (``N``/``A``/``M``), additive, multiplicative or none. ``Z`` in any place chooses that component for each series on its own: every admissible model is fitted and the one with the smallest corrected Akaike criterion (AICc) kept, the earlier in the order A, M (errors), N, A (trends), N, A, M (seasons), damped before undamped where two are equal; ``model_`` names it. A multiplicative trend goes with multiplicative errors and is tried only when asked for by its letter; a series of one repeated value keeps ETS(A,N,N) when a component is chosen, and when it is too short, or not positive, for the model stated (any other such series is refused) (str, default "AAN").
 %     damped: Damp the trend. Requires a trend (``model[1]`` not ``N``; a trend chosen by ``Z`` is then never none). None fits both a damped and an undamped trend and keeps the better for each series, as ``Z`` does. With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N) (bool|None, default true).
 %     phi: Fix the damping parameter; None estimates it (float|None, default null).

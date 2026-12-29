@@ -9658,7 +9658,7 @@ func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
 
 var fnAdaptersH5adWriteH5ad = &function{path: "adapters.h5ad.write_h5ad"}
 
-// AdaptersH5adWriteH5ad is adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+// AdaptersH5adWriteH5ad is adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4), compression='lzf' with h5py's faster LZF filter. Returns None.
 // Its options: AdaptersH5adWriteH5adFilepath, AdaptersH5adWriteH5adAdata, AdaptersH5adWriteH5adCompression, AdaptersH5adWriteH5adCompressionOpts, AdaptersH5adWriteH5adAsDense, AdaptersH5adWriteH5adConvertStringsToCategoricals, AdaptersH5adWriteH5adDatasetKwargs, AdaptersH5adWriteH5adUse, AdaptersH5adWriteH5adCompat.
 // It returns the function's outputs by name: .
 func AdaptersH5adWriteH5ad(opts ...Option) (Outputs, error) {
@@ -9671,7 +9671,7 @@ func AdaptersH5adWriteH5adFilepath(v string) Option { return With("filepath", St
 // AdaptersH5adWriteH5adAdata sets adata: The container to write (its arrays are written from its own buffers, never copied to be written). Required.
 func AdaptersH5adWriteH5adAdata(v Estimator) Option { return With("adata", Nested(v)) }
 
-// AdaptersH5adWriteH5adCompression sets compression: None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts. Default: None.
+// AdaptersH5adWriteH5adCompression sets compression: None (no compression), 'gzip' or 'lzf' (which takes no compression_opts). h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts. Default: None.
 func AdaptersH5adWriteH5adCompression(v string) Option { return With("compression", Str(v)) }
 
 // AdaptersH5adWriteH5adCompressionNone sets compression to None.
@@ -22583,7 +22583,7 @@ func McriskStressTestDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
 
-// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 // Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
 // It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 //
@@ -32258,16 +32258,18 @@ func ClipGradNormDeviceNone() Option { return With("device", None()) }
 
 var fnCrossEntropy = &function{path: "cross_entropy"}
 
-// CrossEntropy is cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-// Its arrays: input (F32); target (I32); weight (F32, nil: not given).
+// CrossEntropy is cross_entropy: Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p * log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
+// Its arrays: input (F32); target (I32/F32/F64); weight (F32, nil: not given).
 // Its options: CrossEntropySizeAverage, CrossEntropyIgnoreIndex, CrossEntropyReduce, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice.
 // It returns the function's outputs by name: loss (data), dlogits (data).
 //
 // Arrays:
 //   - input: (N, V) float32 logits (unnormalized class scores), torch's input.
-//   - target: (N,) integer class indices or ignore_index.
+//   - target: (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class
+//     probabilities of each row.
 //   - weight: (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its
-//     target's weight and 'mean' divides by the sum of the kept targets' weights.
+//     target's weight and 'mean' divides by the sum of the kept targets' weights (with class
+//     probabilities each class's term is scaled, and 'mean' divides by the rows).
 //
 // Outputs:
 //   - loss: A float64 scalar under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'.
@@ -32279,7 +32281,7 @@ func CrossEntropy(input Array, target Array, weight Array, opts ...Option) (Outp
 // CrossEntropySizeAverage sets size_average (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
 func CrossEntropySizeAverage(v Value) Option { return With("size_average", v) }
 
-// CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. Default: -100.
+// CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or more raises, as torch. Default: -100.
 func CrossEntropyIgnoreIndex(v int64) Option { return With("ignore_index", Int(v)) }
 
 // CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
@@ -32493,7 +32495,7 @@ var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 
 // OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule (or, with options={'bland': False}, the most negative reduced cost); 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 // Its arrays: c (F64); aUb (F64, nil: not given); bUb (F64, nil: not given); aEq (F64, nil: not given); bEq (F64, nil: not given); bounds (F64, nil: not given).
-// Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
+// Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogSimplexDualEdgeWeightStrategy, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
 // It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data), lower_marginals (data), upper_residual (data), upper_marginals (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data), digest_ (data), training_digest_ (data).
 //
 // Arrays:
@@ -32553,6 +32555,16 @@ func OptimizeLinprogX0(v Value) Option { return With("x0", v) }
 
 // OptimizeLinprogIntegrality sets integrality (int|array|None: give a Value, such as Int, Float, Str, Dict or None): scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far. Default: None.
 func OptimizeLinprogIntegrality(v Value) Option { return With("integrality", v) }
+
+// OptimizeLinprogSimplexDualEdgeWeightStrategy sets simplex_dual_edge_weight_strategy: scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None and 'steepest-devex' run the exact weights to the end: scipy's rule changes to devex when they become too costly or inexact, and here they are neither. The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method. One of 'dantzig', 'devex', 'steepest', 'steepest-devex'. Default: None.
+func OptimizeLinprogSimplexDualEdgeWeightStrategy(v string) Option {
+	return With("simplex_dual_edge_weight_strategy", Str(v))
+}
+
+// OptimizeLinprogSimplexDualEdgeWeightStrategyNone sets simplex_dual_edge_weight_strategy to None.
+func OptimizeLinprogSimplexDualEdgeWeightStrategyNone() Option {
+	return With("simplex_dual_edge_weight_strategy", None())
+}
 
 // OptimizeLinprogNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func OptimizeLinprogNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -32628,7 +32640,7 @@ func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 
-// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, or a *CSR, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); initialSimplex (F32, nil: not given); hessInitMatrix (F32, nil: not given); hessStrategy (F64, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeFactorizationMethod, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeHessExceptionStrategy, OptimizeMinimizeHessMinCurvature, OptimizeMinimizeHessMinDenominator, OptimizeMinimizeHessInitScale, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
 // It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), maxcv (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), allvecs (data), digest_ (data), training_digest_ (data).
@@ -37332,14 +37344,15 @@ func PharmacometricsVpcDeviceNone() Option { return With("device", None()) }
 var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}}
 
 // PharmacometricsNpde is pharmacometrics.npde: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
-// Its arrays: observed (F32); simulated (F32); ids (I32).
-// Its options: PharmacometricsNpdeDecorrMethod, PharmacometricsNpdeLloq, PharmacometricsNpdeCensMethod, PharmacometricsNpdeTies, PharmacometricsNpdeNumericMode, PharmacometricsNpdeDevice.
+// Its arrays: observed (F32); simulated (F32); ids (I32); ipred (F32, nil: not given).
+// Its options: PharmacometricsNpdeDecorrMethod, PharmacometricsNpdeLloq, PharmacometricsNpdeCensMethod, PharmacometricsNpdeTies, PharmacometricsNpdeRandomState, PharmacometricsNpdeNumericMode, PharmacometricsNpdeDevice.
 // It returns the function's outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array), npd_tests (array).
 //
 // Arrays:
 //   - observed: The observed values, one for each record.
 //   - simulated: The simulated values, one row for each replicate and one column for each record.
 //   - ids: The subject of each record.
+//   - ipred: The individual prediction of each record, which cens_method='ipred' needs.
 //
 // Outputs:
 //   - npde: Normalised prediction distribution errors; NaN for an observation below lloq (omitted,
@@ -37350,24 +37363,27 @@ var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []out
 //   - npde_tests: n, mean, variance, skewness, kurtosis, t_statistic, p_mean, p_variance,
 //     w_statistic, p_normality, p_global of npde (Python: a dict of floats by those names).
 //   - npd_tests: The same eleven values of npd.
-func PharmacometricsNpde(observed Array, simulated Array, ids Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsNpde.call([]fnArray{{"observed", observed, 1}, {"simulated", simulated, 2}, {"ids", ids, 1}}, opts)
+func PharmacometricsNpde(observed Array, simulated Array, ids Array, ipred Array, opts ...Option) (Outputs, error) {
+	return fnPharmacometricsNpde.call([]fnArray{{"observed", observed, 1}, {"simulated", simulated, 2}, {"ids", ids, 1}, {"ipred", ipred, 1}}, opts)
 }
 
-// PharmacometricsNpdeDecorrMethod sets decorr_method: 'cholesky' or 'inverse'. Default: 'cholesky'.
+// PharmacometricsNpdeDecorrMethod sets decorr_method: 'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix: the symmetric factor of the polar decomposition of the Cholesky factor is that square root. Default: 'cholesky'.
 func PharmacometricsNpdeDecorrMethod(v string) Option { return With("decorr_method", Str(v)) }
 
-// PharmacometricsNpdeLloq sets lloq: The lower limit of quantification; observations below it are omitted. Default: None.
+// PharmacometricsNpdeLloq sets lloq: The lower limit of quantification; cens_method says what an observation below it counts as. Default: None.
 func PharmacometricsNpdeLloq(v float64) Option { return With("lloq", Float(v)) }
 
 // PharmacometricsNpdeLloqNone sets lloq to None.
 func PharmacometricsNpdeLloqNone() Option { return With("lloq", None()) }
 
-// PharmacometricsNpdeCensMethod sets cens_method: 'omit'. Default: 'omit'.
+// PharmacometricsNpdeCensMethod sets cens_method: What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction; 'ppred', the mean of its simulated values; 'fix', lloq. Default: 'omit'.
 func PharmacometricsNpdeCensMethod(v string) Option { return With("cens_method", Str(v)) }
 
-// PharmacometricsNpdeTies sets ties: True (an exact bool). Default: True.
+// PharmacometricsNpdeTies sets ties: True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between that and the next, so that no two are tied. Default: True.
 func PharmacometricsNpdeTies(v bool) Option { return With("ties", Bool(v)) }
+
+// PharmacometricsNpdeRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func PharmacometricsNpdeRandomState(v Value) Option { return With("random_state", v) }
 
 // PharmacometricsNpdeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func PharmacometricsNpdeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -40430,7 +40446,7 @@ func SignalDwt(data Array, opts ...Option) (Outputs, error) {
 	return fnSignalDwt.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// SignalDwtWavelet sets wavelet: The wavelet's name: haar, db1 .. db8, sym2, sym3. Required.
+// SignalDwtWavelet sets wavelet: The wavelet's name: haar, db1 to db38, sym2 to sym20, coif1 to coif17, bior and rbio 1.1, 1.3, 1.5, 2.2, 2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5 and 6.8 (bior2.2, rbio4.4). Required.
 func SignalDwtWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalDwtMode sets mode: How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect', 'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two samples) or 'periodization' (periodic, with ceil(n / 2) coefficients). One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
@@ -41838,7 +41854,7 @@ func SignalWhittakerHendersonDeviceNone() Option { return With("device", None())
 
 var fnSignalFirwin2d = &function{path: "signal.firwin_2d"}
 
-// SignalFirwin2d is signal.firwin_2d: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
+// SignalFirwin2d is signal.firwin_2d: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
 // Its options: SignalFirwin2dHsize, SignalFirwin2dWindow, SignalFirwin2dFc, SignalFirwin2dFs, SignalFirwin2dCircular, SignalFirwin2dPassZero, SignalFirwin2dScale, SignalFirwin2dDevice.
 // It returns the function's outputs by name: taps (data).
 //
@@ -41851,7 +41867,7 @@ func SignalFirwin2d(opts ...Option) (Outputs, error) {
 // SignalFirwin2dHsize sets hsize (list|tuple: give a Value, such as Int, Float, Str, Dict or None): The taps of each dimension. Required.
 func SignalFirwin2dHsize(v Value) Option { return With("hsize", v) }
 
-// SignalFirwin2dWindow sets window (str|tuple: give a Value, such as Int, Float, Str, Dict or None): Two window names, or (circular) one window: a name, or (name, *parameters). Required.
+// SignalFirwin2dWindow sets window (str|tuple: give a Value, such as Int, Float, Str, Dict or None): Two windows, or (circular) one: each a name, or (name, *parameters). Required.
 func SignalFirwin2dWindow(v Value) Option { return With("window", v) }
 
 // SignalFirwin2dFc sets fc (float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The cutoff, or the band edges, in fs's units. Default: None.
@@ -75760,19 +75776,21 @@ func StatsDensityNnlfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsDensityFit = &function{path: "stats.density_fit"}
 
-// StatsDensityFit is stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
-// Its arrays: data (F64); args (F64, nil: not given).
+// StatsDensityFit is stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+// Its arrays: data (F64); args (F64, nil: not given); fargs (F64, nil: not given).
 // Its options: StatsDensityFitDensity, StatsDensityFitF0, StatsDensityFitF1, StatsDensityFitF2, StatsDensityFitFloc, StatsDensityFitFscale, StatsDensityFitLoc, StatsDensityFitScale, StatsDensityFitMethod, StatsDensityFitA, StatsDensityFitB, StatsDensityFitDevice.
 // It returns the function's outputs by name: parameters (data).
 //
 // Arrays:
 //   - data: The sample, read as one.
 //   - args: Where the search starts for the first shape parameters; the others start at 1.
+//   - fargs: The first shape parameters held at these values, NaN for one that is searched: SciPy's
+//     f0, f1, f2, f3, .. as one array, for a density of many.
 //
 // Outputs:
 //   - parameters: The shape parameters, loc and scale.
-func StatsDensityFit(data Array, args Array, opts ...Option) (Outputs, error) {
-	return fnStatsDensityFit.call([]fnArray{{"data", data, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+func StatsDensityFit(data Array, args Array, fargs Array, opts ...Option) (Outputs, error) {
+	return fnStatsDensityFit.call([]fnArray{{"data", data, rankAsGiven}, {"args", args, rankAsGiven}, {"fargs", fargs, rankAsGiven}}, opts)
 }
 
 // StatsDensityFitDensity sets density: The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy subclass writes as _pdf. It must integrate to 1 over the support. Default: None.

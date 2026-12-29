@@ -14,8 +14,8 @@ is handed, the same entry the estimator's own door
 
 THE FORECAST FORM (MEMBER_CAN_FORECAST): FIT reads the series in `y`, host
 float32, observations x series (one column per series); `x` must not be
-given (exogenous regressors are not implemented, as the estimator's own
-fit refuses them). PREDICT with `x` not given writes `dst` = horizon x
+given (the models have no exogenous part, as statsforecast's
+`uses_exog = False` says). PREDICT with `x` not given writes `dst` = horizon x
 series float32: `dst.rows` is the horizon h.
 
 KINDS: 0 theta (AutoTheta and its four fixed-model classes); 1 ETS (ETS; DampedETS, ETS(A,Ad,N), is
@@ -464,8 +464,11 @@ from core.member_refusals import member_whole_views as _whole
 
 
 def _no_exog(call: _CallP, estimator: String) raises:
+    """These models have no exogenous part (statsforecast declares them `uses_exog = False` and never reads the X it is
+    given): a given X is refused, never ignored."""
     if call[].x.rows > 0:
-        raise Error("NotImplementedError: " + estimator + ": exogenous regressors are not implemented")
+        raise Error("ValueError: " + estimator + ": the model has no exogenous part, so X would change nothing: give X=None"
+            + " (ARIMA, VAR and GARCH take exogenous regressors)")
 
 
 # _transpose: deleted by lane dedup-core (2026-12-10); the one body is core/host_column.mojo `host_transpose_f32`,

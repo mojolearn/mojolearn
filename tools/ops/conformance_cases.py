@@ -643,6 +643,14 @@ def _array_keywords(m):
     return {p.get("name") for p in (m or {}).get("params") or [] if isinstance(p, dict) and p.get("array_block")}
 
 
+def tuple_keywords(m):
+    """{keyword: its items} of the fit keywords of `m` whose value is a tuple of arrays (GradientBoosting's
+    eval_set=(X_eval, y_eval)): given as one array an item, one behind the other under the one key, at most so many. The
+    one rule, of the schema's rows and the manifest's (gen_member_schema.py, check_verify_test_words.py)."""
+    return {p["name"]: p["tuple_items"] for p in (m or {}).get("params") or []
+            if isinstance(p, dict) and p.get("array_block") and _is_int(p.get("tuple_items"))}
+
+
 def _forwarded(case, on, m, man):
     """(value keywords, array keywords) that the method `m` of the state `on` hands on to the estimators it holds, for
     a method whose manifest row says so ("fit_keywords_of": RFE.fit(X, y, group_id=...) over a ranking booster), each
@@ -4374,7 +4382,8 @@ def _session_tensor(world, state, name, calls, op, p=None, array=None):
         # (2026-12-15: a scatter's src is the data scattered, floats: "scatter: src must be a floating-point tensor",
         # "scatter_add: x and src must be floating-point tensors"; src is an edge index of the graph ops only)
         ints = (name in INDEX_TENSORS and not (name == "src" and "scatter" in op)) or (
-            name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
+            name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS)) or (
+            name == "input" and op == "embedding_bag")  # (lane w1088: torch's name for the ids)
         # (w319: an integer tensor is made with Session.ids, as the ops require: "index must be an integer tensor
         # made with Session.ids" (scatter*, segment_*, nn_conv's src, nll_loss's target); Session.tensor of int64 was
         # refused)

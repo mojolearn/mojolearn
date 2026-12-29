@@ -11,6 +11,7 @@ is the host column."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.soft_f64 import sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add
 from xtrees.oob import E64_THREADS, limb_reduce_kernel, round_kernel
@@ -80,9 +81,9 @@ def gb_oob_curve_device(ctx: DeviceContext, mut d_staged: DeviceBuffer[DType.flo
     var flags = ctx.enqueue_create_buffer[DType.int32](E64_FLAGS)
     var words = ctx.enqueue_create_buffer[DType.uint64](2 * (stages + 1))
     flags.enqueue_fill(Int32(0))
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=y))
+    fold_x_fill(ctx, d_y, y, n)  # (lane w1090d: a host address, or the fit's targets in a slot)
     if w != 0:
-        ctx.enqueue_copy(dst_buf=d_w, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w))
+        fold_x_fill(ctx, d_w, w, n)  # (audit w1090da: the same)
     # a Huber fit's residuals and its quantile's work lists (one word and none for any other loss)
     var huber = loss == GB_OOB_HUBER
     var residuals = ctx.enqueue_create_buffer[DType.float32](n if huber else 1)

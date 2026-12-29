@@ -12,10 +12,8 @@ Restored 2026-11-09 (integration lane i2-integrate-seven) from 0ce88411d3 as
 the DEFAULT route of `mlp_inference_sessions` and
 `SmallMLPTrainer.predict_sessions`: lane m2-neural-leftovers had replaced it
 with one packed forward of the small-MLP program without a measurement
-against it. The packed program forward is the A/B arm
--D MOJOLEARN_MLP_SESSIONS_PACKED (bindings/training_extra_native_door.mojo,
-bindings/small_mlp_native.mojo); RUN OWED: mlp-infer sessions, NVIDIA + AMD.
-The pack arm that lived here (MOJOLEARN_NN64_SESSION_PACK, never measured,
+against it. The packed program forward (MOJOLEARN_MLP_SESSIONS_PACKED) is
+deleted, its tombstone in autograd/small_mlp_program.mojo. The pack arm that lived here (MOJOLEARN_NN64_SESSION_PACK, never measured,
 default off) stays removed. The bias launches are `_mlp_kernel`'s body
 (autograd/small_mlp_cells.mojo small_mlp_cell, restored by lane r1), so the
 words are 0.8.66's.
