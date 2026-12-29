@@ -5518,6 +5518,80 @@ def model_forward_train[E: Exec](
     return N * O
 
 
+def model_backward_input[E: Exec](
+    mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, G: FP, dst: FP, transform: Int, train: Bool, seed: UInt64,
+    step: Int,
+) raises -> Int:
+    """dst (N, n_inputs) = the gradient with respect to X of the sum of G times the model's output on X (lane w1106i,
+    Sequential.backward): the forward is the one the caller names, and the backward the fit's own rules, seeded with G. `train`
+    False: model_predict's inference forward, with its transform (OUT_RAW; OUT_SOFTMAX; OUT_PROBA2, whose G has the two columns
+    of [1 - p, p]), in the same row chunks; True: model_forward_train's, one batch, its masks keyed by `seed` and `step` and
+    its batch norms on the batch. The parameters are read; their gradients are the training step's, and are not kept here."""
+    if N < 1 or N >= MODEL_MAX_ROWS:
+        raise Error("model backward: the number of samples must be between 1 and 2^24 - 1")
+    if transform != OUT_RAW and transform != OUT_SOFTMAX and transform != OUT_PROBA2:
+        raise Error("model backward: unknown output transform " + String(transform))
+    comptime if not HAS_DROPOUT:
+        if train and spec.has_dropout():
+            raise Error("model backward: Dropout is not available in this build")
+    var D = spec.n_inputs
+    var O = spec.out_features()
+    if X.rows != N or X.cols != D:
+        raise Error("model backward: X must be (n_samples, " + String(D) + ")")
+    var pair = transform == OUT_PROBA2
+    if pair and O != 1:
+        raise Error("model backward: binary probabilities need a model with one output")
+    var W = 2 if pair else O
+    var dX = ex.alloc(N * D)
+    upload_cast(ex, dX, X)
+    var dG = ex.alloc(N * W)
+    ex.upload(dG, G, N * W)
+    var dgx = ex.alloc(N * D)
+    var P = ex.alloc(spec.n_params)
+    ex.upload(P, Pin, spec.n_params)
+    var Gr = ex.alloc(spec.n_params) if train else P  # (an inference forward records no parameter's gradient)
+    var turn = dummy_ptr()
+    if pair:  # d(sum G [1 - p, p]) / dp = G1 - G0: the rows times (-1, 1)
+        turn = ex.alloc(2)
+        _fill(ex, turn, 1, Float32(-1))
+        _fill(ex, turn.unsafe_offset(1), 1, Float32(1))
+    var tape = Tape()
+    var topology = _ModelForwardTopology(spec)
+    var blocks = BlockKindRuntime()
+    var rules_scratch = 0
+    if spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, train)
+        rules_scratch = blocks.scratch_address()
+        topology.set_blocks(Int(MutPointer(to=blocks)))
+    var bs = N if train else predict_chunk_rows(spec, N, 4096)
+    var b0 = 0
+    while b0 < N:  # driver-loop: over row chunks (bounded tape scratch), as model_predict's
+        var B = bs if b0 + bs <= N else N - b0
+        tape.reset()
+        var x = tape.variable_into(ex, dX.unsafe_offset(b0 * D), dgx.unsafe_offset(b0 * D), B, D)
+        var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
+        if transform == OUT_SOFTMAX:
+            out = tape.softmax(ex, out)
+        elif pair:
+            out = tape.sigmoid(ex, out)
+        var g: Tensor
+        if pair:
+            var two = tape.variable(ex, dG.unsafe_offset(b0 * 2), B, 2, False)
+            g = tape.linear(ex, two, tape.variable(ex, turn, 2, 1, False))
+        else:
+            g = tape.variable(ex, dG.unsafe_offset(b0 * O), tape.rows(out), B * O // tape.rows(out), False)
+        if spec.version == SPEC2_VERSION:
+            tape.backward_with_rules(ex, out, g, ModelRules(rules_scratch))
+        else:
+            tape.backward_with_rules(ex, out, g, NeuralRules())
+        b0 += B
+    ex.sync()
+    ex.download(dst, dgx, N * D)
+    blocks.release(ex)  # (named here: the runtime lives past the last chunk's run)
+    tape.release(ex)
+    return N * D
+
+
 @always_inline
 def _answer_down[E: Exec](mut ex: E, src: FP, n: Int, dst: FP, to: Int) raises:
     """model_predict's `n` words to the host at `dst`, or into the hand-off slot `to` names (lane w1041)."""

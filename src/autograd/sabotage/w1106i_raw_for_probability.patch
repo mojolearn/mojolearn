@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
+--- a/autograd/member_rules_nets.mojo
++++ b/autograd/member_rules_nets.mojo
+@@ -272,3 +272,3 @@
+     if call.name.startswith("Sequential."):  # lane w1106i: which of the model's answers G is the gradient of
+-        text += String(", \"of\": \"") + String(call.name[byte=call.name.rfind(".") + 1:]) + "\""
++        text += String(", \"of\": \"forward\"")  # SABOTAGE w1106i-raw-for-probability (lane w1106i): the raw outputs' always
+     text += "}"

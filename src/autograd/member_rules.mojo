@@ -248,6 +248,7 @@ DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.t
 PatchExtractor.transform,PatchExtractor.fit_transform|stated||patch_size,max_patches|patches
 GaussianMixture.bic,GaussianMixture.aic|score|score_samples|covariance_type,#means_|criterion
 LayerNorm.call|net|X||as_x
+Sequential.forward,Sequential.predict,Sequential.predict_proba|net|grad_out,X||as_y
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics

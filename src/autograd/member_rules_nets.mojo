@@ -8,6 +8,7 @@ layer here: not a formula, only which of the class's arguments takes G.
   dX = X.backward(@state, G)          a layer whose forward kept what its backward reads
   dX = X.backward(@state, x, G)       a block whose backward is a function of its input and weights
   dX = G * input_grad                 Sequential.loss_and_grads(X, y, input_grad=True), which has the gradient already
+  dX = Sequential.backward(@state, X, G, of)   a model's forward, predict and predict_proba, `of` the one that ran (lane w1106i)
 
 A LINE of the table is: the methods | net | G's argument, then x's where the backward takes it | the construction parameters
 the rule reads | how G is laid out: `as_x` (the forward's answer has its input's shape, and the class takes G in it) or `as_y`.
@@ -82,12 +83,30 @@ decode_session
 session_info
 """
 
+#: a Sequential's methods that change none of what its backward reads (lane w1106i)
+comptime _MODEL_READS: StaticString = """
+backward
+loss_and_grads
+evaluate
+next_tokens
+predict_labels
+sliding_window_inference
+layers
+check
+state_dict
+parameters
+named_parameters
+save
+"""
+
 #: `member_net_mark`: the node's gradient reads the state at its backward; the node replaces what a backward reads
 comptime MEMBER_NET_NEEDS = 1
 comptime MEMBER_NET_REPLACES = 2
 #: the node is a keeping layer's `backward` that reads what a forward of the same graph kept (needs F1 of lane w914: one
 #: with no forward before it in its graph is refused by name, autograd/ops_api.mojo `_function_run`)
 comptime MEMBER_NET_AFTER = 4
+#: lane w1106i: the node changes a Sequential's weights, layers or mode, which its backward reads; the model keeps no words of it
+comptime MEMBER_NET_MOVES = 8
 
 
 def member_net_moved() -> String:
@@ -102,6 +121,11 @@ def member_net_mark(name: String, array_keys: List[String]) -> Int:
     var dot = name.rfind(".")
     if dot <= 0:
         return 0
+    if name.startswith("Sequential."):  # lane w1106i: a model keeps no call; its backward reads its weights, mode and step
+        var called = String("\n") + String(name[byte=dot + 1:]) + "\n"
+        if called == "\nforward\n" or called == "\npredict\n" or called == "\npredict_proba\n":
+            return MEMBER_NET_NEEDS
+        return 0 if String(_MODEL_READS).find(called) >= 0 else MEMBER_NET_MOVES
     var cls = String("\n") + String(name[byte=:dot]) + "\n"
     var method = String("\n") + String(name[byte=dot + 1:]) + "\n"
     var keeps = String(_KEEPS).find(cls) >= 0
@@ -155,9 +179,15 @@ def member_net_words(name: String) -> String:
     if name == "Sequential.loss_and_grads":
         return String(". It answers the gradient with respect to X where it is asked: loss_and_grads(X, y, input_grad=True); "
                       + "y and the lengths have none")
-    if name.startswith("Sequential."):
-        return String(". A Sequential has no backward of a given gradient: loss_and_grads(X, y, input_grad=True) answers its "
-                      + "loss's gradient with respect to X, and the layers of mojolearn.nn, each a node, have theirs")
+    if name == "Sequential.sliding_window_inference":  # lane w1106i
+        return String(". Its windows are the model's predict of parts of the volume, weighted and summed: each part taken by "
+                      + "the session's narrow, Sequential.predict as a node on it, and their weighted sum have the gradient")
+    if name.startswith("Sequential."):  # lane w1106i
+        return String(". Of a Sequential's methods, forward, predict (the values, not a classifier's labels) and "
+                      + "predict_proba have a gradient, of a float32 model made in the session, without `lengths`, `graph` "
+                      + "and `dtype`: Sequential.backward; and loss_and_grads(X, y, input_grad=True) answers its loss's. A "
+                      + "backward's own gradient is a second derivative: the session's operations, differentiated twice, "
+                      + "have it")
     if (member_net_mark(name, List[String]()) & MEMBER_NET_NEEDS) != 0:
         return String(". The layer's own backward serves the gradient with respect to its float input, of a call without "
                       + "`state` and without `lengths`")
@@ -238,7 +268,10 @@ def member_net_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) rai
     var text = String("{\"@state\": {\"@input\": 0}")
     if len(names) > 1:
         text += String(", \"") + names[1] + "\": {\"@input\": 1}"
-    text += String(", \"") + names[0] + "\": {\"@input\": " + String(len(args) - 1) + "}}"
+    text += String(", \"") + names[0] + "\": {\"@input\": " + String(len(args) - 1) + "}"
+    if call.name.startswith("Sequential."):  # lane w1106i: which of the model's answers G is the gradient of
+        text += String(", \"of\": \"") + String(call.name[byte=call.name.rfind(".") + 1:]) + "\""
+    text += "}"
     var words = fn_node_words(member_path(call, String("backward")), text)
     var back = r.backward.node(OPS_FUNCTION, args, words, List[Float32](), ShapeN.of(extents))
     var laid = member_shaped(r.backward, back, extents)  # (a class answers rows x width for an input of more axes)

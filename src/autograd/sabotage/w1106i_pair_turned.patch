@@ -1,0 +1,10 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -5555,4 +5555,4 @@
+         turn = ex.alloc(2)
+-        _fill(ex, turn, 1, Float32(-1))
+-        _fill(ex, turn.unsafe_offset(1), 1, Float32(1))
++        _fill(ex, turn, 1, Float32(1))  # SABOTAGE w1106i-pair-turned (lane w1106i): p in the place of 1 - p
++        _fill(ex, turn.unsafe_offset(1), 1, Float32(-1))
+     var tape = Tape()

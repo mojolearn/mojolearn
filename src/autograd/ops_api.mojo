@@ -208,7 +208,7 @@ from autograd.member_rules import fn_member_params, member_rule_word, member_rul
 # lane w914: a network layer's node, whose gradient is the layer's own backward over the same state
 from autograd.member_rules_nets import (
     member_net_mark, member_net_admits, member_net_moves, member_net_moved, MEMBER_NET_NEEDS, MEMBER_NET_REPLACES,
-    MEMBER_NET_AFTER,
+    MEMBER_NET_AFTER, MEMBER_NET_MOVES,
 )
 from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY, MEMBER_FIT_SETTINGS
 from autograd.rules_implicit_fit import (  # lane w1100
@@ -6641,6 +6641,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     made.member.rule_keys = fn_member_params(made.rule, made.keys, made.values)
             if made.member.kind == MEMBER_METHOD:  # lane w914: what the method has to do with a layer's kept values
                 made.member.net = member_net_mark(made.name, made.array_keys)
+                if made.member.state != 0 and made.name.startswith("Sequential."):
+                    made.member.net = 0  # lane w1106i: a model of the caller's own runs forward only, as it did
                 if made.member.net != 0 and made.member.state != 0:
                     # lane w998: a layer's backward reads what its forward kept in the state a record of the graph holds;
                     # a layer of the caller's own, held by the node's plan, has no such record
@@ -6777,6 +6779,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # ran the forward (MemberHeld.words, freed with the graph by member_release), no copy. Before, they
                 # ended when this function returned and the layer kept their address
                 swap(rec.member.words, lent.held)
+        elif (plan.member.net & MEMBER_NET_MOVES) != 0:  # lane w1106i: a model's weights or mode, no words of a call
+            self.fnn.replaced[rec.member.state] = rec.serial
         var serial = rec.serial
         var at = self.fnn.add_record(rec^)
         if (special & FN_SP_RETURNED) == 0:  # (the plan's one word)
