@@ -8597,9 +8597,9 @@ def _search_scope_end(scope: Int) -> String:
 def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit (`_fit_search_scoped`), given its y where the fit reads it (lane w1090e): a y in a hand-off
     slot stays there for a fit that runs so (`_search_y_stays`: `_fit_search_body` then hands the RUN the slot's word),
-    and comes home here, once and counted, for one that reads y on the host after all: row weights given to a search scored by its members'
-    own score (the weighted share is the member's own sum), a scorer of the other numeric mode. The call's view is put
-    back on every way out. ITS SAMPLE WEIGHTS the same way (lane w1090h; MEMBER_DEVICE_W_FIT, `_search_w_lent`): weights
+    and comes home here, once and counted, for one that reads y on the host after all: row weights given to a search
+    scored by its members' own score (the weighted share is the member's own sum), a scorer of the other numeric mode.
+    The call's view is put back on every way out. ITS SAMPLE WEIGHTS the same way (lane w1090h; MEMBER_DEVICE_W_FIT, `_search_w_lent`): weights
     in a hand-off slot stay there beside a y that stays, for a fit whose scores read them there (`_search_w_stays`:
     `_fit_search_body` hands the RUN their word), and come home here, once and counted, for any other. Two compares for
     a host y and host weights."""

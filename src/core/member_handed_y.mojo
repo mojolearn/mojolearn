@@ -20,7 +20,8 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, ME
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
     member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_handoff_new,
-    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
+    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks,
+    HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_labels import member_labels_encode

@@ -1842,9 +1842,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # search's y was lent from a device slot beside its X, and no row of it is read on the host. The int cv's folds are
     # written from the codes where they lie (`_int_folds`: the glue's fold writer copies the slot on the device); each
     # fold's train rows' targets are gathered there once, for every candidate (`_fold_targets_there`), a classifier's
-    # classes counted there and the codes of a fold that lacks one written there (and, lane w1090i, those of a fit that reads
-    # the label -1 as no label, or is of a frozen classifier that never saw a class of y: `kept`); each scored side's targets are gathered there once and
-    # every scorer's program reads that slot (the route's kept inputs, as an answer left on the device is read). The
+    # classes counted there and the codes of a fold that lacks one written there (and, lane w1090i, those of a fit that
+    # reads the label -1 as no label, or is of a frozen classifier that never saw a class of y: `kept`); each scored
+    # side's targets are gathered there once and every scorer's program reads that slot (the route's kept inputs, as an
+    # answer left on the device is read). The
     # caller hands one only to a search it can run so (ensemble/ensemble_member.mojo `_search_y_stays`): one column,
     # candidates that read y in a slot, scored on the device that holds it. `plan.fit_y`, where the fits read other codes
     # (`semi`), is a slot's word too, or 0 (made here, where the refit reads it). One compare for a host y.
