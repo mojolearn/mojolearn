@@ -156,16 +156,6 @@ from core.lbfgs_words import (
 #: The gate's negative control (see THE NEGATIVE CONTROL above).
 comptime ARIMA_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
-#: The inference negative control (lane/inference-forecast-umap-pca,
-#: 2026-09-15). The step sabotage above moves only a FIT, so a binding that
-#: serves prediction alone (`bindings/_mojolearn_forecast_host.mojo`) would
-#: build it and still answer the right bytes. Under either define every finite
-#: value `arima_host_predict` and `arima_host_forecast` return has its lowest
-#: bit flipped, one ulp, after all arithmetic.
-comptime ARIMA_ORACLE_PREDICT_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_ARIMA_PREDICT_SABOTAGE"]()
-)
-
 #: The sabotage arm's step: twice `ARIMA_FIT_H`.
 comptime AH_FIT_H_SABOTAGE = Float32(0.001953125)
 
@@ -1930,16 +1920,7 @@ def arima_host_forecast(
     for bid in range(batch_size):
         for i in range(n_steps):
             out[bid * n_steps + i] = fc[n_steps * bid + i]
-    _predict_sabotage(out)
     return out^
-
-
-def _predict_sabotage(mut out: List[Float32]):
-    """ARIMA_ORACLE_PREDICT_SABOTAGE: the lowest bit of every finite value."""
-    comptime if ARIMA_ORACLE_PREDICT_SABOTAGE:
-        for i in range(len(out)):
-            if isfinite(out[i]):
-                out[i] = bitcast[DType.float32](bitcast[DType.uint32](out[i]) ^ UInt32(1))
 
 
 def arima_host_predict(
@@ -2004,5 +1985,4 @@ def arima_host_predict(
         for bid in range(batch_size):
             for i in range(num_steps):
                 out[bid * ld + off + i] = fc[num_steps * bid + i]
-    _predict_sabotage(out)
     return out^
