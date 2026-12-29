@@ -37,6 +37,7 @@ from core.admitted_refusals import admitted_finite_wording
 from core.admitted_rows_plan import admitted_rows_shape
 from core.admitted_ids import admitted_codes_in_range
 from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_any_inf_f32  # lane w1101: a tree family's X with a NaN and no infinity
 from core.family_cast_impl import family_min_f32
 from core.member_abi import (
     MemberPlan, MemberMatrix, member_block_view,
@@ -139,7 +140,18 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
         iforest_public_lifecycle_pack.mojo:141 defers the public admission's scan, bindings/
         member_isolation_forest_boundary_door.mojo:480-486 skips the fit's), the image tests the rows it uploads.
     Cost: a compile-time False on the CPU column; on a GPU column one capability word of the family's entry (the
-    door's same read) per public call, in place of an O(rows x cols) host pass."""
+    door's same read) per public call, in place of an O(rows x cols) host pass.
+    MISSING VALUES (lane w1101): FOREST, TREE and EXTRA_TREES are deferred on EVERY column for fit, predict,
+    predict_proba and score: a tree fit takes a NaN in X as a missing value and a tree prediction sends one by the
+    model's missing sides, so "is X finite" is no longer the whole question and the member asks it where it can act
+    on the answer. The caller tells the member with MEMBER_X_UNTESTED (`member_host_x_flags`); the member makes the ONE
+    scan this admission made (ensemble/forest_member_run.mojo `_fit_x_test`, `_x_missing`: on the host where the
+    admission scanned, nowhere where its image or its resident route tests the words it uploads), refuses an infinity
+    in the public words and a NaN for the kinds that take none. No pass is added and none is repeated."""
+    if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
+            or plan.family == MEMBER_FAMILY_EXTRA_TREES):
+        return (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
+                or operation == MEMBER_OP_SCORE)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     if plan.family == MEMBER_FAMILY_LINEAR:
@@ -155,14 +167,8 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
         # (resolved once at its construction). Every other kind's fit keeps the door's host scan.
         return (operation == MEMBER_OP_FIT and plan.kind == 0
                 and (plan.route.flags & VARIANTS_CAP_DEVSCAN) != 0)
-    if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
-            or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-        # the forest entry's caps: the fit's XF_CAP_DEVICE_SCAN, a predict / predict_proba / score on the resident
-        # route (core/member_admit_trees.mojo `trees_x_deferred`, the trees unit's; the operations it reads are
-        # tested here first so no other operation asks)
-        if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
-                or operation == MEMBER_OP_SCORE):
-            return seam_x_deferred(plan, operation)
+    # (lane w1101) the forest families: answered above for every column (the member reads its own entry's caps and
+    # route where the admission read them through `seam_x_deferred`: one read a call, as before)
     return False
 
 
@@ -192,8 +198,11 @@ def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     every C call, deferred or not: their old public doors made the finite test after the state, width and row
     refusals (origin/main bindings/cluster_native_door.mojo `_reference_queries`, dbscan_door_run.mojo `dbscan_check_x`
     at fit, the KDE pack's query scan), so the member makes it there, in those words (core/reference_query_admit.mojo;
-    lane old-python-core r2 F11). An internal caller that admitted X sends no flag and pays nothing."""
-    if deferred and family == MEMBER_FAMILY_LINEAR:
+    lane old-python-core r2 F11). An internal caller that admitted X sends no flag and pays nothing.
+    The forests, Tree and ExtraTrees (lane w1101, `member_host_x_deferred`'s MISSING VALUES): MEMBER_X_UNTESTED under
+    every deferral, so the member makes the admission's one scan itself and reads a NaN as a missing value."""
+    if deferred and (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE
+                     or family == MEMBER_FAMILY_EXTRA_TREES):
         return MEMBER_X_UNTESTED
     if family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL:
         return MEMBER_X_UNTESTED
@@ -358,9 +367,15 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         var embedding = family == MEMBER_FAMILY_EXTRA_TREES and kind == 4
         if embedding and operation != MEMBER_OP_FIT:
             return
+        # (lane w1101) MISSING VALUES: the tree families take a NaN in X (a fit as a missing value where its kind does,
+        # a prediction by the model's missing sides) and no infinity; LINEAR and the embedding take neither. The scan is
+        # the one this branch made; the second test runs for an X that is not finite alone. (A caller that deferred X
+        # to the member, `member_host_x_deferred`, makes no scan here: every fit, predict and score through the door.)
+        var takes_nan = family != MEMBER_FAMILY_LINEAR and not embedding
         if not x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                 _F32P(unsafe_from_address=x.data), x.rows * x.cols):
-            raise Error(_value_error_finite(est, "X"))
+            if not takes_nan or host_any_inf_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+                raise Error(_value_error_finite(est, "X"))
         if operation != MEMBER_OP_FIT:
             return
         if embedding:
@@ -376,7 +391,9 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
             # path only it is scanned first (bindings/member_linear_boundary_door.mojo, the same rule)
             if x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                     _F32P(unsafe_from_address=x.data), x.rows * x.cols):
-                raise Error(_value_error_finite(est, "X"))
+                # (lane w1101) a tree family's X with a NaN and no infinity is not refused before y: it is taken
+                if not takes_nan or host_any_inf_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+                    raise Error(_value_error_finite(est, "X"))
             raise Error(_value_error_finite(est, "y"))
         if weights.given():
             member_host_admit_weights(family, kind, weights, x.rows)

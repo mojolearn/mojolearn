@@ -42,17 +42,22 @@ from ensemble.missing_side import MISSING_ALL_LEFT, missing_is
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-def missing_x_holds(view: MemberMatrix) raises -> Bool:
-    """Whether a dense host float32 X holds a missing value: False when every word is finite (one parallel scan, the
-    scan an admission makes), True when it holds a NaN and no infinity (one more scan of such an X alone); an infinity
-    is refused in scikit-learn's words."""
+comptime MISSING_X_FINITE = 0
+comptime MISSING_X_NAN = 1
+comptime MISSING_X_INFINITE = 2
+
+
+def missing_x_state(view: MemberMatrix) -> Int:
+    """What a dense host float32 X holds: MISSING_X_FINITE when every word is finite (one parallel scan, the scan an
+    admission makes), MISSING_X_NAN when it holds a NaN and no infinity, MISSING_X_INFINITE when it holds an infinity
+    (one more scan, of an X that is not finite alone). The caller refuses in its own words."""
     var n = view.rows * view.cols
     var words = _F32P(unsafe_from_address=view.data)
     if host_all_finite_f32(words, n):
-        return False
+        return MISSING_X_FINITE
     if host_any_inf_f32(words, n):
-        raise Error("ValueError: Input X contains infinity or a value too large for dtype('float32').")
-    return True
+        return MISSING_X_INFINITE
+    return MISSING_X_NAN
 
 
 def missing_sides_from_counts(offsets: List[Int32], left: List[Int32], counts: List[Int32]) raises -> List[UInt8]:
@@ -108,10 +113,11 @@ def missing_twin_columns(colid: List[Int32], left: List[Int32], mut quesval: Lis
     return twin^
 
 
-def missing_widen_rows(src: Int, index: Int, rows: Int, cols: Int, blocks: Int, dst: Int):
-    """The widened X (module note) of `rows` float32 rows x `cols` at `src` (row-major; under `index`, nonzero, the
-    address of the rows' int64 numbers in the whole X) into `dst`, rows x `blocks * cols` row-major, `blocks` 2 (A and
-    B) or 3 (C too). Row tasks across the host's cores; one read of every word."""
+def missing_widen_rows(src: Int, index: Int, rows: Int, cols: Int, blocks: Int, row_major: Bool, dst: Int):
+    """The widened X (module note) of `rows` float32 rows x `cols` at `src` into `dst`, rows x `blocks * cols`
+    row-major, `blocks` 2 (A and B) or 3 (C too). `src` is row-major (under `index`, nonzero, the address of the
+    rows' int64 numbers in the whole X) or, `row_major` False, the column-major words of exactly these rows (no
+    index). Row tasks across the host's cores; one read of every word."""
     var tasks = host_predict_task_count_work(rows, rows * cols * blocks)
     var chunk = host_predict_chunk(rows, tasks)
     var source = _F32P(unsafe_from_address=src)
@@ -120,13 +126,13 @@ def missing_widen_rows(src: Int, index: Int, rows: Int, cols: Int, blocks: Int, 
     var width = blocks * cols
 
     def task(unit: Int) {imm source, imm target, imm ids, imm index, imm chunk, imm rows, imm cols, imm blocks,
-                         imm width}:
+                         imm width, imm row_major}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var r = i
             if index != 0:
                 r = Int(ids[unsafe_offset=i])
             for c in range(cols):  # native data loop (one row's columns)
-                var value = source[unsafe_offset=r * cols + c]
+                var value = source[unsafe_offset=(r * cols + c) if row_major else (c * rows + r)]
                 var gone = missing_is(value)
                 target[unsafe_offset=i * width + c] = MISSING_ALL_LEFT if gone else value
                 target[unsafe_offset=i * width + cols + c] = -MISSING_ALL_LEFT if gone else value

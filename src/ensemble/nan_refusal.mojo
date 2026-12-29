@@ -7,10 +7,14 @@
 neither host threads nor device code into the importer."""
 
 comptime RF_NAN_REFUSAL = (
-    "X contains NaN; the forest has no missing-value arm (a NaN bins left"
-    " but partitions right, and the fit would not terminate)"
+    "X contains NaN, and this fit takes no missing values (criterion='absolute_error', several outputs, a survival"
+    " forest, or a fit route with no missing-value form). RandomForestClassifier, RandomForestRegressor,"
+    " DecisionTreeClassifier and DecisionTreeRegressor (splitter='best', one output, any criterion but"
+    " 'absolute_error') take NaN as a missing value; otherwise impute the missing values before the fit"
 )
-"""The RandomForest builders' NaN refusal, host and GPU bindings alike."""
+"""The NaN refusal of the tree fits that have no missing-value form (lane w1101: the binned builder takes a NaN,
+ensemble/missing_side.mojo; the absolute-error growers, the survival forest and the multi-output regressor's entry
+refuse one in these words), host and GPU bindings alike."""
 
 comptime RF_NONFINITE_REFUSAL = (
     "X contains NaN or infinity; the forest has no missing-value arm"

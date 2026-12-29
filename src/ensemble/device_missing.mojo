@@ -14,19 +14,21 @@ arm), so:
   * `forest_refuse_infinity` runs it for the other arm ONLY after that arm's NaN scan found a NaN: a fit without a NaN
     launches nothing here.
 
-`missing_infinity_refusal` is scikit-learn's own sentence, the one text every column raises."""
+`missing_infinity_refusal` is the entries' one non-finite text, which the doors map to the public words."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.memory import bitcast
+from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
 
 comptime MISSING_SCAN_TPB = 256
 comptime MISSING_SCAN_MAX_BLOCKS = 4096
 
 
 def missing_infinity_refusal() -> String:
-    """scikit-learn's refusal of an infinite element where NaN is allowed (`sklearn/utils/validation.py`
-    `_assert_all_finite_element_wise`, allow_nan=True)."""
-    return "ValueError: Input X contains infinity or a value too large for dtype('float32')."
+    """The refusal of an infinity in the X of a fit that takes NaN: the forest entries' one non-finite text
+    (ensemble/nan_refusal.mojo RF_NONFINITE_REFUSAL), which every door already maps to the public words
+    "Input X contains NaN or infinity (<estimator>)." (core/admitted_refusals.mojo `admitted_entry_nonfinite`)."""
+    return String(RF_NONFINITE_REFUSAL)
 
 
 def forest_missing_scan_kernel(

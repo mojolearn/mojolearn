@@ -31,6 +31,24 @@ The word is decoded where a tree node is made (`missing_column`, `missing_goes_l
 No GPU import and no state: the device kernels, the host column and the forest member read the same bodies."""
 from std.memory import bitcast
 
+#: WHICH FITS TAKE A NaN, by the forest member's layout (ensemble/forest_member_run.mojo `_takes_missing`,
+#: ensemble/missing_rows.mojo `member_takes_missing`): the RF layout (RandomForestClassifier / Regressor and
+#: DecisionTreeClassifier / Regressor with splitter='best', the binned builder: one output, every criterion but
+#: 'absolute_error', with or without sample weights, depth-wise or best-first, pruned or not), and not the ExtraTrees
+#: layout (ExtraTreesClassifier / Regressor, ExtraTreeClassifier / Regressor, DecisionTree* with splitter='random'),
+#: whose random-threshold builder has no missing-aware form: its fit refuses a NaN in the words below. The RF layout's
+#: fits on several outputs, with criterion='absolute_error' or with monotonic_cst are refused by their image entries
+#: (ensemble/nan_refusal.mojo RF_NAN_REFUSAL; ensemble/randomforest.mojo `fit_forest_prepared`).
+comptime FOREST_MISSING_RF = True
+comptime FOREST_MISSING_ET = False
+#: the tail of every refusal of a NaN by a tree fit that takes none: the estimators that do
+comptime FOREST_MISSING_TAKEN = (
+    "RandomForestClassifier, RandomForestRegressor, DecisionTreeClassifier and DecisionTreeRegressor (splitter='best',"
+    " one output, any criterion but 'absolute_error', no monotonic_cst), the bagging estimators over them and the"
+    " histogram gradient boosting estimators take NaN as a missing value; otherwise impute the missing values"
+    " (SimpleImputer) before this estimator"
+)
+
 comptime MISSING_SIDE_LEFT = 0
 comptime MISSING_SIDE_RIGHT = 1
 comptime MISSING_SIDE_NONE = 2
