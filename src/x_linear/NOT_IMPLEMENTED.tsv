@@ -3,7 +3,7 @@
 # their_thing	status	why / where it would go
 _sgd_fast.pyx.tp SequentialDataset.shuffle (MT19937)	replaced	splitmix64 Fisher-Yates (x_decomp/ops.mojo); quality parity, not bit parity
 glm.py default solver word 'lbfgs'	default differs	both words run their own algorithm (x_linear/glm_lbfgs.mojo, glm.mojo); the default word is 'newton-cholesky', the route these estimators always ran (lane w749b; docs/plans/OPEN_WORK_0.9.2.md section H)
-TweedieRegressor power<0 or 0<power<1, identity link with power>0	refused at the API	pass 2
+glm.py HalfTweedieLossIdentity where the linear predictor is not above 0 (a power other than 0)	differs	no step is accepted there (x_linear/glm.mojo `_unit`); theirs evaluates a power of a negative number, NaN or, for a whole power, a value without a meaning
 _huber.py L-BFGS-B with sigma >= 10*eps bound	replaced	sigma = exp(s), unconstrained L-BFGS (x_linear/lbfgs.mojo); same minimizer
 _bayes.py SVD of X	replaced	cyclic Jacobi eigenpairs of the centered Gram (ev = S^2)
 _bayes.py ARD pinvh / Woodbury	replaced	Cholesky inverse of diag(lambda)+alpha G_keep (same matrix)

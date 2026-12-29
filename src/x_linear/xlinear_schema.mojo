@@ -4,8 +4,8 @@
 the per-kind counts of `_xl_word_count`) from the words core/schema/xlinear.json packs. Python-free.
 
 Per kind, what the door derives (bindings/member_xlinear_boundary_door.mojo) and the finish repeats:
-  * 2 TweedieRegressor: [3] the link of 'auto' (packed 2): identity (0) for power 0, else log (1)
-    (bindings/x_linear_regressors_unpack.mojo:25 `_xl_tweedie_link`).
+  * 2 TweedieRegressor: [3] the link of 'auto' (packed 2): identity (0) for a power of 0 or below, else log (1),
+    scikit-learn's `TweedieRegressor._get_loss`.
   * 9 RidgeClassifier: the raw [3] class_weight code (1 'balanced') becomes the 'balanced' tail from word 3
     (core/member_class_weight.mojo: kind 9's 'balanced' is the tail alone).
   * 11 LassoCV, 12 ElasticNetCV: [7] the path's alpha count: alphas=None / 'warn' / 'deprecated' (packed -1) take
@@ -167,7 +167,7 @@ def xlinear_schema_finish(kind: Int, mut words: List[Float64]) raises:
     """The derived words of `kind` (module note); the raw words dropped."""
     if kind == _TWEEDIE:
         if words[3] == 2.0:
-            words[3] = 0.0 if words[4] == 0.0 else 1.0
+            words[3] = 0.0 if words[4] <= 0.0 else 1.0
         return
     if kind == _RIDGE_CLASSIFIER:
         var balanced = len(words) > 3 and words[3] == 1.0
