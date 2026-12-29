@@ -379,8 +379,12 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     out.kind = IMP_KIND_LEAF if leaf else (IMP_KIND_MARGIN if margin else IMP_KIND_OUTPUT)
     var objective = Int(slot[].meta[IMP_META_OBJECTIVE])
     if out.kind == IMP_KIND_OUTPUT and objective == IMP_OBJ_UNKNOWN:
-        raise Error("NotImplementedError: " + _NAME + ".predict: the output transform of this model's objective"
-                    + " (`objective_`) is not known; output_margin=True (raw_score=True) answers its raw scores")
+        # LightGBM's own words for a name it does not hold (4.7.0, Q13 of w1089/probes.txt: it refuses to load such a
+        # model, as XGBoost does "Unknown objective function: `name`" and this reader with it); the raw scores are the
+        # trees' alone, so they are answered here
+        var given = String(StringSlice(unsafe_from_utf8=Span(slot[].objective)[0:max(len(slot[].objective) - 1, 0)]))
+        raise Error("ValueError: " + _NAME + ".predict: Unknown objective type name: " + given
+                    + "; output_margin=True (raw_score=True) answers its raw scores")
     var argmax = out.kind == IMP_KIND_OUTPUT and objective == IMP_OBJ_ARGMAX
     out.width = ((out.t1 - out.t0) // step) if leaf else (1 if argmax else k)
     return out^

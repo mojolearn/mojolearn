@@ -1450,8 +1450,10 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
             raise Error("ValueError: CatBoost JSON model: RMSEWithUncertainty requires two outputs")
         f.objective = IMP_OBJ_VARIANCE
     else:
-        # a loss of the user's own: the raw scores are the trees', scale and bias whatever the loss
-        f.objective = IMP_OBJ_UNKNOWN
+        # the raw scores are the trees', scale and bias whatever the loss. (lane w1089b) A loss of the user's own is
+        # saved as 'PythonUserDefinedPerObject' or 'PythonUserDefinedMultiTarget', and CatBoost's predict answers the
+        # raw scores of such a model (Q13 of w1089/probes.txt); another name is no loss this reader knows
+        f.objective = IMP_OBJ_IDENTITY if name.startswith("PythonUserDefined") else IMP_OBJ_UNKNOWN
     if f.n_classes > 0:
         var classes = f.n_classes  # a copy: f is passed mutably beside it
         _cb_class_labels(doc, info, classes, f)

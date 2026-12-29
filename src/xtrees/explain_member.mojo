@@ -1300,9 +1300,8 @@ def _tree_algorithm(s: ExplainState, call: _CallPtr, interactions: Bool) raises 
     if _value(call, 2).kind != SCHEMA_VALUE_BOOL:
         raise Error("TypeError: TreeExplainer.shap_values check_additivity must be a bool")
     if s.approximate or approximate.number != 0.0:
-        if s.out_code != SHAP_OUT_RAW:
-            raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) explains the raw output;"
-                + " model_output must be 'raw'")
+        # (lane w1089b) whatever model_output is: Saabas' values are of the trees' own scores and no output transform
+        # reaches them, as shap 0.54.1 answers (Q14 of w1089/probes.txt); the pair was refused
         return SHAP_ALGORITHM_SAABAS
     return SHAP_ALGORITHM_INTERVENTIONAL if s.interventional else SHAP_ALGORITHM_PATH
 
@@ -1334,7 +1333,8 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
         var flat = s[].form == _FORM_FLAT
         xt_import_shap_explain(s[].glue, s[].twin if flat else s[].handle, Int(x.unsafe_ptr()), Int(phi),
                                Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
-                               s[].twin_width if flat else s[].width, algorithm, s[].out_code, s[].out_scale,
+                               s[].twin_width if flat else s[].width, algorithm,
+                               SHAP_OUT_RAW if algorithm == SHAP_ALGORITHM_SAABAS else s[].out_code, s[].out_scale,
                                max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
     elif n > 0 and not other:
         if s[].handle > 0:
