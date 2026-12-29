@@ -106,6 +106,8 @@ from transformer.impl.llama.modeling_llama import (
     llama_key_lo,
     llama_key_span,
 )
+# the options' backward (lane w1088b): its buffers' owner and the one kernel inside the attention's stages
+from autograd.kernels.transformer_options import LlamaOptionStages, bwd_softcap_kernel
 
 
 # ===========================================================================
@@ -1483,6 +1485,10 @@ struct LlamaBackwardStages(Movable):
     """DEVIATION 3110: this layer's fused BACKWARD refused once, so it is not
     launched again for the life of this struct."""
     var head_c: DeviceBuffer[DType.float32]  # [L, s_max]
+    var opt: Optional[LlamaOptionStages]
+    """What the backward of a block with options writes besides
+    (autograd/rules_transformer_options.mojo, which makes it); None for
+    every other block."""
 
     def __init__(
         out self,
@@ -1588,6 +1594,7 @@ struct LlamaBackwardStages(Movable):
         self.attn_backward_status = -1
         self.attn_bwd_fused_off = False
         self.head_c = _zeros[False](ctx, head_c_n, arena)
+        self.opt = Optional[LlamaOptionStages]()
 
         # All fill targets are fields of self and remain alive through this
         # fence. Queue every fill on the same context, then wait once before
@@ -1902,7 +1909,7 @@ def bwd_attention_grads(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
 
 
-def bwd_attention_eager_stages(
+def bwd_attention_eager_stages[CAPPED: Bool = False](
     ctx: DeviceContext,
     mut bst: LlamaBackwardStages,
     mut fwd: LlamaDeviceStages,
@@ -1916,12 +1923,17 @@ def bwd_attention_eager_stages(
     scale: Float32,
     mut trace: IdentityTrace,
     prefix: String,
+    softcap: Float32 = Float32(0.0),
 ) raises:
     """Stages 17-24 as the eager kernels: the routed attention-weight
     gradient, the closed-form softmax backward, the mask and scale
     backwards, and the three pinned chains. Records 17-21; the driver
     records 22-24 after the path decision. Needs the forward's `weights`,
-    so a fused forward is materialized first."""
+    so a fused forward is materialized first.
+
+    `CAPPED`: the scores' gradient is taken back through `softcap`
+    (DEVIATION 2947) before the scale; such a block's forward is always
+    the eager one, whose `scores` are the capped scores."""
     var nh = dims.n_heads
     var cells = b * nh * l * s
     ensure_attention_materialized(ctx, fwd, b, l, s, pos0, key_lo, window)
@@ -1995,6 +2007,17 @@ def bwd_attention_eager_stages(
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
     _rec(ctx, trace, prefix, 20, bst.d_attn_scores, cells)
+
+    comptime if CAPPED:
+        step_count_launch()
+        ctx.enqueue_function[bwd_softcap_kernel](
+            bst.d_attn_scores.unsafe_ptr(),
+            fwd.scores.unsafe_ptr(),
+            Int32(cells),
+            softcap,
+            grid_dim=(_grid(cells), 1, 1),
+            block_dim=(BWD_TPB, 1, 1),
+        )
 
     # =====================================================================
     # STAGE 21. S12's backward. DEVIATION 1415.

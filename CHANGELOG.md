@@ -388,7 +388,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   (beam search) with `length_penalty` and `early_stopping`, and `generate` `num_return_sequences`.
 - **`CausalLM.load` reads a config's rotary scaling**, `linear`, `llama3`, `dynamic`, `yarn` or `longrope`, and its partial
   rotary width.
-- **`TransformerBlock.backward`** serves any `rope_theta`, `rope_scaling`, `max_positions` and `norm_eps`.
+- **`TransformerBlock.backward`** serves every option of the float32 block (the norms, the MLPs, the biases, `qk_norm`,
+  `rope_dim`, `rope_scaling`, `attn_softcap`, `norm_eps`), with a gradient for each optional tensor the block has.
 - **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
   `skip_special_tokens`.
 - **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
