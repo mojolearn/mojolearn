@@ -725,8 +725,6 @@ def check_arima_refuses_by_name(ctx: DeviceContext) raises:
         (ARIMAOrder(0, 1, 0, 0, 0, 0, 0, 0, 0), String("p+q+P+Q+k == 0")),
         (ARIMAOrder(9, 0, 0, 0, 0, 0, 0, 0, 0), String("p > 8")),
         (ARIMAOrder(1, 0, 1, 0, 0, 0, 0, 0, -1), String("n_exog < 0")),
-        (ARIMAOrder(1, 0, 8, 0, 0, 0, 0, 0, 0), String("rd = 9 > 8 (block-per-series kernel)")),
-        (ARIMAOrder(6, 0, 0, 0, 0, 0, 0, 0, 0), String("r = 6 > 5 (Schur Lyapunov)")),
     ]
     for c in cases:
         var bad_order = c[0]

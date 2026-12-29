@@ -17,7 +17,8 @@ sequence/forecast_interval.mojo's.
                     ip [B, W, H, h, L]
   CROSTON_FITTED    addrs [y (B, n), z (L), fitted (B, n) out, fitted lo (B, n, L) out or 0, fitted hi (B, n, L) out
                     or 0]; ip [B, n, variant, L]
-  ARIMA_INTERVAL    addrs [point predictions (B, steps), params (B, N), lo (B, steps) out, hi (B, steps) out];
+  ARIMA_INTERVAL    addrs [point predictions (B, steps), params (B, N), lo (B, steps) out, hi (B, steps) out, and when
+                    the filter's own are given variances (B, steps)];
                     ip [B, the first step, steps, n, p, d, q, P, D, Q, s, the parameters before ar]; fp [z]
 
 One upload of each input, one download of each asked output, all outputs behind one wait."""
@@ -159,8 +160,8 @@ def series_interval_impl[ETS: Bool, E: Exec](
 
 def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """ARIMA_INTERVAL (module docstring). Returns B."""
-    if len(addrs) != 4 or len(ip) != 12 or len(fp) != 1:
-        raise Error("arima interval: requires 4 addresses, 12 integer and 1 float parameters")
+    if len(addrs) < 4 or len(addrs) > 5 or len(ip) != 12 or len(fp) != 1:
+        raise Error("arima interval: requires 4 or 5 addresses, 12 integer and 1 float parameters")
     var B = ival(ip, 0)
     var steps = ival(ip, 2)
     var a = Args()
@@ -187,7 +188,12 @@ def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
     ex.upload(a.p4, fptr(addrs[1], "params"), B * width)
     a.p1 = ex.alloc(B * steps)
     a.p2 = ex.alloc(B * steps)
-    a.p3 = ex.alloc(B * a.i11)
+    if len(addrs) == 5:
+        a.f1 = 1.0
+        a.p5 = ex.alloc(B * steps)
+        ex.upload(a.p5, fptr(addrs[4], "variances"), B * steps)
+    else:
+        a.p3 = ex.alloc(B * a.i11)
     ex.launch[OP_ARIMA_INTERVAL](a, B)
     ex.download_async(fptr(addrs[2], "lower bounds"), a.p1, B * steps)
     ex.download_async(fptr(addrs[3], "upper bounds"), a.p2, B * steps)

@@ -96,13 +96,8 @@ already has for `rd > 8` and which this lane also does not carry.
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 
 
-#: The widest system `estimate_x0` can present. `p, q, P, Q <= 8` and
-#: `k <= 1` bound the ARMA fit's columns at `p + q + k = 17`; the AR
-#: pre-fit's `p_ar = max(p*s, 2*q*s)` is bounded by the same 17 once
-#: `validate_order`'s `r <= 5` has run (it forces `p + s*P <= 5` and
-#: `q + s*Q + 1 <= 5`, so the reachable maxima are `n = 10` and
-#: `p_ar = 8`). Anything wider raises by name in the launcher.
-comptime LS_MAX_COLS = 17
+# (no limit on the columns: R's diagonal stands in the matrix, so nothing here is sized by n; the AR pre-fit of a
+# seasonal moving average has p_ar = 2 q s of them)
 
 #: DERIVED, not observed. See the banner.
 comptime LS_RANK_TOL = Float32(1.0e-5)
@@ -131,7 +126,6 @@ def householder_qr_solve(
     times the largest). On a non-zero return `b` is NOT a solution and the
     caller must not read it.
     """
-    var rdiag = Array[Float32, LS_MAX_COLS](fill=Float32(0.0))
     for j in range(n):
         # column norm of A[j:m, j], serial ascending
         var sigma = Float32(0.0)
@@ -157,7 +151,8 @@ def householder_qr_solve(
                 ftz(ftz(a.unsafe_load(a_base + i + j * m)) / u1),
             )
         var tau = ftz(ftz(ftz(-s) * u1) / normx)
-        rdiag[j] = r_jj
+        # R's diagonal, in the place of a_jj, which nothing reads again (w_j = 1 is implicit)
+        a.unsafe_store(a_base + j + j * m, r_jj)
         # apply H = I - tau w w' to the trailing columns
         for c in range(j + 1, n):
             var acc = ftz(a.unsafe_load(a_base + j + c * m))
@@ -190,13 +185,13 @@ def householder_qr_solve(
     # THE RANK TEST, before any division by a diagonal
     var rmax = Float32(0.0)
     for j in range(n):
-        var v = abs(rdiag[j])
+        var v = abs(a.unsafe_load(a_base + j + j * m))
         if v > rmax:
             rmax = v
     if rmax == Float32(0.0):
         return Int32(1)
     for j in range(n):
-        if abs(rdiag[j]) <= ftz(LS_RANK_TOL * rmax):
+        if abs(a.unsafe_load(a_base + j + j * m)) <= ftz(LS_RANK_TOL * rmax):
             return Int32(j + 1)
     # back substitution on R, in place on b, ascending in the inner fold
     var i = n - 1
@@ -206,6 +201,6 @@ def householder_qr_solve(
             var u = ftz(a.unsafe_load(a_base + i + c * m))
             var xc = ftz(b.unsafe_load(b_base + c))
             acc = ftz(identical_mul_add(-u, xc, acc))
-        b.unsafe_store(b_base + i, ftz(acc / rdiag[i]))
+        b.unsafe_store(b_base + i, ftz(acc / a.unsafe_load(a_base + i + i * m)))
         i -= 1
     return Int32(0)

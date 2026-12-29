@@ -1,0 +1,10 @@
+diff --git a/nlme/pk.mojo b/nlme/pk.mojo
+--- a/nlme/pk.mojo
++++ b/nlme/pk.mojo
+@@ -793,5 +793,5 @@
+         comptime if Self.X:
+             var xw = self._xw()
+-            var running = xw[unsafe_offset=1]
++            var running = Float32(0.0)  # SABOTAGE w1091b-nlme-rates-not-aside: the running infusions go on with the regimen
+             xw[unsafe_offset=3] = running
+             if running > Float32(0.0):

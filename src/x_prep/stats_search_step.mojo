@@ -147,9 +147,13 @@ def _point_value(f: FP, q: IP, c: Int, rows: Int, records: Int) -> D64:
 
 
 @always_inline
-def _place_of(q: IP, j: Int) -> Int:
-    """The word of a parameter row that free parameter j is."""
-    return (p(q, 5) >> (3 * j)) & 7
+def _place_of[TABLE: Bool](q: IP, j: Int) -> Int:
+    """The word of a parameter row that free parameter j is: three bits of the word PLACES, or (TABLE: rows of any width) an
+    integer of its own behind the step's eight."""
+    comptime if TABLE:
+        return p(q, 8 + j)
+    else:
+        return (p(q, 5) >> (3 * j)) & 7
 
 
 @always_inline
@@ -184,18 +188,20 @@ def _leave_out(f: FP, rows: Int, wide: Int, c: Int):
     word_put_d(f, rows + 2 * (wide * c + 3), D64_NAN)
 
 
-def sf_search_step_unit(t: Int, f: FP, q: IP):
+def sf_search_step_unit[TABLE: Bool = False](t: Int, f: FP, q: IP):
     """q = [n, nb, REC, STATE, FREE, PLACES, LIMIT, ROW (`_row_words`)]; t = 0. scipy.optimize.fmin over the FREE
     parameters, one iteration a round:
     the round's density stage has evaluated the points of the state's parameter rows (all four an iteration can ask for, in
     one launch), this step reads their values, moves the simplex and writes the next points. The arithmetic and the
     decisions are optimize/nelder_mead_cells.mojo's. PLACES: three bits a free parameter, its word of a row. LIMIT: SciPy's
-    200 evaluations a free parameter, of the points its own order would have evaluated. Ended, it writes nothing more."""
-    sf_search_step_at(f, q, p(q, 3), p(q, 2))
+    200 evaluations a free parameter, of the points its own order would have evaluated. Ended, it writes nothing more.
+    TABLE: the places stand behind ROW, an integer a free parameter (a density of a program, whose shape parameters are as many
+    as it has), and PLACES is not read; the statistics' laws have at most four shapes and keep the packed word."""
+    sf_search_step_at[TABLE](f, q, p(q, 3), p(q, 2))
 
 
 @always_inline
-def sf_search_step_at(f: FP, q: IP, state: Int, records: Int):
+def sf_search_step_at[TABLE: Bool = False](f: FP, q: IP, state: Int, records: Int):
     """`sf_search_step_unit`'s statements on the search whose state stands at `state` and whose blocks' records at `records` (the
     one search of a fit, or one of many: x_prep/stats_goodness.mojo `sg_line_step_unit`)."""
     var phase = dto_int(word_get_d(f, state))
@@ -214,7 +220,7 @@ def sf_search_step_at(f: FP, q: IP, state: Int, records: Int):
         for k in range(width):  # small-loop(the first vertices: at most 6)
             word_put_d(f, simplex + 2 * width * k, _point_value(f, q, k, rows, records))
             for j in range(free):  # small-loop(over the free parameters: at most 5)
-                word_put_d(f, simplex + 2 * (width * k + 1 + j), word_get_d(f, rows + 2 * (wide * k + _place_of(q, j))))
+                word_put_d(f, simplex + 2 * (width * k + 1 + j), word_get_d(f, rows + 2 * (wide * k + _place_of[TABLE](q, j))))
         tried += width
         for k in range(1, width):  # small-loop(over the vertices)
             _settle(f, simplex, width, k)
@@ -246,7 +252,7 @@ def sf_search_step_at(f: FP, q: IP, state: Int, records: Int):
                     var at = simplex + 2 * (width * k + 1 + j)
                     var v = nm_shrunk[DType.uint64](word_get_d(f, simplex + 2 * (1 + j)), word_get_d(f, at), D64_HALF)
                     word_put_d(f, at, v)
-                    word_put_d(f, rows + 2 * (wide * (k - 1) + _place_of(q, j)), v)
+                    word_put_d(f, rows + 2 * (wide * (k - 1) + _place_of[TABLE](q, j)), v)
             for c in range(free, points):  # small-loop(over the points a shrunk simplex has no vertex for)
                 _leave_out(f, rows, wide, c)
             word_put_d(f, state, dfrom_int(SFS_SHRUNK))
@@ -254,7 +260,7 @@ def sf_search_step_at(f: FP, q: IP, state: Int, records: Int):
             return
         word_put_d(f, worst, value)
         for j in range(free):  # small-loop(over the free parameters)
-            word_put_d(f, worst + 2 * (1 + j), word_get_d(f, rows + 2 * (wide * taken + _place_of(q, j))))
+            word_put_d(f, worst + 2 * (1 + j), word_get_d(f, rows + 2 * (wide * taken + _place_of[TABLE](q, j))))
         made += 1
         _settle(f, simplex, width, free)
     var ended = tried >= p(q, 6) or _simplex_close(f, simplex, width)
@@ -277,7 +283,7 @@ def sf_search_step_at(f: FP, q: IP, state: Int, records: Int):
             centre = dadd(centre, word_get_d(f, simplex + 2 * (width * k + 1 + j)))
         centre = dmul(centre, share)
         var last = word_get_d(f, worst + 2 * (1 + j))
-        var at = rows + 2 * _place_of(q, j)
+        var at = rows + 2 * _place_of[TABLE](q, j)
         var row = 2 * wide
         word_put_d(f, at, nm_point[DType.uint64](D64_TWO, centre, D64_ONE, last))
         word_put_d(f, at + row, nm_point[DType.uint64](_THREE, centre, D64_TWO, last))

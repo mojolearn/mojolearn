@@ -166,7 +166,7 @@ comptime SW_N = 0
 comptime SW_MUB = 1
 comptime SW_MEQ = 2
 comptime SW_BATCH = 3
-comptime SW_MAX_ITER = 4
+comptime SW_MAX_ITER = 4      # operations 7 and 9: the limit (at most 2^24) + LP_EDGE_STEP times the edge rule below
 comptime SW_SC = 5
 comptime SW_SAUB = 6
 comptime SW_SBUB = 7
@@ -175,6 +175,11 @@ comptime SW_SBEQ = 9
 comptime SW_SL = 10
 comptime SW_SU = 11
 comptime SW_LEN = 12
+#: the dual simplex method's edge weights (optimize/dual_simplex_body.mojo D1), read with the pivot limit by its first stage
+comptime LP_EDGE_STEP = 1 << 26
+comptime LP_EDGE_STEEPEST = 0
+comptime LP_EDGE_DANTZIG = 1
+comptime LP_EDGE_DEVEX = 2
 
 comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
 comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)
@@ -449,12 +454,17 @@ def opt_lp_spread(op: Int, n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
     if m < 1:
         return False
     if op == OPT_OP_PDLP:
-        return 2 * m * n >= batch * OPT_LP_GRADIENT_LAUNCHES * OPT_LP_LAUNCH_WORDS
+        return opt_lp_gradient_spread(m * n, batch)
     if op == OPT_OP_IPM:
         return m * m * n // 2 + m * m * m // 3 >= batch * (15 * m + 40) * OPT_LP_LAUNCH_WORDS
     if op == OPT_OP_SIMPLEX or op == OPT_OP_DUAL_SIMPLEX or op == OPT_OP_MILP:
         return m * n + 2 * m * m >= batch * OPT_LP_PIVOT_LAUNCHES * OPT_LP_LAUNCH_WORDS
     return False
+
+
+def opt_lp_gradient_spread(words: Int, batch: Int) -> Bool:
+    """`opt_lp_spread`'s line for 'pdlp': an iteration is two products, each reading the `words` words its matrix is kept in."""
+    return 2 * words >= batch * OPT_LP_GRADIENT_LAUNCHES * OPT_LP_LAUNCH_WORDS
 
 
 def opt_lp_lost(counted: Int, queued: Int) raises:

@@ -61,7 +61,7 @@ from pharmadev.codes import (
 from pkpd.codes import (
     PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_TERM_MM, PK_TERM_WORDS,
     PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
-    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS,
+    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_PARAMS,
 )
 from pharmadev.be_bodies import (
     PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS, PD_BE_EQUIV, PD_BE_ERR_VALUE, PD_BE_ERR_SEQUENCE,
@@ -478,8 +478,6 @@ def _pbpk_status_text(code: Int) -> String:
     if code == PK_ERR_SINGULAR:
         return ("a singular linear system (a steady-state infusion into a system that nothing leaves has no steady "
                 + "state)")
-    if code == PK_ERR_SS2_LAG:
-        return "SS=2 on a compartment with a lag time, which is not supported"
     if code == PK_ERR_PARAMS:
         return ("an invalid parameter (volumes, partition coefficients and the blood-to-plasma ratio must be positive, "
                 + "flows, clearances, ka and Vmax non-negative, fraction_unbound in (0, 1], km positive; "

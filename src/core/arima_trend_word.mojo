@@ -4,11 +4,29 @@
 """ARIMA's trend as one word: the member's word 8 and the `k` of every native ARIMA entry. Bit j says the model holds
 the power j of time: 'n' 0, 'c' 1, 't' 2, 'ct' 3, 'ctt' 7, a polynomial list bit j where its entry j is above 0
 (statsmodels 0.15.0's `prepare_trend_spec`). Bit 0 is the intercept the filter has (`ARIMAOrder.k`, mu); the powers
-from 1 on are its first regressors (arima/trend.mojo). Host words, read once per call. A leaf: the parameter reader
+from 1 on are its first regressors (arima/trend.mojo). Two bits above every power are no part of the trend:
+ARIMA_KEEPS_DIFFERENCES and ARIMA_ASKS_VARIANCE. Host words, read once per call. A leaf: the parameter reader
 imports it, so it imports nothing."""
 
 #: The highest power a trend may hold.
 comptime ARIMA_TREND_MAX_POWER = 24
+#: One more bit of the word, no power of time: simple_differencing=False, the differences kept in the filter's state. It
+#: travels with the trend because every fit, prediction, resident copy and saved model of ARIMA carries this word.
+comptime ARIMA_KEEPS_DIFFERENCES = 1 << 30
+#: A bit of one predict call, never of a model: the filter writes each step's error variance where the call would have had
+#: its predictions (the intervals of a model whose filter does not run at its steady state: tsa/forecast_member.mojo).
+comptime ARIMA_ASKS_VARIANCE = 1 << 29
+comptime _POWERS = ARIMA_ASKS_VARIANCE - 1
+
+
+@always_inline
+def arima_keeps_differences(trend: Int) -> Bool:
+    return (trend & ARIMA_KEEPS_DIFFERENCES) != 0
+
+
+@always_inline
+def arima_asks_variance(trend: Int) -> Bool:
+    return (trend & ARIMA_ASKS_VARIANCE) != 0
 
 
 @always_inline
@@ -19,18 +37,19 @@ def arima_trend_intercept(trend: Int) -> Int:
 def arima_trend_count(trend: Int) -> Int:
     """The regressors the trend adds: its powers from 1 on."""
     var count = 0
-    var left = trend >> 1
+    var left = (trend & _POWERS) >> 1
     while left > 0:  # small-loop(the powers of the word); a trend of an intercept or none takes no step
         count += left & 1
         left >>= 1
     return count
 
 
-def arima_trend_check(trend: Int, d: Int, seasonal_d: Int) raises:
+def arima_trend_check(word: Int, d: Int, seasonal_d: Int) raises:
     """A `k` of the native entries: a word of this table, no power of time below d + D in it. The word 1 alone passes in
     a differenced model too: there it is mu, the constant of the differenced series, which AutoARIMA's fit_intercept
     asks for. ARIMA's own `trend` is held to the reference's whole rule by `arima_trend_refuse_eliminated`."""
-    if trend < 0 or trend >= (2 << ARIMA_TREND_MAX_POWER):
+    var trend = word & _POWERS if word >= 0 else word
+    if trend < 0 or trend >= (2 << ARIMA_TREND_MAX_POWER) or word >= (ARIMA_KEEPS_DIFFERENCES << 1):
         raise Error("ValueError: ARIMA: trend holds a power of time above " + String(ARIMA_TREND_MAX_POWER)
             + ", which leaves the range of float32; use a lower power, or pass the term scaled as exog")
     if trend != 1:

@@ -22,6 +22,7 @@ Cost: once per save or load; the save reads the blocks in place (the three split
 file members), the load reads the members in place (the three joined blocks built once). Nothing per call or row.
 """
 from std.memory import bitcast
+from core.arima_trend_word import ARIMA_KEEPS_DIFFERENCES, arima_keeps_differences
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_holtwinters_plan, archive_f64, archive_i32,
@@ -45,7 +46,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_is_fast,
     archive_f64_at, archive_fitted, archive_enum_table, archive_c_refusal, archive_c_ancestry, archive_saved_text,
     archive_block_of, archive_block_f64, archive_mode_of_plan, archive_value_text, archive_value_int,
-    archive_value_none, archive_word_int,
+    archive_value_bool, archive_value_none, archive_word_int,
 )
 from core.archive_member_common import archive_param_text, archive_word, archive_value_float  # lane lack-a3
 
@@ -197,13 +198,15 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
     if trend == "polynomial":
         # a list: entry j is bit j of the trend's word (core/arima_trend_word.mojo), the meta word `k`
         var entries = List[Int]()
-        var left = w[7]
+        var left = w[7] & (ARIMA_KEEPS_DIFFERENCES - 1)
         while left > 0:  # small-loop(the polynomial's entries)
             entries.append(left & 1)
             left >>= 1
         load.put(String("trend"), _numbers(entries))
     else:
         load.put(String("trend"), archive_value_none() if trend == "none" else archive_value_text(trend))
+    if arima_keeps_differences(w[7]):
+        load.put(String("simple_differencing"), archive_value_bool(False))
     load.put(String("method"), archive_value_text(archive_saved_text(members, String("method"))))
     load.put(String("maxiter"), archive_value_int(w[10]))
     ref b = plan.blocks

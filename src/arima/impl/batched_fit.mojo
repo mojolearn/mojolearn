@@ -113,11 +113,12 @@ from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, t
 comptime _XFER_POOL = "MojolearnArimaFitTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnArimaFitTransferStagesFastV1"
 from std.memory import unsafe_memcpy
 
-from arima.impl.batched_arima import _refuse_non_finite, loglike_work
-from arima.impl.css_body import ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_refuse_short
+from arima.impl.batched_arima import fill_missing, loglike_work, series_missing
+from arima.impl.css_body import ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_refuse
+from arima.impl.wide_body import arima_wide_words
 from arima.impl.css_device import css_ws_packed
 from arima.impl.batched_kalman import ARIMA_EVAL_WS_EXOG, KALMAN_FAST_EVAL_WS, eval_ws_fits
-from arima.impl.estimate_x0 import StartParamsResult, estimate_x0_x
+from arima.impl.estimate_x0 import StartParamsResult, _empty_ls, estimate_x0_x
 from arima.impl.fast_eval_ws import FastEvalWS
 from arima.impl.fast_order_state import ARIMA_ORDER_BATCH, order_min_lbfgs
 from arima.impl.eval_batch import EvalWork, arima_eval
@@ -273,7 +274,9 @@ def batched_min_lbfgs(
         # (IDN_ARIMA_EVAL_WS, `batched_kalman.mojo`); `eval_ws_fits` is
         # always true under FAST and a size bound under IDENTICAL.
         # lane/fam2-timeseries (ARIMA_EVAL_WS_EXOG): exog fits take it too.
-        if (order_kf.n_exog == 0 or ARIMA_EVAL_WS_EXOG) and eval_ws_fits((n + 1) * bs, n_obs_kf):
+        # (a wide order's member also holds its filter's own words, beside one array of n_obs)
+        var cells = n_obs_kf + (arima_wide_words(order_kf.r(), order_kf.n_diff()) if order_kf.wide() else 0)
+        if (order_kf.n_exog == 0 or ARIMA_EVAL_WS_EXOG) and eval_ws_fits((n + 1) * bs, cells):
             var held = FastEvalWS(ctx, d_y_kf, bs, n_obs_kf, order_kf)
             if order_kf.n_exog != 0:
                 held.attach_exog(d_exog_kf, order_kf.n_exog)
@@ -572,6 +575,30 @@ struct FitResult(Movable):
     var retcode: List[Int32]
     var n_eval: Int
     var start: StartParamsResult
+    var missing: Bool
+    """The series hold a NaN: what reads the fit's likelihood again filters them the same way."""
+
+
+def _starts(
+    ctx: DeviceContext, mut params: ARIMAParams, mut d_y: DeviceBuffer[DType.float32],
+    mut d_exog: DeviceBuffer[DType.float32], batch_size: Int, n_obs: Int, order: ARIMAOrder,
+    mut exog_info: DeviceBuffer[DType.int32], starts: List[Float32],
+) raises -> StartParamsResult:
+    """The starting parameters into `params`: the caller's, or estimate_x0's, which reads a series with gaps bridged
+    (arima/impl/wide_body.mojo `fill_missing_body`), as its least squares cannot leave a value out."""
+    if len(starts) > 0:
+        var packed = ctx.enqueue_create_buffer[DType.float32](len(starts))
+        _upload(ctx, packed, starts)
+        unpack(ctx, params, order, batch_size, packed)
+        ctx.synchronize()
+        _ = packed^
+        return StartParamsResult(ns=_empty_ls(ctx), ns_run=False, seasonal=_empty_ls(ctx), seasonal_run=False)
+    if order.missing:
+        var filled = fill_missing(ctx, d_y, batch_size, n_obs)
+        var made = estimate_x0_x(ctx, params, filled, d_exog, batch_size, n_obs, order, exog_info)
+        _ = filled^
+        return made^
+    return estimate_x0_x(ctx, params, d_y, d_exog, batch_size, n_obs, order, exog_info)
 
 
 def batched_fit(
@@ -593,7 +620,7 @@ def batched_fit(
             + " needs the exogenous series; call batched_fit_x"
         )
     var e0 = ctx.enqueue_create_buffer[DType.float32](1)
-    var r = batched_fit_x(ctx, d_y, e0, batch_size, n_obs, order, params, trace, max_iterations, h)
+    var r = batched_fit_x(ctx, d_y, e0, batch_size, n_obs, order, params, trace, List[Float32](), max_iterations, h)
     _ = e0^
     return r^
 
@@ -625,21 +652,23 @@ def batched_fit_x(
     mut d_exog: DeviceBuffer[DType.float32],
     batch_size: Int,
     n_obs: Int,
-    order: ARIMAOrder,
+    asked: ARIMAOrder,
     mut params: ARIMAParams,
     mut trace: IdentityTrace,
+    starts: List[Float32],
     max_iterations: Int = 1000,
     h: Float32 = ARIMA_FIT_H,
     method: Int = ARIMA_METHOD_MLE,
 ) raises -> FitResult:
-    """`ARIMA.fit` (`arima.pyx:860-958`) with `method` "ml", "css" or "css-ml",
-    `start_params = None` and `simple_differencing = True`, which is every
-    arm this lane can reach. `d_exog` holds the regressors in the filter's
+    """`ARIMA.fit` (`arima.pyx:860-958`) with `method` "ml", "css" or "css-ml".
+    `d_exog` holds the regressors in the filter's
     layout over the `n_obs` observations (a placeholder when `n_exog = 0`);
     they are differenced once beside `y` (`arima.pyx:430-436`) and every
-    likelihood evaluation reads the differenced copy. A caller-supplied
-    `start_params` is not offered, because `set_fit_params` has no door here
-    yet.
+    likelihood evaluation reads the differenced copy. An `integrated` order
+    (simple_differencing=False) differences neither: its filter holds the
+    differences. A series with a NaN has `missing` set here, once. `starts`:
+    the starting parameters of every series (arima/start_params.mojo), or
+    empty for estimate_x0's.
 
     THE METHODS (lane w777). "ml" maximizes the exact Gaussian likelihood of
     the Kalman filter. "css" maximizes the conditional one, the conditional
@@ -669,16 +698,23 @@ def batched_fit_x(
     for a different and better reason, which is written out in that file's
     DEVIATION 675 section and gated by
     `check_jones_inverse_is_below_the_fd_step`."""
+    var order = asked
     validate_order(order)
     if n_obs < 2:
         raise Error("batched_fit: n_obs must be at least 2 (got " + String(n_obs) + ")")
+    if n_obs <= order.n_diff():
+        raise Error("batched_fit: n_obs (" + String(n_obs) + ") must be greater than d + s*D (" + String(order.n_diff())
+                    + ") for differencing")
     # ONCE, here, rather than on every one of the hundreds of evaluations
     # the optimizer makes; see `eval_batch`'s `check_finite = False`.
-    _refuse_non_finite(ctx, d_y, batch_size * n_obs, "y")
+    order.missing = series_missing(ctx, d_y, batch_size, n_obs)
+    if method != ARIMA_METHOD_MLE:
+        css_refuse(n_obs - order.n_diff(), order.p, order.q, order.P, order.Q, order.s, order.truncate, order.missing,
+                   order.integrated)
 
     # 1. the starting parameters
     var exog_info = ctx.enqueue_create_buffer[DType.int32](max(1, batch_size))
-    var start = estimate_x0_x(ctx, params, d_y, d_exog, batch_size, n_obs, order, exog_info)
+    var start = _starts(ctx, params, d_y, d_exog, batch_size, n_obs, order, exog_info, starts)
     trace.record_device[DType.float32](ctx, "fit.x0.sigma2", params.sigma2, batch_size)
     if order.p != 0:
         trace.record_device[DType.float32](ctx, "fit.x0.ar", params.ar, order.p * batch_size)
@@ -690,7 +726,7 @@ def batched_fit_x(
         trace.record_device[DType.float32](ctx, "fit.x0.sma", params.sma, order.Q * batch_size)
     if order.k != 0:
         trace.record_device[DType.float32](ctx, "fit.x0.mu", params.mu, batch_size)
-    if order.n_exog != 0:
+    if order.n_exog != 0 and len(starts) == 0:
         # The exog regression's coefficients and its DECISION stage: which
         # series' solve refused (beta zeroed) and at which column.
         trace.record_device[DType.float32](ctx, "fit.x0.beta", params.beta, order.n_exog * batch_size)
@@ -759,7 +795,6 @@ def batched_fit_x(
             arima_fit_params(max_iterations), h, trace,
         )
     else:
-        css_refuse_short(n_obs_kf, order.p, order.P, order.s)
         var no_ews = Optional[FastEvalWS](None)
         var conditional = _lockstep_min_lbfgs[True](
             ctx, no_ews, y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
@@ -797,5 +832,5 @@ def batched_fit_x(
     return FitResult(
         x=res.x.copy(), t_x=t_x^, x0=x0^, fx=res.fx.copy(),
         n_iter=res.n_iter.copy(), retcode=res.retcode.copy(),
-        n_eval=res.n_eval, start=start^,
+        n_eval=res.n_eval, start=start^, missing=order.missing,
     )
