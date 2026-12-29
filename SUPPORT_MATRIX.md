@@ -164,8 +164,8 @@ claimed per model profile and batch shape. Saved forest and gradient boosting
 engines are described in
 [docs/FOREST_INFERENCE_ENGINES.md](docs/FOREST_INFERENCE_ENGINES.md).
 
-The table below lists every estimator and function that does not run on both
-devices. It is generated from the C library's manifest
+The table below lists every estimator, function and method of an object that does
+not run on both devices. It is generated from the C library's manifest
 (`src/capi/mojolearn_api.json`, each entry's `devices`) by
 `tools/docs_facts.py --write`, and `python3 tools/docs_facts.py --check` fails
 when the table and the manifest disagree.

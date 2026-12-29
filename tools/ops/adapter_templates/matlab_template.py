@@ -2178,7 +2178,7 @@ def function_spec_file(functions):
     function's spec (function_spec: what Model.call_function reads), its MATLAB name, its position outputs (expected
     1-based by run_tests.m) and its required array count; `ml_function_spec()` every path."""
     lines = ["function out = ml_function_spec(path)",
-             "%ML_FUNCTION_SPEC  Every public function's data: ml_function_spec(path) its spec (what",
+             "%ML_FUNCTION_SPEC  Every function's data, a class's method's too: ml_function_spec(path) its spec (what",
              "% mojolearn.Model.call_function reads), MATLAB name, position outputs and required array count;",
              "% ml_function_spec() every path. Each function file reads its own entry once per session.", HEAD, "",
              "if nargin == 0",

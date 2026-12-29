@@ -79,6 +79,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `array_astype`, `resident_open` and `logistic_conf_int`, are no longer exported beside `Array.astype`, `resident` and
   the result's `conf_int`. A function that SciPy or scikit-learn has under its own name (`interpolate.splev`,
   `metrics.pairwise_distances`) stays.
+- **`gradient=True` at the call of a `RBFInterpolator` or a `CloughTocher2DInterpolator`** answers the derivatives along the
+  coordinates in place of the values, in every language.
+- **`Rotation.reduce` in Python** takes SciPy's `return_indices`, which adds which rotation of `left` and of `right` was
+  taken. The other languages have the function `rotation_reduce` for that.
 
 ### Explainers
 

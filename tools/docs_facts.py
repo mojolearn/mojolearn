@@ -37,6 +37,8 @@ GitHub and PyPI included.
     doi             CITATION.cff                   doi:
     cpu_surface_counts, cpu_surface_table
                     capi/mojolearn_api.json        each estimator's and function's "devices"
+    library_counts  capi/mojolearn_api.json        its estimators, and its functions less those that only a class's
+                                                   method calls (tools/ops/method_bodies.py)
     (host_training_lanes, host_inference_surfaces, host_surface_table: RETIRED 2026-12-08,
     they described the old package's CPU host twins; see RETIRED_FACTS)
 
@@ -92,28 +94,49 @@ def _read(rel):
     return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
-def _device_facts():
-    """The CPU surface, from the C library's manifest (capi/mojolearn_api.json): every estimator and function lists
-    the devices it runs on ("cpu", "gpu"). `cpu_surface_counts` is one sentence of counts; `cpu_surface_table` lists
-    the entries that do NOT run on both devices (the rest do), sorted by kind and name."""
+def _manifest():
+    """(the C library's manifest, {the path of a function that only a class's method calls: the class's spelling of it}):
+    those are no public functions in any language (tools/ops/method_bodies.py) and are counted nowhere below."""
     import json
+    if str(ROOT / "tools" / "ops") not in sys.path:
+        sys.path.append(str(ROOT / "tools" / "ops"))
+    from method_bodies import method_bodies
     text = _read(MANIFEST)
     if not text:
         raise SystemExit("docs_facts: no " + MANIFEST)
     manifest = json.loads(text)
+    return manifest, method_bodies(manifest.get("functions") or [])
+
+
+def library_counts():
+    """(estimators, functions) the library serves by a public name, as text: "602", "4,303". (docs-site/conf.py fills its
+    pages' {{estimator_count}} and {{function_count}} with these.)"""
+    manifest, bodies = _manifest()
+    return (f"{len(manifest.get('estimators') or []):,}",
+            f"{sum(f['path'] not in bodies for f in manifest.get('functions') or []):,}")
+
+
+def _device_facts():
+    """The CPU surface, from the C library's manifest (capi/mojolearn_api.json): every estimator and function lists
+    the devices it runs on ("cpu", "gpu"). `cpu_surface_counts` is one sentence of counts; `cpu_surface_table` lists
+    the entries that do NOT run on both devices (the rest do), sorted by kind and name; a function that only a class's
+    method calls is listed as that method."""
+    manifest, bodies = _manifest()
     rows, both, total = [], 0, 0
     for kind, key, group in (("estimator", "estimators", "family"), ("function", "functions", "module")):
         for e in manifest.get(key, []):  # driver-loop: over the manifest's entries (a docs tool, one pass)
             devices = sorted(e.get("devices") or [])
-            total += 1
+            method = bodies.get(e["path"]) if kind == "function" else None
+            total += method is None
             if devices == ["cpu", "gpu"]:
-                both += 1
+                both += method is None
                 continue
             where = {("cpu",): "CPU only", ("gpu",): "GPU only"}.get(tuple(devices), ", ".join(devices) or "none")
-            rows.append((kind, e["name"], e.get(group) or "", where))
+            module = e.get(group) or ""
+            rows.append(("method", method[len(module) + 1:], module, where) if method else (kind, e["name"], module, where))
     rows.sort()
-    gpu_only = sum(1 for r in rows if r[3] == "GPU only")
-    cpu_only = sum(1 for r in rows if r[3] == "CPU only")
+    gpu_only = sum(1 for r in rows if r[3] == "GPU only" and r[0] != "method")
+    cpu_only = sum(1 for r in rows if r[3] == "CPU only" and r[0] != "method")
     counts = (f"{both} of the {total} estimators and functions run on both the CPU and the GPU, "
               f"{gpu_only} on the GPU only and {cpu_only} on the CPU only")
     table = ["| name | kind | family or module | runs on |", "|---|---|---|---|"]
@@ -150,6 +173,7 @@ def facts():
     out["default_mode"] = "identical" if lib in ("", "mojolearn_core") else lib.rsplit("_", 1)[-1]
 
     out.update(_device_facts())
+    out["library_counts"] = "%s estimators and %s functions" % library_counts()
 
     m = re.search(r"^doi:\s*(\S+)", _read("CITATION.cff"), re.M)
     out["doi"] = m.group(1) if m else ""

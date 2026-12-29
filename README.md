@@ -20,7 +20,7 @@ for linear algebra, optimization, statistics, signal processing, differential
 equations and more.
 
 Mojolearn natively supports Python, R, Julia, Rust, Go, C, C++, MATLAB, GNU Octave, Lean 4 and Mojo.
-All use one compiled library with 602 estimators and 4,302 functions.
+All use one compiled library with <!--fact:library_counts-->602 estimators and 4,303 functions<!--/fact-->.
 
 <!-- end repository overview -->
 

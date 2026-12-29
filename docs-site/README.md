@@ -26,8 +26,9 @@ docs-site/tools/build.sh <python>   # api/*.rst from mojolearn.__all__, then Sph
 
 The documented release is the only one published, at the site root. Prose never types a release fact:
 `{{release}}`, `{{nvidia_arches}}`, `{{amd_arches}}`, `{{nvidia_examples}}` and `{{amd_examples}}` are filled
-in by `conf.py` from the installed version and the vendor packages' PyPI summaries, and `{{macos_minimum}}` from
-`tools/ops/macos_floor.py`.
+in by `conf.py` from the installed version and the vendor packages' PyPI summaries, `{{macos_minimum}}` from
+`tools/ops/macos_floor.py`, and `{{estimator_count}}` and `{{function_count}}` from the library's manifest
+(`tools/docs_facts.py`).
 
 `tools/gen_api.py` places every public name on one family page; add a new module or name to
 its `FAMILIES` table when it fails. Class pages use signatures from the installed package and
