@@ -1,8 +1,8 @@
 diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
 --- a/autograd/function_rules_matrices.mojo
 +++ b/autograd/function_rules_matrices.mojo
-@@ -462,3 +462,3 @@
-         row = s.formula(String("where(ge(j+k,u),j+k-u,0)"), names, [k, j, last, wide])
+@@ -463,3 +463,3 @@
      var read = _index(s.p, full, [row, j], [u + 1, n])
--    return s.p.pick(inside, read, outside)
-+    return s.p.mul(inside, read)  # SABOTAGE w1106-corner-lost (lane w1106): the numbers outside the matrix are 0
+-    var bands = s.p.pick(inside, read, outside)
++    var bands = s.p.mul(inside, read)  # SABOTAGE w1106-corner-lost (lane w1106): the numbers outside the matrix are 0
+     return bands

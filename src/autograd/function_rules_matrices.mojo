@@ -461,7 +461,8 @@ def _to_bands(mut s: RuleStatement, full: Int, u: Int, lower: Bool, outside: Int
         inside = s.formula(String("ge(j+k,u)"), names, [k, j, last, wide])
         row = s.formula(String("where(ge(j+k,u),j+k-u,0)"), names, [k, j, last, wide])
     var read = _index(s.p, full, [row, j], [u + 1, n])
-    return s.p.pick(inside, read, outside)
+    var bands = s.p.pick(inside, read, outside)
+    return bands
 
 
 def _banded(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -688,7 +689,8 @@ def _toeplitz_times(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var long = s.p.reshape(line, [m + k - 1, 1])
     var wide = s.p.reshape(x, [k, columns])
     var whole = s.call(String("signal.fftconvolve"), [String("in1"), String("in2")], [long, wide], [m + 2 * k - 2, columns])
-    return s.p.narrow(whole, 0, k - 1, m)
+    var product = s.p.narrow(whole, 0, k - 1, m)
+    return product
 
 
 def _placed(call: RuleCall, mut s: RuleStatement) raises -> Int:
